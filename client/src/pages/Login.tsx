@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link, Redirect } from "wouter";
 import { useAuth } from "@/_core/useAuth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useI18n } from "@/i18n/I18nProvider";
+import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
 
 export default function Login() {
+  const { t } = useI18n();
   const { login, user } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,50 +19,102 @@ export default function Login() {
     try {
       await login(email, password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : t("auth.failed"));
     } finally {
       setBusy(false);
     }
   }
 
-  // Declarative, not `navigate()` straight after the await. The auth query's
-  // cache update and this component's re-render are not the same tick, so an
-  // imperative jump reaches the guarded route while `user` is still null, and
-  // <Protected> bounces it right back here — the user has signed up or logged
-  // in successfully and is looking at a login form. Rendering a Redirect once
-  // `user` actually exists waits for the state to arrive.
-  if (user) return <Redirect to="/dashboard" />;
+  // Declarative redirect: waits until `user` actually exists, so the guard on
+  // the target route does not bounce the freshly signed-in user back here.
+  if (user) return <Redirect to={user.role === "admin" ? "/admin" : "/hesabim"} />;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Welcome back</CardTitle>
-          <CardDescription>Log in to your account.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? "Logging in…" : "Log in"}
-            </Button>
-          </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            No account?{" "}
-            <Link to="/signup" className="underline">
-              Sign up
+    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <div className="relative hidden overflow-hidden bg-ink lg:block">
+        <img src="/images/welding.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-35" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/30" />
+        <div className="relative flex h-full flex-col justify-between p-10">
+          <Brand light />
+          <div>
+            <p className="eyebrow mb-3">{t("acc.title")}</p>
+            <h2 className="display text-paper">
+              {t("con.accountTitle")}
+              <br />
+              <span className="text-brass">{t("acc.orders")}</span>
+            </h2>
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/60">{t("con.accountBody")}</p>
+          </div>
+          <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/30">Semel Savunma · Konya</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col bg-paper">
+        <div className="flex items-center justify-between border-b border-hairline px-6 py-4 lg:justify-end">
+          <div className="lg:hidden">
+            <Brand />
+          </div>
+          <LanguageSwitcher />
+        </div>
+
+        <div className="flex flex-1 items-center justify-center px-6 py-12">
+          <div className="w-full max-w-sm">
+            <p className="eyebrow mb-2">{t("nav.account")}</p>
+            <h1 className="display text-ink">{t("auth.loginTitle")}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">{t("auth.loginSub")}</p>
+
+            <form onSubmit={onSubmit} className="mt-7 space-y-4">
+              <div className="field">
+                <label htmlFor="email">{t("auth.email")}</label>
+                <input
+                  id="email"
+                  type="email"
+                  dir="ltr"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="input"
+                  autoComplete="email"
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="password">{t("auth.password")}</label>
+                <input
+                  id="password"
+                  type="password"
+                  dir="ltr"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="input"
+                  autoComplete="current-password"
+                  required
+                />
+              </div>
+
+              {error && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
+
+              <button type="submit" disabled={busy} className="btn btn--primary w-full">
+                {busy ? t("auth.loggingIn") : t("auth.login")} <span className="arw">→</span>
+              </button>
+            </form>
+
+            <p className="mt-6 border-t border-hairline pt-4 text-sm text-muted-foreground">
+              {t("auth.noAccount")}{" "}
+              <Link href="/kayit" className="font-medium text-brass hover:underline">
+                {t("auth.toSignup")}
+              </Link>
+            </p>
+
+            <Link
+              href="/"
+              className="mt-6 inline-flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground hover:text-ink"
+            >
+              <span className="arw">←</span> {t("nav.home")}
             </Link>
-          </p>
-        </CardContent>
-      </Card>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

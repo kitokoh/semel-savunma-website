@@ -1,32 +1,36 @@
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
-// Compose the app's procedures here. Keep them thin: validate input with zod,
-// call server/db.ts for data and server/services/* for external integrations.
-// Auth is provided by _core — do NOT reimplement sessions. Access levels:
-// publicProcedure (anyone) / protectedProcedure (ctx.user set) / adminProcedure.
+// Thin procedures: validate with zod, delegate to server/db.ts and
+// server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { router, publicProcedure, protectedProcedure } from "./_core/trpc";
+import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
-import { storageCommit, storageDeleteOwned, storageListByOwner, storagePutUrl, StorageError } from "./_core/storage";
 import * as q from "./db";
+import {
+  emailConfigured,
+  quoteRecipient,
+  sendOrderStatusEmail,
+  sendQuoteNotification,
+} from "./services/email";
 
-// Auth: login/logout are provider-agnostic (go through the AuthProvider).
-// signup is LOCAL-only (SSO signup happens at the IdP) — guard if you switch.
+// ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
 
   signup: publicProcedure
-    .input(z.object({ email: z.email(), password: z.string().min(8), name: z.string().optional() }))
+    .input(
+      z.object({
+        email: z.email(),
+        password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères."),
+        name: z.string().min(1).max(120).optional(),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       try {
         const user = await registerLocalUser(input.email, input.password, input.name);
-        await authProvider().login(ctx.c, input.email, input.password); // set session cookie
+        await authProvider().login(ctx.c, input.email, input.password);
         return user;
       } catch (e: unknown) {
-        // CONFLICT, not a 500: the request was well-formed, the address is just
-        // taken. registerLocalUser has already turned the driver's SQLSTATE
-        // 23505 into this type — never pattern-match a DB error message here,
-        // Drizzle hides it behind a "Failed query: <sql>" wrapper.
         if (e instanceof EmailTakenError) throw new TRPCError({ code: "CONFLICT", message: e.message });
         throw e;
       }
@@ -49,121 +53,216 @@ const authRouter = router({
   }),
 });
 
-// Example business router (items). Every procedure is owner-scoped via ctx.user.
-const itemsRouter = router({
-  list: protectedProcedure.query(({ ctx }) => q.listItemsByOwner(ctx.user.id)),
-
-  create: protectedProcedure
-    .input(z.object({ title: z.string().min(1), notes: z.string().optional(), coverUrl: z.string().optional() }))
-    .mutation(({ ctx, input }) => q.createItem({ ownerId: ctx.user.id, ...input })),
-
-  remove: protectedProcedure
-    .input(z.object({ id: z.uuid() }))
-    .mutation(({ ctx, input }) => q.deleteItem(input.id, ctx.user.id)),
+// ── Catalogue (public read, admin write) ────────────────────────────────────
+const productInput = z.object({
+  code: z.string().min(2).max(40),
+  nsn: z.string().max(40).nullish(),
+  category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure"]),
+  platform: z.string().min(1).max(120),
+  material: z.string().max(200).nullish(),
+  nameFr: z.string().min(1).max(200),
+  nameTr: z.string().min(1).max(200),
+  nameAr: z.string().min(1).max(200),
+  specFr: z.string().max(300).nullish(),
+  specTr: z.string().max(300).nullish(),
+  specAr: z.string().max(300).nullish(),
+  imageKey: z.string().max(300).nullish(),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
-// Sanitize a caller-supplied filename down to a safe key BASENAME: take the
-// last path segment (so "/../shared/report.pdf" can't steer the rest of the
-// key), keep only [A-Za-z0-9._-], strip leading dots (so a survivor of "." or
-// ".." can't slip through as a bare segment), and fall back to a fixed constant
-// when nothing survives. Exported so it can be unit-tested directly.
-//
-// The stem and the extension are sanitized SEPARATELY, and that split is the
-// whole point. Sanitizing the basename as one string used to destroy the
-// extension of any file whose stem was entirely non-ASCII: the allowlist below
-// deleted every CJK character in "风景.png", leaving ".png", and the leading-dot
-// strip — there to kill "." / ".." / dotfiles — then ate the extension
-// separator, because by that point it was the only dot left. The object landed
-// in storage as "<uuid>-png". Splitting first means the leading-dot rule only
-// ever sees the stem, where a leading dot really is a dotfile prefix.
-export function sanitizeBasename(name: string): string {
-  // Split on "\\" too: it cannot steer a path segment (the key joins on "/"),
-  // but a Windows path would otherwise fold its directories into the stem.
-  const last = name.split(/[/\\]/).pop() ?? "";
-  // `> 0`, not `>= 0`: in ".gitignore" the dot is a dotfile prefix, not an
-  // extension separator, so the whole name is the stem.
-  const dot = last.lastIndexOf(".");
-  const rawStem = dot > 0 ? last.slice(0, dot) : last;
-  const rawExt = dot > 0 ? last.slice(dot + 1) : "";
-  const stem =
-    rawStem.replace(/[^A-Za-z0-9._-]/g, "").replace(/^\.+/, "") || "upload";
-  // No dots or separators in an extension, and capped — the key is
-  // `${uuid}-${basename}`, so a long tail buys nothing.
-  const ext = rawExt.replace(/[^A-Za-z0-9]/g, "").slice(0, 10);
-  return ext ? `${stem}.${ext}` : stem;
-}
+const productsRouter = router({
+  list: publicProcedure.query(() => q.listActiveProducts()),
 
-// Example file-upload router. The three-step protocol matters: the browser PUTs
-// straight to object storage, so the server only learns the upload succeeded when
-// the client calls `commit`. Skipping commit leaves an unindexed orphan object —
-// never a row pointing at nothing.
-//
-//   1. uploadUrl  → signed PUT URL + the key to commit later
-//   2. browser    → PUT the bytes to uploadUrl
-//   3. commit     → index it (size/type are read back from storage)
-const filesRouter = router({
-  uploadUrl: protectedProcedure
-    .input(z.object({ name: z.string().min(1), contentType: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      // The uuid prefix makes the key unguessable ONLY if the rest of the key
-      // isn't attacker-controlled — sanitizeBasename strips the client-supplied
-      // `name` down to a safe basename first, so it can't steer path segments
-      // (e.g. "/../report.pdf") into someone else's key.
-      const key = `${crypto.randomUUID()}-${sanitizeBasename(input.name)}`;
+  search: publicProcedure
+    .input(z.object({ term: z.string().min(1).max(80) }))
+    .query(({ input }) => q.searchActiveProducts(input.term)),
+
+  adminList: adminProcedure.query(() => q.listAllProducts()),
+
+  create: adminProcedure.input(productInput).mutation(async ({ input }) => {
+    try {
+      return await q.createProduct(input);
+    } catch (e) {
+      if (e instanceof q.DuplicateCodeError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+      throw e;
+    }
+  }),
+
+  update: adminProcedure
+    .input(z.object({ id: z.uuid(), patch: productInput.partial() }))
+    .mutation(async ({ input }) => {
       try {
-        const { uploadUrl, publicPath } = await storagePutUrl(key, input.contentType, {
-          ownerId: ctx.user.id,
-        });
-        return { key, uploadUrl, publicPath };
+        const row = await q.updateProduct(input.id, input.patch);
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence introuvable." });
+        return row;
       } catch (e) {
-        if (e instanceof StorageError && e.code === "failed") {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message:
-              "upload rejected by storage — check contentType is on the platform's whitelist " +
-              "(see AGENT.md: png/jpeg/gif/webp/avif, pdf, text/plain, csv, json, mpeg/wav audio, mp4/webm video)",
+        if (e instanceof q.DuplicateCodeError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+        throw e;
+      }
+    }),
+});
+
+// ── Demandes de devis ───────────────────────────────────────────────────────
+const quoteInput = z.object({
+  fullName: z.string().min(2, "Indiquez votre nom.").max(160),
+  company: z.string().max(160).nullish(),
+  email: z.email("Adresse e-mail invalide."),
+  phone: z.string().max(60).nullish(),
+  country: z.string().max(80).nullish(),
+  productCode: z.string().max(40).nullish(),
+  quantity: z.string().max(40).nullish(),
+  message: z.string().min(10, "Décrivez votre besoin en quelques mots.").max(4000),
+  locale: z.enum(["fr", "tr", "ar"]).default("fr"),
+});
+
+const quotesRouter = router({
+  /** Public: stores the request, then really tries to e-mail the sales desk. */
+  submit: publicProcedure.input(quoteInput).mutation(async ({ input }) => {
+    const recent = await q.recentQuoteCount(input.email, 10);
+    if (recent >= 3) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Trop de demandes envoyées récemment depuis cette adresse. Réessayez dans quelques minutes.",
+      });
+    }
+
+    const row = await q.createQuote(input);
+    const reference = `DEV-${new Date().getFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
+
+    const outcome = await sendQuoteNotification({ ...input, reference });
+    await q.markQuoteEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail);
+
+    return {
+      id: row.id,
+      reference,
+      emailSent: outcome.sent,
+      // The UI must be able to say the truth: stored, but not mailed.
+      emailReason: outcome.sent ? null : outcome.reason,
+      emailDetail: outcome.sent ? null : outcome.detail,
+    };
+  }),
+
+  /** Public: lets the contact page state whether mail delivery is wired. */
+  deliveryStatus: publicProcedure.query(() => ({
+    configured: emailConfigured(),
+    recipient: quoteRecipient(),
+  })),
+
+  adminList: adminProcedure
+    .input(z.object({ status: z.enum(["new", "read", "quoted", "closed"]).optional() }).optional())
+    .query(({ input }) => q.listQuotes(input?.status)),
+
+  setStatus: adminProcedure
+    .input(z.object({ id: z.uuid(), status: z.enum(["new", "read", "quoted", "closed"]) }))
+    .mutation(async ({ input }) => {
+      const row = await q.setQuoteStatus(input.id, input.status);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Demande introuvable." });
+      return row;
+    }),
+
+  stats: adminProcedure.query(() => q.quoteStats()),
+});
+
+// ── Commandes client ────────────────────────────────────────────────────────
+const ordersRouter = router({
+  mine: protectedProcedure.query(({ ctx }) => q.listOrdersByUser(ctx.user.id)),
+
+  mineCount: protectedProcedure.query(({ ctx }) => q.countOrdersByUser(ctx.user.id)),
+
+  byId: protectedProcedure
+    .input(z.object({ id: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const order = await q.getOrderForUser(input.id, ctx.user.id);
+      if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+      return order;
+    }),
+
+  create: protectedProcedure
+    .input(
+      z.object({
+        items: z
+          .array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(9999) }))
+          .min(1, "Ajoutez au moins une référence.")
+          .max(50),
+        customerNote: z.string().max(2000).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await q.createOrder({ userId: ctx.user.id, ...input });
+      } catch (e) {
+        if (e instanceof q.EmptyOrderError || e instanceof q.UnknownProductError) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+        }
+        throw e;
+      }
+    }),
+});
+
+// ── Administration ──────────────────────────────────────────────────────────
+const adminRouter = router({
+  orders: adminProcedure
+    .input(z.object({ status: z.enum(q.ORDER_STATUSES).optional() }).optional())
+    .query(({ input }) => q.listAllOrders(input?.status)),
+
+  orderById: adminProcedure.input(z.object({ id: z.uuid() })).query(async ({ input }) => {
+    const order = await q.getOrderById(input.id);
+    if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+    return order;
+  }),
+
+  setOrderStatus: adminProcedure
+    .input(
+      z.object({
+        orderId: z.uuid(),
+        status: z.enum(q.ORDER_STATUSES),
+        note: z.string().max(1000).nullish(),
+        adminNote: z.string().max(2000).nullish(),
+        notify: z.boolean().default(true),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      let updated;
+      try {
+        updated = await q.updateOrderStatus(input);
+      } catch (e) {
+        if (e instanceof q.OrderNotFoundError) throw new TRPCError({ code: "NOT_FOUND", message: e.message });
+        throw e;
+      }
+
+      // Notify the customer — and report honestly whether it went out.
+      let email: { sent: boolean; detail: string | null } = { sent: false, detail: null };
+      if (input.notify) {
+        const full = await q.getOrderById(input.orderId);
+        const customer = await q.getOrderCustomerEmail(input.orderId);
+        if (customer) {
+          const outcome = await sendOrderStatusEmail({
+            to: customer.email,
+            customerName: customer.name,
+            reference: updated.reference,
+            statusLabel: input.status,
+            note: input.note ?? null,
           });
+          email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
         }
-        throw e;
+        void full;
       }
+      return { order: updated, email };
     }),
 
-  commit: protectedProcedure
-    .input(z.object({ key: z.string().min(1), name: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      try {
-        return await storageCommit(input.key, { ownerId: ctx.user.id, name: input.name });
-      } catch (e) {
-        if (e instanceof StorageError && e.code === "not_found") {
-          throw new TRPCError({ code: "NOT_FOUND", message: "upload not found — did the PUT succeed?" });
-        }
-        if (e instanceof StorageError && e.code === "forbidden") {
-          throw new TRPCError({ code: "FORBIDDEN", message: "that key belongs to another user" });
-        }
-        throw e;
-      }
-    }),
-
-  list: protectedProcedure.query(({ ctx }) => storageListByOwner(ctx.user.id)),
-
-  remove: protectedProcedure
-    .input(z.object({ key: z.string().min(1) }))
-    .mutation(async ({ ctx, input }) => {
-      try {
-        return await storageDeleteOwned(ctx.user.id, input.key);
-      } catch (e) {
-        if (e instanceof StorageError && e.code === "forbidden") {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "malformed key" });
-        }
-        throw e;
-      }
-    }),
+  stats: adminProcedure.query(async () => ({
+    quotes: await q.quoteStats(),
+    orders: await q.orderStats(),
+  })),
 });
 
 export const appRouter = router({
   auth: authRouter,
-  items: itemsRouter,
-  files: filesRouter,
+  products: productsRouter,
+  quotes: quotesRouter,
+  orders: ordersRouter,
+  admin: adminRouter,
 });
 
 export type AppRouter = typeof appRouter;

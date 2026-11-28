@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795861308350,
+      "tag": "0000_new_paladin",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795861326745,
+      "tag": "0001_catalogue_reference",
+      "breakpoints": true
+    }
+  ]
+}

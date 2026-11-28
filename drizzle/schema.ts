@@ -1,14 +1,8 @@
-import { pgTable, uuid, text, timestamp, index, bigint } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SYSTEM TABLE — managed by the scaffold. The Agent MUST NOT redefine or drop
 // the auth columns here; it only ADDS business tables below (DESIGN §5.1).
-//
-// `password_hash` is LOCAL-auth-only. It is deliberately confined to this table
-// and to server/_core/auth.ts — it never appears in SessionUser or any tRPC
-// output. A future SsoAuthProvider would leave it null and link identities via
-// an external-subject column; business tables keep FK'ing users.id regardless,
-// so switching auth providers needs no business-schema change.
 // ─────────────────────────────────────────────────────────────────────────────
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -20,32 +14,14 @@ export const users = pgTable("users", {
 });
 
 // SYSTEM TABLE — managed by the scaffold, written by server/_core/storage.ts.
-// The Agent MUST NOT redefine, rename or drop it: `_core` inserts into it, so a
-// rename breaks `_core`. Rows are created by storageCommit() AFTER the upload
-// landed, with size/contentType read back from object storage — never from the
-// client — so a row cannot point at an object that does not exist AT COMMIT TIME.
-//
-// That guarantee can still go stale: the platform's owner-facing storage panel
-// can delete the underlying object directly. It has no access to this app's
-// database, so it cannot (and does not) delete the matching row here. A row
-// existing is therefore NOT a guarantee its object still exists — treat a 404
-// from `/app-storage/<key>` as an expected, handle-able case in the UI, not a
-// bug. `/app-storage/<key>` is also unauthenticated (no session check), so the
-// URL itself is the read capability — never store something there that must
-// not leak to anyone who obtains the link.
 export const files = pgTable(
   "files",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    // Path relative to this app's storage prefix; served at /app-storage/<key>.
     key: text("key").notNull().unique(),
-    // Nullable on purpose: a public "contact form with attachment" has no
-    // logged-in uploader. set null (not cascade) on user delete — this table is
-    // the app's ONLY index of its objects, so deleting the row would
-    // permanently lose the ability to find the file.
     ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
-    name: text("name").notNull(),                        // original filename, for display
-    size: bigint("size", { mode: "number" }).notNull(),  // bigint: integer caps at ~2.1GB
+    name: text("name").notNull(),
+    size: bigint("size", { mode: "number" }).notNull(),
     contentType: text("content_type"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -53,21 +29,114 @@ export const files = pgTable(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BUSINESS TABLES — the Agent writes these. Example below shows the expected
-// pattern: FK to users.id, timestamps, an index on the owner column. Replace
-// with the app's real domain, then `pnpm db:generate` to emit a migration.
+// BUSINESS TABLES — Semel Savunma
 // ─────────────────────────────────────────────────────────────────────────────
-export const items = pgTable(
-  "items",
+
+/** Catalogue de références. Contenu trilingue (FR / TR / AR). */
+export const products = pgTable(
+  "products",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    title: text("title").notNull(),
-    notes: text("notes"),
-    coverUrl: text("cover_url"), // e.g. an /app-storage/... key (DESIGN §5.6)
+    code: text("code").notNull(), // SM-HY-0142
+    nsn: text("nsn"), // 2530-01-412-7788
+    category: text("category").notNull(), // hydraulique | mecanique | electromecanique | transmission | structure
+    platform: text("platform").notNull(), // M113 A2 / A3
+    material: text("material"),
+    nameFr: text("name_fr").notNull(),
+    nameTr: text("name_tr").notNull(),
+    nameAr: text("name_ar").notNull(),
+    specFr: text("spec_fr"),
+    specTr: text("spec_tr"),
+    specAr: text("spec_ar"),
+    imageKey: text("image_key"), // /images/xxx.jpg
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("items_owner_idx").on(t.ownerId)],
+  (t) => [
+    uniqueIndex("products_code_uq").on(t.code),
+    index("products_category_idx").on(t.category),
+    index("products_active_idx").on(t.active),
+  ],
+);
+
+/** Demandes de devis envoyées depuis le formulaire public. */
+export const quoteRequests = pgTable(
+  "quote_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fullName: text("full_name").notNull(),
+    company: text("company"),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    country: text("country"),
+    productCode: text("product_code"),
+    quantity: text("quantity"),
+    message: text("message").notNull(),
+    locale: text("locale").notNull().default("fr"),
+    status: text("status").notNull().default("new"), // new | read | quoted | closed
+    emailSent: boolean("email_sent").notNull().default(false),
+    emailError: text("email_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("quotes_created_idx").on(t.createdAt),
+    index("quotes_status_idx").on(t.status),
+    index("quotes_email_idx").on(t.email),
+  ],
+);
+
+/** Commandes passées par un client connecté. */
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reference: text("reference").notNull(), // SS-2026-0001
+    status: text("status").notNull().default("submitted"),
+    // submitted | review | production | shipped | delivered | cancelled
+    customerNote: text("customer_note"),
+    adminNote: text("admin_note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("orders_reference_uq").on(t.reference),
+    index("orders_user_idx").on(t.userId),
+    index("orders_status_idx").on(t.status),
+    index("orders_created_idx").on(t.createdAt),
+  ],
+);
+
+/** Lignes d'une commande. */
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    productCode: text("product_code").notNull(),
+    productName: text("product_name").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+  },
+  (t) => [index("order_items_order_idx").on(t.orderId)],
+);
+
+/** Chronologie de suivi : un événement par changement de statut. */
+export const orderEvents = pgTable(
+  "order_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    status: text("status").notNull(),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("order_events_order_idx").on(t.orderId)],
 );

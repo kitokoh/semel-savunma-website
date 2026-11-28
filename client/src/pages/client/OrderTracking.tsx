@@ -1,0 +1,144 @@
+import { Link, useParams } from "wouter";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+import { ErrorNote, Spinner, StatusPill } from "@/components/ui-kit";
+import { AccountShell } from "./ClientDashboard";
+import { cn } from "@/lib/utils";
+
+const FLOW = ["submitted", "review", "production", "shipped", "delivered"] as const;
+
+export default function OrderTracking() {
+  const { t } = useI18n();
+  const params = useParams<{ id: string }>();
+  const order = trpc.orders.byId.useQuery({ id: params.id ?? "" }, { enabled: Boolean(params.id) });
+
+  return (
+    <AccountShell>
+      <Link href="/hesabim/siparisler" className="mb-4 inline-flex items-center gap-1.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground hover:text-ink">
+        <span className="arw">←</span> {t("acc.back")}
+      </Link>
+
+      {order.isLoading && <Spinner label={t("acc.loading")} />}
+
+      {order.isError && (
+        <ErrorNote message={t("acc.notFound")} onRetry={() => order.refetch()} retryLabel={t("cat.retry")} />
+      )}
+
+      {order.data && (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border border-hairline bg-white p-5">
+            <div>
+              <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                {t("acc.reference")}
+              </p>
+              <h2 className="font-display text-2xl font-semibold text-ink" dir="ltr">
+                {order.data.reference}
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {new Date(order.data.createdAt).toLocaleString()}
+              </p>
+            </div>
+            <StatusPill status={order.data.status} />
+          </div>
+
+          {/* ── progress rail ── */}
+          {order.data.status !== "cancelled" && (
+            <div className="border border-hairline bg-white p-5">
+              <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brass">{t("acc.tracking")}</h3>
+              <ol className="grid gap-3 sm:grid-cols-5">
+                {FLOW.map((s, i) => {
+                  const currentIdx = FLOW.indexOf(order.data!.status as (typeof FLOW)[number]);
+                  const done = currentIdx >= i;
+                  return (
+                    <li key={s} className="flex items-center gap-2 sm:flex-col sm:items-start">
+                      <span
+                        className={cn(
+                          "flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[0.625rem]",
+                          done ? "border-brass bg-brass text-white" : "border-hairline text-muted-foreground",
+                        )}
+                      >
+                        {done ? "✓" : i + 1}
+                      </span>
+                      <span className={cn("text-xs", done ? "font-medium text-ink" : "text-muted-foreground")}>
+                        {t(`st.${s}` as "st.submitted")}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+
+          {/* ── lines ── */}
+          <div className="overflow-x-auto border border-hairline bg-white">
+            <table className="dtable">
+              <thead>
+                <tr>
+                  <th>{t("adm.code")}</th>
+                  <th>{t("nav.products")}</th>
+                  <th className="text-end">{t("acc.qty")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {order.data.items.map((it) => (
+                  <tr key={it.id}>
+                    <td className="whitespace-nowrap font-mono text-[0.75rem] text-brass" dir="ltr">
+                      {it.productCode}
+                    </td>
+                    <td className="text-ink">{it.productName}</td>
+                    <td className="text-end font-mono text-[0.75rem] text-ink">{it.quantity}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {(order.data.customerNote || order.data.adminNote) && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {order.data.customerNote && (
+                <div className="border border-hairline bg-white p-4">
+                  <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                    {t("acc.note")}
+                  </h4>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{order.data.customerNote}</p>
+                </div>
+              )}
+              {order.data.adminNote && (
+                <div className="border-s-2 border-brass bg-paper-2 p-4">
+                  <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brass">
+                    {t("acc.adminNote")}
+                  </h4>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{order.data.adminNote}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── timeline ── */}
+          <div className="border border-hairline bg-white p-5">
+            <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brass">{t("acc.timeline")}</h3>
+            <ol className="space-y-0">
+              {order.data.events.map((e, i) => (
+                <li key={e.id} className="relative flex gap-4 pb-4 last:pb-0">
+                  <div className="flex flex-col items-center">
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brass" />
+                    {i < order.data!.events.length - 1 && <span className="mt-1 w-px flex-1 bg-hairline" />}
+                  </div>
+                  <div className="pb-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusPill status={e.status} />
+                      <span className="font-mono text-[0.625rem] text-muted-foreground">
+                        {new Date(e.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    {e.note && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{e.note}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
+    </AccountShell>
+  );
+}

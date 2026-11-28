@@ -1,0 +1,165 @@
+import { Link, useLocation } from "wouter";
+import { trpc } from "@/_core/trpc";
+import { useAuth } from "@/_core/useAuth";
+import { useI18n } from "@/i18n/I18nProvider";
+import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
+import { cn } from "@/lib/utils";
+
+export function AccountNav() {
+  const { t } = useI18n();
+  const [location] = useLocation();
+  const items = [
+    { href: "/hesabim", key: "acc.overview" as const },
+    { href: "/hesabim/siparisler", key: "acc.orders" as const },
+    { href: "/hesabim/yeni-siparis", key: "acc.newOrder" as const },
+  ];
+  return (
+    <nav className="flex flex-wrap gap-1 border-b border-hairline" aria-label={t("acc.title")}>
+      {items.map((i) => {
+        const active = i.href === "/hesabim" ? location === "/hesabim" : location.startsWith(i.href);
+        return (
+          <Link
+            key={i.href}
+            href={i.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
+              active ? "border-brass text-ink" : "border-transparent text-muted-foreground hover:text-ink",
+            )}
+          >
+            {t(i.key)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function AccountShell({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
+  const { user, logout } = useAuth();
+  const utils = trpc.useUtils();
+  const [, navigate] = useLocation();
+
+  async function onLogout() {
+    await logout();
+    utils.invalidate();
+    navigate("/");
+  }
+
+  return (
+    <main className="min-h-[60vh] bg-paper-2 py-10 md:py-14">
+      <div className="wrap">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow mb-1.5">{t("acc.title")}</p>
+            <h1 className="display text-ink">
+              {t("acc.hello")}
+              {user?.name ? `, ${user.name}` : ""}
+            </h1>
+            <p className="mt-1 font-mono text-[0.6875rem] text-muted-foreground" dir="ltr">
+              {user?.email}
+            </p>
+          </div>
+          <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-ink">
+            {t("nav.logout")}
+          </button>
+        </div>
+
+        <AccountNav />
+        <div className="pt-6">{children}</div>
+      </div>
+    </main>
+  );
+}
+
+export default function ClientDashboard() {
+  const { t } = useI18n();
+  const orders = trpc.orders.mine.useQuery();
+
+  const rows = orders.data ?? [];
+  const inProgress = rows.filter((o) => ["submitted", "review", "production", "shipped"].includes(o.status)).length;
+  const delivered = rows.filter((o) => o.status === "delivered").length;
+
+  return (
+    <AccountShell>
+      <div className="grid gap-px border border-hairline bg-hairline sm:grid-cols-3">
+        {[
+          { n: rows.length, l: "acc.totalOrders" as const },
+          { n: inProgress, l: "acc.inProgress" as const },
+          { n: delivered, l: "acc.delivered" as const },
+        ].map((s) => (
+          <div key={s.l} className="bg-white px-5 py-5">
+            <b className="block font-display text-3xl font-semibold text-ink">{s.n}</b>
+            <span className="mt-1 block text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t(s.l)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-xl font-semibold text-ink">{t("acc.recent")}</h2>
+          {rows.length > 0 && (
+            <Link href="/hesabim/siparisler" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-brass hover:underline">
+              {t("acc.viewAll")} →
+            </Link>
+          )}
+        </div>
+
+        {orders.isLoading && <Spinner label={t("acc.loading")} />}
+
+        {orders.isSuccess && rows.length === 0 && (
+          <EmptyState
+            title={t("acc.noOrders")}
+            hint={t("acc.noOrdersHint")}
+            action={
+              <Link href="/urunler" className="btn btn--primary btn--sm">
+                {t("acc.browse")} <span className="arw">→</span>
+              </Link>
+            }
+          />
+        )}
+
+        {rows.length > 0 && (
+          <div className="overflow-x-auto border border-hairline bg-white">
+            <table className="dtable">
+              <thead>
+                <tr>
+                  <th>{t("acc.reference")}</th>
+                  <th>{t("acc.date")}</th>
+                  <th>{t("acc.items")}</th>
+                  <th>{t("acc.status")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 5).map((o) => (
+                  <tr key={o.id}>
+                    <td className="font-mono text-[0.75rem] font-medium text-ink" dir="ltr">
+                      {o.reference}
+                    </td>
+                    <td className="whitespace-nowrap text-muted-foreground">
+                      {new Date(o.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="text-muted-foreground">{o.items.length}</td>
+                    <td>
+                      <StatusPill status={o.status} />
+                    </td>
+                    <td className="text-end">
+                      <Link
+                        href={`/hesabim/siparisler/${o.id}`}
+                        className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brass hover:underline"
+                      >
+                        {t("acc.detail")} →
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </AccountShell>
+  );
+}

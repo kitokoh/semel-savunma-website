@@ -1,0 +1,320 @@
+import { useState } from "react";
+import { trpc } from "@/_core/trpc";
+import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
+import { EmptyState, Spinner } from "@/components/ui-kit";
+import { AdminShell } from "./AdminDashboard";
+import { cn } from "@/lib/utils";
+
+type Draft = {
+  code: string;
+  nsn: string;
+  category: string;
+  platform: string;
+  material: string;
+  nameFr: string;
+  nameTr: string;
+  nameAr: string;
+  specFr: string;
+  specTr: string;
+  specAr: string;
+  imageKey: string;
+  sortOrder: number;
+  active: boolean;
+};
+
+const EMPTY: Draft = {
+  code: "",
+  nsn: "",
+  category: "mecanique",
+  platform: "",
+  material: "",
+  nameFr: "",
+  nameTr: "",
+  nameAr: "",
+  specFr: "",
+  specTr: "",
+  specAr: "",
+  imageKey: "/images/components.jpg",
+  sortOrder: 0,
+  active: true,
+};
+
+const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
+
+export default function AdminProducts() {
+  const { t, locale } = useI18n();
+  const list = trpc.products.adminList.useQuery();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const create = trpc.products.create.useMutation({
+    onSuccess: () => {
+      setMsg({ ok: true, text: t("adm.saved") });
+      setEditing(null);
+      setDraft(EMPTY);
+      list.refetch();
+    },
+    onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
+  });
+
+  const update = trpc.products.update.useMutation({
+    onSuccess: () => {
+      setMsg({ ok: true, text: t("adm.saved") });
+      setEditing(null);
+      list.refetch();
+    },
+    onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
+  });
+
+  const rows = list.data ?? [];
+  const busy = create.isPending || update.isPending;
+
+  function startEdit(id: string) {
+    const p = rows.find((r) => r.id === id);
+    if (!p) return;
+    setEditing(id);
+    setMsg(null);
+    setDraft({
+      code: p.code,
+      nsn: p.nsn ?? "",
+      category: p.category,
+      platform: p.platform,
+      material: p.material ?? "",
+      nameFr: p.nameFr,
+      nameTr: p.nameTr,
+      nameAr: p.nameAr,
+      specFr: p.specFr ?? "",
+      specTr: p.specTr ?? "",
+      specAr: p.specAr ?? "",
+      imageKey: p.imageKey ?? "",
+      sortOrder: p.sortOrder,
+      active: p.active,
+    });
+  }
+
+  function save() {
+    const payload = {
+      code: draft.code.trim(),
+      nsn: draft.nsn.trim() || null,
+      category: draft.category as (typeof CATEGORIES)[number],
+      platform: draft.platform.trim(),
+      material: draft.material.trim() || null,
+      nameFr: draft.nameFr.trim(),
+      nameTr: draft.nameTr.trim(),
+      nameAr: draft.nameAr.trim(),
+      specFr: draft.specFr.trim() || null,
+      specTr: draft.specTr.trim() || null,
+      specAr: draft.specAr.trim() || null,
+      imageKey: draft.imageKey.trim() || null,
+      sortOrder: Number(draft.sortOrder) || 0,
+      active: draft.active,
+    };
+    if (editing) update.mutate({ id: editing, patch: payload });
+    else create.mutate(payload);
+  }
+
+  function toggleActive(id: string, active: boolean) {
+    update.mutate({ id, patch: { active } });
+  }
+
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
+
+  return (
+    <AdminShell>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-paper">{t("adm.productsTitle")}</h2>
+          <p className="mt-1 text-sm text-paper/50">{t("adm.productsSub")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditing("new");
+            setDraft(EMPTY);
+            setMsg(null);
+          }}
+          className="btn btn--primary btn--sm"
+        >
+          {t("adm.newProduct")} <span className="arw">+</span>
+        </button>
+      </div>
+
+      {msg && (
+        <p
+          className={cn(
+            "mb-4 border px-3 py-2 text-sm",
+            msg.ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200" : "border-destructive/40 bg-destructive/10 text-red-200",
+          )}
+        >
+          {msg.text}
+        </p>
+      )}
+
+      {list.isLoading && <Spinner label={t("adm.loading")} />}
+
+      {list.isSuccess && rows.length === 0 && (
+        <EmptyState title={t("adm.noProducts")} hint={t("adm.noProductsHint")} />
+      )}
+
+      {rows.length > 0 && (
+        <div className="overflow-x-auto border border-paper/15 bg-steel">
+          <table className="dtable text-paper">
+            <thead>
+              <tr className="[&>th]:border-paper/15 [&>th]:text-paper/45">
+                <th>{t("adm.code")}</th>
+                <th>{t("nav.products")}</th>
+                <th>{t("adm.category")}</th>
+                <th>{t("adm.platform")}</th>
+                <th>{t("acc.status")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody className="[&>tr]:border-paper/10 [&>tr:hover]:bg-ink/40">
+              {rows.map((p) => (
+                <tr key={p.id}>
+                  <td className="whitespace-nowrap font-mono text-[0.75rem] text-brass" dir="ltr">
+                    {p.code}
+                  </td>
+                  <td className="max-w-[18rem]">
+                    <p className="truncate text-sm text-paper/85">{pickLocalized(p, "name", locale)}</p>
+                    <p className="font-mono text-[0.625rem] text-paper/40" dir="ltr">
+                      {p.nsn ?? "—"}
+                    </p>
+                  </td>
+                  <td className="text-[0.6875rem] text-paper/60">{t(`cat.cat.${p.category}` as "cat.cat.mecanique")}</td>
+                  <td className="text-[0.6875rem] text-paper/60">{p.platform}</td>
+                  <td>
+                    <span className={cn("font-mono text-[0.625rem] uppercase", p.active ? "text-emerald-300" : "text-paper/35")}>
+                      {p.active ? t("adm.active") : t("adm.inactive")}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap text-end">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(p.id)}
+                      className="font-mono text-[0.625rem] uppercase text-brass hover:underline"
+                    >
+                      {t("adm.editProduct")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(p.id, !p.active)}
+                      className="ms-3 font-mono text-[0.625rem] uppercase text-paper/50 hover:text-paper"
+                    >
+                      {p.active ? t("adm.deactivate") : t("adm.activate")}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* editor */}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-ink/70" onClick={() => setEditing(null)} aria-hidden="true" />
+          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-6 text-paper">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <h3 className="font-display text-xl font-semibold text-paper">
+                {editing === "new" ? t("adm.newProduct") : t("adm.editProduct")}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                aria-label={t("adm.close")}
+                className="text-2xl leading-none text-paper/50 hover:text-paper"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["code", "adm.code"],
+                  ["nsn", "adm.nsn"],
+                  ["platform", "adm.platform"],
+                  ["material", "adm.material"],
+                  ["nameFr", "adm.nameFr"],
+                  ["nameTr", "adm.nameTr"],
+                  ["nameAr", "adm.nameAr"],
+                  ["specFr", "adm.specFr"],
+                  ["specTr", "adm.specTr"],
+                  ["specAr", "adm.specAr"],
+                  ["imageKey", "adm.image"],
+                ] as [keyof Draft, string][]
+              ).map(([k, label]) => (
+                <div key={k} className="field">
+                  <label htmlFor={`f-${k}`} className="text-paper/50">
+                    {t(label as "adm.code")}
+                  </label>
+                  <input
+                    id={`f-${k}`}
+                    value={String(draft[k] ?? "")}
+                    onChange={(e) => set(k, e.target.value as never)}
+                    dir={k === "nameAr" || k === "specAr" ? "rtl" : k === "code" || k === "nsn" ? "ltr" : undefined}
+                    className="input border-paper/25 bg-ink/50 text-paper"
+                  />
+                </div>
+              ))}
+
+              <div className="field">
+                <label htmlFor="f-category" className="text-paper/50">
+                  {t("adm.category")}
+                </label>
+                <select
+                  id="f-category"
+                  value={draft.category}
+                  onChange={(e) => set("category", e.target.value)}
+                  className="select border-paper/25 bg-ink/50 text-paper"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {t(`cat.cat.${c}` as "cat.cat.mecanique")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="f-sort" className="text-paper/50">
+                  {t("adm.sortOrder")}
+                </label>
+                <input
+                  id="f-sort"
+                  type="number"
+                  min={0}
+                  value={draft.sortOrder}
+                  onChange={(e) => set("sortOrder", Number(e.target.value))}
+                  className="input border-paper/25 bg-ink/50 text-paper"
+                />
+              </div>
+            </div>
+
+            <label className="mt-3 flex items-center gap-2 text-xs text-paper/60">
+              <input
+                type="checkbox"
+                checked={draft.active}
+                onChange={(e) => set("active", e.target.checked)}
+                className="h-3.5 w-3.5 accent-[#b8873c]"
+              />
+              {t("adm.active")}
+            </label>
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-paper/15 pt-4">
+              <button type="button" onClick={() => setEditing(null)} className="btn btn--ghost btn--sm text-paper">
+                {t("adm.cancel")}
+              </button>
+              <button type="button" onClick={save} disabled={busy} className="btn btn--primary btn--sm">
+                {busy ? t("adm.saving") : t("adm.save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AdminShell>
+  );
+}

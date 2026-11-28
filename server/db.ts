@@ -1,31 +1,414 @@
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
-// Write the app's queries here using the shared `db` handle + Drizzle. Keep raw
-// SQL/ORM here (not in routers) so procedures stay thin. Example (items) shows
-// the expected owner-scoping pattern — every query is filtered by the current
-// user so one user can't touch another's rows.
-import { and, desc, eq } from "drizzle-orm";
-import { db } from "./_core/db";
-import { items } from "../drizzle/schema";
+// All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
+// is filtered by the owner id passed in from `ctx.user.id`.
+import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { atomic, db, isUniqueViolation } from "./_core/db";
+import { orderEvents, orderItems, orders, products, quoteRequests, users } from "../drizzle/schema";
 
-export async function listItemsByOwner(ownerId: string) {
-  return db.select().from(items).where(eq(items.ownerId, ownerId)).orderBy(desc(items.createdAt));
+// ── Typed business errors (mapped to TRPCError in routers.ts) ────────────────
+export class DuplicateCodeError extends Error {}
+export class EmptyOrderError extends Error {}
+export class UnknownProductError extends Error {}
+export class OrderNotFoundError extends Error {}
+
+// ── Products ────────────────────────────────────────────────────────────────
+export type ProductInput = {
+  code: string;
+  nsn?: string | null;
+  category: string;
+  platform: string;
+  material?: string | null;
+  nameFr: string;
+  nameTr: string;
+  nameAr: string;
+  specFr?: string | null;
+  specTr?: string | null;
+  specAr?: string | null;
+  imageKey?: string | null;
+  active?: boolean;
+  sortOrder?: number;
+};
+
+export async function listActiveProducts() {
+  return db
+    .select()
+    .from(products)
+    .where(eq(products.active, true))
+    .orderBy(asc(products.sortOrder), asc(products.code));
 }
 
-export async function createItem(input: { ownerId: string; title: string; notes?: string; coverUrl?: string }) {
+export async function listAllProducts() {
+  return db.select().from(products).orderBy(asc(products.sortOrder), asc(products.code));
+}
+
+export async function searchActiveProducts(term: string) {
+  const t = `%${term}%`;
+  return db
+    .select()
+    .from(products)
+    .where(
+      and(
+        eq(products.active, true),
+        or(
+          ilike(products.code, t),
+          ilike(products.nsn, t),
+          ilike(products.platform, t),
+          ilike(products.nameFr, t),
+          ilike(products.nameTr, t),
+          ilike(products.nameAr, t),
+        ),
+      ),
+    )
+    .orderBy(asc(products.sortOrder), asc(products.code));
+}
+
+export async function createProduct(input: ProductInput) {
+  try {
+    const [row] = await db
+      .insert(products)
+      .values({
+        code: input.code,
+        nsn: input.nsn ?? null,
+        category: input.category,
+        platform: input.platform,
+        material: input.material ?? null,
+        nameFr: input.nameFr,
+        nameTr: input.nameTr,
+        nameAr: input.nameAr,
+        specFr: input.specFr ?? null,
+        specTr: input.specTr ?? null,
+        specAr: input.specAr ?? null,
+        imageKey: input.imageKey ?? null,
+        active: input.active ?? true,
+        sortOrder: input.sortOrder ?? 0,
+      })
+      .returning();
+    return row;
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new DuplicateCodeError("Ce code référence existe déjà.");
+    throw e;
+  }
+}
+
+export async function updateProduct(id: string, patch: Partial<ProductInput>) {
+  try {
+    const [row] = await db
+      .update(products)
+      .set({
+        ...(patch.code !== undefined ? { code: patch.code } : {}),
+        ...(patch.nsn !== undefined ? { nsn: patch.nsn } : {}),
+        ...(patch.category !== undefined ? { category: patch.category } : {}),
+        ...(patch.platform !== undefined ? { platform: patch.platform } : {}),
+        ...(patch.material !== undefined ? { material: patch.material } : {}),
+        ...(patch.nameFr !== undefined ? { nameFr: patch.nameFr } : {}),
+        ...(patch.nameTr !== undefined ? { nameTr: patch.nameTr } : {}),
+        ...(patch.nameAr !== undefined ? { nameAr: patch.nameAr } : {}),
+        ...(patch.specFr !== undefined ? { specFr: patch.specFr } : {}),
+        ...(patch.specTr !== undefined ? { specTr: patch.specTr } : {}),
+        ...(patch.specAr !== undefined ? { specAr: patch.specAr } : {}),
+        ...(patch.imageKey !== undefined ? { imageKey: patch.imageKey } : {}),
+        ...(patch.active !== undefined ? { active: patch.active } : {}),
+        ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
+      })
+      .where(eq(products.id, id))
+      .returning();
+    return row ?? null;
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new DuplicateCodeError("Ce code référence existe déjà.");
+    throw e;
+  }
+}
+
+// ── Quote requests ──────────────────────────────────────────────────────────
+export type QuoteInput = {
+  fullName: string;
+  company?: string | null;
+  email: string;
+  phone?: string | null;
+  country?: string | null;
+  productCode?: string | null;
+  quantity?: string | null;
+  message: string;
+  locale: string;
+};
+
+export async function createQuote(input: QuoteInput) {
   const [row] = await db
-    .insert(items)
+    .insert(quoteRequests)
     .values({
-      ownerId: input.ownerId,
-      title: input.title,
-      notes: input.notes ?? null,
-      coverUrl: input.coverUrl ?? null,
+      fullName: input.fullName,
+      company: input.company ?? null,
+      email: input.email.toLowerCase(),
+      phone: input.phone ?? null,
+      country: input.country ?? null,
+      productCode: input.productCode ?? null,
+      quantity: input.quantity ?? null,
+      message: input.message,
+      locale: input.locale,
     })
     .returning();
   return row;
 }
 
-export async function deleteItem(id: string, ownerId: string) {
-  // Owner-scoped delete: the WHERE guarantees a user can only delete own rows.
-  await db.delete(items).where(and(eq(items.id, id), eq(items.ownerId, ownerId)));
-  return { ok: true };
+/** Anti-spam: how many submissions this address made in the last `minutes`. */
+export async function recentQuoteCount(email: string, minutes = 10) {
+  const since = new Date(Date.now() - minutes * 60_000);
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(quoteRequests)
+    .where(and(eq(quoteRequests.email, email.toLowerCase()), gte(quoteRequests.createdAt, since)));
+  return row?.n ?? 0;
+}
+
+export async function listQuotes(status?: string) {
+  const base = db.select().from(quoteRequests);
+  const rows = status
+    ? await base.where(eq(quoteRequests.status, status)).orderBy(desc(quoteRequests.createdAt))
+    : await base.orderBy(desc(quoteRequests.createdAt));
+  return rows;
+}
+
+export async function setQuoteStatus(id: string, status: string) {
+  const [row] = await db
+    .update(quoteRequests)
+    .set({ status })
+    .where(eq(quoteRequests.id, id))
+    .returning();
+  return row ?? null;
+}
+
+export async function markQuoteEmail(id: string, sent: boolean, error?: string | null) {
+  await db
+    .update(quoteRequests)
+    .set({ emailSent: sent, emailError: error ?? null })
+    .where(eq(quoteRequests.id, id));
+}
+
+export async function quoteStats() {
+  const rows = await db
+    .select({ status: quoteRequests.status, n: sql<number>`count(*)::int` })
+    .from(quoteRequests)
+    .groupBy(quoteRequests.status);
+  const out: Record<string, number> = { new: 0, read: 0, quoted: 0, closed: 0 };
+  for (const r of rows) out[r.status] = r.n;
+  return out;
+}
+
+// ── Orders ──────────────────────────────────────────────────────────────────
+export const ORDER_STATUSES = [
+  "submitted",
+  "review",
+  "production",
+  "shipped",
+  "delivered",
+  "cancelled",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+/** SS-2026-0001 — next free number for the current year. */
+async function nextOrderReference(): Promise<string> {
+  const year = new Date().getFullYear();
+  const prefix = `SS-${year}-`;
+  const rows = await db
+    .select({ ref: orders.reference })
+    .from(orders)
+    .where(ilike(orders.reference, `${prefix}%`));
+  let max = 0;
+  for (const r of rows) {
+    const n = Number(r.ref.slice(prefix.length));
+    if (Number.isFinite(n) && n > max) max = n;
+  }
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
+}
+
+export type NewOrderItem = { productId: string; quantity: number };
+
+/**
+ * Creates an order with its lines and its first tracking event.
+ * Product code/name are resolved SERVER-SIDE from the catalogue, so a client
+ * cannot inject arbitrary text into an order line.
+ */
+export async function createOrder(input: {
+  userId: string;
+  items: NewOrderItem[];
+  customerNote?: string | null;
+}) {
+  if (input.items.length === 0) throw new EmptyOrderError("La commande ne contient aucune référence.");
+
+  const ids = [...new Set(input.items.map((i) => i.productId))];
+  const found = await db.select().from(products).where(inArray(products.id, ids));
+  const byId = new Map(found.map((p) => [p.id, p]));
+  for (const id of ids) {
+    const p = byId.get(id);
+    if (!p || !p.active) throw new UnknownProductError("Une référence de la commande n'est plus disponible.");
+  }
+
+  const lines = input.items.map((i) => {
+    const p = byId.get(i.productId)!;
+    return {
+      productId: p.id,
+      productCode: p.code,
+      productName: p.nameFr,
+      quantity: Math.max(1, Math.min(9999, Math.trunc(i.quantity))),
+    };
+  });
+
+  // The reference is derived from a read, so two concurrent orders can compute
+  // the same number. The UNIQUE index is the real guard: retry on collision.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const reference = await nextOrderReference();
+    const orderId = crypto.randomUUID();
+    try {
+      const [orderRows] = await atomic((d) => [
+        d
+          .insert(orders)
+          .values({
+            id: orderId,
+            userId: input.userId,
+            reference,
+            status: "submitted",
+            customerNote: input.customerNote ?? null,
+          })
+          .returning(),
+        d.insert(orderItems).values(lines.map((l) => ({ orderId, ...l }))).returning(),
+        d.insert(orderEvents).values({ orderId, status: "submitted", note: null }).returning(),
+      ]);
+      return orderRows[0];
+    } catch (e) {
+      if (isUniqueViolation(e)) continue;
+      throw e;
+    }
+  }
+  throw new Error("Impossible d'attribuer une référence de commande, réessayez.");
+}
+
+async function attachItems<T extends { id: string }>(rows: T[]) {
+  if (rows.length === 0) return rows.map((r) => ({ ...r, items: [] as (typeof orderItems.$inferSelect)[] }));
+  const ids = rows.map((r) => r.id);
+  const items = await db.select().from(orderItems).where(inArray(orderItems.orderId, ids));
+  const byOrder = new Map<string, (typeof orderItems.$inferSelect)[]>();
+  for (const it of items) {
+    const arr = byOrder.get(it.orderId) ?? [];
+    arr.push(it);
+    byOrder.set(it.orderId, arr);
+  }
+  return rows.map((r) => ({ ...r, items: byOrder.get(r.id) ?? [] }));
+}
+
+export async function listOrdersByUser(userId: string) {
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.createdAt));
+  return attachItems(rows);
+}
+
+export async function getOrderForUser(id: string, userId: string) {
+  const [row] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, id), eq(orders.userId, userId)))
+    .limit(1);
+  if (!row) return null;
+  const [withItems] = await attachItems([row]);
+  const events = await db
+    .select()
+    .from(orderEvents)
+    .where(eq(orderEvents.orderId, id))
+    .orderBy(asc(orderEvents.createdAt));
+  return { ...withItems, events };
+}
+
+export async function listAllOrders(status?: string) {
+  const rows = status
+    ? await db
+        .select({
+          order: orders,
+          customerEmail: users.email,
+          customerName: users.name,
+        })
+        .from(orders)
+        .leftJoin(users, eq(orders.userId, users.id))
+        .where(eq(orders.status, status))
+        .orderBy(desc(orders.createdAt))
+    : await db
+        .select({
+          order: orders,
+          customerEmail: users.email,
+          customerName: users.name,
+        })
+        .from(orders)
+        .leftJoin(users, eq(orders.userId, users.id))
+        .orderBy(desc(orders.createdAt));
+
+  const flat = rows.map((r) => ({ ...r.order, customerEmail: r.customerEmail, customerName: r.customerName }));
+  return attachItems(flat);
+}
+
+export async function getOrderById(id: string) {
+  const [row] = await db.select().from(orders).where(eq(orders.id, id)).limit(1);
+  if (!row) return null;
+  const [withItems] = await attachItems([row]);
+  const events = await db
+    .select()
+    .from(orderEvents)
+    .where(eq(orderEvents.orderId, id))
+    .orderBy(asc(orderEvents.createdAt));
+  return { ...withItems, events };
+}
+
+export async function updateOrderStatus(input: {
+  orderId: string;
+  status: OrderStatus;
+  note?: string | null;
+  adminNote?: string | null;
+}) {
+  const [updated] = await atomic((d) => [
+    d
+      .update(orders)
+      .set({
+        status: input.status,
+        updatedAt: new Date(),
+        ...(input.adminNote !== undefined ? { adminNote: input.adminNote } : {}),
+      })
+      .where(eq(orders.id, input.orderId))
+      .returning(),
+    d
+      .insert(orderEvents)
+      .values({ orderId: input.orderId, status: input.status, note: input.note ?? null })
+      .returning(),
+  ]);
+  if (!updated[0]) throw new OrderNotFoundError("Commande introuvable.");
+  return updated[0];
+}
+
+export async function orderStats() {
+  const rows = await db
+    .select({ status: orders.status, n: sql<number>`count(*)::int` })
+    .from(orders)
+    .groupBy(orders.status);
+  const out: Record<string, number> = {};
+  for (const s of ORDER_STATUSES) out[s] = 0;
+  for (const r of rows) out[r.status] = r.n;
+  return out;
+}
+
+/** Contact details of the customer who owns an order (for status e-mails). */
+export async function getOrderCustomerEmail(orderId: string) {
+  const [row] = await db
+    .select({ email: users.email, name: users.name })
+    .from(orders)
+    .innerJoin(users, eq(orders.userId, users.id))
+    .where(eq(orders.id, orderId))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function countOrdersByUser(userId: string) {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(orders)
+    .where(eq(orders.userId, userId));
+  return row?.n ?? 0;
 }

@@ -330,3 +330,18 @@ use the tool, not these, so the migration files reach the workspace).
   overwritten by the next sync, and publish refuses the orphaned file.
 - A list the app ships with can still arrive empty (a failed query, a deleted
   row). Render its empty state; never read `[0]` of it unguarded.
+
+## Permissions and `_core`
+- An agent working on this app holds the intersection of three standings: the
+  person who asked, the creator of any custom agent the task passed through,
+  and the agent's own row in the app's agent settings. A refused write returns
+  `refused: ...` naming the missing role — relay it, do not retry it another way.
+- Publishing, production data writes, production secrets, member settings and
+  deleting the app are the owner's actions in Web Admin, never an agent's.
+- `_core/` is the platform SDK and no agent may edit it: a write there is
+  refused. Build on it from outside (`routers.ts`, `services/`, your own
+  components); if the user needs `_core` itself changed, a member does it in the
+  code editor, and the app stops receiving platform updates for those files.
+- `AGENT.md` is the owner's to edit; no agent may edit it either.
+- Big changes (more than 8 files, any delete or rename, a migration that drops
+  a column or table) get a short plan and the user's confirmation first.

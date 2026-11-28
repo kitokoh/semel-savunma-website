@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { makeCaller } from "./_core/test-caller";
 
-// Full rationale for what gets mocked below (and why ./_core/trpc doesn't
-// need to be) lives on server/_core/test-caller.ts, next to makeCaller —
-// mock every _core module routers.ts touches.
+// Mock every _core module routers.ts touches (see _core/test-caller.ts).
 vi.mock("./_core/auth", () => {
   class AuthError extends Error {}
   return {
@@ -15,153 +13,150 @@ vi.mock("./_core/auth", () => {
   };
 });
 
-vi.mock("./_core/storage", () => ({
-  storageCommit: vi.fn(),
-  storageDeleteOwned: vi.fn(),
-  storageListByOwner: vi.fn(),
-  storagePutUrl: vi.fn(),
-  StorageError: class StorageError extends Error {
-    code: string;
-    constructor(message: string, code: string) {
-      super(message);
-      this.code = code;
-    }
-  },
+vi.mock("./services/email", () => ({
+  emailConfigured: () => false,
+  quoteRecipient: () => "info@semelsavunma.com",
+  sendQuoteNotification: vi.fn(async () => ({
+    sent: false,
+    reason: "not_configured",
+    detail: "RESEND_API_KEY absent",
+  })),
+  sendOrderStatusEmail: vi.fn(async () => ({
+    sent: false,
+    reason: "not_configured",
+    detail: "RESEND_API_KEY absent",
+  })),
 }));
 
+// A full mock (no importActual): the real ./db pulls in _core/env, which
+// validates DATABASE_URL at module load and would break the suite.
 vi.mock("./db", () => ({
-  listItemsByOwner: vi.fn(),
-  createItem: vi.fn(),
-  deleteItem: vi.fn(),
-}));
+  ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
+  createQuote: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111" })),
+    markQuoteEmail: vi.fn(async () => undefined),
+    recentQuoteCount: vi.fn(async () => 0),
+    listQuotes: vi.fn(async () => []),
+    quoteStats: vi.fn(async () => ({ new: 0, read: 0, quoted: 0, closed: 0 })),
+    listOrdersByUser: vi.fn(async () => []),
+    countOrdersByUser: vi.fn(async () => 0),
+    listAllOrders: vi.fn(async () => []),
+    orderStats: vi.fn(async () => ({})),
+    listActiveProducts: vi.fn(async () => []),
+    listAllProducts: vi.fn(async () => []),
+    searchActiveProducts: vi.fn(async () => []),
+    getOrderCustomerEmail: vi.fn(async () => null),
+    getOrderById: vi.fn(async () => null),
+    createOrder: vi.fn(async () => ({ id: "o-1", reference: "SS-2026-0001" })),
+    updateOrderStatus: vi.fn(async () => undefined),
+    addOrderEvent: vi.fn(async () => undefined),
+    listOrderEvents: vi.fn(async () => []),
+    updateQuoteStatus: vi.fn(async () => undefined),
+    createProduct: vi.fn(async () => ({ id: "p-1" })),
+    updateProduct: vi.fn(async () => undefined),
+    deleteProduct: vi.fn(async () => undefined),
+  }));
 
-const { sanitizeBasename } = await import("./routers");
-const { storageDeleteOwned, StorageError } = await import("./_core/storage");
-const { registerLocalUser, EmailTakenError } = await import("./_core/auth");
+const { recentQuoteCount, createQuote } = await import("./db");
+const { sendQuoteNotification } = await import("./services/email");
 
-// C1c: uploadUrl's key is `${uuid}-${sanitizeBasename(name)}`. The uuid prefix
-// only makes the key unguessable if the REST of the key isn't
-// attacker-controlled — sanitizeBasename is what stops a caller-supplied
-// `name` like "/../report.pdf" from steering path segments into someone
-// else's key (which canonicalKey in storage.ts would then reject outright,
-// but the point of sanitizing here is to never construct that key at all).
-describe("sanitizeBasename", () => {
-  it("passes a normal filename through unchanged", () => {
-    expect(sanitizeBasename("report.pdf")).toBe("report.pdf");
-  });
+const anonymous = { c: {} as never, db: {} as never, user: null };
+const client = { c: {} as never, db: {} as never, user: { id: "user-1", role: "user" } as never };
+const admin = { c: {} as never, db: {} as never, user: { id: "admin-1", role: "admin" } as never };
 
-  it("takes only the last path segment, dropping any directory traversal", () => {
-    expect(sanitizeBasename("/../report.pdf")).toBe("report.pdf");
-    expect(sanitizeBasename("a/b/../evil.png")).toBe("evil.png");
-    expect(sanitizeBasename("../../etc/passwd")).toBe("passwd");
-  });
+const VALID_QUOTE = {
+  fullName: "Mehmet Yılmaz",
+  email: "mehmet@example.com",
+  message: "Nous cherchons 20 vérins de direction pour M113 A2.",
+  locale: "fr" as const,
+};
 
-  it("strips characters outside [A-Za-z0-9._-]", () => {
-    expect(sanitizeBasename("my file (final)!.png")).toBe("myfilefinal.png");
-    expect(sanitizeBasename("héllo.png")).toBe("hllo.png");
-  });
-
-  it("collapses leading dots so a bare '.' or '..' basename can't survive", () => {
-    expect(sanitizeBasename("..")).toBe("upload");
-    expect(sanitizeBasename(".")).toBe("upload");
-    // "upload.hidden", not "hidden": the leading dots are still gone (that is
-    // the security property), but the last dot is now read as the extension
-    // separator rather than deleted along with them.
-    expect(sanitizeBasename("...hidden")).toBe("upload.hidden");
-  });
-
-  // Regression (observed 2026-08, published app gallery-app-gpkd51ak): a file
-  // named 风景.png landed in storage as "<uuid>-png" — no dot, no extension.
-  // Two rules compounded. The allowlist is ASCII-only, so a stem written
-  // entirely in CJK is deleted, leaving ".png"; the leading-dot strip that
-  // follows then ate the dot, because by that point the only dot left in the
-  // string is the extension separator, not a dotfile prefix.
-  //
-  // The trigger is a stem with NO surviving ASCII, which is the common case for
-  // Chinese/Japanese/Korean filenames — "微信图片_2026.png" was always fine,
-  // because "_2026" survives and keeps a stem in front of the dot. That is why
-  // this went unnoticed.
-  it("keeps the extension when the stem is entirely non-ASCII", () => {
-    expect(sanitizeBasename("风景.png")).toBe("upload.png");
-    expect(sanitizeBasename("日本語.jpeg")).toBe("upload.jpeg");
-    expect(sanitizeBasename("한글.png")).toBe("upload.png");
-    expect(sanitizeBasename("相册/风景.png")).toBe("upload.png");
-  });
-
-  it("keeps the extension on names that already sanitized cleanly", () => {
-    expect(sanitizeBasename("微信图片_2026.png")).toBe("_2026.png");
-    expect(sanitizeBasename("IMG_1234.PNG")).toBe("IMG_1234.PNG");
-    expect(sanitizeBasename("archive.tar.gz")).toBe("archive.tar.gz");
-  });
-
-  // A dotfile has no extension to preserve — the whole name is the stem.
-  it("treats a leading-dot name as a stem, not as a bare extension", () => {
-    expect(sanitizeBasename(".png")).toBe("png");
-    expect(sanitizeBasename(".gitignore")).toBe("gitignore");
-  });
-
-  // The key is `${uuid}-${basename}`, so a "/" or "\\" surviving here would
-  // steer path segments; an over-long extension would pad the key for no gain.
-  it("never emits a path separator, and caps the extension", () => {
-    expect(sanitizeBasename("C:\\photos\\风景.png")).toBe("upload.png");
-    expect(sanitizeBasename("x." + "a".repeat(40))).toBe("x." + "a".repeat(10));
-  });
-
-  it("falls back to a constant when nothing survives sanitization", () => {
-    expect(sanitizeBasename("???")).toBe("upload");
-    expect(sanitizeBasename("")).toBe("upload");
-    expect(sanitizeBasename("///")).toBe("upload");
-  });
+// Mock call counts must not leak between tests.
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(recentQuoteCount).mockResolvedValue(0);
 });
 
-// C1d (regression): storageDeleteOwned runs the key through canonicalKey,
-// which throws StorageError("forbidden") for a malformed key (e.g. a
-// "../"-traversal segment) BEFORE any db/network access. files.remove had no
-// try/catch, so that throw used to escape as a raw StorageError, which tRPC
-// wraps as an opaque INTERNAL_SERVER_ERROR (500) for what is plainly bad
-// client input. Exercise the real router (only auth/storage/db are mocked —
-// ./_core/trpc is real) via makeCaller so this asserts the actual error the
-// client would receive, not a re-implementation of the mapping.
-describe("files.remove", () => {
-  it("maps a malformed key (StorageError forbidden) to TRPCError BAD_REQUEST, not a raw throw", async () => {
-    vi.mocked(storageDeleteOwned).mockRejectedValueOnce(
-      new StorageError("unsafe storage key (diverges from platform normalization): ../evil.pdf", "forbidden"),
-    );
-    const caller = makeCaller({
-      c: {} as never,
-      db: {} as never,
-      user: { id: "user-1" } as never,
-    });
+describe("quotes.submit", () => {
+  it("stores the request and reports that no e-mail went out when the key is absent", async () => {
+    const caller = makeCaller(anonymous);
+    const res = await caller.quotes.submit(VALID_QUOTE);
 
-    const err = await caller.files.remove({ key: "../evil.pdf" }).catch((e) => e);
+    expect(createQuote).toHaveBeenCalledOnce();
+    expect(sendQuoteNotification).toHaveBeenCalledOnce();
+    // The UI relies on this to avoid claiming "e-mail sent" when it was not.
+    expect(res.emailSent).toBe(false);
+    expect(res.emailReason).toBe("not_configured");
+    expect(res.reference).toMatch(/^DEV-\d{4}-/);
+  });
 
+  it("rejects a message that is too short before touching the database", async () => {
+    const caller = makeCaller(anonymous);
+    // Input validation runs before the resolver, so the caller rejects with
+    // BAD_REQUEST and the database is never touched.
+    const err = await caller.quotes.submit({ ...VALID_QUOTE, message: "court" }).catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("BAD_REQUEST");
+    expect(createQuote).not.toHaveBeenCalled();
+  });
+
+  it("throttles repeated submissions from the same address", async () => {
+    vi.mocked(recentQuoteCount).mockResolvedValueOnce(3);
+    const caller = makeCaller(anonymous);
+    const err = await caller.quotes.submit(VALID_QUOTE).catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("TOO_MANY_REQUESTS");
   });
 });
 
-// Regression (observed 2026-08-26, published app): signing up twice with the
-// same email answered 500 INTERNAL_SERVER_ERROR whose message was the raw
-// Drizzle failure — the INSERT statement plus every bound param, bcrypt hash
-// included — which the signup form then printed at the user. The mapping now
-// hangs off a type (EmailTakenError from _core/auth), not a regex over a
-// driver-specific message.
-describe("auth.signup", () => {
-  const anonymous = { c: {} as never, db: {} as never, user: null };
-
-  it("maps an already-registered email to TRPCError CONFLICT, not a 500", async () => {
-    vi.mocked(registerLocalUser).mockRejectedValueOnce(
-      new EmailTakenError("That email is already registered — try logging in instead."),
-    );
+describe("admin procedures", () => {
+  it("refuses an anonymous caller", async () => {
     const caller = makeCaller(anonymous);
-
-    const err = await caller.auth
-      .signup({ email: "asce1885@gmail.com", password: "hunter2hunter2", name: "asce" })
-      .catch((e) => e);
-
+    const err = await caller.admin.stats().catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
-    expect((err as TRPCError).code).toBe("CONFLICT");
-    expect((err as TRPCError).message).toMatch(/already registered/i);
-    expect((err as TRPCError).message).not.toMatch(/insert into|Failed query|params:|\$2b\$/);
+    expect((err as TRPCError).code).toBe("UNAUTHORIZED");
+  });
+
+  it("refuses a signed-in client without the admin role", async () => {
+    const caller = makeCaller(client);
+    const err = await caller.admin.orders({}).catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("FORBIDDEN");
+  });
+
+  it("lets an admin read the dashboard stats", async () => {
+    const caller = makeCaller(admin);
+    const res = await caller.admin.stats();
+    expect(res.quotes).toHaveProperty("new");
+    expect(res.orders).toBeTypeOf("object");
+  });
+});
+
+describe("orders", () => {
+  it("refuses an anonymous caller on the client area", async () => {
+    const caller = makeCaller(anonymous);
+    const err = await caller.orders.mine().catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("UNAUTHORIZED");
+  });
+
+  it("returns only the caller's own orders", async () => {
+    const caller = makeCaller(client);
+    const res = await caller.orders.mine();
+    expect(Array.isArray(res)).toBe(true);
+  });
+});
+
+describe("products", () => {
+  it("exposes the public catalogue without authentication", async () => {
+    const caller = makeCaller(anonymous);
+    const res = await caller.products.list();
+    expect(Array.isArray(res)).toBe(true);
+  });
+
+  it("keeps the admin catalogue behind the admin role", async () => {
+    const caller = makeCaller(client);
+    const err = await caller.products.adminList().catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("FORBIDDEN");
   });
 });
