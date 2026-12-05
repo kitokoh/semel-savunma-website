@@ -126,6 +126,32 @@ export const quoteRequests = pgTable(
   ],
 );
 
+/**
+ * Demandes d'annulation / retour / panne, reprises du formulaire
+ * `/iade-ve-iptal-formu` du site d'origine (e-mail + numéro de commande).
+ *
+ * Le site d'origine ne publie pas de texte de politique au-delà des conditions
+ * d'annulation et de retour ; on enregistre donc la demande et on la transmet
+ * au service commercial, sans promettre de traitement automatique.
+ */
+export const returnRequests = pgTable(
+  "return_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    orderReference: text("order_reference").notNull(),
+    /** panne | iade | iptal */
+    kind: text("kind").notNull().default("iade"),
+    message: text("message"),
+    locale: text("locale").notNull().default("tr"),
+    status: text("status").notNull().default("new"), // new | read | closed
+    emailSent: boolean("email_sent").notNull().default(false),
+    emailError: text("email_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("returns_created_idx").on(t.createdAt), index("returns_email_idx").on(t.email)],
+);
+
 /** Commandes passées par un client connecté. */
 export const orders = pgTable(
   "orders",

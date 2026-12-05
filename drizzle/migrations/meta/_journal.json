@@ -64,6 +64,13 @@
       "when": 1797000002000,
       "tag": "0007_catalogue_legacy_slugs",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797000003000,
+      "tag": "0008_return_requests",
+      "breakpoints": true
     }
   ]
 }

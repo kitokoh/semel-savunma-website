@@ -10,6 +10,7 @@ import Corporate from "./pages/Corporate";
 import Capabilities from "./pages/Capabilities";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
+import Returns from "./pages/Returns";
 import Contact from "./pages/Contact";
 import Legal from "./pages/Legal";
 import InstitutionalRoute from "./pages/InstitutionalRoute";
@@ -102,7 +103,19 @@ export default function App() {
             <ProductDetail />
           </PublicLayout>
         </Route>
+        {/* Formulaire de retour / annulation du site d'origine. */}
+        <Route path="/iade-ve-iptal-formu">
+          <PublicLayout>
+            <Returns />
+          </PublicLayout>
+        </Route>
         <Route path="/iletisim">
+          <PublicLayout>
+            <Contact />
+          </PublicLayout>
+        </Route>
+        {/* Adresse du formulaire de contact du site d'origine. */}
+        <Route path="/iletisim-formu">
           <PublicLayout>
             <Contact />
           </PublicLayout>

@@ -12,6 +12,7 @@ import {
   quoteRecipient,
   sendOrderStatusEmail,
   sendQuoteNotification,
+  sendReturnNotification,
 } from "./services/email";
 
 // ── Auth ────────────────────────────────────────────────────────────────────
@@ -193,6 +194,48 @@ const quotesRouter = router({
   stats: adminProcedure.query(() => q.quoteStats()),
 });
 
+// ── Demandes de retour / annulation ──────────────────────────────────────────
+// Reprise du formulaire `/iade-ve-iptal-formu` du site d'origine : l'e-mail et
+// le numéro de commande suffisent à ouvrir un dossier.
+const returnInput = z.object({
+  email: z.email("Adresse e-mail invalide."),
+  orderReference: z.string().min(3, "Indiquez votre numéro de commande.").max(60),
+  kind: z.enum(["panne", "iade", "iptal"]).default("iade"),
+  message: z.string().max(4000).nullish(),
+  locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("tr"),
+});
+
+const returnsRouter = router({
+  submit: publicProcedure.input(returnInput).mutation(async ({ input }) => {
+    const recent = await q.recentReturnCount(input.email, 10);
+    if (recent >= 3) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Trop de demandes envoyées récemment depuis cette adresse. Réessayez dans quelques minutes.",
+      });
+    }
+
+    const row = await q.createReturnRequest(input);
+    const reference = `IADE-${new Date().getFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
+
+    const outcome = await sendReturnNotification({ ...input, reference });
+    await q.markReturnEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail);
+
+    return {
+      id: row.id,
+      reference,
+      emailSent: outcome.sent,
+      emailReason: outcome.sent ? null : outcome.reason,
+      emailDetail: outcome.sent ? null : outcome.detail,
+    };
+  }),
+
+  deliveryStatus: publicProcedure.query(() => ({
+    configured: emailConfigured(),
+    recipient: quoteRecipient(),
+  })),
+});
+
 // ── Commandes client ────────────────────────────────────────────────────────
 const ordersRouter = router({
   mine: protectedProcedure.query(({ ctx }) => q.listOrdersByUser(ctx.user.id)),
@@ -291,6 +334,7 @@ export const appRouter = router({
   cms: cmsRouter,
   products: productsRouter,
   quotes: quotesRouter,
+  returns: returnsRouter,
   orders: ordersRouter,
   admin: adminRouter,
 });

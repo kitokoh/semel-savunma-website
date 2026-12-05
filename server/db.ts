@@ -10,6 +10,7 @@ import {
   productCategories,
   products,
   quoteRequests,
+  returnRequests,
   users,
 } from "../drizzle/schema";
 
@@ -297,6 +298,46 @@ export async function markQuoteEmail(id: string, sent: boolean, error?: string |
     .update(quoteRequests)
     .set({ emailSent: sent, emailError: error ?? null })
     .where(eq(quoteRequests.id, id));
+}
+
+// ── Demandes de retour / annulation ──────────────────────────────────────────
+export type ReturnInput = {
+  email: string;
+  orderReference: string;
+  kind: string;
+  message?: string | null;
+  locale: string;
+};
+
+export async function createReturnRequest(input: ReturnInput) {
+  const [row] = await db
+    .insert(returnRequests)
+    .values({
+      email: input.email.toLowerCase(),
+      orderReference: input.orderReference,
+      kind: input.kind,
+      message: input.message ?? null,
+      locale: input.locale,
+    })
+    .returning();
+  return row;
+}
+
+/** Anti-spam: combien de demandes cette adresse a envoyées en `minutes`. */
+export async function recentReturnCount(email: string, minutes = 10) {
+  const since = new Date(Date.now() - minutes * 60_000);
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(returnRequests)
+    .where(and(eq(returnRequests.email, email.toLowerCase()), gte(returnRequests.createdAt, since)));
+  return row?.n ?? 0;
+}
+
+export async function markReturnEmail(id: string, sent: boolean, error?: string | null) {
+  await db
+    .update(returnRequests)
+    .set({ emailSent: sent, emailError: error ?? null })
+    .where(eq(returnRequests.id, id));
 }
 
 export async function quoteStats() {
