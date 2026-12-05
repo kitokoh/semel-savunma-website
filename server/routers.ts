@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
+import { cmsRouter } from "./cms-router";
 import {
   emailConfigured,
   quoteRecipient,
@@ -113,7 +114,7 @@ const quoteInput = z.object({
   productCode: z.string().max(40).nullish(),
   quantity: z.string().max(40).nullish(),
   message: z.string().min(10, "Décrivez votre besoin en quelques mots.").max(4000),
-  locale: z.enum(["fr", "tr", "ar"]).default("fr"),
+  locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("fr"),
 });
 
 const quotesRouter = router({
@@ -259,6 +260,7 @@ const adminRouter = router({
 
 export const appRouter = router({
   auth: authRouter,
+  cms: cmsRouter,
   products: productsRouter,
   quotes: quotesRouter,
   orders: ordersRouter,

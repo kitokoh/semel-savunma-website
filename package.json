@@ -14,7 +14,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node scripts/seed-cms.mjs",
+    "content:manifest": "node scripts/build-content-manifest.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",

@@ -1,0 +1,252 @@
+// ── AGENT-OWNED: tRPC surface du CMS ─────────────────────────────────────────
+// Lecture publique (le site a besoin du contenu pour s'afficher) et écriture
+// réservée au rôle admin. Toute écriture journalise une révision.
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { router, publicProcedure, adminProcedure } from "./_core/trpc";
+import * as cms from "./cms";
+import { uploadImage, UploadError } from "./media-service";
+
+const localeEnum = z.enum(cms.LOCALES);
+
+const contentItem = z.object({
+  key: z.string().min(1).max(160),
+  locale: localeEnum,
+  value: z.string().max(20000),
+  section: z.string().max(60).optional(),
+  pageSlug: z.string().max(60).optional(),
+  label: z.string().max(200).nullish(),
+  kind: z.enum(["text", "textarea", "richtext", "image"]).optional(),
+});
+
+const pageInput = z.object({
+  slug: z
+    .string()
+    .min(1)
+    .max(60)
+    .regex(/^[a-z0-9-]+$/, "Le slug ne peut contenir que des minuscules, chiffres et tirets."),
+  path: z.string().min(1).max(120).regex(/^\//, "Le chemin doit commencer par /."),
+  titleFr: z.string().min(1).max(200),
+  titleEn: z.string().max(200).nullish(),
+  titleAr: z.string().max(200).nullish(),
+  titleTr: z.string().max(200).nullish(),
+  titleRu: z.string().max(200).nullish(),
+  titleUk: z.string().max(200).nullish(),
+  seoTitleFr: z.string().max(200).nullish(),
+  seoTitleEn: z.string().max(200).nullish(),
+  seoTitleAr: z.string().max(200).nullish(),
+  seoTitleTr: z.string().max(200).nullish(),
+  seoTitleRu: z.string().max(200).nullish(),
+  seoTitleUk: z.string().max(200).nullish(),
+  seoDescFr: z.string().max(400).nullish(),
+  seoDescEn: z.string().max(400).nullish(),
+  seoDescAr: z.string().max(400).nullish(),
+  seoDescTr: z.string().max(400).nullish(),
+  seoDescRu: z.string().max(400).nullish(),
+  seoDescUk: z.string().max(400).nullish(),
+  published: z.boolean().optional(),
+  inNav: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(999).optional(),
+});
+
+const mediaInput = z.object({
+  storageKey: z.string().min(1).max(300),
+  url: z.string().min(1).max(500),
+  filename: z.string().min(1).max(200),
+  contentType: z.string().max(120).nullish(),
+  size: z.number().int().nonnegative().nullish(),
+  width: z.number().int().positive().nullish(),
+  height: z.number().int().positive().nullish(),
+  folder: z.string().max(60).optional(),
+  altFr: z.string().max(300).nullish(),
+  altEn: z.string().max(300).nullish(),
+  altAr: z.string().max(300).nullish(),
+  altTr: z.string().max(300).nullish(),
+  altRu: z.string().max(300).nullish(),
+  altUk: z.string().max(300).nullish(),
+});
+
+const settingInput = z.object({
+  key: z.string().min(1).max(120),
+  value: z.string().max(5000),
+  label: z.string().max(200).nullish(),
+  group: z.string().max(60).optional(),
+  kind: z.enum(["text", "textarea", "email", "tel", "url"]).optional(),
+});
+
+function actor(ctx: { user: { id: string; email: string | null } }) {
+  return { id: ctx.user.id, email: ctx.user.email };
+}
+
+export const cmsRouter = router({
+  // ── Lecture publique ──────────────────────────────────────────────────────
+  /** Tout le contenu publié : le client le fusionne avec son dictionnaire. */
+  publicContent: publicProcedure.query(async () => {
+    const rows = await cms.listAllContent();
+    return rows.map((r) => ({ key: r.key, locale: r.locale, value: r.value, kind: r.kind }));
+  }),
+
+  publicPages: publicProcedure.query(async () => {
+    const rows = await cms.listPublishedPages();
+    return rows.map((p) => ({
+      slug: p.slug,
+      path: p.path,
+      inNav: p.inNav,
+      sortOrder: p.sortOrder,
+      titles: {
+        fr: p.titleFr,
+        en: p.titleEn,
+        ar: p.titleAr,
+        tr: p.titleTr,
+        ru: p.titleRu,
+        uk: p.titleUk,
+      },
+      seo: {
+        fr: { title: p.seoTitleFr, description: p.seoDescFr },
+        en: { title: p.seoTitleEn, description: p.seoDescEn },
+        ar: { title: p.seoTitleAr, description: p.seoDescAr },
+        tr: { title: p.seoTitleTr, description: p.seoDescTr },
+        ru: { title: p.seoTitleRu, description: p.seoDescRu },
+        uk: { title: p.seoTitleUk, description: p.seoDescUk },
+      },
+    }));
+  }),
+
+  publicSettings: publicProcedure.query(async () => {
+    const rows = await cms.listSettings();
+    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  }),
+
+  publicMedia: publicProcedure.query(async () => {
+    const rows = await cms.listMedia();
+    return rows.map((m) => ({
+      id: m.id,
+      url: m.url,
+      filename: m.filename,
+      folder: m.folder,
+      alt: { fr: m.altFr, en: m.altEn, ar: m.altAr, tr: m.altTr, ru: m.altRu, uk: m.altUk },
+    }));
+  }),
+
+  // ── Administration ────────────────────────────────────────────────────────
+  adminContent: adminProcedure
+    .input(z.object({ pageSlug: z.string().max(60).optional() }).optional())
+    .query(({ input }) => cms.listContentByPage(input?.pageSlug)),
+
+  saveContent: adminProcedure
+    .input(z.object({ items: z.array(contentItem).min(1).max(400) }))
+    .mutation(({ ctx, input }) => cms.saveContentBatch(input.items, actor(ctx))),
+
+  deleteContentKey: adminProcedure
+    .input(z.object({ key: z.string().min(1).max(160) }))
+    .mutation(({ ctx, input }) => cms.deleteContentKey(input.key, actor(ctx))),
+
+  adminPages: adminProcedure.query(() => cms.listPages()),
+
+  createPage: adminProcedure.input(pageInput).mutation(async ({ ctx, input }) => {
+    try {
+      return await cms.createPage(input, actor(ctx));
+    } catch (e) {
+      if (e instanceof Error && /unique|duplicate/i.test(e.message)) {
+        throw new TRPCError({ code: "CONFLICT", message: "Ce slug de page existe déjà." });
+      }
+      throw e;
+    }
+  }),
+
+  updatePage: adminProcedure
+    .input(z.object({ id: z.uuid(), patch: pageInput.partial() }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await cms.updatePage(input.id, input.patch, actor(ctx));
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Page introuvable." });
+      return row;
+    }),
+
+  deletePage: adminProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {
+    try {
+      const ok = await cms.deletePage(input.id, actor(ctx));
+      if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Page introuvable." });
+      return { ok };
+    } catch (e) {
+      if (e instanceof Error && /système/.test(e.message)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+      }
+      throw e;
+    }
+  }),
+
+  adminMedia: adminProcedure
+    .input(z.object({ folder: z.string().max(60).optional() }).optional())
+    .query(({ input }) => cms.listMedia(input?.folder)),
+
+  createMedia: adminProcedure.input(mediaInput).mutation(({ ctx, input }) => cms.createMedia(input, actor(ctx))),
+
+  updateMedia: adminProcedure
+    .input(
+      z.object({
+        id: z.uuid(),
+        patch: z.object({
+          altFr: z.string().max(300).nullish(),
+          altEn: z.string().max(300).nullish(),
+          altAr: z.string().max(300).nullish(),
+          altTr: z.string().max(300).nullish(),
+          altRu: z.string().max(300).nullish(),
+          altUk: z.string().max(300).nullish(),
+          folder: z.string().max(60).optional(),
+          filename: z.string().max(200).optional(),
+        }),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const row = await cms.updateMedia(input.id, input.patch, actor(ctx));
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Média introuvable." });
+      return row;
+    }),
+
+  deleteMedia: adminProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {
+    const row = await cms.deleteMedia(input.id, actor(ctx));
+    if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Média introuvable." });
+    return { ok: true, storageKey: row.storageKey };
+  }),
+
+  adminSettings: adminProcedure.query(() => cms.listSettings()),
+
+  saveSettings: adminProcedure
+    .input(z.object({ items: z.array(settingInput).min(1).max(200) }))
+    .mutation(({ ctx, input }) => cms.saveSettings(input.items, actor(ctx))),
+
+  revisions: adminProcedure
+    .input(z.object({ limit: z.number().int().min(1).max(300).optional() }).optional())
+    .query(({ input }) => cms.listRevisions(input?.limit ?? 100)),
+
+  restoreRevision: adminProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(({ ctx, input }) => cms.restoreRevision(input.id, actor(ctx))),
+
+  stats: adminProcedure.query(() => cms.cmsStats()),
+
+  /** Téléversement d'une image (base64) vers la médiathèque. */
+  uploadMedia: adminProcedure
+    .input(
+      z.object({
+        filename: z.string().min(1).max(200),
+        contentType: z.string().min(1).max(120),
+        dataBase64: z.string().min(1),
+        folder: z.string().max(60).optional(),
+        altFr: z.string().max(300).nullish(),
+        altEn: z.string().max(300).nullish(),
+        altAr: z.string().max(300).nullish(),
+        altTr: z.string().max(300).nullish(),
+        altRu: z.string().max(300).nullish(),
+        altUk: z.string().max(300).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await uploadImage(input, actor(ctx));
+      } catch (e) {
+        if (e instanceof UploadError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+        throw e;
+      }
+    }),
+});

@@ -1,6 +1,7 @@
 # Semel Savunma — site & portail (v2)
 
-Application full-stack : site vitrine trilingue, formulaire de devis avec envoi
+Application full-stack : site vitrine **multilingue (6 langues)**, **CMS intégré**
+pour éditer tout le contenu sans toucher au code, formulaire de devis avec envoi
 d'e-mail réel, espace client (commandes + suivi) et espace d'administration.
 
 > **Semel Savunma est une identité fictive.** Aucune société de ce nom n'existe.
@@ -24,12 +25,38 @@ demandeur. Chaque envoi est journalisé (`quote_requests.email_sent`,
 et l'interface le dit explicitement — elle n'affiche jamais « e-mail envoyé »
 quand rien n'est parti.
 
-### 2. Trilingue FR / TR / AR
-- Dictionnaire complet dans `client/src/i18n/dictionary.ts` (3 langues, ~250 clés).
+### 2. Multilingue FR / EN / AR / TR / RU / UK
+- Dictionnaire complet dans `client/src/i18n/dictionary.ts` (6 langues, ~530 clés).
 - `I18nProvider` applique `lang` et `dir` sur `<html>` : l'arabe passe en **RTL**.
 - Sélecteur de langue dans l'en-tête, préférence conservée en `localStorage`.
-- Les noms de produits sont stockés en trois langues en base (`name_fr`,
-  `name_tr`, `name_ar`) et résolus côté client.
+- Les noms de produits sont stockés en six langues en base et résolus côté client.
+
+### 2 bis. CMS — modifier le site sans toucher au code
+Tout le contenu éditorial vit en base (`content_entries`) et s'édite depuis
+`/admin/contenu`, comme dans WordPress :
+
+| Écran | Route | Ce qu'on y fait |
+|---|---|---|
+| Contenu | `/admin/contenu` | Choisir une page et une section, éditer chaque texte dans les 6 langues, onglets par langue avec compteur de clés traduites |
+| Pages | `/admin/pages` | Titre, adresse, ordre de navigation, publication et SEO par langue ; création de pages |
+| Médiathèque | `/admin/medias` | Téléverser des images, renseigner le texte alternatif dans les 6 langues, copier l'URL |
+| Réglages | `/admin/reglages` | Coordonnées, réseaux sociaux, raison sociale |
+| Historique | `/admin/historique` | Journal de chaque modification (qui, quand, avant → après) avec restauration en un clic |
+
+**Comment le contenu est résolu.** Le front lit la base d'abord ; si une clé n'y
+existe pas (ou si l'API ne répond pas), il retombe sur le dictionnaire compilé.
+Conséquence : une base vide n'affiche jamais un site blanc, et une clé ajoutée
+au code apparaît immédiatement même avant d'être traduite.
+
+**Images.** Les octets sont stockés en base (`media_blobs`) et servis par
+`GET /media/:id` avec un ETag fort et un cache navigateur d'un an. Ce choix
+évite un volume persistant : l'application tourne dans un conteneur dont le
+disque est effacé à chaque déploiement, une image écrite sur disque
+disparaîtrait. Limite : 8 Mo par image, formats JPEG/PNG/WebP/GIF/AVIF/SVG.
+
+**Historique.** Chaque écriture passe par `server/cms.ts`, qui enregistre la
+valeur précédente et la nouvelle dans `content_revisions` dans le même appel.
+L'écran Historique permet de restaurer une version antérieure.
 
 ### 3. Site dynamique
 | Espace | Routes | Accès |
@@ -80,8 +107,28 @@ pnpm test
 ## Migrations
 
 ```bash
-pnpm drizzle-kit generate
+pnpm db:generate   # génère une migration depuis drizzle/schema.ts
+pnpm db:migrate    # applique les migrations
 ```
 
-Le catalogue de référence (12 références trilingues) est inséré par une
-migration de données, donc présent aussi en production.
+Le catalogue de référence et **tout le contenu CMS initial** (5 pages,
+10 réglages, 3 156 lignes de contenu dans les 6 langues) sont insérés par des
+migrations de données (`0001_catalogue_reference.sql`, `0004_cms_seed.sql`),
+donc présents aussi en production dès le premier déploiement.
+
+## Ajouter ou modifier du contenu
+
+**Depuis l'interface** — c'est le cas normal : `/admin/contenu`, on choisit la
+page, la section et la langue, on édite, on enregistre. Aucun redéploiement.
+
+**Depuis le code** — pour ajouter une nouvelle clé :
+
+1. Ajouter la clé et sa traduction française dans `client/src/i18n/dictionary.ts`
+   (les 5 autres langues sont typées : une clé manquante casse le typecheck).
+2. `pnpm content:manifest` — la clé apparaît dans l'éditeur, rattachée à sa page.
+3. `pnpm db:seed` (ou `node scripts/export-seed-sql.mjs` pour la production).
+
+```bash
+pnpm content:manifest   # régénère client/src/i18n/content-manifest.ts
+pnpm db:seed            # insère les clés manquantes (n'écrase rien)
+```

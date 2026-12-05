@@ -1,7 +1,7 @@
 import { Route, Switch, Redirect } from "wouter";
 import Protected from "./_core/Protected";
 import { useAuth } from "./_core/useAuth";
-import { I18nProvider } from "./i18n/I18nProvider";
+import { ContentProvider } from "./i18n/ContentProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 
@@ -22,6 +22,11 @@ import AdminDashboard, { NotAdmin } from "./pages/admin/AdminDashboard";
 import AdminQuotes from "./pages/admin/AdminQuotes";
 import AdminOrders from "./pages/admin/AdminOrders";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminContent from "./pages/admin/cms/AdminContent";
+import AdminPages from "./pages/admin/cms/AdminPages";
+import AdminMedia from "./pages/admin/cms/AdminMedia";
+import AdminSettings from "./pages/admin/cms/AdminSettings";
+import AdminHistory from "./pages/admin/cms/AdminHistory";
 
 /** Public pages share the marketing chrome (header + footer). */
 function PublicLayout({ children }: { children: React.ReactNode }) {
@@ -59,7 +64,7 @@ function NotFound() {
 
 export default function App() {
   return (
-    <I18nProvider>
+    <ContentProvider>
       <Switch>
         {/* ── public ── */}
         <Route path="/">
@@ -139,9 +144,34 @@ export default function App() {
             <AdminProducts />
           </AdminOnly>
         </Route>
+        <Route path="/admin/contenu">
+          <AdminOnly>
+            <AdminContent />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/pages">
+          <AdminOnly>
+            <AdminPages />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/medias">
+          <AdminOnly>
+            <AdminMedia />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/reglages">
+          <AdminOnly>
+            <AdminSettings />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/historique">
+          <AdminOnly>
+            <AdminHistory />
+          </AdminOnly>
+        </Route>
 
         <Route component={NotFound} />
       </Switch>
-    </I18nProvider>
+    </ContentProvider>
   );
 }
