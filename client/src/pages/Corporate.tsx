@@ -190,6 +190,144 @@ export default function Corporate() {
         </div>
       </section>
 
+      {/* activités + approche de travail (page /sayfa/kurumsal d'origine) */}
+      <section className="border-b border-hairline py-16 md:py-24">
+        <div className="wrap">
+          <Reveal>
+            <SectionHead
+              eyebrow={locale === "tr" ? "01 — Faaliyet alanları" : locale === "fr" ? "01 — Domaines d'activité" : "٠١ — مجالات النشاط"}
+              title={
+                locale === "tr"
+                  ? "Üretim, tedarik ve Ar-Ge bir arada."
+                  : locale === "fr"
+                    ? "Production, approvisionnement et R&D réunis."
+                    : "الإنتاج والتوريد والبحث والتطوير معًا."
+              }
+              lead={
+                locale === "tr"
+                  ? "MES Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir."
+                  : locale === "fr"
+                    ? "MES Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange de véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques."
+                    : "تعمل MES Savunma للمؤسسات العامة والقطاع الخاص في قطع غيار المركبات العسكرية والمكونات الميكانيكية والكهروميكانيكية والمكونات الإلكترونية."
+              }
+            />
+          </Reveal>
+
+          <div className="mt-10 grid gap-px border border-hairline bg-hairline md:grid-cols-3">
+            {[
+              {
+                n: "01",
+                t: locale === "tr" ? "Üretim" : locale === "fr" ? "Production" : "الإنتاج",
+                h: locale === "tr" ? "İhtiyaca yönelik imalat" : locale === "fr" ? "Fabrication sur mesure" : "تصنيع حسب الحاجة",
+                b:
+                  locale === "tr"
+                    ? "Askerî araçların bakım ve yenileme projeleri için mekanik, hidrolik ve elektromekanik parça üretimi."
+                    : locale === "fr"
+                      ? "Fabrication de pièces mécaniques, hydrauliques et électromécaniques pour les projets de maintenance et de rénovation des véhicules militaires."
+                      : "تصنيع قطع ميكانيكية وهيدروليكية وكهروميكانيكية لمشاريع صيانة وتجديد المركبات العسكرية.",
+                href: "/kurumsal/uretim",
+                link: locale === "tr" ? "Üretim kabiliyetlerimiz" : locale === "fr" ? "Nos capacités de production" : "قدراتنا الإنتاجية",
+              },
+              {
+                n: "02",
+                t: locale === "tr" ? "Tedarik" : locale === "fr" ? "Approvisionnement" : "التوريد",
+                h: locale === "tr" ? "Geniş ürün kapsamı" : locale === "fr" ? "Une gamme étendue" : "نطاق منتجات واسع",
+                b:
+                  locale === "tr"
+                    ? "Yedek parçalardan elektronik komponentlere uzanan ürün gruplarında parça ve proje bazlı tedarik desteği."
+                    : locale === "fr"
+                      ? "Support d'approvisionnement par pièce et par projet sur des gammes allant des pièces de rechange aux composants électroniques."
+                      : "دعم التوريد بالقطعة وبالمشروع في مجموعات تمتد من قطع الغيار إلى المكونات الإلكترونية.",
+                href: "/kurumsal/tedarik",
+                link: locale === "tr" ? "Tedarik faaliyetlerimiz" : locale === "fr" ? "Nos activités d'approvisionnement" : "أنشطة التوريد لدينا",
+              },
+              {
+                n: "03",
+                t: "Ar-Ge",
+                h: locale === "tr" ? "Yerlileştirme odağı" : locale === "fr" ? "Priorité à la localisation" : "أولوية التوطين",
+                b:
+                  locale === "tr"
+                    ? "Tedarikinde güçlük yaşanan ürünlerin yerli imkânlarla geliştirilmesine ve yeniden üretimine yönelik çalışmalar."
+                    : locale === "fr"
+                      ? "Travaux de développement et de reproduction locale de produits difficiles à approvisionner."
+                      : "أعمال تطوير وإعادة إنتاج محلية للمنتجات الصعبة التوريد.",
+                href: "/kurumsal/arge",
+                link: locale === "tr" ? "Ar-Ge yaklaşımımız" : locale === "fr" ? "Notre approche R&D" : "نهجنا في البحث والتطوير",
+              },
+            ].map((c, i) => (
+              <Reveal key={c.n} delay={i * 50}>
+                <div className="flex h-full flex-col bg-white p-6 md:p-8">
+                  <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brass">{c.n}</span>
+                  <p className="mt-2 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">{c.t}</p>
+                  <h3 className="mt-2 font-display text-lg font-semibold text-ink">{c.h}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{c.b}</p>
+                  <Link href={c.href} className="mt-5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brass">
+                    {c.link} <span className="arw">→</span>
+                  </Link>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
+          <Reveal>
+            <div className="mt-14 grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-start">
+              <div>
+                <p className="eyebrow mb-2">{locale === "tr" ? "02 — Çalışma yaklaşımımız" : locale === "fr" ? "02 — Notre approche" : "٠٢ — نهج العمل"}</p>
+                <h2 className="display text-ink">
+                  {locale === "tr" ? "Teknik ihtiyaçları anlar, çözüm kapsamını netleştiririz." : locale === "fr" ? "Comprendre le besoin technique, préciser le périmètre." : "نفهم الاحتياج الفني ونحدد نطاق الحل."}
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+                  {locale === "tr"
+                    ? "Her projeyi kendi teknik ve ticari gereklilikleriyle ele alır; üretim, tedarik ve teslimat kapsamını bu ihtiyaçlar doğrultusunda değerlendiririz."
+                    : locale === "fr"
+                      ? "Chaque projet est traité selon ses exigences techniques et commerciales ; le périmètre de production, d'approvisionnement et de livraison est évalué à partir de ces besoins."
+                      : "نتعامل مع كل مشروع وفق متطلباته الفنية والتجارية، ونقيّم نطاق الإنتاج والتوريد والتسليم على أساس هذه الاحتياجات."}
+                </p>
+              </div>
+              <ul className="divide-y divide-hairline border-y border-hairline">
+                {[
+                  {
+                    t: locale === "tr" ? "İhtiyacı doğru tanımlama" : locale === "fr" ? "Définir précisément le besoin" : "تحديد الاحتياج بدقة",
+                    b:
+                      locale === "tr"
+                        ? "Parça numarası, kullanım yeri, miktar ve teknik doküman üzerinden değerlendirme."
+                        : locale === "fr"
+                          ? "Évaluation à partir du numéro de pièce, de l'usage, de la quantité et du dossier technique."
+                          : "التقييم انطلاقًا من رقم القطعة ومكان الاستخدام والكمية والوثائق الفنية.",
+                  },
+                  {
+                    t: locale === "tr" ? "Yerli üretime katkı" : locale === "fr" ? "Contribution à la production locale" : "المساهمة في الإنتاج المحلي",
+                    b:
+                      locale === "tr"
+                        ? "Temini güç parçalar için üretilebilirlik ve yerlileştirme imkânlarının incelenmesi."
+                        : locale === "fr"
+                          ? "Étude de la fabricabilité et des possibilités de localisation pour les pièces difficiles à approvisionner."
+                          : "دراسة إمكانية التصنيع والتوطين للقطع الصعبة التوريد.",
+                  },
+                  {
+                    t: locale === "tr" ? "Açık iletişim" : locale === "fr" ? "Communication ouverte" : "تواصل واضح",
+                    b:
+                      locale === "tr"
+                        ? "Teklif kapsamı, belge gereklilikleri ve teslimat beklentilerinin birlikte belirlenmesi."
+                        : locale === "fr"
+                          ? "Définition conjointe du périmètre du devis, des exigences documentaires et des attentes de livraison."
+                          : "تحديد مشترك لنطاق العرض ومتطلبات الوثائق وتوقعات التسليم.",
+                  },
+                ].map((it, i) => (
+                  <li key={it.t} className="py-4">
+                    <b className="flex items-baseline gap-3 text-[0.9375rem] font-semibold text-ink">
+                      <span className="font-mono text-[0.625rem] text-brass">0{i + 1}</span>
+                      {it.t}
+                    </b>
+                    <span className="mt-1 block ps-7 text-sm leading-relaxed text-muted-foreground">{it.b}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       {/* timeline */}
       <section className="border-b border-hairline py-16 md:py-24">
         <div className="wrap">
