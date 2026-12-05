@@ -58,8 +58,11 @@ const authRouter = router({
 const productInput = z.object({
   code: z.string().min(2).max(40),
   nsn: z.string().max(40).nullish(),
+  partNumber: z.string().max(80).nullish(),
+  stockCode: z.string().max(40).nullish(),
   category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure"]),
   platform: z.string().min(1).max(120),
+  categorySlugs: z.array(z.string().max(60)).max(20).optional(),
   material: z.string().max(200).nullish(),
   nameFr: z.string().min(1).max(200),
   nameTr: z.string().min(1).max(200),
@@ -74,6 +77,21 @@ const productInput = z.object({
 
 const productsRouter = router({
   list: publicProcedure.query(() => q.listActiveProducts()),
+
+  /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
+  categories: publicProcedure.query(() => q.listProductCategories()),
+
+  /** Page de catalogue : filtre par rameau, recherche NSN/P/N, pagination. */
+  paged: publicProcedure
+    .input(
+      z.object({
+        categorySlug: z.string().max(60).nullish(),
+        term: z.string().max(80).nullish(),
+        page: z.number().int().min(1).max(500).optional(),
+        pageSize: z.number().int().min(1).max(100).optional(),
+      }),
+    )
+    .query(({ input }) => q.listProductsPaged(input)),
 
   search: publicProcedure
     .input(z.object({ term: z.string().min(1).max(80) }))

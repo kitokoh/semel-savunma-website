@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -7,36 +7,45 @@ import { EmptyState, ErrorNote, PageHero, Reveal, Spinner } from "@/components/u
 import { addToBasket } from "@/lib/basket";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["mecanique", "hydraulique", "electromecanique", "electronique", "structure"] as const;
+const PAGE_SIZE = 24;
 
 export default function Products() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
   const [, navigate] = useLocation();
-  const [cat, setCat] = useState<string>("all");
+
+  const [slug, setSlug] = useState<string | null>(null);
   const [term, setTerm] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [page, setPage] = useState(1);
   const [added, setAdded] = useState<string | null>(null);
 
-  const products = trpc.products.list.useQuery();
+  // La recherche est envoyée au serveur : le catalogue fait 3 479 références,
+  // on ne peut pas filtrer côté navigateur.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setDebounced(term.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(id);
+  }, [term]);
 
-  const filtered = useMemo(() => {
-    const rows = products.data ?? [];
-    const q = term.trim().toLowerCase();
-    return rows.filter((p) => {
-      if (cat !== "all" && p.category !== cat) return false;
-      if (!q) return true;
-      return [p.code, p.nsn, p.platform, p.nameFr, p.nameTr, p.nameAr, p.material]
-        .filter(Boolean)
-        .some((v) => String(v).toLowerCase().includes(q));
-    });
-  }, [products.data, cat, term]);
+  const categories = trpc.products.categories.useQuery();
+  const result = trpc.products.paged.useQuery({
+    categorySlug: slug,
+    term: debounced || null,
+    page,
+    pageSize: PAGE_SIZE,
+  });
 
-  const counts = useMemo(() => {
-    const rows = products.data ?? [];
-    const out: Record<string, number> = { all: rows.length };
-    for (const c of CATEGORIES) out[c] = rows.filter((p) => p.category === c).length;
-    return out;
-  }, [products.data]);
+  const items = result.data?.items ?? [];
+  const total = result.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const activeCategory = useMemo(
+    () => categories.data?.find((c) => c.slug === slug) ?? null,
+    [categories.data, slug],
+  );
 
   function onOrder(productId: string) {
     if (!user) {
@@ -46,6 +55,13 @@ export default function Products() {
     addToBasket(productId, 1);
     setAdded(productId);
     window.setTimeout(() => setAdded(null), 1800);
+  }
+
+  function reset() {
+    setSlug(null);
+    setTerm("");
+    setDebounced("");
+    setPage(1);
   }
 
   return (
@@ -78,7 +94,8 @@ export default function Products() {
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {t("cat.filterLead")}{" "}
                 <b className="text-ink">
-                  {filtered.length} {t("cat.count")}
+                  {total.toLocaleString(locale === "ar" ? "ar-EG" : locale === "tr" ? "tr-TR" : "fr-FR")}{" "}
+                  {t("cat.count")}
                 </b>
               </p>
               <div className="relative mt-3">
@@ -106,62 +123,72 @@ export default function Products() {
             </div>
           </div>
 
+          {/* Filtres par rameau de plateforme — les 20 catégories du site d'origine. */}
           <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("cat.filterEyebrow")}>
             <button
               type="button"
-              onClick={() => setCat("all")}
-              aria-pressed={cat === "all"}
+              onClick={() => {
+                setSlug(null);
+                setPage(1);
+              }}
+              aria-pressed={slug === null}
               className={cn(
                 "border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-                cat === "all" ? "border-ink bg-ink text-paper" : "border-hairline bg-white text-muted-foreground hover:border-ink/40",
+                slug === null
+                  ? "border-ink bg-ink text-paper"
+                  : "border-hairline bg-white text-muted-foreground hover:border-ink/40",
               )}
             >
-              {t("cat.all")} <span className="opacity-60">{counts.all}</span>
+              {t("cat.all")}
             </button>
-            {CATEGORIES.map((c) => (
+            {(categories.data ?? []).map((c) => (
               <button
-                key={c}
+                key={c.slug}
                 type="button"
-                onClick={() => setCat(c)}
-                aria-pressed={cat === c}
+                onClick={() => {
+                  setSlug(c.slug);
+                  setPage(1);
+                }}
+                aria-pressed={slug === c.slug}
                 className={cn(
                   "border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-                  cat === c ? "border-ink bg-ink text-paper" : "border-hairline bg-white text-muted-foreground hover:border-ink/40",
+                  slug === c.slug
+                    ? "border-ink bg-ink text-paper"
+                    : "border-hairline bg-white text-muted-foreground hover:border-ink/40",
                 )}
               >
-                {t(`cat.cat.${c}` as "cat.cat.hydraulique")} <span className="opacity-60">{counts[c] ?? 0}</span>
+                {pickLocalized(c, "name", locale)}
               </button>
             ))}
           </div>
 
-          {products.isLoading && <Spinner label={t("cat.loading")} />}
-
-          {products.isError && (
-            <ErrorNote message={t("cat.error")} onRetry={() => products.refetch()} retryLabel={t("cat.retry")} />
+          {activeCategory && (
+            <p className="mb-6 border-s-2 border-brass ps-3 text-sm text-muted-foreground">
+              <b className="text-ink">{pickLocalized(activeCategory, "name", locale)}</b> — {t("cat.scope")}
+            </p>
           )}
 
-          {products.isSuccess && filtered.length === 0 && (
+          {result.isLoading && <Spinner label={t("cat.loading")} />}
+
+          {result.isError && (
+            <ErrorNote message={t("cat.error")} onRetry={() => result.refetch()} retryLabel={t("cat.retry")} />
+          )}
+
+          {result.isSuccess && items.length === 0 && (
             <EmptyState
               title={t("cat.empty")}
               hint={t("cat.emptyHint")}
               action={
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCat("all");
-                    setTerm("");
-                  }}
-                  className="btn btn--dark btn--sm"
-                >
+                <button type="button" onClick={reset} className="btn btn--dark btn--sm">
                   {t("cat.reset")}
                 </button>
               }
             />
           )}
 
-          {filtered.length > 0 && (
+          {items.length > 0 && (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((p, i) => (
+              {items.map((p, i) => (
                 <Reveal key={p.id} delay={Math.min(i, 6) * 40} className="h-full">
                   <article className="group flex h-full flex-col border border-hairline bg-white">
                     <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
@@ -190,10 +217,20 @@ export default function Products() {
                           <dt>{t("feat.platform")}</dt>
                           <dd className="font-medium text-ink">{p.platform}</dd>
                         </div>
-                        <div className="flex gap-1.5">
-                          <dt>{t("feat.material")}</dt>
-                          <dd className="font-medium text-ink">{p.material ?? "—"}</dd>
-                        </div>
+                        {p.partNumber && (
+                          <div className="flex gap-1.5">
+                            <dt>P/N</dt>
+                            <dd className="font-medium text-ink" dir="ltr">
+                              {p.partNumber}
+                            </dd>
+                          </div>
+                        )}
+                        {p.material && (
+                          <div className="flex gap-1.5">
+                            <dt>{t("feat.material")}</dt>
+                            <dd className="font-medium text-ink">{p.material}</dd>
+                          </div>
+                        )}
                         {pickLocalized(p, "spec", locale) && (
                           <div className="flex gap-1.5">
                             <dt>·</dt>
@@ -204,7 +241,7 @@ export default function Products() {
 
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-hairline pt-3">
                         <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
-                          {p.code}
+                          {p.stockCode ?? p.code}
                         </span>
                         <div className="flex items-center gap-2">
                           <Link
@@ -229,6 +266,31 @@ export default function Products() {
             </div>
           )}
 
+          {/* Pagination serveur : le catalogue dépasse 3 400 références. */}
+          {pageCount > 1 && (
+            <nav className="mt-10 flex flex-wrap items-center justify-center gap-2" aria-label={t("cat.pagination")}>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="btn btn--ghost btn--sm disabled:opacity-40"
+              >
+                ← {t("cat.prev")}
+              </button>
+              <span className="px-3 font-mono text-xs text-muted-foreground">
+                {page} / {pageCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                disabled={page >= pageCount}
+                className="btn btn--ghost btn--sm disabled:opacity-40"
+              >
+                {t("cat.next")} →
+              </button>
+            </nav>
+          )}
+
           <div className="mt-12 grid grid-cols-2 gap-px border border-hairline bg-hairline md:grid-cols-4">
             {[
               { b: "2014", s: "cat.band1" as const },
@@ -246,7 +308,12 @@ export default function Products() {
       </section>
 
       <section className="relative overflow-hidden bg-ink text-paper">
-        <img src="/images/components.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-20" />
+        <img
+          src="/images/components.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover opacity-20"
+        />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/90 to-ink/50" />
         <div className="wrap relative grid gap-8 py-14 md:grid-cols-[1.3fr_1fr] md:items-center">
           <div>

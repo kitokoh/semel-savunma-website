@@ -3,7 +3,15 @@
 // is filtered by the owner id passed in from `ctx.user.id`.
 import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
-import { orderEvents, orderItems, orders, products, quoteRequests, users } from "../drizzle/schema";
+import {
+  orderEvents,
+  orderItems,
+  orders,
+  productCategories,
+  products,
+  quoteRequests,
+  users,
+} from "../drizzle/schema";
 
 // ── Typed business errors (mapped to TRPCError in routers.ts) ────────────────
 export class DuplicateCodeError extends Error {}
@@ -15,8 +23,11 @@ export class OrderNotFoundError extends Error {}
 export type ProductInput = {
   code: string;
   nsn?: string | null;
+  partNumber?: string | null;
+  stockCode?: string | null;
   category: string;
   platform: string;
+  categorySlugs?: string[];
   material?: string | null;
   nameFr: string;
   nameTr: string;
@@ -29,19 +40,85 @@ export type ProductInput = {
   sortOrder?: number;
 };
 
-export async function listActiveProducts() {
+/**
+ * Le catalogue compte 3 479 références : on ne renvoie jamais tout d'un coup.
+ * `listActiveProducts` reste borné pour les usages qui n'ont pas besoin du
+ * catalogue entier (accueil, sélection), la page catalogue utilise la
+ * version paginée ci-dessous.
+ */
+export async function listActiveProducts(limit = 200) {
   return db
     .select()
     .from(products)
     .where(eq(products.active, true))
-    .orderBy(asc(products.sortOrder), asc(products.code));
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
 }
 
 export async function listAllProducts() {
   return db.select().from(products).orderBy(asc(products.sortOrder), asc(products.code));
 }
 
-export async function searchActiveProducts(term: string) {
+/** Les 20 rameaux du catalogue, dans l'ordre d'affichage du site d'origine. */
+export async function listProductCategories() {
+  return db.select().from(productCategories).orderBy(asc(productCategories.sortOrder));
+}
+
+export type ProductQuery = {
+  /** Slug de rameau (`m-1117-serisi`) ; absent = tout le catalogue. */
+  categorySlug?: string | null;
+  /** Recherche libre : NSN, P/N, code stock, désignation. */
+  term?: string | null;
+  page?: number;
+  pageSize?: number;
+};
+
+/**
+ * Page de catalogue filtrée par rameau et/ou recherche libre.
+ * Renvoie aussi le total, pour que l'interface affiche « 94 références »
+ * et calcule la pagination sans requête supplémentaire.
+ */
+export async function listProductsPaged(query: ProductQuery) {
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 24));
+  const term = query.term?.trim();
+
+  const filters = [eq(products.active, true)];
+  if (query.categorySlug) {
+    filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
+  }
+  if (term) {
+    const t = `%${term}%`;
+    filters.push(
+      or(
+        ilike(products.code, t),
+        ilike(products.nsn, t),
+        ilike(products.partNumber, t),
+        ilike(products.stockCode, t),
+        ilike(products.platform, t),
+        ilike(products.nameFr, t),
+        ilike(products.nameTr, t),
+        ilike(products.nameAr, t),
+      )!,
+    );
+  }
+  const where = and(...filters);
+
+  const [items, [counted]] = await Promise.all([
+    db
+      .select()
+      .from(products)
+      .where(where)
+      .orderBy(asc(products.sortOrder), asc(products.code))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
+  ]);
+
+  return { items, total: counted?.n ?? 0, page, pageSize };
+}
+
+export async function searchActiveProducts(term: string, limit = 100) {
   const t = `%${term}%`;
   return db
     .select()
@@ -52,6 +129,8 @@ export async function searchActiveProducts(term: string) {
         or(
           ilike(products.code, t),
           ilike(products.nsn, t),
+          ilike(products.partNumber, t),
+          ilike(products.stockCode, t),
           ilike(products.platform, t),
           ilike(products.nameFr, t),
           ilike(products.nameTr, t),
@@ -59,7 +138,8 @@ export async function searchActiveProducts(term: string) {
         ),
       ),
     )
-    .orderBy(asc(products.sortOrder), asc(products.code));
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
 }
 
 export async function createProduct(input: ProductInput) {
@@ -69,8 +149,11 @@ export async function createProduct(input: ProductInput) {
       .values({
         code: input.code,
         nsn: input.nsn ?? null,
+        partNumber: input.partNumber ?? null,
+        stockCode: input.stockCode ?? null,
         category: input.category,
         platform: input.platform,
+        categorySlugs: input.categorySlugs ?? [],
         material: input.material ?? null,
         nameFr: input.nameFr,
         nameTr: input.nameTr,
@@ -97,8 +180,11 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
       .set({
         ...(patch.code !== undefined ? { code: patch.code } : {}),
         ...(patch.nsn !== undefined ? { nsn: patch.nsn } : {}),
+        ...(patch.partNumber !== undefined ? { partNumber: patch.partNumber } : {}),
+        ...(patch.stockCode !== undefined ? { stockCode: patch.stockCode } : {}),
         ...(patch.category !== undefined ? { category: patch.category } : {}),
         ...(patch.platform !== undefined ? { platform: patch.platform } : {}),
+        ...(patch.categorySlugs !== undefined ? { categorySlugs: patch.categorySlugs } : {}),
         ...(patch.material !== undefined ? { material: patch.material } : {}),
         ...(patch.nameFr !== undefined ? { nameFr: patch.nameFr } : {}),
         ...(patch.nameTr !== undefined ? { nameTr: patch.nameTr } : {}),
