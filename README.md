@@ -1,10 +1,14 @@
-# Semel Savunma — site & portail (v2)
+# MES Savunma — site & portail
 
-Application full-stack : site vitrine trilingue, formulaire de devis avec envoi
-d'e-mail réel, espace client (commandes + suivi) et espace d'administration.
+Application full-stack : site vitrine trilingue (TR / FR / AR), formulaire de devis
+avec envoi d'e-mail réel, espace client (commandes + suivi) et espace d'administration.
 
-> **Semel Savunma est une identité fictive.** Aucune société de ce nom n'existe.
-> Les coordonnées, NSN, chiffres et certifications sont illustratifs.
+Refonte moderne du site [messavunma.com](https://www.messavunma.com/) — MES Arge Savunma
+Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
+
+> **Contenu** : textes, coordonnées, NSN et certifications proviennent du site public
+> messavunma.com. Aucune donnée n'est inventée ; les références du catalogue sont
+> celles publiées par la société.
 
 ## Stack
 
@@ -52,7 +56,7 @@ Variables d'environnement (Web Admin → Secrets) :
 | Clé | Rôle |
 |---|---|
 | `RESEND_API_KEY` | envoi réel des e-mails |
-| `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@semelsavunma.com`) |
+| `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@messavunma.com`) |
 | `QUOTE_FROM_EMAIL` | expéditeur vérifié chez Resend |
 
 Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont

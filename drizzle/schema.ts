@@ -29,7 +29,7 @@ export const files = pgTable(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BUSINESS TABLES — Semel Savunma
+// BUSINESS TABLES — MES Savunma
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Catalogue de références. Contenu trilingue (FR / TR / AR). */
@@ -37,7 +37,7 @@ export const products = pgTable(
   "products",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    code: text("code").notNull(), // SM-HY-0142
+    code: text("code").notNull(), // 5945-00-768-7083
     nsn: text("nsn"), // 2530-01-412-7788
     category: text("category").notNull(), // hydraulique | mecanique | electromecanique | transmission | structure
     platform: text("platform").notNull(), // M113 A2 / A3

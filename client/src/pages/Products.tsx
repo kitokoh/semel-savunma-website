@@ -7,7 +7,7 @@ import { EmptyState, ErrorNote, PageHero, Reveal, Spinner } from "@/components/u
 import { addToBasket } from "@/lib/basket";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
+const CATEGORIES = ["mecanique", "hydraulique", "electromecanique", "electronique", "structure"] as const;
 
 export default function Products() {
   const { t, locale } = useI18n();

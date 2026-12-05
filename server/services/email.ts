@@ -25,11 +25,11 @@ export function emailConfigured(): boolean {
 }
 
 export function quoteRecipient(): string {
-  return env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com");
+  return env.config("QUOTE_NOTIFY_EMAIL", "info@messavunma.com");
 }
 
 function fromAddress(): string {
-  return env.config("QUOTE_FROM_EMAIL", "Semel Savunma <onboarding@resend.dev>");
+  return env.config("QUOTE_FROM_EMAIL", "MES Savunma <onboarding@resend.dev>");
 }
 
 function escapeHtml(s: string): string {
@@ -119,7 +119,7 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
   const html = `
     <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
       <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
-        Semel Savunma — nouvelle demande de devis
+        MES Savunma — nouvelle demande de devis
       </p>
       <h1 style="font-size:22px;margin:0 0 18px">${escapeHtml(q.fullName)}${
         q.company ? ` — ${escapeHtml(q.company)}` : ""
@@ -164,7 +164,7 @@ export async function sendOrderStatusEmail(input: {
   const html = `
     <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:600px">
       <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
-        Semel Savunma — suivi de commande
+        MES Savunma — suivi de commande
       </p>
       <h1 style="font-size:22px;margin:0 0 14px">Commande ${escapeHtml(input.reference)}</h1>
       <p style="font-size:15px;line-height:1.6">

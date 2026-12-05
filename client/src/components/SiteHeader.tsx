@@ -15,31 +15,40 @@ const NAV = [
 
 export function BrandMark({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-      <path d="M20 2 36 11v18L20 38 4 29V11L20 2Z" fill="none" stroke="#b8873c" strokeWidth="1.6" />
-      <path d="M20 10.5 28.5 15v9.5L20 29l-8.5-4.5V15L20 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.1" opacity=".5" />
-      <path d="M14 22.5v-5l6-3.2 6 3.2v5" fill="none" stroke="#d8a75a" strokeWidth="1.9" />
-    </svg>
+    <img
+      src="/images/logo-mes.png"
+      alt="MES Savunma"
+      className={cn("h-8 w-auto object-contain", className)}
+      width={1109}
+      height={378}
+    />
   );
 }
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="Semel Savunma">
-      <BrandMark className={cn("h-9 w-9 shrink-0", light ? "text-paper" : "text-ink")} />
+    <Link href="/" className="flex items-center gap-2.5" aria-label="MES Savunma">
+      <span
+        className={cn(
+          "flex items-center justify-center px-2 py-1.5",
+          light ? "bg-paper" : "bg-transparent",
+        )}
+      >
+        <BrandMark className="h-7" />
+      </span>
       <span className="flex flex-col leading-none">
         <span
-          className={cn("font-display text-[1.35rem] font-semibold tracking-tight", light ? "text-paper" : "text-ink")}
+          className={cn("font-display text-[1.15rem] font-semibold tracking-tight", light ? "text-paper" : "text-ink")}
         >
-          Semel
+          MES Savunma
         </span>
         <span
           className={cn(
-            "font-mono text-[0.5rem] uppercase tracking-[0.22em]",
+            "mt-0.5 font-mono text-[0.5rem] uppercase tracking-[0.2em]",
             light ? "text-paper/55" : "text-muted-foreground",
           )}
         >
-          Savunma Sanayi
+          Konya · Türkiye
         </span>
       </span>
     </Link>
@@ -152,7 +161,7 @@ export default function SiteHeader() {
               {t("topbar.available")}
             </li>
             <li>{t("topbar.location")}</li>
-            <li>+90 332 000 00 00</li>
+            <li dir="ltr">+90 516 167 23 10</li>
           </ul>
           <ul className="flex items-center gap-5">
             <li>
