@@ -1,11 +1,15 @@
-# Semel Savunma — site & portail (v2)
+# MES Savunma — site & portail
 
-Application full-stack : site vitrine **multilingue (6 langues)**, **CMS intégré**
+Application full-stack : site vitrine trilingue (TR / FR / AR) avec **CMS intégré**
 pour éditer tout le contenu sans toucher au code, formulaire de devis avec envoi
 d'e-mail réel, espace client (commandes + suivi) et espace d'administration.
 
-> **Semel Savunma est une identité fictive.** Aucune société de ce nom n'existe.
-> Les coordonnées, NSN, chiffres et certifications sont illustratifs.
+Refonte moderne du site [messavunma.com](https://www.messavunma.com/) — MES Arge Savunma
+Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
+
+> **Contenu** : textes, coordonnées, NSN et certifications proviennent du site public
+> messavunma.com. Aucune donnée n'est inventée ; les références du catalogue sont
+> celles publiées par la société.
 
 ## Stack
 
@@ -25,11 +29,11 @@ demandeur. Chaque envoi est journalisé (`quote_requests.email_sent`,
 et l'interface le dit explicitement — elle n'affiche jamais « e-mail envoyé »
 quand rien n'est parti.
 
-### 2. Multilingue FR / EN / AR / TR / RU / UK
-- Dictionnaire complet dans `client/src/i18n/dictionary.ts` (6 langues, ~530 clés).
+### 2. Trilingue TR / FR / AR
+- Dictionnaire complet dans `client/src/i18n/dictionary.ts` (3 langues, ~450 clés).
 - `I18nProvider` applique `lang` et `dir` sur `<html>` : l'arabe passe en **RTL**.
 - Sélecteur de langue dans l'en-tête, préférence conservée en `localStorage`.
-- Les noms de produits sont stockés en six langues en base et résolus côté client.
+- Les noms de produits sont stockés en trois langues en base et résolus côté client.
 
 ### 2 bis. CMS — modifier le site sans toucher au code
 Tout le contenu éditorial vit en base (`content_entries`) et s'édite depuis
@@ -37,9 +41,9 @@ Tout le contenu éditorial vit en base (`content_entries`) et s'édite depuis
 
 | Écran | Route | Ce qu'on y fait |
 |---|---|---|
-| Contenu | `/admin/contenu` | Choisir une page et une section, éditer chaque texte dans les 6 langues, onglets par langue avec compteur de clés traduites |
+| Contenu | `/admin/contenu` | Choisir une page et une section, éditer chaque texte dans les 3 langues, onglets par langue avec compteur de clés traduites |
 | Pages | `/admin/pages` | Titre, adresse, ordre de navigation, publication et SEO par langue ; création de pages |
-| Médiathèque | `/admin/medias` | Téléverser des images, renseigner le texte alternatif dans les 6 langues, copier l'URL |
+| Médiathèque | `/admin/medias` | Téléverser des images, renseigner le texte alternatif dans les 3 langues, copier l'URL |
 | Réglages | `/admin/reglages` | Coordonnées, réseaux sociaux, raison sociale |
 | Historique | `/admin/historique` | Journal de chaque modification (qui, quand, avant → après) avec restauration en un clic |
 
@@ -79,7 +83,7 @@ Variables d'environnement (Web Admin → Secrets) :
 | Clé | Rôle |
 |---|---|
 | `RESEND_API_KEY` | envoi réel des e-mails |
-| `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@semelsavunma.com`) |
+| `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@messavunma.com`) |
 | `QUOTE_FROM_EMAIL` | expéditeur vérifié chez Resend |
 
 Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont
@@ -112,8 +116,8 @@ pnpm db:migrate    # applique les migrations
 ```
 
 Le catalogue de référence et **tout le contenu CMS initial** (5 pages,
-10 réglages, 3 156 lignes de contenu dans les 6 langues) sont insérés par des
-migrations de données (`0001_catalogue_reference.sql`, `0004_cms_seed.sql`),
+10 réglages, 1 353 lignes de contenu dans les 3 langues) sont insérés par des
+migrations de données (`0001_catalogue_reference.sql`, `0002_mes_catalogue.sql`, `0004_cms_seed.sql`),
 donc présents aussi en production dès le premier déploiement.
 
 ## Ajouter ou modifier du contenu

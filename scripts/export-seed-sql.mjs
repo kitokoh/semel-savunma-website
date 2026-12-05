@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const LOCALES = ["fr", "en", "ar", "tr", "ru", "uk"];
+const LOCALES = ["tr", "fr", "ar"];
 
 function loadDict(name) {
   const src = readFileSync(join(root, "client/src/i18n/dictionary.ts"), "utf8");
@@ -32,27 +32,27 @@ const dict = Object.fromEntries(LOCALES.map((l) => [l, loadDict(l)]));
 const q = (v) => (v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
 
 const PAGES = [
-  ["home", "/", "Accueil", "Home", "الرئيسية", "Ana Sayfa", "Главная", "Головна", 0],
-  ["corporate", "/kurumsal", "Entreprise", "Company", "الشركة", "Kurumsal", "Компания", "Компанія", 1],
-  ["capabilities", "/kabiliyetler", "Capacités", "Capabilities", "القدرات", "Kabiliyetler", "Возможности", "Можливості", 2],
-  ["products", "/urunler", "Produits", "Products", "المنتجات", "Ürünler", "Продукция", "Продукція", 3],
-  ["contact", "/iletisim", "Contact", "Contact", "اتصل بنا", "İletişim", "Контакты", "Контакти", 4],
+  ["home", "/", "Accueil", "Ana Sayfa", "الرئيسية", 0],
+  ["corporate", "/kurumsal", "Entreprise", "Kurumsal", "الشركة", 1],
+  ["capabilities", "/kabiliyetler", "Capacités", "Kabiliyetler", "القدرات", 2],
+  ["products", "/urunler", "Produits", "Ürünler", "المنتجات", 3],
+  ["contact", "/iletisim", "Contact", "İletişim", "اتصل بنا", 4],
 ];
 
 const SETTINGS = [
-  ["company.name", "Semel Savunma", "Nom de l'entreprise", "company", "text"],
-  ["company.legal", "Semel Savunma Sanayi ve Ticaret A.Ş.", "Raison sociale", "company", "text"],
-  ["company.founded", "2005", "Année de création", "company", "text"],
-  ["contact.email", "info@semelsavunma.com", "E-mail de contact", "contact", "email"],
-  ["contact.phone", "+90 332 000 00 00", "Téléphone", "contact", "tel"],
-  ["contact.address", "Organized Industrial Zone\nKonya, Türkiye", "Adresse", "contact", "textarea"],
+  ["company.name", "MES Savunma", "Nom de l'entreprise", "company", "text"],
+  ["company.legal", "Mes Arge Savunma Yatırım San. Tic. Ltd. Şti.", "Raison sociale", "company", "text"],
+  ["company.ncage", "TL832", "Code NCAGE (OTAN)", "company", "text"],
+  ["contact.email", "info@messavunma.com", "E-mail de contact", "contact", "email"],
+  ["contact.phone", "+90 516 167 23 10", "Téléphone", "contact", "tel"],
+  ["contact.address", "Fevziçakmak Mahallesi, 10560 Sokak, No: 5\nKonya, Türkiye", "Adresse", "contact", "textarea"],
   ["contact.hours", "Lun – Ven · 08:00 – 18:00 (UTC+3)", "Horaires", "contact", "text"],
   ["social.linkedin", "", "LinkedIn", "social", "url"],
   ["social.x", "", "X (Twitter)", "social", "url"],
   ["social.youtube", "", "YouTube", "social", "url"],
 ];
 
-let sql = `-- ── CMS : pages, réglages et contenu initial (6 langues) ────────────────────
+let sql = `-- ── CMS : pages, réglages et contenu initial (TR / FR / AR) ────────────────────
 -- Généré par scripts/export-seed-sql.mjs — ne pas éditer à la main.
 -- Tous les INSERT sont idempotents : rejouer la migration ne réécrit jamais un
 -- texte déjà modifié depuis /admin/contenu.
@@ -60,8 +60,8 @@ let sql = `-- ── CMS : pages, réglages et contenu initial (6 langues) ─�
 `;
 sql += "-- Pages système\n";
 for (const p of PAGES) {
-  sql += `INSERT INTO site_pages (slug, path, title_fr, title_en, title_ar, title_tr, title_ru, title_uk, system, published, in_nav, sort_order)
-  VALUES (${p.slice(0, 8).map(q).join(", ")}, true, true, true, ${p[8]})
+  sql += `INSERT INTO site_pages (slug, path, title_fr, title_tr, title_ar, system, published, in_nav, sort_order)
+  VALUES (${p.slice(0, 5).map(q).join(", ")}, true, true, true, ${p[5]})
   ON CONFLICT (slug) DO NOTHING;
 `;
 }

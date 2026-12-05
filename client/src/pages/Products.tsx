@@ -7,7 +7,7 @@ import { EmptyState, ErrorNote, PageHero, Reveal, Spinner } from "@/components/u
 import { addToBasket } from "@/lib/basket";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
+const CATEGORIES = ["mecanique", "hydraulique", "electromecanique", "electronique", "structure"] as const;
 
 export default function Products() {
   const { t, locale } = useI18n();
@@ -162,7 +162,7 @@ export default function Products() {
           {filtered.length > 0 && (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((p, i) => (
-                <Reveal key={p.id} delay={Math.min(i, 6) * 40}>
+                <Reveal key={p.id} delay={Math.min(i, 6) * 40} className="h-full">
                   <article className="group flex h-full flex-col border border-hairline bg-white">
                     <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
                       <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
@@ -231,10 +231,10 @@ export default function Products() {
 
           <div className="mt-12 grid grid-cols-2 gap-px border border-hairline bg-hairline md:grid-cols-4">
             {[
-              { b: "1 400+", s: "cat.band1" as const },
-              { b: "48 h", s: "cat.band2" as const },
-              { b: "6", s: "cat.band3" as const },
-              { b: "100 %", s: "cat.band4" as const },
+              { b: "2014", s: "cat.band1" as const },
+              { b: "3", s: "cat.band2" as const },
+              { b: "20", s: "cat.band3" as const },
+              { b: "ISO", s: "cat.band4" as const },
             ].map((c) => (
               <div key={c.s} className="bg-white px-4 py-5">
                 <b className="block font-display text-xl font-semibold text-ink">{c.b}</b>

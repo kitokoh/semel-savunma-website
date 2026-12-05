@@ -65,13 +65,13 @@ export default function SiteFooter() {
             <ul className="space-y-2.5 text-sm">
               <li className="whitespace-pre-line text-paper/60">{t("con.addressValue")}</li>
               <li>
-                <a href="tel:+903320000000" className="transition-colors hover:text-paper" dir="ltr">
-                  +90 332 000 00 00
+                <a href="tel:+905161672310" className="transition-colors hover:text-paper" dir="ltr">
+                  +90 516 167 23 10
                 </a>
               </li>
               <li>
-                <a href="mailto:info@semelsavunma.com" className="transition-colors hover:text-paper" dir="ltr">
-                  info@semelsavunma.com
+                <a href="mailto:info@messavunma.com" className="transition-colors hover:text-paper" dir="ltr">
+                  info@messavunma.com
                 </a>
               </li>
               <li className="text-paper/50">{t("footer.hours")}</li>
@@ -81,7 +81,7 @@ export default function SiteFooter() {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-paper/10 pt-6 text-[0.6875rem] text-paper/40 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            © {year} Semel Savunma Sanayi. {t("footer.rights")}
+            © {year} MES Arge Savunma Yatırım San. Tic. Ltd. Şti. {t("footer.rights")}
           </span>
           <span>{t("footer.demo")}</span>
         </div>

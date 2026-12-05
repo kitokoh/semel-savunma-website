@@ -5,41 +5,42 @@
    Dark mode is class-based (add `dark` on <html>/<body>); shadcn/ui token set. */
 @custom-variant dark (&:is(.dark *));
 
-/* ── Semel Savunma design tokens ─────────────────────────────────────────────
-   Ink #12161a · Steel #1c232a · Paper #f4f1eb · Brass #b8873c
+/* ── MES Savunma design tokens ───────────────────────────────────────────────
+   Ink #0d1117 · Steel #161d26 · Paper #f6f4ef · Gold #957b36 · Sage #999b8c
    Sharp corners, hairline rules, condensed display type. */
 :root {
   --radius: 0.125rem;
 
-  --background: hsl(40 22% 94%);        /* paper */
-  --foreground: hsl(210 18% 9%);        /* ink */
+  --background: hsl(42 24% 95%);        /* paper */
+  --foreground: hsl(215 25% 8%);        /* ink */
   --card: hsl(0 0% 100%);
-  --card-foreground: hsl(210 18% 9%);
+  --card-foreground: hsl(215 25% 8%);
   --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(210 18% 9%);
+  --popover-foreground: hsl(215 25% 8%);
 
-  --primary: hsl(210 18% 9%);           /* ink */
-  --primary-foreground: hsl(40 22% 96%);
-  --secondary: hsl(40 16% 88%);
-  --secondary-foreground: hsl(210 18% 9%);
-  --muted: hsl(40 14% 89%);
-  --muted-foreground: hsl(210 9% 40%);
-  --accent: hsl(35 52% 48%);            /* brass */
-  --accent-foreground: hsl(40 30% 97%);
+  --primary: hsl(215 25% 8%);           /* ink */
+  --primary-foreground: hsl(42 24% 96%);
+  --secondary: hsl(42 16% 89%);
+  --secondary-foreground: hsl(215 25% 8%);
+  --muted: hsl(42 14% 90%);
+  --muted-foreground: hsl(215 10% 40%);
+  --accent: hsl(44 47% 40%);            /* MES gold #957b36 */
+  --accent-foreground: hsl(42 30% 97%);
   --destructive: hsl(2 62% 44%);
   --destructive-foreground: hsl(0 0% 100%);
-  --border: hsl(40 12% 82%);
-  --input: hsl(40 12% 78%);
-  --ring: hsl(35 52% 48%);
+  --border: hsl(42 12% 83%);
+  --input: hsl(42 12% 78%);
+  --ring: hsl(44 47% 40%);
 
   /* brand extras */
-  --ink: hsl(210 18% 9%);
-  --steel: hsl(207 18% 14%);
-  --paper: hsl(40 22% 94%);
-  --paper-2: hsl(40 20% 90%);
-  --brass: hsl(35 52% 48%);
-  --brass-soft: hsl(35 48% 62%);
-  --hairline: hsl(40 12% 82%);
+  --ink: hsl(215 25% 8%);
+  --steel: hsl(214 22% 13%);
+  --paper: hsl(42 24% 95%);
+  --paper-2: hsl(42 20% 91%);
+  --brass: hsl(44 47% 40%);
+  --brass-soft: hsl(44 42% 55%);
+  --sage: hsl(75 8% 58%);
+  --hairline: hsl(42 12% 83%);
 }
 
 .dark {
@@ -91,6 +92,7 @@
   --color-paper-2: var(--paper-2);
   --color-brass: var(--brass);
   --color-brass-soft: var(--brass-soft);
+  --color-sage: var(--sage);
   --color-hairline: var(--hairline);
 
   --radius-sm: 0.0625rem;
@@ -231,8 +233,8 @@
     border-color: var(--brass);
   }
   .btn--primary:hover:not(:disabled) {
-    background: hsl(35 55% 42%);
-    border-color: hsl(35 55% 42%);
+    background: hsl(44 50% 33%);
+    border-color: hsl(44 50% 33%);
   }
   .btn--dark {
     background: var(--ink);
@@ -304,7 +306,7 @@
   .select:focus {
     outline: none;
     border-color: var(--brass);
-    box-shadow: 0 0 0 3px hsl(35 52% 48% / 0.14);
+    box-shadow: 0 0 0 3px hsl(44 47% 40% / 0.16);
   }
   .textarea {
     min-height: 7.5rem;

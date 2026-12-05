@@ -16,7 +16,7 @@ import pg from "pg";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
 
-const LOCALES = ["fr", "en", "ar", "tr", "ru", "uk"];
+const LOCALES = ["tr", "fr", "ar"];
 
 // Le dictionnaire est un module TS : on en extrait les objets par évaluation
 // contrôlée du littéral (même approche que le générateur de manifeste).
@@ -45,20 +45,20 @@ function loadManifest() {
 }
 
 const PAGES = [
-  { slug: "home", path: "/", fr: "Accueil", en: "Home", ar: "الرئيسية", tr: "Ana Sayfa", ru: "Главная", uk: "Головна", order: 0 },
-  { slug: "corporate", path: "/kurumsal", fr: "Entreprise", en: "Company", ar: "الشركة", tr: "Kurumsal", ru: "Компания", uk: "Компанія", order: 1 },
-  { slug: "capabilities", path: "/kabiliyetler", fr: "Capacités", en: "Capabilities", ar: "القدرات", tr: "Kabiliyetler", ru: "Возможности", uk: "Можливості", order: 2 },
-  { slug: "products", path: "/urunler", fr: "Produits", en: "Products", ar: "المنتجات", tr: "Ürünler", ru: "Продукция", uk: "Продукція", order: 3 },
-  { slug: "contact", path: "/iletisim", fr: "Contact", en: "Contact", ar: "اتصل بنا", tr: "İletişim", ru: "Контакты", uk: "Контакти", order: 4 },
+  { slug: "home", path: "/", fr: "Accueil", ar: "الرئيسية", tr: "Ana Sayfa", order: 0 },
+  { slug: "corporate", path: "/kurumsal", fr: "Entreprise", ar: "الشركة", tr: "Kurumsal", order: 1 },
+  { slug: "capabilities", path: "/kabiliyetler", fr: "Capacités", ar: "القدرات", tr: "Kabiliyetler", order: 2 },
+  { slug: "products", path: "/urunler", fr: "Produits", ar: "المنتجات", tr: "Ürünler", order: 3 },
+  { slug: "contact", path: "/iletisim", fr: "Contact", ar: "اتصل بنا", tr: "İletişim", order: 4 },
 ];
 
 const SETTINGS = [
-  { key: "company.name", value: "Semel Savunma", label: "Nom de l'entreprise", group: "company", kind: "text" },
-  { key: "company.legal", value: "Semel Savunma Sanayi ve Ticaret A.Ş.", label: "Raison sociale", group: "company", kind: "text" },
-  { key: "company.founded", value: "2005", label: "Année de création", group: "company", kind: "text" },
-  { key: "contact.email", value: "info@semelsavunma.com", label: "E-mail de contact", group: "contact", kind: "email" },
-  { key: "contact.phone", value: "+90 332 000 00 00", label: "Téléphone", group: "contact", kind: "tel" },
-  { key: "contact.address", value: "Organized Industrial Zone\nKonya, Türkiye", label: "Adresse", group: "contact", kind: "textarea" },
+  { key: "company.name", value: "MES Savunma", label: "Nom de l'entreprise", group: "company", kind: "text" },
+  { key: "company.legal", value: "Mes Arge Savunma Yatırım San. Tic. Ltd. Şti.", label: "Raison sociale", group: "company", kind: "text" },
+  { key: "company.ncage", value: "TL832", label: "Code NCAGE (OTAN)", group: "company", kind: "text" },
+  { key: "contact.email", value: "info@messavunma.com", label: "E-mail de contact", group: "contact", kind: "email" },
+  { key: "contact.phone", value: "+90 516 167 23 10", label: "Téléphone", group: "contact", kind: "tel" },
+  { key: "contact.address", value: "Fevziçakmak Mahallesi, 10560 Sokak, No: 5\nKonya, Türkiye", label: "Adresse", group: "contact", kind: "textarea" },
   { key: "contact.hours", value: "Lun – Ven · 08:00 – 18:00 (UTC+3)", label: "Horaires", group: "contact", kind: "text" },
   { key: "social.linkedin", value: "", label: "LinkedIn", group: "social", kind: "url" },
   { key: "social.x", value: "", label: "X (Twitter)", group: "social", kind: "url" },
@@ -80,11 +80,11 @@ async function main() {
   // ── Pages ──
   for (const p of PAGES) {
     await client.query(
-      `INSERT INTO site_pages (slug, path, title_fr, title_en, title_ar, title_tr, title_ru, title_uk,
+      `INSERT INTO site_pages (slug, path, title_fr, title_tr, title_ar,
                                system, published, in_nav, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,true,true,true,$9)
+       VALUES ($1,$2,$3,$4,$5,true,true,true,$6)
        ON CONFLICT (slug) DO NOTHING`,
-      [p.slug, p.path, p.fr, p.en, p.ar, p.tr, p.ru, p.uk, p.order],
+      [p.slug, p.path, p.fr, p.tr, p.ar, p.order],
     );
   }
   console.log(`pages: ${PAGES.length} vérifiées`);

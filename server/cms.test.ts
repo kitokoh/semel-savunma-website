@@ -26,7 +26,7 @@ vi.mock("./_core/db", () => ({
 
 vi.mock("./services/email", () => ({
   emailConfigured: () => false,
-  quoteRecipient: () => "info@semelsavunma.com",
+  quoteRecipient: () => "info@messavunma.com",
   sendQuoteNotification: vi.fn(),
   sendOrderStatusEmail: vi.fn(),
 }));
@@ -87,7 +87,7 @@ const mocks = vi.hoisted(() => ({
     },
   ]),
   listSettings: vi.fn(async () => [
-    { key: "contact.email", value: "info@semelsavunma.com", label: "E-mail", group: "contact", kind: "email" },
+    { key: "contact.email", value: "info@messavunma.com", label: "E-mail", group: "contact", kind: "email" },
   ]),
   listMedia: vi.fn(async () => []),
   createPage: vi.fn(async () => ({ id: "p1", slug: "news" })),
@@ -102,7 +102,7 @@ vi.mock("./cms", async () => {
   return { ...actual, ...mocks };
 });
 
-const ADMIN = { id: "11111111-1111-4111-8111-111111111111", email: "admin@semelsavunma.com", name: "Admin", role: "admin" as const };
+const ADMIN = { id: "11111111-1111-4111-8111-111111111111", email: "admin@messavunma.com", name: "Admin", role: "admin" as const };
 const USER = { id: "22222222-2222-4222-8222-222222222222", email: "client@example.com", name: "Client", role: "user" as const };
 
 describe("cms router — lecture publique", () => {
@@ -114,17 +114,17 @@ describe("cms router — lecture publique", () => {
     expect(rows).toEqual([{ key: "hero.title1", locale: "fr", value: "Pièces critiques.", kind: "text" }]);
   });
 
-  it("returns pages with all six locales and their SEO fields", async () => {
+  it("returns pages with the three site locales and their SEO fields", async () => {
     const caller = makeCaller();
     const [page] = await caller.cms.publicPages();
-    expect(Object.keys(page.titles)).toEqual(["fr", "en", "ar", "tr", "ru", "uk"]);
-    expect(page.titles.uk).toBe("Головна");
-    expect(Object.keys(page.seo)).toEqual(["fr", "en", "ar", "tr", "ru", "uk"]);
+    expect(Object.keys(page.titles)).toEqual(["tr", "fr", "ar"]);
+    expect(page.titles.tr).toBe("Ana Sayfa");
+    expect(Object.keys(page.seo)).toEqual(["tr", "fr", "ar"]);
   });
 
   it("returns settings as a flat key/value map", async () => {
     const caller = makeCaller();
-    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@semelsavunma.com" });
+    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@messavunma.com" });
   });
 });
 
@@ -159,12 +159,12 @@ describe("cms router — écriture réservée à l'admin", () => {
     );
   });
 
-  it("accepts every one of the six locales", async () => {
+  it("accepts every one of the three site locales", async () => {
     const caller = makeCaller({ user: ADMIN });
-    for (const locale of ["fr", "en", "ar", "tr", "ru", "uk"] as const) {
+    for (const locale of ["tr", "fr", "ar"] as const) {
       await caller.cms.saveContent({ items: [{ key: "hero.title1", locale, value: "v" }] });
     }
-    expect(saveContentBatch).toHaveBeenCalledTimes(6);
+    expect(saveContentBatch).toHaveBeenCalledTimes(3);
   });
 
   it("rejects an unknown locale", async () => {

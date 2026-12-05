@@ -9,7 +9,7 @@ import {
 } from "react";
 import { DICTIONARIES, LOCALES, LOCALE_META, type Locale, type TranslationKey } from "./dictionary";
 
-const STORAGE_KEY = "semel.locale";
+const STORAGE_KEY = "mes.locale";
 
 /** Contenu éditorial chargé depuis la base : `locale` → `clé` → valeur. */
 export type ContentMap = Partial<Record<Locale, Record<string, string>>>;
@@ -30,12 +30,12 @@ type I18nValue = {
 const I18nContext = createContext<I18nValue | null>(null);
 
 function detectInitial(): Locale {
-  if (typeof window === "undefined") return "fr";
+  if (typeof window === "undefined") return "tr";
   const stored = window.localStorage.getItem(STORAGE_KEY);
   if (stored && (LOCALES as readonly string[]).includes(stored)) return stored as Locale;
   const nav = window.navigator.language?.slice(0, 2).toLowerCase();
   if (nav && (LOCALES as readonly string[]).includes(nav)) return nav as Locale;
-  return "fr";
+  return "tr";
 }
 
 export function I18nProvider({
@@ -108,20 +108,9 @@ export function pickLocalized<T extends Record<string, unknown>>(
   base: string,
   locale: Locale,
 ): string {
-  const suffix =
-    locale === "fr"
-      ? "Fr"
-      : locale === "en"
-        ? "En"
-        : locale === "ar"
-          ? "Ar"
-          : locale === "tr"
-            ? "Tr"
-            : locale === "ru"
-              ? "Ru"
-              : "Uk";
+  const suffix = locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : "Tr";
   const value = row[`${base}${suffix}`];
   if (typeof value === "string" && value.trim()) return value;
-  const fallback = row[`${base}Fr`];
+  const fallback = row[`${base}Tr`];
   return typeof fallback === "string" ? fallback : "";
 }

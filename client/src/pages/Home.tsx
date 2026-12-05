@@ -4,12 +4,12 @@ import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "@/components/ui-kit";
 
 const PLATFORMS = [
-  { name: "M113", tag: "plat.tracked" as const, sub: "M113 A1 / A2 / A3 · M577 · M901" },
-  { name: "M60", tag: "plat.mbt" as const, sub: "M60 / M48A5 · tourelle MOLF" },
-  { name: "M88", tag: "plat.recovery" as const, sub: "M88A1 / M88A2 Hercules" },
-  { name: "HMMWV", tag: "plat.light" as const, sub: "HMMWV / HUMVEE · toutes séries" },
-  { name: "M939", tag: "plat.tactical" as const, sub: "Camions 6×6 · M939 / M923 / M925" },
-  { name: "M911", tag: "plat.engineer" as const, sub: "Tracteur lourd · remorques M747" },
+  { name: "M113", tag: "plat.tracked" as const, sub: "M113 A1 / A2 / A3 · M577 · M901", img: "/images/hero-m113.jpg" },
+  { name: "M60 / M48", tag: "plat.mbt" as const, sub: "M60 · M48A5 · MOLF", img: "/images/tank.jpg" },
+  { name: "M88", tag: "plat.recovery" as const, sub: "M88A1 / M88A2", img: "/images/recovery-m88.jpg" },
+  { name: "HMMWV", tag: "plat.light" as const, sub: "HMMWV / HUMVEE · M1117", img: "/images/hmmwv.jpg" },
+  { name: "M939 / 5-TON", tag: "plat.tactical" as const, sub: "M939 · M923 · M925 · M911", img: "/images/truck-m939.jpg" },
+  { name: "M109 / M110", tag: "plat.engineer" as const, sub: "M109 A1/A2 · M110 A1/A2 · M198", img: "/images/apc.jpg" },
 ];
 
 export default function Home() {
@@ -22,22 +22,30 @@ export default function Home() {
       {/* ── HERO ── */}
       <section className="relative overflow-hidden bg-ink text-paper">
         <img
-          src="/images/hero-vehicle.jpg"
+          src="/images/slider.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-40"
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-ink/85 via-ink/70 to-ink" />
+        <div className="absolute inset-0 bg-gradient-to-b from-ink/90 via-ink/75 to-ink" />
+        <div
+          className="absolute inset-0 opacity-[0.18] mix-blend-overlay"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")",
+          }}
+          aria-hidden="true"
+        />
 
-        <div className="wrap relative flex min-h-[clamp(30rem,72vh,44rem)] flex-col justify-center py-16">
+        <div className="wrap relative flex min-h-[clamp(32rem,76vh,46rem)] flex-col justify-center py-20">
           <p className="eyebrow mb-5">{t("hero.kicker")}</p>
           <h1 className="display-xl max-w-4xl text-paper">
             {t("hero.title1")}
             <br />
-            {t("hero.title2")} <em className="not-italic text-brass">{t("hero.titleEm")}</em>
+            {t("hero.title2")} <em className="not-italic text-brass-soft">{t("hero.titleEm")}</em>
           </h1>
-          <p className="mt-6 max-w-xl text-[0.9375rem] leading-relaxed text-paper/70">{t("hero.sub")}</p>
-          <div className="mt-9 flex flex-wrap gap-3">
+          <p className="mt-7 max-w-xl text-[0.9375rem] leading-relaxed text-paper/70">{t("hero.sub")}</p>
+          <div className="mt-10 flex flex-wrap gap-3">
             <Link href="/urunler" className="btn btn--primary">
               {t("hero.cta1")} <span className="arw">→</span>
             </Link>
@@ -47,13 +55,13 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="relative border-t border-paper/12">
+        <div className="relative border-t border-paper/12 bg-ink/40 backdrop-blur-sm">
           <div className="wrap grid grid-cols-2 divide-paper/12 md:grid-cols-4 md:divide-x">
             {[
-              { v: "20+", l: "hero.stat1" as const },
-              { v: "1 400+", l: "hero.stat2" as const },
-              { v: "48h", l: "hero.stat3" as const },
-              { v: "ISO 9001", l: "hero.stat4" as const },
+              { v: "2014", l: "hero.stat1" as const },
+              { v: "12+", l: "hero.stat2" as const },
+              { v: "20", l: "hero.stat3" as const },
+              { v: "ISO", l: "hero.stat4" as const },
             ].map((s) => (
               <div key={s.l} className="px-1 py-6 md:px-6">
                 <b className="block font-display text-3xl font-semibold text-paper md:text-4xl">{s.v}</b>
@@ -90,8 +98,13 @@ export default function Home() {
 
           <Reveal>
             <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-              <figure>
-                <img src="/images/cnc-lathe.jpg" alt="" className="aspect-[16/10] w-full object-cover" loading="lazy" />
+              <figure className="group relative overflow-hidden">
+                <img
+                  src="/images/workshop.jpg"
+                  alt=""
+                  className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                  loading="lazy"
+                />
                 <figcaption className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
                   <span>{t("pos.caption")}</span>
                   <span>{t("pos.captionTag")}</span>
@@ -102,11 +115,12 @@ export default function Home() {
                 <h3 className="display-sm mb-5 text-ink">{t("pos.diffTitle")}</h3>
                 <ul className="divide-y divide-hairline border-t border-hairline">
                   {[1, 2, 3, 4].map((i) => (
-                    <li key={i} className="py-4">
-                      <b className="block text-[0.9375rem] font-semibold text-ink">
+                    <li key={i} className="group py-4">
+                      <b className="flex items-baseline gap-3 text-[0.9375rem] font-semibold text-ink">
+                        <span className="font-mono text-[0.625rem] text-brass">0{i}</span>
                         {t(`pos.diff${i}` as "pos.diff1")}
                       </b>
-                      <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+                      <span className="mt-1 block ps-7 text-sm leading-relaxed text-muted-foreground">
                         {t(`pos.diff${i}s` as "pos.diff1s")}
                       </span>
                     </li>
@@ -139,7 +153,7 @@ export default function Home() {
           <div className="grid gap-px bg-paper/12 md:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <Reveal key={i} delay={i * 70}>
-                <article className="flex h-full flex-col bg-ink p-6 md:p-8">
+                <article className="group flex h-full flex-col bg-ink p-6 transition-colors hover:bg-steel md:p-8">
                   <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">
                     {t(`cap.${i}num` as "cap.1num")}
                   </span>
@@ -161,10 +175,10 @@ export default function Home() {
           <Reveal>
             <div className="mt-12 grid grid-cols-2 gap-px bg-paper/12 md:grid-cols-4">
               {[
-                { v: "18 000 m²", l: "stats.area" as const },
-                { v: "120+", l: "stats.people" as const },
-                { v: "6", l: "stats.families" as const },
-                { v: "99,2 %", l: "stats.fpy" as const },
+                { v: "2014", l: "stats.area" as const },
+                { v: "12+", l: "stats.people" as const },
+                { v: "20", l: "stats.families" as const },
+                { v: "3", l: "stats.fpy" as const },
               ].map((s) => (
                 <div key={s.l} className="bg-ink px-4 py-6">
                   <b className="block font-display text-2xl font-semibold text-paper md:text-3xl">{s.v}</b>
@@ -199,14 +213,22 @@ export default function Home() {
               <Reveal key={p.name} delay={i * 50}>
                 <Link
                   href="/urunler"
-                  className="group flex h-full items-start justify-between gap-4 bg-ink p-6 transition-colors hover:bg-steel"
+                  className="group relative flex h-full min-h-[13rem] flex-col justify-end overflow-hidden bg-ink p-6"
                 >
-                  <div>
+                  <img
+                    src={p.img}
+                    alt=""
+                    aria-hidden="true"
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700 group-hover:scale-105 group-hover:opacity-45"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
+                  <div className="relative">
                     <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brass">{t(p.tag)}</span>
                     <h3 className="mt-2 font-display text-3xl font-semibold text-paper">{p.name}</h3>
-                    <p className="mt-1 text-xs text-paper/45">{p.sub}</p>
+                    <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
                   </div>
-                  <span className="text-lg text-paper/30 transition-colors group-hover:text-brass">↗</span>
+                  <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brass">↗</span>
                 </Link>
               </Reveal>
             ))}
@@ -241,11 +263,11 @@ export default function Home() {
               [0, 1, 2].map((i) => <div key={i} className="h-80 animate-pulse border border-hairline bg-white/60" />)}
 
             {featured.map((p, i) => (
-              <Reveal key={p.id} delay={i * 60}>
-                <article className="group flex h-full flex-col border border-hairline bg-white">
+              <Reveal key={p.id} delay={i * 60} className="h-full">
+                <article className="group flex h-full flex-col border border-hairline bg-white transition-shadow duration-300 hover:shadow-[0_18px_40px_-24px_rgba(13,17,23,0.45)]">
                   <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
                     <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
-                      {t(`cat.cat.${p.category}` as "cat.cat.hydraulique")}
+                      {t(`cat.cat.${p.category}` as "cat.cat.mecanique")}
                     </span>
                     {p.imageKey && (
                       <img
@@ -350,14 +372,14 @@ export default function Home() {
           <Reveal>
             <div className="mt-10 grid grid-cols-2 gap-px border border-hairline bg-hairline md:grid-cols-4">
               {[
-                { b: "ISO 9001", s: "2015 — Management de la qualité" },
-                { b: "ISO 14001", s: "2015 — Management environnemental" },
-                { b: "ISO 45001", s: "2018 — Santé & sécurité au travail" },
-                { b: "AS9100", s: "En cours — Série aéronautique" },
+                { b: "ISO 9001", s: "2015" },
+                { b: "ISO 14001", s: "2015" },
+                { b: "ISO 45001", s: "2018" },
+                { b: "NCAGE", s: "TL832" },
               ].map((c) => (
                 <div key={c.b} className="bg-white px-4 py-5">
                   <b className="block font-display text-lg font-semibold text-ink">{c.b}</b>
-                  <span className="mt-1 block text-[0.6875rem] leading-snug text-muted-foreground">{c.s}</span>
+                  <span className="mt-1 block font-mono text-[0.6875rem] leading-snug text-muted-foreground">{c.s}</span>
                 </div>
               ))}
             </div>
@@ -367,7 +389,7 @@ export default function Home() {
 
       {/* ── CTA ── */}
       <section className="relative overflow-hidden bg-ink text-paper">
-        <img src="/images/warehouse.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-20" />
+        <img src="/images/apc.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-20" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/90 to-ink/50" />
         <div className="wrap relative grid gap-8 py-16 md:grid-cols-[1.3fr_1fr] md:items-center md:py-20">
           <div>

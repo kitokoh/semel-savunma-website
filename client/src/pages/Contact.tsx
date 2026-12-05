@@ -232,7 +232,7 @@ export default function Contact() {
                         value={form.productCode}
                         onChange={(e) => set("productCode", e.target.value)}
                         className="input font-mono"
-                        placeholder="SM-HY-0142"
+                        placeholder="5945-00-768-7083"
                       />
                     </div>
 
@@ -306,16 +306,16 @@ export default function Contact() {
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.phoneLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href="tel:+903320000000" dir="ltr" className="font-medium text-ink hover:text-brass">
-                        +90 332 000 00 00
+                      <a href="tel:+905161672310" dir="ltr" className="font-medium text-ink hover:text-brass">
+                        +90 516 167 23 10
                       </a>
                     </dd>
                   </div>
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.emailLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href="mailto:info@semelsavunma.com" dir="ltr" className="font-medium text-ink hover:text-brass">
-                        info@semelsavunma.com
+                      <a href="mailto:info@messavunma.com" dir="ltr" className="font-medium text-ink hover:text-brass">
+                        info@messavunma.com
                       </a>
                     </dd>
                   </div>
