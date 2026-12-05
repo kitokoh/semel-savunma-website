@@ -263,7 +263,7 @@ export default function Home() {
               [0, 1, 2].map((i) => <div key={i} className="h-80 animate-pulse border border-hairline bg-white/60" />)}
 
             {featured.map((p, i) => (
-              <Reveal key={p.id} delay={i * 60}>
+              <Reveal key={p.id} delay={i * 60} className="h-full">
                 <article className="group flex h-full flex-col border border-hairline bg-white transition-shadow duration-300 hover:shadow-[0_18px_40px_-24px_rgba(13,17,23,0.45)]">
                   <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
                     <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">

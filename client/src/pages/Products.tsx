@@ -162,7 +162,7 @@ export default function Products() {
           {filtered.length > 0 && (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((p, i) => (
-                <Reveal key={p.id} delay={Math.min(i, 6) * 40}>
+                <Reveal key={p.id} delay={Math.min(i, 6) * 40} className="h-full">
                   <article className="group flex h-full flex-col border border-hairline bg-white">
                     <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
                       <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
