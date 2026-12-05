@@ -96,12 +96,16 @@ export const cmsRouter = router({
       titles: {
         tr: p.titleTr,
         fr: p.titleFr,
+        en: p.titleEn,
         ar: p.titleAr,
+        ru: p.titleRu,
       },
       seo: {
         tr: { title: p.seoTitleTr, description: p.seoDescTr },
         fr: { title: p.seoTitleFr, description: p.seoDescFr },
+        en: { title: p.seoTitleEn, description: p.seoDescEn },
         ar: { title: p.seoTitleAr, description: p.seoDescAr },
+        ru: { title: p.seoTitleRu, description: p.seoDescRu },
       },
     }));
   }),

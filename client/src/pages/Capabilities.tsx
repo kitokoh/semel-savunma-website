@@ -1,99 +1,120 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
+import type { Locale } from "@/i18n/dictionary";
 import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
 
-type Tri = { tr: string; fr: string; ar: string };
+/** Contenu éditorial localisé : une entrée par langue, sans repli silencieux. */
+type Tri = Record<Locale, string>;
+const T = (tr: string, fr: string, ar: string, en: string, ru: string): Tri => ({ tr, fr, ar, en, ru });
 
 const PRODUCTION: { n: string; title: Tri; body: Tri; tags: Tri }[] = [
   {
     n: "01",
-    title: { tr: "Hassas Talaşlı İmalat", fr: "Usinage de précision", ar: "التشغيل الدقيق" },
-    body: {
-      tr: "Teknik resim ve parça gereklilikleri doğrultusunda mekanik bileşenlerin işlenmesi.",
-      fr: "Usinage de composants mécaniques selon les plans et les exigences de la pièce.",
-      ar: "تشغيل المكوّنات الميكانيكية وفق الرسوم الفنية ومتطلبات القطعة.",
-    },
-    tags: { tr: "Miller · Burçlar · Gövdeler · Bağlantı parçaları", fr: "Arbres · Douilles · Corps · Fixations", ar: "أعمدة · جلب · أجسام · مثبتات" },
+    title: T("Hassas Talaşlı İmalat", "Usinage de précision", "التشغيل الدقيق", "Precision machining", "Точная механообработка"),
+    body: T(
+      "Teknik resim ve parça gereklilikleri doğrultusunda mekanik bileşenlerin işlenmesi.",
+      "Usinage de composants mécaniques selon les plans et les exigences de la pièce.",
+      "تشغيل المكوّنات الميكانيكية وفق الرسوم الفنية ومتطلبات القطعة.",
+      "Machining of mechanical components to drawings and part requirements.",
+      "Обработка механических компонентов по чертежам и требованиям к детали.",
+    ),
+    tags: T("Miller · Burçlar · Gövdeler · Bağlantı parçaları", "Arbres · Douilles · Corps · Fixations", "أعمدة · جلب · أجسام · مثبتات", "Shafts · Bushings · Bodies · Fasteners", "Валы · Втулки · Корпуса · Крепёж"),
   },
   {
     n: "02",
-    title: { tr: "Aktarma ve Süspansiyon", fr: "Transmission et suspension", ar: "نقل الحركة والتعليق" },
-    body: {
-      tr: "Askerî araçların yürüyen aksam, güç aktarımı ve şasi gruplarına yönelik parça üretimi.",
-      fr: "Production de pièces pour les trains de roulement, la transmission et les châssis de véhicules militaires.",
-      ar: "إنتاج قطع لمجموعات الحركة ونقل القدرة والهياكل في المركبات العسكرية.",
-    },
-    tags: { tr: "Aktarma organları · Süspansiyon · Şasi", fr: "Organes de transmission · Suspension · Châssis", ar: "أعضاء النقل · التعليق · الهيكل" },
+    title: T("Aktarma ve Süspansiyon", "Transmission et suspension", "نقل الحركة والتعليق", "Transmission & suspension", "Трансмиссия и подвеска"),
+    body: T(
+      "Askerî araçların yürüyen aksam, güç aktarımı ve şasi gruplarına yönelik parça üretimi.",
+      "Production de pièces pour les trains de roulement, la transmission et les châssis de véhicules militaires.",
+      "إنتاج قطع لمجموعات الحركة ونقل القدرة والهياكل في المركبات العسكرية.",
+      "Production of parts for running gear, power transmission and chassis groups of military vehicles.",
+      "Производство деталей для ходовой части, трансмиссии и шасси военной техники.",
+    ),
+    tags: T("Aktarma organları · Süspansiyon · Şasi", "Organes de transmission · Suspension · Châssis", "أعضاء النقل · التعليق · الهيكل", "Drivetrain · Suspension · Chassis", "Трансмиссия · Подвеска · Шасси"),
   },
   {
     n: "03",
-    title: { tr: "Hidrolik Bileşenler", fr: "Composants hydrauliques", ar: "المكوّنات الهيدروليكية" },
-    body: {
-      tr: "Araç hidrolik sistemlerinde kullanılan mekanik parçalar ve alt montajlar.",
-      fr: "Pièces mécaniques et sous-ensembles utilisés dans les systèmes hydrauliques des véhicules.",
-      ar: "قطع ميكانيكية ومجموعات فرعية تُستخدم في الأنظمة الهيدروليكية للمركبات.",
-    },
-    tags: { tr: "Valf gövdeleri · Bağlantılar · Alt montajlar", fr: "Corps de vannes · Raccords · Sous-ensembles", ar: "أجسام صمامات · وصلات · مجموعات فرعية" },
+    title: T("Hidrolik Bileşenler", "Composants hydrauliques", "المكوّنات الهيدروليكية", "Hydraulic components", "Гидравлические компоненты"),
+    body: T(
+      "Araç hidrolik sistemlerinde kullanılan mekanik parçalar ve alt montajlar.",
+      "Pièces mécaniques et sous-ensembles utilisés dans les systèmes hydrauliques des véhicules.",
+      "قطع ميكانيكية ومجموعات فرعية تُستخدم في الأنظمة الهيدروليكية للمركبات.",
+      "Mechanical parts and sub-assemblies used in vehicle hydraulic systems.",
+      "Механические детали и узлы, применяемые в гидравлических системах техники.",
+    ),
+    tags: T("Valf gövdeleri · Bağlantılar · Alt montajlar", "Corps de vannes · Raccords · Sous-ensembles", "أجسام صمامات · وصلات · مجموعات فرعية", "Valve bodies · Fittings · Sub-assemblies", "Корпуса клапанов · Фитинги · Узлы"),
   },
   {
     n: "04",
-    title: { tr: "Kablo ve Elektromekanik", fr: "Câblage et électromécanique", ar: "الكابلات والكهروميكانيك" },
-    body: {
-      tr: "Araç uygulamalarına yönelik kablo demetleri ve elektromekanik montaj çalışmaları.",
-      fr: "Faisceaux de câbles et travaux de montage électromécanique pour applications véhicules.",
-      ar: "ضفائر الكابلات وأعمال التجميع الكهروميكانيكي لتطبيقات المركبات.",
-    },
-    tags: { tr: "Kablo demetleri · Bağlantı grupları · Montaj", fr: "Faisceaux · Groupes de connexion · Montage", ar: "ضفائر · مجموعات توصيل · تجميع" },
+    title: T("Kablo ve Elektromekanik", "Câblage et électromécanique", "الكابلات والكهروميكانيك", "Wiring & electromechanics", "Кабели и электромеханика"),
+    body: T(
+      "Araç uygulamalarına yönelik kablo demetleri ve elektromekanik montaj çalışmaları.",
+      "Faisceaux de câbles et travaux de montage électromécanique pour applications véhicules.",
+      "ضفائر الكابلات وأعمال التجميع الكهروميكانيكي لتطبيقات المركبات.",
+      "Cable harnesses and electromechanical assembly work for vehicle applications.",
+      "Кабельные жгуты и электромеханическая сборка для автомобильных применений.",
+    ),
+    tags: T("Kablo demetleri · Bağlantı grupları · Montaj", "Faisceaux · Groupes de connexion · Montage", "ضفائر · مجموعات توصيل · تجميع", "Harnesses · Connector groups · Assembly", "Жгуты · Разъёмы · Сборка"),
   },
   {
     n: "05",
-    title: { tr: "Sac Metal ve Yapısal Parçalar", fr: "Tôlerie et pièces structurelles", ar: "الصفائح المعدنية والقطع الهيكلية" },
-    body: {
-      tr: "Araç ve ekipman ihtiyaçlarına yönelik sac metal bileşenler ve mekanik yapılar.",
-      fr: "Composants en tôle et structures mécaniques pour les besoins des véhicules et des équipements.",
-      ar: "مكوّنات من الصفائح المعدنية وهياكل ميكانيكية لاحتياجات المركبات والمعدات.",
-    },
-    tags: { tr: "Muhafazalar · Braketler · Destek parçaları", fr: "Carters · Supports · Pièces d'appui", ar: "أغلفة · حوامل · قطع دعم" },
+    title: T("Sac Metal ve Yapısal Parçalar", "Tôlerie et pièces structurelles", "الصفائح المعدنية والقطع الهيكلية", "Sheet metal & structural parts", "Листовой металл и конструкционные детали"),
+    body: T(
+      "Araç ve ekipman ihtiyaçlarına yönelik sac metal bileşenler ve mekanik yapılar.",
+      "Composants en tôle et structures mécaniques pour les besoins des véhicules et des équipements.",
+      "مكوّنات من الصفائح المعدنية وهياكل ميكانيكية لاحتياجات المركبات والمعدات.",
+      "Sheet-metal components and mechanical structures for vehicle and equipment needs.",
+      "Компоненты из листового металла и механические конструкции для техники и оборудования.",
+    ),
+    tags: T("Muhafazalar · Braketler · Destek parçaları", "Carters · Supports · Pièces d'appui", "أغلفة · حوامل · قطع دعم", "Housings · Brackets · Support parts", "Корпуса · Кронштейны · Опорные детали"),
   },
   {
     n: "06",
-    title: { tr: "Yeniden Üretim ve Geliştirme", fr: "Reproduction et développement", ar: "إعادة الإنتاج والتطوير" },
-    body: {
-      tr: "Tedariki güçleşen parçalar için mevcut doküman ve numune üzerinden üretilebilirlik değerlendirmesi.",
-      fr: "Évaluation de fabricabilité à partir des documents et échantillons existants pour les pièces difficiles à approvisionner.",
-      ar: "تقييم إمكانية التصنيع من الوثائق والعيّنات المتاحة للقطع الصعبة التوريد.",
-    },
-    tags: { tr: "Numune inceleme · Teknik değerlendirme · Yeniden üretim", fr: "Analyse d'échantillon · Évaluation technique · Reproduction", ar: "تحليل العيّنة · تقييم فني · إعادة إنتاج" },
+    title: T("Yeniden Üretim ve Geliştirme", "Reproduction et développement", "إعادة الإنتاج والتطوير", "Reproduction & development", "Воспроизводство и разработка"),
+    body: T(
+      "Tedariki güçleşen parçalar için mevcut doküman ve numune üzerinden üretilebilirlik değerlendirmesi.",
+      "Évaluation de fabricabilité à partir des documents et échantillons existants pour les pièces difficiles à approvisionner.",
+      "تقييم إمكانية التصنيع من الوثائق والعيّنات المتاحة للقطع الصعبة التوريد.",
+      "Manufacturability assessment from existing documents and samples for hard-to-source parts.",
+      "Оценка технологичности по имеющимся документам и образцам для труднодоступных деталей.",
+    ),
+    tags: T("Numune inceleme · Teknik değerlendirme · Yeniden üretim", "Analyse d'échantillon · Évaluation technique · Reproduction", "تحليل العيّنة · تقييم فني · إعادة إنتاج", "Sample analysis · Technical assessment · Reproduction", "Анализ образца · Техническая оценка · Воспроизводство"),
   },
 ];
 
 const SUPPLY: { n: string; title: Tri; body: Tri }[] = [
   {
     n: "01",
-    title: { tr: "Araç Parçaları", fr: "Pièces de véhicules", ar: "قطع المركبات" },
-    body: {
-      tr: "Askerî araçların bakım ve yenileme ihtiyaçlarına yönelik mekanik parçalar, hidrolik bileşenler ve alt montajlar.",
-      fr: "Pièces mécaniques, composants hydrauliques et sous-ensembles pour la maintenance et la rénovation des véhicules militaires.",
-      ar: "قطع ميكانيكية ومكوّنات هيدروليكية ومجموعات فرعية لصيانة وتجديد المركبات العسكرية.",
-    },
+    title: T("Araç Parçaları", "Pièces de véhicules", "قطع المركبات", "Vehicle parts", "Детали техники"),
+    body: T(
+      "Askerî araçların bakım ve yenileme ihtiyaçlarına yönelik mekanik parçalar, hidrolik bileşenler ve alt montajlar.",
+      "Pièces mécaniques, composants hydrauliques et sous-ensembles pour la maintenance et la rénovation des véhicules militaires.",
+      "قطع ميكانيكية ومكوّنات هيدروليكية ومجموعات فرعية لصيانة وتجديد المركبات العسكرية.",
+      "Mechanical parts, hydraulic components and sub-assemblies for the maintenance and refurbishment of military vehicles.",
+      "Механические детали, гидравлические компоненты и узлы для обслуживания и восстановления военной техники.",
+    ),
   },
   {
     n: "02",
-    title: { tr: "Elektronik", fr: "Électronique", ar: "الإلكترونيات" },
-    body: {
-      tr: "Güç yarı iletkenleri, entegre devreler, mikroişlemciler, pasif komponentler ve radyo frekans bileşenleri.",
-      fr: "Semi-conducteurs de puissance, circuits intégrés, microprocesseurs, composants passifs et composants radiofréquence.",
-      ar: "أشباه موصلات القدرة والدوائر المتكاملة والمعالجات الدقيقة والمكوّنات السلبية ومكوّنات الترددات الراديوية.",
-    },
+    title: T("Elektronik", "Électronique", "الإلكترونيات", "Electronics", "Электроника"),
+    body: T(
+      "Güç yarı iletkenleri, entegre devreler, mikroişlemciler, pasif komponentler ve radyo frekans bileşenleri.",
+      "Semi-conducteurs de puissance, circuits intégrés, microprocesseurs, composants passifs et composants radiofréquence.",
+      "أشباه موصلات القدرة والدوائر المتكاملة والمعالجات الدقيقة والمكوّنات السلبية ومكوّنات الترددات الراديوية.",
+      "Power semiconductors, integrated circuits, microprocessors, passive components and RF components.",
+      "Силовые полупроводники, интегральные схемы, микропроцессоры, пассивные и ВЧ-компоненты.",
+    ),
   },
   {
     n: "03",
-    title: { tr: "Elektromekanik", fr: "Électromécanique", ar: "الكهروميكانيك" },
-    body: {
-      tr: "Konnektörler, kablolar, elektromekanik komponentler, bataryalar, güç kaynakları, adaptörler ve ekranlar.",
-      fr: "Connecteurs, câbles, composants électromécaniques, batteries, alimentations, adaptateurs et écrans.",
-      ar: "موصلات وكابلات ومكوّنات كهروميكانيكية وبطاريات ومصادر قدرة ومحوّلات وشاشات.",
-    },
+    title: T("Elektromekanik", "Électromécanique", "الكهروميكانيك", "Electromechanics", "Электромеханика"),
+    body: T(
+      "Konnektörler, kablolar, elektromekanik komponentler, bataryalar, güç kaynakları, adaptörler ve ekranlar.",
+      "Connecteurs, câbles, composants électromécaniques, batteries, alimentations, adaptateurs et écrans.",
+      "موصلات وكابلات ومكوّنات كهروميكانيكية وبطاريات ومصادر قدرة ومحوّلات وشاشات.",
+      "Connectors, cables, electromechanical components, batteries, power supplies, adapters and displays.",
+      "Разъёмы, кабели, электромеханические компоненты, аккумуляторы, блоки питания, адаптеры и дисплеи.",
+    ),
   },
 ];
 
@@ -114,18 +135,12 @@ export default function Capabilities() {
         crumb={t("nav.capabilities")}
         title={
           <>
-            {locale === "tr" ? "Üretim, tedarik" : locale === "fr" ? "Production, approvisionnement" : "الإنتاج والتوريد"}
+            {t("cap.title1")}
             <br />
-            {locale === "tr" ? "ve Ar-Ge." : locale === "fr" ? "et R&D." : "والبحث والتطوير."}
+            {t("cap.title2")}
           </>
         }
-        sub={
-          locale === "tr"
-            ? "Askerî araçların bakım ve sürdürülebilirliği için mekanik, hidrolik ve elektromekanik parça üretimi. Konya'dan yurt içi ve yurt dışı projelere üretim desteği."
-            : locale === "fr"
-              ? "Production de pièces mécaniques, hydrauliques et électromécaniques pour la maintenance et la durabilité des véhicules militaires. Depuis Konya, un support de production pour des projets nationaux et internationaux."
-              : "إنتاج قطع ميكانيكية وهيدروليكية وكهروميكانيكية لصيانة المركبات العسكرية واستدامتها. من قونية، دعم إنتاجي لمشاريع محلية ودولية."
-        }
+        sub={t("cap.lead")}
         image="/images/workshop.jpg"
       />
 
@@ -134,21 +149,15 @@ export default function Capabilities() {
         <div className="wrap">
           <Reveal>
             <SectionHead
-              eyebrow={locale === "tr" ? "01 — Üretim" : locale === "fr" ? "01 — Production" : "01 — الإنتاج"}
+              eyebrow={t("cap.1num")}
               title={
                 <>
-                  {locale === "tr" ? "Parçadan alt montaja," : locale === "fr" ? "De la pièce au sous-ensemble," : "من القطعة إلى المجموعة،"}
+                  {t("cap.1title")}
                   <br />
-                  {locale === "tr" ? "tamamlayıcı kabiliyetler." : locale === "fr" ? "des capacités complémentaires." : "قدرات متكاملة."}
+                  {t("cap.1link")}
                 </>
               }
-              lead={
-                locale === "tr"
-                  ? "MES Savunma, farklı araç gruplarının parça ihtiyaçlarını üretim ve tedarik kabiliyetleriyle bir arada ele alır. Her talep; uygulama, teknik doküman, miktar ve kalite gereklilikleri doğrultusunda değerlendirilir."
-                  : locale === "fr"
-                    ? "MES Savunma traite les besoins en pièces de différents groupes de véhicules en combinant capacités de production et d'approvisionnement. Chaque demande est évaluée selon l'application, le dossier technique, la quantité et les exigences qualité."
-                    : "تعالج MES Savunma احتياجات القطع لمجموعات مختلفة من المركبات بالجمع بين قدرات الإنتاج والتوريد. ويُقيَّم كل طلب وفق التطبيق والوثائق الفنية والكمية ومتطلبات الجودة."
-              }
+              lead={t("cap.1body")}
             />
           </Reveal>
 
@@ -157,7 +166,7 @@ export default function Capabilities() {
               <Reveal key={c.n} delay={i * 50}>
                 <article className="group flex h-full flex-col bg-white p-6 transition-colors hover:bg-paper-2">
                   <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">
-                    {c.n} / {locale === "tr" ? "KABİLİYET" : locale === "fr" ? "CAPACITÉ" : "قدرة"}
+                    {c.n} / {t("cap.eyebrow")}
                   </span>
                   <h3 className="display-sm mt-3 text-ink">{L(c.title)}</h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{L(c.body)}</p>
@@ -176,21 +185,15 @@ export default function Capabilities() {
         <div className="wrap">
           <Reveal>
             <SectionHead
-              eyebrow={locale === "tr" ? "02 — Tedarik" : locale === "fr" ? "02 — Approvisionnement" : "02 — التوريد"}
+              eyebrow={t("cap.2num")}
               title={
                 <>
-                  {locale === "tr" ? "Yedek parçadan" : locale === "fr" ? "De la pièce de rechange" : "من قطع الغيار"}
+                  {t("cap.2title")}
                   <br />
-                  {locale === "tr" ? "elektronik komponente." : locale === "fr" ? "au composant électronique." : "إلى المكوّن الإلكتروني."}
+                  {t("cap.2link")}
                 </>
               }
-              lead={
-                locale === "tr"
-                  ? "Askerî araç yedek parçaları ve elektronik komponentlerde, tek kalem taleplerden çok kalemli parça listelerine uzanan tedarik desteği. Yurt içi ve yurt dışı kaynaklar."
-                  : locale === "fr"
-                    ? "Support d'approvisionnement en pièces de rechange et composants électroniques, de la demande à l'unité aux listes multi-références. Sources nationales et internationales."
-                    : "دعم توريد قطع الغيار والمكوّنات الإلكترونية، من الطلبات المفردة إلى قوائم القطع المتعددة. مصادر محلية ودولية."
-              }
+              lead={t("cap.2body")}
             />
           </Reveal>
 
@@ -208,19 +211,9 @@ export default function Capabilities() {
 
           <Reveal>
             <div className="mt-10 border border-hairline bg-white p-6 md:p-8">
-              <p className="eyebrow mb-2">
-                {locale === "tr" ? "Temini güç ürünler" : locale === "fr" ? "Produits difficiles à approvisionner" : "المنتجات الصعبة التوريد"}
-              </p>
-              <h3 className="display-sm text-ink">
-                {locale === "tr" ? "Obsolete parçalara yönelik destek." : locale === "fr" ? "Un support pour les pièces obsolètes." : "دعم للقطع المتوقفة عن التصنيع."}
-              </h3>
-              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                {locale === "tr"
-                  ? "Obsolete ürünler ve bulunabilirliği sınırlı yedek parçalar için tedarik araştırması yürütürüz. Alternatif ürün seçenekleri, teknik uygunluk değerlendirmesi ve müşteri onayıyla ele alınır."
-                  : locale === "fr"
-                    ? "Nous menons une recherche d'approvisionnement pour les produits obsolètes et les pièces à disponibilité limitée. Les alternatives sont traitées avec une évaluation de compatibilité technique et l'accord du client."
-                    : "نجري بحثًا عن مصادر التوريد للمنتجات المتوقفة والقطع محدودة التوفر. وتُعالَج البدائل بتقييم التوافق الفني وموافقة العميل."}
-              </p>
+              <p className="eyebrow mb-2">{t("cat.ctaEyebrow")}</p>
+              <h3 className="display-sm text-ink">{t("cat.ctaTitle1")} {t("cat.ctaTitle2")}</h3>
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">{t("cat.ctaBody")}</p>
             </div>
           </Reveal>
         </div>
@@ -232,49 +225,49 @@ export default function Capabilities() {
           <Reveal>
             <SectionHead
               light
-              eyebrow={locale === "tr" ? "03 — Ar-Ge" : locale === "fr" ? "03 — R&D" : "03 — البحث والتطوير"}
+              eyebrow={t("cap.3num")}
               title={
                 <>
-                  {locale === "tr" ? "Yerlileştirme" : locale === "fr" ? "Localisation" : "التوطين"}
+                  {t("cap.3title")}
                   <br />
-                  {locale === "tr" ? "odağı." : locale === "fr" ? "au cœur de nos travaux." : "في صميم أعمالنا."}
+                  {t("cap.3link")}
                 </>
               }
-              lead={
-                locale === "tr"
-                  ? "Tedarikinde güçlük yaşanan ürünlerin yerli imkânlarla geliştirilmesine ve yeniden üretimine yönelik çalışmalar. Ar-Ge faaliyetlerimizi Konya'daki yerleşkemizde sürdürmekteyiz."
-                  : locale === "fr"
-                    ? "Travaux de développement et de reproduction avec des moyens locaux pour les produits difficiles à approvisionner. Nos activités de R&D sont menées sur notre site de Konya."
-                    : "أعمال تطوير وإعادة إنتاج بالوسائل المحلية للمنتجات الصعبة التوريد. ونجري أنشطة البحث والتطوير في مقرنا بقونية."
-              }
+              lead={t("cap.3body")}
             />
           </Reveal>
 
           <div className="grid gap-px bg-paper/12 md:grid-cols-3">
             {[
               {
-                t: { tr: "Tersine mühendislik", fr: "Rétro-ingénierie", ar: "الهندسة العكسية" },
-                b: {
-                  tr: "Mevcut numune ve doküman üzerinden ölçüm, modelleme ve malzeme seçimi.",
-                  fr: "Relevé, modélisation et choix matière à partir d'échantillons et de documents existants.",
-                  ar: "القياس والنمذجة واختيار المواد من العيّنات والوثائق المتاحة.",
-                },
+                t: T("Tersine mühendislik", "Rétro-ingénierie", "الهندسة العكسية", "Reverse engineering", "Обратный инжиниринг"),
+                b: T(
+                  "Mevcut numune ve doküman üzerinden ölçüm, modelleme ve malzeme seçimi.",
+                  "Relevé, modélisation et choix matière à partir d'échantillons et de documents existants.",
+                  "القياس والنمذجة واختيار المواد من العيّنات والوثائق المتاحة.",
+                  "Measurement, modelling and material selection from existing samples and documents.",
+                  "Обмер, моделирование и выбор материала по имеющимся образцам и документам.",
+                ),
               },
               {
-                t: { tr: "Ürün geliştirme", fr: "Développement produit", ar: "تطوير المنتج" },
-                b: {
-                  tr: "Teknik gerekliliklerin parçaya dönüştürülmesi ve uygunluk değerlendirmesi.",
-                  fr: "Traduction des exigences techniques en pièce et évaluation de conformité.",
-                  ar: "ترجمة المتطلبات الفنية إلى قطعة وتقييم المطابقة.",
-                },
+                t: T("Ürün geliştirme", "Développement produit", "تطوير المنتج", "Product development", "Разработка продукта"),
+                b: T(
+                  "Teknik gerekliliklerin parçaya dönüştürülmesi ve uygunluk değerlendirmesi.",
+                  "Traduction des exigences techniques en pièce et évaluation de conformité.",
+                  "ترجمة المتطلبات الفنية إلى قطعة وتقييم المطابقة.",
+                  "Turning technical requirements into a part and assessing conformity.",
+                  "Преобразование технических требований в деталь и оценка соответствия.",
+                ),
               },
               {
-                t: { tr: "Yeniden üretim", fr: "Reproduction", ar: "إعادة الإنتاج" },
-                b: {
-                  tr: "Temini güç parçaların yerli imkânlarla yeniden üretimi.",
-                  fr: "Reproduction avec des moyens locaux des pièces difficiles à approvisionner.",
-                  ar: "إعادة إنتاج القطع الصعبة التوريد بالوسائل المحلية.",
-                },
+                t: T("Yeniden üretim", "Reproduction", "إعادة الإنتاج", "Reproduction", "Воспроизводство"),
+                b: T(
+                  "Temini güç parçaların yerli imkânlarla yeniden üretimi.",
+                  "Reproduction avec des moyens locaux des pièces difficiles à approvisionner.",
+                  "إعادة إنتاج القطع الصعبة التوريد بالوسائل المحلية.",
+                  "Reproduction with local means of hard-to-source parts.",
+                  "Воспроизводство труднодоступных деталей местными средствами.",
+                ),
               },
             ].map((c, i) => (
               <Reveal key={i} delay={i * 60}>
@@ -294,21 +287,15 @@ export default function Capabilities() {
         <div className="wrap">
           <Reveal>
             <SectionHead
-              eyebrow={locale === "tr" ? "04 — Platformlar" : locale === "fr" ? "04 — Plateformes" : "04 — المنصات"}
+              eyebrow={t("plat.eyebrow")}
               title={
                 <>
-                  {locale === "tr" ? "Farklı platformlar." : locale === "fr" ? "Des plateformes différentes." : "منصات مختلفة."}
+                  {t("plat.title1")}
                   <br />
-                  {locale === "tr" ? "Ortak üretim disiplini." : locale === "fr" ? "Une même discipline." : "انضباط واحد."}
+                  {t("plat.title2")}
                 </>
               }
-              lead={
-                locale === "tr"
-                  ? "Üretim ve tedarik kapsamı, talep edilen parça ve teknik gereklilikler doğrultusunda belirlenir."
-                  : locale === "fr"
-                    ? "Le périmètre de production et d'approvisionnement est défini selon la pièce demandée et les exigences techniques."
-                    : "يُحدَّد نطاق الإنتاج والتوريد وفق القطعة المطلوبة والمتطلبات الفنية."
-              }
+              lead={t("plat.lead")}
             />
           </Reveal>
 
@@ -330,7 +317,7 @@ export default function Capabilities() {
 
       {/* ── CTA ── */}
       <section className="relative overflow-hidden bg-ink text-paper">
-        <img src="/images/truck-m939.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-20" />
+        <img src="/images/truck-m939.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-20" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/90 to-ink/50" />
         <div className="wrap relative grid gap-8 py-16 md:grid-cols-[1.3fr_1fr] md:items-center md:py-20">
           <div>

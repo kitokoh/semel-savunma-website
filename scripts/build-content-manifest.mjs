@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const LOCALES = ["tr", "fr", "ar"];
+const LOCALES = ["tr", "fr", "en", "ar", "ru"];
 
 function loadDict(name) {
   const src = readFileSync(join(root, "client/src/i18n/dictionary.ts"), "utf8");

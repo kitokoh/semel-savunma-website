@@ -82,5 +82,21 @@ export default defineConfig({
     // from client/public keeps its name, even under assets/, and must be asked
     // for again after a republish.
     manifest: true,
+    // Découpage : le public (accueil, catalogue, contact) ne doit pas télécharger
+    // le code de l'admin ni du portail client. Ces deux zones sont chargées à la
+    // demande (React.lazy dans App.tsx) ; on isole aussi les libs tierces dans
+    // leur propre chunk pour qu'elles restent en cache entre deux déploiements.
+    rollupOptions: {
+      output: {
+        // Rolldown (Vite 8) n'accepte que la forme fonction.
+        manualChunks(id: string) {
+          if (id.includes("node_modules")) {
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
+            if (/node_modules\/(@trpc|@tanstack)\//.test(id)) return "trpc";
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });

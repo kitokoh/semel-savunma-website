@@ -13,10 +13,14 @@ type Draft = {
   material: string;
   nameFr: string;
   nameTr: string;
+  nameEn: string;
   nameAr: string;
+  nameRu: string;
   specFr: string;
   specTr: string;
+  specEn: string;
   specAr: string;
+  specRu: string;
   imageKey: string;
   sortOrder: number;
   active: boolean;
@@ -30,10 +34,14 @@ const EMPTY: Draft = {
   material: "",
   nameFr: "",
   nameTr: "",
+  nameEn: "",
   nameAr: "",
+  nameRu: "",
   specFr: "",
   specTr: "",
+  specEn: "",
   specAr: "",
+  specRu: "",
   imageKey: "/images/components.jpg",
   sortOrder: 0,
   active: true,
@@ -83,10 +91,14 @@ export default function AdminProducts() {
       material: p.material ?? "",
       nameFr: p.nameFr,
       nameTr: p.nameTr,
+      nameEn: p.nameEn ?? "",
       nameAr: p.nameAr,
+      nameRu: p.nameRu ?? "",
       specFr: p.specFr ?? "",
       specTr: p.specTr ?? "",
+      specEn: p.specEn ?? "",
       specAr: p.specAr ?? "",
+      specRu: p.specRu ?? "",
       imageKey: p.imageKey ?? "",
       sortOrder: p.sortOrder,
       active: p.active,
@@ -102,10 +114,14 @@ export default function AdminProducts() {
       material: draft.material.trim() || null,
       nameFr: draft.nameFr.trim(),
       nameTr: draft.nameTr.trim(),
+      nameEn: draft.nameEn.trim() || null,
       nameAr: draft.nameAr.trim(),
+      nameRu: draft.nameRu.trim() || null,
       specFr: draft.specFr.trim() || null,
       specTr: draft.specTr.trim() || null,
+      specEn: draft.specEn.trim() || null,
       specAr: draft.specAr.trim() || null,
+      specRu: draft.specRu.trim() || null,
       imageKey: draft.imageKey.trim() || null,
       sortOrder: Number(draft.sortOrder) || 0,
       active: draft.active,
@@ -240,10 +256,14 @@ export default function AdminProducts() {
                   ["material", "adm.material"],
                   ["nameFr", "adm.nameFr"],
                   ["nameTr", "adm.nameTr"],
+                  ["nameEn", "adm.nameEn"],
                   ["nameAr", "adm.nameAr"],
+                  ["nameRu", "adm.nameRu"],
                   ["specFr", "adm.specFr"],
                   ["specTr", "adm.specTr"],
+                  ["specEn", "adm.specEn"],
                   ["specAr", "adm.specAr"],
+                  ["specRu", "adm.specRu"],
                   ["imageKey", "adm.image"],
                 ] as [keyof Draft, string][]
               ).map(([k, label]) => (

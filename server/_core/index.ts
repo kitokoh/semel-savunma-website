@@ -3,6 +3,7 @@ import "dotenv/config"; // load .env into process.env before env.ts reads it.
 // already-set vars — so it's safe in prod. MUST stay the first import.
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { compress } from "hono/compress";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -14,6 +15,12 @@ import { env } from "./env";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
+
+// Compression gzip/brotli de toutes les réponses texte (HTML, JS, CSS, JSON).
+// C'est le gain de chargement le plus direct : le HTML pré-rendu et les bundles
+// perdent 70–85 % de leur poids sur le réseau. `compress` négocie l'encodage
+// avec l'Accept-Encoding du client et ignore les réponses déjà compressées.
+app.use("*", compress());
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 
@@ -58,6 +65,20 @@ app.post("/api/_jobs/:name", async (c) => {
 mountClient(app);
 
 const port = env.isProd ? env.port : env.apiPort;
+
+// Disponibilité : une requête qui échoue (base momentanément indisponible,
+// timeout, erreur tRPC non capturée) ne doit JAMAIS arrêter le processus. Sans
+// ces garde-fous, un seul rejet non géré tue le serveur et le site entier tombe
+// en 502 — alors que la page publique, elle, n'a pas besoin de la base.
+process.on("unhandledRejection", (reason) => {
+  // eslint-disable-next-line no-console
+  console.error("[server] unhandled rejection (process kept alive)", reason);
+});
+process.on("uncaughtException", (err) => {
+  // eslint-disable-next-line no-console
+  console.error("[server] uncaught exception (process kept alive)", err);
+});
+
 serve({ fetch: app.fetch, port });
 // eslint-disable-next-line no-console
 console.log(`[server] listening on :${port} (${env.isProd ? "prod" : "dev-api"})`);

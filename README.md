@@ -1,8 +1,9 @@
 # MES Savunma — site & portail
 
-Application full-stack : site vitrine trilingue (TR / FR / AR) avec **CMS intégré**
-pour éditer tout le contenu sans toucher au code, formulaire de devis avec envoi
-d'e-mail réel, espace client (commandes + suivi) et espace d'administration.
+Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU)** avec
+**CMS intégré** pour éditer tout le contenu sans toucher au code, formulaire de
+devis avec envoi d'e-mail réel, espace client (commandes + suivi) et espace
+d'administration.
 
 Refonte moderne du site [messavunma.com](https://www.messavunma.com/) — MES Arge Savunma
 Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
@@ -19,6 +20,173 @@ Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 - **Auth** : e-mail / mot de passe, cookie de session, rôles `user` / `admin`
 - **E-mail** : Resend (API HTTP sortante)
 
+---
+
+## Architecture
+
+Le flux d'une requête, de la base au navigateur :
+
+```
+PostgreSQL  ──►  Drizzle ORM  ──►  tRPC / Hono  ──►  rendu SEO serveur  ──►  React SPA
+   (données)      (schéma typé)     (API + auth)     (HTML par requête)     (hydratation)
+```
+
+Une page publique est servie **deux fois** : d'abord un HTML complet rendu par le
+serveur (titre, description, canonical, hreflang, JSON-LD, corps pré-rendu), puis
+React prend le relais au montage et remplace ce corps par l'application
+interactive. Un crawler ou un moteur de réponse lit donc du contenu réel sans
+exécuter de JavaScript, tandis qu'un visiteur obtient une SPA fluide.
+
+### 1. Base de données
+
+PostgreSQL, accédé via **Drizzle ORM** (`drizzle/schema.ts`). Le choix de
+PostgreSQL tient à trois besoins concrets : des colonnes JSON/texte longues pour
+le contenu éditorial, des contraintes d'unicité (`products.code`,
+`site_pages.slug`, `content_entries (key, locale)`) qui rendent les seeds
+idempotents, et un hébergement géré disponible sur la plateforme.
+
+Tables principales :
+
+| Table | Rôle |
+|---|---|
+| `site_pages` | Pages du site : slug, chemin, titres et SEO **par langue**, publication, ordre de navigation |
+| `content_entries` | Contenu éditorial : une ligne par `(clé, langue)`, avec section, page et libellé |
+| `content_revisions` | Historique : valeur avant/après de chaque écriture, pour restauration |
+| `site_settings` | Réglages (coordonnées, réseaux sociaux, raison sociale) |
+| `media` / `media_blobs` | Médiathèque : métadonnées + octets de l'image, texte alternatif par langue |
+| `products` | Catalogue NSN : nom et spécification **par langue** |
+| `quote_requests` | Demandes de devis, avec journal d'envoi d'e-mail |
+| `orders` / `order_items` / `order_events` | Commandes client, lignes et chronologie de suivi |
+| `users` | Comptes, rôle `user` / `admin` |
+| `files` | Fichiers stockés (stockage applicatif) |
+
+**Multilingue en base.** Chaque texte traduisible a une colonne par langue :
+`_tr`, `_fr`, `_en`, `_ar`, `_ru` (et `_uk` conservée pour compatibilité). Ce
+choix — plutôt qu'une table de traductions générique — garde les requêtes
+simples et typées, au prix d'une migration à chaque nouvelle langue. Les
+colonnes ajoutées après coup (`name_en`, `name_ru`, `spec_en`, `spec_ru`) sont
+**nullables** : une valeur absente retombe sur l'anglais puis le turc côté
+client, donc aucune donnée existante n'est perdue.
+
+**Migrations.** Le schéma est versionné dans `drizzle/migrations/`. Les données
+initiales sont elles aussi des migrations, jouées au déploiement, pour que la
+production démarre avec le site complet sans commande manuelle :
+
+- `0001` / `0002` — catalogue de référence (12 NSN réels) ;
+- `0004_cms_seed.sql` — 5 pages, 10 réglages et **2 275 lignes de contenu** dans
+  les 5 langues, générées par `scripts/export-seed-sql.mjs` ;
+- `0005_i18n_en_ru.sql` — colonnes EN/RU du catalogue ;
+- `0006_products_en_ru.sql` — traductions EN/RU des 12 produits.
+
+Tous les `INSERT` sont `ON CONFLICT DO NOTHING` et les `UPDATE` de traduction ne
+touchent que les lignes encore vides : rejouer une migration ne réécrit jamais
+un texte corrigé depuis l'admin.
+
+### 2. Couche serveur / API
+
+Un seul processus Node (Hono) sert l'API, le stockage et, en production, la SPA.
+
+- **tRPC** (`server/routers.ts`) expose des procédures typées sous `/trpc` :
+  `auth`, `cms`, `products`, `quotes`, `orders`, `admin`. Chaque procédure
+  valide son entrée avec **zod** puis délègue à `server/db.ts` ou
+  `server/services/*` — la logique métier ne vit pas dans le routeur.
+- **Niveaux d'accès** : `publicProcedure`, `protectedProcedure` (connecté) et
+  `adminProcedure` (rôle `admin`), définis une fois dans `server/_core/trpc.ts`.
+- **Auth** : e-mail / mot de passe, cookie de session signé, rôles. Jamais
+  réimplémentée dans les routeurs.
+- **CMS** (`server/cms-router.ts`) : lecture publique (`publicContent`,
+  `publicPages`, `publicSettings`, `publicMedia`) et écriture réservée à
+  l'admin (`saveContent`, `createPage`, `saveSettings`, `restoreRevision`…).
+- **Env** : accès centralisé et validé dans `server/_core/env.ts` ; une variable
+  manquante échoue au démarrage plutôt qu'à la première requête.
+- **Robustesse** : timeouts du pool PostgreSQL et garde-fous
+  `unhandledRejection` / `uncaughtException` — une base injoignable ne bloque
+  plus la requête indéfiniment, le HTML répond quand même.
+
+### 3. Rendu et SEO
+
+`server/seo.ts` produit, **par requête et par langue**, le HTML des pages
+publiques. C'est le cœur du référencement et de la lisibilité par les IA.
+
+- **Pré-rendu** : `renderPageAsync` injecte dans `index.html` le titre, la
+  description, le canonical, les balises `hreflang`, Open Graph, Twitter Card,
+  le JSON-LD et un **corps pré-rendu** (h1, texte, liens de navigation). Un
+  crawler sans JS reçoit du contenu réel, pas un `<div id="root">` vide.
+- **hreflang** : chaque page déclare ses 5 variantes plus `x-default` (turc).
+- **Canonical** : une URL par langue (`/tr`, `/fr`, `/en`, `/ar`, `/ru`).
+- **JSON-LD** : `Organization` (NCAGE TL832, adresse Konya), `BreadcrumbList`,
+  `LocalBusiness` sur la page contact.
+- **`sitemap.xml`** multilingue avec alternates hreflang (25 URL) ;
+  **`robots.txt`** autorisant explicitement GPTBot, OAI-SearchBot,
+  PerplexityBot, ClaudeBot, Google-Extended, Bingbot… ; **`llms.txt`** décrivant
+  l'entreprise et ses pages pour les moteurs de réponse.
+- **Redirections et statuts** : `/` → **301** vers `/tr` (évite deux URL pour la
+  même page) ; URL inconnue → **404 réel** ; `/admin` → `noindex, nofollow`.
+- **SEO éditable** : titres et descriptions peuvent être surchargés depuis
+  l'admin (lus en base, cache 60 s non bloquant).
+
+**Performance.** Compression gzip/brotli de toutes les réponses texte (page
+d'accueil ≈ 6,9 Ko → 2,35 Ko), `Cache-Control: immutable` sur les assets hashés
+et `no-cache` sur le HTML, preconnect polices, preload de l'image LCP,
+`loading="lazy"` et dimensions sur les images.
+
+### 4. Front
+
+React 19 + Vite + Tailwind v4, routage par **wouter**.
+
+- Les pages publiques (accueil, entreprise, capacités, produits, contact) sont
+  dans le bundle initial ; **admin et portail client sont chargés à la demande**
+  (`React.lazy`), soit ~40 % de bundle en moins au premier chargement.
+- `PublicLayout` partage l'en-tête et le pied de page ; `AdminOnly` protège les
+  routes d'administration (connecté **et** rôle `admin`).
+- Le routeur utilise `base={/${locale}}` : les liens internes restent localisés.
+
+### 5. Multilingue
+
+- **Dictionnaire** `client/src/i18n/dictionary.ts` : 5 langues, ~450 clés,
+  typées — une clé manquante casse le typecheck.
+- **`I18nProvider`** : la langue vient d'abord du **préfixe d'URL** (c'est elle
+  qui porte le canonical et le hreflang), puis du choix mémorisé, puis du
+  navigateur. Il applique `lang` et `dir` sur `<html>` : l'arabe passe en
+  **RTL**. Un lien sans préfixe est réécrit vers la langue courante sans
+  rechargement.
+- **Surcharge en base** : le front lit `content_entries` d'abord ; si une clé
+  n'y existe pas (ou si l'API ne répond pas), il retombe sur le dictionnaire
+  compilé. Une base vide n'affiche jamais un site blanc.
+- **`content-manifest.ts`** rattache chaque clé à sa page et sa section pour
+  l'éditeur d'administration.
+
+### 6. Admin
+
+Surface d'administration sous `/admin`, réservée au rôle `admin` :
+
+| Écran | Route | Ce qu'on y fait |
+|---|---|---|
+| Contenu | `/admin/contenu` | Choisir une page et une section, éditer chaque texte dans les 5 langues, onglets par langue avec compteur de clés traduites |
+| Pages | `/admin/pages` | Titre, adresse, ordre de navigation, publication et SEO par langue ; création de pages |
+| Médiathèque | `/admin/medias` | Téléverser des images, texte alternatif par langue, copier l'URL |
+| Réglages | `/admin/reglages` | Coordonnées, réseaux sociaux, raison sociale |
+| Historique | `/admin/historique` | Journal de chaque modification (qui, quand, avant → après) avec restauration en un clic |
+| Produits | `/admin/urunler` | Créer / modifier / retirer une référence du catalogue, dans les 5 langues |
+| Demandes / Commandes | `/admin/talepler`, `/admin/siparisler` | Traiter les devis, changer le statut des commandes (déclenche l'e-mail client) |
+
+Chaque écriture passe par `server/cms.ts`, qui enregistre la valeur précédente
+et la nouvelle dans `content_revisions` dans le même appel.
+
+### 7. Comment tout s'articule
+
+Le contenu vit en base, édité depuis l'admin. Le serveur lit cette base à chaque
+requête de page publique et en tire un HTML complet et localisé — c'est ce qui
+donne à la fois le SEO, le partage social et la citabilité par les IA. React
+hydrate ensuite ce HTML en SPA, en relisant les mêmes données via tRPC pour les
+parties dynamiques (catalogue, formulaires, espaces connectés). Le multilingue
+traverse toutes les couches : colonnes `_xx` en base, préfixe d'URL côté serveur
+et client, dictionnaire typé en repli. Une seule source de vérité (PostgreSQL),
+un seul processus (Hono), et deux rendus du même contenu (serveur pour les
+robots, client pour les humains).
+
+---
+
 ## Fonctionnalités
 
 ### 1. Formulaire de devis → e-mail réel
@@ -29,23 +197,15 @@ demandeur. Chaque envoi est journalisé (`quote_requests.email_sent`,
 et l'interface le dit explicitement — elle n'affiche jamais « e-mail envoyé »
 quand rien n'est parti.
 
-### 2. Trilingue TR / FR / AR
-- Dictionnaire complet dans `client/src/i18n/dictionary.ts` (3 langues, ~450 clés).
+### 2. Multilingue TR / FR / EN / AR / RU
+- Dictionnaire complet dans `client/src/i18n/dictionary.ts` (5 langues, ~450 clés).
 - `I18nProvider` applique `lang` et `dir` sur `<html>` : l'arabe passe en **RTL**.
 - Sélecteur de langue dans l'en-tête, préférence conservée en `localStorage`.
-- Les noms de produits sont stockés en trois langues en base et résolus côté client.
+- Les noms de produits sont stockés dans les 5 langues en base et résolus côté client.
 
 ### 2 bis. CMS — modifier le site sans toucher au code
 Tout le contenu éditorial vit en base (`content_entries`) et s'édite depuis
-`/admin/contenu`, comme dans WordPress :
-
-| Écran | Route | Ce qu'on y fait |
-|---|---|---|
-| Contenu | `/admin/contenu` | Choisir une page et une section, éditer chaque texte dans les 3 langues, onglets par langue avec compteur de clés traduites |
-| Pages | `/admin/pages` | Titre, adresse, ordre de navigation, publication et SEO par langue ; création de pages |
-| Médiathèque | `/admin/medias` | Téléverser des images, renseigner le texte alternatif dans les 3 langues, copier l'URL |
-| Réglages | `/admin/reglages` | Coordonnées, réseaux sociaux, raison sociale |
-| Historique | `/admin/historique` | Journal de chaque modification (qui, quand, avant → après) avec restauration en un clic |
+`/admin/contenu`, comme dans WordPress (voir le tableau de la section Admin).
 
 **Comment le contenu est résolu.** Le front lit la base d'abord ; si une clé n'y
 existe pas (ou si l'API ne répond pas), il retombe sur le dictionnaire compilé.
@@ -57,10 +217,6 @@ au code apparaît immédiatement même avant d'être traduite.
 évite un volume persistant : l'application tourne dans un conteneur dont le
 disque est effacé à chaque déploiement, une image écrite sur disque
 disparaîtrait. Limite : 8 Mo par image, formats JPEG/PNG/WebP/GIF/AVIF/SVG.
-
-**Historique.** Chaque écriture passe par `server/cms.ts`, qui enregistre la
-valeur précédente et la nouvelle dans `content_revisions` dans le même appel.
-L'écran Historique permet de restaurer une version antérieure.
 
 ### 3. Site dynamique
 | Espace | Routes | Accès |
@@ -85,6 +241,7 @@ Variables d'environnement (Web Admin → Secrets) :
 | `RESEND_API_KEY` | envoi réel des e-mails |
 | `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@messavunma.com`) |
 | `QUOTE_FROM_EMAIL` | expéditeur vérifié chez Resend |
+| `SITE_URL` | URL publique canonique (défaut `https://www.messavunma.com`) |
 
 Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont
 enregistrées et visibles dans l'admin, seul l'envoi d'e-mail est désactivé.
@@ -116,8 +273,9 @@ pnpm db:migrate    # applique les migrations
 ```
 
 Le catalogue de référence et **tout le contenu CMS initial** (5 pages,
-10 réglages, 1 353 lignes de contenu dans les 3 langues) sont insérés par des
-migrations de données (`0001_catalogue_reference.sql`, `0002_mes_catalogue.sql`, `0004_cms_seed.sql`),
+10 réglages, 2 275 lignes de contenu dans les 5 langues) sont insérés par des
+migrations de données (`0001_catalogue_reference.sql`, `0002_mes_catalogue.sql`,
+`0004_cms_seed.sql`, `0005_i18n_en_ru.sql`, `0006_products_en_ru.sql`),
 donc présents aussi en production dès le premier déploiement.
 
 ## Ajouter ou modifier du contenu
@@ -127,8 +285,8 @@ page, la section et la langue, on édite, on enregistre. Aucun redéploiement.
 
 **Depuis le code** — pour ajouter une nouvelle clé :
 
-1. Ajouter la clé et sa traduction française dans `client/src/i18n/dictionary.ts`
-   (les 5 autres langues sont typées : une clé manquante casse le typecheck).
+1. Ajouter la clé et sa traduction dans `client/src/i18n/dictionary.ts`
+   (les 5 langues sont typées : une clé manquante casse le typecheck).
 2. `pnpm content:manifest` — la clé apparaît dans l'éditeur, rattachée à sa page.
 3. `pnpm db:seed` (ou `node scripts/export-seed-sql.mjs` pour la production).
 

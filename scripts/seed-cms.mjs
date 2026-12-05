@@ -16,7 +16,7 @@ import pg from "pg";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
 
-const LOCALES = ["tr", "fr", "ar"];
+const LOCALES = ["tr", "fr", "en", "ar", "ru"];
 
 // Le dictionnaire est un module TS : on en extrait les objets par évaluation
 // contrôlée du littéral (même approche que le générateur de manifeste).

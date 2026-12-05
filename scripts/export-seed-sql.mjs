@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const LOCALES = ["tr", "fr", "ar"];
+const LOCALES = ["tr", "fr", "en", "ar", "ru"];
 
 function loadDict(name) {
   const src = readFileSync(join(root, "client/src/i18n/dictionary.ts"), "utf8");
@@ -31,12 +31,13 @@ for (const m of manifestSrc.matchAll(/"([^"]+)":\s*\{\s*page:\s*"([^"]+)",\s*sec
 const dict = Object.fromEntries(LOCALES.map((l) => [l, loadDict(l)]));
 const q = (v) => (v === null || v === undefined ? "NULL" : `'${String(v).replace(/'/g, "''")}'`);
 
+// [slug, path, title_fr, title_tr, title_ar, title_en, title_ru, sort_order]
 const PAGES = [
-  ["home", "/", "Accueil", "Ana Sayfa", "الرئيسية", 0],
-  ["corporate", "/kurumsal", "Entreprise", "Kurumsal", "الشركة", 1],
-  ["capabilities", "/kabiliyetler", "Capacités", "Kabiliyetler", "القدرات", 2],
-  ["products", "/urunler", "Produits", "Ürünler", "المنتجات", 3],
-  ["contact", "/iletisim", "Contact", "İletişim", "اتصل بنا", 4],
+  ["home", "/", "Accueil", "Ana Sayfa", "الرئيسية", "Home", "Главная", 0],
+  ["corporate", "/kurumsal", "Entreprise", "Kurumsal", "الشركة", "Corporate", "О компании", 1],
+  ["capabilities", "/kabiliyetler", "Capacités", "Kabiliyetler", "القدرات", "Capabilities", "Возможности", 2],
+  ["products", "/urunler", "Produits", "Ürünler", "المنتجات", "Products", "Продукция", 3],
+  ["contact", "/iletisim", "Contact", "İletişim", "اتصل بنا", "Contact", "Контакты", 4],
 ];
 
 const SETTINGS = [
@@ -60,8 +61,9 @@ let sql = `-- ── CMS : pages, réglages et contenu initial (TR / FR / AR) �
 `;
 sql += "-- Pages système\n";
 for (const p of PAGES) {
-  sql += `INSERT INTO site_pages (slug, path, title_fr, title_tr, title_ar, system, published, in_nav, sort_order)
-  VALUES (${p.slice(0, 5).map(q).join(", ")}, true, true, true, ${p[5]})
+  // p = [slug, path, title_fr, title_tr, title_ar, title_en, title_ru, sort_order]
+  sql += `INSERT INTO site_pages (slug, path, title_fr, title_tr, title_ar, title_en, title_ru, system, published, in_nav, sort_order)
+  VALUES (${q(p[0])}, ${q(p[1])}, ${q(p[2])}, ${q(p[3])}, ${q(p[4])}, ${q(p[5])}, ${q(p[6])}, true, true, true, ${p[7]})
   ON CONFLICT (slug) DO NOTHING;
 `;
 }

@@ -20,10 +20,14 @@ export type ProductInput = {
   material?: string | null;
   nameFr: string;
   nameTr: string;
+  nameEn?: string | null;
   nameAr: string;
+  nameRu?: string | null;
   specFr?: string | null;
   specTr?: string | null;
+  specEn?: string | null;
   specAr?: string | null;
+  specRu?: string | null;
   imageKey?: string | null;
   active?: boolean;
   sortOrder?: number;
@@ -55,7 +59,9 @@ export async function searchActiveProducts(term: string) {
           ilike(products.platform, t),
           ilike(products.nameFr, t),
           ilike(products.nameTr, t),
+          ilike(products.nameEn, t),
           ilike(products.nameAr, t),
+          ilike(products.nameRu, t),
         ),
       ),
     )
@@ -74,10 +80,14 @@ export async function createProduct(input: ProductInput) {
         material: input.material ?? null,
         nameFr: input.nameFr,
         nameTr: input.nameTr,
+        nameEn: input.nameEn ?? null,
         nameAr: input.nameAr,
+        nameRu: input.nameRu ?? null,
         specFr: input.specFr ?? null,
         specTr: input.specTr ?? null,
+        specEn: input.specEn ?? null,
         specAr: input.specAr ?? null,
+        specRu: input.specRu ?? null,
         imageKey: input.imageKey ?? null,
         active: input.active ?? true,
         sortOrder: input.sortOrder ?? 0,
@@ -102,10 +112,14 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
         ...(patch.material !== undefined ? { material: patch.material } : {}),
         ...(patch.nameFr !== undefined ? { nameFr: patch.nameFr } : {}),
         ...(patch.nameTr !== undefined ? { nameTr: patch.nameTr } : {}),
+        ...(patch.nameEn !== undefined ? { nameEn: patch.nameEn } : {}),
         ...(patch.nameAr !== undefined ? { nameAr: patch.nameAr } : {}),
+        ...(patch.nameRu !== undefined ? { nameRu: patch.nameRu } : {}),
         ...(patch.specFr !== undefined ? { specFr: patch.specFr } : {}),
         ...(patch.specTr !== undefined ? { specTr: patch.specTr } : {}),
+        ...(patch.specEn !== undefined ? { specEn: patch.specEn } : {}),
         ...(patch.specAr !== undefined ? { specAr: patch.specAr } : {}),
+        ...(patch.specRu !== undefined ? { specRu: patch.specRu } : {}),
         ...(patch.imageKey !== undefined ? { imageKey: patch.imageKey } : {}),
         ...(patch.active !== undefined ? { active: patch.active } : {}),
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),

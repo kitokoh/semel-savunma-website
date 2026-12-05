@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "./env";
+import { renderPageAsync, robotsTxt, sitemapXml, llmsTxt, DEFAULT_LOCALE, isKnownPublicPath } from "../seo";
 
 // The ONE place the runtime touches the filesystem (DESIGN §5.1). In prod the
 // single Hono process serves the built SPA from dist/public + an index.html
@@ -56,6 +57,29 @@ export function cacheControlFor(file: string, hashed: Set<string> | null): strin
 
 export function mountClient(app: Hono): void {
   if (!env.isProd) return;
+
+  // ── SEO : fichiers servis dynamiquement (URL absolue = SITE_URL) ──────────
+  app.get("/robots.txt", (c) => {
+    c.header("Content-Type", "text/plain; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.body(robotsTxt());
+  });
+  app.get("/sitemap.xml", (c) => {
+    c.header("Content-Type", "application/xml; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.body(sitemapXml());
+  });
+  app.get("/llms.txt", (c) => {
+    c.header("Content-Type", "text/plain; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.body(llmsTxt());
+  });
+
+  // `/` sans langue : redirection permanente vers la langue par défaut, AVANT
+  // le middleware statique (sinon il sert index.html et le 301 ne part jamais).
+  // Un 301 évite que Google indexe deux URL pour la même page d'accueil.
+  app.get("/", (c) => c.redirect(`/${DEFAULT_LOCALE}`, 301));
+
   // serveStatic builds its Response before it calls onFound and returns that
   // object, so a c.header() inside onFound never reaches the client. onFound
   // only names the file; the header goes on the Response serveStatic returns.
@@ -72,9 +96,19 @@ export function mountClient(app: Hono): void {
     if (res && cache) res.headers.set("Cache-Control", cache);
     return res;
   });
+
+  // SPA fallback : le HTML est enrichi par requête (titre, description,
+  // canonical, hreflang, OG, JSON-LD, corps pré-rendu) selon la langue de l'URL.
   app.get("*", async (c) => {
+    const pathname = c.req.path;
+
     const html = await readFile(path.resolve(PUBLIC_DIR, "index.html"), "utf-8");
+    const rendered = await renderPageAsync({ pathname, html });
     c.header("Cache-Control", REVALIDATE);
-    return c.html(html);
+    c.header("Content-Type", "text/html; charset=utf-8");
+    // Une route publique inconnue doit répondre 404, pas 200 : sinon Google
+    // indexe des pages vides et les moteurs de réponse citent du néant.
+    const status = isKnownPublicPath(pathname) ? 200 : 404;
+    return c.body(rendered, status as 200 | 404);
   });
 }

@@ -29,13 +29,31 @@ type I18nValue = {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
+/** Langue portée par le préfixe d'URL (`/en/urunler` → `en`), sinon null. */
+function localeFromPath(): Locale | null {
+  if (typeof window === "undefined") return null;
+  const seg = window.location.pathname.split("/")[1] ?? "";
+  return (LOCALES as readonly string[]).includes(seg) ? (seg as Locale) : null;
+}
+
 function detectInitial(): Locale {
   if (typeof window === "undefined") return "tr";
+  // 1. L'URL fait foi : c'est elle qui porte le canonical et le hreflang.
+  const fromPath = localeFromPath();
+  if (fromPath) return fromPath;
+  // 2. Choix mémorisé, puis langue du navigateur.
   const stored = window.localStorage.getItem(STORAGE_KEY);
   if (stored && (LOCALES as readonly string[]).includes(stored)) return stored as Locale;
   const nav = window.navigator.language?.slice(0, 2).toLowerCase();
   if (nav && (LOCALES as readonly string[]).includes(nav)) return nav as Locale;
   return "tr";
+}
+
+/** Remplace le préfixe de langue de l'URL courante par `l`. */
+function pathWithLocale(l: Locale): string {
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  if ((LOCALES as readonly string[]).includes(parts[0] ?? "")) parts.shift();
+  return `/${l}${parts.length ? "/" + parts.join("/") : ""}${window.location.search}${window.location.hash}`;
 }
 
 export function I18nProvider({
@@ -56,12 +74,27 @@ export function I18nProvider({
     document.documentElement.dataset.locale = locale;
   }, [locale]);
 
+  // Si l'URL n'a pas de préfixe (lien ancien, arrivée sur `/`), on la réécrit
+  // vers la langue courante sans recharger : l'URL reste canonique.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!localeFromPath()) {
+      window.history.replaceState(null, "", pathWithLocale(locale));
+    }
+  }, [locale]);
+
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
     try {
       window.localStorage.setItem(STORAGE_KEY, l);
     } catch {
       /* private mode — the choice just won't persist */
+    }
+    // Navigation réelle vers l'URL de la langue : le canonical et le hreflang
+    // restent cohérents avec ce que l'utilisateur voit.
+    if (typeof window !== "undefined") {
+      window.history.pushState(null, "", pathWithLocale(l));
+      window.dispatchEvent(new PopStateEvent("popstate"));
     }
   }, []);
 
@@ -108,9 +141,12 @@ export function pickLocalized<T extends Record<string, unknown>>(
   base: string,
   locale: Locale,
 ): string {
-  const suffix = locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : "Tr";
+  const suffix = locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : locale === "en" ? "En" : locale === "ru" ? "Ru" : "Tr";
   const value = row[`${base}${suffix}`];
   if (typeof value === "string" && value.trim()) return value;
+  // Repli : anglais, puis turc (langue de référence du catalogue).
+  const en = row[`${base}En`];
+  if (typeof en === "string" && en.trim()) return en;
   const fallback = row[`${base}Tr`];
   return typeof fallback === "string" ? fallback : "";
 }

@@ -13,7 +13,7 @@ import {
   siteSettings,
 } from "../drizzle/schema";
 
-export const LOCALES = ["tr", "fr", "ar"] as const;
+export const LOCALES = ["tr", "fr", "en", "ar", "ru"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export type ContentRow = typeof contentEntries.$inferSelect;

@@ -1,92 +1,115 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
+import type { Locale } from "@/i18n/dictionary";
 import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
 
-type Tri = { tr: string; fr: string; ar: string };
+/** Contenu éditorial localisé : une entrée par langue. */
+type Tri = Record<Locale, string>;
+const T = (tr: string, fr: string, ar: string, en: string, ru: string): Tri => ({ tr, fr, ar, en, ru });
 
 const TIMELINE: { year: string; text: Tri }[] = [
   {
     year: "2014",
-    text: {
-      tr: "MES Savunma, Konya'da kuruldu. Askerî araç yedek parçaları ve malzeme tedariki alanında faaliyete başladı.",
-      fr: "Création de MES Savunma à Konya. Début des activités dans les pièces de rechange et les matériels pour véhicules militaires.",
-      ar: "تأسست MES Savunma في قونية، وبدأت نشاطها في قطع غيار ومواد المركبات العسكرية.",
-    },
+    text: T(
+      "MES Savunma, Konya'da kuruldu. Askerî araç yedek parçaları ve malzeme tedariki alanında faaliyete başladı.",
+      "Création de MES Savunma à Konya. Début des activités dans les pièces de rechange et les matériels pour véhicules militaires.",
+      "تأسست MES Savunma في قونية، وبدأت نشاطها في قطع غيار ومواد المركبات العسكرية.",
+      "MES Savunma was founded in Konya, starting operations in military vehicle spare parts and material sourcing.",
+      "MES Savunma основана в Конье; началась деятельность в сфере запчастей и материалов для военной техники.",
+    ),
   },
   {
     year: "2016",
-    text: {
-      tr: "Üretim faaliyetlerinin başlaması: mekanik, hidrolik ve elektromekanik parça imalatı.",
-      fr: "Démarrage des activités de production : fabrication de pièces mécaniques, hydrauliques et électromécaniques.",
-      ar: "انطلاق أنشطة الإنتاج: تصنيع القطع الميكانيكية والهيدروليكية والكهروميكانيكية.",
-    },
+    text: T(
+      "Üretim faaliyetlerinin başlaması: mekanik, hidrolik ve elektromekanik parça imalatı.",
+      "Démarrage des activités de production : fabrication de pièces mécaniques, hydrauliques et électromécaniques.",
+      "انطلاق أنشطة الإنتاج: تصنيع القطع الميكانيكية والهيدروليكية والكهروميكانيكية.",
+      "Production begins: manufacturing of mechanical, hydraulic and electromechanical parts.",
+      "Начало производства: изготовление механических, гидравлических и электромеханических деталей.",
+    ),
   },
   {
     year: "2018",
-    text: {
-      tr: "Ar-Ge ve yerlileştirme çalışmalarının kurumsallaşması; temini güç parçalar için yeniden üretim.",
-      fr: "Structuration des travaux de R&D et de localisation ; reproduction des pièces difficiles à approvisionner.",
-      ar: "هيكلة أعمال البحث والتطوير والتوطين؛ إعادة إنتاج القطع الصعبة التوريد.",
-    },
+    text: T(
+      "Ar-Ge ve yerlileştirme çalışmalarının kurumsallaşması; temini güç parçalar için yeniden üretim.",
+      "Structuration des travaux de R&D et de localisation ; reproduction des pièces difficiles à approvisionner.",
+      "هيكلة أعمال البحث والتطوير والتوطين؛ إعادة إنتاج القطع الصعبة التوريد.",
+      "R&D and localisation work becomes structured; reproduction of hard-to-source parts.",
+      "Систематизация НИОКР и локализации; воспроизводство труднодоступных деталей.",
+    ),
   },
   {
     year: "2020",
-    text: {
-      tr: "ISO 9001, ISO 14001 ve ISO 45001 belgelerinin alınması.",
-      fr: "Obtention des certifications ISO 9001, ISO 14001 et ISO 45001.",
-      ar: "الحصول على شهادات ISO 9001 وISO 14001 وISO 45001.",
-    },
+    text: T(
+      "ISO 9001, ISO 14001 ve ISO 45001 belgelerinin alınması.",
+      "Obtention des certifications ISO 9001, ISO 14001 et ISO 45001.",
+      "الحصول على شهادات ISO 9001 وISO 14001 وISO 45001.",
+      "ISO 9001, ISO 14001 and ISO 45001 certifications obtained.",
+      "Получены сертификаты ISO 9001, ISO 14001 и ISO 45001.",
+    ),
   },
   {
     year: "2022",
-    text: {
-      tr: "NATO tedarik ekosistemine katılım: NCAGE TL832 kodu ve NSPA eProcurement kaydı.",
-      fr: "Intégration à l'écosystème d'approvisionnement de l'OTAN : code NCAGE TL832 et enregistrement NSPA eProcurement.",
-      ar: "الانضمام إلى منظومة التوريد في الناتو: رمز NCAGE TL832 والتسجيل في NSPA eProcurement.",
-    },
+    text: T(
+      "NATO tedarik ekosistemine katılım: NCAGE TL832 kodu ve NSPA eProcurement kaydı.",
+      "Intégration à l'écosystème d'approvisionnement de l'OTAN : code NCAGE TL832 et enregistrement NSPA eProcurement.",
+      "الانضمام إلى منظومة التوريد في الناتو: رمز NCAGE TL832 والتسجيل في NSPA eProcurement.",
+      "Joining the NATO supply ecosystem: NCAGE TL832 code and NSPA eProcurement registration.",
+      "Вхождение в систему снабжения НАТО: код NCAGE TL832 и регистрация NSPA eProcurement.",
+    ),
   },
   {
     year: "2024",
-    text: {
-      tr: "Ürün kapsamının genişletilmesi: elektronik komponentler ve elektromekanik gruplar.",
-      fr: "Élargissement de la gamme : composants électroniques et groupes électromécaniques.",
-      ar: "توسيع نطاق المنتجات: المكوّنات الإلكترونية والمجموعات الكهروميكانيكية.",
-    },
+    text: T(
+      "Ürün kapsamının genişletilmesi: elektronik komponentler ve elektromekanik gruplar.",
+      "Élargissement de la gamme : composants électroniques et groupes électromécaniques.",
+      "توسيع نطاق المنتجات: المكوّنات الإلكترونية والمجموعات الكهروميكانيكية.",
+      "Product scope expanded: electronic components and electromechanical groups.",
+      "Расширение номенклатуры: электронные компоненты и электромеханические узлы.",
+    ),
   },
 ];
 
 const VALUES: { title: Tri; body: Tri }[] = [
   {
-    title: { tr: "Teknik doğruluk", fr: "Exactitude technique", ar: "الدقة الفنية" },
-    body: {
-      tr: "Parça kimliği; NSN, P/N, üretici ve revizyon bilgileriyle doğrulanmadan teklif kapsamı belirlenmez.",
-      fr: "L'identité de la pièce — NSN, P/N, fabricant, révision — est vérifiée avant toute définition de périmètre.",
-      ar: "تُتحقَّق هوية القطعة — NSN ورقم القطعة والمصنّع والمراجعة — قبل تحديد أي نطاق للعرض.",
-    },
+    title: T("Teknik doğruluk", "Exactitude technique", "الدقة الفنية", "Technical accuracy", "Техническая точность"),
+    body: T(
+      "Parça kimliği; NSN, P/N, üretici ve revizyon bilgileriyle doğrulanmadan teklif kapsamı belirlenmez.",
+      "L'identité de la pièce — NSN, P/N, fabricant, révision — est vérifiée avant toute définition de périmètre.",
+      "تُتحقَّق هوية القطعة — NSN ورقم القطعة والمصنّع والمراجعة — قبل تحديد أي نطاق للعرض.",
+      "Part identity — NSN, P/N, manufacturer, revision — is verified before any scope is defined.",
+      "Идентичность детали — NSN, P/N, производитель, ревизия — проверяется до определения объёма.",
+    ),
   },
   {
-    title: { tr: "Yerli üretim", fr: "Production locale", ar: "الإنتاج المحلي" },
-    body: {
-      tr: "Temini güç parçalarda üretilebilirlik ve yerlileştirme imkânları değerlendirilir.",
-      fr: "Pour les pièces difficiles à approvisionner, la fabricabilité et les possibilités de localisation sont étudiées.",
-      ar: "للقطع الصعبة التوريد، تُدرَس إمكانية التصنيع والتوطين.",
-    },
+    title: T("Yerli üretim", "Production locale", "الإنتاج المحلي", "Local production", "Местное производство"),
+    body: T(
+      "Temini güç parçalarda üretilebilirlik ve yerlileştirme imkânları değerlendirilir.",
+      "Pour les pièces difficiles à approvisionner, la fabricabilité et les possibilités de localisation sont étudiées.",
+      "للقطع الصعبة التوريد، تُدرَس إمكانية التصنيع والتوطين.",
+      "For hard-to-source parts, manufacturability and localisation options are studied.",
+      "Для труднодоступных деталей изучаются технологичность и возможности локализации.",
+    ),
   },
   {
-    title: { tr: "Açık iletişim", fr: "Communication ouverte", ar: "تواصل واضح" },
-    body: {
-      tr: "Teklif kapsamı, belge gereklilikleri ve teslimat beklentileri birlikte belirlenir.",
-      fr: "Périmètre de l'offre, exigences documentaires et attentes de livraison sont définis ensemble.",
-      ar: "يُحدَّد نطاق العرض ومتطلبات الوثائق وتوقعات التسليم بالتشاور.",
-    },
+    title: T("Açık iletişim", "Communication ouverte", "تواصل واضح", "Open communication", "Открытая коммуникация"),
+    body: T(
+      "Teklif kapsamı, belge gereklilikleri ve teslimat beklentileri birlikte belirlenir.",
+      "Périmètre de l'offre, exigences documentaires et attentes de livraison sont définis ensemble.",
+      "يُحدَّد نطاق العرض ومتطلبات الوثائق وتوقعات التسليم بالتشاور.",
+      "Offer scope, documentation requirements and delivery expectations are defined together.",
+      "Объём предложения, требования к документации и ожидания по поставке определяются совместно.",
+    ),
   },
   {
-    title: { tr: "Gizlilik", fr: "Confidentialité", ar: "السرية" },
-    body: {
-      tr: "Projeler, referanslar ve müşteri bilgileri gizlilik kapsamında ele alınır.",
-      fr: "Projets, références et informations clients sont traités sous confidentialité.",
-      ar: "تُعالَج المشاريع والمراجع وبيانات العملاء في إطار السرية.",
-    },
+    title: T("Gizlilik", "Confidentialité", "السرية", "Confidentiality", "Конфиденциальность"),
+    body: T(
+      "Projeler, referanslar ve müşteri bilgileri gizlilik kapsamında ele alınır.",
+      "Projets, références et informations clients sont traités sous confidentialité.",
+      "تُعالَج المشاريع والمراجع وبيانات العملاء في إطار السرية.",
+      "Projects, references and customer information are handled under confidentiality.",
+      "Проекты, референсы и данные клиентов обрабатываются конфиденциально.",
+    ),
   },
 ];
 
@@ -100,18 +123,12 @@ export default function Corporate() {
         crumb={t("nav.company")}
         title={
           <>
-            {locale === "tr" ? "Yerli üretim gücü." : locale === "fr" ? "Une force de production locale." : "قوة إنتاج محلية."}
+            {t("pos.title1")}
             <br />
-            {locale === "tr" ? "Uzun vadeli çözüm ortaklığı." : locale === "fr" ? "Un partenariat de long terme." : "شراكة طويلة الأمد."}
+            {t("pos.title2")} {t("pos.title3")}
           </>
         }
-        sub={
-          locale === "tr"
-            ? "2014'ten bu yana savunma sanayisinin yedek parça ve malzeme ihtiyaçlarına üretim, tedarik ve Ar-Ge desteği sunuyoruz."
-            : locale === "fr"
-              ? "Depuis 2014, nous apportons un support de production, d'approvisionnement et de R&D aux besoins en pièces de rechange et en matériels de l'industrie de défense."
-              : "منذ عام 2014، نقدّم دعمًا في الإنتاج والتوريد والبحث والتطوير لاحتياجات صناعة الدفاع من قطع الغيار والمواد."
-        }
+        sub={t("pos.lead1")}
         image="/images/workshop.jpg"
       />
 
@@ -119,8 +136,8 @@ export default function Corporate() {
       <section className="border-b border-hairline bg-ink text-paper">
         <div className="wrap grid grid-cols-2 gap-px bg-paper/12 md:grid-cols-4">
           {[
-            { v: "2014", l: locale === "tr" ? "Kuruluş" : locale === "fr" ? "Création" : "التأسيس" },
-            { v: "Konya", l: locale === "tr" ? "Merkez" : locale === "fr" ? "Siège" : "المقر" },
+            { v: "2014", l: t("stats.area") },
+            { v: "Konya", l: t("con.address") },
             { v: "TL832", l: "NCAGE" },
             { v: "3", l: "ISO 9001 · 14001 · 45001" },
           ].map((s) => (
@@ -137,12 +154,12 @@ export default function Corporate() {
         <div className="wrap">
           <Reveal>
             <SectionHead
-              eyebrow={locale === "tr" ? "01 — Biz kimiz?" : locale === "fr" ? "01 — Qui sommes-nous ?" : "01 — من نحن؟"}
+              eyebrow={t("pos.eyebrow")}
               title={
                 <>
-                  {locale === "tr" ? "Konya'dan" : locale === "fr" ? "Depuis Konya," : "من قونية،"}
+                  {t("pos.title1")}
                   <br />
-                  {locale === "tr" ? "savunma sanayisine." : locale === "fr" ? "au service de la défense." : "في خدمة صناعة الدفاع."}
+                  {t("pos.title2")} {t("pos.title3")}
                 </>
               }
               lead={
@@ -159,9 +176,12 @@ export default function Corporate() {
               <figure className="group relative overflow-hidden">
                 <img
                   src="/images/hero-m113.jpg"
-                  alt=""
+                  alt="M113 armoured personnel carrier — MES Savunma spare parts platform"
+                  width={1600}
+                  height={1000}
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   loading="lazy"
+                  decoding="async"
                 />
                 <figcaption className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
                   <span>{t("pos.caption")}</span>
@@ -195,21 +215,15 @@ export default function Corporate() {
         <div className="wrap">
           <Reveal>
             <SectionHead
-              eyebrow={locale === "tr" ? "02 — Tarihçe" : locale === "fr" ? "02 — Histoire" : "02 — التاريخ"}
+              eyebrow={t("ref.eyebrow")}
               title={
                 <>
-                  {locale === "tr" ? "Kuruluştan" : locale === "fr" ? "De la création" : "من التأسيس"}
+                  {t("ref.title1")}
                   <br />
-                  {locale === "tr" ? "bugüne." : locale === "fr" ? "à aujourd'hui." : "إلى اليوم."}
+                  {t("ref.title2")}
                 </>
               }
-              lead={
-                locale === "tr"
-                  ? "Konya'daki faaliyetlerimiz, yedek parça tedarikinden üretim ve Ar-Ge'ye uzanan bir gelişim izledi."
-                  : locale === "fr"
-                    ? "Nos activités à Konya ont suivi une progression continue, de l'approvisionnement de pièces de rechange vers la production et la R&D."
-                    : "سارت أنشطتنا في قونية في مسار تطوّري متواصل، من توريد قطع الغيار إلى الإنتاج والبحث والتطوير."
-              }
+              lead={t("ref.lead")}
             />
           </Reveal>
 
@@ -233,12 +247,12 @@ export default function Corporate() {
           <Reveal>
             <SectionHead
               light
-              eyebrow={locale === "tr" ? "03 — Değerler" : locale === "fr" ? "03 — Valeurs" : "03 — القيم"}
+              eyebrow={t("pos.diffTitle")}
               title={
                 <>
-                  {locale === "tr" ? "Çalışma" : locale === "fr" ? "Nos principes" : "مبادئ"}
+                  {t("pos.title2")}
                   <br />
-                  {locale === "tr" ? "prensiplerimiz." : locale === "fr" ? "de travail." : "العمل."}
+                  {t("pos.title3")}
                 </>
               }
             />
@@ -262,12 +276,12 @@ export default function Corporate() {
       <section className="border-b border-hairline py-16 md:py-20">
         <div className="wrap grid gap-10 md:grid-cols-2">
           <div>
-            <p className="eyebrow mb-3">{locale === "tr" ? "Resmî bilgiler" : locale === "fr" ? "Informations légales" : "بيانات رسمية"}</p>
+            <p className="eyebrow mb-3">{t("footer.demo")}</p>
             <h2 className="display-sm text-ink">MES ARGE SAVUNMA</h2>
             <p className="mt-1 text-sm text-muted-foreground">YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ</p>
             <dl className="mt-6 divide-y divide-hairline border-t border-hairline text-sm">
               {[
-                { k: locale === "tr" ? "Adres" : locale === "fr" ? "Adresse" : "العنوان", v: "Fevziçakmak Mah. 10560 Sk. No: 5, Karatay / Konya" },
+                { k: t("con.address"), v: "Fevziçakmak Mah. 10560 Sk. No: 5, Karatay / Konya" },
                 { k: "Vergi Dairesi", v: "Meram · 6191187066" },
                 { k: "MERSİS", v: "0619118706600001" },
                 { k: "Sicil No", v: "64584" },
