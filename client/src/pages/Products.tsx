@@ -231,10 +231,10 @@ export default function Products() {
 
           <div className="mt-12 grid grid-cols-2 gap-px border border-hairline bg-hairline md:grid-cols-4">
             {[
-              { b: "1 400+", s: "cat.band1" as const },
-              { b: "48 h", s: "cat.band2" as const },
-              { b: "6", s: "cat.band3" as const },
-              { b: "100 %", s: "cat.band4" as const },
+              { b: "2014", s: "cat.band1" as const },
+              { b: "3", s: "cat.band2" as const },
+              { b: "20", s: "cat.band3" as const },
+              { b: "ISO", s: "cat.band4" as const },
             ].map((c) => (
               <div key={c.s} className="bg-white px-4 py-5">
                 <b className="block font-display text-xl font-semibold text-ink">{c.b}</b>

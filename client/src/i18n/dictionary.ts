@@ -43,8 +43,8 @@ const tr = {
   "hero.cta2": "Üretim kabiliyetlerimiz",
   "hero.scroll": "Kaydır",
   "hero.stat1": "Kuruluş yılı",
-  "hero.stat2": "Yıllık saha tecrübesi",
-  "hero.stat3": "Kapsanan platform",
+  "hero.stat2": "Faaliyet yılı",
+  "hero.stat3": "Listelenen platform",
   "hero.stat4": "ISO sertifikası",
 
   // ── positioning ──
@@ -92,8 +92,8 @@ const tr = {
 
   // ── stats band ──
   "stats.area": "Kuruluş",
-  "stats.people": "Ekip tecrübesi",
-  "stats.families": "Platform ailesi",
+  "stats.people": "Faaliyet yılı",
+  "stats.families": "Listelenen platform",
   "stats.fpy": "ISO sertifikası",
 
   // ── platforms ──
@@ -462,8 +462,8 @@ const fr: Record<TranslationKey, string> = {
   "hero.cta2": "Nos capacités de production",
   "hero.scroll": "Défiler",
   "hero.stat1": "Année de création",
-  "hero.stat2": "Années d'expérience de l'équipe",
-  "hero.stat3": "Plateformes couvertes",
+  "hero.stat2": "Années d'activité",
+  "hero.stat3": "Plateformes listées",
   "hero.stat4": "Certifications ISO",
 
   // ── positioning ──
@@ -511,8 +511,8 @@ const fr: Record<TranslationKey, string> = {
 
   // ── stats band ──
   "stats.area": "Création",
-  "stats.people": "Expérience de l'équipe",
-  "stats.families": "Familles de plateformes",
+  "stats.people": "Années d'activité",
+  "stats.families": "Plateformes listées",
   "stats.fpy": "Certifications ISO",
 
   // ── platforms ──
@@ -879,8 +879,8 @@ const ar: Record<TranslationKey, string> = {
   "hero.cta2": "قدراتنا الإنتاجية",
   "hero.scroll": "مرّر",
   "hero.stat1": "سنة التأسيس",
-  "hero.stat2": "سنوات خبرة الفريق",
-  "hero.stat3": "منصة مغطاة",
+  "hero.stat2": "سنوات النشاط",
+  "hero.stat3": "منصة مدرجة",
   "hero.stat4": "شهادة ISO",
 
   // ── positioning ──
@@ -928,8 +928,8 @@ const ar: Record<TranslationKey, string> = {
 
   // ── stats band ──
   "stats.area": "التأسيس",
-  "stats.people": "خبرة الفريق",
-  "stats.families": "عائلات المنصات",
+  "stats.people": "سنوات النشاط",
+  "stats.families": "منصات مدرجة",
   "stats.fpy": "شهادات ISO",
 
   // ── platforms ──

@@ -59,8 +59,8 @@ export default function Home() {
           <div className="wrap grid grid-cols-2 divide-paper/12 md:grid-cols-4 md:divide-x">
             {[
               { v: "2014", l: "hero.stat1" as const },
-              { v: "20+", l: "hero.stat2" as const },
-              { v: "15+", l: "hero.stat3" as const },
+              { v: "12+", l: "hero.stat2" as const },
+              { v: "20", l: "hero.stat3" as const },
               { v: "ISO", l: "hero.stat4" as const },
             ].map((s) => (
               <div key={s.l} className="px-1 py-6 md:px-6">
@@ -176,8 +176,8 @@ export default function Home() {
             <div className="mt-12 grid grid-cols-2 gap-px bg-paper/12 md:grid-cols-4">
               {[
                 { v: "2014", l: "stats.area" as const },
-                { v: "20+", l: "stats.people" as const },
-                { v: "15+", l: "stats.families" as const },
+                { v: "12+", l: "stats.people" as const },
+                { v: "20", l: "stats.families" as const },
                 { v: "3", l: "stats.fpy" as const },
               ].map((s) => (
                 <div key={s.l} className="bg-ink px-4 py-6">
