@@ -97,6 +97,16 @@ const productsRouter = router({
     .input(z.object({ term: z.string().min(1).max(80) }))
     .query(({ input }) => q.searchActiveProducts(input.term)),
 
+  /** Fiche d'une référence : `/urun/<code>` (code stock, NSN ou code interne). */
+  detail: publicProcedure
+    .input(z.object({ code: z.string().min(1).max(80) }))
+    .query(async ({ input }) => {
+      const product = await q.getProductByCode(input.code);
+      if (!product) return null;
+      const related = await q.listRelatedProducts(product.categorySlugs?.[0] ?? null, product.code, 4);
+      return { product, related };
+    }),
+
   adminList: adminProcedure.query(() => q.listAllProducts()),
 
   create: adminProcedure.input(productInput).mutation(async ({ input }) => {

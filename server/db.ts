@@ -142,6 +142,35 @@ export async function searchActiveProducts(term: string, limit = 100) {
     .limit(limit);
 }
 
+/**
+ * Fiche produit d'une référence du catalogue.
+ *
+ * Le site d'origine publie une page par référence (`/urun/<slug>`), avec le
+ * NSN, le P/N, le code stock et la plateforme. On retrouve la fiche par son
+ * code stock (clé naturelle du catalogue) ou par son NSN, ce qui permet de
+ * garder les adresses d'origine en redirection.
+ */
+export async function getProductByCode(code: string) {
+  const [row] = await db
+    .select()
+    .from(products)
+    .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Références voisines (même rameau), pour la navigation de fiche en fiche. */
+export async function listRelatedProducts(categorySlug: string | null, excludeCode: string, limit = 4) {
+  const filters = [eq(products.active, true), sql`${products.code} <> ${excludeCode}`];
+  if (categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${categorySlug}]::text[]`);
+  return db
+    .select()
+    .from(products)
+    .where(and(...filters))
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
+}
+
 export async function createProduct(input: ProductInput) {
   try {
     const [row] = await db

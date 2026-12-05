@@ -216,7 +216,12 @@ export default function Products() {
                         NSN {p.nsn ?? "—"}
                       </p>
                       <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
-                        {pickLocalized(p, "name", locale)}
+                        <Link
+                          href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
+                          className="transition-colors hover:text-brass"
+                        >
+                          {pickLocalized(p, "name", locale)}
+                        </Link>
                       </h3>
                       <dl className="mt-3 flex-1 space-y-1 text-xs text-muted-foreground">
                         <div className="flex gap-1.5">
@@ -251,7 +256,7 @@ export default function Products() {
                         </span>
                         <div className="flex items-center gap-2">
                           <Link
-                            href={`/iletisim?ref=${encodeURIComponent(p.code)}`}
+                            href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
                             className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground hover:text-ink"
                           >
                             {t("cat.askSheet")}

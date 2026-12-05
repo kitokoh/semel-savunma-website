@@ -9,6 +9,7 @@ import Home from "./pages/Home";
 import Corporate from "./pages/Corporate";
 import Capabilities from "./pages/Capabilities";
 import Products from "./pages/Products";
+import ProductDetail from "./pages/ProductDetail";
 import Contact from "./pages/Contact";
 import Legal from "./pages/Legal";
 import InstitutionalRoute from "./pages/InstitutionalRoute";
@@ -93,6 +94,12 @@ export default function App() {
         <Route path="/urunler">
           <PublicLayout>
             <Products />
+          </PublicLayout>
+        </Route>
+        {/* Fiche d'une référence : /urun/<code stock ou NSN>. */}
+        <Route path="/urun/:code">
+          <PublicLayout>
+            <ProductDetail />
           </PublicLayout>
         </Route>
         <Route path="/iletisim">
