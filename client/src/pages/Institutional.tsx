@@ -25,6 +25,10 @@ export type InstPage = {
   title: string;
   sub: string;
   sections: InstSection[];
+  /** Documents et logos publiés par la société (repris du site d'origine). */
+  gallery?: { src: string; caption: string }[];
+  galleryTitle?: string;
+  galleryNote?: string;
   cta: { title: string; body: string };
 };
 
@@ -73,6 +77,34 @@ export default function Institutional({ page }: { page: InstPage }) {
           </div>
         </section>
       ))}
+
+      {page.gallery && page.gallery.length > 0 && (
+        <section className="border-b border-hairline py-14 md:py-20">
+          <div className="wrap">
+            {page.galleryTitle && <h2 className="display mb-2 text-ink">{page.galleryTitle}</h2>}
+            {page.galleryNote && (
+              <p className="mb-8 max-w-2xl text-sm leading-relaxed text-muted-foreground">{page.galleryNote}</p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {page.gallery.map((g, i) => (
+                <Reveal key={g.src} delay={Math.min(i, 6) * 40}>
+                  <figure className="group border border-hairline bg-white">
+                    <img
+                      src={g.src}
+                      alt={g.caption}
+                      loading="lazy"
+                      className="aspect-[3/4] w-full bg-paper-2 object-contain p-2"
+                    />
+                    <figcaption className="border-t border-hairline px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground">
+                      {g.caption}
+                    </figcaption>
+                  </figure>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="relative overflow-hidden bg-ink text-paper">
         <img

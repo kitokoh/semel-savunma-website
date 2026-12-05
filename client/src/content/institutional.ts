@@ -1,4 +1,5 @@
 import type { InstPage } from "@/pages/Institutional";
+import { CERTIFICATES, REFERENCES } from "./legacy-media";
 
 /**
  * Contenu des pages institutionnelles, repris du site d'origine
@@ -209,6 +210,10 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
           ],
         },
       ],
+      gallery: CERTIFICATES,
+      galleryTitle: "Belge görüntüleri",
+      galleryNote:
+        "Site üzerinde yayımlanan 10 belge görüntüsü. Her belge BELCERT Uluslararası Belgelendirme Şirketi tarafından düzenlenmiştir; belge numaraları görsel altında yer alır.",
       cta: {
         title: "Belgelerimiz hakkında bilgi almak ister misiniz?",
         body: "Tedarik, üretim ve AR-GE süreçlerimize ilişkin belge ve yeterliliklerimizle ilgili detaylı bilgi için ekibimizle iletişime geçebilirsiniz.",
@@ -231,6 +236,10 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
           ],
         },
       ],
+      gallery: REFERENCES,
+      galleryTitle: "Referans logoları",
+      galleryNote:
+        "Site üzerinde yayımlanan referans logoları. Kurum adları logo üzerinde yer aldığı şekliyle bırakılmıştır.",
       cta: {
         title: "İhtiyaçlarınızı birlikte değerlendirelim.",
         body: "Üretim, yedek parça tedariki ve iş birliği talepleriniz için ekibimizle iletişime geçin.",
@@ -442,6 +451,10 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
           ],
         },
       ],
+      gallery: CERTIFICATES,
+      galleryTitle: "Documents publiés",
+      galleryNote:
+        "Les 10 certificats publiés sur le site. Chacun est délivré par BELCERT Uluslararası Belgelendirme Şirketi ; le numéro figure sous l'image.",
       cta: {
         title: "Souhaitez-vous des informations sur nos certificats ?",
         body: "Contactez notre équipe pour tout détail sur nos documents et compétences relatifs aux processus d'approvisionnement, de production et de R&D.",
@@ -464,6 +477,10 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
           ],
         },
       ],
+      gallery: REFERENCES,
+      galleryTitle: "Logos de références",
+      galleryNote:
+        "Les logos de références publiés sur le site. Les noms d'organismes sont laissés tels qu'ils figurent sur le logo.",
       cta: {
         title: "Évaluons ensemble vos besoins.",
         body: "Contactez notre équipe pour vos demandes de production, d'approvisionnement de pièces de rechange et de coopération.",
@@ -601,6 +618,10 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
           ],
         },
       ],
+      gallery: CERTIFICATES,
+      galleryTitle: "صور الشهادات",
+      galleryNote:
+        "الشهادات العشر المنشورة على الموقع، وكلها صادرة عن BELCERT Uluslararası Belgelendirme Şirketi، ويظهر رقم الشهادة أسفل الصورة.",
       cta: {
         title: "هل ترغبون في معلومات عن شهاداتنا؟",
         body: "تواصلوا مع فريقنا للحصول على تفاصيل حول وثائقنا وكفاءاتنا المتعلقة بعمليات التوريد والإنتاج والبحث والتطوير.",
@@ -623,6 +644,10 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
           ],
         },
       ],
+      gallery: REFERENCES,
+      galleryTitle: "شعارات المراجع",
+      galleryNote:
+        "شعارات المراجع المنشورة على الموقع، مع الإبقاء على أسماء الجهات كما تظهر على الشعار.",
       cta: {
         title: "لنقيّم احتياجاتكم معًا.",
         body: "تواصلوا مع فريقنا لطلبات الإنتاج وتوريد قطع الغيار والتعاون.",
