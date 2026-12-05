@@ -4,6 +4,7 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
+import { COMPANY } from "@/content/legal";
 
 type FormState = {
   fullName: string;
@@ -323,7 +324,71 @@ export default function Contact() {
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.hoursLabel")}</dt>
                     <dd className="mt-0.5 font-medium text-ink">{t("footer.hours")}</dd>
                   </div>
+                  <div>
+                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">WhatsApp</dt>
+                    <dd className="mt-0.5">
+                      <a
+                        href="https://wa.me/905161672310"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        dir="ltr"
+                        className="font-medium text-ink hover:text-brass"
+                      >
+                        +90 516 167 23 10
+                      </a>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.mapLabel")}</dt>
+                    <dd className="mt-0.5">
+                      <a
+                        href="https://www.google.com/maps/search/?api=1&query=Fevzi%C3%A7akmak+Mahallesi+10560+Sokak+No+5+Karatay+Konya"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-ink hover:text-brass"
+                      >
+                        {t("con.mapCta")} ↗
+                      </a>
+                    </dd>
+                  </div>
                 </dl>
+
+                {/* Identifiants légaux publiés par la société sur son site. */}
+                <div className="mt-6 border-t border-hairline pt-4">
+                  <p className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
+                    {t("con.legalIds")}
+                  </p>
+                  <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">
+                    <div className="flex gap-1.5">
+                      <dt>MERSİS</dt>
+                      <dd className="font-mono text-ink" dir="ltr">
+                        {COMPANY.mersis}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>{t("legal.tradeRegistry")}</dt>
+                      <dd className="font-mono text-ink" dir="ltr">
+                        {COMPANY.tradeRegistry}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>{t("legal.taxOffice")}</dt>
+                      <dd className="font-mono text-ink">{COMPANY.taxOffice}</dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>{t("legal.taxNumber")}</dt>
+                      <dd className="font-mono text-ink" dir="ltr">
+                        {COMPANY.taxNumber}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>NCAGE</dt>
+                      <dd className="font-mono text-ink" dir="ltr">
+                        {COMPANY.ncage}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
               </div>
 
               <div className="border border-hairline bg-white p-6">
