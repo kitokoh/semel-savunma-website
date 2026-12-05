@@ -11,6 +11,7 @@ import Capabilities from "./pages/Capabilities";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
 import Returns from "./pages/Returns";
+import LegacyRedirect from "./pages/LegacyRedirect";
 import Contact from "./pages/Contact";
 import Legal from "./pages/Legal";
 import InstitutionalRoute from "./pages/InstitutionalRoute";
@@ -202,6 +203,58 @@ export default function App() {
           <AdminOnly>
             <AdminHistory />
           </AdminOnly>
+        </Route>
+
+        {/* Anciennes adresses du site d'origine (/sayfa/…, /kategoriler…). */}
+        <Route path="/sayfa/:slug">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/sayfalar">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/kategoriler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/markalar">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/indirimli-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/yeni-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/populer-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/sponsor-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/Teklif-Al,DFO-1.html">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/Get-Offer,DFO-2.html">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
         </Route>
 
         <Route component={NotFound} />
