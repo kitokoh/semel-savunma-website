@@ -72,6 +72,26 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── 3 BLOCS INFO (site d'origine : Ar-Ge, ISO, Faaliyet Alanları) ── */}
+      <section className="border-b border-hairline bg-white">
+        <div className="wrap grid gap-px bg-hairline md:grid-cols-3">
+          {[
+            { n: "01", t: "home.info1t" as const, b: "home.info1b" as const, href: "/kurumsal/arge" },
+            { n: "02", t: "home.info2t" as const, b: "home.info2b" as const, href: "/kurumsal/sertifikalar" },
+            { n: "03", t: "home.info3t" as const, b: "home.info3b" as const, href: "/kurumsal" },
+          ].map((c) => (
+            <Link key={c.n} href={c.href} className="group bg-white p-7 transition-colors hover:bg-paper-2">
+              <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brass">{c.n}</span>
+              <h3 className="mt-2 font-display text-lg font-semibold text-ink">{t(c.t)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(c.b)}</p>
+              <span className="mt-3 inline-block font-mono text-[0.625rem] uppercase tracking-[0.08em] text-ink/60 group-hover:text-ink">
+                {t("home.more")} →
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* ── POSITIONING ── */}
       <section className="border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
@@ -384,6 +404,79 @@ export default function Home() {
               ))}
             </div>
           </Reveal>
+        </div>
+      </section>
+
+      {/* ── ÖNE ÇIKAN KATEGORİLER (site d'origine) ── */}
+      <section className="border-b border-hairline bg-paper-2 py-16 md:py-20">
+        <div className="wrap">
+          <Reveal>
+            <SectionHead
+              eyebrow={t("home.catEyebrow")}
+              title={t("home.catTitle")}
+              lead={t("home.catLead")}
+            />
+          </Reveal>
+          <div className="mt-8 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { slug: "m-1117-serisi", label: "M-1117 Serisi" },
+              { slug: "m48a5-m60-molf", label: "M48A5 / M60 / MOLF" },
+              { slug: "5-ton", label: "5-TON" },
+              { slug: "abrams-m1a2", label: "ABRAMS M1A2" },
+              { slug: "bradly-m2a2", label: "BRADLEY M2A2" },
+              { slug: "m113-a1-a2-a3-m577-a2-m901", label: "M113 / M577 / M901" },
+            ].map((c) => (
+              <Link
+                key={c.slug}
+                href={`/urunler?kategori=${c.slug}`}
+                className="group flex items-center justify-between bg-white px-5 py-4 transition-colors hover:bg-ink"
+              >
+                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink group-hover:text-paper">
+                  {c.label}
+                </span>
+                <span className="text-brass">→</span>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-6">
+            <Link href="/urunler" className="btn btn--ghost btn--sm">
+              {t("home.catAll")} <span className="arw">→</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── NEWSLETTER (site d'origine : Kampanyalardan Haberdar Olun) ── */}
+      <section className="border-b border-hairline py-14">
+        <div className="wrap grid gap-6 md:grid-cols-[1.2fr_1fr] md:items-center">
+          <div>
+            <p className="eyebrow mb-2">{t("home.newsEyebrow")}</p>
+            <h2 className="display-sm text-ink">{t("home.newsTitle")}</h2>
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">{t("home.newsBody")}</p>
+          </div>
+          <div>
+            <form
+              className="flex flex-col gap-2 sm:flex-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                // Pas de service d'envoi branché : on renvoie vers le formulaire
+                // de contact plutôt que d'afficher une confirmation mensongère.
+                window.location.href = "/iletisim";
+              }}
+            >
+              <input
+                type="email"
+                required
+                placeholder={t("home.newsPlaceholder")}
+                aria-label={t("home.newsPlaceholder")}
+                className="input flex-1"
+              />
+              <button type="submit" className="btn btn--dark">
+                {t("home.newsCta")}
+              </button>
+            </form>
+            <p className="mt-2 text-[0.6875rem] leading-snug text-muted-foreground">{t("home.newsNote")}</p>
+          </div>
         </div>
       </section>
 

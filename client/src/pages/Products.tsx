@@ -20,6 +20,12 @@ export default function Products() {
   const [page, setPage] = useState(1);
   const [added, setAdded] = useState<string | null>(null);
 
+  // Lien direct depuis l'accueil : /urunler?kategori=m-1117-serisi
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("kategori");
+    if (fromUrl) setSlug(fromUrl);
+  }, []);
+
   // La recherche est envoyée au serveur : le catalogue fait 3 479 références,
   // on ne peut pas filtrer côté navigateur.
   useEffect(() => {
