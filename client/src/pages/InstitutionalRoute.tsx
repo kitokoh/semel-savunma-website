@@ -1,0 +1,16 @@
+import { useRoute } from "wouter";
+import { useI18n } from "@/i18n/I18nProvider";
+import Institutional from "./Institutional";
+import { INSTITUTIONAL } from "@/content/institutional";
+
+/**
+ * Route unique `/kurumsal/:slug` pour les 5 pages institutionnelles du site
+ * d'origine : ar-ge, uretim, tedarik, sertifikalar, referanslar.
+ */
+export default function InstitutionalRoute() {
+  const { locale } = useI18n();
+  const [, params] = useRoute("/kurumsal/:slug");
+  const pages = INSTITUTIONAL[locale as "tr" | "fr" | "ar"] ?? INSTITUTIONAL.tr;
+  const page = pages.find((p) => p.slug === params?.slug) ?? pages[0];
+  return <Institutional page={page} />;
+}

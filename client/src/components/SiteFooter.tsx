@@ -35,7 +35,11 @@ export default function SiteFooter() {
               {[
                 { href: "/", key: "nav.home" as const },
                 { href: "/kurumsal", key: "nav.company" as const },
-                { href: "/kabiliyetler", key: "nav.capabilities" as const },
+                { href: "/kurumsal/arge", key: "footer.arge" as const },
+                { href: "/kurumsal/uretim", key: "footer.machining" as const },
+                { href: "/kurumsal/tedarik", key: "footer.supply" as const },
+                { href: "/kurumsal/sertifikalar", key: "footer.quality" as const },
+                { href: "/kurumsal/referanslar", key: "footer.references" as const },
                 { href: "/urunler", key: "nav.products" as const },
                 { href: "/iletisim", key: "nav.contact" as const },
               ].map((l) => (

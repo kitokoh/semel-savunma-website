@@ -11,6 +11,7 @@ import Capabilities from "./pages/Capabilities";
 import Products from "./pages/Products";
 import Contact from "./pages/Contact";
 import Legal from "./pages/Legal";
+import InstitutionalRoute from "./pages/InstitutionalRoute";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 
@@ -81,6 +82,12 @@ export default function App() {
         <Route path="/kabiliyetler">
           <PublicLayout>
             <Capabilities />
+          </PublicLayout>
+        </Route>
+        {/* Pages institutionnelles du site d'origine : ar-ge, uretim, tedarik… */}
+        <Route path="/kurumsal/:slug">
+          <PublicLayout>
+            <InstitutionalRoute />
           </PublicLayout>
         </Route>
         <Route path="/urunler">
