@@ -10,6 +10,7 @@ import Corporate from "./pages/Corporate";
 import Capabilities from "./pages/Capabilities";
 import Products from "./pages/Products";
 import Contact from "./pages/Contact";
+import Legal from "./pages/Legal";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 
@@ -90,6 +91,12 @@ export default function App() {
         <Route path="/iletisim">
           <PublicLayout>
             <Contact />
+          </PublicLayout>
+        </Route>
+        {/* Pages légales turques obligatoires (contrat à distance, KVKK…). */}
+        <Route path="/yasal/:slug">
+          <PublicLayout>
+            <Legal />
           </PublicLayout>
         </Route>
 
