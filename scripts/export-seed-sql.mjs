@@ -42,11 +42,12 @@ const PAGES = [
 
 const SETTINGS = [
   ["company.name", "MES Savunma", "Nom de l'entreprise", "company", "text"],
-  ["company.legal", "Mes Arge Savunma Yatırım San. Tic. Ltd. Şti.", "Raison sociale", "company", "text"],
+  ["company.legal", "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ", "Raison sociale", "company", "text"],
   ["company.ncage", "TL832", "Code NCAGE (OTAN)", "company", "text"],
+  ["company.founded", "2014", "Année de création", "company", "text"],
   ["contact.email", "info@messavunma.com", "E-mail de contact", "contact", "email"],
   ["contact.phone", "+90 516 167 23 10", "Téléphone", "contact", "tel"],
-  ["contact.address", "Fevziçakmak Mahallesi, 10560 Sokak, No: 5\nKonya, Türkiye", "Adresse", "contact", "textarea"],
+  ["contact.address", "Fevziçakmak Mahallesi, 10560 Sokak, No: 5\nKaratay / Konya, Türkiye", "Adresse", "contact", "textarea"],
   ["contact.hours", "Lun – Ven · 08:00 – 18:00 (UTC+3)", "Horaires", "contact", "text"],
   ["social.linkedin", "", "LinkedIn", "social", "url"],
   ["social.x", "", "X (Twitter)", "social", "url"],

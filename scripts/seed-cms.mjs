@@ -54,11 +54,12 @@ const PAGES = [
 
 const SETTINGS = [
   { key: "company.name", value: "MES Savunma", label: "Nom de l'entreprise", group: "company", kind: "text" },
-  { key: "company.legal", value: "Mes Arge Savunma Yatırım San. Tic. Ltd. Şti.", label: "Raison sociale", group: "company", kind: "text" },
+  { key: "company.legal", value: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ", label: "Raison sociale", group: "company", kind: "text" },
   { key: "company.ncage", value: "TL832", label: "Code NCAGE (OTAN)", group: "company", kind: "text" },
+  { key: "company.founded", value: "2014", label: "Année de création", group: "company", kind: "text" },
   { key: "contact.email", value: "info@messavunma.com", label: "E-mail de contact", group: "contact", kind: "email" },
   { key: "contact.phone", value: "+90 516 167 23 10", label: "Téléphone", group: "contact", kind: "tel" },
-  { key: "contact.address", value: "Fevziçakmak Mahallesi, 10560 Sokak, No: 5\nKonya, Türkiye", label: "Adresse", group: "contact", kind: "textarea" },
+  { key: "contact.address", value: "Fevziçakmak Mahallesi, 10560 Sokak, No: 5\nKaratay / Konya, Türkiye", label: "Adresse", group: "contact", kind: "textarea" },
   { key: "contact.hours", value: "Lun – Ven · 08:00 – 18:00 (UTC+3)", label: "Horaires", group: "contact", kind: "text" },
   { key: "social.linkedin", value: "", label: "LinkedIn", group: "social", kind: "url" },
   { key: "social.x", value: "", label: "X (Twitter)", group: "social", kind: "url" },

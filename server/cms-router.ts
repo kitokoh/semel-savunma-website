@@ -99,6 +99,7 @@ export const cmsRouter = router({
         en: p.titleEn,
         ar: p.titleAr,
         ru: p.titleRu,
+        uk: p.titleUk,
       },
       seo: {
         tr: { title: p.seoTitleTr, description: p.seoDescTr },
@@ -106,6 +107,7 @@ export const cmsRouter = router({
         en: { title: p.seoTitleEn, description: p.seoDescEn },
         ar: { title: p.seoTitleAr, description: p.seoDescAr },
         ru: { title: p.seoTitleRu, description: p.seoDescRu },
+        uk: { title: p.seoTitleUk, description: p.seoDescUk },
       },
     }));
   }),

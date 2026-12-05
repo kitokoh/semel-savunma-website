@@ -114,12 +114,12 @@ describe("cms router — lecture publique", () => {
     expect(rows).toEqual([{ key: "hero.title1", locale: "fr", value: "Pièces critiques.", kind: "text" }]);
   });
 
-  it("returns pages with the three site locales and their SEO fields", async () => {
+  it("returns pages with the six site locales and their SEO fields", async () => {
     const caller = makeCaller();
     const [page] = await caller.cms.publicPages();
-    expect(Object.keys(page.titles)).toEqual(["tr", "fr", "ar"]);
+    expect(Object.keys(page.titles)).toEqual(["tr", "fr", "en", "ar", "ru", "uk"]);
     expect(page.titles.tr).toBe("Ana Sayfa");
-    expect(Object.keys(page.seo)).toEqual(["tr", "fr", "ar"]);
+    expect(Object.keys(page.seo)).toEqual(["tr", "fr", "en", "ar", "ru", "uk"]);
   });
 
   it("returns settings as a flat key/value map", async () => {

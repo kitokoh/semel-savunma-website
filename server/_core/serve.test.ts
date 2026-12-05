@@ -78,17 +78,42 @@ describe("which files the build hashed", () => {
 // serveStatic builds its Response before onFound runs, so a header set there
 // never reached the client. These read the response a browser gets.
 describe("responses the browser gets", () => {
-  it.each(["/", "/index.html"])("%s is revalidated", async (url) => {
-    const res = await appNow().request(url);
+  it("/ redirects permanently to the default locale", async () => {
+    const res = await appNow().request("/");
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe("/tr");
+  });
+
+  it("/index.html is revalidated", async () => {
+    const res = await appNow().request("/index.html");
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-cache");
   });
 
-  it("a client route falls back to index.html, revalidated", async () => {
-    const res = await appNow().request("/dashboard");
+  // Une route publique connue : index.html est servi, puis enrichi par le
+  // renderer SEO (titre/canonical/hreflang), donc le <title> d'origine est
+  // remplacé — on vérifie le document, pas le titre du gabarit.
+  it.each(["/tr/urunler", "/fr/iletisim"])(
+    "a known client route %s falls back to index.html, revalidated",
+    async (url) => {
+      const res = await appNow().request(url);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("<!doctype html>");
+      expect(res.headers.get("Cache-Control")).toBe("no-cache");
+    },
+  );
+
+  // Une route privée répond 200 + noindex : le rendu SEO la laisse intacte.
+  it("a private route falls back to index.html, revalidated", async () => {
+    const res = await appNow().request("/admin");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("<title>app</title>");
     expect(res.headers.get("Cache-Control")).toBe("no-cache");
+  });
+
+  it("an unknown public path answers 404, not a blank 200", async () => {
+    const res = await appNow().request("/tr/route-qui-nexiste-pas");
+    expect(res.status).toBe(404);
   });
 
   it.each([BUNDLE, STYLES, IMAGE])("hashed %s is kept for a year", async (f) => {
@@ -109,7 +134,7 @@ describe("responses the browser gets", () => {
     try {
       const app = appNow();
       expect((await app.request(`/${BUNDLE}`)).headers.get("Cache-Control")).toBeNull();
-      expect((await app.request("/")).headers.get("Cache-Control")).toBe("no-cache");
+      expect((await app.request("/index.html")).headers.get("Cache-Control")).toBe("no-cache");
     } finally {
       write(".vite/manifest.json", JSON.stringify(MANIFEST));
     }

@@ -25,10 +25,13 @@ INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('company.name', 'MES Savunma', 'Nom de l''entreprise', 'company', 'text')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
-  VALUES ('company.legal', 'Mes Arge Savunma Yatırım San. Tic. Ltd. Şti.', 'Raison sociale', 'company', 'text')
+  VALUES ('company.legal', 'MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ', 'Raison sociale', 'company', 'text')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('company.ncage', 'TL832', 'Code NCAGE (OTAN)', 'company', 'text')
+  ON CONFLICT (key) DO NOTHING;
+INSERT INTO site_settings (key, value, label, "group", kind)
+  VALUES ('company.founded', '2014', 'Année de création', 'company', 'text')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('contact.email', 'info@messavunma.com', 'E-mail de contact', 'contact', 'email')
@@ -38,7 +41,7 @@ INSERT INTO site_settings (key, value, label, "group", kind)
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('contact.address', 'Fevziçakmak Mahallesi, 10560 Sokak, No: 5
-Konya, Türkiye', 'Adresse', 'contact', 'textarea')
+Karatay / Konya, Türkiye', 'Adresse', 'contact', 'textarea')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('contact.hours', 'Lun – Ven · 08:00 – 18:00 (UTC+3)', 'Horaires', 'contact', 'text')
