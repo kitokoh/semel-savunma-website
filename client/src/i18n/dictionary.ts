@@ -3,17 +3,23 @@
 // the reference (its keys define the type, so a missing translation is a
 // compile error rather than a blank spot on the page). Turkish is the default
 // locale because messavunma.com is a Turkish company site.
+//
+// Ces dictionnaires sont le contenu PAR DÉFAUT. Le contenu réellement affiché
+// vient de la base (table `content_entries`), éditable depuis /admin/contenu :
+// une valeur enregistrée en base prime, une clé absente retombe ici.
 export const LOCALES = ["tr", "fr", "ar"] as const;
 export type Locale = (typeof LOCALES)[number];
 
-export const LOCALE_META: Record<Locale, { label: string; short: string; dir: "ltr" | "rtl"; htmlLang: string }> = {
-  tr: { label: "Türkçe", short: "TR", dir: "ltr", htmlLang: "tr" },
-  fr: { label: "Français", short: "FR", dir: "ltr", htmlLang: "fr" },
-  ar: { label: "العربية", short: "AR", dir: "rtl", htmlLang: "ar" },
+export const LOCALE_META: Record<
+  Locale,
+  { label: string; short: string; dir: "ltr" | "rtl"; htmlLang: string; flag: string }
+> = {
+  tr: { label: "Türkçe", short: "TR", dir: "ltr", htmlLang: "tr", flag: "🇹🇷" },
+  fr: { label: "Français", short: "FR", dir: "ltr", htmlLang: "fr", flag: "🇫🇷" },
+  ar: { label: "العربية", short: "AR", dir: "rtl", htmlLang: "ar", flag: "🇸🇦" },
 };
 
 const tr = {
-  // ── chrome ──
   "nav.home": "Anasayfa",
   "nav.company": "Kurumsal",
   "nav.capabilities": "Faaliyet Alanları",
@@ -31,14 +37,11 @@ const tr = {
   "topbar.catalogue": "NSN Kataloğu",
   "topbar.quote48": "Teklif talebi",
   "lang.label": "Dil",
-
-  // ── hero ──
   "hero.kicker": "MES Savunma · Konya, Türkiye",
   "hero.title1": "Yerli üretim.",
   "hero.title2": "Güvenilir",
   "hero.titleEm": "tedarik.",
-  "hero.sub":
-    "Askerî araç platformları için mekanik, hidrolik ve elektromekanik bileşenler. Konya'daki üretim ve mühendislik kabiliyetlerimizle teknik ihtiyaçlarınıza çözüm sunuyoruz.",
+  "hero.sub": "Askerî araç platformları için mekanik, hidrolik ve elektromekanik bileşenler. Konya'daki üretim ve mühendislik kabiliyetlerimizle teknik ihtiyaçlarınıza çözüm sunuyoruz.",
   "hero.cta1": "Kataloğu incele",
   "hero.cta2": "Üretim kabiliyetlerimiz",
   "hero.scroll": "Kaydır",
@@ -46,16 +49,12 @@ const tr = {
   "hero.stat2": "Faaliyet yılı",
   "hero.stat3": "Listelenen platform",
   "hero.stat4": "ISO sertifikası",
-
-  // ── positioning ──
   "pos.eyebrow": "01 — Kurumsal",
   "pos.title1": "Yerli üretim gücü.",
   "pos.title2": "Uzun vadeli",
   "pos.title3": "çözüm ortaklığı.",
-  "pos.lead1":
-    "MES Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir.",
-  "pos.lead2":
-    "Yerli üretim yaklaşımımızı yurt içi ve yurt dışı tedarik imkânlarıyla bir araya getiririz. Her projeyi kendi teknik ve ticari gereklilikleriyle ele alırız.",
+  "pos.lead1": "MES Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir.",
+  "pos.lead2": "Yerli üretim yaklaşımımızı yurt içi ve yurt dışı tedarik imkânlarıyla bir araya getiririz. Her projeyi kendi teknik ve ticari gereklilikleriyle ele alırız.",
   "pos.caption": "Konya · üretim ve mühendislik",
   "pos.captionTag": "MES / KONYA",
   "pos.diffTitle": "Çalışma yaklaşımımız",
@@ -67,65 +66,48 @@ const tr = {
   "pos.diff3s": "Teklif kapsamı, belge gereklilikleri ve teslimat beklentilerinin birlikte belirlenmesi.",
   "pos.diff4": "Tek muhatap",
   "pos.diff4s": "Talebiniz ilk değerlendirmeden teslimata kadar aynı teknik ekip tarafından takip edilir.",
-
-  // ── capabilities ──
   "cap.eyebrow": "02 — Faaliyet alanları",
   "cap.title1": "Üretim, tedarik",
   "cap.title2": "ve Ar-Ge.",
-  "cap.lead":
-    "Üç faaliyet alanı aynı teknik ekipte birleşir: ihtiyacın tanımlanması, üretim veya tedarik kararı ve teslimat dokümantasyonu tek akışta yürütülür.",
+  "cap.lead": "Üç faaliyet alanı aynı teknik ekipte birleşir: ihtiyacın tanımlanması, üretim veya tedarik kararı ve teslimat dokümantasyonu tek akışta yürütülür.",
   "cap.1num": "01 / ÜRETİM",
   "cap.1title": "İhtiyaca yönelik imalat",
-  "cap.1body":
-    "Askerî araçların bakım ve yenileme projeleri için mekanik, hidrolik ve elektromekanik parça üretimi. Teknik resim ve numuneye dayalı imalat.",
+  "cap.1body": "Askerî araçların bakım ve yenileme projeleri için mekanik, hidrolik ve elektromekanik parça üretimi. Teknik resim ve numuneye dayalı imalat.",
   "cap.1link": "Üretim kabiliyetleri",
   "cap.2num": "02 / TEDARİK",
   "cap.2title": "Geniş ürün kapsamı",
-  "cap.2body":
-    "Yedek parçalardan elektronik komponentlere uzanan ürün gruplarında parça ve proje bazlı tedarik desteği. Yurt içi ve yurt dışı kaynaklar.",
+  "cap.2body": "Yedek parçalardan elektronik komponentlere uzanan ürün gruplarında parça ve proje bazlı tedarik desteği. Yurt içi ve yurt dışı kaynaklar.",
   "cap.2link": "Tedarik faaliyetleri",
   "cap.3num": "03 / AR-GE",
   "cap.3title": "Yerlileştirme odağı",
-  "cap.3body":
-    "Tedarikinde güçlük yaşanan ürünlerin yerli imkânlarla geliştirilmesine ve yeniden üretimine yönelik çalışmalar.",
+  "cap.3body": "Tedarikinde güçlük yaşanan ürünlerin yerli imkânlarla geliştirilmesine ve yeniden üretimine yönelik çalışmalar.",
   "cap.3link": "Ar-Ge yaklaşımı",
-
-  // ── stats band ──
   "stats.area": "Kuruluş",
   "stats.people": "Faaliyet yılı",
   "stats.families": "Listelenen platform",
   "stats.fpy": "ISO sertifikası",
-
-  // ── platforms ──
   "plat.eyebrow": "03 — Platformlar",
   "plat.title1": "Farklı platformlar.",
   "plat.title2": "Ortak üretim disiplini.",
-  "plat.lead":
-    "Paletli ve tekerlekli askerî araçların yedek parça ihtiyaçlarına yönelik destek. Üretim ve tedarik kapsamı, talep edilen parça ve teknik gereklilikler doğrultusunda belirlenir.",
+  "plat.lead": "Paletli ve tekerlekli askerî araçların yedek parça ihtiyaçlarına yönelik destek. Üretim ve tedarik kapsamı, talep edilen parça ve teknik gereklilikler doğrultusunda belirlenir.",
   "plat.tracked": "Paletli · zırhlı",
   "plat.mbt": "Ana muharebe tankı",
   "plat.recovery": "Kurtarma aracı",
   "plat.light": "Hafif araç",
   "plat.tactical": "Taktik kamyon",
   "plat.engineer": "İstihkâm & lojistik",
-
-  // ── featured products ──
   "feat.eyebrow": "04 — Katalog",
   "feat.title1": "Öne çıkan",
   "feat.title2": "referanslar.",
-  "feat.lead":
-    "Sitemizde listelenen NSN referanslarından bir seçki. Katalog; platform ve fonksiyona göre düzenlenir, her kayıt NSN ve parça numarası ile tanımlanır.",
+  "feat.lead": "Sitemizde listelenen NSN referanslarından bir seçki. Katalog; platform ve fonksiyona göre düzenlenir, her kayıt NSN ve parça numarası ile tanımlanır.",
   "feat.cta": "Tüm kataloğu gör",
   "feat.sheet": "Teknik bilgi",
   "feat.platform": "Platform",
   "feat.material": "Parça grubu",
-
-  // ── process ──
   "proc.eyebrow": "05 — Süreç",
   "proc.title1": "Talepten",
   "proc.title2": "teslimata.",
-  "proc.lead":
-    "Parça kimliğinin doğrulanmasıyla başlayan kısa bir döngü: tedarik veya üretim seçeneğinin değerlendirilmesi, teklif kapsamının netleştirilmesi ve teslimat.",
+  "proc.lead": "Parça kimliğinin doğrulanmasıyla başlayan kısa bir döngü: tedarik veya üretim seçeneğinin değerlendirilmesi, teklif kapsamının netleştirilmesi ve teslimat.",
   "proc.1t": "Tanımlama",
   "proc.1b": "NSN, P/N, üretici ve varsa revizyon bilgileriyle talebin netleştirilmesi.",
   "proc.2t": "Değerlendirme",
@@ -134,13 +116,10 @@ const tr = {
   "proc.3b": "Yerli üretim veya yurt içi–yurt dışı tedarik seçeneğinin uygulanması.",
   "proc.4t": "Teslimat",
   "proc.4b": "Ürün ve teslimat koşullarının teklif üzerinde açıkça tanımlanması ve sevkiyat.",
-
-  // ── references ──
   "ref.eyebrow": "06 — Referanslar",
   "ref.title1": "Savunma",
   "ref.title2": "sanayisine hizmet.",
-  "ref.lead":
-    "Kamu kuruluşları ve özel sektör için yedek parça, bileşen ve komponent tedariki. Bazı referanslar gizlilik kapsamında olduğu için yayımlanmaz.",
+  "ref.lead": "Kamu kuruluşları ve özel sektör için yedek parça, bileşen ve komponent tedariki. Bazı referanslar gizlilik kapsamında olduğu için yayımlanmaz.",
   "ref.1t": "Kamu kuruluşları",
   "ref.1b": "Askerî araç bakım ve yenileme projeleri için parça ve malzeme tedariki.",
   "ref.2t": "Özel sektör",
@@ -149,19 +128,13 @@ const tr = {
   "ref.3b": "Temini güç ve obsolete parçalar için uluslararası kaynak araştırması.",
   "ref.4t": "Yerlileştirme",
   "ref.4b": "Tedarikinde güçlük yaşanan ürünlerin yerli imkânlarla yeniden üretimi.",
-
-  // ── CTA ──
   "cta.eyebrow": "Sonraki adım",
   "cta.title1": "İhtiyaçlarınızı",
   "cta.title2": "birlikte değerlendirelim.",
-  "cta.body":
-    "NSN / P/N, miktar ve varsa teknik dokümanınızı iletin. Ekibimiz üretim ve tedarik kapsamını değerlendirsin.",
+  "cta.body": "NSN / P/N, miktar ve varsa teknik dokümanınızı iletin. Ekibimiz üretim ve tedarik kapsamını değerlendirsin.",
   "cta.send": "Teklif talebi gönder",
   "cta.catalogue": "Kataloğu görüntüle",
-
-  // ── footer ──
-  "footer.about":
-    "Askerî araç platformları için mekanik, hidrolik ve elektromekanik bileşen üretimi ve tedariki. Konya, Türkiye.",
+  "footer.about": "Askerî araç platformları için mekanik, hidrolik ve elektromekanik bileşen üretimi ve tedariki. Konya, Türkiye.",
   "footer.nav": "Menü",
   "footer.domains": "Faaliyet alanları",
   "footer.contact": "İletişim",
@@ -171,18 +144,14 @@ const tr = {
   "footer.machining": "Üretim faaliyetleri",
   "footer.reverse": "Ar-Ge ve yerlileştirme",
   "footer.quality": "Kalite belgeleri",
-
-  // ── catalogue page ──
   "cat.crumb": "Ürünler",
   "cat.title1": "Ürün",
   "cat.title2": "çeşitlerimiz.",
-  "cat.sub":
-    "Sitemizde yayımlanan NSN referansları. Listede yer almayan bir parça için de talep iletebilirsiniz: kapsam, parça ve teknik gereklilikler doğrultusunda değerlendirilir.",
+  "cat.sub": "Sitemizde yayımlanan NSN referansları. Listede yer almayan bir parça için de talep iletebilirsiniz: kapsam, parça ve teknik gereklilikler doğrultusunda değerlendirilir.",
   "cat.filterEyebrow": "Katalog",
   "cat.filterTitle1": "Referansları",
   "cat.filterTitle2": "filtreleyin.",
-  "cat.filterLead":
-    "Parça grubuna göre filtreleyin veya doğrudan NSN, parça numarası ya da platform arayın.",
+  "cat.filterLead": "Parça grubuna göre filtreleyin veya doğrudan NSN, parça numarası ya da platform arayın.",
   "cat.search": "NSN, P/N, platform…",
   "cat.all": "Tümü",
   "cat.count": "referans listeleniyor",
@@ -207,17 +176,13 @@ const tr = {
   "cat.ctaEyebrow": "Referans listede yok mu?",
   "cat.ctaTitle1": "Talep üzerine",
   "cat.ctaTitle2": "değerlendiriyoruz.",
-  "cat.ctaBody":
-    "Yayımlanan katalog bir seçkidir. NSN, P/N, teknik resim veya numune iletin; temin veya üretim imkânını değerlendirelim.",
+  "cat.ctaBody": "Yayımlanan katalog bir seçkidir. NSN, P/N, teknik resim veya numune iletin; temin veya üretim imkânını değerlendirelim.",
   "cat.ctaSend": "Referans gönder",
   "cat.ctaCaps": "Kabiliyetleri gör",
-
-  // ── contact page ──
   "con.crumb": "İletişim",
   "con.title1": "İhtiyacınız olan parça",
   "con.title2": "için bize ulaşın.",
-  "con.sub":
-    "Üretim ve tedarik talepleriniz için NSN veya parça numarasını, miktarı ve varsa teknik dokümanınızı paylaşın.",
+  "con.sub": "Üretim ve tedarik talepleriniz için NSN veya parça numarasını, miktarı ve varsa teknik dokümanınızı paylaşın.",
   "con.formEyebrow": "Teklif talebi",
   "con.formTitle": "İhtiyacınızı tanımlayın.",
   "con.name": "Ad ve soyad",
@@ -236,8 +201,7 @@ const tr = {
   "con.successBody": "Talebiniz oluşturuldu. Teknik ekibimiz değerlendirme sonrası size dönecektir.",
   "con.successRef": "Talep referansı",
   "con.successMailed": "Ticari ekibimize bir bildirim gönderildi.",
-  "con.successStored":
-    "Talebiniz sistemimize kaydedildi. Bu kurulumda otomatik e-posta gönderimi etkin değil: ekibimiz talebi yönetim panelinden görüyor.",
+  "con.successStored": "Talebiniz sistemimize kaydedildi. Bu kurulumda otomatik e-posta gönderimi etkin değil: ekibimiz talebi yönetim panelinden görüyor.",
   "con.another": "Yeni talep gönder",
   "con.errorGeneric": "Gönderim başarısız. Bilgilerinizi kontrol edip tekrar deneyin.",
   "con.infoTitle": "İletişim bilgileri",
@@ -254,8 +218,6 @@ const tr = {
   "con.accountTitle": "Mevcut müşterimiz misiniz?",
   "con.accountBody": "Sipariş vermek ve taleplerinizi takip etmek için giriş yapın.",
   "con.accountCta": "Müşteri portalına git",
-
-  // ── auth ──
   "auth.loginTitle": "Giriş",
   "auth.loginSub": "Siparişlerinize ve takip bilgilerine erişin.",
   "auth.signupTitle": "Hesap oluştur",
@@ -274,8 +236,6 @@ const tr = {
   "auth.toLogin": "Giriş yap",
   "auth.failed": "Giriş yapılamadı.",
   "auth.signupFailed": "Hesap oluşturulamadı.",
-
-  // ── client area ──
   "acc.title": "Müşteri portalı",
   "acc.hello": "Merhaba",
   "acc.overview": "Genel bakış",
@@ -303,8 +263,7 @@ const tr = {
   "acc.loading": "Yükleniyor…",
   "acc.notFound": "Sipariş bulunamadı.",
   "acc.newOrderTitle": "Yeni sipariş",
-  "acc.newOrderSub":
-    "Katalogdan referans seçin ve miktarları girin. Siparişiniz kaydedilir ve teknik ekibimiz tarafından değerlendirilir.",
+  "acc.newOrderSub": "Katalogdan referans seçin ve miktarları girin. Siparişiniz kaydedilir ve teknik ekibimiz tarafından değerlendirilir.",
   "acc.pick": "Referans ekle",
   "acc.searchPh": "Referans, NSN veya platform ara…",
   "acc.basket": "Seçiminiz",
@@ -321,10 +280,7 @@ const tr = {
   "acc.orderCreatedBody": "Siparişiniz teknik ekibe iletildi. Durumunu istediğiniz zaman takip edebilirsiniz.",
   "acc.seeOrder": "Siparişi gör",
   "acc.orderError": "Sipariş kaydedilemedi.",
-  "acc.noPayment":
-    "Online ödeme alınmaz: sipariş, teknik ekibimiz tarafından fiyatlandırılıp teyit edilen bir taleptir.",
-
-  // ── statuses ──
+  "acc.noPayment": "Online ödeme alınmaz: sipariş, teknik ekibimiz tarafından fiyatlandırılıp teyit edilen bir taleptir.",
   "st.submitted": "Alındı",
   "st.review": "İnceleniyor",
   "st.production": "Üretimde",
@@ -335,8 +291,6 @@ const tr = {
   "st.read": "Okundu",
   "st.quoted": "Teklif verildi",
   "st.closed": "Kapatıldı",
-
-  // ── admin ──
   "adm.title": "Yönetim",
   "adm.dashboard": "Panel",
   "adm.quotes": "Teklif talepleri",
@@ -404,8 +358,7 @@ const tr = {
   "adm.noProductsHint": "Yukarıdaki düğmeyle ilk referansı oluşturun.",
   "adm.emailConfigTitle": "E-posta gönderimi",
   "adm.emailConfigOn": "Teklif talepleri şu adrese e-posta ile gönderiliyor:",
-  "adm.emailConfigOff":
-    "Gönderim anahtarı tanımlı değil: talepler kaydedilir ve burada görünür, ancak e-posta gitmez. Web Admin → Secrets bölümüne RESEND_API_KEY ekleyin.",
+  "adm.emailConfigOff": "Gönderim anahtarı tanımlı değil: talepler kaydedilir ve burada görünür, ancak e-posta gitmez. Web Admin → Secrets bölümüne RESEND_API_KEY ekleyin.",
   "adm.notAdmin": "Bu sayfa yöneticilere ayrılmıştır.",
   "adm.notAdminHint": "Hesabınızda yönetici rolü yok.",
   "adm.backToSite": "Siteye dön",
@@ -427,12 +380,102 @@ const tr = {
   "adm.role": "Rol",
   "adm.signedAs": "Giriş yapan",
   "adm.needAdmin": "Yönetici rolü için bir yöneticinin hesabınızı yetkilendirmesi gerekir.",
+  "adm.content": "İçerik",
+  "adm.pages": "Sayfalar",
+  "adm.media": "Medya",
+  "adm.settings": "Ayarlar",
+  "adm.history": "Geçmiş",
+  "cms.title": "İçerik yönetimi",
+  "cms.subtitle": "Site metinlerini, görsellerini ve sayfalarını kod yazmadan düzenleyin.",
+  "cms.choosePage": "Sayfa",
+  "cms.chooseSection": "Bölüm",
+  "cms.allSections": "Tüm bölümler",
+  "cms.language": "Dil",
+  "cms.search": "Bir anahtar veya metin arayın…",
+  "cms.save": "Değişiklikleri kaydet",
+  "cms.saving": "Kaydediliyor…",
+  "cms.saved": "Değişiklikler kaydedildi.",
+  "cms.saveError": "Kaydetme başarısız.",
+  "cms.unsaved": "Kaydedilmemiş değişiklikler",
+  "cms.reset": "Değişiklikleri geri al",
+  "cms.empty": "Bu filtre için içerik kaydı yok.",
+  "cms.emptyHint": "Başka bir sayfa veya dil seçin.",
+  "cms.key": "Anahtar",
+  "cms.value": "Metin",
+  "cms.translateAll": "Fransızcadan otomatik çevir",
+  "cms.translating": "Çeviri yapılıyor…",
+  "cms.translated": "Çeviriler oluşturuldu. Kaydetmeden önce kontrol edin.",
+  "cms.translateError": "Otomatik çeviri başarısız oldu.",
+  "cms.fallbackNote": "Boş değer, sitenin varsayılan metnini kullanır.",
+  "cms.pagesTitle": "Site sayfaları",
+  "cms.pagesHint": "Başlık, adres, menü sırası ve dile göre SEO.",
+  "cms.newPage": "Yeni sayfa",
+  "cms.pageSlug": "Tanımlayıcı",
+  "cms.pagePath": "Adres",
+  "cms.pageTitle": "Başlık",
+  "cms.pageSeoTitle": "SEO başlığı",
+  "cms.pageSeoDesc": "SEO açıklaması",
+  "cms.pagePublished": "Yayında",
+  "cms.pageInNav": "Menüde",
+  "cms.pageSystem": "Sistem sayfası",
+  "cms.pageSystemHint": "Bu sayfanın şablonu kodludur: yapısını değil içeriğini düzenlersiniz.",
+  "cms.deletePage": "Sayfayı sil",
+  "cms.deletePageConfirm": "Bu sayfa kalıcı olarak silinsin mi?",
+  "cms.mediaTitle": "Medya kitaplığı",
+  "cms.mediaHint": "Görsel yükleyin ve her dilde alternatif metnini girin.",
+  "cms.upload": "Görsel yükle",
+  "cms.uploading": "Yükleniyor…",
+  "cms.uploaded": "Görsel yüklendi.",
+  "cms.uploadError": "Yükleme başarısız.",
+  "cms.altText": "Alternatif metin",
+  "cms.filename": "Dosya adı",
+  "cms.folder": "Klasör",
+  "cms.copyUrl": "Adresi kopyala",
+  "cms.copied": "Adres kopyalandı.",
+  "cms.deleteMedia": "Sil",
+  "cms.deleteMediaConfirm": "Bu görsel kalıcı olarak silinsin mi?",
+  "cms.noMedia": "Medya kitaplığında görsel yok.",
+  "cms.settingsTitle": "Site ayarları",
+  "cms.settingsHint": "İletişim bilgileri, sosyal ağlar ve tüm sitede görünen bilgiler.",
+  "cms.historyTitle": "Değişiklik geçmişi",
+  "cms.historyHint": "Her kayıt günlüğe alınır: kim, ne zaman, önce ve sonra.",
+  "cms.restore": "Geri yükle",
+  "cms.restored": "Sürüm geri yüklendi.",
+  "cms.when": "Tarih",
+  "cms.who": "Yazar",
+  "cms.action": "İşlem",
+  "cms.before": "Önce",
+  "cms.after": "Sonra",
+  "cms.noHistory": "Henüz kayıtlı değişiklik yok.",
+  "cms.statsContent": "metin",
+  "cms.statsPages": "sayfa",
+  "cms.statsMedia": "görsel",
+  "cms.statsRevisions": "revizyon",
+  "cms.preview": "Siteyi gör",
+  "cms.selectImage": "Görsel seç",
+  "cms.close": "Kapat",
+  "cms.addKey": "Metin ekle",
+  "cms.newKey": "Yeni anahtar",
+  "cms.deleteKey": "Bu metni sil",
+  "cms.deleteKeyConfirm": "Bu metin tüm dillerde silinsin mi? Varsayılan metin geri gelir.",
+  "cms.sectionGeneral": "Genel",
+  "cms.required": "Bu alan zorunludur.",
+  "cms.invalidSlug": "Yalnızca küçük harf, rakam ve tire.",
+  "cms.invalidPath": "Adres / ile başlamalıdır.",
+  "cms.pageCreated": "Sayfa oluşturuldu.",
+  "cms.pageDeleted": "Sayfa silindi.",
+  "cms.mediaDeleted": "Görsel silindi.",
+  "cms.settingsSaved": "Ayarlar kaydedildi.",
+  "cms.onlyFr": "Önce Fransızca sürümü doldurun.",
+  "cms.langComplete": "tam",
+  "cms.langMissing": "çevrilecek",
+  "cms.words": "kelime",
+  "cms.chars": "karakter",
 };
 
 export type TranslationKey = keyof typeof tr;
 
 const fr: Record<TranslationKey, string> = {
-  // ── chrome ──
   "nav.home": "Accueil",
   "nav.company": "Entreprise",
   "nav.capabilities": "Activités",
@@ -450,14 +493,11 @@ const fr: Record<TranslationKey, string> = {
   "topbar.catalogue": "Catalogue NSN",
   "topbar.quote48": "Demande de devis",
   "lang.label": "Langue",
-
-  // ── hero ──
   "hero.kicker": "MES Savunma · Konya, Turquie",
   "hero.title1": "Production locale.",
   "hero.title2": "Approvisionnement",
   "hero.titleEm": "fiable.",
-  "hero.sub":
-    "Composants mécaniques, hydrauliques et électromécaniques pour plateformes de véhicules militaires. Depuis Konya, nos capacités de production et d'ingénierie répondent à vos besoins techniques.",
+  "hero.sub": "Composants mécaniques, hydrauliques et électromécaniques pour plateformes de véhicules militaires. Depuis Konya, nos capacités de production et d'ingénierie répondent à vos besoins techniques.",
   "hero.cta1": "Explorer le catalogue",
   "hero.cta2": "Nos capacités de production",
   "hero.scroll": "Défiler",
@@ -465,16 +505,12 @@ const fr: Record<TranslationKey, string> = {
   "hero.stat2": "Années d'activité",
   "hero.stat3": "Plateformes listées",
   "hero.stat4": "Certifications ISO",
-
-  // ── positioning ──
   "pos.eyebrow": "01 — Entreprise",
   "pos.title1": "Une force de production locale.",
   "pos.title2": "Un partenariat",
   "pos.title3": "de long terme.",
-  "pos.lead1":
-    "MES Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange pour véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques.",
-  "pos.lead2":
-    "Nous associons notre approche de production locale aux possibilités d'approvisionnement en Turquie et à l'international. Chaque projet est traité selon ses exigences techniques et commerciales propres.",
+  "pos.lead1": "MES Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange pour véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques.",
+  "pos.lead2": "Nous associons notre approche de production locale aux possibilités d'approvisionnement en Turquie et à l'international. Chaque projet est traité selon ses exigences techniques et commerciales propres.",
   "pos.caption": "Konya · production et ingénierie",
   "pos.captionTag": "MES / KONYA",
   "pos.diffTitle": "Notre approche de travail",
@@ -486,65 +522,48 @@ const fr: Record<TranslationKey, string> = {
   "pos.diff3s": "Périmètre de l'offre, exigences documentaires et attentes de livraison définis ensemble.",
   "pos.diff4": "Interlocuteur unique",
   "pos.diff4s": "Votre demande est suivie par la même équipe technique, de la première évaluation à la livraison.",
-
-  // ── capabilities ──
   "cap.eyebrow": "02 — Activités",
   "cap.title1": "Production, approvisionnement",
   "cap.title2": "et R&D.",
-  "cap.lead":
-    "Trois activités réunies dans une même équipe technique : définition du besoin, décision de produire ou d'approvisionner, et documentation de livraison dans un seul flux.",
+  "cap.lead": "Trois activités réunies dans une même équipe technique : définition du besoin, décision de produire ou d'approvisionner, et documentation de livraison dans un seul flux.",
   "cap.1num": "01 / PRODUCTION",
   "cap.1title": "Fabrication sur mesure",
-  "cap.1body":
-    "Production de pièces mécaniques, hydrauliques et électromécaniques pour les projets de maintenance et de rénovation de véhicules militaires. Fabrication sur plan ou sur échantillon.",
+  "cap.1body": "Production de pièces mécaniques, hydrauliques et électromécaniques pour les projets de maintenance et de rénovation de véhicules militaires. Fabrication sur plan ou sur échantillon.",
   "cap.1link": "Capacités de production",
   "cap.2num": "02 / APPROVISIONNEMENT",
   "cap.2title": "Large couverture produit",
-  "cap.2body":
-    "Support d'approvisionnement à la pièce et au projet, des pièces de rechange aux composants électroniques. Sources nationales et internationales.",
+  "cap.2body": "Support d'approvisionnement à la pièce et au projet, des pièces de rechange aux composants électroniques. Sources nationales et internationales.",
   "cap.2link": "Activités d'approvisionnement",
   "cap.3num": "03 / R&D",
   "cap.3title": "Priorité à la localisation",
-  "cap.3body":
-    "Travaux de développement et de reproduction avec des moyens locaux pour les produits difficiles à approvisionner.",
+  "cap.3body": "Travaux de développement et de reproduction avec des moyens locaux pour les produits difficiles à approvisionner.",
   "cap.3link": "Approche R&D",
-
-  // ── stats band ──
   "stats.area": "Création",
   "stats.people": "Années d'activité",
   "stats.families": "Plateformes listées",
   "stats.fpy": "Certifications ISO",
-
-  // ── platforms ──
   "plat.eyebrow": "03 — Plateformes",
   "plat.title1": "Des plateformes différentes.",
   "plat.title2": "Une même discipline de production.",
-  "plat.lead":
-    "Support pour les besoins en pièces de rechange des véhicules militaires chenillés et à roues. Le périmètre de production et d'approvisionnement est défini selon la pièce demandée et les exigences techniques.",
+  "plat.lead": "Support pour les besoins en pièces de rechange des véhicules militaires chenillés et à roues. Le périmètre de production et d'approvisionnement est défini selon la pièce demandée et les exigences techniques.",
   "plat.tracked": "Chenillé · blindé",
   "plat.mbt": "Char de bataille",
   "plat.recovery": "Véhicule de dépannage",
   "plat.light": "Véhicule léger",
   "plat.tactical": "Camion tactique",
   "plat.engineer": "Génie & logistique",
-
-  // ── featured products ──
   "feat.eyebrow": "04 — Catalogue",
   "feat.title1": "Références",
   "feat.title2": "en vedette.",
-  "feat.lead":
-    "Une sélection des références NSN publiées sur notre site. Le catalogue est organisé par plateforme et par fonction, chaque fiche identifiée par son NSN et son numéro de pièce.",
+  "feat.lead": "Une sélection des références NSN publiées sur notre site. Le catalogue est organisé par plateforme et par fonction, chaque fiche identifiée par son NSN et son numéro de pièce.",
   "feat.cta": "Voir tout le catalogue",
   "feat.sheet": "Fiche technique",
   "feat.platform": "Plateforme",
   "feat.material": "Groupe de pièces",
-
-  // ── process ──
   "proc.eyebrow": "05 — Processus",
   "proc.title1": "De la demande",
   "proc.title2": "à la livraison.",
-  "proc.lead":
-    "Un cycle court qui commence par la vérification de l'identité de la pièce : évaluation de l'option d'approvisionnement ou de production, clarification du périmètre de l'offre, puis livraison.",
+  "proc.lead": "Un cycle court qui commence par la vérification de l'identité de la pièce : évaluation de l'option d'approvisionnement ou de production, clarification du périmètre de l'offre, puis livraison.",
   "proc.1t": "Identification",
   "proc.1b": "Clarification de la demande par NSN, P/N, fabricant et, le cas échéant, révision.",
   "proc.2t": "Évaluation",
@@ -553,13 +572,10 @@ const fr: Record<TranslationKey, string> = {
   "proc.3b": "Mise en œuvre de l'option retenue : production locale ou approvisionnement national et international.",
   "proc.4t": "Livraison",
   "proc.4b": "Conditions produit et livraison définies explicitement dans l'offre, puis expédition.",
-
-  // ── references ──
   "ref.eyebrow": "06 — Références",
   "ref.title1": "Au service",
   "ref.title2": "de l'industrie de défense.",
-  "ref.lead":
-    "Approvisionnement de pièces, de composants et de sous-ensembles pour les organismes publics et le secteur privé. Certaines références sont couvertes par des accords de confidentialité et ne sont pas publiées.",
+  "ref.lead": "Approvisionnement de pièces, de composants et de sous-ensembles pour les organismes publics et le secteur privé. Certaines références sont couvertes par des accords de confidentialité et ne sont pas publiées.",
   "ref.1t": "Organismes publics",
   "ref.1b": "Approvisionnement de pièces et de matériels pour les projets de maintenance et de rénovation de véhicules militaires.",
   "ref.2t": "Secteur privé",
@@ -568,19 +584,13 @@ const fr: Record<TranslationKey, string> = {
   "ref.3b": "Recherche de sources internationales pour les pièces difficiles à trouver et les produits obsolètes.",
   "ref.4t": "Localisation",
   "ref.4b": "Reproduction avec des moyens locaux des produits difficiles à approvisionner.",
-
-  // ── CTA ──
   "cta.eyebrow": "Prochaine étape",
   "cta.title1": "Évaluons vos",
   "cta.title2": "besoins ensemble.",
-  "cta.body":
-    "Transmettez-nous le NSN / P/N, la quantité et, si vous en avez, le dossier technique. Notre équipe évaluera le périmètre de production et d'approvisionnement.",
+  "cta.body": "Transmettez-nous le NSN / P/N, la quantité et, si vous en avez, le dossier technique. Notre équipe évaluera le périmètre de production et d'approvisionnement.",
   "cta.send": "Envoyer une demande",
   "cta.catalogue": "Voir le catalogue",
-
-  // ── footer ──
-  "footer.about":
-    "Production et approvisionnement de composants mécaniques, hydrauliques et électromécaniques pour plateformes de véhicules militaires. Konya, Turquie.",
+  "footer.about": "Production et approvisionnement de composants mécaniques, hydrauliques et électromécaniques pour plateformes de véhicules militaires. Konya, Turquie.",
   "footer.nav": "Navigation",
   "footer.domains": "Activités",
   "footer.contact": "Contact",
@@ -590,18 +600,14 @@ const fr: Record<TranslationKey, string> = {
   "footer.machining": "Activités de production",
   "footer.reverse": "R&D et localisation",
   "footer.quality": "Certifications qualité",
-
-  // ── catalogue page ──
   "cat.crumb": "Produits",
   "cat.title1": "Nos gammes",
   "cat.title2": "de produits.",
-  "cat.sub":
-    "Les références NSN publiées sur notre site. Vous pouvez aussi nous transmettre une demande pour une pièce absente de cette liste : le périmètre est évalué selon la pièce et les exigences techniques.",
+  "cat.sub": "Les références NSN publiées sur notre site. Vous pouvez aussi nous transmettre une demande pour une pièce absente de cette liste : le périmètre est évalué selon la pièce et les exigences techniques.",
   "cat.filterEyebrow": "Catalogue",
   "cat.filterTitle1": "Filtrer",
   "cat.filterTitle2": "les références.",
-  "cat.filterLead":
-    "Filtrez par groupe de pièces ou recherchez directement un NSN, un numéro de pièce ou une plateforme.",
+  "cat.filterLead": "Filtrez par groupe de pièces ou recherchez directement un NSN, un numéro de pièce ou une plateforme.",
   "cat.search": "NSN, P/N, plateforme…",
   "cat.all": "Tout",
   "cat.count": "références affichées",
@@ -626,17 +632,13 @@ const fr: Record<TranslationKey, string> = {
   "cat.ctaEyebrow": "Référence absente de la liste ?",
   "cat.ctaTitle1": "Nous évaluons",
   "cat.ctaTitle2": "sur demande.",
-  "cat.ctaBody":
-    "Le catalogue publié est une sélection. Transmettez un NSN, un P/N, un plan ou un échantillon : nous évaluons la possibilité d'approvisionnement ou de production.",
+  "cat.ctaBody": "Le catalogue publié est une sélection. Transmettez un NSN, un P/N, un plan ou un échantillon : nous évaluons la possibilité d'approvisionnement ou de production.",
   "cat.ctaSend": "Envoyer une référence",
   "cat.ctaCaps": "Voir les capacités",
-
-  // ── contact page ──
   "con.crumb": "Contact",
   "con.title1": "Contactez-nous pour",
   "con.title2": "la pièce dont vous avez besoin.",
-  "con.sub":
-    "Pour vos demandes de production et d'approvisionnement, indiquez le NSN ou le numéro de pièce, la quantité et, si vous en avez, le dossier technique.",
+  "con.sub": "Pour vos demandes de production et d'approvisionnement, indiquez le NSN ou le numéro de pièce, la quantité et, si vous en avez, le dossier technique.",
   "con.formEyebrow": "Demande de devis",
   "con.formTitle": "Décrivez votre besoin.",
   "con.name": "Nom et prénom",
@@ -655,8 +657,7 @@ const fr: Record<TranslationKey, string> = {
   "con.successBody": "Votre demande a été créée. Notre équipe technique reviendra vers vous après évaluation.",
   "con.successRef": "Référence de la demande",
   "con.successMailed": "Une notification a été envoyée à notre équipe commerciale.",
-  "con.successStored":
-    "Votre demande est enregistrée dans notre système. L'envoi automatique d'e-mail n'est pas activé sur cette installation : notre équipe la voit dans son espace d'administration.",
+  "con.successStored": "Votre demande est enregistrée dans notre système. L'envoi automatique d'e-mail n'est pas activé sur cette installation : notre équipe la voit dans son espace d'administration.",
   "con.another": "Envoyer une autre demande",
   "con.errorGeneric": "L'envoi a échoué. Vérifiez vos informations et réessayez.",
   "con.infoTitle": "Coordonnées",
@@ -673,8 +674,6 @@ const fr: Record<TranslationKey, string> = {
   "con.accountTitle": "Vous êtes déjà client ?",
   "con.accountBody": "Connectez-vous pour commander et suivre vos demandes.",
   "con.accountCta": "Accéder à l'espace client",
-
-  // ── auth ──
   "auth.loginTitle": "Connexion",
   "auth.loginSub": "Accédez à vos commandes et à leur suivi.",
   "auth.signupTitle": "Créer un compte",
@@ -693,8 +692,6 @@ const fr: Record<TranslationKey, string> = {
   "auth.toLogin": "Se connecter",
   "auth.failed": "Connexion impossible.",
   "auth.signupFailed": "Création impossible.",
-
-  // ── client area ──
   "acc.title": "Espace client",
   "acc.hello": "Bonjour",
   "acc.overview": "Vue d'ensemble",
@@ -722,8 +719,7 @@ const fr: Record<TranslationKey, string> = {
   "acc.loading": "Chargement…",
   "acc.notFound": "Commande introuvable.",
   "acc.newOrderTitle": "Nouvelle commande",
-  "acc.newOrderSub":
-    "Sélectionnez des références du catalogue et indiquez les quantités. Votre commande est enregistrée et reprise par notre équipe technique.",
+  "acc.newOrderSub": "Sélectionnez des références du catalogue et indiquez les quantités. Votre commande est enregistrée et reprise par notre équipe technique.",
   "acc.pick": "Ajouter des références",
   "acc.searchPh": "Rechercher une référence, un NSN, une plateforme…",
   "acc.basket": "Votre sélection",
@@ -740,10 +736,7 @@ const fr: Record<TranslationKey, string> = {
   "acc.orderCreatedBody": "Votre commande a été transmise à l'équipe technique. Vous pouvez suivre son avancement à tout moment.",
   "acc.seeOrder": "Voir la commande",
   "acc.orderError": "La commande n'a pas pu être enregistrée.",
-  "acc.noPayment":
-    "Aucun paiement n'est demandé en ligne : une commande est une demande ferme, chiffrée puis confirmée par notre équipe technique.",
-
-  // ── statuses ──
+  "acc.noPayment": "Aucun paiement n'est demandé en ligne : une commande est une demande ferme, chiffrée puis confirmée par notre équipe technique.",
   "st.submitted": "Reçue",
   "st.review": "En étude",
   "st.production": "En production",
@@ -754,8 +747,6 @@ const fr: Record<TranslationKey, string> = {
   "st.read": "Lue",
   "st.quoted": "Devis envoyé",
   "st.closed": "Clôturée",
-
-  // ── admin ──
   "adm.title": "Administration",
   "adm.dashboard": "Tableau de bord",
   "adm.quotes": "Demandes de devis",
@@ -823,8 +814,7 @@ const fr: Record<TranslationKey, string> = {
   "adm.noProductsHint": "Créez la première référence avec le bouton ci-dessus.",
   "adm.emailConfigTitle": "Envoi d'e-mails",
   "adm.emailConfigOn": "Les demandes de devis sont envoyées par e-mail à",
-  "adm.emailConfigOff":
-    "Aucune clé d'envoi n'est configurée : les demandes sont enregistrées et visibles ici, mais aucun e-mail ne part. Ajoutez RESEND_API_KEY dans Web Admin → Secrets.",
+  "adm.emailConfigOff": "Aucune clé d'envoi n'est configurée : les demandes sont enregistrées et visibles ici, mais aucun e-mail ne part. Ajoutez RESEND_API_KEY dans Web Admin → Secrets.",
   "adm.notAdmin": "Cette page est réservée aux administrateurs.",
   "adm.notAdminHint": "Votre compte n'a pas le rôle administrateur.",
   "adm.backToSite": "Retour au site",
@@ -846,10 +836,100 @@ const fr: Record<TranslationKey, string> = {
   "adm.role": "Rôle",
   "adm.signedAs": "Connecté en tant que",
   "adm.needAdmin": "Pour obtenir le rôle administrateur, un administrateur doit l'attribuer à votre compte.",
+  "adm.content": "Contenu",
+  "adm.pages": "Pages",
+  "adm.media": "Médiathèque",
+  "adm.settings": "Réglages",
+  "adm.history": "Historique",
+  "cms.title": "Gestion du contenu",
+  "cms.subtitle": "Modifiez les textes, les images et les pages du site sans toucher au code.",
+  "cms.choosePage": "Page",
+  "cms.chooseSection": "Section",
+  "cms.allSections": "Toutes les sections",
+  "cms.language": "Langue",
+  "cms.search": "Rechercher une clé ou un texte…",
+  "cms.save": "Enregistrer les modifications",
+  "cms.saving": "Enregistrement…",
+  "cms.saved": "Modifications enregistrées.",
+  "cms.saveError": "Enregistrement impossible.",
+  "cms.unsaved": "Modifications non enregistrées",
+  "cms.reset": "Annuler les modifications",
+  "cms.empty": "Aucune entrée de contenu pour ce filtre.",
+  "cms.emptyHint": "Choisissez une autre page ou une autre langue.",
+  "cms.key": "Clé",
+  "cms.value": "Texte",
+  "cms.translateAll": "Traduire automatiquement depuis le français",
+  "cms.translating": "Traduction en cours…",
+  "cms.translated": "Traductions générées. Vérifiez-les avant d'enregistrer.",
+  "cms.translateError": "La traduction automatique a échoué.",
+  "cms.fallbackNote": "Une valeur vide utilise le texte par défaut du site.",
+  "cms.pagesTitle": "Pages du site",
+  "cms.pagesHint": "Titre, adresse, ordre de navigation et référencement par langue.",
+  "cms.newPage": "Nouvelle page",
+  "cms.pageSlug": "Identifiant",
+  "cms.pagePath": "Adresse",
+  "cms.pageTitle": "Titre",
+  "cms.pageSeoTitle": "Titre SEO",
+  "cms.pageSeoDesc": "Description SEO",
+  "cms.pagePublished": "Publiée",
+  "cms.pageInNav": "Dans le menu",
+  "cms.pageSystem": "Page système",
+  "cms.pageSystemHint": "Le gabarit de cette page est codé : vous modifiez son contenu, pas sa structure.",
+  "cms.deletePage": "Supprimer la page",
+  "cms.deletePageConfirm": "Supprimer définitivement cette page ?",
+  "cms.mediaTitle": "Médiathèque",
+  "cms.mediaHint": "Téléversez des images et renseignez leur texte alternatif dans chaque langue.",
+  "cms.upload": "Téléverser une image",
+  "cms.uploading": "Téléversement…",
+  "cms.uploaded": "Image téléversée.",
+  "cms.uploadError": "Téléversement impossible.",
+  "cms.altText": "Texte alternatif",
+  "cms.filename": "Nom du fichier",
+  "cms.folder": "Dossier",
+  "cms.copyUrl": "Copier l'adresse",
+  "cms.copied": "Adresse copiée.",
+  "cms.deleteMedia": "Supprimer",
+  "cms.deleteMediaConfirm": "Supprimer définitivement cette image ?",
+  "cms.noMedia": "Aucune image dans la médiathèque.",
+  "cms.settingsTitle": "Réglages du site",
+  "cms.settingsHint": "Coordonnées, réseaux sociaux et informations affichées sur tout le site.",
+  "cms.historyTitle": "Historique des modifications",
+  "cms.historyHint": "Chaque enregistrement est journalisé : qui, quand, avant et après.",
+  "cms.restore": "Restaurer",
+  "cms.restored": "Version restaurée.",
+  "cms.when": "Date",
+  "cms.who": "Auteur",
+  "cms.action": "Action",
+  "cms.before": "Avant",
+  "cms.after": "Après",
+  "cms.noHistory": "Aucune modification enregistrée pour le moment.",
+  "cms.statsContent": "textes",
+  "cms.statsPages": "pages",
+  "cms.statsMedia": "images",
+  "cms.statsRevisions": "révisions",
+  "cms.preview": "Voir le site",
+  "cms.selectImage": "Choisir une image",
+  "cms.close": "Fermer",
+  "cms.addKey": "Ajouter un texte",
+  "cms.newKey": "Nouvelle clé",
+  "cms.deleteKey": "Supprimer ce texte",
+  "cms.deleteKeyConfirm": "Supprimer ce texte dans toutes les langues ? Le texte par défaut réapparaîtra.",
+  "cms.sectionGeneral": "Général",
+  "cms.required": "Ce champ est obligatoire.",
+  "cms.invalidSlug": "Minuscules, chiffres et tirets uniquement.",
+  "cms.invalidPath": "L'adresse doit commencer par /.",
+  "cms.pageCreated": "Page créée.",
+  "cms.pageDeleted": "Page supprimée.",
+  "cms.mediaDeleted": "Image supprimée.",
+  "cms.settingsSaved": "Réglages enregistrés.",
+  "cms.onlyFr": "Remplissez d'abord la version française.",
+  "cms.langComplete": "complet",
+  "cms.langMissing": "à traduire",
+  "cms.words": "mots",
+  "cms.chars": "caractères",
 };
 
 const ar: Record<TranslationKey, string> = {
-  // ── chrome ──
   "nav.home": "الرئيسية",
   "nav.company": "الشركة",
   "nav.capabilities": "مجالات النشاط",
@@ -867,14 +947,11 @@ const ar: Record<TranslationKey, string> = {
   "topbar.catalogue": "كتالوج NSN",
   "topbar.quote48": "طلب عرض سعر",
   "lang.label": "اللغة",
-
-  // ── hero ──
   "hero.kicker": "MES Savunma · قونية، تركيا",
   "hero.title1": "إنتاج محلي.",
   "hero.title2": "توريد",
   "hero.titleEm": "موثوق.",
-  "hero.sub":
-    "مكوّنات ميكانيكية وهيدروليكية وكهروميكانيكية لمنصات المركبات العسكرية. من قونية، نضع قدراتنا في الإنتاج والهندسة في خدمة احتياجاتكم الفنية.",
+  "hero.sub": "مكوّنات ميكانيكية وهيدروليكية وكهروميكانيكية لمنصات المركبات العسكرية. من قونية، نضع قدراتنا في الإنتاج والهندسة في خدمة احتياجاتكم الفنية.",
   "hero.cta1": "استعرض الكتالوج",
   "hero.cta2": "قدراتنا الإنتاجية",
   "hero.scroll": "مرّر",
@@ -882,16 +959,12 @@ const ar: Record<TranslationKey, string> = {
   "hero.stat2": "سنوات النشاط",
   "hero.stat3": "منصة مدرجة",
   "hero.stat4": "شهادة ISO",
-
-  // ── positioning ──
   "pos.eyebrow": "01 — الشركة",
   "pos.title1": "قوة إنتاج محلية.",
   "pos.title2": "شراكة",
   "pos.title3": "طويلة الأمد.",
-  "pos.lead1":
-    "تعمل MES Savunma مع المؤسسات العامة والقطاع الخاص في مجال قطع غيار المركبات العسكرية والمكوّنات الميكانيكية والكهروميكانيكية والمكوّنات الإلكترونية.",
-  "pos.lead2":
-    "نجمع بين نهج الإنتاج المحلي وإمكانات التوريد داخل تركيا وخارجها. ويُدرَس كل مشروع وفق متطلباته الفنية والتجارية الخاصة.",
+  "pos.lead1": "تعمل MES Savunma مع المؤسسات العامة والقطاع الخاص في مجال قطع غيار المركبات العسكرية والمكوّنات الميكانيكية والكهروميكانيكية والمكوّنات الإلكترونية.",
+  "pos.lead2": "نجمع بين نهج الإنتاج المحلي وإمكانات التوريد داخل تركيا وخارجها. ويُدرَس كل مشروع وفق متطلباته الفنية والتجارية الخاصة.",
   "pos.caption": "قونية · الإنتاج والهندسة",
   "pos.captionTag": "MES / قونية",
   "pos.diffTitle": "منهج عملنا",
@@ -903,65 +976,48 @@ const ar: Record<TranslationKey, string> = {
   "pos.diff3s": "تحديد نطاق العرض ومتطلبات الوثائق وتوقعات التسليم بالتشاور معكم.",
   "pos.diff4": "جهة اتصال واحدة",
   "pos.diff4s": "يتابع طلبكم الفريق الفني نفسه من التقييم الأول حتى التسليم.",
-
-  // ── capabilities ──
   "cap.eyebrow": "02 — مجالات النشاط",
   "cap.title1": "الإنتاج والتوريد",
   "cap.title2": "والبحث والتطوير.",
-  "cap.lead":
-    "ثلاثة مجالات تجتمع في فريق فني واحد: تحديد الاحتياج، وقرار الإنتاج أو التوريد، ووثائق التسليم في مسار واحد.",
+  "cap.lead": "ثلاثة مجالات تجتمع في فريق فني واحد: تحديد الاحتياج، وقرار الإنتاج أو التوريد، ووثائق التسليم في مسار واحد.",
   "cap.1num": "01 / الإنتاج",
   "cap.1title": "تصنيع حسب الاحتياج",
-  "cap.1body":
-    "إنتاج قطع ميكانيكية وهيدروليكية وكهروميكانيكية لمشاريع صيانة وتجديد المركبات العسكرية. تصنيع وفق الرسم الفني أو العيّنة.",
+  "cap.1body": "إنتاج قطع ميكانيكية وهيدروليكية وكهروميكانيكية لمشاريع صيانة وتجديد المركبات العسكرية. تصنيع وفق الرسم الفني أو العيّنة.",
   "cap.1link": "قدرات الإنتاج",
   "cap.2num": "02 / التوريد",
   "cap.2title": "تغطية واسعة للمنتجات",
-  "cap.2body":
-    "دعم توريد على مستوى القطعة والمشروع، من قطع الغيار إلى المكوّنات الإلكترونية. مصادر محلية ودولية.",
+  "cap.2body": "دعم توريد على مستوى القطعة والمشروع، من قطع الغيار إلى المكوّنات الإلكترونية. مصادر محلية ودولية.",
   "cap.2link": "أنشطة التوريد",
   "cap.3num": "03 / البحث والتطوير",
   "cap.3title": "أولوية التوطين",
-  "cap.3body":
-    "أعمال تطوير وإعادة إنتاج المنتجات الصعبة التوريد باستخدام الإمكانات المحلية.",
+  "cap.3body": "أعمال تطوير وإعادة إنتاج المنتجات الصعبة التوريد باستخدام الإمكانات المحلية.",
   "cap.3link": "نهج البحث والتطوير",
-
-  // ── stats band ──
   "stats.area": "التأسيس",
   "stats.people": "سنوات النشاط",
   "stats.families": "منصات مدرجة",
   "stats.fpy": "شهادات ISO",
-
-  // ── platforms ──
   "plat.eyebrow": "03 — المنصات",
   "plat.title1": "منصات مختلفة.",
   "plat.title2": "انضباط إنتاجي واحد.",
-  "plat.lead":
-    "دعم لاحتياجات قطع الغيار للمركبات العسكرية المجنزرة وذات العجلات. يُحدَّد نطاق الإنتاج والتوريد وفق القطعة المطلوبة والمتطلبات الفنية.",
+  "plat.lead": "دعم لاحتياجات قطع الغيار للمركبات العسكرية المجنزرة وذات العجلات. يُحدَّد نطاق الإنتاج والتوريد وفق القطعة المطلوبة والمتطلبات الفنية.",
   "plat.tracked": "مجنزرة · مدرعة",
   "plat.mbt": "دبابة قتال رئيسية",
   "plat.recovery": "مركبة إنقاذ",
   "plat.light": "مركبة خفيفة",
   "plat.tactical": "شاحنة تكتيكية",
   "plat.engineer": "هندسة وإمداد",
-
-  // ── featured products ──
   "feat.eyebrow": "04 — الكتالوج",
   "feat.title1": "مراجع",
   "feat.title2": "مختارة.",
-  "feat.lead":
-    "مختارات من مراجع NSN المنشورة على موقعنا. يُنظَّم الكتالوج حسب المنصة والوظيفة، ويُعرَّف كل سجل برقم NSN ورقم القطعة.",
+  "feat.lead": "مختارات من مراجع NSN المنشورة على موقعنا. يُنظَّم الكتالوج حسب المنصة والوظيفة، ويُعرَّف كل سجل برقم NSN ورقم القطعة.",
   "feat.cta": "عرض الكتالوج كاملًا",
   "feat.sheet": "البيانات الفنية",
   "feat.platform": "المنصة",
   "feat.material": "مجموعة القطع",
-
-  // ── process ──
   "proc.eyebrow": "05 — المسار",
   "proc.title1": "من الطلب",
   "proc.title2": "إلى التسليم.",
-  "proc.lead":
-    "دورة قصيرة تبدأ بالتحقق من هوية القطعة: تقييم خيار التوريد أو الإنتاج، وتوضيح نطاق العرض، ثم التسليم.",
+  "proc.lead": "دورة قصيرة تبدأ بالتحقق من هوية القطعة: تقييم خيار التوريد أو الإنتاج، وتوضيح نطاق العرض، ثم التسليم.",
   "proc.1t": "التعريف",
   "proc.1b": "توضيح الطلب عبر NSN ورقم القطعة والمصنّع والمراجعة إن وُجدت.",
   "proc.2t": "التقييم",
@@ -970,13 +1026,10 @@ const ar: Record<TranslationKey, string> = {
   "proc.3b": "تنفيذ الخيار المعتمد: إنتاج محلي أو توريد محلي ودولي.",
   "proc.4t": "التسليم",
   "proc.4b": "تحديد شروط المنتج والتسليم بوضوح في العرض، ثم الشحن.",
-
-  // ── references ──
   "ref.eyebrow": "06 — المراجع",
   "ref.title1": "في خدمة",
   "ref.title2": "صناعة الدفاع.",
-  "ref.lead":
-    "توريد قطع ومكوّنات ومجموعات فرعية للمؤسسات العامة والقطاع الخاص. بعض المراجع مشمولة باتفاقيات سرية ولا تُنشر.",
+  "ref.lead": "توريد قطع ومكوّنات ومجموعات فرعية للمؤسسات العامة والقطاع الخاص. بعض المراجع مشمولة باتفاقيات سرية ولا تُنشر.",
   "ref.1t": "المؤسسات العامة",
   "ref.1b": "توريد قطع ومواد لمشاريع صيانة وتجديد المركبات العسكرية.",
   "ref.2t": "القطاع الخاص",
@@ -985,19 +1038,13 @@ const ar: Record<TranslationKey, string> = {
   "ref.3b": "البحث عن مصادر دولية للقطع الصعبة والمنتجات المتوقفة عن التصنيع.",
   "ref.4t": "التوطين",
   "ref.4b": "إعادة إنتاج المنتجات الصعبة التوريد باستخدام الإمكانات المحلية.",
-
-  // ── CTA ──
   "cta.eyebrow": "الخطوة التالية",
   "cta.title1": "لنقيّم",
   "cta.title2": "احتياجاتكم معًا.",
-  "cta.body":
-    "أرسلوا إلينا NSN / رقم القطعة والكمية والوثائق الفنية إن وُجدت. سيقيّم فريقنا نطاق الإنتاج والتوريد.",
+  "cta.body": "أرسلوا إلينا NSN / رقم القطعة والكمية والوثائق الفنية إن وُجدت. سيقيّم فريقنا نطاق الإنتاج والتوريد.",
   "cta.send": "إرسال طلب",
   "cta.catalogue": "عرض الكتالوج",
-
-  // ── footer ──
-  "footer.about":
-    "إنتاج وتوريد مكوّنات ميكانيكية وهيدروليكية وكهروميكانيكية لمنصات المركبات العسكرية. قونية، تركيا.",
+  "footer.about": "إنتاج وتوريد مكوّنات ميكانيكية وهيدروليكية وكهروميكانيكية لمنصات المركبات العسكرية. قونية، تركيا.",
   "footer.nav": "التنقل",
   "footer.domains": "مجالات النشاط",
   "footer.contact": "اتصال",
@@ -1007,18 +1054,14 @@ const ar: Record<TranslationKey, string> = {
   "footer.machining": "أنشطة الإنتاج",
   "footer.reverse": "البحث والتطوير والتوطين",
   "footer.quality": "شهادات الجودة",
-
-  // ── catalogue page ──
   "cat.crumb": "المنتجات",
   "cat.title1": "تشكيلة",
   "cat.title2": "منتجاتنا.",
-  "cat.sub":
-    "مراجع NSN المنشورة على موقعنا. يمكنكم أيضًا إرسال طلب لقطعة غير مدرجة: يُقيَّم النطاق وفق القطعة والمتطلبات الفنية.",
+  "cat.sub": "مراجع NSN المنشورة على موقعنا. يمكنكم أيضًا إرسال طلب لقطعة غير مدرجة: يُقيَّم النطاق وفق القطعة والمتطلبات الفنية.",
   "cat.filterEyebrow": "الكتالوج",
   "cat.filterTitle1": "تصفية",
   "cat.filterTitle2": "المراجع.",
-  "cat.filterLead":
-    "صفّوا حسب مجموعة القطع أو ابحثوا مباشرة عن NSN أو رقم قطعة أو منصة.",
+  "cat.filterLead": "صفّوا حسب مجموعة القطع أو ابحثوا مباشرة عن NSN أو رقم قطعة أو منصة.",
   "cat.search": "NSN، رقم قطعة، منصة…",
   "cat.all": "الكل",
   "cat.count": "مرجع معروض",
@@ -1043,17 +1086,13 @@ const ar: Record<TranslationKey, string> = {
   "cat.ctaEyebrow": "المرجع غير مدرج؟",
   "cat.ctaTitle1": "نقيّم",
   "cat.ctaTitle2": "الطلبات الخاصة.",
-  "cat.ctaBody":
-    "الكتالوج المنشور مختارات. أرسلوا NSN أو رقم قطعة أو رسمًا أو عيّنة؛ نقيّم إمكانية التوريد أو الإنتاج.",
+  "cat.ctaBody": "الكتالوج المنشور مختارات. أرسلوا NSN أو رقم قطعة أو رسمًا أو عيّنة؛ نقيّم إمكانية التوريد أو الإنتاج.",
   "cat.ctaSend": "إرسال مرجع",
   "cat.ctaCaps": "عرض القدرات",
-
-  // ── contact page ──
   "con.crumb": "اتصل بنا",
   "con.title1": "تواصلوا معنا",
   "con.title2": "بخصوص القطعة التي تحتاجونها.",
-  "con.sub":
-    "لطلبات الإنتاج والتوريد، أرسلوا رقم NSN أو رقم القطعة والكمية والوثائق الفنية إن وُجدت.",
+  "con.sub": "لطلبات الإنتاج والتوريد، أرسلوا رقم NSN أو رقم القطعة والكمية والوثائق الفنية إن وُجدت.",
   "con.formEyebrow": "طلب عرض سعر",
   "con.formTitle": "صفوا احتياجكم.",
   "con.name": "الاسم الكامل",
@@ -1072,8 +1111,7 @@ const ar: Record<TranslationKey, string> = {
   "con.successBody": "تم إنشاء طلبكم. سيعود إليكم فريقنا الفني بعد التقييم.",
   "con.successRef": "مرجع الطلب",
   "con.successMailed": "أُرسل إشعار إلى فريقنا التجاري.",
-  "con.successStored":
-    "تم تسجيل طلبكم في نظامنا. الإرسال التلقائي للبريد غير مُفعّل في هذا التنصيب: يرى فريقنا الطلب في لوحة الإدارة.",
+  "con.successStored": "تم تسجيل طلبكم في نظامنا. الإرسال التلقائي للبريد غير مُفعّل في هذا التنصيب: يرى فريقنا الطلب في لوحة الإدارة.",
   "con.another": "إرسال طلب آخر",
   "con.errorGeneric": "فشل الإرسال. تحققوا من بياناتكم وأعيدوا المحاولة.",
   "con.infoTitle": "بيانات الاتصال",
@@ -1090,8 +1128,6 @@ const ar: Record<TranslationKey, string> = {
   "con.accountTitle": "هل أنتم عملاء حاليون؟",
   "con.accountBody": "سجّلوا الدخول لتقديم الطلبات ومتابعتها.",
   "con.accountCta": "الدخول إلى بوابة العملاء",
-
-  // ── auth ──
   "auth.loginTitle": "تسجيل الدخول",
   "auth.loginSub": "اطّلعوا على طلباتكم ومتابعتها.",
   "auth.signupTitle": "إنشاء حساب",
@@ -1110,8 +1146,6 @@ const ar: Record<TranslationKey, string> = {
   "auth.toLogin": "تسجيل الدخول",
   "auth.failed": "تعذّر تسجيل الدخول.",
   "auth.signupFailed": "تعذّر إنشاء الحساب.",
-
-  // ── client area ──
   "acc.title": "بوابة العملاء",
   "acc.hello": "مرحبًا",
   "acc.overview": "نظرة عامة",
@@ -1139,8 +1173,7 @@ const ar: Record<TranslationKey, string> = {
   "acc.loading": "جارٍ التحميل…",
   "acc.notFound": "الطلب غير موجود.",
   "acc.newOrderTitle": "طلب جديد",
-  "acc.newOrderSub":
-    "اختاروا مراجع من الكتالوج وأدخلوا الكميات. يُسجَّل طلبكم ويتولاه فريقنا الفني.",
+  "acc.newOrderSub": "اختاروا مراجع من الكتالوج وأدخلوا الكميات. يُسجَّل طلبكم ويتولاه فريقنا الفني.",
   "acc.pick": "إضافة مراجع",
   "acc.searchPh": "ابحثوا عن مرجع أو NSN أو منصة…",
   "acc.basket": "اختياركم",
@@ -1157,10 +1190,7 @@ const ar: Record<TranslationKey, string> = {
   "acc.orderCreatedBody": "أُرسل طلبكم إلى الفريق الفني. يمكنكم متابعة حالته في أي وقت.",
   "acc.seeOrder": "عرض الطلب",
   "acc.orderError": "تعذّر تسجيل الطلب.",
-  "acc.noPayment":
-    "لا يُطلب أي دفع إلكتروني: الطلب طلب مؤكد يُسعَّر ثم يُعتمد من فريقنا الفني.",
-
-  // ── statuses ──
+  "acc.noPayment": "لا يُطلب أي دفع إلكتروني: الطلب طلب مؤكد يُسعَّر ثم يُعتمد من فريقنا الفني.",
   "st.submitted": "مستلَم",
   "st.review": "قيد الدراسة",
   "st.production": "قيد الإنتاج",
@@ -1171,8 +1201,6 @@ const ar: Record<TranslationKey, string> = {
   "st.read": "مقروء",
   "st.quoted": "أُرسل العرض",
   "st.closed": "مغلق",
-
-  // ── admin ──
   "adm.title": "الإدارة",
   "adm.dashboard": "لوحة التحكم",
   "adm.quotes": "طلبات عروض الأسعار",
@@ -1240,8 +1268,7 @@ const ar: Record<TranslationKey, string> = {
   "adm.noProductsHint": "أنشئوا المرجع الأول بالزر أعلاه.",
   "adm.emailConfigTitle": "إرسال البريد",
   "adm.emailConfigOn": "تُرسل طلبات عروض الأسعار بالبريد إلى",
-  "adm.emailConfigOff":
-    "لا يوجد مفتاح إرسال: تُسجَّل الطلبات وتظهر هنا، لكن لا يُرسل أي بريد. أضيفوا RESEND_API_KEY في Web Admin → Secrets.",
+  "adm.emailConfigOff": "لا يوجد مفتاح إرسال: تُسجَّل الطلبات وتظهر هنا، لكن لا يُرسل أي بريد. أضيفوا RESEND_API_KEY في Web Admin → Secrets.",
   "adm.notAdmin": "هذه الصفحة مخصّصة للمديرين.",
   "adm.notAdminHint": "حسابكم لا يحمل دور المدير.",
   "adm.backToSite": "العودة إلى الموقع",
@@ -1263,6 +1290,97 @@ const ar: Record<TranslationKey, string> = {
   "adm.role": "الدور",
   "adm.signedAs": "مسجّل الدخول باسم",
   "adm.needAdmin": "للحصول على دور المدير، يجب أن يمنحه مدير لحسابكم.",
+  "adm.content": "المحتوى",
+  "adm.pages": "الصفحات",
+  "adm.media": "مكتبة الوسائط",
+  "adm.settings": "الإعدادات",
+  "adm.history": "السجل",
+  "cms.title": "إدارة المحتوى",
+  "cms.subtitle": "عدّل نصوص الموقع وصوره وصفحاته دون كتابة أي كود.",
+  "cms.choosePage": "الصفحة",
+  "cms.chooseSection": "القسم",
+  "cms.allSections": "كل الأقسام",
+  "cms.language": "اللغة",
+  "cms.search": "ابحث عن مفتاح أو نص…",
+  "cms.save": "حفظ التغييرات",
+  "cms.saving": "جارٍ الحفظ…",
+  "cms.saved": "تم حفظ التغييرات.",
+  "cms.saveError": "تعذّر الحفظ.",
+  "cms.unsaved": "تغييرات غير محفوظة",
+  "cms.reset": "إلغاء التغييرات",
+  "cms.empty": "لا توجد إدخالات محتوى لهذا الفلتر.",
+  "cms.emptyHint": "اختر صفحة أو لغة أخرى.",
+  "cms.key": "المفتاح",
+  "cms.value": "النص",
+  "cms.translateAll": "ترجمة تلقائية من الفرنسية",
+  "cms.translating": "جارٍ الترجمة…",
+  "cms.translated": "تم إنشاء الترجمات. راجعها قبل الحفظ.",
+  "cms.translateError": "فشلت الترجمة التلقائية.",
+  "cms.fallbackNote": "القيمة الفارغة تستخدم النص الافتراضي للموقع.",
+  "cms.pagesTitle": "صفحات الموقع",
+  "cms.pagesHint": "العنوان والرابط وترتيب القائمة وتحسين الظهور لكل لغة.",
+  "cms.newPage": "صفحة جديدة",
+  "cms.pageSlug": "المعرّف",
+  "cms.pagePath": "الرابط",
+  "cms.pageTitle": "العنوان",
+  "cms.pageSeoTitle": "عنوان SEO",
+  "cms.pageSeoDesc": "وصف SEO",
+  "cms.pagePublished": "منشورة",
+  "cms.pageInNav": "في القائمة",
+  "cms.pageSystem": "صفحة نظام",
+  "cms.pageSystemHint": "قالب هذه الصفحة مبرمج: تعدّل محتواها لا بنيتها.",
+  "cms.deletePage": "حذف الصفحة",
+  "cms.deletePageConfirm": "حذف هذه الصفحة نهائيًا؟",
+  "cms.mediaTitle": "مكتبة الوسائط",
+  "cms.mediaHint": "ارفع الصور وأدخل نصها البديل في كل لغة.",
+  "cms.upload": "رفع صورة",
+  "cms.uploading": "جارٍ الرفع…",
+  "cms.uploaded": "تم رفع الصورة.",
+  "cms.uploadError": "تعذّر الرفع.",
+  "cms.altText": "النص البديل",
+  "cms.filename": "اسم الملف",
+  "cms.folder": "المجلد",
+  "cms.copyUrl": "نسخ الرابط",
+  "cms.copied": "تم نسخ الرابط.",
+  "cms.deleteMedia": "حذف",
+  "cms.deleteMediaConfirm": "حذف هذه الصورة نهائيًا؟",
+  "cms.noMedia": "لا توجد صور في مكتبة الوسائط.",
+  "cms.settingsTitle": "إعدادات الموقع",
+  "cms.settingsHint": "بيانات الاتصال وشبكات التواصل والمعلومات الظاهرة في كل الموقع.",
+  "cms.historyTitle": "سجل التغييرات",
+  "cms.historyHint": "كل حفظ يُسجَّل: من، ومتى، وقبل وبعد.",
+  "cms.restore": "استعادة",
+  "cms.restored": "تمت استعادة النسخة.",
+  "cms.when": "التاريخ",
+  "cms.who": "الكاتب",
+  "cms.action": "الإجراء",
+  "cms.before": "قبل",
+  "cms.after": "بعد",
+  "cms.noHistory": "لا توجد تغييرات مسجّلة حتى الآن.",
+  "cms.statsContent": "نص",
+  "cms.statsPages": "صفحة",
+  "cms.statsMedia": "صورة",
+  "cms.statsRevisions": "مراجعة",
+  "cms.preview": "عرض الموقع",
+  "cms.selectImage": "اختيار صورة",
+  "cms.close": "إغلاق",
+  "cms.addKey": "إضافة نص",
+  "cms.newKey": "مفتاح جديد",
+  "cms.deleteKey": "حذف هذا النص",
+  "cms.deleteKeyConfirm": "حذف هذا النص في كل اللغات؟ سيعود النص الافتراضي.",
+  "cms.sectionGeneral": "عام",
+  "cms.required": "هذا الحقل مطلوب.",
+  "cms.invalidSlug": "أحرف صغيرة وأرقام وشرطات فقط.",
+  "cms.invalidPath": "يجب أن يبدأ الرابط بـ /.",
+  "cms.pageCreated": "تم إنشاء الصفحة.",
+  "cms.pageDeleted": "تم حذف الصفحة.",
+  "cms.mediaDeleted": "تم حذف الصورة.",
+  "cms.settingsSaved": "تم حفظ الإعدادات.",
+  "cms.onlyFr": "املأ النسخة الفرنسية أولًا.",
+  "cms.langComplete": "مكتمل",
+  "cms.langMissing": "بحاجة إلى ترجمة",
+  "cms.words": "كلمة",
+  "cms.chars": "حرف",
 };
 
 export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { tr, fr, ar };

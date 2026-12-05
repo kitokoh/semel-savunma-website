@@ -2,26 +2,11 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1795861308350,
-      "tag": "0000_new_paladin",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1795861326745,
-      "tag": "0001_catalogue_reference",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1795861400000,
-      "tag": "0002_mes_catalogue",
-      "breakpoints": true
-    }
+    { "idx": 0, "version": "7", "when": 1795861308350, "tag": "0000_new_paladin", "breakpoints": true },
+    { "idx": 1, "version": "7", "when": 1795861326745, "tag": "0001_catalogue_reference", "breakpoints": true },
+    { "idx": 2, "version": "7", "when": 1795861400000, "tag": "0002_mes_catalogue", "breakpoints": true },
+    { "idx": 3, "version": "7", "when": 1796431637809, "tag": "0002_needy_anita_blake", "breakpoints": true },
+    { "idx": 4, "version": "7", "when": 1796431979538, "tag": "0003_complete_stellaris", "breakpoints": true },
+    { "idx": 5, "version": "7", "when": 1797000000000, "tag": "0004_cms_seed", "breakpoints": true }
   ]
 }

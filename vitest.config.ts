@@ -24,5 +24,11 @@ export default defineConfig({
       "server/**/*.test.ts",
       "shared/**/*.test.ts",
     ],
+    // Les tests d'infrastructure (server/_core/db.test.ts, auth.none.test.ts)
+    // ouvrent de vraies connexions PostgreSQL et partagent un budget de 5 s.
+    // Exécutés en parallèle sur une machine chargée, ils dépassent ce délai et
+    // échouent alors qu'ils passent seuls : on les sérialise.
+    fileParallelism: false,
+    testTimeout: 20_000,
   },
 });

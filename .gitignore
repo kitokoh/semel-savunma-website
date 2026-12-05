@@ -6,3 +6,4 @@ dist/
 .webapp-logs/
 *.log
 .DS_Store
+package-lock.json

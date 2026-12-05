@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useState } from "react";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+import { AdminShell } from "../AdminDashboard";
+import { Spinner } from "@/components/ui-kit";
+import { cn } from "@/lib/utils";
+
+type SettingRow = {
+  id: string;
+  key: string;
+  value: string;
+  label: string | null;
+  group: string;
+  kind: string;
+};
+
+const GROUP_LABELS: Record<string, string> = {
+  contact: "Coordonnées",
+  social: "Réseaux sociaux",
+  company: "Entreprise",
+  general: "Général",
+};
+
+export default function AdminSettings() {
+  const { t } = useI18n();
+  const utils = trpc.useUtils();
+  const list = trpc.cms.adminSettings.useQuery();
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const save = trpc.cms.saveSettings.useMutation({
+    onSuccess: (r) => {
+      setMsg({ ok: true, text: `${t("cms.settingsSaved")} (${r.changed})` });
+      setDraft({});
+      utils.cms.adminSettings.invalidate();
+      utils.cms.publicSettings.invalidate();
+    },
+    onError: (e) => setMsg({ ok: false, text: e.message || t("cms.saveError") }),
+  });
+
+  const rows = (list.data ?? []) as SettingRow[];
+
+  // Initialise le brouillon quand les données arrivent.
+  useEffect(() => {
+    if (!list.data) return;
+    setDraft(Object.fromEntries(list.data.map((r) => [r.key, r.value])));
+  }, [list.data]);
+
+  const groups = useMemo(() => {
+    const map = new Map<string, SettingRow[]>();
+    for (const r of rows) {
+      const arr = map.get(r.group) ?? [];
+      arr.push(r);
+      map.set(r.group, arr);
+    }
+    return [...map.entries()];
+  }, [rows]);
+
+  const dirty = rows.filter((r) => (draft[r.key] ?? r.value) !== r.value);
+
+  return (
+    <AdminShell>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-paper">{t("cms.settingsTitle")}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-paper/50">{t("cms.settingsHint")}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            save.mutate({
+              items: dirty.map((r) => ({
+                key: r.key,
+                value: draft[r.key] ?? r.value,
+                label: r.label,
+                group: r.group,
+                kind: r.kind as "text" | "textarea" | "email" | "tel" | "url",
+              })),
+            })
+          }
+          disabled={dirty.length === 0 || save.isPending}
+          className="btn btn--primary btn--sm disabled:opacity-40"
+        >
+          {save.isPending ? t("cms.saving") : t("cms.save")}
+          {dirty.length > 0 && <span className="ms-2 font-mono text-[0.625rem]">({dirty.length})</span>}
+        </button>
+      </div>
+
+      {msg && (
+        <p
+          className={cn(
+            "mb-4 border px-3 py-2 text-sm",
+            msg.ok
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              : "border-destructive/40 bg-destructive/10 text-red-200",
+          )}
+        >
+          {msg.text}
+        </p>
+      )}
+
+      {list.isLoading && <Spinner label={t("adm.loading")} />}
+
+      {list.isSuccess && rows.length === 0 && (
+        <p className="border border-paper/15 bg-steel px-4 py-10 text-center text-sm text-paper/50">
+          {t("cms.empty")}
+        </p>
+      )}
+
+      <div className="space-y-6">
+        {groups.map(([group, items]) => (
+          <section key={group}>
+            <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brass/80">
+              {GROUP_LABELS[group] ?? group}
+            </h3>
+            <div className="space-y-3">
+              {items.map((r) => {
+                const value = draft[r.key] ?? r.value;
+                const isDirty = value !== r.value;
+                const multiline = r.kind === "textarea" || value.includes("\n");
+                return (
+                  <div
+                    key={r.key}
+                    className={cn("border bg-steel p-3", isDirty ? "border-brass/60" : "border-paper/12")}
+                  >
+                    <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                      <span className="text-sm text-paper/80">{r.label ?? r.key}</span>
+                      <span className="font-mono text-[0.5625rem] text-paper/30" dir="ltr">
+                        {r.key}
+                      </span>
+                    </div>
+                    {multiline ? (
+                      <textarea
+                        value={value}
+                        onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
+                        rows={3}
+                        className="w-full resize-y border border-paper/20 bg-ink px-2.5 py-2 text-sm text-paper"
+                      />
+                    ) : (
+                      <input
+                        value={value}
+                        onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
+                        dir={r.kind === "email" || r.kind === "tel" || r.kind === "url" ? "ltr" : undefined}
+                        className="w-full border border-paper/20 bg-ink px-2.5 py-2 text-sm text-paper"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </AdminShell>
+  );
+}

@@ -1,14 +1,30 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { DICTIONARIES, LOCALES, LOCALE_META, type Locale, type TranslationKey } from "./dictionary";
 
 const STORAGE_KEY = "mes.locale";
 
+/** Contenu éditorial chargé depuis la base : `locale` → `clé` → valeur. */
+export type ContentMap = Partial<Record<Locale, Record<string, string>>>;
+
 type I18nValue = {
   locale: Locale;
   setLocale: (l: Locale) => void;
-  t: (key: TranslationKey) => string;
+  /** Traduit une clé : base d'abord, dictionnaire compilé en repli. */
+  t: (key: TranslationKey | string) => string;
+  /** Vrai si la clé a une valeur enregistrée en base pour la langue courante. */
+  hasOverride: (key: string) => boolean;
   dir: "ltr" | "rtl";
   isRtl: boolean;
+  /** Contenu éditorial brut (utile aux écrans d'administration). */
+  content: ContentMap;
 };
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -22,7 +38,13 @@ function detectInitial(): Locale {
   return "tr";
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
+export function I18nProvider({
+  children,
+  content = {},
+}: {
+  children: ReactNode;
+  content?: ContentMap;
+}) {
   const [locale, setLocaleState] = useState<Locale>(detectInitial);
 
   // Keep <html lang/dir> in sync: this is what makes the Arabic layout mirror
@@ -44,15 +66,32 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<I18nValue>(() => {
-    const dict = DICTIONARIES[locale];
+    const dict = DICTIONARIES[locale] as Record<string, string>;
+    const overrides = content[locale] ?? {};
+    const frOverrides = content.fr ?? {};
+    const frDict = DICTIONARIES.fr as Record<string, string>;
+
+    const t = (key: TranslationKey | string): string => {
+      const own = overrides[key];
+      if (typeof own === "string" && own.trim() !== "") return own;
+      const fallbackOverride = frOverrides[key];
+      if (typeof fallbackOverride === "string" && fallbackOverride.trim() !== "") return fallbackOverride;
+      return dict[key] ?? frDict[key] ?? String(key);
+    };
+
     return {
       locale,
       setLocale,
-      t: (key: TranslationKey) => dict[key] ?? DICTIONARIES.tr[key] ?? key,
+      t,
+      hasOverride: (key: string) => {
+        const v = overrides[key];
+        return typeof v === "string" && v.trim() !== "";
+      },
       dir: LOCALE_META[locale].dir,
       isRtl: LOCALE_META[locale].dir === "rtl",
+      content,
     };
-  }, [locale, setLocale]);
+  }, [locale, setLocale, content]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
@@ -63,13 +102,13 @@ export function useI18n(): I18nValue {
   return ctx;
 }
 
-/** Picks the right column of a trilingual record (product names, specs…). */
+/** Picks the right column of a multilingual record (product names, specs…). */
 export function pickLocalized<T extends Record<string, unknown>>(
   row: T,
   base: string,
   locale: Locale,
 ): string {
-  const suffix = locale === "fr" ? "Fr" : locale === "tr" ? "Tr" : "Ar";
+  const suffix = locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : "Tr";
   const value = row[`${base}${suffix}`];
   if (typeof value === "string" && value.trim()) return value;
   const fallback = row[`${base}Tr`];

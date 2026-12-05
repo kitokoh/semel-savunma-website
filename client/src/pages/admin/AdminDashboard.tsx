@@ -12,6 +12,11 @@ export function AdminNav() {
     { href: "/admin/talepler", key: "adm.quotes" as const },
     { href: "/admin/siparisler", key: "adm.orders" as const },
     { href: "/admin/urunler", key: "adm.products" as const },
+    { href: "/admin/contenu", key: "adm.content" as const },
+    { href: "/admin/pages", key: "adm.pages" as const },
+    { href: "/admin/medias", key: "adm.media" as const },
+    { href: "/admin/reglages", key: "adm.settings" as const },
+    { href: "/admin/historique", key: "adm.history" as const },
   ];
   return (
     <nav className="flex flex-wrap gap-1 border-b border-paper/15" aria-label={t("adm.title")}>

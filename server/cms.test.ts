@@ -1,0 +1,212 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TRPCError } from "@trpc/server";
+import { makeCaller } from "./_core/test-caller";
+
+// Le routeur CMS ne dépend que de ./cms (couche données) : on la mocke pour
+// tester le contrat exposé — validation des entrées, garde admin, forme des
+// réponses — sans base de données.
+vi.mock("./_core/auth", () => {
+  class AuthError extends Error {}
+  return {
+    authProvider: () => ({ login: vi.fn(), logout: vi.fn(), getSession: vi.fn() }),
+    registerLocalUser: vi.fn(),
+    AuthError,
+    EmailTakenError: class EmailTakenError extends AuthError {},
+  };
+});
+
+// `./cms` importe le driver réel (`./_core/db`), qui ouvre un pool de
+// connexions dès le chargement. Sans ce mock, ce pool entre en concurrence avec
+// ceux des tests d'infrastructure exécutés en parallèle et les fait échouer.
+vi.mock("./_core/db", () => ({
+  db: {},
+  atomic: vi.fn(),
+  closeDb: vi.fn(),
+}));
+
+vi.mock("./services/email", () => ({
+  emailConfigured: () => false,
+  quoteRecipient: () => "info@messavunma.com",
+  sendQuoteNotification: vi.fn(),
+  sendOrderStatusEmail: vi.fn(),
+}));
+
+vi.mock("./db", () => ({
+  ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
+  createQuote: vi.fn(),
+  markQuoteEmail: vi.fn(),
+  recentQuoteCount: vi.fn(async () => 0),
+  listQuotes: vi.fn(async () => []),
+  quoteStats: vi.fn(async () => ({ new: 0, read: 0, quoted: 0, closed: 0 })),
+  listOrdersByUser: vi.fn(async () => []),
+  listAllOrders: vi.fn(async () => []),
+  getOrderById: vi.fn(async () => null),
+  createOrder: vi.fn(),
+  updateOrderStatus: vi.fn(),
+  orderStats: vi.fn(async () => ({})),
+  listProducts: vi.fn(async () => []),
+  listAllProducts: vi.fn(async () => []),
+  getProductByCode: vi.fn(async () => null),
+  createProduct: vi.fn(),
+  updateProduct: vi.fn(),
+  deleteProduct: vi.fn(),
+  productCategories: vi.fn(async () => []),
+}));
+
+// `vi.mock` est hissé au-dessus des imports : les mocks doivent donc être créés
+// dans `vi.hoisted` pour exister au moment où la fabrique s'exécute.
+const mocks = vi.hoisted(() => ({
+  saveContentBatch: vi.fn(async () => ({ saved: 1, changed: 1 })),
+  listAllContent: vi.fn(async () => [
+    { key: "hero.title1", locale: "fr", value: "Pièces critiques.", kind: "text" },
+  ]),
+  listPublishedPages: vi.fn(async () => [
+    {
+      slug: "home",
+      path: "/",
+      inNav: true,
+      sortOrder: 0,
+      titleFr: "Accueil",
+      titleEn: "Home",
+      titleAr: "الرئيسية",
+      titleTr: "Ana Sayfa",
+      titleRu: "Главная",
+      titleUk: "Головна",
+      seoTitleFr: null,
+      seoTitleEn: null,
+      seoTitleAr: null,
+      seoTitleTr: null,
+      seoTitleRu: null,
+      seoTitleUk: null,
+      seoDescFr: null,
+      seoDescEn: null,
+      seoDescAr: null,
+      seoDescTr: null,
+      seoDescRu: null,
+      seoDescUk: null,
+    },
+  ]),
+  listSettings: vi.fn(async () => [
+    { key: "contact.email", value: "info@messavunma.com", label: "E-mail", group: "contact", kind: "email" },
+  ]),
+  listMedia: vi.fn(async () => []),
+  createPage: vi.fn(async () => ({ id: "p1", slug: "news" })),
+  deletePage: vi.fn(async () => true),
+  cmsStats: vi.fn(async () => ({ content: 1, pages: 1, media: 0, settings: 1, revisions: 0 })),
+}));
+
+const { saveContentBatch, createPage, deletePage } = mocks;
+
+vi.mock("./cms", async () => {
+  const actual = await vi.importActual<typeof import("./cms")>("./cms");
+  return { ...actual, ...mocks };
+});
+
+const ADMIN = { id: "11111111-1111-4111-8111-111111111111", email: "admin@messavunma.com", name: "Admin", role: "admin" as const };
+const USER = { id: "22222222-2222-4222-8222-222222222222", email: "client@example.com", name: "Client", role: "user" as const };
+
+describe("cms router — lecture publique", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("exposes content without authentication", async () => {
+    const caller = makeCaller();
+    const rows = await caller.cms.publicContent();
+    expect(rows).toEqual([{ key: "hero.title1", locale: "fr", value: "Pièces critiques.", kind: "text" }]);
+  });
+
+  it("returns pages with the three site locales and their SEO fields", async () => {
+    const caller = makeCaller();
+    const [page] = await caller.cms.publicPages();
+    expect(Object.keys(page.titles)).toEqual(["tr", "fr", "ar"]);
+    expect(page.titles.tr).toBe("Ana Sayfa");
+    expect(Object.keys(page.seo)).toEqual(["tr", "fr", "ar"]);
+  });
+
+  it("returns settings as a flat key/value map", async () => {
+    const caller = makeCaller();
+    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@messavunma.com" });
+  });
+});
+
+describe("cms router — écriture réservée à l'admin", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("rejects an anonymous write", async () => {
+    const caller = makeCaller();
+    await expect(
+      caller.cms.saveContent({ items: [{ key: "hero.title1", locale: "fr", value: "x" }] }),
+    ).rejects.toBeInstanceOf(TRPCError);
+    expect(saveContentBatch).not.toHaveBeenCalled();
+  });
+
+  it("rejects a signed-in non-admin", async () => {
+    const caller = makeCaller({ user: USER });
+    await expect(
+      caller.cms.saveContent({ items: [{ key: "hero.title1", locale: "fr", value: "x" }] }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(saveContentBatch).not.toHaveBeenCalled();
+  });
+
+  it("saves as admin and attributes the revision to the caller", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    const res = await caller.cms.saveContent({
+      items: [{ key: "hero.title1", locale: "fr", value: "Nouveau titre", pageSlug: "home", section: "hero" }],
+    });
+    expect(res).toEqual({ saved: 1, changed: 1 });
+    expect(saveContentBatch).toHaveBeenCalledWith(
+      [expect.objectContaining({ key: "hero.title1", locale: "fr", value: "Nouveau titre" })],
+      { id: ADMIN.id, email: ADMIN.email },
+    );
+  });
+
+  it("accepts every one of the three site locales", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    for (const locale of ["tr", "fr", "ar"] as const) {
+      await caller.cms.saveContent({ items: [{ key: "hero.title1", locale, value: "v" }] });
+    }
+    expect(saveContentBatch).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects an unknown locale", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    await expect(
+      // @ts-expect-error — on teste justement une valeur hors du type
+      caller.cms.saveContent({ items: [{ key: "hero.title1", locale: "de", value: "v" }] }),
+    ).rejects.toBeInstanceOf(TRPCError);
+  });
+
+  it("rejects an empty batch", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    await expect(caller.cms.saveContent({ items: [] })).rejects.toBeInstanceOf(TRPCError);
+  });
+
+  it("validates the page slug format", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    await expect(
+      caller.cms.createPage({ slug: "Not A Slug", path: "/x", titleFr: "X" }),
+    ).rejects.toBeInstanceOf(TRPCError);
+    expect(createPage).not.toHaveBeenCalled();
+  });
+
+  it("validates that a page path starts with a slash", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    await expect(
+      caller.cms.createPage({ slug: "news", path: "news", titleFr: "X" }),
+    ).rejects.toBeInstanceOf(TRPCError);
+  });
+
+  it("refuses to delete a system page", async () => {
+    deletePage.mockRejectedValueOnce(new Error("Une page système ne peut pas être supprimée."));
+    const caller = makeCaller({ user: ADMIN });
+    await expect(
+      caller.cms.deletePage({ id: "33333333-3333-4333-8333-333333333333" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("exposes dashboard counters to the admin only", async () => {
+    const anon = makeCaller();
+    await expect(anon.cms.stats()).rejects.toBeInstanceOf(TRPCError);
+    const admin = makeCaller({ user: ADMIN });
+    expect(await admin.cms.stats()).toMatchObject({ content: 1, pages: 1 });
+  });
+});

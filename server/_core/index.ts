@@ -7,6 +7,7 @@ import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveAppStorage } from "./storage";
+import { serveMedia } from "../media-service";
 import { getJob } from "./jobs";
 import { mountClient } from "./serve";
 import { env } from "./env";
@@ -24,6 +25,9 @@ app.use(
     createContext: (_opts, c) => createContext(c),
   }),
 );
+
+// Médiathèque du CMS : octets servis depuis la base, cache navigateur long.
+app.get("/media/:id", (c) => serveMedia(c));
 
 // Scoped per-app file storage (DESIGN §5.6): 307 → short-lived signed S3 URL.
 app.all("/app-storage/*", (c) => serveAppStorage(c));

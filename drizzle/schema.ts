@@ -140,3 +140,155 @@ export const orderEvents = pgTable(
   },
   (t) => [index("order_events_order_idx").on(t.orderId)],
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CMS — contenu éditable depuis l'espace d'administration (type WordPress)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Une entrée de contenu = une clé de traduction, une langue, une valeur.
+ * `key` reprend les clés du dictionnaire (`hero.title1`, `pos.lead1`…) : le
+ * front lit la base d'abord et retombe sur le dictionnaire compilé quand aucune
+ * ligne n'existe, donc une base vide n'empêche jamais le site de s'afficher.
+ */
+export const contentEntries = pgTable(
+  "content_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull(),
+    locale: text("locale").notNull(), // fr | en | ar | tr | ru | uk
+    value: text("value").notNull(),
+    /** Regroupement éditorial : hero, positioning, capabilities, contact… */
+    section: text("section").notNull().default("general"),
+    /** Page à laquelle l'entrée appartient (home, corporate, …). */
+    pageSlug: text("page_slug").notNull().default("home"),
+    /** Libellé lisible affiché dans l'éditeur. */
+    label: text("label"),
+    /** text | textarea | richtext | image */
+    kind: text("kind").notNull().default("text"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("content_entries_key_locale_uq").on(t.key, t.locale),
+    index("content_entries_page_idx").on(t.pageSlug),
+    index("content_entries_section_idx").on(t.section),
+  ],
+);
+
+/** Pages du site : navigation, publication, SEO par langue. */
+export const sitePages = pgTable(
+  "site_pages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(), // home | corporate | capabilities | products | contact
+    path: text("path").notNull(), // / | /kurumsal | …
+    titleFr: text("title_fr").notNull(),
+    titleEn: text("title_en"),
+    titleAr: text("title_ar"),
+    titleTr: text("title_tr"),
+    titleRu: text("title_ru"),
+    titleUk: text("title_uk"),
+    seoTitleFr: text("seo_title_fr"),
+    seoTitleEn: text("seo_title_en"),
+    seoTitleAr: text("seo_title_ar"),
+    seoTitleTr: text("seo_title_tr"),
+    seoTitleRu: text("seo_title_ru"),
+    seoTitleUk: text("seo_title_uk"),
+    seoDescFr: text("seo_desc_fr"),
+    seoDescEn: text("seo_desc_en"),
+    seoDescAr: text("seo_desc_ar"),
+    seoDescTr: text("seo_desc_tr"),
+    seoDescRu: text("seo_desc_ru"),
+    seoDescUk: text("seo_desc_uk"),
+    /** Page système : son gabarit est codé, on n'édite que son contenu. */
+    system: boolean("system").notNull().default(true),
+    published: boolean("published").notNull().default(true),
+    inNav: boolean("in_nav").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("site_pages_slug_uq").on(t.slug), index("site_pages_order_idx").on(t.sortOrder)],
+);
+
+/** Médiathèque : images du site, avec texte alternatif par langue. */
+export const media = pgTable(
+  "media",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Clé de stockage (ex. `cms/1712-hero.jpg`) ou chemin public `/images/…`. */
+    storageKey: text("storage_key").notNull(),
+    /** URL servie au navigateur (`/app-storage/…` ou `/images/…`). */
+    url: text("url").notNull(),
+    filename: text("filename").notNull(),
+    contentType: text("content_type"),
+    size: bigint("size", { mode: "number" }),
+    width: integer("width"),
+    height: integer("height"),
+    altFr: text("alt_fr"),
+    altEn: text("alt_en"),
+    altAr: text("alt_ar"),
+    altTr: text("alt_tr"),
+    altRu: text("alt_ru"),
+    altUk: text("alt_uk"),
+    /** Rôle éditorial : hero, section, product, logo… */
+    folder: text("folder").notNull().default("general"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [uniqueIndex("media_storage_key_uq").on(t.storageKey), index("media_folder_idx").on(t.folder)],
+);
+
+/** Réglages globaux du site (coordonnées, réseaux, mentions). */
+export const siteSettings = pgTable(
+  "site_settings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    key: text("key").notNull(),
+    value: text("value").notNull().default(""),
+    /** Libellé affiché dans l'écran Réglages. */
+    label: text("label"),
+    group: text("group").notNull().default("general"),
+    kind: text("kind").notNull().default("text"), // text | textarea | email | tel | url
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("site_settings_key_uq").on(t.key)],
+);
+
+/** Journal des modifications de contenu (qui, quand, avant → après). */
+export const contentRevisions = pgTable(
+  "content_revisions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    entity: text("entity").notNull(), // content | page | media | setting
+    entityId: text("entity_id").notNull(),
+    key: text("key"),
+    locale: text("locale"),
+    before: text("before"),
+    after: text("after"),
+    action: text("action").notNull().default("update"), // create | update | delete
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    userEmail: text("user_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("content_revisions_entity_idx").on(t.entity, t.entityId),
+    index("content_revisions_created_idx").on(t.createdAt),
+  ],
+);
+
+/**
+ * Octets d'un média, stockés en base (base64) plutôt que sur le disque.
+ * Raison : l'application tourne dans un conteneur sans volume persistant
+ * (Cloud Run / Docker) — un fichier écrit sur disque disparaît au redéploiement.
+ * Une image de site pèse quelques centaines de Ko : le coût est acceptable et
+ * la médiathèque survit à chaque mise en production sans configuration.
+ */
+export const mediaBlobs = pgTable("media_blobs", {
+  mediaId: uuid("media_id")
+    .primaryKey()
+    .references(() => media.id, { onDelete: "cascade" }),
+  dataBase64: text("data_base64").notNull(),
+  contentType: text("content_type").notNull().default("image/jpeg"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
