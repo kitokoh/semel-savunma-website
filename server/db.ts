@@ -157,7 +157,58 @@ export async function getProductByCode(code: string) {
     .from(products)
     .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
     .limit(1);
-  return row ?? null;
+  if (row) return row;
+
+  // Adresses d'origine : le site publiait `/urun/<nom-du-produit>-nsn-<NSN>`
+  // (ex. `muhafaza-ve-vana-grubu-nsn-1015-00-566-3825`). On extrait le NSN du
+  // slug pour que ces 2 700+ liens historiques continuent de résoudre.
+  const nsn = code.match(/(\d{4})-(\d{2})-(\d{3})-(\d{4})/);
+  if (nsn) {
+    const [legacy] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.active, true), eq(products.nsn, nsn[0])))
+      .limit(1);
+    if (legacy) return legacy;
+  }
+  // Adresses d'origine de la forme `/urun/<nom>-pn-<P/N>-<id>` : le P/N est
+  // publié dans `part_number` (souvent une liste « 3912004, 12713754 »).
+  const pnPart = code.split(/-pn-/i)[1];
+  if (pnPart) {
+    const tokens = pnPart
+      .split("-")
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3 && !/^\d{1,2}$/.test(s));
+    if (tokens.length > 0) {
+      const [legacy] = await db
+        .select()
+        .from(products)
+        .where(
+          and(
+            eq(products.active, true),
+            or(...tokens.map((tok) => sql`${products.partNumber} ILIKE ${"%" + tok + "%"}`)),
+          ),
+        )
+        .limit(1);
+      if (legacy) return legacy;
+    }
+  }
+
+  const digits = code.match(/(?<!\d)(\d{13})(?!\d)/);
+  if (digits) {
+    const [legacy] = await db
+      .select()
+      .from(products)
+      .where(
+        and(
+          eq(products.active, true),
+          or(eq(products.code, digits[1]), eq(products.stockCode, digits[1]), eq(products.nsn, digits[1])),
+        ),
+      )
+      .limit(1);
+    if (legacy) return legacy;
+  }
+  return null;
 }
 
 /** Références voisines (même rameau), pour la navigation de fiche en fiche. */
