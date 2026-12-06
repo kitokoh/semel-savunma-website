@@ -12,7 +12,12 @@ import Home from "./pages/Home";
 import Corporate from "./pages/Corporate";
 import Capabilities from "./pages/Capabilities";
 import Products from "./pages/Products";
+import ProductDetail from "./pages/ProductDetail";
+import Returns from "./pages/Returns";
+import LegacyRedirect from "./pages/LegacyRedirect";
 import Contact from "./pages/Contact";
+import Legal from "./pages/Legal";
+import InstitutionalRoute from "./pages/InstitutionalRoute";
 
 // ── Admin + portail client : chargés à la demande. ──
 // Un visiteur du site public ne télécharge jamais le code de l'administration
@@ -108,14 +113,44 @@ function LocalizedRoutes() {
             <Capabilities />
           </PublicLayout>
         </Route>
+        {/* Pages institutionnelles du site d'origine : ar-ge, uretim, tedarik… */}
+        <Route path="/kurumsal/:slug">
+          <PublicLayout>
+            <InstitutionalRoute />
+          </PublicLayout>
+        </Route>
         <Route path="/urunler">
           <PublicLayout>
             <Products />
           </PublicLayout>
         </Route>
+        {/* Fiche d'une référence : /urun/<code stock ou NSN>. */}
+        <Route path="/urun/:code">
+          <PublicLayout>
+            <ProductDetail />
+          </PublicLayout>
+        </Route>
+        {/* Formulaire de retour / annulation du site d'origine. */}
+        <Route path="/iade-ve-iptal-formu">
+          <PublicLayout>
+            <Returns />
+          </PublicLayout>
+        </Route>
         <Route path="/iletisim">
           <PublicLayout>
             <Contact />
+          </PublicLayout>
+        </Route>
+        {/* Adresse du formulaire de contact du site d'origine. */}
+        <Route path="/iletisim-formu">
+          <PublicLayout>
+            <Contact />
+          </PublicLayout>
+        </Route>
+        {/* Pages légales turques obligatoires (contrat à distance, KVKK…). */}
+        <Route path="/yasal/:slug">
+          <PublicLayout>
+            <Legal />
           </PublicLayout>
         </Route>
 
@@ -192,6 +227,58 @@ function LocalizedRoutes() {
           <AdminOnly>
             <AdminHistory />
           </AdminOnly>
+        </Route>
+
+        {/* Anciennes adresses du site d'origine (/sayfa/…, /kategoriler…). */}
+        <Route path="/sayfa/:slug">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/sayfalar">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/kategoriler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/markalar">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/indirimli-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/yeni-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/populer-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/sponsor-urunler">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/Teklif-Al,DFO-1.html">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
+        </Route>
+        <Route path="/Get-Offer,DFO-2.html">
+          <PublicLayout>
+            <LegacyRedirect />
+          </PublicLayout>
         </Route>
 
         <Route component={NotFound} />

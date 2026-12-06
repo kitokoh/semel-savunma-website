@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,15 +33,53 @@ export const files = pgTable(
 // BUSINESS TABLES — MES Savunma
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Catalogue de références. Contenu trilingue (FR / TR / AR). */
+/**
+ * Catégories du catalogue (= rameau de plateforme, ex. « M-1117 Serisi »).
+ * Le site d'origine en publie 20 ; `slug` reprend son adresse
+ * (`/kategori/m-1117-serisi`), ce qui permet de garder le référencement.
+ */
+export const productCategories = pgTable(
+  "product_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(), // m-1117-serisi
+    nameTr: text("name_tr").notNull(),
+    nameFr: text("name_fr").notNull(),
+    nameAr: text("name_ar").notNull(),
+    /** Bandeau visuel de la catégorie. */
+    imageKey: text("image_key"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("product_categories_slug_uq").on(t.slug), index("product_categories_order_idx").on(t.sortOrder)],
+);
+
+/**
+ * Catalogue de références. Contenu trilingue (FR / TR / AR).
+ *
+ * `code` est la clé Naturelle : le code stock publié par la société. Les 3 479
+ * références du site d'origine ont toutes un code stock distinct, elles servent
+ * donc d'identifiant stable au ré-import (`ON CONFLICT (code) DO NOTHING`).
+ *
+ * `category` garde la famille fonctionnelle (mécanique, hydraulique…), `platform`
+ * le nom de plateforme affiché, et `categorySlugs` les rameaux du catalogue :
+ * une même pièce peut appartenir à plusieurs catégories sur le site d'origine,
+ * d'où le tableau plutôt qu'une colonne simple.
+ */
 export const products = pgTable(
   "products",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     code: text("code").notNull(), // 5945-00-768-7083
     nsn: text("nsn"), // 2530-01-412-7788
+    /** Part number d'origine (P/N) quand la fiche n'a pas de NSN. */
+    partNumber: text("part_number"),
+    /** Code stock du site d'origine (« Stok Kodu »). */
+    stockCode: text("stock_code"),
     category: text("category").notNull(), // hydraulique | mecanique | electromecanique | transmission | structure
     platform: text("platform").notNull(), // M113 A2 / A3
+    /** Rameaux de plateforme (slugs de `product_categories`). */
+    categorySlugs: text("category_slugs").array().notNull().default(sql`ARRAY[]::text[]`),
     material: text("material"),
     nameFr: text("name_fr").notNull(),
     nameTr: text("name_tr").notNull(),
@@ -61,6 +100,7 @@ export const products = pgTable(
     uniqueIndex("products_code_uq").on(t.code),
     index("products_category_idx").on(t.category),
     index("products_active_idx").on(t.active),
+    index("products_nsn_idx").on(t.nsn),
   ],
 );
 
@@ -88,6 +128,32 @@ export const quoteRequests = pgTable(
     index("quotes_status_idx").on(t.status),
     index("quotes_email_idx").on(t.email),
   ],
+);
+
+/**
+ * Demandes d'annulation / retour / panne, reprises du formulaire
+ * `/iade-ve-iptal-formu` du site d'origine (e-mail + numéro de commande).
+ *
+ * Le site d'origine ne publie pas de texte de politique au-delà des conditions
+ * d'annulation et de retour ; on enregistre donc la demande et on la transmet
+ * au service commercial, sans promettre de traitement automatique.
+ */
+export const returnRequests = pgTable(
+  "return_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    orderReference: text("order_reference").notNull(),
+    /** panne | iade | iptal */
+    kind: text("kind").notNull().default("iade"),
+    message: text("message"),
+    locale: text("locale").notNull().default("tr"),
+    status: text("status").notNull().default("new"), // new | read | closed
+    emailSent: boolean("email_sent").notNull().default(false),
+    emailError: text("email_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("returns_created_idx").on(t.createdAt), index("returns_email_idx").on(t.email)],
 );
 
 /** Commandes passées par un client connecté. */

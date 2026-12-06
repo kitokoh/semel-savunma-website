@@ -189,3 +189,64 @@ export async function sendOrderStatusEmail(input: {
     html,
   });
 }
+
+export type ReturnEmailData = {
+  email: string;
+  orderReference: string;
+  kind: string;
+  message?: string | null;
+  locale: string;
+  reference: string;
+};
+
+const RETURN_KIND_LABEL: Record<string, string> = {
+  panne: "Arıza / panne",
+  iade: "İade / retour",
+  iptal: "İptal / annulation",
+};
+
+/** Notifies the sales desk that a return / cancellation request arrived. */
+export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailOutcome> {
+  const rows: [string, string | null | undefined][] = [
+    ["E-mail", r.email],
+    ["Numéro de commande", r.orderReference],
+    ["Type de demande", RETURN_KIND_LABEL[r.kind] ?? r.kind],
+    ["Langue du formulaire", r.locale],
+    ["Dossier", r.reference],
+  ];
+  const html = `
+    <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
+      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
+        MES Savunma — nouvelle demande de retour / annulation
+      </p>
+      <h1 style="font-size:22px;margin:0 0 18px">${escapeHtml(r.orderReference)}</h1>
+      <table style="border-collapse:collapse;width:100%;font-size:14px">
+        ${rows
+          .filter(([, v]) => v)
+          .map(
+            ([k, v]) =>
+              `<tr><td style="padding:6px 12px 6px 0;color:#5b6672;white-space:nowrap">${k}</td>
+                   <td style="padding:6px 0;border-bottom:1px solid #e6e2d9">${escapeHtml(String(v))}</td></tr>`,
+          )
+          .join("")}
+      </table>
+      ${
+        r.message
+          ? `<p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5b6672;margin:22px 0 6px">Message</p>
+             <div style="white-space:pre-wrap;font-size:14px;line-height:1.6;background:#f4f1eb;padding:14px 16px;border-left:3px solid #b8873c">${escapeHtml(
+               r.message,
+             )}</div>`
+          : ""
+      }
+      <p style="font-size:12px;color:#5b6672;margin-top:22px">
+        Répondez directement à cet e-mail pour joindre le demandeur.
+      </p>
+    </div>`;
+
+  return send({
+    to: [quoteRecipient()],
+    subject: `[Retour] ${r.orderReference} — ${RETURN_KIND_LABEL[r.kind] ?? r.kind}`,
+    html,
+    replyTo: r.email,
+  });
+}

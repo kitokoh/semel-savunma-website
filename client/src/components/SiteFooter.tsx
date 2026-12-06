@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Brand } from "./SiteHeader";
+import { COMPANY } from "@/content/legal";
 
 export default function SiteFooter() {
   const { t } = useI18n();
@@ -13,6 +14,19 @@ export default function SiteFooter() {
           <div>
             <Brand light />
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-paper/60">{t("footer.about")}</p>
+            {/* Identifiants défense publiés par la société sur son site. */}
+            <dl className="mt-5 space-y-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">
+              <div className="flex gap-2">
+                <dt>NCAGE</dt>
+                <dd className="text-brass" dir="ltr">
+                  {COMPANY.ncage}
+                </dd>
+              </div>
+              <div className="flex gap-2">
+                <dt>MERSİS</dt>
+                <dd dir="ltr">{COMPANY.mersis}</dd>
+              </div>
+            </dl>
           </div>
 
           <div>
@@ -21,7 +35,11 @@ export default function SiteFooter() {
               {[
                 { href: "/", key: "nav.home" as const },
                 { href: "/kurumsal", key: "nav.company" as const },
-                { href: "/kabiliyetler", key: "nav.capabilities" as const },
+                { href: "/kurumsal/arge", key: "footer.arge" as const },
+                { href: "/kurumsal/uretim", key: "footer.machining" as const },
+                { href: "/kurumsal/tedarik", key: "footer.supply" as const },
+                { href: "/kurumsal/sertifikalar", key: "footer.quality" as const },
+                { href: "/kurumsal/referanslar", key: "footer.references" as const },
                 { href: "/urunler", key: "nav.products" as const },
                 { href: "/iletisim", key: "nav.contact" as const },
               ].map((l) => (
@@ -35,26 +53,26 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brass">{t("footer.domains")}</h4>
+            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brass">{t("footer.legal")}</h4>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link href="/kabiliyetler" className="transition-colors hover:text-paper">
-                  {t("footer.machining")}
+                <Link href="/yasal/mesafeli-satis-sozlesmesi" className="transition-colors hover:text-paper">
+                  {t("legal.mesafeli")}
                 </Link>
               </li>
               <li>
-                <Link href="/kabiliyetler" className="transition-colors hover:text-paper">
-                  {t("footer.reverse")}
+                <Link href="/yasal/kisisel-veriler-politikasi" className="transition-colors hover:text-paper">
+                  {t("legal.kvkk")}
                 </Link>
               </li>
               <li>
-                <Link href="/kabiliyetler" className="transition-colors hover:text-paper">
-                  {t("footer.quality")}
+                <Link href="/yasal/gizlilik-ve-guvenlik" className="transition-colors hover:text-paper">
+                  {t("legal.gizlilik")}
                 </Link>
               </li>
               <li>
-                <Link href="/urunler" className="transition-colors hover:text-paper">
-                  {t("topbar.catalogue")}
+                <Link href="/yasal/iptal-ve-iade" className="transition-colors hover:text-paper">
+                  {t("legal.iptal")}
                 </Link>
               </li>
             </ul>
@@ -65,13 +83,23 @@ export default function SiteFooter() {
             <ul className="space-y-2.5 text-sm">
               <li className="whitespace-pre-line text-paper/60">{t("con.addressValue")}</li>
               <li>
-                <a href="tel:+905161672310" className="transition-colors hover:text-paper" dir="ltr">
-                  +90 516 167 23 10
+                <a href={`tel:${COMPANY.phoneHref}`} className="transition-colors hover:text-paper" dir="ltr">
+                  {COMPANY.phone}
                 </a>
               </li>
               <li>
-                <a href="mailto:info@messavunma.com" className="transition-colors hover:text-paper" dir="ltr">
-                  info@messavunma.com
+                <a href={`mailto:${COMPANY.email}`} className="transition-colors hover:text-paper" dir="ltr">
+                  {COMPANY.email}
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://wa.me/905161672310"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-colors hover:text-paper"
+                >
+                  WhatsApp
                 </a>
               </li>
               <li className="text-paper/50">{t("footer.hours")}</li>
@@ -81,9 +109,12 @@ export default function SiteFooter() {
 
         <div className="mt-12 flex flex-col gap-2 border-t border-paper/10 pt-6 text-[0.6875rem] text-paper/40 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            © {year} MES Arge Savunma Yatırım San. Tic. Ltd. Şti. {t("footer.rights")}
+            © {year} {COMPANY.legalName} {t("footer.rights")}
           </span>
-          <span>{t("footer.demo")}</span>
+          <span className="font-mono" dir="ltr">
+            {t("footer.taxLine")} {COMPANY.taxOffice} / {COMPANY.taxNumber} · {t("footer.registryLine")}{" "}
+            {COMPANY.tradeRegistry}
+          </span>
         </div>
       </div>
     </footer>

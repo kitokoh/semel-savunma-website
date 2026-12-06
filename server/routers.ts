@@ -12,6 +12,7 @@ import {
   quoteRecipient,
   sendOrderStatusEmail,
   sendQuoteNotification,
+  sendReturnNotification,
 } from "./services/email";
 
 // ── Auth ────────────────────────────────────────────────────────────────────
@@ -58,8 +59,11 @@ const authRouter = router({
 const productInput = z.object({
   code: z.string().min(2).max(40),
   nsn: z.string().max(40).nullish(),
+  partNumber: z.string().max(80).nullish(),
+  stockCode: z.string().max(40).nullish(),
   category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure"]),
   platform: z.string().min(1).max(120),
+  categorySlugs: z.array(z.string().max(60)).max(20).optional(),
   material: z.string().max(200).nullish(),
   nameFr: z.string().min(1).max(200),
   nameTr: z.string().min(1).max(200),
@@ -77,9 +81,34 @@ const productInput = z.object({
 const productsRouter = router({
   list: publicProcedure.query(() => q.listActiveProducts()),
 
+  /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
+  categories: publicProcedure.query(() => q.listProductCategories()),
+
+  /** Page de catalogue : filtre par rameau, recherche NSN/P/N, pagination. */
+  paged: publicProcedure
+    .input(
+      z.object({
+        categorySlug: z.string().max(60).nullish(),
+        term: z.string().max(80).nullish(),
+        page: z.number().int().min(1).max(500).optional(),
+        pageSize: z.number().int().min(1).max(100).optional(),
+      }),
+    )
+    .query(({ input }) => q.listProductsPaged(input)),
+
   search: publicProcedure
     .input(z.object({ term: z.string().min(1).max(80) }))
     .query(({ input }) => q.searchActiveProducts(input.term)),
+
+  /** Fiche d'une référence : `/urun/<code>` (code stock, NSN ou code interne). */
+  detail: publicProcedure
+    .input(z.object({ code: z.string().min(1).max(80) }))
+    .query(async ({ input }) => {
+      const product = await q.getProductByCode(input.code);
+      if (!product) return null;
+      const related = await q.listRelatedProducts(product.categorySlugs?.[0] ?? null, product.code, 4);
+      return { product, related };
+    }),
 
   adminList: adminProcedure.query(() => q.listAllProducts()),
 
@@ -165,6 +194,48 @@ const quotesRouter = router({
     }),
 
   stats: adminProcedure.query(() => q.quoteStats()),
+});
+
+// ── Demandes de retour / annulation ──────────────────────────────────────────
+// Reprise du formulaire `/iade-ve-iptal-formu` du site d'origine : l'e-mail et
+// le numéro de commande suffisent à ouvrir un dossier.
+const returnInput = z.object({
+  email: z.email("Adresse e-mail invalide."),
+  orderReference: z.string().min(3, "Indiquez votre numéro de commande.").max(60),
+  kind: z.enum(["panne", "iade", "iptal"]).default("iade"),
+  message: z.string().max(4000).nullish(),
+  locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("tr"),
+});
+
+const returnsRouter = router({
+  submit: publicProcedure.input(returnInput).mutation(async ({ input }) => {
+    const recent = await q.recentReturnCount(input.email, 10);
+    if (recent >= 3) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Trop de demandes envoyées récemment depuis cette adresse. Réessayez dans quelques minutes.",
+      });
+    }
+
+    const row = await q.createReturnRequest(input);
+    const reference = `IADE-${new Date().getFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
+
+    const outcome = await sendReturnNotification({ ...input, reference });
+    await q.markReturnEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail);
+
+    return {
+      id: row.id,
+      reference,
+      emailSent: outcome.sent,
+      emailReason: outcome.sent ? null : outcome.reason,
+      emailDetail: outcome.sent ? null : outcome.detail,
+    };
+  }),
+
+  deliveryStatus: publicProcedure.query(() => ({
+    configured: emailConfigured(),
+    recipient: quoteRecipient(),
+  })),
 });
 
 // ── Commandes client ────────────────────────────────────────────────────────
@@ -265,6 +336,7 @@ export const appRouter = router({
   cms: cmsRouter,
   products: productsRouter,
   quotes: quotesRouter,
+  returns: returnsRouter,
   orders: ordersRouter,
   admin: adminRouter,
 });

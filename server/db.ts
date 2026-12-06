@@ -3,7 +3,16 @@
 // is filtered by the owner id passed in from `ctx.user.id`.
 import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
-import { orderEvents, orderItems, orders, products, quoteRequests, users } from "../drizzle/schema";
+import {
+  orderEvents,
+  orderItems,
+  orders,
+  productCategories,
+  products,
+  quoteRequests,
+  returnRequests,
+  users,
+} from "../drizzle/schema";
 
 // ── Typed business errors (mapped to TRPCError in routers.ts) ────────────────
 export class DuplicateCodeError extends Error {}
@@ -15,8 +24,11 @@ export class OrderNotFoundError extends Error {}
 export type ProductInput = {
   code: string;
   nsn?: string | null;
+  partNumber?: string | null;
+  stockCode?: string | null;
   category: string;
   platform: string;
+  categorySlugs?: string[];
   material?: string | null;
   nameFr: string;
   nameTr: string;
@@ -33,19 +45,85 @@ export type ProductInput = {
   sortOrder?: number;
 };
 
-export async function listActiveProducts() {
+/**
+ * Le catalogue compte 3 479 références : on ne renvoie jamais tout d'un coup.
+ * `listActiveProducts` reste borné pour les usages qui n'ont pas besoin du
+ * catalogue entier (accueil, sélection), la page catalogue utilise la
+ * version paginée ci-dessous.
+ */
+export async function listActiveProducts(limit = 200) {
   return db
     .select()
     .from(products)
     .where(eq(products.active, true))
-    .orderBy(asc(products.sortOrder), asc(products.code));
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
 }
 
 export async function listAllProducts() {
   return db.select().from(products).orderBy(asc(products.sortOrder), asc(products.code));
 }
 
-export async function searchActiveProducts(term: string) {
+/** Les 20 rameaux du catalogue, dans l'ordre d'affichage du site d'origine. */
+export async function listProductCategories() {
+  return db.select().from(productCategories).orderBy(asc(productCategories.sortOrder));
+}
+
+export type ProductQuery = {
+  /** Slug de rameau (`m-1117-serisi`) ; absent = tout le catalogue. */
+  categorySlug?: string | null;
+  /** Recherche libre : NSN, P/N, code stock, désignation. */
+  term?: string | null;
+  page?: number;
+  pageSize?: number;
+};
+
+/**
+ * Page de catalogue filtrée par rameau et/ou recherche libre.
+ * Renvoie aussi le total, pour que l'interface affiche « 94 références »
+ * et calcule la pagination sans requête supplémentaire.
+ */
+export async function listProductsPaged(query: ProductQuery) {
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 24));
+  const term = query.term?.trim();
+
+  const filters = [eq(products.active, true)];
+  if (query.categorySlug) {
+    filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
+  }
+  if (term) {
+    const t = `%${term}%`;
+    filters.push(
+      or(
+        ilike(products.code, t),
+        ilike(products.nsn, t),
+        ilike(products.partNumber, t),
+        ilike(products.stockCode, t),
+        ilike(products.platform, t),
+        ilike(products.nameFr, t),
+        ilike(products.nameTr, t),
+        ilike(products.nameAr, t),
+      )!,
+    );
+  }
+  const where = and(...filters);
+
+  const [items, [counted]] = await Promise.all([
+    db
+      .select()
+      .from(products)
+      .where(where)
+      .orderBy(asc(products.sortOrder), asc(products.code))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
+  ]);
+
+  return { items, total: counted?.n ?? 0, page, pageSize };
+}
+
+export async function searchActiveProducts(term: string, limit = 100) {
   const t = `%${term}%`;
   return db
     .select()
@@ -56,6 +134,8 @@ export async function searchActiveProducts(term: string) {
         or(
           ilike(products.code, t),
           ilike(products.nsn, t),
+          ilike(products.partNumber, t),
+          ilike(products.stockCode, t),
           ilike(products.platform, t),
           ilike(products.nameFr, t),
           ilike(products.nameTr, t),
@@ -65,7 +145,88 @@ export async function searchActiveProducts(term: string) {
         ),
       ),
     )
-    .orderBy(asc(products.sortOrder), asc(products.code));
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
+}
+
+/**
+ * Fiche produit d'une référence du catalogue.
+ *
+ * Le site d'origine publie une page par référence (`/urun/<slug>`), avec le
+ * NSN, le P/N, le code stock et la plateforme. On retrouve la fiche par son
+ * code stock (clé naturelle du catalogue) ou par son NSN, ce qui permet de
+ * garder les adresses d'origine en redirection.
+ */
+export async function getProductByCode(code: string) {
+  const [row] = await db
+    .select()
+    .from(products)
+    .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
+    .limit(1);
+  if (row) return row;
+
+  // Adresses d'origine : le site publiait `/urun/<nom-du-produit>-nsn-<NSN>`
+  // (ex. `muhafaza-ve-vana-grubu-nsn-1015-00-566-3825`). On extrait le NSN du
+  // slug pour que ces 2 700+ liens historiques continuent de résoudre.
+  const nsn = code.match(/(\d{4})-(\d{2})-(\d{3})-(\d{4})/);
+  if (nsn) {
+    const [legacy] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.active, true), eq(products.nsn, nsn[0])))
+      .limit(1);
+    if (legacy) return legacy;
+  }
+  // Adresses d'origine de la forme `/urun/<nom>-pn-<P/N>-<id>` : le P/N est
+  // publié dans `part_number` (souvent une liste « 3912004, 12713754 »).
+  const pnPart = code.split(/-pn-/i)[1];
+  if (pnPart) {
+    const tokens = pnPart
+      .split("-")
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3 && !/^\d{1,2}$/.test(s));
+    if (tokens.length > 0) {
+      const [legacy] = await db
+        .select()
+        .from(products)
+        .where(
+          and(
+            eq(products.active, true),
+            or(...tokens.map((tok) => sql`${products.partNumber} ILIKE ${"%" + tok + "%"}`)),
+          ),
+        )
+        .limit(1);
+      if (legacy) return legacy;
+    }
+  }
+
+  const digits = code.match(/(?<!\d)(\d{13})(?!\d)/);
+  if (digits) {
+    const [legacy] = await db
+      .select()
+      .from(products)
+      .where(
+        and(
+          eq(products.active, true),
+          or(eq(products.code, digits[1]), eq(products.stockCode, digits[1]), eq(products.nsn, digits[1])),
+        ),
+      )
+      .limit(1);
+    if (legacy) return legacy;
+  }
+  return null;
+}
+
+/** Références voisines (même rameau), pour la navigation de fiche en fiche. */
+export async function listRelatedProducts(categorySlug: string | null, excludeCode: string, limit = 4) {
+  const filters = [eq(products.active, true), sql`${products.code} <> ${excludeCode}`];
+  if (categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${categorySlug}]::text[]`);
+  return db
+    .select()
+    .from(products)
+    .where(and(...filters))
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
 }
 
 export async function createProduct(input: ProductInput) {
@@ -75,8 +236,11 @@ export async function createProduct(input: ProductInput) {
       .values({
         code: input.code,
         nsn: input.nsn ?? null,
+        partNumber: input.partNumber ?? null,
+        stockCode: input.stockCode ?? null,
         category: input.category,
         platform: input.platform,
+        categorySlugs: input.categorySlugs ?? [],
         material: input.material ?? null,
         nameFr: input.nameFr,
         nameTr: input.nameTr,
@@ -107,8 +271,11 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
       .set({
         ...(patch.code !== undefined ? { code: patch.code } : {}),
         ...(patch.nsn !== undefined ? { nsn: patch.nsn } : {}),
+        ...(patch.partNumber !== undefined ? { partNumber: patch.partNumber } : {}),
+        ...(patch.stockCode !== undefined ? { stockCode: patch.stockCode } : {}),
         ...(patch.category !== undefined ? { category: patch.category } : {}),
         ...(patch.platform !== undefined ? { platform: patch.platform } : {}),
+        ...(patch.categorySlugs !== undefined ? { categorySlugs: patch.categorySlugs } : {}),
         ...(patch.material !== undefined ? { material: patch.material } : {}),
         ...(patch.nameFr !== undefined ? { nameFr: patch.nameFr } : {}),
         ...(patch.nameTr !== undefined ? { nameTr: patch.nameTr } : {}),
@@ -196,6 +363,46 @@ export async function markQuoteEmail(id: string, sent: boolean, error?: string |
     .update(quoteRequests)
     .set({ emailSent: sent, emailError: error ?? null })
     .where(eq(quoteRequests.id, id));
+}
+
+// ── Demandes de retour / annulation ──────────────────────────────────────────
+export type ReturnInput = {
+  email: string;
+  orderReference: string;
+  kind: string;
+  message?: string | null;
+  locale: string;
+};
+
+export async function createReturnRequest(input: ReturnInput) {
+  const [row] = await db
+    .insert(returnRequests)
+    .values({
+      email: input.email.toLowerCase(),
+      orderReference: input.orderReference,
+      kind: input.kind,
+      message: input.message ?? null,
+      locale: input.locale,
+    })
+    .returning();
+  return row;
+}
+
+/** Anti-spam: combien de demandes cette adresse a envoyées en `minutes`. */
+export async function recentReturnCount(email: string, minutes = 10) {
+  const since = new Date(Date.now() - minutes * 60_000);
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(returnRequests)
+    .where(and(eq(returnRequests.email, email.toLowerCase()), gte(returnRequests.createdAt, since)));
+  return row?.n ?? 0;
+}
+
+export async function markReturnEmail(id: string, sent: boolean, error?: string | null) {
+  await db
+    .update(returnRequests)
+    .set({ emailSent: sent, emailError: error ?? null })
+    .where(eq(returnRequests.id, id));
 }
 
 export async function quoteStats() {

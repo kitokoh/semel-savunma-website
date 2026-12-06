@@ -1,0 +1,60 @@
+-- ── Complète le NSN des références reprises sans lui ────────────────────────
+-- Ces 53 fiches existaient déjà dans le catalogue (migration 0006) mais leur
+-- NSN était vide : la fiche d'origine le publie. On le renseigne pour que la
+-- recherche par NSN et la fiche /urun/<nsn> les trouvent.
+-- Idempotent : ne touche que les lignes dont le NSN est encore vide.
+
+UPDATE products SET nsn = '4730-01-038-5711' WHERE code = '4730010385711' AND nsn IS NULL;
+UPDATE products SET nsn = '4730-00-142-1278' WHERE code = '4730001421278' AND nsn IS NULL;
+UPDATE products SET nsn = '4730-00-423-3677' WHERE code = '4730004233677' AND nsn IS NULL;
+UPDATE products SET nsn = '4730-00-678-3303' WHERE code = '4730006783303' AND nsn IS NULL;
+UPDATE products SET nsn = '4730-01-089-5000' WHERE code = '4730010895000' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-350-3871' WHERE code = '5930003503871' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-050-2625' WHERE code = '5930000502625' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-226-6429' WHERE code = '5930002266429' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-296-6318' WHERE code = '5930002966318' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-296-6319' WHERE code = '5930002966319' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-548-8046' WHERE code = '5930005488046' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-655-1512' WHERE code = '5930006551512' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-00-133-9629' WHERE code = '5930001339629' AND nsn IS NULL;
+UPDATE products SET nsn = '5340-00-335-4311' WHERE code = '5340003354311' AND nsn IS NULL;
+UPDATE products SET nsn = '5330-00-736-0281' WHERE code = '5330007360281' AND nsn IS NULL;
+UPDATE products SET nsn = '2520-00-735-9097' WHERE code = '2520007359097' AND nsn IS NULL;
+UPDATE products SET nsn = '2530-12-316-0485' WHERE code = '2530123160485' AND nsn IS NULL;
+UPDATE products SET nsn = '2530-12-316-0486' WHERE code = '2530123160486' AND nsn IS NULL;
+UPDATE products SET nsn = '2530-00-735-4233' WHERE code = '2530007354233' AND nsn IS NULL;
+UPDATE products SET nsn = '5325-00-655-8113' WHERE code = '5325006558113' AND nsn IS NULL;
+UPDATE products SET nsn = '5325-01-451-4670' WHERE code = '5325014514670' AND nsn IS NULL;
+UPDATE products SET nsn = '5365-00-803-7315' WHERE code = '5365008037315' AND nsn IS NULL;
+UPDATE products SET nsn = '5325-00-115-1475' WHERE code = '5325001151475' AND nsn IS NULL;
+UPDATE products SET nsn = '5325-00-776-7626' WHERE code = '5325007767626' AND nsn IS NULL;
+UPDATE products SET nsn = '5365-00-800-9928' WHERE code = '5365008009928' AND nsn IS NULL;
+UPDATE products SET nsn = '4720-00-766-0903' WHERE code = '4720007660903' AND nsn IS NULL;
+UPDATE products SET nsn = '2910-01-271-9826' WHERE code = '2910012719826' AND nsn IS NULL;
+UPDATE products SET nsn = '6620-00-732-1347' WHERE code = '6620007321347' AND nsn IS NULL;
+UPDATE products SET nsn = '6685-01-098-5110' WHERE code = '6685010985110' AND nsn IS NULL;
+UPDATE products SET nsn = '2815-00-134-0077' WHERE code = '2815001340077' AND nsn IS NULL;
+UPDATE products SET nsn = '1010-00-453-5443' WHERE code = '1010004535443' AND nsn IS NULL;
+UPDATE products SET nsn = '5940-00-549-6581' WHERE code = '5940005496581' AND nsn IS NULL;
+UPDATE products SET nsn = '5940-00-549-6583' WHERE code = '5940005496583' AND nsn IS NULL;
+UPDATE products SET nsn = '5930-12-355-2669' WHERE code = '5930123552669' AND nsn IS NULL;
+UPDATE products SET nsn = '4820-00-795-1795' WHERE code = '4820007951795' AND nsn IS NULL;
+UPDATE products SET nsn = '4820-01-011-9665' WHERE code = '4820010119665' AND nsn IS NULL;
+UPDATE products SET nsn = '4820-12-305-0865' WHERE code = '4820123050865' AND nsn IS NULL;
+UPDATE products SET nsn = '1240-12-170-4407' WHERE code = '1240121704407' AND nsn IS NULL;
+UPDATE products SET nsn = '2510-12-193-5324' WHERE code = '2510121935324' AND nsn IS NULL;
+UPDATE products SET nsn = '2520-01-019-7730' WHERE code = '2520010197730' AND nsn IS NULL;
+UPDATE products SET nsn = '2590-01-055-4704' WHERE code = '2590010554704' AND nsn IS NULL;
+UPDATE products SET nsn = '2815-00-397-3314' WHERE code = '2815003973314' AND nsn IS NULL;
+UPDATE products SET nsn = '2910-12-323-1346' WHERE code = '2910123231346' AND nsn IS NULL;
+UPDATE products SET nsn = '2990-00-369-8766' WHERE code = '2990003698766' AND nsn IS NULL;
+UPDATE products SET nsn = '3110-00-120-4367' WHERE code = '3110001204367' AND nsn IS NULL;
+UPDATE products SET nsn = '3120-00-410-1987' WHERE code = '3120004101987' AND nsn IS NULL;
+UPDATE products SET nsn = '3120-00-410-1988' WHERE code = '3120004101988' AND nsn IS NULL;
+UPDATE products SET nsn = '4720-00-420-4396' WHERE code = '4720004204396' AND nsn IS NULL;
+UPDATE products SET nsn = '5330-01-028-4809' WHERE code = '5330010284809' AND nsn IS NULL;
+UPDATE products SET nsn = '5340-12-166-9165' WHERE code = '5340121669165' AND nsn IS NULL;
+UPDATE products SET nsn = '5998-01-017-2994' WHERE code = '5998010172994' AND nsn IS NULL;
+UPDATE products SET nsn = '6240-12-165-5766' WHERE code = '6240121655766' AND nsn IS NULL;
+UPDATE products SET nsn = '6680-12-151-8466' WHERE code = '6680121518466' AND nsn IS NULL;
+
