@@ -19,6 +19,10 @@ beforeEach(() => {
   vi.mocked(listProductSitemapEntries).mockResolvedValue([]);
 });
 
+/** Override SEO d'un chemin, tel qu'une ligne de `site_pages` éditée dans l'admin. */
+const override = (path: string, locale: string, value: { title?: string; description?: string }) =>
+  ({ [path]: { [locale]: value } }) as never;
+
 // Le 404 de production venait d'ici : `isKnownPublicPath` ne connaissait que
 // les 5 routes de ROUTES, donc toute fiche produit, page institutionnelle ou
 // page légale répondait 404 alors que React l'affichait.
@@ -79,8 +83,18 @@ describe("sitemap", () => {
     expect(xml).toContain("/fr/yasal/mesafeli-satis-sozlesmesi");
     // Contenu institutionnel et légal rédigé en TR / FR / AR seulement.
     expect(xml).not.toContain("/en/kurumsal/arge");
-    // Les pages fixes gardent leurs alternates hreflang.
+    // Chaque page déclare ses alternates hreflang ; les pages institutionnelles
+    // et légales n'ont que TR / FR / AR, avec x-default sur leur langue de repli.
     expect(xml).toContain('xhtml:link rel="alternate" hreflang="fr"');
+    expect(xml).toContain(
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://www.messavunma.com/fr/yasal/gizlilik-ve-guvenlik" />',
+    );
+    expect(xml).toContain(
+      '<xhtml:link rel="alternate" hreflang="ar" href="https://www.messavunma.com/ar/kurumsal/tedarik" />',
+    );
+    expect(xml).toContain(
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://www.messavunma.com/tr/kurumsal/arge" />',
+    );
   });
 });
 
@@ -210,6 +224,53 @@ describe("pages institutionnelles et légales", () => {
   it("laisse le shell intact pour un slug inconnu (le serveur répond 404)", () => {
     expect(seo.renderPage({ pathname: "/tr/yasal/inconnu", html: SHELL })).toBe(SHELL);
     expect(seo.renderPage({ pathname: "/tr/kurumsal/inconnu", html: SHELL })).toBe(SHELL);
+  });
+
+  // Ce que l'éditeur saisit dans Admin → Pages prime sur le texte du code,
+  // comme pour les pages fixes.
+  it("institutionnel : le titre et la description de l'admin remplacent ceux du code", () => {
+    const html = seo.renderPage(
+      { pathname: "/fr/kurumsal/arge", html: SHELL },
+      override("/kurumsal/arge", "fr", { title: "TITRE ADMIN", description: "DESCRIPTION ADMIN" }),
+    );
+
+    expect(html).toContain("<title>TITRE ADMIN</title>");
+    expect(html).toContain('content="DESCRIPTION ADMIN"');
+    // Titre retenu aussi dans les données structurées.
+    expect(html).toContain('"name":"TITRE ADMIN"');
+  });
+
+  it("institutionnel : une langue non rédigée lit l'override de sa langue de repli", () => {
+    const html = seo.renderPage(
+      { pathname: "/en/kurumsal/tedarik", html: SHELL },
+      override("/kurumsal/tedarik", "tr", { title: "TITRE TURC ADMIN" }),
+    );
+
+    // La page EN sert le texte TR : c'est donc l'override TR qui s'applique.
+    expect(html).toContain("<title>TITRE TURC ADMIN</title>");
+  });
+
+  it("légal : le titre de l'admin s'applique, une description vide retombe sur l'intro", () => {
+    const html = seo.renderPage(
+      { pathname: "/tr/yasal/gizlilik-ve-guvenlik", html: SHELL },
+      override("/yasal/gizlilik-ve-guvenlik", "tr", { title: "TITRE LÉGAL ADMIN", description: "  " }),
+    );
+
+    expect(html).toContain("<title>TITRE LÉGAL ADMIN</title>");
+    expect(html).toContain('content="Bu sitede uygulanan bilgi paylaşımı');
+  });
+});
+
+describe("pages fixes", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+
+  it("le titre SEO de l'admin remplace celui codé pour le chemin de la page", () => {
+    const html = seo.renderPage(
+      { pathname: "/fr/urunler", html: SHELL },
+      override("/urunler", "fr", { title: "CATALOGUE ADMIN" }),
+    );
+
+    expect(html).toContain("<title>CATALOGUE ADMIN</title>");
   });
 });
 

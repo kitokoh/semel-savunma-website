@@ -451,10 +451,21 @@ export type RenderInput = { pathname: string; html: string };
 /**
  * SEO éditable depuis l'admin : les titres/descriptions saisis dans
  * Admin → Pages (par langue) prennent le pas sur les textes rédigés ici.
+ * La clé est le chemin de la page (`/`, `/kurumsal/arge`, `/yasal/…`) : c'est
+ * ce qu'un éditeur règle dans l'admin, quel que soit le gabarit qui la sert.
  * Une valeur vide retombe sur le texte par défaut, donc rien ne casse.
  */
 type SeoOverride = { title?: string | null; description?: string | null };
 type OverrideMap = Record<string, Record<Locale, SeoOverride>>;
+
+/** Titre et description de ce chemin : ceux de l'admin s'ils existent, sinon le défaut. */
+function seoCopyFor(overrides: OverrideMap, path: string, locale: Locale, fallback: SeoCopy): SeoCopy {
+  const ov = overrides[normalizePath(path)]?.[locale];
+  return {
+    title: (ov?.title && ov.title.trim()) || fallback.title,
+    description: (ov?.description && ov.description.trim()) || fallback.description,
+  };
+}
 
 /** pageSlug → locale → clé → valeur, tel que publié dans `content_entries`. */
 type ContentMap = Record<string, Record<string, Record<string, string>>>;
@@ -481,7 +492,7 @@ function refreshCache(): void {
     .then(([pages, rows]) => {
       const seo: OverrideMap = {};
       for (const p of pages) {
-        seo[p.slug] = {
+        seo[normalizePath(p.path)] = {
           tr: { title: p.seoTitleTr, description: p.seoDescTr },
           fr: { title: p.seoTitleFr, description: p.seoDescFr },
           en: { title: p.seoTitleEn, description: p.seoDescEn },
@@ -540,9 +551,9 @@ export function renderPage(
   // canonical et hreflang viennent du contenu de la page, pas du shell.
   const clean = normalizePath(path);
   const institutional = segmentAfter(clean, "/kurumsal/");
-  if (institutional) return renderInstitutionalPage(html, locale, institutional);
+  if (institutional) return renderInstitutionalPage(html, locale, institutional, overrides);
   const legal = segmentAfter(clean, "/yasal/");
-  if (legal) return renderLegalPage(html, locale, legal);
+  if (legal) return renderLegalPage(html, locale, legal, overrides);
 
   const route = routeByPath(clean);
 
@@ -558,15 +569,11 @@ export function renderPage(
   }
 
   const base = SEO[route.page]?.[locale] ?? SEO[route.page]?.[DEFAULT_LOCALE];
-  const ov = overrides[route.slug]?.[locale];
-  const copy: SeoCopy = {
-    title: (ov?.title && ov.title.trim()) || base.title,
-    description: (ov?.description && ov.description.trim()) || base.description,
-  };
+  const copy = seoCopyFor(overrides, route.path, locale, base);
   const canonical = localizedUrl(locale, route.path);
   const ogImage = `${SITE_URL}${route.ogImage ?? "/images/slider.jpg"}`;
 
-  const alternates = allLocaleAlternates(route.path);
+  const alternates = alternatesFor(route.path, LOCALES, DEFAULT_LOCALE);
 
   const graph: object[] = [ORG, breadcrumb(locale, route)];
   if (route.page === "contact") graph.push(localBusiness(locale));
@@ -589,13 +596,20 @@ export function renderPage(
 }
 
 // ── En-tête et injection dans le shell ───────────────────────────────────────
-/** hreflang de toutes les langues servies : pages fixes et fiches produit. */
-function allLocaleAlternates(path: string): string {
+/**
+ * hreflang des langues passées ; `x-default` pointe sur la langue de repli,
+ * celle que sert une langue non rédigée. Une page fixe ou une fiche produit
+ * liste les 5 langues ; une page institutionnelle/légale, les 3 rédigées.
+ */
+function alternatesFor(path: string, locales: readonly Locale[], fallback: Locale): string {
   return (
-    LOCALES.map(
-      (l) => `<link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
-    ).join("\n    ") +
-    `\n    <link rel="alternate" hreflang="x-default" href="${localizedUrl(DEFAULT_LOCALE, path)}" />`
+    locales
+      .map(
+        (l) =>
+          `<link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
+      )
+      .join("\n    ") +
+    `\n    <link rel="alternate" hreflang="x-default" href="${localizedUrl(fallback, path)}" />`
   );
 }
 
@@ -657,22 +671,6 @@ function clip(text: string, max = 160): string {
   return `${(space > 60 ? cut.slice(0, space) : cut).replace(/[.,;:—–-]+$/, "")}…`;
 }
 
-/**
- * hreflang des seules langues où la page est réellement rédigée ; `x-default`
- * pointe sur la langue de repli, celle que sert une langue non rédigée.
- */
-function alternatesFor(path: string, locales: readonly ContentLocale[], fallback: ContentLocale): string {
-  return (
-    locales
-      .map(
-        (l) =>
-          `<link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
-      )
-      .join("\n    ") +
-    `\n    <link rel="alternate" hreflang="x-default" href="${localizedUrl(fallback, path)}" />`
-  );
-}
-
 /** Langue réellement rédigée : la langue demandée, sinon le repli de la famille de pages. */
 function contentLocaleFor(locale: Locale, fallback: ContentLocale): ContentLocale {
   return (CONTENT_LOCALES as readonly string[]).includes(locale) ? (locale as ContentLocale) : fallback;
@@ -697,7 +695,12 @@ function findLegal(
   return doc ? { doc, contentLocale: contentLocaleFor(locale, "fr") } : null;
 }
 
-function renderInstitutionalPage(html: string, locale: Locale, slug: string): string {
+function renderInstitutionalPage(
+  html: string,
+  locale: Locale,
+  slug: string,
+  overrides: OverrideMap,
+): string {
   const found = findInstitutional(slug, locale);
   // Slug inconnu : le serveur répond déjà 404, on laisse le shell intact.
   if (!found) return html;
@@ -707,8 +710,12 @@ function renderInstitutionalPage(html: string, locale: Locale, slug: string): st
 
   // Le titre éditorial est une phrase d'accroche : le libellé de rubrique
   // (Ar-Ge, Üretim, Références…) est le mot-clé que cherche le visiteur.
-  const title = `${page.crumb} — ${page.title} | MES Savunma`;
-  const description = clip(page.sub);
+  // L'override est lu dans la langue réellement servie (TR ou FR de repli),
+  // celle de la page et de son canonical.
+  const { title, description } = seoCopyFor(overrides, path, contentLocale, {
+    title: `${page.crumb} — ${page.title} | MES Savunma`,
+    description: clip(page.sub),
+  });
 
   const graph: object[] = [
     ORG,
@@ -763,7 +770,7 @@ function renderInstitutionalPage(html: string, locale: Locale, slug: string): st
   return injectPage(html, contentLocale, head, body);
 }
 
-function renderLegalPage(html: string, locale: Locale, slug: string): string {
+function renderLegalPage(html: string, locale: Locale, slug: string, overrides: OverrideMap): string {
   const found = findLegal(slug, locale);
   if (!found) return html;
   const { doc, contentLocale } = found;
@@ -777,8 +784,10 @@ function renderLegalPage(html: string, locale: Locale, slug: string): string {
 
   const path = `/yasal/${doc.slug}`;
   const canonical = localizedUrl(contentLocale, path);
-  const title = `${docTitle} — MES Savunma`;
-  const description = clip(intro);
+  const { title, description } = seoCopyFor(overrides, path, contentLocale, {
+    title: `${docTitle} — MES Savunma`,
+    description: clip(intro),
+  });
 
   const graph: object[] = [
     ORG,
@@ -877,7 +886,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
   const canonical = localizedUrl(locale, productPath);
   const ogImage = product.imageKey ? `${SITE_URL}${product.imageKey}` : `${SITE_URL}/images/components.jpg`;
 
-  const alternates = allLocaleAlternates(productPath);
+  const alternates = alternatesFor(productPath, LOCALES, DEFAULT_LOCALE);
 
   const title = `${name}${product.nsn ? ` — NSN ${product.nsn}` : ""} | MES Savunma`;
   const description = clip(productDescription(product, locale));
@@ -949,9 +958,36 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
 const SITEMAP_TTL_MS = 10 * 60_000;
 let sitemapCache: { at: number; xml: string } | null = null;
 
-/** URL simple, sans alternates (catalogue). */
+/** URL simple, sans alternates (catalogue, trop volumineux pour les répéter). */
 function plainUrl(loc: string): string {
   return `  <url>\n    <loc>${loc}</loc>\n  </url>`;
+}
+
+/**
+ * Entrées de sitemap d'un chemin, une par langue, chacune déclarant ses
+ * alternates hreflang (et `x-default` quand la page a une langue de repli).
+ */
+function sitemapEntry(
+  path: string,
+  locales: readonly Locale[],
+  opts: { changefreq?: string; priority?: string; fallback?: Locale } = {},
+): string[] {
+  const links = locales.map(
+    (l) =>
+      `    <xhtml:link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
+  );
+  if (opts.fallback) {
+    links.push(
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${localizedUrl(opts.fallback, path)}" />`,
+    );
+  }
+  return locales.map(
+    (l) =>
+      `  <url>\n    <loc>${localizedUrl(l, path)}</loc>\n` +
+      (opts.changefreq ? `    <changefreq>${opts.changefreq}</changefreq>\n` : "") +
+      (opts.priority ? `    <priority>${opts.priority}</priority>\n` : "") +
+      `${links.join("\n")}\n  </url>`,
+  );
 }
 
 /**
@@ -967,24 +1003,19 @@ export async function sitemapXml(): Promise<string> {
   if (sitemapCache && Date.now() - sitemapCache.at < SITEMAP_TTL_MS) return sitemapCache.xml;
 
   const urls = ROUTES.flatMap((route) =>
-    LOCALES.map((l) => {
-      const alts = LOCALES.map(
-        (a) => `    <xhtml:link rel="alternate" hreflang="${LOCALE_META[a].htmlLang}" href="${localizedUrl(a, route.path)}" />`,
-      ).join("\n");
-      return (
-        `  <url>\n    <loc>${localizedUrl(l, route.path)}</loc>\n` +
-        `    <changefreq>${route.path === "/" ? "weekly" : "monthly"}</changefreq>\n` +
-        `    <priority>${route.path === "/" ? "1.0" : "0.8"}</priority>\n` +
-        `${alts}\n  </url>`
-      );
+    sitemapEntry(route.path, LOCALES, {
+      changefreq: route.path === "/" ? "weekly" : "monthly",
+      priority: route.path === "/" ? "1.0" : "0.8",
     }),
   );
 
   // Pages institutionnelles et légales : rédigées en TR / FR / AR uniquement,
-  // donc pas de variante EN / RU à déclarer.
-  for (const locale of ["tr", "fr", "ar"] as Locale[]) {
-    for (const slug of INSTITUTIONAL_SLUGS) urls.push(plainUrl(localizedUrl(locale, `/kurumsal/${slug}`)));
-    for (const slug of LEGAL_SLUGS) urls.push(plainUrl(localizedUrl(locale, `/yasal/${slug}`)));
+  // donc ni EN ni RU à déclarer ; x-default = la langue de repli servie.
+  for (const slug of INSTITUTIONAL_SLUGS) {
+    urls.push(...sitemapEntry(`/kurumsal/${slug}`, CONTENT_LOCALES, { fallback: "tr" }));
+  }
+  for (const slug of LEGAL_SLUGS) {
+    urls.push(...sitemapEntry(`/yasal/${slug}`, CONTENT_LOCALES, { fallback: "fr" }));
   }
 
   let complete = true;
