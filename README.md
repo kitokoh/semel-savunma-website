@@ -111,12 +111,32 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
 - **Pré-rendu** : `renderPageAsync` injecte dans `index.html` le titre, la
   description, le canonical, les balises `hreflang`, Open Graph, Twitter Card,
   le JSON-LD et un **corps pré-rendu** (h1, texte, liens de navigation). Un
-  crawler sans JS reçoit du contenu réel, pas un `<div id="root">` vide.
-- **hreflang** : chaque page déclare ses 5 variantes plus `x-default` (turc).
+  crawler sans JS reçoit du contenu réel, pas un `<div id="root">` vide. Ce corps
+  lit `content_entries` (page puis clés `global`, 60 s de cache) et retombe sur le
+  dictionnaire compilé : un texte corrigé dans `/admin/contenu` apparaît donc
+  aussi dans le HTML lu par les robots.
+- **Fiches produit** : `/xx/urun/<code>` reçoit son propre `<title>`, sa
+  description, son canonical (toujours l'URL du code stock, même si la page a été
+  atteinte par un NSN ou une ancienne adresse), ses alternates hreflang et un
+  JSON-LD `Product` (nom, SKU, P/N, NSN, plateforme) tirés de la ligne de
+  catalogue, avec un cache de 60 s.
+- **Pages institutionnelles et légales** : `/xx/kurumsal/<slug>` et
+  `/xx/yasal/<slug>` reçoivent leur titre, leur description, leur canonical,
+  leur JSON-LD `WebPage` et un corps pré-rendu (sections, articles, listes) tirés
+  de `institutional.ts` et des documents légaux. Ce contenu n'existe qu'en TR, FR
+  et AR : une requête dans une autre langue sert la version de repli (TR pour
+  l'institutionnel, FR pour le légal), la canonise et ne déclare que ces trois
+  `hreflang`.
+- **hreflang** : chaque page déclare ses 5 variantes plus `x-default` (turc) ;
+  les pages institutionnelles et légales en déclarent 3, `x-default` pointant sur
+  la langue de repli réellement servie (TR pour l'institutionnel, FR pour le légal).
 - **Canonical** : une URL par langue (`/tr`, `/fr`, `/en`, `/ar`, `/ru`).
 - **JSON-LD** : `Organization` (NCAGE TL832, adresse Konya), `BreadcrumbList`,
   `LocalBusiness` sur la page contact.
-- **`sitemap.xml`** multilingue avec alternates hreflang (25 URL) ;
+- **`sitemap.xml`** multilingue : pages fixes avec alternates hreflang, pages
+  institutionnelles et légales (TR/FR/AR), et **tout le catalogue** (une URL par
+  référence et par langue, ~17 000 entrées, recalculées au plus une fois par
+  10 min) ;
   **`robots.txt`** autorisant explicitement GPTBot, OAI-SearchBot,
   PerplexityBot, ClaudeBot, Google-Extended, Bingbot… ; **`llms.txt`** décrivant
   l'entreprise et ses pages pour les moteurs de réponse.

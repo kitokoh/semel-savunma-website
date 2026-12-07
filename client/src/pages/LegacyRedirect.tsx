@@ -1,43 +1,16 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
+import { LEGACY_REDIRECTS } from "@/content/legacy-redirects";
 
 /**
- * Anciennes adresses du site messavunma.com → nouvelles pages.
- *
  * Le site d'origine publie ses pages sous `/sayfa/<slug>` et quelques adresses
  * plates (`/kategoriler`, `/markalar`, `/blog`…). On garde ces URL vivantes
  * pour ne pas casser les liens entrants ni le référencement : chaque ancienne
  * adresse pointe vers la page qui reprend son contenu.
+ *
+ * La table elle-même vit dans `@/content/legacy-redirects` (données pures) :
+ * le serveur s'en sert pour ne pas répondre 404 sur ces adresses.
  */
-export const LEGACY_REDIRECTS: Record<string, string> = {
-  // Pages institutionnelles
-  "/sayfa/kurumsal": "/kurumsal",
-  "/sayfa/ar-ge": "/kurumsal/arge",
-  "/sayfa/uretim-faaliyetlerimiz": "/kurumsal/uretim",
-  "/sayfa/tedarik-faaliyetlerimiz": "/kurumsal/tedarik",
-  "/sayfa/iso-belgelerimiz": "/kurumsal/sertifikalar",
-  "/sayfa/sertifikalar": "/kurumsal/sertifikalar",
-  "/sayfa/referanslarimiz": "/kurumsal/referanslar",
-  "/sayfalar": "/kurumsal",
-
-  // Pages légales
-  "/sayfa/mesafeli-satis-sozlesmesi": "/yasal/mesafeli-satis-sozlesmesi",
-  "/sayfa/gizlilik-ve-guvenlik": "/yasal/gizlilik-ve-guvenlik",
-  "/sayfa/iptal-ve-iade-sartlari": "/yasal/iptal-ve-iade",
-  "/sayfa/kisisel-veriler-politikasi": "/yasal/kisisel-veriler-politikasi",
-
-  // Catalogue et listes
-  "/kategoriler": "/urunler",
-  "/markalar": "/urunler",
-  "/indirimli-urunler": "/urunler",
-  "/yeni-urunler": "/urunler",
-  "/populer-urunler": "/urunler",
-  "/sponsor-urunler": "/urunler",
-
-  // Demande de devis (formulaire Ideasoft)
-  "/Teklif-Al,DFO-1.html": "/iletisim",
-  "/Get-Offer,DFO-2.html": "/iletisim",
-};
 
 /** Redirige une ancienne adresse vers sa page de reprise, sinon 404. */
 export default function LegacyRedirect() {

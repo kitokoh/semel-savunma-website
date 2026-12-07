@@ -64,6 +64,18 @@ export async function listAllProducts() {
   return db.select().from(products).orderBy(asc(products.sortOrder), asc(products.code));
 }
 
+/**
+ * Codes des références actives, pour le sitemap. On ne charge que les deux
+ * colonnes qui composent l'URL : les 3 500 fiches complètes seraient inutiles.
+ */
+export async function listProductSitemapEntries() {
+  return db
+    .select({ code: products.code, stockCode: products.stockCode })
+    .from(products)
+    .where(eq(products.active, true))
+    .orderBy(asc(products.code));
+}
+
 /** Les 20 rameaux du catalogue, dans l'ordre d'affichage du site d'origine. */
 export async function listProductCategories() {
   return db.select().from(productCategories).orderBy(asc(productCategories.sortOrder));

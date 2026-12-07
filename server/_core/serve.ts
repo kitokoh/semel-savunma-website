@@ -64,10 +64,10 @@ export function mountClient(app: Hono): void {
     c.header("Cache-Control", "public, max-age=3600");
     return c.body(robotsTxt());
   });
-  app.get("/sitemap.xml", (c) => {
+  app.get("/sitemap.xml", async (c) => {
     c.header("Content-Type", "application/xml; charset=utf-8");
     c.header("Cache-Control", "public, max-age=3600");
-    return c.body(sitemapXml());
+    return c.body(await sitemapXml());
   });
   app.get("/llms.txt", (c) => {
     c.header("Content-Type", "text/plain; charset=utf-8");
@@ -107,8 +107,10 @@ export function mountClient(app: Hono): void {
     c.header("Cache-Control", REVALIDATE);
     c.header("Content-Type", "text/html; charset=utf-8");
     // Une route publique inconnue doit répondre 404, pas 200 : sinon Google
-    // indexe des pages vides et les moteurs de réponse citent du néant.
-    const status = isKnownPublicPath(pathname) ? 200 : 404;
+    // indexe des pages vides et les moteurs de réponse citent du néant. Les
+    // pages à paramètre (fiche produit, page institutionnelle, page légale)
+    // sont vérifiées contre leur source, pas contre la seule liste des 5 pages.
+    const status = (await isKnownPublicPath(pathname)) ? 200 : 404;
     return c.body(rendered, status as 200 | 404);
   });
 }

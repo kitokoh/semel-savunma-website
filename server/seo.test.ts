@@ -1,0 +1,234 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// `./cms` importe le driver réel (`./_core/db`), qui exige DATABASE_URL au
+// chargement. On le mocke : ce fichier teste le rendu et les listes de routes,
+// pas la base.
+vi.mock("./_core/db", () => ({ db: {}, atomic: vi.fn(), closeDb: vi.fn() }));
+
+vi.mock("./db", () => ({
+  getProductByCode: vi.fn(async () => null),
+  listProductSitemapEntries: vi.fn(async () => []),
+}));
+
+const { getProductByCode, listProductSitemapEntries } = await import("./db");
+const seo = await import("./seo");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getProductByCode).mockResolvedValue(null);
+  vi.mocked(listProductSitemapEntries).mockResolvedValue([]);
+});
+
+// Le 404 de production venait d'ici : `isKnownPublicPath` ne connaissait que
+// les 5 routes de ROUTES, donc toute fiche produit, page institutionnelle ou
+// page légale répondait 404 alors que React l'affichait.
+describe("isKnownPublicPath", () => {
+  it.each([
+    "/tr",
+    "/fr/urunler",
+    "/tr/iletisim",
+    "/tr/iletisim-formu",
+    "/tr/iade-ve-iptal-formu",
+    "/tr/kurumsal",
+    "/tr/kurumsal/arge",
+    "/fr/kurumsal/sertifikalar",
+    "/tr/yasal/kisisel-veriler-politikasi",
+    "/ar/yasal/iptal-ve-iade",
+    "/kategoriler", // ancienne adresse du site d'origine, redirigée côté client
+  ])("reconnaît la page publique %s", async (url) => {
+    expect(await seo.isKnownPublicPath(url)).toBe(true);
+  });
+
+  it.each([
+    "/tr/route-qui-nexiste-pas",
+    "/tr/kurumsal/inconnu",
+    "/tr/yasal/inconnu",
+    "/tr/urun/0000-00-000-0000",
+  ])("refuse 404 sur %s", async (url) => {
+    expect(await seo.isKnownPublicPath(url)).toBe(false);
+  });
+
+  it("valide un code de catalogue contre la base", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue({ code: "5945007687083" } as never);
+
+    expect(await seo.isKnownPublicPath("/tr/urun/5945007687083")).toBe(true);
+    expect(getProductByCode).toHaveBeenCalledWith("5945007687083");
+  });
+
+  it("ne transforme pas une panne de base en faux 404", async () => {
+    vi.mocked(getProductByCode).mockRejectedValue(new Error("database down"));
+
+    expect(await seo.isKnownPublicPath("/fr/urun/STK-1")).toBe(true);
+  });
+});
+
+describe("sitemap", () => {
+  it("déclare les pages institutionnelles, légales et tout le catalogue", async () => {
+    vi.mocked(listProductSitemapEntries).mockResolvedValue([
+      { code: "A-1", stockCode: "STK-1" },
+      { code: "B-2", stockCode: null },
+    ]);
+
+    const xml = await seo.sitemapXml();
+
+    // Les fiches produit, avec le code stock quand il existe (c'est l'URL des liens).
+    expect(xml).toContain("/tr/urun/STK-1");
+    expect(xml).toContain("/ru/urun/STK-1");
+    expect(xml).toContain("/en/urun/B-2"); // repli sur le code
+    expect(xml).toContain("/tr/kurumsal/arge");
+    expect(xml).toContain("/fr/yasal/mesafeli-satis-sozlesmesi");
+    // Contenu institutionnel et légal rédigé en TR / FR / AR seulement.
+    expect(xml).not.toContain("/en/kurumsal/arge");
+    // Les pages fixes gardent leurs alternates hreflang.
+    expect(xml).toContain('xhtml:link rel="alternate" hreflang="fr"');
+  });
+});
+
+// Sans ce rendu, les 3 500 fiches répondaient 200 avec le titre générique de
+// l'index : mille pages identiques pour Google.
+describe("fiche produit", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+
+  const product = (overrides: Record<string, unknown>) =>
+    ({
+      code: "5945-00-768-7083",
+      nsn: "5945-00-768-7083",
+      partNumber: "12713754",
+      stockCode: "STK-42",
+      platform: "M939 / HMMWV",
+      nameFr: "Relais électromagnétique",
+      nameTr: "Elektromanyetik röle",
+      nameEn: null,
+      nameAr: "مرحل",
+      nameRu: null,
+      specFr: "24 V DC · boîtier étanche",
+      specTr: null,
+      specEn: null,
+      specAr: null,
+      specRu: null,
+      imageKey: "/images/components.jpg",
+      ...overrides,
+    }) as never;
+
+  it("titre, description, canonical et JSON-LD viennent de la base", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({}));
+
+    // URL héritée, résolue vers la fiche par son NSN.
+    const html = await seo.renderPageAsync({
+      pathname: "/fr/urun/relais-nsn-5945-00-768-7083",
+      html: SHELL,
+    });
+
+    expect(html).toContain("<title>Relais électromagnétique — NSN 5945-00-768-7083 | MES Savunma</title>");
+    expect(html).toContain('content="24 V DC · boîtier étanche · M939 / HMMWV');
+    // Canonical : le code stock, pas l'ancienne adresse ni le NSN.
+    expect(html).toContain('rel="canonical" href="https://www.messavunma.com/fr/urun/STK-42"');
+    expect(html).toContain('hreflang="ru" href="https://www.messavunma.com/ru/urun/STK-42"');
+    expect(html).toContain('"@type":"Product"');
+    expect(html).toContain('"sku":"5945-00-768-7083"');
+    expect(html).toContain('"mpn":"12713754"');
+    expect(html).toContain('"propertyID":"NSN"');
+    expect(html).toContain("<h1>Relais électromagnétique</h1>");
+    // Le titre générique du shell a bien été retiré.
+    expect(html).not.toContain("<title>app</title>");
+  });
+
+  it("replie le nom sur l'anglais puis le turc, comme le client", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({ stockCode: "STK-43" }));
+
+    const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-43", html: SHELL });
+
+    expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | MES Savunma</title>");
+    expect(html).toContain('rel="canonical" href="https://www.messavunma.com/en/urun/STK-43"');
+  });
+
+  it("laisse le shell intact pour un code inconnu (le serveur répond 404)", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(null);
+
+    const html = await seo.renderPageAsync({ pathname: "/tr/urun/INCONNU-9", html: SHELL });
+
+    expect(html).toBe(SHELL);
+  });
+});
+
+// Ces pages étaient dans le sitemap mais recevaient le shell générique :
+// titre « App », pas de description ni de canonical. Leur contenu est rédigé en
+// TR / FR / AR ; les autres langues reprennent le repli du client et sont
+// canonisées sur la langue réellement servie.
+describe("pages institutionnelles et légales", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+
+  it("institutionnel : titre, description, canonical et hreflang depuis le contenu", () => {
+    const html = seo.renderPage({ pathname: "/fr/kurumsal/arge", html: SHELL });
+
+    expect(html).toContain("R&amp;D — Du besoin à la solution");
+    expect(html).toContain('content="Nous menons des travaux de R&amp;D à Konya');
+    expect(html).toContain('rel="canonical" href="https://www.messavunma.com/fr/kurumsal/arge"');
+    expect(html).toContain('hreflang="ar" href="https://www.messavunma.com/ar/kurumsal/arge"');
+    expect(html).toContain('hreflang="x-default" href="https://www.messavunma.com/tr/kurumsal/arge"');
+    // Pas de variante EN / RU : ce contenu n'existe pas dans ces langues.
+    expect(html).not.toContain('hreflang="en"');
+    expect(html).toContain('<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>');
+    expect(html).toContain('"@type":"WebPage"');
+    expect(html).not.toContain("<title>app</title>");
+  });
+
+  it("institutionnel : une langue non rédigée est canonisée sur le turc", () => {
+    const html = seo.renderPage({ pathname: "/en/kurumsal/tedarik", html: SHELL });
+
+    expect(html).toContain('<html lang="tr" dir="ltr">');
+    expect(html).toContain('rel="canonical" href="https://www.messavunma.com/tr/kurumsal/tedarik"');
+    // Page TR de repli, pas la page 1 du tableau (ar-ge).
+    expect(html).toContain("<h1>Doğru parçaya ulaşmak, doğru tanımlamayla başlar.</h1>");
+  });
+
+  it("légal : titre, description, canonical et corps complet depuis le contenu", () => {
+    const html = seo.renderPage({ pathname: "/tr/yasal/mesafeli-satis-sozlesmesi", html: SHELL });
+
+    expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — MES Savunma</title>");
+    expect(html).toContain("Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları");
+    expect(html).toContain(
+      'rel="canonical" href="https://www.messavunma.com/tr/yasal/mesafeli-satis-sozlesmesi"',
+    );
+    expect(html).toContain('hreflang="fr" href="https://www.messavunma.com/fr/yasal/mesafeli-satis-sozlesmesi"');
+    expect(html).toContain("<h2>1. Taraflar ve kapsam</h2>");
+    expect(html).not.toContain("<title>app</title>");
+  });
+
+  it("légal : EN et RU reprennent le texte français et le canonisent", () => {
+    const html = seo.renderPage({ pathname: "/ru/yasal/gizlilik-ve-guvenlik", html: SHELL });
+
+    expect(html).toContain('<html lang="fr" dir="ltr">');
+    expect(html).toContain("<title>Confidentialité et sécurité — MES Savunma</title>");
+    expect(html).toContain('rel="canonical" href="https://www.messavunma.com/fr/yasal/gizlilik-ve-guvenlik"');
+    // x-default = la langue servie ici (FR), pas le TR des pages institutionnelles.
+    expect(html).toContain(
+      'hreflang="x-default" href="https://www.messavunma.com/fr/yasal/gizlilik-ve-guvenlik"',
+    );
+  });
+
+  it("laisse le shell intact pour un slug inconnu (le serveur répond 404)", () => {
+    expect(seo.renderPage({ pathname: "/tr/yasal/inconnu", html: SHELL })).toBe(SHELL);
+    expect(seo.renderPage({ pathname: "/tr/kurumsal/inconnu", html: SHELL })).toBe(SHELL);
+  });
+});
+
+describe("corps pré-rendu", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+
+  it("sert le texte publié dans le CMS, pas celui du dictionnaire", () => {
+    const html = seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
+      home: { fr: { "hero.title1": "TITRE DEPUIS LE CMS" } },
+    });
+
+    expect(html).toContain("TITRE DEPUIS LE CMS");
+  });
+
+  it("retombe sur les clés transverses (`global`) puis sur le dictionnaire", () => {
+    const html = seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
+      global: { fr: { "nav.home": "Accueil CMS" } },
+    });
+
+    expect(html).toContain("Accueil CMS");
+  });
+});

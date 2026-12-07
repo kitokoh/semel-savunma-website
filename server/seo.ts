@@ -10,7 +10,19 @@
 //     structure sémantique et données structurées → citabilité.
 //   • Partage social : OG/Twitter corrects par page et par langue.
 import { DICTIONARIES, LOCALE_META, LOCALES, type Locale } from "../client/src/i18n/dictionary";
-import { listPublishedPages } from "./cms";
+import { INSTITUTIONAL } from "../client/src/content/institutional";
+import { mesafeliSatis } from "../client/src/content/legal-mesafeli";
+import { kisiselVeriler } from "../client/src/content/legal-kvkk";
+import { gizlilik } from "../client/src/content/legal-gizlilik";
+import { iptalIade } from "../client/src/content/legal-iptal";
+import { LEGACY_REDIRECTS } from "../client/src/content/legacy-redirects";
+import type { LegalBlock } from "../client/src/content/legal";
+import { listAllContent, listPublishedPages } from "./cms";
+import { getProductByCode, listProductSitemapEntries } from "./db";
+import type { products } from "../drizzle/schema";
+
+/** Une ligne du catalogue, telle que la renvoie `getProductByCode`. */
+type ProductRow = typeof products.$inferSelect;
 
 export const SITE_URL = (process.env.SITE_URL ?? "https://www.messavunma.com").replace(/\/$/, "");
 export const DEFAULT_LOCALE: Locale = "tr";
@@ -40,14 +52,98 @@ export function isPrivatePath(path: string): boolean {
   return PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
 }
 
+/** Pages publiques sans paramètre : les routes ci-dessus + les formulaires seuls. */
+const STATIC_PUBLIC_PATHS = new Set([...ROUTES.map((r) => r.path), "/iletisim-formu", "/iade-ve-iptal-formu"]);
+
+/** Slugs des pages institutionnelles (`/kurumsal/:slug`), identiques d'une langue à l'autre. */
+const INSTITUTIONAL_SLUGS = INSTITUTIONAL.tr.map((p) => p.slug);
+
+/** Les 4 pages légales (`/yasal/:slug`), dans l'ordre du sommaire client. */
+const LEGAL_DOCS = [mesafeliSatis, kisiselVeriler, gizlilik, iptalIade];
+
+/** Slugs des pages légales. */
+const LEGAL_SLUGS = LEGAL_DOCS.map((d) => d.slug);
+
 /**
- * Vrai si l'URL correspond à une page publique connue (route + langue valide).
- * Sert à répondre 404 sur une URL inconnue au lieu d'un 200 avec page vide.
+ * Langues réellement rédigées pour les pages institutionnelles et légales.
+ * Le client retombe sur le TR (institutionnel) ou le FR (légal) ailleurs ; le
+ * rendu SEO fait de même et canonise vers la langue de repli.
  */
-export function isKnownPublicPath(rawPath: string): boolean {
-  const { path } = splitLocale(rawPath);
+const CONTENT_LOCALES = ["tr", "fr", "ar"] as const;
+type ContentLocale = (typeof CONTENT_LOCALES)[number];
+
+/** Chemin normalisé : barre finale retirée (`/fr/urunler/` → `/fr/urunler`). */
+function normalizePath(path: string): string {
+  return path.length > 1 && path.endsWith("/") ? path.replace(/\/+$/, "") : path;
+}
+
+/** Segment unique après un préfixe : `/urun/<code>` → `<code>`. */
+function segmentAfter(path: string, prefix: string): string | null {
+  if (!path.startsWith(prefix)) return null;
+  const rest = path.slice(prefix.length);
+  return rest.length > 0 && !rest.includes("/") ? rest : null;
+}
+
+/** Décode sans jeter : un `%` isolé ne doit pas casser la page. */
+function decodeSafe(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+const PRODUCT_TTL_MS = 60_000;
+const PRODUCT_CACHE_MAX = 500;
+const productCache = new Map<string, { at: number; row: ProductRow | null }>();
+
+/**
+ * Résout un code de catalogue (code stock, NSN, slug hérité) avec un cache
+ * court : le statut HTTP puis le rendu demandent la même fiche dans la même
+ * requête, et un code inconnu ne doit pas marteler la base.
+ */
+async function resolveProduct(code: string): Promise<ProductRow | null> {
+  const hit = productCache.get(code);
+  if (hit && Date.now() - hit.at < PRODUCT_TTL_MS) return hit.row;
+  const row = await getProductByCode(code);
+  if (productCache.size >= PRODUCT_CACHE_MAX) productCache.clear();
+  productCache.set(code, { at: Date.now(), row });
+  return row;
+}
+
+/**
+ * Vrai si l'URL correspond à une page publique réellement servie par l'app.
+ * Sert à répondre 404 sur une URL inconnue au lieu d'un 200 avec page vide.
+ *
+ * Les pages à paramètre sont vérifiées contre leur source : un code de
+ * catalogue inexistant répond 404 (vrai), pas 200 sur une fiche vide.
+ */
+export async function isKnownPublicPath(rawPath: string): Promise<boolean> {
+  const { path: raw } = splitLocale(rawPath);
+  const path = normalizePath(raw);
+
   if (isPrivatePath(path)) return true; // privé : 200 + noindex, pas 404
-  return ROUTES.some((r) => r.path === path);
+  if (STATIC_PUBLIC_PATHS.has(path)) return true;
+  // Anciennes adresses du site d'origine : elles redirigent côté client.
+  if (LEGACY_REDIRECTS[path] !== undefined) return true;
+
+  const institutional = segmentAfter(path, "/kurumsal/");
+  if (institutional) return INSTITUTIONAL_SLUGS.includes(institutional);
+
+  const legal = segmentAfter(path, "/yasal/");
+  if (legal) return LEGAL_SLUGS.includes(legal);
+
+  const product = segmentAfter(path, "/urun/");
+  if (product) {
+    try {
+      return (await resolveProduct(decodeSafe(product))) !== null;
+    } catch {
+      // Base indisponible : mieux vaut une page 200 dégradée qu'un faux 404.
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /** Sépare `/en/urunler` en { locale: "en", path: "/urunler" }. */
@@ -298,43 +394,52 @@ function section(title: string, body: string): string {
   return `<section><h2>${esc(title)}</h2><p>${esc(body)}</p></section>`;
 }
 
-function prerenderBody(locale: Locale, route: RouteDef): string {
+function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): string {
+  /**
+   * Texte du corps pré-rendu : contenu CMS d'abord (clés de la page, puis les
+   * clés transverses rangées sous `global`), dictionnaire compilé en repli.
+   * Sans ce relais, un texte corrigé dans /admin/contenu n'apparaissait que
+   * côté React : le HTML lu par un crawler restait celui du dictionnaire.
+   */
+  const tr = (key: string): string =>
+    content[route.page]?.[locale]?.[key] ?? content.global?.[locale]?.[key] ?? t(locale, key);
+
   const nav = ROUTES.map(
-    (r) => `<a href="/${locale}${r.path === "/" ? "" : r.path}">${esc(t(locale, `nav.${r.page === "corporate" ? "company" : r.page}`))}</a>`,
+    (r) => `<a href="/${locale}${r.path === "/" ? "" : r.path}">${esc(tr(`nav.${r.page === "corporate" ? "company" : r.page}`))}</a>`,
   ).join(" · ");
 
   let main = "";
   if (route.page === "home") {
     main =
-      `<h1>${esc(t(locale, "hero.title1"))} ${esc(t(locale, "hero.title2"))} ${esc(t(locale, "hero.titleEm"))}</h1>` +
-      `<p>${esc(t(locale, "hero.sub"))}</p>` +
-      section(t(locale, "pos.title1"), t(locale, "pos.lead1") + " " + t(locale, "pos.lead2")) +
-      section(t(locale, "cap.title1") + " " + t(locale, "cap.title2"), t(locale, "cap.lead")) +
-      section(t(locale, "plat.title1") + " " + t(locale, "plat.title2"), t(locale, "plat.lead")) +
-      section(t(locale, "feat.title1") + " " + t(locale, "feat.title2"), t(locale, "feat.lead")) +
-      section(t(locale, "proc.title1") + " " + t(locale, "proc.title2"), t(locale, "proc.lead")) +
-      section(t(locale, "ref.title1") + " " + t(locale, "ref.title2"), t(locale, "ref.lead"));
+      `<h1>${esc(tr("hero.title1"))} ${esc(tr("hero.title2"))} ${esc(tr("hero.titleEm"))}</h1>` +
+      `<p>${esc(tr("hero.sub"))}</p>` +
+      section(tr("pos.title1"), tr("pos.lead1") + " " + tr("pos.lead2")) +
+      section(tr("cap.title1") + " " + tr("cap.title2"), tr("cap.lead")) +
+      section(tr("plat.title1") + " " + tr("plat.title2"), tr("plat.lead")) +
+      section(tr("feat.title1") + " " + tr("feat.title2"), tr("feat.lead")) +
+      section(tr("proc.title1") + " " + tr("proc.title2"), tr("proc.lead")) +
+      section(tr("ref.title1") + " " + tr("ref.title2"), tr("ref.lead"));
   } else if (route.page === "corporate") {
     main =
-      `<h1>${esc(t(locale, "pos.title1"))} ${esc(t(locale, "pos.title2"))} ${esc(t(locale, "pos.title3"))}</h1>` +
-      `<p>${esc(t(locale, "pos.lead1"))}</p><p>${esc(t(locale, "pos.lead2"))}</p>` +
-      section(t(locale, "pos.diffTitle"), [1, 2, 3, 4].map((i) => `${t(locale, `pos.diff${i}`)} — ${t(locale, `pos.diff${i}s`)}`).join(" "));
+      `<h1>${esc(tr("pos.title1"))} ${esc(tr("pos.title2"))} ${esc(tr("pos.title3"))}</h1>` +
+      `<p>${esc(tr("pos.lead1"))}</p><p>${esc(tr("pos.lead2"))}</p>` +
+      section(tr("pos.diffTitle"), [1, 2, 3, 4].map((i) => `${tr(`pos.diff${i}`)} — ${tr(`pos.diff${i}s`)}`).join(" "));
   } else if (route.page === "capabilities") {
     main =
-      `<h1>${esc(t(locale, "cap.title1"))} ${esc(t(locale, "cap.title2"))}</h1>` +
-      `<p>${esc(t(locale, "cap.lead"))}</p>` +
-      [1, 2, 3].map((i) => section(t(locale, `cap.${i}title`), t(locale, `cap.${i}body`))).join("");
+      `<h1>${esc(tr("cap.title1"))} ${esc(tr("cap.title2"))}</h1>` +
+      `<p>${esc(tr("cap.lead"))}</p>` +
+      [1, 2, 3].map((i) => section(tr(`cap.${i}title`), tr(`cap.${i}body`))).join("");
   } else if (route.page === "products") {
     main =
-      `<h1>${esc(t(locale, "cat.title1"))} ${esc(t(locale, "cat.title2"))}</h1>` +
-      `<p>${esc(t(locale, "cat.sub"))}</p>` +
-      section(t(locale, "cat.filterTitle1") + " " + t(locale, "cat.filterTitle2"), t(locale, "cat.filterLead")) +
-      section(t(locale, "cat.ctaTitle1") + " " + t(locale, "cat.ctaTitle2"), t(locale, "cat.ctaBody"));
+      `<h1>${esc(tr("cat.title1"))} ${esc(tr("cat.title2"))}</h1>` +
+      `<p>${esc(tr("cat.sub"))}</p>` +
+      section(tr("cat.filterTitle1") + " " + tr("cat.filterTitle2"), tr("cat.filterLead")) +
+      section(tr("cat.ctaTitle1") + " " + tr("cat.ctaTitle2"), tr("cat.ctaBody"));
   } else {
     main =
-      `<h1>${esc(t(locale, "con.title1"))} ${esc(t(locale, "con.title2"))}</h1>` +
-      `<p>${esc(t(locale, "con.sub"))}</p>` +
-      section(t(locale, "con.infoTitle"), `${t(locale, "con.addressValue")} · ${t(locale, "con.phoneLabel")}: +90 516 167 23 10 · ${t(locale, "con.emailLabel")}: info@messavunma.com`);
+      `<h1>${esc(tr("con.title1"))} ${esc(tr("con.title2"))}</h1>` +
+      `<p>${esc(tr("con.sub"))}</p>` +
+      section(tr("con.infoTitle"), `${tr("con.addressValue")} · ${tr("con.phoneLabel")}: +90 516 167 23 10 · ${tr("con.emailLabel")}: info@messavunma.com`);
   }
 
   return `<header><a href="/${locale}">MES Savunma</a><nav>${nav}</nav></header><main>${main}</main>`;
@@ -351,12 +456,16 @@ export type RenderInput = { pathname: string; html: string };
 type SeoOverride = { title?: string | null; description?: string | null };
 type OverrideMap = Record<string, Record<Locale, SeoOverride>>;
 
-// Cache mémoire : sans lui, chaque requête de page ferait une requête SQL pour
-// lire les titres SEO. 60 s suffit — un éditeur voit ses changements dans la
-// minute, et le serveur ne touche la base qu'une fois par minute au lieu d'une
-// fois par visiteur.
-let cache: { at: number; data: OverrideMap } | null = null;
+/** pageSlug → locale → clé → valeur, tel que publié dans `content_entries`. */
+type ContentMap = Record<string, Record<string, Record<string, string>>>;
+
+// Cache mémoire : sans lui, chaque requête de page ferait deux requêtes SQL
+// (titres SEO + contenu éditorial). 60 s suffit — un éditeur voit ses
+// changements dans la minute, et le serveur ne touche la base qu'une fois par
+// minute au lieu d'une fois par visiteur.
+let cache: { at: number; seo: OverrideMap; content: ContentMap } | null = null;
 let refreshing = false;
+
 const CACHE_TTL_MS = 60_000;
 
 /**
@@ -364,15 +473,15 @@ const CACHE_TTL_MS = 60_000;
  * publique ne doit pas dépendre de la base pour s'afficher. Si la base est
  * lente ou indisponible, on sert les textes par défaut et le site reste rapide.
  */
-function refreshSeoOverrides(): void {
+function refreshCache(): void {
   if (refreshing) return;
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return;
   refreshing = true;
-  listPublishedPages()
-    .then((pages) => {
-      const out: OverrideMap = {};
+  Promise.all([listPublishedPages(), listAllContent()])
+    .then(([pages, rows]) => {
+      const seo: OverrideMap = {};
       for (const p of pages) {
-        out[p.slug] = {
+        seo[p.slug] = {
           tr: { title: p.seoTitleTr, description: p.seoDescTr },
           fr: { title: p.seoTitleFr, description: p.seoDescFr },
           en: { title: p.seoTitleEn, description: p.seoDescEn },
@@ -380,7 +489,12 @@ function refreshSeoOverrides(): void {
           ru: { title: p.seoTitleRu, description: p.seoDescRu },
         };
       }
-      cache = { at: Date.now(), data: out };
+      const content: ContentMap = {};
+      for (const row of rows) {
+        const byLocale = (content[row.pageSlug] ??= {});
+        (byLocale[row.locale] ??= {})[row.key] = row.value;
+      }
+      cache = { at: Date.now(), seo, content };
     })
     .catch(() => {
       // Base indisponible : on garde le cache précédent (ou rien) et on
@@ -391,22 +505,46 @@ function refreshSeoOverrides(): void {
     });
 }
 
-function currentSeoOverrides(): OverrideMap {
-  refreshSeoOverrides();
-  return cache?.data ?? {};
+function currentCache(): { seo: OverrideMap; content: ContentMap } {
+  refreshCache();
+  return cache ?? { seo: {}, content: {} };
 }
 
 export async function renderPageAsync({ pathname, html }: RenderInput): Promise<string> {
-  return renderPage({ pathname, html }, currentSeoOverrides());
+  // Fiche produit : le HTML est construit depuis la ligne de catalogue. La
+  // fiche est déjà en cache court (résolue pour le statut HTTP), donc le rendu
+  // ne déclenche pas de seconde requête SQL.
+  const { locale, path } = splitLocale(pathname);
+  const productCode = segmentAfter(normalizePath(path), "/urun/");
+  if (productCode) {
+    try {
+      const product = await resolveProduct(decodeSafe(productCode));
+      if (product) return renderProductPage(html, locale, product);
+    } catch {
+      // Base indisponible : on rend le shell, le client fera son propre appel.
+    }
+  }
+
+  const { seo, content } = currentCache();
+  return renderPage({ pathname, html }, seo, content);
 }
 
 export function renderPage(
   { pathname, html }: RenderInput,
   overrides: OverrideMap = {},
+  content: ContentMap = {},
 ): string {
   const { locale, path } = splitLocale(pathname);
-  const route = routeByPath(path);
-  const meta = LOCALE_META[locale];
+
+  // Pages à contenu éditorial (institutionnel, légal) : titre, description,
+  // canonical et hreflang viennent du contenu de la page, pas du shell.
+  const clean = normalizePath(path);
+  const institutional = segmentAfter(clean, "/kurumsal/");
+  if (institutional) return renderInstitutionalPage(html, locale, institutional);
+  const legal = segmentAfter(clean, "/yasal/");
+  if (legal) return renderLegalPage(html, locale, legal);
+
+  const route = routeByPath(clean);
 
   // Page inconnue ou privée : on renvoie le shell tel quel (noindex pour le privé).
   if (!route) {
@@ -428,47 +566,406 @@ export function renderPage(
   const canonical = localizedUrl(locale, route.path);
   const ogImage = `${SITE_URL}${route.ogImage ?? "/images/slider.jpg"}`;
 
-  const alternates = LOCALES.map(
-    (l) => `<link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, route.path)}" />`,
-  ).join("\n    ");
-  const xDefault = `<link rel="alternate" hreflang="x-default" href="${localizedUrl(DEFAULT_LOCALE, route.path)}" />`;
+  const alternates = allLocaleAlternates(route.path);
 
   const graph: object[] = [ORG, breadcrumb(locale, route)];
   if (route.page === "contact") graph.push(localBusiness(locale));
   const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
 
-  const head = [
-    `<title>${esc(copy.title)}</title>`,
-    `<meta name="description" content="${esc(copy.description)}" />`,
-    `<link rel="canonical" href="${canonical}" />`,
-    alternates,
-    xDefault,
-    `<meta property="og:type" content="website" />`,
+  return injectPage(
+    html,
+    locale,
+    renderHead({
+      locale,
+      title: copy.title,
+      description: copy.description,
+      canonical,
+      alternates,
+      ogImage,
+      jsonLd,
+    }),
+    prerenderBody(locale, route, content),
+  );
+}
+
+// ── En-tête et injection dans le shell ───────────────────────────────────────
+/** hreflang de toutes les langues servies : pages fixes et fiches produit. */
+function allLocaleAlternates(path: string): string {
+  return (
+    LOCALES.map(
+      (l) => `<link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
+    ).join("\n    ") +
+    `\n    <link rel="alternate" hreflang="x-default" href="${localizedUrl(DEFAULT_LOCALE, path)}" />`
+  );
+}
+
+type HeadInput = {
+  locale: Locale;
+  title: string;
+  description: string;
+  canonical: string;
+  alternates: string;
+  ogImage: string;
+  /** `website` par défaut ; `product` pour une fiche de catalogue. */
+  ogType?: string;
+  jsonLd: string;
+};
+
+function renderHead(h: HeadInput): string {
+  const meta = LOCALE_META[h.locale];
+  return [
+    `<title>${esc(h.title)}</title>`,
+    `<meta name="description" content="${esc(h.description)}" />`,
+    `<link rel="canonical" href="${h.canonical}" />`,
+    h.alternates,
+    `<meta property="og:type" content="${h.ogType ?? "website"}" />`,
     `<meta property="og:site_name" content="MES Savunma" />`,
     `<meta property="og:locale" content="${meta.htmlLang}" />`,
-    `<meta property="og:title" content="${esc(copy.title)}" />`,
-    `<meta property="og:description" content="${esc(copy.description)}" />`,
-    `<meta property="og:url" content="${canonical}" />`,
-    `<meta property="og:image" content="${ogImage}" />`,
+    `<meta property="og:title" content="${esc(h.title)}" />`,
+    `<meta property="og:description" content="${esc(h.description)}" />`,
+    `<meta property="og:url" content="${h.canonical}" />`,
+    `<meta property="og:image" content="${h.ogImage}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${esc(copy.title)}" />`,
-    `<meta name="twitter:description" content="${esc(copy.description)}" />`,
-    `<meta name="twitter:image" content="${ogImage}" />`,
-    `<script type="application/ld+json">${jsonLd}</script>`,
+    `<meta name="twitter:title" content="${esc(h.title)}" />`,
+    `<meta name="twitter:description" content="${esc(h.description)}" />`,
+    `<meta name="twitter:image" content="${h.ogImage}" />`,
+    `<script type="application/ld+json">${h.jsonLd}</script>`,
   ].join("\n    ");
+}
 
-  let out = html
+function injectPage(html: string, locale: Locale, head: string, body: string): string {
+  const meta = LOCALE_META[locale];
+  return html
     .replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`)
     .replace(/<title>[\s\S]*?<\/title>/i, "")
-    .replace(/<head>/i, `<head>\n    ${head}`);
+    .replace(/<head>/i, `<head>\n    ${head}`)
+    .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`);
+}
 
-  // Corps pré-rendu : React le remplace au montage (createRoot, pas hydrate).
-  out = out.replace(/<div id="root"><\/div>/i, `<div id="root">${prerenderBody(locale, route)}</div>`);
-  return out;
+// ── Pages institutionnelles et légales ──────────────────────────────────────
+// Ces pages figuraient dans le sitemap mais recevaient le HTML générique :
+// titre « App », aucune description, aucun canonical. Leur contenu est rédigé
+// en TR / FR / AR ; les autres langues réutilisent le repli du client (TR en
+// institutionnel, FR en légal) et sont canonisées sur cette langue.
+
+/** Tronque une description à la longueur utile pour les résultats de recherche. */
+function clip(text: string, max = 160): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 60 ? cut.slice(0, space) : cut).replace(/[.,;:—–-]+$/, "")}…`;
+}
+
+/**
+ * hreflang des seules langues où la page est réellement rédigée ; `x-default`
+ * pointe sur la langue de repli, celle que sert une langue non rédigée.
+ */
+function alternatesFor(path: string, locales: readonly ContentLocale[], fallback: ContentLocale): string {
+  return (
+    locales
+      .map(
+        (l) =>
+          `<link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
+      )
+      .join("\n    ") +
+    `\n    <link rel="alternate" hreflang="x-default" href="${localizedUrl(fallback, path)}" />`
+  );
+}
+
+/** Langue réellement rédigée : la langue demandée, sinon le repli de la famille de pages. */
+function contentLocaleFor(locale: Locale, fallback: ContentLocale): ContentLocale {
+  return (CONTENT_LOCALES as readonly string[]).includes(locale) ? (locale as ContentLocale) : fallback;
+}
+
+/** Page institutionnelle dans la langue demandée, ou son repli TR (comme le client). */
+function findInstitutional(
+  slug: string,
+  locale: Locale,
+): { page: (typeof INSTITUTIONAL.tr)[number]; contentLocale: ContentLocale } | null {
+  const contentLocale = contentLocaleFor(locale, "tr");
+  const page = INSTITUTIONAL[contentLocale].find((p) => p.slug === slug);
+  return page ? { page, contentLocale } : null;
+}
+
+/** Page légale dans la langue demandée, ou son repli FR (comme le client). */
+function findLegal(
+  slug: string,
+  locale: Locale,
+): { doc: (typeof LEGAL_DOCS)[number]; contentLocale: ContentLocale } | null {
+  const doc = LEGAL_DOCS.find((d) => d.slug === slug);
+  return doc ? { doc, contentLocale: contentLocaleFor(locale, "fr") } : null;
+}
+
+function renderInstitutionalPage(html: string, locale: Locale, slug: string): string {
+  const found = findInstitutional(slug, locale);
+  // Slug inconnu : le serveur répond déjà 404, on laisse le shell intact.
+  if (!found) return html;
+  const { page, contentLocale } = found;
+  const path = `/kurumsal/${page.slug}`;
+  const canonical = localizedUrl(contentLocale, path);
+
+  // Le titre éditorial est une phrase d'accroche : le libellé de rubrique
+  // (Ar-Ge, Üretim, Références…) est le mot-clé que cherche le visiteur.
+  const title = `${page.crumb} — ${page.title} | MES Savunma`;
+  const description = clip(page.sub);
+
+  const graph: object[] = [
+    ORG,
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: t(contentLocale, "nav.home"), item: localizedUrl(contentLocale, "/") },
+        { "@type": "ListItem", position: 2, name: t(contentLocale, "nav.company"), item: localizedUrl(contentLocale, "/kurumsal") },
+        { "@type": "ListItem", position: 3, name: page.crumb, item: canonical },
+      ],
+    },
+    {
+      "@type": "WebPage",
+      "@id": `${canonical}#page`,
+      url: canonical,
+      name: title,
+      description,
+      inLanguage: LOCALE_META[contentLocale].htmlLang,
+      about: { "@id": `${SITE_URL}/#organization` },
+    },
+  ];
+
+  const head = renderHead({
+    locale: contentLocale,
+    title,
+    description,
+    canonical,
+    alternates: alternatesFor(path, CONTENT_LOCALES, "tr"),
+    ogImage: `${SITE_URL}/images/components.jpg`,
+    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+  });
+
+  const sections = page.sections
+    .map(
+      (s) =>
+        `<section><h2>${esc(s.title)}</h2>` +
+        (s.body ? `<p>${esc(s.body)}</p>` : "") +
+        (s.items
+          ? `<ul>${s.items.map((it) => `<li><strong>${esc(it.title)}</strong> — ${esc(it.text)}</li>`).join("")}</ul>`
+          : "") +
+        (s.chips ? `<ul>${s.chips.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : "") +
+        `</section>`,
+    )
+    .join("");
+
+  const body =
+    `<main><h1>${esc(page.title)}</h1><p>${esc(page.sub)}</p>${sections}` +
+    `<section><h2>${esc(page.cta.title)}</h2><p>${esc(page.cta.body)}</p></section>` +
+    `<p><a href="/${contentLocale}/kurumsal">${esc(t(contentLocale, "nav.company"))}</a> · ` +
+    `<a href="/${contentLocale}/iletisim">${esc(t(contentLocale, "nav.contact"))}</a></p></main>`;
+
+  return injectPage(html, contentLocale, head, body);
+}
+
+function renderLegalPage(html: string, locale: Locale, slug: string): string {
+  const found = findLegal(slug, locale);
+  if (!found) return html;
+  const { doc, contentLocale } = found;
+
+  const docTitle =
+    contentLocale === "tr" ? doc.titleTr : contentLocale === "ar" ? doc.titleAr : doc.titleFr;
+  const intro =
+    contentLocale === "tr" ? doc.introTr : contentLocale === "ar" ? doc.introAr : doc.introFr;
+  const blocks: LegalBlock[] =
+    contentLocale === "tr" ? doc.bodyTr : contentLocale === "ar" ? doc.bodyAr : doc.bodyFr;
+
+  const path = `/yasal/${doc.slug}`;
+  const canonical = localizedUrl(contentLocale, path);
+  const title = `${docTitle} — MES Savunma`;
+  const description = clip(intro);
+
+  const graph: object[] = [
+    ORG,
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: t(contentLocale, "nav.home"), item: localizedUrl(contentLocale, "/") },
+        { "@type": "ListItem", position: 2, name: docTitle, item: canonical },
+      ],
+    },
+    {
+      "@type": "WebPage",
+      "@id": `${canonical}#page`,
+      url: canonical,
+      name: title,
+      description,
+      inLanguage: LOCALE_META[contentLocale].htmlLang,
+      isPartOf: { "@id": `${SITE_URL}/#organization` },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+  ];
+
+  const head = renderHead({
+    locale: contentLocale,
+    title,
+    description,
+    canonical,
+    // Repli FR : c'est le texte que sert une URL EN / RU, donc le x-default.
+    alternates: alternatesFor(path, CONTENT_LOCALES, "fr"),
+    ogImage: `${SITE_URL}/images/components.jpg`,
+    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+  });
+
+  // Le corps complet est pré-rendu : un crawler lit le contrat/l'information
+  // légale en entier, sans exécuter le JS.
+  const body =
+    `<main><article><h1>${esc(docTitle)}</h1><p>${esc(intro)}</p>` +
+    blocks
+      .map((b) => {
+        if (b.kind === "h") return `<h2>${esc(b.text)}</h2>`;
+        if (b.kind === "list") return `<ul>${b.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`;
+        return `<p>${esc(b.text)}</p>`;
+      })
+      .join("") +
+    `</article><p><a href="/${contentLocale}/iletisim">${esc(t(contentLocale, "nav.contact"))}</a></p></main>`;
+
+  return injectPage(html, contentLocale, head, body);
+}
+
+// ── Fiche produit : titre, description et JSON-LD depuis la base ─────────────
+// Sans ce rendu, les 3 500 fiches répondaient 200 avec le titre générique de
+// l'index : Google recevait des milliers de pages indiscernables.
+
+/** Colonnes traduites du catalogue, dans l'ordre de repli du client. */
+const PRODUCT_TEXT: Record<"name" | "spec", Record<Locale, keyof ProductRow>> = {
+  name: { fr: "nameFr", tr: "nameTr", en: "nameEn", ar: "nameAr", ru: "nameRu" },
+  spec: { fr: "specFr", tr: "specTr", en: "specEn", ar: "specAr", ru: "specRu" },
+};
+
+/**
+ * Nom ou spécification dans la langue demandée.
+ * Même repli que `pickLocalized` côté client : langue, anglais, puis turc
+ * (langue de référence du catalogue).
+ */
+function productText(product: ProductRow, field: "name" | "spec", locale: Locale): string {
+  const columns = PRODUCT_TEXT[field];
+  for (const candidate of [columns[locale], columns.en, columns.tr]) {
+    const value = product[candidate];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+/** Description factuelle : spécification, plateforme, référence, fabricant. */
+function productDescription(product: ProductRow, locale: Locale): string {
+  const name = productText(product, "name", locale);
+  const spec = productText(product, "spec", locale);
+  const reference = product.nsn
+    ? `NSN ${product.nsn}`
+    : product.partNumber
+      ? `P/N ${product.partNumber}`
+      : product.code;
+  return [spec || name, product.platform, reference, "MES Savunma, Konya"]
+    .filter((part) => Boolean(part && part.trim()))
+    .join(" · ");
+}
+
+function renderProductPage(html: string, locale: Locale, product: ProductRow): string {
+  const name = productText(product, "name", locale);
+  const spec = productText(product, "spec", locale);
+
+  // URL canonique : toujours le code stock (celui des liens et du sitemap),
+  // même si la page a été atteinte par un NSN ou une ancienne adresse.
+  const canonicalCode = product.stockCode?.trim() || product.code;
+  const productPath = `/urun/${encodeURIComponent(canonicalCode)}`;
+  const canonical = localizedUrl(locale, productPath);
+  const ogImage = product.imageKey ? `${SITE_URL}${product.imageKey}` : `${SITE_URL}/images/components.jpg`;
+
+  const alternates = allLocaleAlternates(productPath);
+
+  const title = `${name}${product.nsn ? ` — NSN ${product.nsn}` : ""} | MES Savunma`;
+  const description = clip(productDescription(product, locale));
+
+  // NSN, P/N et code stock sont des propriétés vérifiables : on les expose
+  // plutôt que de fabriquer un prix ou une disponibilité que l'entreprise ne
+  // publie pas.
+  const properties: object[] = [];
+  if (product.nsn) properties.push({ "@type": "PropertyValue", propertyID: "NSN", value: product.nsn });
+  if (product.partNumber) properties.push({ "@type": "PropertyValue", propertyID: "P/N", value: product.partNumber });
+  if (product.stockCode) properties.push({ "@type": "PropertyValue", propertyID: "stockCode", value: product.stockCode });
+
+  const graph: object[] = [
+    ORG,
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: t(locale, "nav.home"), item: localizedUrl(locale, "/") },
+        { "@type": "ListItem", position: 2, name: t(locale, "nav.products"), item: localizedUrl(locale, "/urunler") },
+        { "@type": "ListItem", position: 3, name, item: canonical },
+      ],
+    },
+    {
+      "@type": "Product",
+      "@id": `${canonical}#product`,
+      name,
+      description,
+      sku: product.code,
+      ...(product.partNumber ? { mpn: product.partNumber } : {}),
+      category: product.platform,
+      image: ogImage,
+      url: canonical,
+      brand: { "@type": "Brand", name: "MES Savunma" },
+      manufacturer: { "@id": `${SITE_URL}/#organization` },
+      ...(properties.length > 0 ? { additionalProperty: properties } : {}),
+    },
+  ];
+
+  const head = renderHead({
+    locale,
+    title,
+    description,
+    canonical,
+    alternates,
+    ogImage,
+    ogType: "product",
+    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+  });
+
+  const rows = [
+    product.nsn ? `<li>NSN : ${esc(product.nsn)}</li>` : "",
+    product.partNumber ? `<li>P/N : ${esc(product.partNumber)}</li>` : "",
+    product.stockCode ? `<li>${esc(t(locale, "detail.stockCode"))} : ${esc(product.stockCode)}</li>` : "",
+    `<li>${esc(t(locale, "feat.platform"))} : ${esc(product.platform)}</li>`,
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const body =
+    `<main><h1>${esc(name)}</h1>` +
+    `<p>${esc(spec || name)}</p><ul>${rows}</ul>` +
+    `<p><a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +
+    `<a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
+
+  return injectPage(html, locale, head, body);
 }
 
 // ── sitemap.xml / robots.txt / llms.txt ──────────────────────────────────────
-export function sitemapXml(): string {
+const SITEMAP_TTL_MS = 10 * 60_000;
+let sitemapCache: { at: number; xml: string } | null = null;
+
+/** URL simple, sans alternates (catalogue). */
+function plainUrl(loc: string): string {
+  return `  <url>\n    <loc>${loc}</loc>\n  </url>`;
+}
+
+/**
+ * Sitemap complet : pages fixes (avec alternates hreflang), pages
+ * institutionnelles et légales, puis les références du catalogue dans les 5
+ * langues. Sans elles, le sitemap ne décrivait que 25 URL sur un site qui en
+ * sert plusieurs milliers.
+ *
+ * Calculé une fois puis gardé 10 min : 3 500 lignes × 5 langues à chaque
+ * requête serait un gaspillage, et le cache évite aussi de marteler la base.
+ */
+export async function sitemapXml(): Promise<string> {
+  if (sitemapCache && Date.now() - sitemapCache.at < SITEMAP_TTL_MS) return sitemapCache.xml;
+
   const urls = ROUTES.flatMap((route) =>
     LOCALES.map((l) => {
       const alts = LOCALES.map(
@@ -481,8 +978,31 @@ export function sitemapXml(): string {
         `${alts}\n  </url>`
       );
     }),
-  ).join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
+  );
+
+  // Pages institutionnelles et légales : rédigées en TR / FR / AR uniquement,
+  // donc pas de variante EN / RU à déclarer.
+  for (const locale of ["tr", "fr", "ar"] as Locale[]) {
+    for (const slug of INSTITUTIONAL_SLUGS) urls.push(plainUrl(localizedUrl(locale, `/kurumsal/${slug}`)));
+    for (const slug of LEGAL_SLUGS) urls.push(plainUrl(localizedUrl(locale, `/yasal/${slug}`)));
+  }
+
+  let complete = true;
+  try {
+    const products = await listProductSitemapEntries();
+    for (const p of products) {
+      const code = encodeURIComponent(p.stockCode ?? p.code);
+      for (const locale of LOCALES) urls.push(plainUrl(localizedUrl(locale, `/urun/${code}`)));
+    }
+  } catch {
+    // Base indisponible : on sert les pages fixes plutôt qu'une 500, et on ne
+    // met pas ce sitemap partiel en cache.
+    complete = false;
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`;
+  if (complete) sitemapCache = { at: Date.now(), xml };
+  return xml;
 }
 
 export function robotsTxt(): string {
