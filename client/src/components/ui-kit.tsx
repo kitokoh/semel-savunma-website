@@ -122,7 +122,7 @@ export function EmptyState({
 export function Spinner({ label }: { label?: string }) {
   return (
     <div className="flex items-center gap-2.5 py-8 text-sm text-muted-foreground">
-      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-hairline border-t-brass" />
+      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-hairline border-t-brand" />
       {label}
     </div>
   );

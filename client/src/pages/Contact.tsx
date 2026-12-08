@@ -118,8 +118,8 @@ export default function Contact() {
               <h2 className="display-sm mb-6 text-ink">{t("con.formTitle")}</h2>
 
               {result ? (
-                <div className="border border-brass/40 bg-brass/5 p-6">
-                  <div className="mb-3 flex h-10 w-10 items-center justify-center border border-brass text-brass">
+                <div className="border border-brand/40 bg-brand/5 p-6">
+                  <div className="mb-3 flex h-10 w-10 items-center justify-center border border-brand text-brand">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <path d="m5 13 4 4L19 7" />
                     </svg>
@@ -127,7 +127,7 @@ export default function Contact() {
                   <h3 className="font-display text-xl font-semibold text-ink">{t("con.successTitle")}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t("con.successBody")}</p>
 
-                  <dl className="mt-4 border-t border-brass/25 pt-3">
+                  <dl className="mt-4 border-t border-brand/25 pt-3">
                     <dt className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
                       {t("con.successRef")}
                     </dt>
@@ -136,7 +136,7 @@ export default function Contact() {
                     </dd>
                   </dl>
 
-                  <p className="mt-4 border-t border-brass/25 pt-3 text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-4 border-t border-brand/25 pt-3 text-xs leading-relaxed text-muted-foreground">
                     {result.emailSent ? t("con.successMailed") : t("con.successStored")}
                   </p>
 
@@ -154,7 +154,7 @@ export default function Contact() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="field">
                       <label htmlFor="fullName">
-                        {t("con.name")} <span className="text-brass">*</span>
+                        {t("con.name")} <span className="text-brand">*</span>
                       </label>
                       <input
                         id="fullName"
@@ -182,7 +182,7 @@ export default function Contact() {
 
                     <div className="field">
                       <label htmlFor="email">
-                        {t("con.email")} <span className="text-brass">*</span>
+                        {t("con.email")} <span className="text-brand">*</span>
                       </label>
                       <input
                         id="email"
@@ -252,7 +252,7 @@ export default function Contact() {
 
                   <div className="field">
                     <label htmlFor="message">
-                      {t("con.message")} <span className="text-brass">*</span>
+                      {t("con.message")} <span className="text-brand">*</span>
                     </label>
                     <textarea
                       id="message"
@@ -283,7 +283,7 @@ export default function Contact() {
 
                   {/* Honest status: says whether mail delivery is actually wired. */}
                   {delivery.data && !delivery.data.configured && (
-                    <p className="border-s-2 border-brass bg-paper-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                    <p className="border-s-2 border-brand bg-paper-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                       {t("con.successStored")}
                     </p>
                   )}
@@ -296,7 +296,7 @@ export default function Contact() {
           <Reveal>
             <div className="space-y-6">
               <div className="border border-hairline bg-paper-2 p-6">
-                <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">
+                <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
                   {t("con.infoTitle")}
                 </h3>
                 <dl className="space-y-4 text-sm">
@@ -307,16 +307,16 @@ export default function Contact() {
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.phoneLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href="tel:+905161672310" dir="ltr" className="font-medium text-ink hover:text-brass">
-                        +90 516 167 23 10
+                      <a href={`tel:${COMPANY.phoneHref}`} dir="ltr" className="font-medium text-ink hover:text-brand">
+                        {COMPANY.phone}
                       </a>
                     </dd>
                   </div>
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.emailLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href="mailto:info@messavunma.com" dir="ltr" className="font-medium text-ink hover:text-brass">
-                        info@messavunma.com
+                      <a href={`mailto:${COMPANY.email}`} dir="ltr" className="font-medium text-ink hover:text-brand">
+                        {COMPANY.email}
                       </a>
                     </dd>
                   </div>
@@ -328,13 +328,13 @@ export default function Contact() {
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">WhatsApp</dt>
                     <dd className="mt-0.5">
                       <a
-                        href="https://wa.me/905161672310"
+                        href={`https://wa.me/${COMPANY.phoneHref.replace("+", "")}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         dir="ltr"
-                        className="font-medium text-ink hover:text-brass"
+                        className="font-medium text-ink hover:text-brand"
                       >
-                        +90 516 167 23 10
+                        {COMPANY.phone}
                       </a>
                     </dd>
                   </div>
@@ -342,10 +342,10 @@ export default function Contact() {
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.mapLabel")}</dt>
                     <dd className="mt-0.5">
                       <a
-                        href="https://www.google.com/maps/search/?api=1&query=Fevzi%C3%A7akmak+Mahallesi+10560+Sokak+No+5+Karatay+Konya"
+                        href="https://www.google.com/maps/search/?api=1&query=Tatl%C4%B1cak+Mahallesi+Mesnevi-1+Sokak+A+Blok+No+43+B+Karatay+Konya"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium text-ink hover:text-brass"
+                        className="font-medium text-ink hover:text-brand"
                       >
                         {t("con.mapCta")} ↗
                       </a>
@@ -392,11 +392,11 @@ export default function Contact() {
               </div>
 
               <div className="border border-hairline bg-white p-6">
-                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">{t("con.tipsTitle")}</h3>
+                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">{t("con.tipsTitle")}</h3>
                 <ul className="space-y-2.5">
                   {[1, 2, 3, 4].map((i) => (
                     <li key={i} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 bg-brass" aria-hidden="true" />
+                      <span className="mt-1.5 h-1 w-1 shrink-0 bg-brand" aria-hidden="true" />
                       {t(`con.tip${i}` as "con.tip1")}
                     </li>
                   ))}

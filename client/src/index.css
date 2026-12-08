@@ -6,7 +6,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ── Semel Savunma design tokens ───────────────────────────────────────────────
-   Ink #0d1117 · Steel #161d26 · Paper #f6f4ef · Gold #957b36 · Sage #999b8c
+   Ink #0d1117 · Steel #161d26 · Paper #f6f4ef · Bleu institutionnel turc #0047ba · Sage #999b8c
    Sharp corners, hairline rules, condensed display type. */
 :root {
   --radius: 0.125rem;
@@ -24,21 +24,21 @@
   --secondary-foreground: hsl(215 25% 8%);
   --muted: hsl(42 14% 90%);
   --muted-foreground: hsl(215 10% 40%);
-  --accent: hsl(44 47% 40%);            /* MES gold #957b36 */
+  --accent: hsl(217 100% 36.5%);        /* bleu institutionnel turc #0047ba */
   --accent-foreground: hsl(42 30% 97%);
   --destructive: hsl(2 62% 44%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(42 12% 83%);
   --input: hsl(42 12% 78%);
-  --ring: hsl(44 47% 40%);
+  --ring: hsl(217 100% 36.5%);
 
   /* brand extras */
   --ink: hsl(215 25% 8%);
   --steel: hsl(214 22% 13%);
   --paper: hsl(42 24% 95%);
   --paper-2: hsl(42 20% 91%);
-  --brass: hsl(44 47% 40%);
-  --brass-soft: hsl(44 42% 55%);
+  --brand: hsl(217 100% 36.5%);
+  --brand-soft: hsl(213 62% 53%);
   --sage: hsl(75 8% 58%);
   --hairline: hsl(42 12% 83%);
 }
@@ -56,13 +56,13 @@
   --secondary-foreground: hsl(40 22% 94%);
   --muted: hsl(207 14% 20%);
   --muted-foreground: hsl(40 8% 66%);
-  --accent: hsl(35 52% 52%);
+  --accent: hsl(212 73% 67%);
   --accent-foreground: hsl(210 18% 9%);
   --destructive: hsl(2 55% 48%);
   --destructive-foreground: hsl(0 0% 100%);
   --border: hsl(207 12% 24%);
   --input: hsl(207 12% 28%);
-  --ring: hsl(35 52% 52%);
+  --ring: hsl(212 73% 67%);
 }
 
 @theme inline {
@@ -90,8 +90,8 @@
   --color-steel: var(--steel);
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
-  --color-brass: var(--brass);
-  --color-brass-soft: var(--brass-soft);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-sage: var(--sage);
   --color-hairline: var(--hairline);
 
@@ -136,11 +136,11 @@
     text-wrap: balance;
   }
   ::selection {
-    background: var(--brass);
+    background: var(--brand);
     color: #fff;
   }
   :focus-visible {
-    outline: 2px solid var(--brass);
+    outline: 2px solid var(--brand);
     outline-offset: 2px;
   }
 }
@@ -180,7 +180,7 @@
     font-size: 0.6875rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--brass);
+    color: var(--brand);
     font-weight: 500;
   }
   html[lang="ar"] .eyebrow {
@@ -228,9 +228,9 @@
     cursor: not-allowed;
   }
   .btn--primary {
-    background: var(--brass);
+    background: var(--brand);
     color: #fff;
-    border-color: var(--brass);
+    border-color: var(--brand);
   }
   .btn--primary:hover:not(:disabled) {
     background: hsl(44 50% 33%);
@@ -305,7 +305,7 @@
   .textarea:focus,
   .select:focus {
     outline: none;
-    border-color: var(--brass);
+    border-color: var(--brand);
     box-shadow: 0 0 0 3px hsl(44 47% 40% / 0.16);
   }
   .textarea {

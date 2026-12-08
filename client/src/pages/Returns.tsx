@@ -79,7 +79,7 @@ export default function Returns() {
                     {result.reference}
                   </p>
                   {!result.emailSent && (
-                    <p className="mt-4 border-s-2 border-brass bg-white px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-4 border-s-2 border-brand bg-white px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                       {t("ret.okStored")}
                     </p>
                   )}
@@ -92,7 +92,7 @@ export default function Returns() {
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div className="field">
                       <label htmlFor="email">
-                        {t("ret.email")} <span className="text-brass">*</span>
+                        {t("ret.email")} <span className="text-brand">*</span>
                       </label>
                       <input
                         id="email"
@@ -111,7 +111,7 @@ export default function Returns() {
 
                     <div className="field">
                       <label htmlFor="orderReference">
-                        {t("ret.order")} <span className="text-brass">*</span>
+                        {t("ret.order")} <span className="text-brand">*</span>
                       </label>
                       <input
                         id="orderReference"
@@ -190,13 +190,13 @@ export default function Returns() {
           <Reveal>
             <div className="space-y-6">
               <div className="border border-hairline bg-paper-2 p-6">
-                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">{t("ret.helpTitle")}</h3>
+                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">{t("ret.helpTitle")}</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("ret.helpBody")}</p>
                 <dl className="mt-5 space-y-3 text-sm">
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.emailLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href={`mailto:${COMPANY.email}`} dir="ltr" className="font-medium text-ink hover:text-brass">
+                      <a href={`mailto:${COMPANY.email}`} dir="ltr" className="font-medium text-ink hover:text-brand">
                         {COMPANY.email}
                       </a>
                     </dd>
@@ -204,7 +204,7 @@ export default function Returns() {
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.phoneLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href={`tel:${COMPANY.phone.replace(/\s/g, "")}`} dir="ltr" className="font-medium text-ink hover:text-brass">
+                      <a href={`tel:${COMPANY.phone.replace(/\s/g, "")}`} dir="ltr" className="font-medium text-ink hover:text-brand">
                         {COMPANY.phone}
                       </a>
                     </dd>
@@ -213,13 +213,13 @@ export default function Returns() {
               </div>
 
               <div className="border border-hairline bg-white p-6">
-                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">{t("ret.legalTitle")}</h3>
+                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">{t("ret.legalTitle")}</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("ret.legalBody")}</p>
                 <div className="mt-4 flex flex-col gap-2">
-                  <Link href="/yasal/mesafeli-satis-sozlesmesi" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brass">
+                  <Link href="/yasal/mesafeli-satis-sozlesmesi" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
                     {t("ret.legalDistance")} →
                   </Link>
-                  <Link href="/yasal/iptal-ve-iade" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brass">
+                  <Link href="/yasal/iptal-ve-iade" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
                     {t("ret.legalWithdrawal")} →
                   </Link>
                 </div>

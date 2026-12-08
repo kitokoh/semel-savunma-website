@@ -57,7 +57,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "5. Teslimat kontrolü ve uygunsuzluk" },
     {
       kind: "p",
-      text: "Eksik, yanlış veya hasarlı ürün bildiriminde sipariş numarası, ilgili parça ve fotoğrafların paylaşılması incelemeyi kolaylaştırır. Teslim almak, ayıplı ürünü kabul etmek veya kanuni haklardan vazgeçmek anlamına gelmez. Uygunsuzlukla ilgili talep info@messavunma.com adresine iletilebilir.",
+      text: "Eksik, yanlış veya hasarlı ürün bildiriminde sipariş numarası, ilgili parça ve fotoğrafların paylaşılması incelemeyi kolaylaştırır. Teslim almak, ayıplı ürünü kabul etmek veya kanuni haklardan vazgeçmek anlamına gelmez. Uygunsuzlukla ilgili talep info@semelsavunma.com adresine iletilebilir.",
     },
 
     { kind: "h", text: "6. Cayma, iptal ve iade" },
@@ -125,7 +125,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "5. Contrôle à la livraison et non-conformité" },
     {
       kind: "p",
-      text: "En cas de produit manquant, erroné ou endommagé, communiquer le numéro de commande, la pièce concernée et des photos facilite l'examen. La réception ne vaut ni acceptation d'un produit défectueux ni renonciation aux droits légaux. Toute réclamation de non-conformité peut être adressée à info@messavunma.com.",
+      text: "En cas de produit manquant, erroné ou endommagé, communiquer le numéro de commande, la pièce concernée et des photos facilite l'examen. La réception ne vaut ni acceptation d'un produit défectueux ni renonciation aux droits légaux. Toute réclamation de non-conformité peut être adressée à info@semelsavunma.com.",
     },
 
     { kind: "h", text: "6. Rétractation, annulation et retour" },
@@ -193,7 +193,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "٥. فحص التسليم وعدم المطابقة" },
     {
       kind: "p",
-      text: "عند الإبلاغ عن منتج ناقص أو خاطئ أو تالف، يسهّل تقديم رقم الطلب والقطعة المعنية والصور عملية الفحص. ولا يُعد الاستلام قبولًا لمنتج معيب أو تنازلًا عن الحقوق القانونية. ويمكن إرسال الطلبات المتعلقة بعدم المطابقة إلى info@messavunma.com.",
+      text: "عند الإبلاغ عن منتج ناقص أو خاطئ أو تالف، يسهّل تقديم رقم الطلب والقطعة المعنية والصور عملية الفحص. ولا يُعد الاستلام قبولًا لمنتج معيب أو تنازلًا عن الحقوق القانونية. ويمكن إرسال الطلبات المتعلقة بعدم المطابقة إلى info@semelsavunma.com.",
     },
 
     { kind: "h", text: "٦. الإلغاء والإرجاع وحق العدول" },

@@ -2,6 +2,7 @@ import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
+import { COMPANY } from "@/content/legal";
 
 /** Contenu éditorial localisé : une entrée par langue. */
 type Tri = Record<Locale, string>;
@@ -195,7 +196,7 @@ export default function Corporate() {
                   {[1, 2, 3, 4].map((i) => (
                     <li key={i} className="py-4">
                       <b className="flex items-baseline gap-3 text-[0.9375rem] font-semibold text-ink">
-                        <span className="font-mono text-[0.625rem] text-brass">0{i}</span>
+                        <span className="font-mono text-[0.625rem] text-brand">0{i}</span>
                         {t(`pos.diff${i}` as "pos.diff1")}
                       </b>
                       <span className="mt-1 block ps-7 text-sm leading-relaxed text-muted-foreground">
@@ -277,11 +278,11 @@ export default function Corporate() {
             ].map((c, i) => (
               <Reveal key={c.n} delay={i * 50}>
                 <div className="flex h-full flex-col bg-white p-6 md:p-8">
-                  <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brass">{c.n}</span>
+                  <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brand">{c.n}</span>
                   <p className="mt-2 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-muted-foreground">{c.t}</p>
                   <h3 className="mt-2 font-display text-lg font-semibold text-ink">{c.h}</h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{c.b}</p>
-                  <Link href={c.href} className="mt-5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brass">
+                  <Link href={c.href} className="mt-5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
                     {c.link} <span className="arw">→</span>
                   </Link>
                 </div>
@@ -336,7 +337,7 @@ export default function Corporate() {
                 ].map((it, i) => (
                   <li key={it.t} className="py-4">
                     <b className="flex items-baseline gap-3 text-[0.9375rem] font-semibold text-ink">
-                      <span className="font-mono text-[0.625rem] text-brass">0{i + 1}</span>
+                      <span className="font-mono text-[0.625rem] text-brand">0{i + 1}</span>
                       {it.t}
                     </b>
                     <span className="mt-1 block ps-7 text-sm leading-relaxed text-muted-foreground">{it.b}</span>
@@ -369,8 +370,8 @@ export default function Corporate() {
             {TIMELINE.map((item, i) => (
               <Reveal key={item.year} delay={i * 50}>
                 <li className="relative pb-9 last:pb-0">
-                  <span className="absolute -start-[1.72rem] top-1.5 h-2.5 w-2.5 border border-brass bg-paper md:-start-[2.72rem]" />
-                  <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-brass">{item.year}</span>
+                  <span className="absolute -start-[1.72rem] top-1.5 h-2.5 w-2.5 border border-brand bg-paper md:-start-[2.72rem]" />
+                  <span className="font-mono text-[0.6875rem] uppercase tracking-[0.14em] text-brand">{item.year}</span>
                   <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{L(item.text)}</p>
                 </li>
               </Reveal>
@@ -400,7 +401,7 @@ export default function Corporate() {
             {VALUES.map((v, i) => (
               <Reveal key={i} delay={i * 60}>
                 <div className="h-full bg-ink p-6 md:p-8">
-                  <span className="font-mono text-[0.625rem] text-brass">0{i + 1}</span>
+                  <span className="font-mono text-[0.625rem] text-brand">0{i + 1}</span>
                   <h3 className="display-sm mt-3 text-paper">{L(v.title)}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-paper/60">{L(v.body)}</p>
                 </div>
@@ -419,7 +420,7 @@ export default function Corporate() {
             <p className="mt-1 text-sm text-muted-foreground">YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ</p>
             <dl className="mt-6 divide-y divide-hairline border-t border-hairline text-sm">
               {[
-                { k: t("con.address"), v: "Fevziçakmak Mah. 10560 Sk. No: 5, Karatay / Konya" },
+                { k: t("con.address"), v: COMPANY.addressShort },
                 { k: "Vergi Dairesi", v: "Meram · 6191187066" },
                 { k: "MERSİS", v: "0619118706600001" },
                 { k: "Sicil No", v: "64584" },

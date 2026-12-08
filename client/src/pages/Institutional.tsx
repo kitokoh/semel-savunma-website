@@ -64,7 +64,7 @@ export default function Institutional({ page }: { page: InstPage }) {
                 {s.items.map((it, j) => (
                   <Reveal key={it.title} delay={Math.min(j, 6) * 40}>
                     <div className="h-full bg-white p-6">
-                      <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brass">
+                      <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brand">
                         {String(j + 1).padStart(2, "0")}
                       </span>
                       <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">{it.title}</h3>

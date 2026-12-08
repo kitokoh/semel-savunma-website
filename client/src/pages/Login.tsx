@@ -41,7 +41,7 @@ export default function Login() {
             <h2 className="display text-paper">
               {t("con.accountTitle")}
               <br />
-              <span className="text-brass">{t("acc.orders")}</span>
+              <span className="text-brand">{t("acc.orders")}</span>
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/60">{t("con.accountBody")}</p>
           </div>
@@ -101,7 +101,7 @@ export default function Login() {
 
             <p className="mt-6 border-t border-hairline pt-4 text-sm text-muted-foreground">
               {t("auth.noAccount")}{" "}
-              <Link href="/kayit" className="font-medium text-brass hover:underline">
+              <Link href="/kayit" className="font-medium text-brand hover:underline">
                 {t("auth.toSignup")}
               </Link>
             </p>

@@ -40,7 +40,7 @@ export default function Signup() {
             <h2 className="display text-paper">
               {t("acc.newOrderTitle")}
               <br />
-              <span className="text-brass">{t("acc.tracking")}</span>
+              <span className="text-brand">{t("acc.tracking")}</span>
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/60">{t("auth.signupSub")}</p>
           </div>
@@ -113,7 +113,7 @@ export default function Signup() {
 
             <p className="mt-6 border-t border-hairline pt-4 text-sm text-muted-foreground">
               {t("auth.hasAccount")}{" "}
-              <Link href="/giris" className="font-medium text-brass hover:underline">
+              <Link href="/giris" className="font-medium text-brand hover:underline">
                 {t("auth.toLogin")}
               </Link>
             </p>

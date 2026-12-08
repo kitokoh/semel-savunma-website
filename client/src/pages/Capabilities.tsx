@@ -165,12 +165,12 @@ export default function Capabilities() {
             {PRODUCTION.map((c, i) => (
               <Reveal key={c.n} delay={i * 50}>
                 <article className="group flex h-full flex-col bg-white p-6 transition-colors hover:bg-paper-2">
-                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
                     {c.n} / {t("cap.eyebrow")}
                   </span>
                   <h3 className="display-sm mt-3 text-ink">{L(c.title)}</h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{L(c.body)}</p>
-                  <p className="mt-4 border-t border-hairline pt-3 font-mono text-[0.625rem] leading-relaxed text-brass/90">
+                  <p className="mt-4 border-t border-hairline pt-3 font-mono text-[0.625rem] leading-relaxed text-brand/90">
                     {L(c.tags)}
                   </p>
                 </article>
@@ -201,7 +201,7 @@ export default function Capabilities() {
             {SUPPLY.map((s, i) => (
               <Reveal key={s.n} delay={i * 60}>
                 <article className="flex h-full flex-col border border-hairline bg-white p-6">
-                  <span className="font-display text-3xl font-semibold text-brass/35">{s.n}</span>
+                  <span className="font-display text-3xl font-semibold text-brand/35">{s.n}</span>
                   <h3 className="display-sm mt-2 text-ink">{L(s.title)}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{L(s.body)}</p>
                 </article>
@@ -272,7 +272,7 @@ export default function Capabilities() {
             ].map((c, i) => (
               <Reveal key={i} delay={i * 60}>
                 <div className="h-full bg-ink p-6 md:p-8">
-                  <span className="font-mono text-[0.625rem] text-brass">0{i + 1}</span>
+                  <span className="font-mono text-[0.625rem] text-brand">0{i + 1}</span>
                   <h3 className="display-sm mt-3 text-paper">{L(c.t)}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-paper/60">{L(c.b)}</p>
                 </div>
@@ -304,7 +304,7 @@ export default function Capabilities() {
               {PLATFORMS.map((p) => (
                 <li
                   key={p}
-                  className="border border-hairline bg-white px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-ink transition-colors hover:border-brass hover:text-brass"
+                  className="border border-hairline bg-white px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-ink transition-colors hover:border-brand hover:text-brand"
                   dir="ltr"
                 >
                   {p}

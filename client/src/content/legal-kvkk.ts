@@ -116,11 +116,11 @@ export const kisiselVeriler: LegalDoc = {
     },
     {
       kind: "p",
-      text: "Başvurularınızı Fevziçakmak Mahallesi, 10560 Sokak, No: 5, Karatay / Konya, Türkiye adresine yazılı olarak veya Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ'deki diğer yöntemlerle iletebilirsiniz. Sistemimizde kayıtlı e-posta adresiniz üzerinden info@messavunma.com adresine başvurabilirsiniz. Talebin ilgili kişiye ait olduğunun doğrulanması için gerekli bilgiler istenebilir.",
+      text: "Başvurularınızı Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye adresine yazılı olarak veya Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ'deki diğer yöntemlerle iletebilirsiniz. Sistemimizde kayıtlı e-posta adresiniz üzerinden info@semelsavunma.com adresine başvurabilirsiniz. Talebin ilgili kişiye ait olduğunun doğrulanması için gerekli bilgiler istenebilir.",
     },
     {
       kind: "p",
-      text: "Başvurular, niteliğine göre en kısa sürede ve en geç otuz gün içinde sonuçlandırılır. Telefon: +90 516 167 23 10. E-posta: info@messavunma.com.",
+      text: "Başvurular, niteliğine göre en kısa sürede ve en geç otuz gün içinde sonuçlandırılır. Telefon: +90 532 345 18 74. E-posta: info@semelsavunma.com.",
     },
   ],
 
@@ -222,11 +222,11 @@ export const kisiselVeriler: LegalDoc = {
     },
     {
       kind: "p",
-      text: "Vous pouvez adresser vos demandes par écrit à l'adresse Fevziçakmak Mahallesi, 10560 Sokak, No: 5, Karatay / Konya, Türkiye, ou par les autres méthodes prévues par la Communication sur les procédures et principes de demande au responsable du traitement. Vous pouvez également écrire à info@messavunma.com depuis l'adresse e-mail enregistrée dans notre système. Les informations nécessaires à la vérification que la demande émane bien de la personne concernée peuvent être demandées.",
+      text: "Vous pouvez adresser vos demandes par écrit à l'adresse Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye, ou par les autres méthodes prévues par la Communication sur les procédures et principes de demande au responsable du traitement. Vous pouvez également écrire à info@semelsavunma.com depuis l'adresse e-mail enregistrée dans notre système. Les informations nécessaires à la vérification que la demande émane bien de la personne concernée peuvent être demandées.",
     },
     {
       kind: "p",
-      text: "Les demandes sont traitées dans les meilleurs délais selon leur nature et au plus tard dans les trente jours. Téléphone : +90 516 167 23 10. E-mail : info@messavunma.com.",
+      text: "Les demandes sont traitées dans les meilleurs délais selon leur nature et au plus tard dans les trente jours. Téléphone : +90 532 345 18 74. E-mail : info@semelsavunma.com.",
     },
   ],
 
@@ -328,11 +328,11 @@ export const kisiselVeriler: LegalDoc = {
     },
     {
       kind: "p",
-      text: "يمكنكم إرسال طلباتكم كتابيًا إلى العنوان Fevziçakmak Mahallesi, 10560 Sokak, No: 5, Karatay / Konya, Türkiye، أو بالطرق الأخرى المنصوص عليها في الإشعار الخاص بإجراءات ومبادئ تقديم الطلب إلى المسؤول عن المعالجة. ويمكنكم أيضًا المراسلة على info@messavunma.com من البريد الإلكتروني المسجل في نظامنا. وقد تُطلب المعلومات اللازمة للتحقق من أن الطلب يخص الشخص المعني.",
+      text: "يمكنكم إرسال طلباتكم كتابيًا إلى العنوان Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye، أو بالطرق الأخرى المنصوص عليها في الإشعار الخاص بإجراءات ومبادئ تقديم الطلب إلى المسؤول عن المعالجة. ويمكنكم أيضًا المراسلة على info@semelsavunma.com من البريد الإلكتروني المسجل في نظامنا. وقد تُطلب المعلومات اللازمة للتحقق من أن الطلب يخص الشخص المعني.",
     },
     {
       kind: "p",
-      text: "تُنجَز الطلبات في أقرب وقت بحسب طبيعتها وفي مدة أقصاها ثلاثون يومًا. الهاتف: +90 516 167 23 10. البريد الإلكتروني: info@messavunma.com.",
+      text: "تُنجَز الطلبات في أقرب وقت بحسب طبيعتها وفي مدة أقصاها ثلاثون يومًا. الهاتف: +90 532 345 18 74. البريد الإلكتروني: info@semelsavunma.com.",
     },
   ],
 };

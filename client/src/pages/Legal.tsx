@@ -34,7 +34,7 @@ function Block({ block }: { block: LegalBlock }) {
     return (
       <ul className="my-4 space-y-2 ps-5">
         {block.items.map((it, i) => (
-          <li key={i} className="list-disc text-sm leading-relaxed text-muted-foreground marker:text-brass">
+          <li key={i} className="list-disc text-sm leading-relaxed text-muted-foreground marker:text-brand">
             {it}
           </li>
         ))}

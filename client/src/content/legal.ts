@@ -33,11 +33,11 @@ export type LegalDoc = {
 /** Données d'entreprise reprises telles quelles du site d'origine. */
 export const COMPANY = {
   legalName: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ",
-  address: "Fevziçakmak Mahallesi, 10560 Sokak, No: 5, Karatay / Konya, Türkiye",
-  addressShort: "Fevziçakmak Mah., 10560 Sk., No: 5, Karatay / Konya",
-  phone: "+90 516 167 23 10",
-  phoneHref: "+905161672310",
-  email: "info@messavunma.com",
+  address: "Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye",
+  addressShort: "Tatlıcak Mah., Mesnevi-1 Sk., A Blok No: 43 B, Karatay / Konya",
+  phone: "+90 532 345 18 74",
+  phoneHref: "+905323451874",
+  email: "info@semelsavunma.com",
   mersis: "0619118706600001",
   tradeRegistry: "64584",
   taxOffice: "Meram",

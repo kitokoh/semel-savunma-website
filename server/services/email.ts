@@ -25,7 +25,7 @@ export function emailConfigured(): boolean {
 }
 
 export function quoteRecipient(): string {
-  return env.config("QUOTE_NOTIFY_EMAIL", "info@messavunma.com");
+  return env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com");
 }
 
 function fromAddress(): string {

@@ -18,7 +18,7 @@ export default function SiteFooter() {
             <dl className="mt-5 space-y-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">
               <div className="flex gap-2">
                 <dt>NCAGE</dt>
-                <dd className="text-brass" dir="ltr">
+                <dd className="text-brand" dir="ltr">
                   {COMPANY.ncage}
                 </dd>
               </div>
@@ -30,7 +30,7 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brass">{t("footer.nav")}</h4>
+            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brand">{t("footer.nav")}</h4>
             <ul className="space-y-2.5 text-sm">
               {[
                 { href: "/", key: "nav.home" as const },
@@ -53,7 +53,7 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brass">{t("footer.legal")}</h4>
+            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brand">{t("footer.legal")}</h4>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link href="/yasal/mesafeli-satis-sozlesmesi" className="transition-colors hover:text-paper">
@@ -79,7 +79,7 @@ export default function SiteFooter() {
           </div>
 
           <div>
-            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brass">{t("footer.contact")}</h4>
+            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brand">{t("footer.contact")}</h4>
             <ul className="space-y-2.5 text-sm">
               <li className="whitespace-pre-line text-paper/60">{t("con.addressValue")}</li>
               <li>
@@ -94,7 +94,7 @@ export default function SiteFooter() {
               </li>
               <li>
                 <a
-                  href="https://wa.me/905161672310"
+                  href={`https://wa.me/${COMPANY.phoneHref.replace("+", "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="transition-colors hover:text-paper"
