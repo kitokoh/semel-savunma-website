@@ -1,6 +1,6 @@
-import "dotenv/config"; // load .env into process.env before env.ts reads it.
-// No-op when .env is absent (platform injects real env) and never overrides
-// already-set vars — so it's safe in prod. MUST stay the first import.
+import "./load-env"; // charge .env dans process.env avant que env.ts ne lise.
+// Sans fichier (production), c'est un no-op : la plateforme injecte les vraies
+// variables et `override` y est désactivé. MUST stay the first import.
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { compress } from "hono/compress";
@@ -12,6 +12,7 @@ import { serveMedia } from "../media-service";
 import { getJob } from "./jobs";
 import { mountClient } from "./serve";
 import { env } from "./env";
+import { databaseHealth } from "./health";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
@@ -22,7 +23,18 @@ const app = new Hono();
 // avec l'Accept-Encoding du client et ignore les réponses déjà compressées.
 app.use("*", compress());
 
-app.get("/api/health", (c) => c.json({ ok: true }));
+// Le processus peut répondre alors que la base manque : `ok` décrit le
+// processus, `db.status` décrit les données (ok | unconfigured | unreachable |
+// migrations_pending). Les deux sont nécessaires — un 503 ici ferait redémarrer
+// un serveur dont les pages publiques fonctionnent très bien.
+app.get("/api/health", async (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json({
+    ok: true,
+    uptime: Math.round(process.uptime()),
+    db: await databaseHealth(),
+  });
+});
 
 // tRPC — all app business endpoints live under /trpc (agent writes routers.ts).
 app.use(
@@ -66,6 +78,15 @@ mountClient(app);
 
 const port = env.isProd ? env.port : env.apiPort;
 
+if (!env.isProd && !env.databaseConfigured) {
+  // Visible dans les logs de démarrage : le mode dégradé ne doit pas être une
+  // surprise découverte sur la page catalogue.
+  // eslint-disable-next-line no-console
+  console.warn(
+    "[server] DATABASE_URL absente : catalogue, CMS, comptes, devis et commandes désactivés (voir /api/health).",
+  );
+}
+
 // Disponibilité : une requête qui échoue (base momentanément indisponible,
 // timeout, erreur tRPC non capturée) ne doit JAMAIS arrêter le processus. Sans
 // ces garde-fous, un seul rejet non géré tue le serveur et le site entier tombe
@@ -79,6 +100,19 @@ process.on("uncaughtException", (err) => {
   console.error("[server] uncaught exception (process kept alive)", err);
 });
 
-serve({ fetch: app.fetch, port });
+const server = serve({ fetch: app.fetch, port });
+// Un port déjà pris échouait silencieusement : `serve` lève de façon
+// asynchrone, et le garde-fou `uncaughtException` ci-dessus gardait le process
+// en vie SANS rien écouter — un `bun run dev` qui semble démarré mais dont
+// l'API ne répond sur aucun port, avec un proxy Vite en ECONNREFUSED pour seul
+// indice. Ici l'échec est dit sur la console et rend la main.
+server.on("error", (err: NodeJS.ErrnoException) => {
+  // eslint-disable-next-line no-console
+  console.error(
+    `[server] impossible d'écouter sur :${port}${err.code ? ` (${err.code})` : ""}`,
+    err.message,
+  );
+  process.exit(1);
+});
 // eslint-disable-next-line no-console
 console.log(`[server] listening on :${port} (${env.isProd ? "prod" : "dev-api"})`);

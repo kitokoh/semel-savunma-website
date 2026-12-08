@@ -6,12 +6,15 @@ import path from "node:path";
 import { env } from "./env";
 import {
   renderPageAsync,
+  renderNotFoundPage,
   robotsTxt,
   sitemapXml,
   llmsTxt,
   DEFAULT_LOCALE,
+  SITE_URL,
   isKnownPublicPath,
   permanentRedirectFor,
+  splitLocale,
 } from "../seo";
 
 // The ONE place the runtime touches the filesystem (DESIGN §5.1). In prod the
@@ -63,8 +66,37 @@ export function cacheControlFor(file: string, hashed: Set<string> | null): strin
   return hashed.has(path.normalize(file)) ? IMMUTABLE : REVALIDATE;
 }
 
+const CANONICAL_HOST = new URL(SITE_URL).host.toLowerCase();
+
+/**
+ * Le site n'a qu'une adresse canonique (`www.messavunma.com`). Quand il répond
+ * aussi sur une autre — URL de préversion, IP, proxy interne — cette copie est
+ * un doublon complet du site, et Google peut la choisir à la place de l'original
+ * : deux jeux d'URL pour le même contenu, des signaux divisés, des canonical qui
+ * se contredisent. `www` et le domaine nu sont traités comme le même hôte
+ * (passer de l'un à l'autre n'est pas du contenu dupliqué).
+ */
+export function isCanonicalHost(host: string | undefined): boolean {
+  if (!host) return true; // pas d'en-tête Host : décision impossible, ne rien casser
+  const bare = (h: string) => h.split(":")[0].toLowerCase().replace(/^www\./, "");
+  return bare(host) === bare(CANONICAL_HOST);
+}
+
 export function mountClient(app: Hono): void {
   if (!env.isProd) return;
+
+  // Toutes les réponses servies depuis un hôte non canonique portent
+  // `X-Robots-Tag: noindex` : les crawlers n'indexent pas la copie, le visiteur
+  // navigue normalement. Un en-tête plutôt qu'une balise <meta> parce qu'il
+  // couvre aussi les assets, les 301 et les réponses non HTML.
+  app.use("*", async (c, next) => {
+    await next();
+    // La route peut avoir posé un en-tête plus précis (404 → `noindex`, vue
+    // filtrée → `noindex, follow`) : celui de l'hôte ne l'écrase pas.
+    if (!isCanonicalHost(c.req.header("host")) && !c.res.headers.has("X-Robots-Tag")) {
+      c.header("X-Robots-Tag", "noindex, nofollow");
+    }
+  });
 
   // ── SEO : fichiers servis dynamiquement (URL absolue = SITE_URL) ──────────
   app.get("/robots.txt", (c) => {
@@ -117,14 +149,31 @@ export function mountClient(app: Hono): void {
     if (destination) return c.redirect(destination, 301);
 
     const html = await readFile(path.resolve(PUBLIC_DIR, "index.html"), "utf-8");
-    const rendered = await renderPageAsync({ pathname, html });
-    c.header("Cache-Control", REVALIDATE);
-    c.header("Content-Type", "text/html; charset=utf-8");
+
     // Une route publique inconnue doit répondre 404, pas 200 : sinon Google
     // indexe des pages vides et les moteurs de réponse citent du néant. Les
     // pages à paramètre (fiche produit, page institutionnelle, page légale)
     // sont vérifiées contre leur source, pas contre la seule liste des 5 pages.
-    const status = (await isKnownPublicPath(pathname)) ? 200 : 404;
-    return c.body(rendered, status as 200 | 404);
+    const known = await isKnownPublicPath(pathname);
+
+    // Catalogue filtré ou paginé : ces vues sont des combinaisons de la même
+    // page. Leur canonical pointe déjà vers /urunler ; `noindex, follow` évite
+    // en plus que Google consacre des milliers d'URL à `?q=`.
+    const { path: innerPath } = splitLocale(pathname);
+    const search = new URL(c.req.url).searchParams;
+    const page = Number(search.get("sayfa") ?? "1");
+    const filteredCatalogue =
+      innerPath === "/urunler" &&
+      (search.has("q") || search.has("kategori") || (Number.isFinite(page) && page > 1));
+
+    const rendered = known
+      ? await renderPageAsync({ pathname, html })
+      : renderNotFoundPage(html, pathname);
+
+    c.header("Cache-Control", REVALIDATE);
+    c.header("Content-Type", "text/html; charset=utf-8");
+    if (!known) c.header("X-Robots-Tag", "noindex");
+    else if (filteredCatalogue) c.header("X-Robots-Tag", "noindex, follow");
+    return c.body(rendered, known ? 200 : 404);
   });
 }

@@ -66,9 +66,36 @@ function makeTcp() {
   return drizzleTcp(pool, { schema });
 }
 
-const driver = env.dbDriver === "http" ? drizzleHttp(neon(env.databaseUrl), { schema }) : makeTcp();
+/** Erreur levée quand une route touche la base sans DATABASE_URL configurée. */
+export class DatabaseNotConfiguredError extends Error {
+  constructor() {
+    super(
+      "DATABASE_URL n'est pas configurée : catalogue, comptes, devis et commandes sont indisponibles. " +
+        "Voir .env.example et la section « Démarrer sans base » du README.",
+    );
+    this.name = "DatabaseNotConfiguredError";
+  }
+}
 
-export const db: AppDB = driver as unknown as AppDB;
+// Sans DATABASE_URL, aucun pool n'est créé : `pg.Pool` avec une chaîne vide
+// tenterait de joindre localhost:5432 avec l'utilisateur du système, ce qui
+// produit des timeouts incompréhensibles au lieu d'une réponse nette. `db` est
+// alors un proxy qui jette `DatabaseNotConfiguredError` au premier accès.
+const driver = !env.databaseConfigured
+  ? null
+  : env.dbDriver === "http"
+    ? drizzleHttp(neon(env.databaseUrl), { schema })
+    : makeTcp();
+
+function unconfiguredDb(): AppDB {
+  return new Proxy({} as AppDB, {
+    get() {
+      throw new DatabaseNotConfiguredError();
+    },
+  });
+}
+
+export const db: AppDB = driver ? (driver as unknown as AppDB) : unconfiguredDb();
 
 /** Run several writes as ONE atomic unit — the replacement for `db.transaction`.
  *
@@ -92,6 +119,7 @@ export const db: AppDB = driver as unknown as AppDB;
 export async function atomic<T extends Readonly<[BatchItem<"pg">, ...BatchItem<"pg">[]]>>(
   build: (d: AppDB) => T,
 ): Promise<BatchResponse<T>> {
+  if (!driver) throw new DatabaseNotConfiguredError();
   if (env.dbDriver === "http") {
     return (driver as NeonHttpDatabase<typeof schema>).batch(build(db));
   }

@@ -1,0 +1,29 @@
+# Base PostgreSQL de développement local.
+#
+#   docker compose up -d
+#   bun run db:migrate
+#
+# Le port 5433 évite d'entrer en conflit avec un PostgreSQL déjà installé sur la
+# machine. Les données vivent dans un volume nommé : elles survivent à
+# `docker compose down` (seul `down -v` les efface).
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: messavunma-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: messavunma
+      POSTGRES_PASSWORD: messavunma
+      POSTGRES_DB: messavunma
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - messavunma-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U messavunma -d messavunma"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  messavunma-db-data:

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Switch, Redirect, Router } from "wouter";
+import { Route, Switch, Redirect, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
 import { useAuth } from "./_core/useAuth";
 import { ContentProvider } from "./i18n/ContentProvider";
@@ -72,14 +72,24 @@ function AdminOnly({ children }: { children: React.ReactNode }) {
 }
 
 function NotFound() {
+  const { t } = useI18n();
   return (
     <PublicLayout>
       <div className="wrap flex min-h-[50vh] flex-col items-center justify-center py-20 text-center">
         <p className="eyebrow mb-3">404</p>
-        <h1 className="display text-ink">Page introuvable</h1>
-        <a href="/" className="btn btn--dark mt-6">
-          Retour à l'accueil
-        </a>
+        <h1 className="display text-ink">{t("legal.notFound")}</h1>
+        {/* Une 404 utile mène quelque part : accueil, catalogue et contact. */}
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href="/" className="btn btn--dark">
+            {t("nav.home")}
+          </Link>
+          <Link href="/urunler" className="btn btn--ghost">
+            {t("nav.products")}
+          </Link>
+          <Link href="/iletisim" className="btn btn--ghost">
+            {t("nav.contact")}
+          </Link>
+        </div>
       </div>
     </PublicLayout>
   );

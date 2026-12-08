@@ -8,6 +8,24 @@ function required(name: string): string {
 
 const isProd = process.env.NODE_ENV === "production";
 
+// Hors production, l'application doit démarrer sans base : un poste de travail
+// qui clone le dépôt voit le site public, le CMS et les comptes restent
+// simplement indisponibles (503 explicite) au lieu de faire tomber tout le
+// processus au chargement du module. En production les deux variables restent
+// obligatoires — une base manquante doit être une erreur de déploiement, pas un
+// site silencieusement vide.
+function optionalOutsideProd(name: string): string {
+  const v = process.env[name];
+  if (v) return v;
+  if (isProd) return required(name);
+  return "";
+}
+
+// Repli de développement UNIQUEMENT : il ne sert qu'à signer les cookies de
+// session d'un serveur local. En production `optionalOutsideProd` a déjà jeté
+// si JWT_SECRET est absent, donc ce texte ne peut jamais signer un cookie réel.
+const DEV_JWT_SECRET = "dev-only-insecure-jwt-secret";
+
 // Variables the platform itself injects. User config must not claim these
 // names, and must not be read through the two accessors below either —
 // platform values have their own typed fields (env.databaseUrl / env.jwtSecret
@@ -38,7 +56,13 @@ function userVar(name: string): string | undefined {
 
 export const env = {
   isProd,
-  databaseUrl: required("DATABASE_URL"),
+  databaseUrl: optionalOutsideProd("DATABASE_URL"),
+  /**
+   * Vrai si DATABASE_URL est renseignée. Les routes qui en dépendent peuvent
+   * répondre 503 « base non configurée » plutôt que d'ouvrir un pool vers une
+   * adresse vide et d'échouer sur un timeout opaque.
+   */
+  databaseConfigured: Boolean(process.env.DATABASE_URL),
   // DB driver select (see db.ts). "tcp" = node-postgres pool (default, portable,
   // right for a resident process); "http" = Neon serverless HTTP (Neon DSN +
   // scale-to-zero only). Absent ⇒ "tcp" so the template works on any Postgres.
@@ -55,7 +79,7 @@ export const env = {
   // `|| 5` also catches a non-numeric value: `Number("八")` is NaN, and a pool
   // built with max: NaN is a subtle production fault rather than a startup error.
   dbPoolMax: Math.max(1, Number(process.env.DB_POOL_MAX) || 5),
-  jwtSecret: required("JWT_SECRET"),
+  jwtSecret: optionalOutsideProd("JWT_SECRET") || DEV_JWT_SECRET,
   // The default MUST stay "local": apps created before the none mode existed
   // have no AUTH_PROVIDER in their .env and must keep email/password accounts.
   authProvider: (process.env.AUTH_PROVIDER ?? "local") as "none" | "local" | "sso",

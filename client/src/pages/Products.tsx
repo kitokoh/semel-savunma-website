@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
@@ -14,32 +14,62 @@ export default function Products() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
 
-  const [slug, setSlug] = useState<string | null>(null);
-  const [term, setTerm] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [page, setPage] = useState(1);
+  // L'URL est la source de vérité de la vue : `/urunler?kategori=…&q=…&sayfa=…`.
+  // Un lien partagé, un retour arrière ou un rechargement retrouvent la même
+  // page filtrée, et le serveur peut canonicaliser ou désindexer ces vues.
+  const [params, setParams] = useSearchParams();
+  const slug = params.get("kategori");
+  const term = (params.get("q") ?? "").trim();
+  const page = Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
+
+  const [draft, setDraft] = useState(term);
   const [added, setAdded] = useState<string | null>(null);
 
-  // Lien direct depuis l'accueil : /urunler?kategori=m-1117-serisi
-  useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get("kategori");
-    if (fromUrl) setSlug(fromUrl);
-  }, []);
+  // `setParams` est gardé dans une ref : l'effet de debounce ne doit pas être
+  // relancé par un simple changement d'identité de fonction entre deux rendus.
+  const setParamsRef = useRef(setParams);
+  setParamsRef.current = setParams;
 
-  // La recherche est envoyée au serveur : le catalogue fait 3 479 références,
-  // on ne peut pas filtrer côté navigateur.
+  // Reflète l'URL dans le champ quand elle change sans passer par la saisie
+  // (retour arrière, lien partagé, réinitialisation).
+  useEffect(() => setDraft(term), [term]);
+
+  // Le champ reste local le temps de la frappe, puis l'URL est mise à jour —
+  // en `replace`, pour ne pas empiler une entrée d'historique par lettre.
   useEffect(() => {
+    if (draft.trim() === term) return;
     const id = window.setTimeout(() => {
-      setDebounced(term.trim());
-      setPage(1);
-    }, 300);
+      const value = draft.trim();
+      setParamsRef.current(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value) next.set("q", value);
+          else next.delete("q");
+          next.delete("sayfa");
+          return next;
+        },
+        { replace: true },
+      );
+    }, 350);
     return () => window.clearTimeout(id);
-  }, [term]);
+  }, [draft, term]);
+
+  /** Met à jour un paramètre d'URL sans perdre les autres. */
+  function setQuery(patch: Record<string, string | null>) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === null || value === "") next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    });
+  }
 
   const categories = trpc.products.categories.useQuery();
   const result = trpc.products.paged.useQuery({
     categorySlug: slug,
-    term: debounced || null,
+    term: term || null,
     page,
     pageSize: PAGE_SIZE,
   });
@@ -64,10 +94,8 @@ export default function Products() {
   }
 
   function reset() {
-    setSlug(null);
-    setTerm("");
-    setDebounced("");
-    setPage(1);
+    setDraft("");
+    setQuery({ q: null, kategori: null, sayfa: null });
   }
 
   return (
@@ -118,8 +146,8 @@ export default function Products() {
                 </svg>
                 <input
                   type="search"
-                  value={term}
-                  onChange={(e) => setTerm(e.target.value)}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
                   placeholder={t("cat.search")}
                   aria-label={t("cat.search")}
                   className="input ps-9"
@@ -133,10 +161,7 @@ export default function Products() {
           <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("cat.filterEyebrow")}>
             <button
               type="button"
-              onClick={() => {
-                setSlug(null);
-                setPage(1);
-              }}
+              onClick={() => setQuery({ kategori: null, sayfa: null })}
               aria-pressed={slug === null}
               className={cn(
                 "border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
@@ -151,10 +176,7 @@ export default function Products() {
               <button
                 key={c.slug}
                 type="button"
-                onClick={() => {
-                  setSlug(c.slug);
-                  setPage(1);
-                }}
+                onClick={() => setQuery({ kategori: c.slug, sayfa: null })}
                 aria-pressed={slug === c.slug}
                 className={cn(
                   "border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
@@ -282,7 +304,7 @@ export default function Products() {
             <nav className="mt-10 flex flex-wrap items-center justify-center gap-2" aria-label={t("cat.pagination")}>
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => setQuery({ sayfa: page > 2 ? String(page - 1) : null })}
                 disabled={page <= 1}
                 className="btn btn--ghost btn--sm disabled:opacity-40"
               >
@@ -293,7 +315,7 @@ export default function Products() {
               </span>
               <button
                 type="button"
-                onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+                onClick={() => setQuery({ sayfa: String(Math.min(pageCount, page + 1)) })}
                 disabled={page >= pageCount}
                 className="btn btn--ghost btn--sm disabled:opacity-40"
               >

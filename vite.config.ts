@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { parse } from "dotenv";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 // Dev model (DESIGN §5.1 / M1): Vite serves the SPA on PORT (default 3000) with
@@ -12,8 +14,24 @@ import path from "node:path";
 //
 // base: '/' — the template ASSUMES a per-app origin at the root path. It does
 // NOT support being mounted under a shared-host path prefix (DESIGN §5.1 / #13).
-const WEB_PORT = Number(process.env.PORT ?? 3000);
-const API_PORT = Number(process.env.API_PORT ?? 3001);
+// Vite ne recopie pas `.env` dans process.env : on lit le fichier nous-mêmes
+// pour que PORT/API_PORT s'appliquent AUSSI au serveur de dev. Sans ça, l'API
+// (lancée par dotenv) écouterait sur 3111 et le proxy du front pointerait sur
+// 3001 — deux ports différents pour la même paire de process.
+//
+// Le fichier passe avant l'environnement : un hôte de développement (IDE,
+// orchestrateur) peut exporter son propre PORT, qui n'a rien à voir avec ce que
+// doit écouter ce projet. `loadEnv` ne convient pas ici : il laisse justement
+// process.env gagner sur le fichier.
+const fileEnv: Record<string, string> = (() => {
+  try {
+    return parse(readFileSync(path.resolve(import.meta.dirname, ".env"), "utf-8"));
+  } catch {
+    return {}; // pas de .env (production) : l'environnement fait foi
+  }
+})();
+const WEB_PORT = Number(fileEnv.PORT ?? process.env.PORT ?? 3000);
+const API_PORT = Number(fileEnv.API_PORT ?? process.env.API_PORT ?? 3001);
 const apiProxy = { target: `http://localhost:${API_PORT}`, changeOrigin: true };
 
 export default defineConfig({

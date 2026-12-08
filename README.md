@@ -266,6 +266,65 @@ Variables d'environnement (Web Admin → Secrets) :
 Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont
 enregistrées et visibles dans l'admin, seul l'envoi d'e-mail est désactivé.
 
+`DATABASE_URL` et `JWT_SECRET` ne sont **obligatoires qu'en production**. Sur un
+poste de développement, l'application démarre sans elles : le site public
+s'affiche, le catalogue, le CMS, les comptes, les devis et les commandes
+répondent par une erreur explicite au lieu de faire tomber le processus.
+
+### Démarrer sans base
+
+```bash
+cp .env.example .env   # puis laisser DATABASE_URL vide (ou supprimer .env)
+bun run dev
+```
+
+Le HTML des pages publiques est rendu normalement, mais `/urunler` n'a pas de
+liens de catalogue et les fiches produit n'existent pas. `GET /api/health` dit
+pourquoi :
+
+```json
+{ "ok": true, "db": { "status": "unconfigured" } }
+```
+
+`db.status` vaut `ok`, `unconfigured` (aucune `DATABASE_URL`), `unreachable`
+(serveur arrêté, réseau, identifiants) ou `migrations_pending` (tables absentes
+ou migrations du dépôt non appliquées, avec `applied` / `expected`). `ok` décrit
+le processus, `db` décrit les données — les deux sont nécessaires, car un 503
+pour une base absente ferait redémarrer un serveur dont les pages publiques
+fonctionnent.
+
+### Base PostgreSQL locale (Docker)
+
+Un `docker-compose.yml` fournit un PostgreSQL 17 sur le port **5433** (pour ne
+pas entrer en conflit avec un serveur déjà installé) :
+
+```bash
+docker compose up -d      # démarre messavunma-db
+docker compose ps         # doit afficher (healthy)
+bun run db:migrate        # schéma + catalogue + contenu CMS
+bun run dev
+```
+
+Les migrations de données (`0001`, `0002`, `0004`–`0017`) insèrent le catalogue
+réel et les 2 275 lignes de contenu : la base est utilisable immédiatement,
+sans seed séparé.
+
+`PORT` et `API_PORT` du fichier `.env` s'appliquent aux **deux** process (Vite
+et l'API Hono) : le proxy du front suit le port de l'API. En développement,
+`.env` l'emporte sur une variable déjà exportée dans le terminal
+(`server/_core/load-env.ts`) — sans quoi une ancienne `DATABASE_URL` laissée
+dans le shell ferait joindre une autre base, avec une erreur
+d'authentification sans rapport avec le projet. Les données vivent dans le volume `messavunma-db-data` ;
+seul `docker compose down -v` les efface.
+
+Pour devenir administrateur, inscrire un compte via `/kayit` puis exécuter le
+`UPDATE users SET role = 'admin'` de la section suivante :
+
+```bash
+docker exec messavunma-db psql -U messavunma -d messavunma \
+  -c "UPDATE users SET role = 'admin' WHERE email = 'vous@exemple.com';"
+```
+
 ## Devenir administrateur
 
 L'inscription crée un compte `user`. Pour obtenir l'accès admin, passer le rôle

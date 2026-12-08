@@ -1051,6 +1051,59 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
   return injectPage(html, locale, head, body);
 }
 
+// ── Page 404 ────────────────────────────────────────────────────────────────
+// Une URL inconnue recevait le shell nu : titre « App », aucun canonical, aucun
+// contenu. Le serveur répondait déjà 404, mais le HTML ne le disait pas et
+// n'offrait aucune sortie vers une page réelle. Ici : titre localisé, `noindex`
+// (un 404 ne doit jamais être indexé) et liens vers le catalogue et le contact.
+
+const NOT_FOUND_COPY: Record<Locale, { title: string; text: string }> = {
+  tr: {
+    title: "Sayfa bulunamadı (404) — MES Savunma",
+    text: "Bu adres yayımlanmış bir sayfaya karşılık gelmiyor. Kataloğa göz atabilir veya bizimle iletişime geçebilirsiniz.",
+  },
+  fr: {
+    title: "Page introuvable (404) — MES Savunma",
+    text: "Cette adresse ne correspond à aucune page publiée. Consultez le catalogue ou contactez-nous.",
+  },
+  en: {
+    title: "Page not found (404) — MES Savunma",
+    text: "This address does not match any published page. Browse the catalogue or contact us.",
+  },
+  ar: {
+    title: "الصفحة غير موجودة (404) — MES Savunma",
+    text: "هذا العنوان لا يطابق أي صفحة منشورة. يمكنكم تصفح الكتالوج أو التواصل معنا.",
+  },
+  ru: {
+    title: "Страница не найдена (404) — MES Savunma",
+    text: "Этот адрес не соответствует опубликованной странице. Откройте каталог или свяжитесь с нами.",
+  },
+};
+
+export function renderNotFoundPage(html: string, pathname: string): string {
+  const { locale } = splitLocale(pathname);
+  const copy = NOT_FOUND_COPY[locale];
+
+  const head = [
+    `<title>${esc(copy.title)}</title>`,
+    `<meta name="description" content="${esc(copy.text)}" />`,
+    // `follow` : la page n'existe plus, mais ses liens restent à suivre.
+    `<meta name="robots" content="noindex, follow" />`,
+    `<meta property="og:site_name" content="MES Savunma" />`,
+    `<meta property="og:title" content="${esc(copy.title)}" />`,
+    `<meta property="og:description" content="${esc(copy.text)}" />`,
+  ].join("\n    ");
+
+  const body =
+    `<main><p>404</p><h1>${esc(copy.title.replace(" (404) — MES Savunma", ""))}</h1>` +
+    `<p>${esc(copy.text)}</p>` +
+    `<p><a href="/${locale}">${esc(t(locale, "nav.home"))}</a> · ` +
+    `<a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +
+    `<a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
+
+  return injectPage(html, locale, head, body);
+}
+
 // ── sitemap.xml / robots.txt / llms.txt ──────────────────────────────────────
 const SITEMAP_TTL_MS = 10 * 60_000;
 let sitemapCache: { at: number; xml: string } | null = null;
