@@ -4,6 +4,7 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
+import { cn } from "@/lib/utils";
 import { addToBasket } from "@/lib/basket";
 import { COMPANY } from "@/content/legal";
 
@@ -23,6 +24,10 @@ export default function ProductDetail() {
   const detail = trpc.products.detail.useQuery({ code }, { enabled: code.length > 0 });
   const categories = trpc.products.categories.useQuery();
   const favIds = trpc.products.favoriteIds.useQuery(undefined, { enabled: Boolean(user) });
+  // Photos ajoutées depuis l'admin pour cette référence : la médiathèque les
+  // range dans `produit-<code>`, en plus de l'image principale de la fiche.
+  const media = trpc.cms.publicMedia.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
+  const [photo, setPhoto] = useState<string | null>(null);
   const toggleFav = trpc.products.toggleFavorite.useMutation({ onSuccess: () => favIds.refetch() });
 
   if (detail.isLoading) {
@@ -56,6 +61,15 @@ export default function ProductDetail() {
     .map((slug) => categories.data?.find((c) => c.slug === slug))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
+  const folder = `produit-${product.stockCode ?? product.code}`;
+  const gallery = [
+    ...(product.imageKey ? [{ url: product.imageKey, label: pickLocalized(product, "name", locale) }] : []),
+    ...((media.data ?? [])
+      .filter((m) => m.folder === folder && m.url !== product.imageKey)
+      .map((m) => ({ url: m.url, label: pickLocalized(m.alt, "alt", locale) || m.filename }))),
+  ];
+  const shown = photo ?? gallery[0]?.url ?? null;
+
   const rows: { k: string; v: string }[] = [
     { k: "NSN", v: product.nsn ?? "—" },
     { k: "P/N", v: product.partNumber ?? "—" },
@@ -76,16 +90,35 @@ export default function ProductDetail() {
       <section className="py-12 md:py-16">
         <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <div>
-            {product.imageKey && (
-              <figure className="mb-8 border border-hairline bg-white p-4">
+            {shown && (
+              <figure className="mb-4 border border-hairline bg-white p-4">
                 <img
-                  src={product.imageKey}
+                  src={shown}
                   alt={pickLocalized(product, "name", locale)}
                   className="mx-auto max-h-[420px] w-auto object-contain"
-                  loading="lazy"
                   decoding="async"
                 />
               </figure>
+            )}
+
+            {gallery.length > 1 && (
+              <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
+                {gallery.map((g, i) => (
+                  <button
+                    key={`${g.url}-${i}`}
+                    type="button"
+                    onClick={() => setPhoto(g.url)}
+                    aria-pressed={shown === g.url}
+                    aria-label={g.label}
+                    className={cn(
+                      "h-16 w-16 border bg-white p-1 transition-colors",
+                      shown === g.url ? "border-brand" : "border-hairline hover:border-ink/40",
+                    )}
+                  >
+                    <img src={g.url} alt="" className="h-full w-full object-contain" loading="lazy" />
+                  </button>
+                ))}
+              </div>
             )}
 
             <p className="eyebrow mb-4">{t("detail.identity")}</p>
@@ -184,10 +217,17 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   onClick={() => toggleFav.mutate({ productId: product.id, on: !isFav })}
-                  className="btn btn--ghost w-full"
+                  disabled={toggleFav.isPending}
+                  aria-pressed={isFav}
+                  className={cn("btn w-full", isFav ? "btn--dark" : "btn--ghost")}
                 >
                   {isFav ? t("fav.remove") : t("fav.add")}
                 </button>
+              )}
+              {toggleFav.isError && (
+                <p className="text-[0.6875rem] text-destructive" role="status">
+                  {toggleFav.error.message || t("adm.error")}
+                </p>
               )}
               <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent(`RFQ ${product.nsn ?? product.code}`)}`} className="btn btn--ghost w-full" dir="ltr">
                 {COMPANY.email}
@@ -241,7 +281,9 @@ export default function ProductDetail() {
  * Les avis sont publiés immédiatement ; l'administration peut les masquer.
  */
 function ProductReviews({ productId }: { productId: string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const localeTag =
+    locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
   const { user } = useAuth();
   const utils = trpc.useUtils();
   const reviews = trpc.products.reviews.useQuery({ productId });
@@ -286,7 +328,7 @@ function ProductReviews({ productId }: { productId: string }) {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-medium text-ink">{r.authorName}</p>
                     <p className="font-mono text-[0.625rem] text-muted-foreground">
-                      {new Date(r.createdAt).toLocaleDateString()}
+                      {new Date(r.createdAt).toLocaleDateString(localeTag, { dateStyle: "medium" })}
                     </p>
                   </div>
                   <p className="mt-1 text-[0.75rem] text-brand" aria-label={`${r.rating} / 5`}>

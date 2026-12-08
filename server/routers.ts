@@ -158,11 +158,22 @@ const productsRouter = router({
       z.object({
         categorySlug: z.string().max(60).nullish(),
         term: z.string().max(80).nullish(),
+        family: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure"]).nullish(),
+        sort: z.enum(["pertinence", "code", "recent"]).nullish(),
         page: z.number().int().min(1).max(500).optional(),
         pageSize: z.number().int().min(1).max(100).optional(),
       }),
     )
     .query(({ input }) => q.listProductsPaged(input)),
+
+  /**
+   * Poids des facettes du catalogue : références actives par rameau et par
+   * famille technique. Public comme le catalogue.
+   */
+  facets: publicProcedure.query(async () => ({
+    byCategory: await q.countProductsByCategorySlug(),
+    byFamily: await q.countProductsByFamily(),
+  })),
 
   search: publicProcedure
     .input(z.object({ term: z.string().min(1).max(80) }))

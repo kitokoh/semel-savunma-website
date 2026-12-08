@@ -92,6 +92,10 @@ export type ProductQuery = {
   categorySlug?: string | null;
   /** Recherche libre : NSN, P/N, code stock, désignation. */
   term?: string | null;
+  /** Famille technique (`hydraulique`, `mecanique`…). */
+  family?: string | null;
+  /** Tri de la liste. `pertinence` n'a de sens qu'avec un terme de recherche. */
+  sort?: "pertinence" | "code" | "recent" | null;
   page?: number;
   pageSize?: number;
 };
@@ -110,6 +114,9 @@ export async function listProductsPaged(query: ProductQuery) {
   if (query.categorySlug) {
     filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
   }
+  if (query.family) {
+    filters.push(eq(products.category, query.family));
+  }
   if (term) {
     const t = `%${term}%`;
     filters.push(
@@ -122,23 +129,75 @@ export async function listProductsPaged(query: ProductQuery) {
         ilike(products.nameFr, t),
         ilike(products.nameTr, t),
         ilike(products.nameAr, t),
+        ilike(products.nameEn, t),
+        ilike(products.nameRu, t),
       )!,
     );
   }
   const where = and(...filters);
+
+  // Tri : par défaut l'ordre éditorial du catalogue. En recherche, la
+  // « pertinence » remonte d'abord les codes qui commencent par le terme, puis
+  // ceux qui le contiennent, avant l'ordre éditorial — sans index
+  // supplémentaire, le catalogue restant de l'ordre de quelques milliers de
+  // lignes.
+  const order = (() => {
+    if (term && (query.sort ?? "pertinence") === "pertinence") {
+      const prefix = `${term}%`;
+      return [
+        sql`(${products.code} ILIKE ${prefix} OR ${products.nsn} ILIKE ${prefix} OR ${products.partNumber} ILIKE ${prefix} OR ${products.stockCode} ILIKE ${prefix}) DESC`,
+        asc(products.sortOrder),
+        asc(products.code),
+      ];
+    }
+    if (query.sort === "code") return [asc(products.code)];
+    if (query.sort === "recent") return [desc(products.updatedAt), asc(products.code)];
+    return [asc(products.sortOrder), asc(products.code)];
+  })();
 
   const [items, [counted]] = await Promise.all([
     db
       .select()
       .from(products)
       .where(where)
-      .orderBy(asc(products.sortOrder), asc(products.code))
+      .orderBy(...order)
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
   ]);
 
   return { items, total: counted?.n ?? 0, page, pageSize };
+}
+
+/**
+ * Nombre de références actives par rameau de plateforme.
+ *
+ * Une référence peut appartenir à plusieurs rameaux : le compteur additionne
+ * donc les appartenances, et ne prétend pas que la somme des rameaux égale le
+ * total du catalogue. Il sert à afficher les facettes avec leur poids réel.
+ */
+export async function countProductsByCategorySlug(): Promise<Record<string, number>> {
+  const rows = await db.execute<{ slug: string; n: number }>(sql`
+    SELECT slug, count(*)::int AS n
+      FROM (
+        SELECT unnest(${products.categorySlugs}) AS slug
+          FROM ${products}
+         WHERE ${products.active} = true
+      ) s
+     GROUP BY slug
+  `);
+  const list = Array.isArray(rows) ? rows : ((rows as { rows?: { slug: string; n: number }[] }).rows ?? []);
+  return Object.fromEntries(list.map((r) => [r.slug, Number(r.n)]));
+}
+
+/** Nombre de références actives par famille technique. */
+export async function countProductsByFamily(): Promise<Record<string, number>> {
+  const rows = await db
+    .select({ family: products.category, n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(eq(products.active, true))
+    .groupBy(products.category);
+  return Object.fromEntries(rows.map((r) => [r.family, Number(r.n)]));
 }
 
 export async function searchActiveProducts(term: string, limit = 100) {

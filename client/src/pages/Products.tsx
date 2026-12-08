@@ -9,6 +9,13 @@ import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 24;
 
+/** Familles techniques (`products.category`), dans l'ordre du catalogue. */
+const FAMILIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
+type Family = (typeof FAMILIES)[number];
+
+const SORTS = ["pertinence", "code", "recent"] as const;
+type Sort = (typeof SORTS)[number];
+
 export default function Products() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
@@ -19,11 +26,16 @@ export default function Products() {
   // page filtrée, et le serveur peut canonicaliser ou désindexer ces vues.
   const [params, setParams] = useSearchParams();
   const slug = params.get("kategori");
+  const familyParam = params.get("aile");
+  const family = (FAMILIES as readonly string[]).includes(familyParam ?? "") ? (familyParam as Family) : null;
+  const sortParam = params.get("sirala");
+  const sort = (SORTS as readonly string[]).includes(sortParam ?? "") ? (sortParam as Sort) : null;
   const term = (params.get("q") ?? "").trim();
   const page = Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
 
   const [draft, setDraft] = useState(term);
   const [added, setAdded] = useState<string | null>(null);
+  const [mobileFilters, setMobileFilters] = useState(false);
 
   // `setParams` est gardé dans une ref : l'effet de debounce ne doit pas être
   // relancé par un simple changement d'identité de fonction entre deux rendus.
@@ -67,9 +79,14 @@ export default function Products() {
   }
 
   const categories = trpc.products.categories.useQuery();
+  // Poids des facettes : mêmes compteurs que le catalogue, ils ne bougent
+  // qu'à une modification de fiche.
+  const facets = trpc.products.facets.useQuery(undefined, { staleTime: 15 * 60 * 1000 });
   const result = trpc.products.paged.useQuery({
     categorySlug: slug,
     term: term || null,
+    family,
+    sort,
     page,
     pageSize: PAGE_SIZE,
   });
@@ -83,6 +100,15 @@ export default function Products() {
     [categories.data, slug],
   );
 
+  // Le tri par pertinence n'a de sens qu'avec un terme ; sans recherche, la
+  // liste reprend l'ordre éditorial du catalogue.
+  const effectiveSort: Sort = sort ?? (term ? "pertinence" : "code");
+
+  const activeFilters = [slug, family, term].filter(Boolean).length;
+
+  const localeTag =
+    locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
+
   function onOrder(productId: string) {
     if (!user) {
       navigate("/giris");
@@ -95,8 +121,10 @@ export default function Products() {
 
   function reset() {
     setDraft("");
-    setQuery({ q: null, kategori: null, sayfa: null });
+    setQuery({ q: null, kategori: null, aile: null, sirala: null, sayfa: null });
   }
+
+  const facetCount = (key: string) => facets.data?.byCategory?.[key];
 
   return (
     <main>
@@ -113,26 +141,12 @@ export default function Products() {
         image="/images/components.jpg"
       />
 
-      <section className="py-12 md:py-16">
+      <section className="py-10 md:py-14">
         <div className="wrap">
-          <div className="mb-8 grid gap-6 md:grid-cols-[1fr_1fr] md:items-end">
-            <div>
-              <p className="eyebrow mb-2">{t("cat.filterEyebrow")}</p>
-              <h2 className="display text-ink">
-                {t("cat.filterTitle1")}
-                <br />
-                {t("cat.filterTitle2")}
-              </h2>
-            </div>
-            <div>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {t("cat.filterLead")}{" "}
-                <b className="text-ink">
-                  {total.toLocaleString(locale === "ar" ? "ar-EG" : locale === "tr" ? "tr-TR" : "fr-FR")}{" "}
-                  {t("cat.count")}
-                </b>
-              </p>
-              <div className="relative mt-3">
+          {/* ── recherche ─────────────────────────────────────────────── */}
+          <div className="border border-hairline bg-white p-4 md:p-5">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center">
+              <div className="relative flex-1">
                 <svg
                   viewBox="0 0 24 24"
                   className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -154,195 +168,348 @@ export default function Products() {
                   autoComplete="off"
                 />
               </div>
-            </div>
-          </div>
-
-          {/* Filtres par rameau de plateforme — les 20 catégories du site d'origine.
-              Sélecteur natif sur mobile (20 puces débordaient sur trois écrans),
-              puces sur `sm` et au-delà. */}
-          <div className="mb-4 sm:hidden">
-            <label className="mb-1 block text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
-              {t("cat.filterEyebrow")}
-            </label>
-            <select
-              value={slug ?? ""}
-              onChange={(e) => setQuery({ kategori: e.target.value || null, sayfa: null })}
-              className="input"
-            >
-              <option value="">{t("cat.all")}</option>
-              {(categories.data ?? []).map((c) => (
-                <option key={c.slug} value={c.slug}>
-                  {pickLocalized(c, "name", locale)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mb-8 hidden flex-wrap gap-2 sm:flex" role="group" aria-label={t("cat.filterEyebrow")}>
-            <button
-              type="button"
-              onClick={() => setQuery({ kategori: null, sayfa: null })}
-              aria-pressed={slug === null}
-              className={cn(
-                "border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-                slug === null
-                  ? "border-ink bg-ink text-paper"
-                  : "border-hairline bg-white text-muted-foreground hover:border-ink/40",
-              )}
-            >
-              {t("cat.all")}
-            </button>
-            {(categories.data ?? []).map((c) => (
-              <button
-                key={c.slug}
-                type="button"
-                onClick={() => setQuery({ kategori: c.slug, sayfa: null })}
-                aria-pressed={slug === c.slug}
-                className={cn(
-                  "border px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-                  slug === c.slug
-                    ? "border-ink bg-ink text-paper"
-                    : "border-hairline bg-white text-muted-foreground hover:border-ink/40",
-                )}
-              >
-                {pickLocalized(c, "name", locale)}
-              </button>
-            ))}
-          </div>
-
-          {activeCategory && (
-            <p className="mb-6 border-s-2 border-brand ps-3 text-sm text-muted-foreground">
-              <b className="text-ink">{pickLocalized(activeCategory, "name", locale)}</b> — {t("cat.scope")}
-            </p>
-          )}
-
-          {result.isLoading && <Spinner label={t("cat.loading")} />}
-
-          {result.isError && (
-            <ErrorNote message={t("cat.error")} onRetry={() => result.refetch()} retryLabel={t("cat.retry")} />
-          )}
-
-          {result.isSuccess && items.length === 0 && (
-            <EmptyState
-              title={t("cat.empty")}
-              hint={t("cat.emptyHint")}
-              action={
-                <button type="button" onClick={reset} className="btn btn--dark btn--sm">
-                  {t("cat.reset")}
+              <div className="flex items-center gap-2">
+                <label htmlFor="sort" className="sr-only">
+                  {t("cat.sort")}
+                </label>
+                <select
+                  id="sort"
+                  value={effectiveSort}
+                  onChange={(e) => setQuery({ sirala: e.target.value === "code" ? null : e.target.value, sayfa: null })}
+                  className="input w-auto"
+                >
+                  {SORTS.filter((s) => s !== "pertinence" || term).map((s) => (
+                    <option key={s} value={s}>
+                      {t(`cat.sort${s.charAt(0).toUpperCase()}${s.slice(1)}` as "cat.sortCode")}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setMobileFilters((v) => !v)}
+                  aria-expanded={mobileFilters}
+                  className="btn btn--ghost btn--sm text-ink lg:hidden"
+                >
+                  {t("cat.facets")}
+                  {activeFilters > 0 && (
+                    <span className="ms-1 bg-ink px-1.5 text-[0.5625rem] text-paper">{activeFilters}</span>
+                  )}
                 </button>
-              }
-            />
-          )}
-
-          {items.length > 0 && (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((p, i) => (
-                <Reveal key={p.id} delay={Math.min(i, 6) * 40} className="h-full">
-                  <article className="group flex h-full flex-col border border-hairline bg-white">
-                    <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
-                      <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
-                        {t(`cat.cat.${p.category}` as "cat.cat.hydraulique")}
-                      </span>
-                      {p.imageKey && (
-                        <img
-                          src={p.imageKey}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                        />
-                      )}
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-5">
-                      <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
-                        NSN {p.nsn ?? "—"}
-                      </p>
-                      <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
-                        <Link
-                          href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
-                          className="transition-colors hover:text-brand"
-                        >
-                          {pickLocalized(p, "name", locale)}
-                        </Link>
-                      </h3>
-                      <dl className="mt-3 flex-1 space-y-1 text-xs text-muted-foreground">
-                        <div className="flex gap-1.5">
-                          <dt>{t("feat.platform")}</dt>
-                          <dd className="font-medium text-ink">{p.platform}</dd>
-                        </div>
-                        {p.partNumber && (
-                          <div className="flex gap-1.5">
-                            <dt>P/N</dt>
-                            <dd className="font-medium text-ink" dir="ltr">
-                              {p.partNumber}
-                            </dd>
-                          </div>
-                        )}
-                        {p.material && (
-                          <div className="flex gap-1.5">
-                            <dt>{t("feat.material")}</dt>
-                            <dd className="font-medium text-ink">{p.material}</dd>
-                          </div>
-                        )}
-                        {pickLocalized(p, "spec", locale) && (
-                          <div className="flex gap-1.5">
-                            <dt>·</dt>
-                            <dd>{pickLocalized(p, "spec", locale)}</dd>
-                          </div>
-                        )}
-                      </dl>
-
-                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-hairline pt-3">
-                        <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
-                          {p.stockCode ?? p.code}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <Link
-                            href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
-                            className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground hover:text-ink"
-                          >
-                            {t("cat.askSheet")}
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => onOrder(p.id)}
-                            className={cn("btn btn--sm", added === p.id ? "btn--dark" : "btn--primary")}
-                          >
-                            {added === p.id ? t("acc.added") : t("cat.order")}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                </Reveal>
-              ))}
+              </div>
             </div>
-          )}
+            <p className="mt-2 text-[0.6875rem] leading-relaxed text-muted-foreground">{t("cat.searchScope")}</p>
+          </div>
 
-          {/* Pagination serveur : le catalogue dépasse 3 400 références. */}
-          {pageCount > 1 && (
-            <nav className="mt-10 flex flex-wrap items-center justify-center gap-2" aria-label={t("cat.pagination")}>
-              <button
-                type="button"
-                onClick={() => setQuery({ sayfa: page > 2 ? String(page - 1) : null })}
-                disabled={page <= 1}
-                className="btn btn--ghost btn--sm disabled:opacity-40"
-              >
-                ← {t("cat.prev")}
-              </button>
-              <span className="px-3 font-mono text-xs text-muted-foreground">
-                {page} / {pageCount}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuery({ sayfa: String(Math.min(pageCount, page + 1)) })}
-                disabled={page >= pageCount}
-                className="btn btn--ghost btn--sm disabled:opacity-40"
-              >
-                {t("cat.next")} →
-              </button>
-            </nav>
-          )}
+          <div className="mt-6 grid gap-8 lg:grid-cols-[15rem_1fr] lg:items-start">
+            {/* ── facettes ──────────────────────────────────────────────── */}
+            <aside
+              className={cn(
+                "border border-hairline bg-white lg:sticky lg:top-24",
+                mobileFilters ? "block" : "hidden lg:block",
+              )}
+              aria-label={t("cat.facets")}
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
+                <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("cat.facets")}</h2>
+                {activeFilters > 0 && (
+                  <button
+                    type="button"
+                    onClick={reset}
+                    className="font-mono text-[0.625rem] uppercase tracking-[0.06em] text-muted-foreground underline-offset-4 hover:text-ink hover:underline"
+                  >
+                    {t("cat.clearFilters")}
+                  </button>
+                )}
+              </div>
+
+              {/* familles techniques */}
+              <div className="border-b border-hairline px-4 py-4">
+                <p className="mb-2 font-mono text-[0.5625rem] uppercase tracking-[0.1em] text-muted-foreground">
+                  {t("cat.family")}
+                </p>
+                <ul className="space-y-1">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setQuery({ aile: null, sayfa: null })}
+                      aria-pressed={family === null}
+                      className={cn(
+                        "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
+                        family === null ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                      )}
+                    >
+                      <span>{t("cat.familyAll")}</span>
+                    </button>
+                  </li>
+                  {FAMILIES.map((f) => {
+                    const n = facets.data?.byFamily?.[f];
+                    return (
+                      <li key={f}>
+                        <button
+                          type="button"
+                          onClick={() => setQuery({ aile: f, sayfa: null })}
+                          aria-pressed={family === f}
+                          className={cn(
+                            "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
+                            family === f ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                          )}
+                        >
+                          <span>{t(`cat.cat.${f}` as "cat.cat.hydraulique")}</span>
+                          {n !== undefined && <span className="font-mono text-[0.625rem] text-muted-foreground">{n}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              {/* rameaux de plateforme */}
+              <div className="px-4 py-4">
+                <p className="mb-2 font-mono text-[0.5625rem] uppercase tracking-[0.1em] text-muted-foreground">
+                  {t("cat.platformGroup")}
+                </p>
+                <ul className="max-h-72 space-y-1 overflow-y-auto pe-1">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setQuery({ kategori: null, sayfa: null })}
+                      aria-pressed={slug === null}
+                      className={cn(
+                        "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
+                        slug === null ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                      )}
+                    >
+                      <span>{t("cat.platformAll")}</span>
+                    </button>
+                  </li>
+                  {(categories.data ?? []).map((c) => {
+                    const n = facetCount(c.slug);
+                    return (
+                      <li key={c.slug}>
+                        <button
+                          type="button"
+                          onClick={() => setQuery({ kategori: c.slug, sayfa: null })}
+                          aria-pressed={slug === c.slug}
+                          className={cn(
+                            "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
+                            slug === c.slug ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                          )}
+                        >
+                          <span className="truncate">{pickLocalized(c, "name", locale)}</span>
+                          {n !== undefined && n > 0 && (
+                            <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">{n}</span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </aside>
+
+            {/* ── résultats ─────────────────────────────────────────────── */}
+            <div>
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {result.isSuccess ? (
+                    <>
+                      <b className="font-medium text-ink">{total.toLocaleString(localeTag)}</b>{" "}
+                      {total === 1 ? t("cat.foundOne") : t("cat.foundMany")}
+                    </>
+                  ) : (
+                    <span className="font-mono text-[0.6875rem]">{t("cat.loading")}</span>
+                  )}
+                </p>
+                {activeFilters > 0 && (
+                  <p className="font-mono text-[0.625rem] uppercase tracking-[0.06em] text-muted-foreground">
+                    {activeFilters} {t("cat.filtersActive")}
+                  </p>
+                )}
+              </div>
+
+              {/* rappel du contexte quand il y a une recherche ou un rameau */}
+              {(activeCategory || family || term) && (
+                <div className="mb-5 flex flex-wrap items-center gap-2">
+                  {activeCategory && (
+                    <span className="inline-flex items-center gap-1.5 border border-hairline bg-white px-2.5 py-1 text-xs text-ink">
+                      {pickLocalized(activeCategory, "name", locale)}
+                      <button
+                        type="button"
+                        onClick={() => setQuery({ kategori: null, sayfa: null })}
+                        aria-label={t("cat.clearFilters")}
+                        className="text-muted-foreground hover:text-ink"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )}
+                  {family && (
+                    <span className="inline-flex items-center gap-1.5 border border-hairline bg-white px-2.5 py-1 text-xs text-ink">
+                      {t(`cat.cat.${family}` as "cat.cat.hydraulique")}
+                      <button
+                        type="button"
+                        onClick={() => setQuery({ aile: null, sayfa: null })}
+                        aria-label={t("cat.clearFilters")}
+                        className="text-muted-foreground hover:text-ink"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )}
+                  {term && (
+                    <span className="inline-flex items-center gap-1.5 border border-hairline bg-white px-2.5 py-1 text-xs text-ink" dir="auto">
+                      « {term} »
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraft("");
+                          setQuery({ q: null, sayfa: null });
+                        }}
+                        aria-label={t("cat.clearFilters")}
+                        className="text-muted-foreground hover:text-ink"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {result.isLoading && <Spinner label={t("cat.loading")} />}
+
+              {result.isError && (
+                <ErrorNote message={t("cat.error")} onRetry={() => result.refetch()} retryLabel={t("cat.retry")} />
+              )}
+
+              {result.isSuccess && items.length === 0 && (
+                <EmptyState
+                  title={t("cat.empty")}
+                  hint={t("cat.emptyHint")}
+                  action={
+                    <button type="button" onClick={reset} className="btn btn--dark btn--sm">
+                      {t("cat.resetAll")}
+                    </button>
+                  }
+                />
+              )}
+
+              {items.length > 0 && (
+                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                  {items.map((p, i) => (
+                    <Reveal key={p.id} delay={Math.min(i, 6) * 40} className="h-full">
+                      <article className="group flex h-full flex-col border border-hairline bg-white transition-shadow hover:shadow-[0_1px_0_0_var(--brand),0_12px_28px_-18px_rgba(15,23,42,0.35)]">
+                        <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
+                          <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
+                            {t(`cat.cat.${p.category}` as "cat.cat.hydraulique")}
+                          </span>
+                          {p.imageKey && (
+                            <img
+                              src={p.imageKey}
+                              alt=""
+                              loading="lazy"
+                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                            />
+                          )}
+                        </div>
+
+                        <div className="flex flex-1 flex-col p-5">
+                          <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
+                            NSN {p.nsn ?? "—"}
+                          </p>
+                          <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
+                            <Link
+                              href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
+                              className="transition-colors hover:text-brand"
+                            >
+                              {pickLocalized(p, "name", locale)}
+                            </Link>
+                          </h3>
+                          <dl className="mt-3 flex-1 space-y-1 text-xs text-muted-foreground">
+                            <div className="flex gap-1.5">
+                              <dt>{t("feat.platform")}</dt>
+                              <dd className="font-medium text-ink">{p.platform}</dd>
+                            </div>
+                            {p.partNumber && (
+                              <div className="flex gap-1.5">
+                                <dt>P/N</dt>
+                                <dd className="font-medium text-ink" dir="ltr">
+                                  {p.partNumber}
+                                </dd>
+                              </div>
+                            )}
+                            {p.material && (
+                              <div className="flex gap-1.5">
+                                <dt>{t("feat.material")}</dt>
+                                <dd className="font-medium text-ink">{p.material}</dd>
+                              </div>
+                            )}
+                            {pickLocalized(p, "spec", locale) && (
+                              <div className="flex gap-1.5">
+                                <dt>·</dt>
+                                <dd className="line-clamp-2">{pickLocalized(p, "spec", locale)}</dd>
+                              </div>
+                            )}
+                          </dl>
+
+                          <div className="mt-4 flex items-center justify-between gap-2 border-t border-hairline pt-3">
+                            <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
+                              {p.stockCode ?? p.code}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <Link
+                                href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
+                                className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground hover:text-ink"
+                              >
+                                {t("cat.askSheet")}
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => onOrder(p.id)}
+                                className={cn("btn btn--sm", added === p.id ? "btn--dark" : "btn--primary")}
+                              >
+                                {added === p.id ? t("acc.added") : t("cat.order")}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    </Reveal>
+                  ))}
+                </div>
+              )}
+
+              {/* Pagination serveur : le catalogue dépasse 3 400 références. */}
+              {pageCount > 1 && (
+                <nav className="mt-8 flex flex-wrap items-center justify-center gap-2" aria-label={t("cat.pagination")}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery({ sayfa: page > 2 ? String(page - 1) : null });
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    disabled={page <= 1}
+                    className="btn btn--ghost btn--sm disabled:opacity-40"
+                  >
+                    ← {t("cat.prev")}
+                  </button>
+                  <span className="px-3 font-mono text-xs text-muted-foreground">
+                    {page} / {pageCount}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery({ sayfa: String(Math.min(pageCount, page + 1)) });
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    disabled={page >= pageCount}
+                    className="btn btn--ghost btn--sm disabled:opacity-40"
+                  >
+                    {t("cat.next")} →
+                  </button>
+                </nav>
+              )}
+            </div>
+          </div>
 
           <div className="mt-12 grid grid-cols-2 gap-px border border-hairline bg-hairline md:grid-cols-4">
             {[
