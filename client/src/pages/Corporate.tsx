@@ -416,8 +416,10 @@ export default function Corporate() {
         <div className="wrap grid gap-10 md:grid-cols-2">
           <div>
             <p className="eyebrow mb-3">{t("footer.demo")}</p>
-            <h2 className="display-sm text-ink">MES ARGE SAVUNMA</h2>
-            <p className="mt-1 text-sm text-muted-foreground">YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ</p>
+            {/* Marque affichée : Semel Savunma. La raison sociale complète est
+                reprise sous elle, telle qu'elle figure au registre du commerce. */}
+            <h2 className="display-sm text-ink">SEMEL SAVUNMA</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{COMPANY.legalName}</p>
             <dl className="mt-6 divide-y divide-hairline border-t border-hairline text-sm">
               {[
                 { k: t("con.address"), v: COMPANY.addressShort },

@@ -22,7 +22,7 @@ INSERT INTO site_pages (slug, path, title_fr, title_tr, title_ar, title_en, titl
 
 -- Réglages du site
 INSERT INTO site_settings (key, value, label, "group", kind)
-  VALUES ('company.name', 'MES Savunma', 'Nom de l''entreprise', 'company', 'text')
+  VALUES ('company.name', 'Semel Savunma', 'Nom de l''entreprise', 'company', 'text')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('company.legal', 'MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ', 'Raison sociale', 'company', 'text')
@@ -34,7 +34,7 @@ INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('company.founded', '2014', 'Année de création', 'company', 'text')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
-  VALUES ('contact.email', 'info@messavunma.com', 'E-mail de contact', 'contact', 'email')
+  VALUES ('contact.email', 'info@semelsavunma.com', 'E-mail de contact', 'contact', 'email')
   ON CONFLICT (key) DO NOTHING;
 INSERT INTO site_settings (key, value, label, "group", kind)
   VALUES ('contact.phone', '+90 516 167 23 10', 'Téléphone', 'contact', 'tel')
@@ -144,11 +144,11 @@ VALUES
   ('lang.label', 'en', 'Language', 'lang', 'global', 'Langue', 'text'),
   ('lang.label', 'ar', 'اللغة', 'lang', 'global', 'Langue', 'text'),
   ('lang.label', 'ru', 'Язык', 'lang', 'global', 'Langue', 'text'),
-  ('hero.kicker', 'tr', 'MES Savunma · Konya, Türkiye', 'hero', 'home', 'MES Savunma · Konya, Turquie', 'text'),
-  ('hero.kicker', 'fr', 'MES Savunma · Konya, Turquie', 'hero', 'home', 'MES Savunma · Konya, Turquie', 'text'),
-  ('hero.kicker', 'en', 'MES Savunma · Konya, Türkiye', 'hero', 'home', 'MES Savunma · Konya, Turquie', 'text'),
-  ('hero.kicker', 'ar', 'MES Savunma · قونية، تركيا', 'hero', 'home', 'MES Savunma · Konya, Turquie', 'text'),
-  ('hero.kicker', 'ru', 'MES Savunma · Конья, Турция', 'hero', 'home', 'MES Savunma · Konya, Turquie', 'text'),
+  ('hero.kicker', 'tr', 'Semel Savunma · Konya, Türkiye', 'hero', 'home', 'Semel Savunma · Konya, Turquie', 'text'),
+  ('hero.kicker', 'fr', 'Semel Savunma · Konya, Turquie', 'hero', 'home', 'Semel Savunma · Konya, Turquie', 'text'),
+  ('hero.kicker', 'en', 'Semel Savunma · Konya, Türkiye', 'hero', 'home', 'Semel Savunma · Konya, Turquie', 'text'),
+  ('hero.kicker', 'ar', 'Semel Savunma · قونية، تركيا', 'hero', 'home', 'Semel Savunma · Konya, Turquie', 'text'),
+  ('hero.kicker', 'ru', 'Semel Savunma · Конья, Турция', 'hero', 'home', 'Semel Savunma · Konya, Turquie', 'text'),
   ('hero.title1', 'tr', 'Yerli üretim.', 'hero', 'home', 'Production locale.', 'text'),
   ('hero.title1', 'fr', 'Production locale.', 'hero', 'home', 'Production locale.', 'text'),
   ('hero.title1', 'en', 'Local production.', 'hero', 'home', 'Production locale.', 'text'),
@@ -224,11 +224,11 @@ VALUES
   ('pos.title3', 'en', 'partnership.', 'pos', 'home', 'de long terme.', 'text'),
   ('pos.title3', 'ar', 'طويلة الأمد.', 'pos', 'home', 'de long terme.', 'text'),
   ('pos.title3', 'ru', 'партнёрство.', 'pos', 'home', 'de long terme.', 'text'),
-  ('pos.lead1', 'tr', 'MES Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir.', 'pos', 'home', 'MES Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
-  ('pos.lead1', 'fr', 'MES Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange pour véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques.', 'pos', 'home', 'MES Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
-  ('pos.lead1', 'en', 'MES Savunma operates in the field of military vehicle spare parts, mechanical and electromechanical components and electronic parts for public institutions and the private sector.', 'pos', 'home', 'MES Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
-  ('pos.lead1', 'ar', 'تعمل MES Savunma مع المؤسسات العامة والقطاع الخاص في مجال قطع غيار المركبات العسكرية والمكوّنات الميكانيكية والكهروميكانيكية والمكوّنات الإلكترونية.', 'pos', 'home', 'MES Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
-  ('pos.lead1', 'ru', 'MES Savunma работает в сфере запасных частей для военной техники, механических и электромеханических компонентов и электронных изделий для государственных организаций и частного сектора.', 'pos', 'home', 'MES Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
+  ('pos.lead1', 'tr', 'Semel Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir.', 'pos', 'home', 'Semel Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
+  ('pos.lead1', 'fr', 'Semel Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange pour véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques.', 'pos', 'home', 'Semel Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
+  ('pos.lead1', 'en', 'Semel Savunma operates in the field of military vehicle spare parts, mechanical and electromechanical components and electronic parts for public institutions and the private sector.', 'pos', 'home', 'Semel Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
+  ('pos.lead1', 'ar', 'تعمل Semel Savunma مع المؤسسات العامة والقطاع الخاص في مجال قطع غيار المركبات العسكرية والمكوّنات الميكانيكية والكهروميكانيكية والمكوّنات الإلكترونية.', 'pos', 'home', 'Semel Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
+  ('pos.lead1', 'ru', 'Semel Savunma работает в сфере запасных частей для военной техники, механических и электромеханических компонентов и электронных изделий для государственных организаций и частного сектора.', 'pos', 'home', 'Semel Savunma intervient pour les organismes publics et le secteur privé…', 'text'),
   ('pos.lead2', 'tr', 'Yerli üretim yaklaşımımızı yurt içi ve yurt dışı tedarik imkânlarıyla bir araya getiririz. Her projeyi kendi teknik ve ticari gereklilikleriyle ele alırız.', 'pos', 'home', 'Nous associons notre approche de production locale aux possibilités d''…', 'text'),
   ('pos.lead2', 'fr', 'Nous associons notre approche de production locale aux possibilités d''approvisionnement en Turquie et à l''international. Chaque projet est traité selon ses exigences techniques et commerciales propres.', 'pos', 'home', 'Nous associons notre approche de production locale aux possibilités d''…', 'text'),
   ('pos.lead2', 'en', 'We combine our local production approach with domestic and international sourcing capabilities. We handle each project with its own technical and commercial requirements.', 'pos', 'home', 'Nous associons notre approche de production locale aux possibilités d''…', 'text'),
@@ -1267,11 +1267,11 @@ VALUES
   ('acc.note', 'en', 'Your note', 'acc', 'admin', 'Votre note', 'text'),
   ('acc.note', 'ar', 'ملاحظتكم', 'acc', 'admin', 'Votre note', 'text'),
   ('acc.note', 'ru', 'Ваша заметка', 'acc', 'admin', 'Votre note', 'text'),
-  ('acc.adminNote', 'tr', 'MES Savunma mesajı', 'acc', 'admin', 'Message de MES Savunma', 'text'),
-  ('acc.adminNote', 'fr', 'Message de MES Savunma', 'acc', 'admin', 'Message de MES Savunma', 'text'),
-  ('acc.adminNote', 'en', 'Message from MES Savunma', 'acc', 'admin', 'Message de MES Savunma', 'text'),
-  ('acc.adminNote', 'ar', 'رسالة من MES Savunma', 'acc', 'admin', 'Message de MES Savunma', 'text'),
-  ('acc.adminNote', 'ru', 'Сообщение от MES Savunma', 'acc', 'admin', 'Message de MES Savunma', 'text'),
+  ('acc.adminNote', 'tr', 'Semel Savunma mesajı', 'acc', 'admin', 'Message de Semel Savunma', 'text'),
+  ('acc.adminNote', 'fr', 'Message de Semel Savunma', 'acc', 'admin', 'Message de Semel Savunma', 'text'),
+  ('acc.adminNote', 'en', 'Message from Semel Savunma', 'acc', 'admin', 'Message de Semel Savunma', 'text'),
+  ('acc.adminNote', 'ar', 'رسالة من Semel Savunma', 'acc', 'admin', 'Message de Semel Savunma', 'text'),
+  ('acc.adminNote', 'ru', 'Сообщение от Semel Savunma', 'acc', 'admin', 'Message de Semel Savunma', 'text'),
   ('acc.qty', 'tr', 'Adet', 'acc', 'admin', 'Qté', 'text'),
   ('acc.qty', 'fr', 'Qté', 'acc', 'admin', 'Qté', 'text'),
   ('acc.qty', 'en', 'Qty', 'acc', 'admin', 'Qté', 'text'),

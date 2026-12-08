@@ -192,7 +192,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar" | "en", InstPage[]> = {
       slug: "sertifikalar",
       crumb: "Sertifikalar",
       title: "Sertifikalarımız ve ISO Belgelerimiz",
-      sub: "MES ARGE Savunma Sanayi Ticaret Ltd. Şti. olarak savunma sanayinde yürüttüğümüz üretim, tedarik ve AR-GE faaliyetlerini uluslararası kalite standartlarına uygun şekilde gerçekleştiriyoruz. Sahip olduğumuz belgeler, süreçlerimizin bağımsız denetim kuruluşları tarafından belgelendirildiğini gösterir.",
+      sub: "Semel Savunma olarak savunma sanayinde yürüttüğümüz üretim, tedarik ve AR-GE faaliyetlerini uluslararası kalite standartlarına uygun şekilde gerçekleştiriyoruz. Sahip olduğumuz belgeler, süreçlerimizin bağımsız denetim kuruluşları tarafından belgelendirildiğini gösterir.",
       sections: [
         {
           eyebrow: "Kalite & Yeterlilik",
@@ -433,7 +433,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar" | "en", InstPage[]> = {
       slug: "sertifikalar",
       crumb: "Certifications",
       title: "Nos certificats et normes ISO",
-      sub: "MES ARGE Savunma Sanayi Ticaret Ltd. Şti. conduit ses activités de production, d'approvisionnement et de R&D dans l'industrie de défense conformément aux normes internationales de qualité. Nos certificats attestent que nos processus sont certifiés par des organismes d'audit indépendants.",
+      sub: "Semel Savunma conduit ses activités de production, d'approvisionnement et de R&D dans l'industrie de défense conformément aux normes internationales de qualité. Nos certificats attestent que nos processus sont certifiés par des organismes d'audit indépendants.",
       sections: [
         {
           eyebrow: "Qualité & compétence",
@@ -600,7 +600,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar" | "en", InstPage[]> = {
       slug: "sertifikalar",
       crumb: "الشهادات",
       title: "شهاداتنا ومعايير ISO",
-      sub: "تنفّذ MES ARGE Savunma Sanayi Ticaret Ltd. Şti. أنشطة الإنتاج والتوريد والبحث والتطوير في صناعة الدفاع وفق المعايير الدولية للجودة. وتُظهر شهاداتنا أن عملياتنا معتمدة من جهات تدقيق مستقلة.",
+      sub: "تنفّذ Semel Savunma أنشطة الإنتاج والتوريد والبحث والتطوير في صناعة الدفاع وفق المعايير الدولية للجودة. وتُظهر شهاداتنا أن عملياتنا معتمدة من جهات تدقيق مستقلة.",
       sections: [
         {
           eyebrow: "الجودة والكفاءة",

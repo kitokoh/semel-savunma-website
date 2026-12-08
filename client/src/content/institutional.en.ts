@@ -193,7 +193,7 @@ export const INSTITUTIONAL_EN: InstPage[] = [
     slug: "sertifikalar",
     crumb: "Certificates",
     title: "Our certificates and ISO standards",
-    sub: "MES ARGE Savunma Sanayi Ticaret Ltd. Şti. carries out its production, sourcing and R&D activities in the defence industry in accordance with international quality standards. Our certificates attest that our processes are certified by independent audit bodies.",
+    sub: "Semel Savunma carries out its production, sourcing and R&D activities in the defence industry in accordance with international quality standards. Our certificates attest that our processes are certified by independent audit bodies.",
     sections: [
       {
         eyebrow: "Quality & competence",
