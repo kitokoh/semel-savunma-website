@@ -23,13 +23,14 @@ import path from "node:path";
 // orchestrateur) peut exporter son propre PORT, qui n'a rien à voir avec ce que
 // doit écouter ce projet. `loadEnv` ne convient pas ici : il laisse justement
 // process.env gagner sur le fichier.
-const fileEnv: Record<string, string> = (() => {
+function readEnvFile(): Record<string, string> {
   try {
     return parse(readFileSync(path.resolve(import.meta.dirname, ".env"), "utf-8"));
   } catch {
     return {}; // pas de .env (production) : l'environnement fait foi
   }
-})();
+}
+const fileEnv = readEnvFile();
 const WEB_PORT = Number(fileEnv.PORT ?? process.env.PORT ?? 3000);
 const API_PORT = Number(fileEnv.API_PORT ?? process.env.API_PORT ?? 3001);
 const apiProxy = { target: `http://localhost:${API_PORT}`, changeOrigin: true };

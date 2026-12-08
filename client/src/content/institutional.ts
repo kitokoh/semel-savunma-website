@@ -16,7 +16,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "01 / Ar-Ge odağımız",
           title: "Mevcut ihtiyaçlara, uygulanabilir çözümler.",
-          body: "MES Savunma, savunma sanayisinde temini güçleşen ürünleri teknik gereklilikleriyle birlikte ele alır. Ar-Ge yaklaşımımız; ihtiyacın anlaşılması, üretilebilirliğin değerlendirilmesi ve proje kapsamına uygun geliştirme çalışmalarına dayanır.",
+          body: "Semel Savunma, savunma sanayisinde temini güçleşen ürünleri teknik gereklilikleriyle birlikte ele alır. Ar-Ge yaklaşımımız; ihtiyacın anlaşılması, üretilebilirliğin değerlendirilmesi ve proje kapsamına uygun geliştirme çalışmalarına dayanır.",
           items: [
             {
               title: "Yerlileştirme",
@@ -66,7 +66,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "01 / Üretim alanlarımız",
           title: "Parçadan alt montaja, tamamlayıcı kabiliyetler.",
-          body: "MES Savunma, farklı araç gruplarının parça ihtiyaçlarını üretim ve tedarik kabiliyetleriyle bir arada ele alır. Her talep; uygulama, teknik doküman, miktar ve kalite gereklilikleri doğrultusunda değerlendirilir.",
+          body: "Semel Savunma, farklı araç gruplarının parça ihtiyaçlarını üretim ve tedarik kabiliyetleriyle bir arada ele alır. Her talep; uygulama, teknik doküman, miktar ve kalite gereklilikleri doğrultusunda değerlendirilir.",
           items: [
             {
               title: "Hassas Talaşlı İmalat",
@@ -145,7 +145,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "01 / Tedarik kapsamımız",
           title: "Yedek parçadan elektronik komponente.",
-          body: "MES Savunma, savunma ve güvenlik alanındaki malzeme ihtiyaçlarını Konya merkezli faaliyetleriyle karşılar. Parça tanımı, üretici bilgisi, miktar ve belge talepleri üzerinden uygun tedarik seçeneklerini değerlendirir.",
+          body: "Semel Savunma, savunma ve güvenlik alanındaki malzeme ihtiyaçlarını Konya merkezli faaliyetleriyle karşılar. Parça tanımı, üretici bilgisi, miktar ve belge talepleri üzerinden uygun tedarik seçeneklerini değerlendirir.",
           items: [
             {
               title: "Araç parçaları",
@@ -228,7 +228,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "Faaliyet alanlarımız",
           title: "2014'ten bu yana savunma sanayisine üretim, tedarik ve Ar-Ge desteği.",
-          body: "MES Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir. Yerli üretim yaklaşımımızı yurt içi ve yurt dışı tedarik imkânlarıyla bir araya getiririz.",
+          body: "Semel Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir. Yerli üretim yaklaşımımızı yurt içi ve yurt dışı tedarik imkânlarıyla bir araya getiririz.",
           items: [
             { title: "Üretim", text: "Askerî araçların bakım ve yenileme projeleri için mekanik, hidrolik ve elektromekanik parça üretimi." },
             { title: "Tedarik", text: "Yedek parçalardan elektronik komponentlere uzanan ürün gruplarında parça ve proje bazlı tedarik desteği." },
@@ -257,7 +257,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "01 / Notre axe de R&D",
           title: "Des solutions applicables aux besoins existants.",
-          body: "MES Savunma aborde les produits devenus difficiles à approvisionner dans l'industrie de défense avec leurs exigences techniques. Notre approche de R&D repose sur la compréhension du besoin, l'évaluation de la fabricabilité et des travaux de développement adaptés au périmètre du projet.",
+          body: "Semel Savunma aborde les produits devenus difficiles à approvisionner dans l'industrie de défense avec leurs exigences techniques. Notre approche de R&D repose sur la compréhension du besoin, l'évaluation de la fabricabilité et des travaux de développement adaptés au périmètre du projet.",
           items: [
             {
               title: "Localisation",
@@ -307,7 +307,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "01 / Nos domaines de production",
           title: "De la pièce au sous-ensemble, des capacités complémentaires.",
-          body: "MES Savunma traite les besoins en pièces des différents groupes de véhicules en combinant capacités de production et d'approvisionnement. Chaque demande est évaluée selon l'application, le document technique, la quantité et les exigences de qualité.",
+          body: "Semel Savunma traite les besoins en pièces des différents groupes de véhicules en combinant capacités de production et d'approvisionnement. Chaque demande est évaluée selon l'application, le document technique, la quantité et les exigences de qualité.",
           items: [
             {
               title: "Usinage de précision",
@@ -386,7 +386,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "01 / Notre périmètre d'approvisionnement",
           title: "De la pièce de rechange au composant électronique.",
-          body: "MES Savunma couvre les besoins en matériel du secteur de la défense et de la sécurité depuis Konya. Nous évaluons les options d'approvisionnement adaptées à partir de la définition de pièce, de l'information fabricant, de la quantité et des demandes de documents.",
+          body: "Semel Savunma couvre les besoins en matériel du secteur de la défense et de la sécurité depuis Konya. Nous évaluons les options d'approvisionnement adaptées à partir de la définition de pièce, de l'information fabricant, de la quantité et des demandes de documents.",
           items: [
             {
               title: "Pièces de véhicules",
@@ -469,7 +469,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "Nos domaines d'activité",
           title: "Depuis 2014, un support de production, d'approvisionnement et de R&D à l'industrie de défense.",
-          body: "MES Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange de véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques. Nous combinons notre approche de production locale avec des capacités d'approvisionnement nationales et internationales.",
+          body: "Semel Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange de véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques. Nous combinons notre approche de production locale avec des capacités d'approvisionnement nationales et internationales.",
           items: [
             { title: "Production", text: "Fabrication de pièces mécaniques, hydrauliques et électromécaniques pour les projets de maintenance et de rénovation des véhicules militaires." },
             { title: "Approvisionnement", text: "Support d'approvisionnement par pièce et par projet sur des gammes allant des pièces de rechange aux composants électroniques." },
@@ -498,7 +498,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "٠١ / محور البحث والتطوير",
           title: "حلول قابلة للتطبيق للحاجات القائمة.",
-          body: "تتعامل MES Savunma مع المنتجات التي يصعب توريدها في صناعة الدفاع مع متطلباتها الفنية. ويقوم نهجنا في البحث والتطوير على فهم الحاجة وتقييم قابلية التصنيع وأعمال التطوير الملائمة لنطاق المشروع.",
+          body: "تتعامل Semel Savunma مع المنتجات التي يصعب توريدها في صناعة الدفاع مع متطلباتها الفنية. ويقوم نهجنا في البحث والتطوير على فهم الحاجة وتقييم قابلية التصنيع وأعمال التطوير الملائمة لنطاق المشروع.",
           items: [
             { title: "التوطين", text: "تقييم إمكانات الإنتاج المحلية للقطع والمكونات التي يصعب توفيرها من الخارج." },
             { title: "التطوير", text: "أعمال تطوير في مجموعات المنتجات الكهروميكانيكية والكهروبصرية وفق احتياجات المشروع المحددة." },
@@ -530,7 +530,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "٠١ / مجالات إنتاجنا",
           title: "من القطعة إلى المجموعة الفرعية، قدرات متكاملة.",
-          body: "تتعامل MES Savunma مع احتياجات القطع لمجموعات المركبات المختلفة بالجمع بين قدرات الإنتاج والتوريد. ويُقيَّم كل طلب وفق التطبيق والوثيقة الفنية والكمية ومتطلبات الجودة.",
+          body: "تتعامل Semel Savunma مع احتياجات القطع لمجموعات المركبات المختلفة بالجمع بين قدرات الإنتاج والتوريد. ويُقيَّم كل طلب وفق التطبيق والوثيقة الفنية والكمية ومتطلبات الجودة.",
           items: [
             { title: "التشغيل الدقيق", text: "تشغيل المكونات الميكانيكية وفق الرسوم ومتطلبات القطع. أعمدة · جلب · أجسام · قطع ربط" },
             { title: "النقل والتعليق", text: "تصنيع قطع لمجموعات الحركة ونقل القدرة والهيكل في المركبات العسكرية. أعضاء النقل · التعليق · الهيكل" },
@@ -571,7 +571,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "٠١ / نطاق التوريد",
           title: "من قطعة الغيار إلى المكوّن الإلكتروني.",
-          body: "تلبّي MES Savunma احتياجات المواد في مجالي الدفاع والأمن من خلال أنشطتها في قونية. وتقيّم خيارات التوريد المناسبة بناءً على تعريف القطعة ومعلومات المصنّع والكمية وطلبات الوثائق.",
+          body: "تلبّي Semel Savunma احتياجات المواد في مجالي الدفاع والأمن من خلال أنشطتها في قونية. وتقيّم خيارات التوريد المناسبة بناءً على تعريف القطعة ومعلومات المصنّع والكمية وطلبات الوثائق.",
           items: [
             { title: "قطع المركبات", text: "قطع ميكانيكية ومكونات هيدروليكية ومجموعات فرعية لاحتياجات صيانة وتجديد المركبات العسكرية." },
             { title: "الإلكترونيات", text: "أشباه موصلات القدرة والدوائر المتكاملة والمعالجات الدقيقة والمكونات السلبية ومكونات الترددات الراديوية." },
@@ -636,7 +636,7 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar", InstPage[]> = {
         {
           eyebrow: "مجالات نشاطنا",
           title: "منذ 2014، دعم الإنتاج والتوريد والبحث والتطوير لصناعة الدفاع.",
-          body: "تعمل MES Savunma للمؤسسات العامة والقطاع الخاص في قطع غيار المركبات العسكرية والمكونات الميكانيكية والكهروميكانيكية والمكونات الإلكترونية. ونجمع نهج الإنتاج المحلي مع إمكانات التوريد المحلية والدولية.",
+          body: "تعمل Semel Savunma للمؤسسات العامة والقطاع الخاص في قطع غيار المركبات العسكرية والمكونات الميكانيكية والكهروميكانيكية والمكونات الإلكترونية. ونجمع نهج الإنتاج المحلي مع إمكانات التوريد المحلية والدولية.",
           items: [
             { title: "الإنتاج", text: "تصنيع قطع ميكانيكية وهيدروليكية وكهروميكانيكية لمشاريع صيانة وتجديد المركبات العسكرية." },
             { title: "التوريد", text: "دعم التوريد بالقطعة وبالمشروع في مجموعات تمتد من قطع الغيار إلى المكونات الإلكترونية." },

@@ -1,11 +1,10 @@
 // Sonde de santé de la base, utilisée par GET /api/health.
 //
-// Le point qui compte : distinguer quatre situations qu'un simple `{ ok: true }`
-// rendait indiscernables — base absente (aucune DATABASE_URL), base injoignable
-// (conteneur arrêté, réseau, mot de passe faux), base joignable mais schéma non
-// migré (tables manquantes) et base prête. Sans cette distinction, un site qui
-// répond 200 sur ses pages publiques passait pour entièrement fonctionnel alors
-// que le catalogue, les comptes et les devis étaient morts.
+// Quatre états qu'un simple `{ ok: true }` rendait indiscernables : base
+// absente (aucune DATABASE_URL), base injoignable (conteneur arrêté, réseau,
+// identifiants), base joignable mais schéma non migré, et base prête. Sans
+// eux, un site qui répond 200 sur ses pages publiques passait pour
+// entièrement fonctionnel alors que catalogue, comptes et devis étaient morts.
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
@@ -16,9 +15,9 @@ export type DatabaseStatus = "ok" | "unconfigured" | "unreachable" | "migrations
 
 export type DatabaseHealth = {
   status: DatabaseStatus;
-  /** Nombre de migrations appliquées, quand la base est joignable. */
+  /** Migrations appliquées, quand la base est joignable. */
   applied?: number;
-  /** Nombre de fichiers de migration du dépôt (absent hors dépôt). */
+  /** Fichiers de migration du dépôt (absent hors dépôt, ex. production). */
   expected?: number;
   /** Message court, sans chaîne de connexion ni identifiants. */
   detail?: string;
@@ -26,17 +25,17 @@ export type DatabaseHealth = {
 
 const MIGRATIONS_DIR = path.resolve(process.cwd(), "drizzle", "migrations");
 
-/** Nombre de fichiers `.sql` du dépôt ; `null` si le dossier n'est pas là (prod). */
-function expectedMigrations(): number | null {
+/** Nombre de fichiers `.sql` du dépôt ; `undefined` si le dossier est absent. */
+function expectedMigrations(): number | undefined {
   try {
     return readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).length;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-/** Une requête SQL qui confirme que le schéma applicatif est en place. */
-const TABLES_DEPLOYED = sql`
+/** Les quatre tables sans lesquelles l'application n'a rien à servir. */
+const SCHEMA_READY = sql`
   select to_regclass('public.products') is not null
      and to_regclass('public.site_pages') is not null
      and to_regclass('public.content_entries') is not null
@@ -44,42 +43,40 @@ const TABLES_DEPLOYED = sql`
   as ready
 `;
 
-/** Message court, sans chaîne de connexion ni pile. */
-function errorMessage(err: unknown): string {
-  if (!(err instanceof Error)) return "erreur inconnue";
-  const cause = (err as { cause?: unknown }).cause;
-  const causeMessage =
-    cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
-  return [err.message, causeMessage]
-    .filter(Boolean)
-    .join(" — ")
-    .replace(/\s+/g, " ")
-    .slice(0, 300)
-    .trim();
-}
-
 /** `db.execute` renvoie { rows } sur les deux pilotes (pg et neon-http). */
 function rowsOf(result: unknown): Record<string, unknown>[] {
   const rows = (result as { rows?: unknown }).rows;
   return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
 }
 
+/** Une ligne, sans pile ni chaîne de connexion : la cause réseau est la plus utile. */
+function errorMessage(err: unknown): string {
+  if (!(err instanceof Error)) return "erreur inconnue";
+  const cause = (err as { cause?: unknown }).cause;
+  const causeMessage = cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
+  return [err.message, causeMessage].filter(Boolean).join(" — ").replace(/\s+/g, " ").slice(0, 300);
+}
+
+function pending(
+  expected: number | undefined,
+  detail: string,
+  applied?: number,
+): DatabaseHealth {
+  return {
+    status: "migrations_pending",
+    expected,
+    applied,
+    detail: `${detail} : lancer \`bun run db:migrate\`.`,
+  };
+}
+
 export async function databaseHealth(): Promise<DatabaseHealth> {
-  if (!env.databaseConfigured) {
-    return { status: "unconfigured" };
-  }
+  if (!env.databaseConfigured) return { status: "unconfigured" };
 
-  const expected = expectedMigrations() ?? undefined;
-
+  const expected = expectedMigrations();
   try {
-    const [tables] = rowsOf(await db.execute(TABLES_DEPLOYED));
-    if (!tables?.ready) {
-      return {
-        status: "migrations_pending",
-        expected,
-        detail: "Tables applicatives absentes : lancer `bun run db:migrate`.",
-      };
-    }
+    const [schema] = rowsOf(await db.execute(SCHEMA_READY));
+    if (!schema?.ready) return pending(expected, "Tables applicatives absentes");
 
     const [counted] = rowsOf(
       await db.execute(sql`select count(*)::int as n from drizzle.__drizzle_migrations`),
@@ -87,19 +84,10 @@ export async function databaseHealth(): Promise<DatabaseHealth> {
     const applied = Number(counted?.n ?? 0);
 
     if (expected !== undefined && applied < expected) {
-      return {
-        status: "migrations_pending",
-        applied,
-        expected,
-        detail: `${expected - applied} migration(s) du dépôt non appliquée(s) : lancer \`bun run db:migrate\`.`,
-      };
+      return pending(expected, `${expected - applied} migration(s) du dépôt non appliquée(s)`, applied);
     }
-
-    return { status: "ok", applied, ...(expected === undefined ? {} : { expected }) };
+    return { status: "ok", applied, expected };
   } catch (err) {
-    // Drizzle enveloppe l'erreur du pilote : son message est la requête, la
-    // cause réseau est dans `.cause`. Les deux ensemble, sur une ligne, sont ce
-    // qui distingue « mot de passe faux » de « conteneur arrêté ».
     return { status: "unreachable", expected, detail: errorMessage(err) };
   }
 }

@@ -11,11 +11,11 @@ const TIMELINE: { year: string; text: Tri }[] = [
   {
     year: "2014",
     text: T(
-      "MES Savunma, Konya'da kuruldu. Askerî araç yedek parçaları ve malzeme tedariki alanında faaliyete başladı.",
-      "Création de MES Savunma à Konya. Début des activités dans les pièces de rechange et les matériels pour véhicules militaires.",
-      "تأسست MES Savunma في قونية، وبدأت نشاطها في قطع غيار ومواد المركبات العسكرية.",
-      "MES Savunma was founded in Konya, starting operations in military vehicle spare parts and material sourcing.",
-      "MES Savunma основана в Конье; началась деятельность в сфере запчастей и материалов для военной техники.",
+      "Semel Savunma, Konya'da kuruldu. Askerî araç yedek parçaları ve malzeme tedariki alanında faaliyete başladı.",
+      "Création de Semel Savunma à Konya. Début des activités dans les pièces de rechange et les matériels pour véhicules militaires.",
+      "تأسست Semel Savunma في قونية، وبدأت نشاطها في قطع غيار ومواد المركبات العسكرية.",
+      "Semel Savunma was founded in Konya, starting operations in military vehicle spare parts and material sourcing.",
+      "Semel Savunma основана в Конье; началась деятельность в сфере запчастей и материалов для военной техники.",
     ),
   },
   {
@@ -176,7 +176,7 @@ export default function Corporate() {
               <figure className="group relative overflow-hidden">
                 <img
                   src="/images/hero-m113.jpg"
-                  alt="M113 armoured personnel carrier — MES Savunma spare parts platform"
+                  alt="M113 armoured personnel carrier — Semel Savunma spare parts platform"
                   width={1600}
                   height={1000}
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
@@ -225,10 +225,10 @@ export default function Corporate() {
               }
               lead={
                 locale === "tr"
-                  ? "MES Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir."
+                  ? "Semel Savunma, kamu kuruluşları ve özel sektör için askerî araç yedek parçaları, mekanik ve elektromekanik bileşenler ile elektronik komponentler alanında faaliyet gösterir."
                   : locale === "fr"
-                    ? "MES Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange de véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques."
-                    : "تعمل MES Savunma للمؤسسات العامة والقطاع الخاص في قطع غيار المركبات العسكرية والمكونات الميكانيكية والكهروميكانيكية والمكونات الإلكترونية."
+                    ? "Semel Savunma intervient pour les organismes publics et le secteur privé dans les pièces de rechange de véhicules militaires, les composants mécaniques et électromécaniques et les composants électroniques."
+                    : "تعمل Semel Savunma للمؤسسات العامة والقطاع الخاص في قطع غيار المركبات العسكرية والمكونات الميكانيكية والكهروميكانيكية والمكونات الإلكترونية."
               }
             />
           </Reveal>

@@ -5,7 +5,7 @@
    Dark mode is class-based (add `dark` on <html>/<body>); shadcn/ui token set. */
 @custom-variant dark (&:is(.dark *));
 
-/* ── MES Savunma design tokens ───────────────────────────────────────────────
+/* ── Semel Savunma design tokens ───────────────────────────────────────────────
    Ink #0d1117 · Steel #161d26 · Paper #f6f4ef · Gold #957b36 · Sage #999b8c
    Sharp corners, hairline rules, condensed display type. */
 :root {

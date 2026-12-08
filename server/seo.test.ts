@@ -164,7 +164,7 @@ describe("fiche produit", () => {
       html: SHELL,
     });
 
-    expect(html).toContain("<title>Relais électromagnétique — NSN 5945-00-768-7083 | MES Savunma</title>");
+    expect(html).toContain("<title>Relais électromagnétique — NSN 5945-00-768-7083 | Semel Savunma</title>");
     expect(html).toContain('content="24 V DC · boîtier étanche · M939 / HMMWV');
     // Canonical : le code stock, pas l'ancienne adresse ni le NSN.
     expect(html).toContain('rel="canonical" href="https://www.messavunma.com/fr/urun/STK-42"');
@@ -183,7 +183,7 @@ describe("fiche produit", () => {
 
     const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-43", html: SHELL });
 
-    expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | MES Savunma</title>");
+    expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | Semel Savunma</title>");
     expect(html).toContain('rel="canonical" href="https://www.messavunma.com/en/urun/STK-43"');
   });
 
@@ -230,7 +230,7 @@ describe("pages institutionnelles et légales", () => {
   it("légal : titre, description, canonical et corps complet depuis le contenu", () => {
     const html = seo.renderPage({ pathname: "/tr/yasal/mesafeli-satis-sozlesmesi", html: SHELL });
 
-    expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — MES Savunma</title>");
+    expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — Semel Savunma</title>");
     expect(html).toContain("Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları");
     expect(html).toContain(
       'rel="canonical" href="https://www.messavunma.com/tr/yasal/mesafeli-satis-sozlesmesi"',
@@ -244,7 +244,7 @@ describe("pages institutionnelles et légales", () => {
     const html = seo.renderPage({ pathname: "/ru/yasal/gizlilik-ve-guvenlik", html: SHELL });
 
     expect(html).toContain('<html lang="fr" dir="ltr">');
-    expect(html).toContain("<title>Confidentialité et sécurité — MES Savunma</title>");
+    expect(html).toContain("<title>Confidentialité et sécurité — Semel Savunma</title>");
     expect(html).toContain('rel="canonical" href="https://www.messavunma.com/fr/yasal/gizlilik-ve-guvenlik"');
     // x-default = la langue servie ici (FR), pas le TR des pages institutionnelles.
     expect(html).toContain(

@@ -41,7 +41,7 @@ const PAGES = [
 ];
 
 const SETTINGS = [
-  ["company.name", "MES Savunma", "Nom de l'entreprise", "company", "text"],
+  ["company.name", "Semel Savunma", "Nom de l'entreprise", "company", "text"],
   ["company.legal", "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ", "Raison sociale", "company", "text"],
   ["company.ncage", "TL832", "Code NCAGE (OTAN)", "company", "text"],
   ["company.founded", "2014", "Année de création", "company", "text"],

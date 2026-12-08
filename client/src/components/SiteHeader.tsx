@@ -17,7 +17,7 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <img
       src="/images/logo-mes.png"
-      alt="MES Savunma"
+      alt="Semel Savunma"
       className={cn("h-8 w-auto object-contain", className)}
       width={1109}
       height={378}
@@ -27,7 +27,7 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function Brand({ light = false }: { light?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="MES Savunma">
+    <Link href="/" className="flex items-center gap-2.5" aria-label="Semel Savunma">
       <span
         className={cn(
           "flex items-center justify-center px-2 py-1.5",
@@ -40,7 +40,7 @@ export function Brand({ light = false }: { light?: boolean }) {
         <span
           className={cn("font-display text-[1.15rem] font-semibold tracking-tight", light ? "text-paper" : "text-ink")}
         >
-          MES Savunma
+          Semel Savunma
         </span>
         <span
           className={cn(

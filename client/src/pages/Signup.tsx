@@ -44,7 +44,7 @@ export default function Signup() {
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/60">{t("auth.signupSub")}</p>
           </div>
-          <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/30">MES Savunma · Konya</p>
+          <p className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/30">Semel Savunma · Konya</p>
         </div>
       </div>
 

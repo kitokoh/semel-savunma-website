@@ -232,135 +232,135 @@ type SeoCopy = { title: string; description: string };
 const SEO: Record<string, Record<Locale, SeoCopy>> = {
   home: {
     tr: {
-      title: "MES Savunma — Askeri Araç Yedek Parça Üretimi ve Tedariki | Konya",
+      title: "Semel Savunma — Askeri Araç Yedek Parça Üretimi ve Tedariki | Konya",
       description:
         "M113, M60, M88, HMMWV ve M939 platformları için mekanik, hidrolik ve elektromekanik yedek parça üretimi ve tedariki. NSN kataloğu, Konya/Türkiye.",
     },
     fr: {
-      title: "MES Savunma — Production et approvisionnement de pièces de rechange militaires | Konya",
+      title: "Semel Savunma — Production et approvisionnement de pièces de rechange militaires | Konya",
       description:
         "Pièces mécaniques, hydrauliques et électromécaniques pour plateformes M113, M60, M88, HMMWV et M939. Catalogue NSN, production locale à Konya, Turquie.",
     },
     en: {
-      title: "MES Savunma — Military Vehicle Spare Parts Manufacturing & Sourcing | Konya",
+      title: "Semel Savunma — Military Vehicle Spare Parts Manufacturing & Sourcing | Konya",
       description:
         "Mechanical, hydraulic and electromechanical spare parts for M113, M60, M88, HMMWV and M939 platforms. NSN catalogue, local production in Konya, Türkiye.",
     },
     ar: {
-      title: "MES Savunma — تصنيع وتوريد قطع غيار المركبات العسكرية | قونية",
+      title: "Semel Savunma — تصنيع وتوريد قطع غيار المركبات العسكرية | قونية",
       description:
         "قطع غيار ميكانيكية وهيدروليكية وكهروميكانيكية لمنصات M113 وM60 وM88 وHMMWV وM939. كتالوج NSN وإنتاج محلي في قونية، تركيا.",
     },
     ru: {
-      title: "MES Savunma — производство и поставка запчастей для военной техники | Конья",
+      title: "Semel Savunma — производство и поставка запчастей для военной техники | Конья",
       description:
         "Механические, гидравлические и электромеханические запчасти для платформ M113, M60, M88, HMMWV и M939. Каталог NSN, местное производство в Конье, Турция.",
     },
   },
   corporate: {
     tr: {
-      title: "Kurumsal — MES Savunma | Konya, Türkiye",
+      title: "Kurumsal — Semel Savunma | Konya, Türkiye",
       description:
-        "MES Savunma; kamu kuruluşları ve özel sektör için askeri araç yedek parçası, mekanik ve elektromekanik bileşen üretimi ve tedariki yapan Konya merkezli bir savunma sanayi firmasıdır.",
+        "Semel Savunma; kamu kuruluşları ve özel sektör için askeri araç yedek parçası, mekanik ve elektromekanik bileşen üretimi ve tedariki yapan Konya merkezli bir savunma sanayi firmasıdır.",
     },
     fr: {
-      title: "Entreprise — MES Savunma | Konya, Turquie",
+      title: "Entreprise — Semel Savunma | Konya, Turquie",
       description:
-        "MES Savunma est une entreprise de défense basée à Konya, spécialisée dans la production et l'approvisionnement de pièces de rechange, composants mécaniques et électromécaniques pour véhicules militaires.",
+        "Semel Savunma est une entreprise de défense basée à Konya, spécialisée dans la production et l'approvisionnement de pièces de rechange, composants mécaniques et électromécaniques pour véhicules militaires.",
     },
     en: {
-      title: "Company — MES Savunma | Konya, Türkiye",
+      title: "Company — Semel Savunma | Konya, Türkiye",
       description:
-        "MES Savunma is a Konya-based defence company producing and sourcing spare parts, mechanical and electromechanical components for military vehicles, for public institutions and the private sector.",
+        "Semel Savunma is a Konya-based defence company producing and sourcing spare parts, mechanical and electromechanical components for military vehicles, for public institutions and the private sector.",
     },
     ar: {
-      title: "الشركة — MES Savunma | قونية، تركيا",
+      title: "الشركة — Semel Savunma | قونية، تركيا",
       description:
-        "MES Savunma شركة دفاعية مقرها قونية، متخصصة في إنتاج وتوريد قطع الغيار والمكونات الميكانيكية والكهروميكانيكية للمركبات العسكرية للقطاعين العام والخاص.",
+        "Semel Savunma شركة دفاعية مقرها قونية، متخصصة في إنتاج وتوريد قطع الغيار والمكونات الميكانيكية والكهروميكانيكية للمركبات العسكرية للقطاعين العام والخاص.",
     },
     ru: {
-      title: "О компании — MES Savunma | Конья, Турция",
+      title: "О компании — Semel Savunma | Конья, Турция",
       description:
-        "MES Savunma — оборонная компания из Коньи, специализирующаяся на производстве и поставке запчастей, механических и электромеханических компонентов для военной техники.",
+        "Semel Savunma — оборонная компания из Коньи, специализирующаяся на производстве и поставке запчастей, механических и электромеханических компонентов для военной техники.",
     },
   },
   capabilities: {
     tr: {
-      title: "Üretim ve Tedarik Kabiliyetleri — MES Savunma",
+      title: "Üretim ve Tedarik Kabiliyetleri — Semel Savunma",
       description:
         "İhtiyaca yönelik imalat, yurt içi ve yurt dışı tedarik ve yerlileştirme odaklı Ar-Ge. Teknik resim ve numuneye dayalı mekanik, hidrolik ve elektromekanik parça üretimi.",
     },
     fr: {
-      title: "Capacités de production et d'approvisionnement — MES Savunma",
+      title: "Capacités de production et d'approvisionnement — Semel Savunma",
       description:
         "Fabrication sur mesure, approvisionnement national et international, R&D orientée localisation. Production de pièces mécaniques, hydrauliques et électromécaniques sur plan et sur échantillon.",
     },
     en: {
-      title: "Production & Sourcing Capabilities — MES Savunma",
+      title: "Production & Sourcing Capabilities — Semel Savunma",
       description:
         "Custom manufacturing, domestic and international sourcing, and localisation-focused R&D. Mechanical, hydraulic and electromechanical parts made to drawing and sample.",
     },
     ar: {
-      title: "قدرات الإنتاج والتوريد — MES Savunma",
+      title: "قدرات الإنتاج والتوريد — Semel Savunma",
       description:
         "تصنيع حسب الطلب، وتوريد محلي ودولي، وبحث وتطوير يركز على التوطين. قطع ميكانيكية وهيدروليكية وكهروميكانيكية تُصنع وفق المخططات والعينات.",
     },
     ru: {
-      title: "Производственные возможности и снабжение — MES Savunma",
+      title: "Производственные возможности и снабжение — Semel Savunma",
       description:
         "Изготовление под заказ, внутренние и международные поставки, НИОКР с фокусом на локализацию. Механические, гидравлические и электромеханические детали по чертежам и образцам.",
     },
   },
   products: {
     tr: {
-      title: "NSN Kataloğu — Askeri Araç Yedek Parçaları | MES Savunma",
+      title: "NSN Kataloğu — Askeri Araç Yedek Parçaları | Semel Savunma",
       description:
         "M113, M60, M88, HMMWV, M939 ve M109 platformları için NSN ve parça numarasıyla listelenen yedek parça kataloğu. Listede olmayan parçalar için talep iletebilirsiniz.",
     },
     fr: {
-      title: "Catalogue NSN — Pièces de rechange pour véhicules militaires | MES Savunma",
+      title: "Catalogue NSN — Pièces de rechange pour véhicules militaires | Semel Savunma",
       description:
         "Catalogue de pièces de rechange référencées par NSN et numéro de pièce pour M113, M60, M88, HMMWV, M939 et M109. Demande possible pour toute référence absente de la liste.",
     },
     en: {
-      title: "NSN Catalogue — Military Vehicle Spare Parts | MES Savunma",
+      title: "NSN Catalogue — Military Vehicle Spare Parts | Semel Savunma",
       description:
         "Spare parts catalogue listed by NSN and part number for M113, M60, M88, HMMWV, M939 and M109 platforms. Requests accepted for any reference not on the list.",
     },
     ar: {
-      title: "كتالوج NSN — قطع غيار المركبات العسكرية | MES Savunma",
+      title: "كتالوج NSN — قطع غيار المركبات العسكرية | Semel Savunma",
       description:
         "كتالوج قطع الغيار المدرجة بأرقام NSN وأرقام القطع لمنصات M113 وM60 وM88 وHMMWV وM939 وM109. يمكن طلب أي قطعة غير مدرجة في القائمة.",
     },
     ru: {
-      title: "Каталог NSN — запчасти для военной техники | MES Savunma",
+      title: "Каталог NSN — запчасти для военной техники | Semel Savunma",
       description:
         "Каталог запчастей с номерами NSN и номерами деталей для платформ M113, M60, M88, HMMWV, M939 и M109. Запрос возможен по любой позиции, отсутствующей в списке.",
     },
   },
   contact: {
     tr: {
-      title: "İletişim ve Teklif Talebi — MES Savunma | Konya",
+      title: "İletişim ve Teklif Talebi — Semel Savunma | Konya",
       description:
         "NSN veya parça numarası, miktar ve teknik dokümanınızı iletin; üretim ve tedarik kapsamını değerlendirelim. Konya, Türkiye · +90 516 167 23 10.",
     },
     fr: {
-      title: "Contact et demande de devis — MES Savunma | Konya",
+      title: "Contact et demande de devis — Semel Savunma | Konya",
       description:
         "Transmettez le NSN ou numéro de pièce, la quantité et votre documentation technique ; nous évaluons le périmètre de production et d'approvisionnement. Konya, Turquie.",
     },
     en: {
-      title: "Contact & Request a Quote — MES Savunma | Konya",
+      title: "Contact & Request a Quote — Semel Savunma | Konya",
       description:
         "Send the NSN or part number, quantity and your technical documentation; we assess the production and sourcing scope. Konya, Türkiye · +90 516 167 23 10.",
     },
     ar: {
-      title: "اتصل بنا واطلب عرض سعر — MES Savunma | قونية",
+      title: "اتصل بنا واطلب عرض سعر — Semel Savunma | قونية",
       description:
         "أرسل رقم NSN أو رقم القطعة والكمية والوثائق الفنية؛ نقوم بتقييم نطاق الإنتاج والتوريد. قونية، تركيا.",
     },
     ru: {
-      title: "Контакты и запрос предложения — MES Savunma | Конья",
+      title: "Контакты и запрос предложения — Semel Savunma | Конья",
       description:
         "Пришлите NSN или номер детали, количество и техническую документацию; мы оценим объём производства и поставки. Конья, Турция.",
     },
@@ -390,7 +390,7 @@ function routeByPath(path: string): RouteDef | undefined {
 const ORG = {
   "@type": "Organization",
   "@id": `${SITE_URL}/#organization`,
-  name: "MES Savunma",
+  name: "Semel Savunma",
   legalName: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ.",
   url: SITE_URL,
   logo: `${SITE_URL}/images/logo-mes.png`,
@@ -433,7 +433,7 @@ function localBusiness(locale: Locale): object {
   return {
     "@type": "LocalBusiness",
     "@id": `${SITE_URL}/#localbusiness`,
-    name: "MES Savunma",
+    name: "Semel Savunma",
     image: `${SITE_URL}/images/workshop.jpg`,
     url: localizedUrl(locale, "/iletisim"),
     telephone: "+90-516-167-23-10",
@@ -528,7 +528,7 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): st
       section(tr("con.infoTitle"), `${tr("con.addressValue")} · ${tr("con.phoneLabel")}: +90 516 167 23 10 · ${tr("con.emailLabel")}: info@messavunma.com`);
   }
 
-  return `<header><a href="/${locale}">MES Savunma</a><nav>${nav}</nav></header><main>${main}</main>`;
+  return `<header><a href="/${locale}">Semel Savunma</a><nav>${nav}</nav></header><main>${main}</main>`;
 }
 
 // ── Rendu complet ────────────────────────────────────────────────────────────
@@ -725,7 +725,7 @@ function renderHead(h: HeadInput): string {
     `<link rel="canonical" href="${h.canonical}" />`,
     h.alternates,
     `<meta property="og:type" content="${h.ogType ?? "website"}" />`,
-    `<meta property="og:site_name" content="MES Savunma" />`,
+    `<meta property="og:site_name" content="Semel Savunma" />`,
     `<meta property="og:locale" content="${meta.htmlLang}" />`,
     `<meta property="og:title" content="${esc(h.title)}" />`,
     `<meta property="og:description" content="${esc(h.description)}" />`,
@@ -805,7 +805,7 @@ function renderInstitutionalPage(
   // L'override est lu dans la langue réellement servie (TR ou FR de repli),
   // celle de la page et de son canonical.
   const { title, description } = seoCopyFor(overrides, path, contentLocale, {
-    title: `${page.crumb} — ${page.title} | MES Savunma`,
+    title: `${page.crumb} — ${page.title} | Semel Savunma`,
     description: clip(page.sub),
   });
 
@@ -877,7 +877,7 @@ function renderLegalPage(html: string, locale: Locale, slug: string, overrides: 
   const path = `/yasal/${doc.slug}`;
   const canonical = localizedUrl(contentLocale, path);
   const { title, description } = seoCopyFor(overrides, path, contentLocale, {
-    title: `${docTitle} — MES Savunma`,
+    title: `${docTitle} — Semel Savunma`,
     description: clip(intro),
   });
 
@@ -967,7 +967,7 @@ function productDescription(product: ProductRow, locale: Locale): string {
     : product.partNumber
       ? `P/N ${product.partNumber}`
       : product.code;
-  return [spec || name, product.platform, reference, "MES Savunma, Konya"]
+  return [spec || name, product.platform, reference, "Semel Savunma, Konya"]
     .filter((part) => Boolean(part && part.trim()))
     .join(" · ");
 }
@@ -985,7 +985,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
 
   const alternates = alternatesFor(productPath, LOCALES, DEFAULT_LOCALE);
 
-  const title = `${name}${product.nsn ? ` — NSN ${product.nsn}` : ""} | MES Savunma`;
+  const title = `${name}${product.nsn ? ` — NSN ${product.nsn}` : ""} | Semel Savunma`;
   const description = clip(productDescription(product, locale));
 
   // NSN, P/N et code stock sont des propriétés vérifiables : on les expose
@@ -1016,7 +1016,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
       category: product.platform,
       image: ogImage,
       url: canonical,
-      brand: { "@type": "Brand", name: "MES Savunma" },
+      brand: { "@type": "Brand", name: "Semel Savunma" },
       manufacturer: { "@id": `${SITE_URL}/#organization` },
       ...(properties.length > 0 ? { additionalProperty: properties } : {}),
     },
@@ -1057,25 +1057,32 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
 // n'offrait aucune sortie vers une page réelle. Ici : titre localisé, `noindex`
 // (un 404 ne doit jamais être indexé) et liens vers le catalogue et le contact.
 
-const NOT_FOUND_COPY: Record<Locale, { title: string; text: string }> = {
+type NotFoundCopy = { heading: string; title: string; text: string };
+
+const NOT_FOUND_COPY: Record<Locale, NotFoundCopy> = {
   tr: {
-    title: "Sayfa bulunamadı (404) — MES Savunma",
+    heading: "Sayfa bulunamadı",
+    title: "Sayfa bulunamadı (404) — Semel Savunma",
     text: "Bu adres yayımlanmış bir sayfaya karşılık gelmiyor. Kataloğa göz atabilir veya bizimle iletişime geçebilirsiniz.",
   },
   fr: {
-    title: "Page introuvable (404) — MES Savunma",
+    heading: "Page introuvable",
+    title: "Page introuvable (404) — Semel Savunma",
     text: "Cette adresse ne correspond à aucune page publiée. Consultez le catalogue ou contactez-nous.",
   },
   en: {
-    title: "Page not found (404) — MES Savunma",
+    heading: "Page not found",
+    title: "Page not found (404) — Semel Savunma",
     text: "This address does not match any published page. Browse the catalogue or contact us.",
   },
   ar: {
-    title: "الصفحة غير موجودة (404) — MES Savunma",
+    heading: "الصفحة غير موجودة",
+    title: "الصفحة غير موجودة (404) — Semel Savunma",
     text: "هذا العنوان لا يطابق أي صفحة منشورة. يمكنكم تصفح الكتالوج أو التواصل معنا.",
   },
   ru: {
-    title: "Страница не найдена (404) — MES Savunma",
+    heading: "Страница не найдена",
+    title: "Страница не найдена (404) — Semel Savunma",
     text: "Этот адрес не соответствует опубликованной странице. Откройте каталог или свяжитесь с нами.",
   },
 };
@@ -1089,13 +1096,13 @@ export function renderNotFoundPage(html: string, pathname: string): string {
     `<meta name="description" content="${esc(copy.text)}" />`,
     // `follow` : la page n'existe plus, mais ses liens restent à suivre.
     `<meta name="robots" content="noindex, follow" />`,
-    `<meta property="og:site_name" content="MES Savunma" />`,
+    `<meta property="og:site_name" content="Semel Savunma" />`,
     `<meta property="og:title" content="${esc(copy.title)}" />`,
     `<meta property="og:description" content="${esc(copy.text)}" />`,
   ].join("\n    ");
 
   const body =
-    `<main><p>404</p><h1>${esc(copy.title.replace(" (404) — MES Savunma", ""))}</h1>` +
+    `<main><p>404</p><h1>${esc(copy.heading)}</h1>` +
     `<p>${esc(copy.text)}</p>` +
     `<p><a href="/${locale}">${esc(t(locale, "nav.home"))}</a> · ` +
     `<a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +
@@ -1210,9 +1217,9 @@ export function robotsTxt(): string {
 
 export function llmsTxt(): string {
   const lines = [
-    "# MES Savunma",
+    "# Semel Savunma",
     "",
-    "> MES Savunma (MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ., NCAGE TL832) is a defence company based in Konya, Türkiye. It manufactures and sources mechanical, hydraulic and electromechanical spare parts and components for military vehicle platforms (M113, M60/M48, M88, HMMWV, M939, M109/M110).",
+    "> Semel Savunma (MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ., NCAGE TL832) is a defence company based in Konya, Türkiye. It manufactures and sources mechanical, hydraulic and electromechanical spare parts and components for military vehicle platforms (M113, M60/M48, M88, HMMWV, M939, M109/M110).",
     "",
     "## Key facts",
     "- Location: Fevziçakmak Mahallesi, 10560 Sokak, No: 5, Karatay / Konya, Türkiye",

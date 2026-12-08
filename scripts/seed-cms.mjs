@@ -53,7 +53,7 @@ const PAGES = [
 ];
 
 const SETTINGS = [
-  { key: "company.name", value: "MES Savunma", label: "Nom de l'entreprise", group: "company", kind: "text" },
+  { key: "company.name", value: "Semel Savunma", label: "Nom de l'entreprise", group: "company", kind: "text" },
   { key: "company.legal", value: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ", label: "Raison sociale", group: "company", kind: "text" },
   { key: "company.ncage", value: "TL832", label: "Code NCAGE (OTAN)", group: "company", kind: "text" },
   { key: "company.founded", value: "2014", label: "Année de création", group: "company", kind: "text" },

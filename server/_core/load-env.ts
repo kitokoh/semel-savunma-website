@@ -1,14 +1,10 @@
-// Premier import du processus : remplit process.env avant que env.ts ne lise
-// quoi que ce soit.
+// Premier import du processus : remplit process.env avant que env.ts ne lise.
 //
-// En développement, `.env` GAGNE sur une variable déjà présente dans
-// l'environnement (`override`). Sans ça, une ancienne DATABASE_URL laissée dans
-// le shell du poste masquait silencieusement celle du projet : l'API joignait
-// une autre base, avec un autre utilisateur, et échouait sur une authentification
-// incompréhensible alors que `docker compose ps` montrait la bonne base.
-//
-// En production, le fichier n'existe pas et la plateforme injecte les vraies
-// variables : `override` reste désactivé, donc rien d'externe n'est écrasé.
+// En développement, `.env` gagne sur une variable déjà exportée dans le shell
+// (`override`) : une ancienne DATABASE_URL qui traînait faisait joindre une
+// autre base, avec une erreur d'authentification sans rapport avec le projet.
+// En production il n'y a pas de fichier et la plateforme injecte ses variables ;
+// `override` y reste désactivé, donc rien d'externe n'est écrasé.
 import dotenv from "dotenv";
 
 dotenv.config({ override: process.env.NODE_ENV !== "production" });

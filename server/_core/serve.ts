@@ -170,10 +170,10 @@ export function mountClient(app: Hono): void {
       ? await renderPageAsync({ pathname, html })
       : renderNotFoundPage(html, pathname);
 
+    const robotsTag = !known ? "noindex" : filteredCatalogue ? "noindex, follow" : null;
     c.header("Cache-Control", REVALIDATE);
     c.header("Content-Type", "text/html; charset=utf-8");
-    if (!known) c.header("X-Robots-Tag", "noindex");
-    else if (filteredCatalogue) c.header("X-Robots-Tag", "noindex, follow");
+    if (robotsTag) c.header("X-Robots-Tag", robotsTag);
     return c.body(rendered, known ? 200 : 404);
   });
 }

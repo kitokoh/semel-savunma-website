@@ -1,4 +1,4 @@
-# MES Savunma — site & portail
+# Semel Savunma — site & portail
 
 Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU)** avec
 **CMS intégré** pour éditer tout le contenu sans toucher au code, formulaire de

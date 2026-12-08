@@ -134,6 +134,13 @@
       "when": 1798300000000,
       "tag": "0017_pages_institutionnelles_legales",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798400000000,
+      "tag": "0018_semel_savunma",
+      "breakpoints": true
     }
   ]
 }
