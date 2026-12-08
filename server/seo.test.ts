@@ -8,15 +8,20 @@ vi.mock("./_core/db", () => ({ db: {}, atomic: vi.fn(), closeDb: vi.fn() }));
 vi.mock("./db", () => ({
   getProductByCode: vi.fn(async () => null),
   listProductSitemapEntries: vi.fn(async () => []),
+  listProductsPaged: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 24 })),
+  listProductCategories: vi.fn(async () => []),
 }));
 
-const { getProductByCode, listProductSitemapEntries } = await import("./db");
+const { getProductByCode, listProductsPaged, listProductCategories, listProductSitemapEntries } =
+  await import("./db");
 const seo = await import("./seo");
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getProductByCode).mockResolvedValue(null);
   vi.mocked(listProductSitemapEntries).mockResolvedValue([]);
+  vi.mocked(listProductsPaged).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 24 });
+  vi.mocked(listProductCategories).mockResolvedValue([]);
 });
 
 /** Override SEO d'un chemin, tel qu'une ligne de `site_pages` éditée dans l'admin. */
@@ -63,6 +68,32 @@ describe("isKnownPublicPath", () => {
     vi.mocked(getProductByCode).mockRejectedValue(new Error("database down"));
 
     expect(await seo.isKnownPublicPath("/fr/urun/STK-1")).toBe(true);
+  });
+});
+
+// Anciennes adresses et variantes de fiche : un 301 dit à Google quelle URL
+// garde, là où la redirection en JS laissait un 200 vide.
+describe("redirections permanentes", () => {
+  it("envoie une ancienne adresse vers la page de reprise, sous la langue demandée", async () => {
+    expect(await seo.permanentRedirectFor("/sayfa/ar-ge")).toBe("/tr/kurumsal/arge");
+    expect(await seo.permanentRedirectFor("/fr/kategoriler")).toBe("/fr/urunler");
+    expect(await seo.permanentRedirectFor("/sayfalar/")).toBe("/tr/kurumsal");
+  });
+
+  it("ne redirige ni une URL déjà bonne, ni une adresse inconnue", async () => {
+    expect(await seo.permanentRedirectFor("/fr/urunler")).toBeNull();
+    expect(await seo.permanentRedirectFor("/sayfa/inconnu")).toBeNull();
+  });
+
+  it("redirige une fiche atteinte par son NSN vers son code stock", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue({
+      code: "5945-00-768-7083",
+      stockCode: "STK-1",
+      nsn: "2530-01-412-7788",
+    } as never);
+
+    expect(await seo.permanentRedirectFor("/en/urun/2530-01-412-7788")).toBe("/en/urun/STK-1");
+    expect(await seo.permanentRedirectFor("/en/urun/STK-1")).toBeNull();
   });
 });
 
@@ -271,6 +302,38 @@ describe("pages fixes", () => {
     );
 
     expect(html).toContain("<title>CATALOGUE ADMIN</title>");
+  });
+
+  // Sans ces liens, le HTML de /urunler ne mène à aucune fiche : le catalogue
+  // n'était atteignable que par le sitemap.
+  it("/urunler pré-rend la première page du catalogue et les rameaux", async () => {
+    vi.mocked(listProductsPaged).mockResolvedValue({
+      items: [
+        {
+          code: "5945-00-768-7083",
+          stockCode: "STK-9",
+          nsn: "2530-01-412-7788",
+          nameFr: "Vanne de régulation",
+          nameTr: "Vana",
+          nameEn: null,
+          nameAr: "صمام",
+          nameRu: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 24,
+    } as never);
+    vi.mocked(listProductCategories).mockResolvedValue([
+      { slug: "m-1117-serisi", nameFr: "Série M-1117", nameTr: "M-1117 Serisi", nameAr: "سلسلة" },
+    ] as never);
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urunler", html: SHELL });
+
+    expect(html).toContain('href="/fr/urun/STK-9"');
+    expect(html).toContain("Vanne de régulation");
+    expect(html).toContain('href="/fr/urunler?kategori=m-1117-serisi"');
+    expect(html).toContain("Série M-1117");
   });
 });
 

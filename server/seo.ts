@@ -18,8 +18,13 @@ import { iptalIade } from "../client/src/content/legal-iptal";
 import { LEGACY_REDIRECTS } from "../client/src/content/legacy-redirects";
 import type { LegalBlock } from "../client/src/content/legal";
 import { listAllContent, listPublishedPages } from "./cms";
-import { getProductByCode, listProductSitemapEntries } from "./db";
-import type { products } from "../drizzle/schema";
+import {
+  getProductByCode,
+  listProductCategories,
+  listProductsPaged,
+  listProductSitemapEntries,
+} from "./db";
+import type { productCategories, products } from "../drizzle/schema";
 
 /** Une ligne du catalogue, telle que la renvoie `getProductByCode`. */
 type ProductRow = typeof products.$inferSelect;
@@ -93,6 +98,35 @@ function decodeSafe(segment: string): string {
   }
 }
 
+// ── Liste du catalogue (pré-rendu de /urunler) ───────────────────────────────
+const CATALOGUE_TTL_MS = 60_000;
+/** Fiches liées depuis /urunler : la première page du catalogue. */
+const CATALOGUE_LINKS = 24;
+
+type CategoryRow = typeof productCategories.$inferSelect;
+
+let catalogue: { at: number; products: ProductRow[]; categories: CategoryRow[] } | null = null;
+
+/** Charge la première page du catalogue et les rameaux ; ne jette jamais. */
+async function loadCatalogue(): Promise<void> {
+  if (catalogue && Date.now() - catalogue.at < CATALOGUE_TTL_MS) return;
+  try {
+    const [page, categories] = await Promise.all([
+      listProductsPaged({ page: 1, pageSize: CATALOGUE_LINKS }),
+      listProductCategories(),
+    ]);
+    catalogue = { at: Date.now(), products: page.items, categories };
+  } catch {
+    // Base indisponible : on garde la liste précédente, ou aucune.
+  }
+}
+
+/** Nom du rameau : langue demandée, sinon le TR (langue de référence du catalogue). */
+function categoryName(category: CategoryRow, locale: Locale): string {
+  const name = locale === "fr" ? category.nameFr : locale === "ar" ? category.nameAr : category.nameTr;
+  return name.trim() || category.nameTr;
+}
+
 const PRODUCT_TTL_MS = 60_000;
 const PRODUCT_CACHE_MAX = 500;
 const productCache = new Map<string, { at: number; row: ProductRow | null }>();
@@ -124,7 +158,7 @@ export async function isKnownPublicPath(rawPath: string): Promise<boolean> {
 
   if (isPrivatePath(path)) return true; // privé : 200 + noindex, pas 404
   if (STATIC_PUBLIC_PATHS.has(path)) return true;
-  // Anciennes adresses du site d'origine : elles redirigent côté client.
+  // Anciennes adresses du site d'origine : le serveur les redirige en 301.
   if (LEGACY_REDIRECTS[path] !== undefined) return true;
 
   const institutional = segmentAfter(path, "/kurumsal/");
@@ -144,6 +178,34 @@ export async function isKnownPublicPath(rawPath: string): Promise<boolean> {
   }
 
   return false;
+}
+
+/**
+ * Redirection permanente à servir avant le rendu, ou `null` si l'URL est déjà
+ * la bonne. Deux cas : une ancienne adresse du site d'origine (`/sayfa/…`,
+ * `/kategoriler`…) et une fiche produit atteinte par son NSN, son code ou son
+ * ancien slug. Le canonical disait déjà que c'était la même page ; un 301 le
+ * dit sans exécuter React, et transmet le signal de la page reprise.
+ */
+export async function permanentRedirectFor(rawPath: string): Promise<string | null> {
+  const { locale, path } = splitLocale(rawPath);
+  const clean = normalizePath(path);
+
+  const legacy = LEGACY_REDIRECTS[clean];
+  if (legacy) return `/${locale}${legacy === "/" ? "" : legacy}`;
+
+  const code = segmentAfter(clean, "/urun/");
+  if (!code) return null;
+  const requested = decodeSafe(code);
+  try {
+    const product = await resolveProduct(requested);
+    if (!product) return null;
+    const canonical = productCanonicalCode(product);
+    if (canonical === requested) return null;
+    return `/${locale}/urun/${encodeURIComponent(canonical)}`;
+  } catch {
+    return null; // base indisponible : on sert la page plutôt que de casser
+  }
 }
 
 /** Sépare `/en/urunler` en { locale: "en", path: "/urunler" }. */
@@ -394,6 +456,29 @@ function section(title: string, body: string): string {
   return `<section><h2>${esc(title)}</h2><p>${esc(body)}</p></section>`;
 }
 
+/**
+ * Liens du catalogue pour le corps pré-rendu de `/urunler` : les rameaux, puis
+ * la première page de résultats. Sans eux, le HTML statique ne mène à aucune
+ * fiche et les 3 500 références ne sont connues que par le sitemap.
+ */
+function catalogueLinks(locale: Locale): string {
+  if (!catalogue) return "";
+  const categories = catalogue.categories.map(
+    (c) =>
+      `<li><a href="/${locale}/urunler?kategori=${encodeURIComponent(c.slug)}">${esc(categoryName(c, locale))}</a></li>`,
+  );
+  const products = catalogue.products.map((p) => {
+    const name = productText(p, "name", locale) || p.code;
+    const nsn = p.nsn ? ` — NSN ${esc(p.nsn)}` : "";
+    return `<li><a href="/${locale}/urun/${encodeURIComponent(productCanonicalCode(p))}">${esc(name)}${nsn}</a></li>`;
+  });
+  const nav =
+    categories.length > 0
+      ? `<nav aria-label="${esc(t(locale, "nav.products"))}"><ul>${categories.join("")}</ul></nav>`
+      : "";
+  return nav + (products.length > 0 ? `<ul>${products.join("")}</ul>` : "");
+}
+
 function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): string {
   /**
    * Texte du corps pré-rendu : contenu CMS d'abord (clés de la page, puis les
@@ -434,6 +519,7 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): st
       `<h1>${esc(tr("cat.title1"))} ${esc(tr("cat.title2"))}</h1>` +
       `<p>${esc(tr("cat.sub"))}</p>` +
       section(tr("cat.filterTitle1") + " " + tr("cat.filterTitle2"), tr("cat.filterLead")) +
+      catalogueLinks(locale) +
       section(tr("cat.ctaTitle1") + " " + tr("cat.ctaTitle2"), tr("cat.ctaBody"));
   } else {
     main =
@@ -522,11 +608,17 @@ function currentCache(): { seo: OverrideMap; content: ContentMap } {
 }
 
 export async function renderPageAsync({ pathname, html }: RenderInput): Promise<string> {
+  const { locale, path } = splitLocale(pathname);
+  const clean = normalizePath(path);
+
+  // Liste du catalogue à pré-rendre : chargée (ou servie depuis son cache court)
+  // quand on rend la page qui la porte ; `renderPage` reste synchrone.
+  if (routeByPath(clean)?.page === "products") await loadCatalogue();
+
   // Fiche produit : le HTML est construit depuis la ligne de catalogue. La
   // fiche est déjà en cache court (résolue pour le statut HTTP), donc le rendu
   // ne déclenche pas de seconde requête SQL.
-  const { locale, path } = splitLocale(pathname);
-  const productCode = segmentAfter(normalizePath(path), "/urun/");
+  const productCode = segmentAfter(clean, "/urun/");
   if (productCode) {
     try {
       const product = await resolveProduct(decodeSafe(productCode));
@@ -847,6 +939,11 @@ const PRODUCT_TEXT: Record<"name" | "spec", Record<Locale, keyof ProductRow>> = 
   spec: { fr: "specFr", tr: "specTr", en: "specEn", ar: "specAr", ru: "specRu" },
 };
 
+/** Code d'URL d'une fiche : le code stock quand il existe (liens, sitemap, canonical). */
+function productCanonicalCode(product: ProductRow): string {
+  return product.stockCode?.trim() || product.code;
+}
+
 /**
  * Nom ou spécification dans la langue demandée.
  * Même repli que `pickLocalized` côté client : langue, anglais, puis turc
@@ -881,7 +978,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
 
   // URL canonique : toujours le code stock (celui des liens et du sitemap),
   // même si la page a été atteinte par un NSN ou une ancienne adresse.
-  const canonicalCode = product.stockCode?.trim() || product.code;
+  const canonicalCode = productCanonicalCode(product);
   const productPath = `/urun/${encodeURIComponent(canonicalCode)}`;
   const canonical = localizedUrl(locale, productPath);
   const ogImage = product.imageKey ? `${SITE_URL}${product.imageKey}` : `${SITE_URL}/images/components.jpg`;

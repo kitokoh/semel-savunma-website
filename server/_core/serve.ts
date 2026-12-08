@@ -4,7 +4,15 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "./env";
-import { renderPageAsync, robotsTxt, sitemapXml, llmsTxt, DEFAULT_LOCALE, isKnownPublicPath } from "../seo";
+import {
+  renderPageAsync,
+  robotsTxt,
+  sitemapXml,
+  llmsTxt,
+  DEFAULT_LOCALE,
+  isKnownPublicPath,
+  permanentRedirectFor,
+} from "../seo";
 
 // The ONE place the runtime touches the filesystem (DESIGN §5.1). In prod the
 // single Hono process serves the built SPA from dist/public + an index.html
@@ -101,6 +109,12 @@ export function mountClient(app: Hono): void {
   // canonical, hreflang, OG, JSON-LD, corps pré-rendu) selon la langue de l'URL.
   app.get("*", async (c) => {
     const pathname = c.req.path;
+
+    // 301 avant tout rendu : anciennes adresses du site d'origine et fiches
+    // atteintes par un NSN ou un ancien slug pointent vers leur URL canonique.
+    // Sans ça, Google ne voyait qu'un 200 avec une redirection en JS.
+    const destination = await permanentRedirectFor(pathname);
+    if (destination) return c.redirect(destination, 301);
 
     const html = await readFile(path.resolve(PUBLIC_DIR, "index.html"), "utf-8");
     const rendered = await renderPageAsync({ pathname, html });
