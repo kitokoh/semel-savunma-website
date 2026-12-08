@@ -17,7 +17,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node scripts/seed-cms.mjs",
     "content:manifest": "node scripts/build-content-manifest.mjs",
-    "db:seed-test": "node scripts/seed-test-accounts.mjs"
+    "db:seed-test": "node scripts/seed-test-accounts.mjs",
+    "parity": "node scripts/parity-report.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",

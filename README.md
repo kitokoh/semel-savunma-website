@@ -389,6 +389,20 @@ migrations de données (`0001_catalogue_reference.sql`, `0002_mes_catalogue.sql`
 `0004_cms_seed.sql`, `0005_i18n_en_ru.sql`, `0006_products_en_ru.sql`),
 donc présents aussi en production dès le premier déploiement.
 
+## Parité avec le site d'origine
+
+```bash
+pnpm parity   # node scripts/parity-report.mjs
+```
+
+Vérifie que chaque donnée relevée sur messavunma.com est bien reprise — les
+3 479 références et les 20 catégories du catalogue, les 5 pages
+institutionnelles et les 4 pages légales (TR/FR/AR), les coordonnées et
+identifiants société (MERSİS, sicil, vergi, NCAGE, NSPA), les 10 certificats et
+les 10 logos — puis écrit `docs/parite-site-origine.md`. Les comptes sont lus
+dans les migrations et le contenu TypeScript, jamais saisis à la main ; le
+script sort en erreur si un point manque, il peut donc tourner en CI.
+
 ## Ajouter ou modifier du contenu
 
 **Depuis l'interface** — c'est le cas normal : `/admin/contenu`, on choisit la

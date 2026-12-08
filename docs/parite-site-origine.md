@@ -1,0 +1,52 @@
+# Parité de contenu avec le site d'origine
+
+Généré par `node scripts/parity-report.mjs` (issue #15). Chaque ligne est lue
+dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre saisi
+à la main. Relancer le script après un import ou une modification de contenu.
+
+**Résultat : 31/31 points conformes.**
+
+| | Point | Attendu (site d'origine) | Constaté |
+|---|---|---|---|
+| ✅ | Références catalogue importées | 3 479 | 3529 |
+| ✅ | Catégories de plateforme | 20 | 20 |
+| ✅ | Fiches avec détails techniques | > 0 | 1780 |
+| ✅ | Page /kurumsal/arge | TR + FR + AR | 3 langue(s) |
+| ✅ | Page /kurumsal/uretim | TR + FR + AR | 3 langue(s) |
+| ✅ | Page /kurumsal/tedarik | TR + FR + AR | 3 langue(s) |
+| ✅ | Page /kurumsal/sertifikalar | TR + FR + AR | 3 langue(s) |
+| ✅ | Page /kurumsal/referanslar | TR + FR + AR | 3 langue(s) |
+| ✅ | Page /yasal/mesafeli-satis-sozlesmesi | 9+ section(s), TR/FR/AR | 9 section(s), 3 langue(s) |
+| ✅ | Page /yasal/kisisel-veriler-politikasi | 1+ section(s), TR/FR/AR | 11 section(s), 3 langue(s) |
+| ✅ | Page /yasal/gizlilik-ve-guvenlik | 1+ section(s), TR/FR/AR | 6 section(s), 3 langue(s) |
+| ✅ | Page /yasal/iptal-ve-iade | 1+ section(s), TR/FR/AR | 6 section(s), 3 langue(s) |
+| ✅ | Raison sociale | MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ | présent |
+| ✅ | Adresse | Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B | présent |
+| ✅ | Téléphone | +90 532 345 18 74 | présent |
+| ✅ | E-mail | info@semelsavunma.com | présent |
+| ✅ | MERSİS | 0619118706600001 | présent |
+| ✅ | Sicil | 64584 | présent |
+| ✅ | Vergi no | 6191187066 | présent |
+| ✅ | NCAGE | TL832 | présent |
+| ✅ | WhatsApp | wa.me/<téléphone> | présent |
+| ✅ | Lien Google Maps | présent | présent |
+| ✅ | NSPA eProcurement | présent | présent |
+| ✅ | Certificats ISO | 10 | 10 |
+| ✅ | Logos de références | 10 | 10 |
+| ✅ | Fichier médias iso-1.webp | présent | présent |
+| ✅ | Fichier médias iso-10.webp | présent | présent |
+| ✅ | Fichier médias brand-1.webp | présent | présent |
+| ✅ | Fichier médias brand-10.webp | présent | présent |
+| ✅ | Route /iade-ve-iptal-formu | présente | présente |
+| ✅ | Route /iade-ve-iptal (pied de page d'origine) | présente | présente |
+
+## Écarts connus, assumés
+
+- Les **3 479 références** proviennent du relevé du site d'origine ; le code stock
+  et le NSN sont repris tels quels, les désignations EN/RU retombent sur le TR
+  quand le site n'en publie pas.
+- Les **logos de références** ne sont pas légendés : le site d'origine n'en publie
+  pas la liste, on n'invente donc aucun nom d'organisme.
+- L'ancien numéro de téléphone et l'ancienne adresse (`Fevziçakmak Mah.`) des
+  migrations historiques sont remplacés par ceux de la société (migration 0019) ;
+  les seeds 0004 restent inchangés car une migration appliquée ne se réécrit pas.
