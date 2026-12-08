@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#101a22" />
+    <title>Lancer et déployer — Semel Savunma</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #edf0ed;
+        --muted: #aab4b6;
+        --canvas: #101a22;
+        --panel: #18252e;
+        --line: #33434b;
+        --accent: #d7a45a;
+        --accent-dark: #211b13;
+        --green: #88c7a6;
+        font-family: Inter, "Segoe UI", sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-width: 320px;
+        background:
+          radial-gradient(ellipse at 82% 0, rgb(215 164 90 / 10%), transparent 34rem),
+          var(--canvas);
+        color: var(--ink);
+      }
+
+      button, input { font: inherit; }
+      button { cursor: pointer; }
+
+      .shell { width: min(1040px, calc(100% - 36px)); margin: 0 auto; padding: 36px 0 64px; }
+      .masthead { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
+      .mark { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid var(--accent); color: var(--accent); font-weight: 800; letter-spacing: .08em; }
+      .brand { font-size: 13px; font-weight: 750; letter-spacing: .15em; text-transform: uppercase; }
+      .eyebrow { color: var(--accent); font-size: 12px; font-weight: 750; letter-spacing: .17em; text-transform: uppercase; }
+      h1 { max-width: 760px; margin: 12px 0 14px; font-size: clamp(36px, 7vw, 66px); line-height: 1.02; letter-spacing: -.045em; }
+      .intro { max-width: 690px; color: var(--muted); font-size: 17px; line-height: 1.65; }
+      .notice { margin: 26px 0 34px; padding: 15px 18px; border-left: 3px solid var(--accent); background: rgb(215 164 90 / 8%); color: #e8dfd1; line-height: 1.55; }
+
+      .tabs { display: flex; flex-wrap: wrap; gap: 9px; margin: 32px 0 18px; }
+      .tab { padding: 11px 16px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); }
+      .tab[aria-selected="true"] { border-color: var(--accent); background: var(--accent-dark); color: var(--accent); }
+      .panel { padding: clamp(20px, 4vw, 34px); border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(145deg, rgb(255 255 255 / 2%), transparent 65%), var(--panel); }
+      .panel[hidden] { display: none; }
+      .panel-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+      h2 { margin: 0 0 7px; font-size: 25px; }
+      h3 { margin: 24px 0 9px; font-size: 15px; }
+      p, li { color: var(--muted); line-height: 1.6; }
+      .panel-head p { max-width: 680px; margin: 0; }
+      .badge { padding: 6px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--green); font-size: 12px; white-space: nowrap; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+      .field { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
+      .field input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 5px; background: #101a22; color: var(--ink); }
+      .field input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+      .check { display: flex; align-items: flex-start; gap: 10px; margin: 20px 0; color: var(--muted); line-height: 1.5; }
+      .check input { margin-top: 4px; accent-color: var(--accent); }
+      .code-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0 8px; color: var(--ink); font-size: 13px; font-weight: 700; }
+      pre { overflow: auto; margin: 0; padding: 17px; border: 1px solid #293941; border-radius: 6px; background: #0b1217; color: #d8e5de; font: 13px/1.65 "Cascadia Code", Consolas, monospace; white-space: pre; }
+      .copy { padding: 8px 11px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--ink); font-size: 12px; }
+      .copy:hover { border-color: var(--accent); color: var(--accent); }
+      .steps { padding-left: 20px; }
+      .steps li { padding-left: 4px; margin: 9px 0; }
+      .steps strong { color: var(--ink); }
+      .warning { color: #e6c691; }
+      .status { min-height: 20px; margin: 7px 0 0; color: var(--green); font-size: 12px; }
+      .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 24px; color: var(--muted); font-size: 12px; }
+      .foot a { color: var(--accent); text-decoration: none; }
+
+      @media (max-width: 650px) {
+        .shell { width: min(100% - 24px, 1040px); padding-top: 24px; }
+        .masthead { margin-bottom: 34px; }
+        .grid { grid-template-columns: 1fr; }
+        .tabs { display: grid; grid-template-columns: 1fr; }
+        .tab { text-align: left; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="mark" aria-hidden="true">S</div>
+        <div class="brand">Semel Savunma <span style="color: var(--muted); font-weight: 400;">/ lancement</span></div>
+      </header>
+
+      <p class="eyebrow">Guide de démarrage et de déploiement</p>
+      <h1>Votre site, prêt à démarrer.</h1>
+      <p class="intro">Choisissez où vous voulez lancer l’application. Les commandes sont adaptées à ce projet et peuvent être copiées dans PowerShell ou un terminal.</p>
+      <aside class="notice"><strong>À savoir :</strong> une page web ne peut pas lancer des programmes ni déployer un serveur sur votre ordinateur. Elle prépare les commandes ; exécutez-les vous-même dans un terminal ouvert à la racine du dépôt.</aside>
+
+      <nav class="tabs" role="tablist" aria-label="Mode de lancement">
+        <button class="tab" id="tab-local" type="button" role="tab" aria-selected="true" aria-controls="panel-local">1. Mon ordinateur</button>
+        <button class="tab" id="tab-lan" type="button" role="tab" aria-selected="false" aria-controls="panel-lan">2. Réseau local</button>
+        <button class="tab" id="tab-cloud" type="button" role="tab" aria-selected="false" aria-controls="panel-cloud">3. Serveur distant</button>
+      </nav>
+
+      <section class="panel" id="panel-local" role="tabpanel" aria-labelledby="tab-local">
+        <div class="panel-head">
+          <div>
+            <h2>Démarrer sur cet ordinateur</h2>
+            <p>Le mode développement lance Vite et l’API Hono. Une base locale est facultative pour voir le site ; elle est nécessaire aux comptes, au CMS, au catalogue et aux commandes.</p>
+          </div>
+          <span class="badge">Développement</span>
+        </div>
+
+        <label class="check"><input id="with-db" type="checkbox" /> <span>Démarrer aussi PostgreSQL avec Docker et appliquer les migrations (Docker Desktop doit être actif).</span></label>
+        <div class="code-label"><span>Dans PowerShell, à la racine du projet</span><button class="copy" type="button" data-copy="local-command">Copier</button></div>
+        <pre id="local-command">bun install
+bun run dev</pre>
+        <p class="status" aria-live="polite"></p>
+        <ol class="steps">
+          <li>Installez <strong>Bun</strong> si la commande <code>bun</code> est inconnue.</li>
+          <li>Ouvrez le dossier du projet dans VS Code, puis choisissez <strong>Terminal → Nouveau terminal</strong>.</li>
+          <li>Collez les commandes. Ouvrez ensuite l’adresse affichée par Vite, généralement <code>http://localhost:3110/tr</code> (ou le port indiqué dans votre fichier <code>.env</code>).</li>
+        </ol>
+        <p>Sans base, le site public s’affiche ; <code>/api/health</code> indique l’état de la base.</p>
+      </section>
+
+      <section class="panel" id="panel-lan" role="tabpanel" aria-labelledby="tab-lan" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>Partager sur le réseau local</h2>
+            <p>Les appareils doivent être sur le même Wi-Fi ou réseau privé. Le serveur Vite est configuré pour écouter sur les interfaces réseau ; l’API reste derrière le proxy du site.</p>
+          </div>
+          <span class="badge">Réseau privé seulement</span>
+        </div>
+        <div class="grid">
+          <label class="field">Port du site (PORT dans .env)<input id="lan-port" inputmode="numeric" value="3110" /></label>
+          <label class="field">Adresse IPv4 de ce PC<input id="lan-ip" inputmode="decimal" placeholder="Ex. 192.168.1.25" /></label>
+        </div>
+        <div class="code-label"><span>Commande pour afficher l’adresse IPv4</span><button class="copy" type="button" data-copy="ip-command">Copier</button></div>
+        <pre id="ip-command">ipconfig | findstr /i "IPv4"</pre>
+        <div class="code-label"><span>URL à ouvrir sur les autres appareils</span><button class="copy" type="button" data-copy="lan-url">Copier</button></div>
+        <pre id="lan-url">http://&lt;IP-DU-PC&gt;:3110/tr</pre>
+        <p class="status" aria-live="polite"></p>
+        <h3>Si Windows bloque les connexions</h3>
+        <p>Autorisez uniquement le port du site sur le profil réseau <strong>Privé</strong>. Ouvrez PowerShell en administrateur, remplacez le port si besoin, puis exécutez :</p>
+        <div class="code-label"><span>Règle facultative du pare-feu Windows</span><button class="copy" type="button" data-copy="firewall-command">Copier</button></div>
+        <pre id="firewall-command">New-NetFirewallRule -DisplayName "Semel Savunma Vite (prive)" -Direction Inbound -Protocol TCP -LocalPort 3110 -Action Allow -Profile Private</pre>
+        <p class="warning">Ne transférez pas le port de l’API (API_PORT) et ne créez pas de règle pour les profils Public ou Domain. Ce partage n’est pas un déploiement sur Internet ; pour cela, utilisez un hébergeur distant.</p>
+      </section>
+
+      <section class="panel" id="panel-cloud" role="tabpanel" aria-labelledby="tab-cloud" hidden>
+        <div class="panel-head">
+          <div>
+            <h2>Déployer sur un serveur distant</h2>
+            <p>Le dépôt contient un Dockerfile prévu pour Google Cloud Run. Il faut un compte Google Cloud, la CLI <code>gcloud</code>, une base PostgreSQL distante et des secrets configurés dans Secret Manager.</p>
+          </div>
+          <span class="badge">Google Cloud Run + Docker</span>
+        </div>
+        <div class="grid">
+          <label class="field">ID du projet Google Cloud<input id="gcp-project" autocomplete="off" placeholder="mon-projet-gcp" /></label>
+          <label class="field">Région Cloud Run<input id="gcp-region" autocomplete="off" value="europe-west1" /></label>
+          <label class="field">Domaine public (pour SITE_URL)<input id="site-url" autocomplete="url" placeholder="https://www.exemple.com" /></label>
+        </div>
+        <h3>Avant le déploiement</h3>
+        <ol class="steps">
+          <li>Créez une base PostgreSQL distante persistante et sauvegardez-la.</li>
+          <li>Dans Google Secret Manager, créez les secrets <code>DATABASE_URL</code> et <code>JWT_SECRET</code> ; ajoutez <code>RESEND_API_KEY</code> si les e-mails doivent partir. Accordez au compte de service Cloud Run l’accès à ces secrets.</li>
+          <li>Depuis la racine du dépôt, appliquez les migrations à la base de production avec le bloc ci-dessous. Le mot de passe est saisi à l’invite, pas enregistré dans cette page.</li>
+          <li>Copiez et exécutez le bloc de déploiement. La première création du dépôt Artifact Registry est à faire une seule fois.</li>
+        </ol>
+        <div class="code-label"><span>Migrations — PowerShell (invite sécurisée)</span><button class="copy" type="button" data-copy="migration-command">Copier</button></div>
+        <pre id="migration-command">$env:DATABASE_URL = Read-Host "Collez l'URL PostgreSQL de production"
+bun run db:migrate
+Remove-Item Env:DATABASE_URL</pre>
+        <p class="warning">Vérifiez que DATABASE_URL cible bien la base de production et qu’une sauvegarde récente existe avant d’appliquer des migrations.</p>
+        <div class="code-label"><span>Build et déploiement Cloud Run</span><button class="copy" type="button" data-copy="cloud-command">Copier</button></div>
+        <pre id="cloud-command">gcloud auth login
+gcloud config set project &lt;PROJECT_ID&gt;
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+gcloud artifacts repositories create semel-savunma --repository-format=docker --location=&lt;REGION&gt;
+gcloud builds submit --tag &lt;REGION&gt;-docker.pkg.dev/&lt;PROJECT_ID&gt;/semel-savunma/app:latest
+gcloud run deploy semel-savunma --image &lt;REGION&gt;-docker.pkg.dev/&lt;PROJECT_ID&gt;/semel-savunma/app:latest --region &lt;REGION&gt; --allow-unauthenticated --port 3000 --set-env-vars NODE_ENV=production,DB_DRIVER=http,SITE_URL=&lt;SITE_URL&gt; --set-secrets DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest</pre>
+        <p class="status" aria-live="polite"></p>
+        <p class="warning">Remplacez les valeurs entre chevrons avant l’exécution. <code>DB_DRIVER=http</code> est prévu pour une URL compatible Neon ; pour un PostgreSQL TCP, adaptez le pilote. <code>--allow-unauthenticated</code> rend le site public : les pages d’administration doivent rester protégées par leur authentification.</p>
+      </section>
+
+      <footer class="foot">
+        <span>Cette page ne stocke aucun secret et ne lance aucune commande automatiquement.</span>
+        <a href="/tr">Retour au site</a>
+      </footer>
+    </main>
+
+    <script>
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+
+      function selectTab(tab) {
+        tabs.forEach((item) => {
+          const selected = item === tab;
+          item.setAttribute("aria-selected", String(selected));
+          item.tabIndex = selected ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+          panel.hidden = panel.id !== tab.getAttribute("aria-controls");
+        });
+      }
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => selectTab(tab));
+        tab.addEventListener("keydown", (event) => {
+          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+          event.preventDefault();
+          const offset = event.key === "ArrowRight" ? 1 : -1;
+          const next = tabs[(index + offset + tabs.length) % tabs.length];
+          selectTab(next);
+          next.focus();
+        });
+      });
+
+      function setStatus(button, message) {
+        const panel = button.closest(".panel");
+        const status = panel.querySelector(".status");
+        status.textContent = message;
+        window.setTimeout(() => {
+          if (status.textContent === message) status.textContent = "";
+        }, 2500);
+      }
+
+      document.querySelectorAll("[data-copy]").forEach((button) => {
+        button.addEventListener("click", async () => {
+          const text = document.getElementById(button.dataset.copy).textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+            setStatus(button, "Commandes copiées. Collez-les dans le terminal.");
+          } catch {
+            const field = document.createElement("textarea");
+            field.value = text;
+            field.setAttribute("readonly", "");
+            field.style.position = "fixed";
+            field.style.opacity = "0";
+            document.body.append(field);
+            field.select();
+            const copied = document.execCommand("copy");
+            field.remove();
+            setStatus(button, copied ? "Commandes copiées. Collez-les dans le terminal." : "Copie impossible : sélectionnez et copiez le bloc manuellement.");
+          }
+        });
+      });
+
+      const portInput = document.getElementById("lan-port");
+      const ipInput = document.getElementById("lan-ip");
+      const lanUrl = document.getElementById("lan-url");
+      const firewallCommand = document.getElementById("firewall-command");
+      const pagePort = Number(window.location.port);
+      if (pagePort) portInput.value = String(pagePort);
+
+      function updateLanCommands() {
+        const port = portInput.value.trim() || "3110";
+        const ip = ipInput.value.trim();
+        lanUrl.textContent = ip ? `http://${ip}:${port}/tr` : `http://<IP-DU-PC>:${port}/tr`;
+        firewallCommand.textContent = `New-NetFirewallRule -DisplayName "Semel Savunma Vite (prive)" -Direction Inbound -Protocol TCP -LocalPort ${port} -Action Allow -Profile Private`;
+      }
+      portInput.addEventListener("input", updateLanCommands);
+      ipInput.addEventListener("input", updateLanCommands);
+
+      const withDb = document.getElementById("with-db");
+      const localCommand = document.getElementById("local-command");
+      withDb.addEventListener("change", () => {
+        localCommand.textContent = withDb.checked
+          ? "bun install\ndocker compose up -d\nbun run db:migrate\nbun run dev"
+          : "bun install\nbun run dev";
+      });
+
+      const projectInput = document.getElementById("gcp-project");
+      const regionInput = document.getElementById("gcp-region");
+      const siteUrlInput = document.getElementById("site-url");
+      const cloudCommand = document.getElementById("cloud-command");
+      const cloudTemplate = cloudCommand.textContent;
+
+      function updateCloudCommands() {
+        const project = projectInput.value.trim() || "<PROJECT_ID>";
+        const region = regionInput.value.trim() || "<REGION>";
+        const siteUrl = siteUrlInput.value.trim() || "<SITE_URL>";
+        cloudCommand.textContent = cloudTemplate
+          .replaceAll("<PROJECT_ID>", project)
+          .replaceAll("<REGION>", region)
+          .replaceAll("<SITE_URL>", siteUrl);
+      }
+      [projectInput, regionInput, siteUrlInput].forEach((input) => {
+        input.addEventListener("input", updateCloudCommands);
+      });
+    </script>
+  </body>
+</html>

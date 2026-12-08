@@ -178,7 +178,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"2
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-679-7965"},{"label":"Ürün Adı Kodu (INC)","value":"21827 ( BURULMA ÇUBUĞU, SÜSPANSIYON )"}]$j$::jsonb, image_key = '/images/products/386-nsn3120-00-491-0314-2024-07-10t193934-870.jpg' WHERE "code" = '2510006797965';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/175-mes-defense-5.jpg' WHERE "code" = '2510007673152';
+UPDATE "products" SET image_key = '/images/products/105-nsn3120-00-491-0314-84.jpg' WHERE "code" = '2510007673152';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1960"},{"label":"NIIN (NIIN)","value":"00-912-9512"},{"label":"Ürün Adı Kodu (INC)","value":"21827 ( BURULMA ÇUBUĞU, SÜSPANSIYON )"}]$j$::jsonb, image_key = '/images/products/387-nsn3120-00-491-0314-2024-07-10t200732-397.jpg' WHERE "code" = '2510009129512';
 --> statement-breakpoint
@@ -208,7 +208,7 @@ UPDATE "products" SET image_key = '/images/products/715-nsn3120-00-491-0314-2024
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/716-nsn3120-00-491-0314-2024-07-21t214753-602.jpg' WHERE "code" = '2510231136913';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/159-mes-defense-21.jpg' WHERE "code" = '2520000156686';
+UPDATE "products" SET image_key = '/images/products/477-nsn3120-00-491-0314-2024-07-11t165138-280.jpg' WHERE "code" = '2520000156686';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/106-nsn3120-00-491-0314-85.jpg' WHERE "code" = '2520000202280';
 --> statement-breakpoint
@@ -216,7 +216,7 @@ UPDATE "products" SET image_key = '/images/products/322-nsn3120-00-491-0314-2024
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/888-nsn3120-00-491-0314-2024-07-25t115328-455.jpg' WHERE "code" = '2520000402188';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/160-mes-defense-20.jpg' WHERE "code" = '2520000453230';
+UPDATE "products" SET image_key = '/images/products/097-nsn3120-00-491-0314-79.jpg' WHERE "code" = '2520000453230';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['5703513', '1015-00-078-4159', '00-078-4159', '1015000784159', '000784159']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"10"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-078-4159"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb, image_key = '/images/products/939-adsiz-tasarim-2024-05-20t185511-116.jpg' WHERE "code" = '2520000784159';
 --> statement-breakpoint
@@ -234,7 +234,7 @@ UPDATE "products" SET alternates = ARRAY['10882774', '12275797', '5340-01-145-43
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NIIN (NIIN)","value":"00-572-8715"},{"label":"Ürün Adı Kodu (INC)","value":"52087 ( PERVANE ŞAFTI, ARAÇ DIŞI )"}]$j$::jsonb, image_key = '/images/products/048-nsn3120-00-491-0314-43.jpg' WHERE "code" = '2520005728715';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/158-mes-defense-22.jpg' WHERE "code" = '2520006799634';
+UPDATE "products" SET image_key = '/images/products/257-nsn3120-00-491-0314-2024-07-09t181214-780.jpg' WHERE "code" = '2520006799634';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/117-white-green-blue-simple-professional-factory-organization-graph-11.jpg' WHERE "code" = '2520006799635';
 --> statement-breakpoint
@@ -250,7 +250,7 @@ UPDATE "products" SET image_key = '/images/products/231-adsiz-tasarim-2024-10-02
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-766-7607"},{"label":"Ürün Adı Kodu (INC)","value":"17126 (PARÇA KITI, ÜNIVERSAL MAFSAL)"}]$j$::jsonb, image_key = '/images/products/889-nsn3120-00-491-0314-2024-07-25t115702-049.jpg' WHERE "code" = '2520007667607';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/135-mes-defense-39.jpg' WHERE "code" = '2520007673145';
+UPDATE "products" SET image_key = '/images/products/017-nsn3120-00-491-0314-21.jpg' WHERE "code" = '2520007673145';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-767-5413"},{"label":"Ürün Adı Kodu (INC)","value":"61447 ( KOL, MANUEL KONTROL )"}]$j$::jsonb, image_key = '/images/products/000-nsn3120-00-491-0314-10.jpg' WHERE "code" = '2520007675413';
 --> statement-breakpoint
@@ -266,7 +266,7 @@ UPDATE "products" SET alternates = ARRAY['8350580', '00-784-9294', '007849294']:
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-787-8718"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb, image_key = '/images/products/076-nsn3120-00-491-0314-63.jpg' WHERE "code" = '2520007878718';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/141-mes-defense-34.jpg' WHERE "code" = '2520008309784';
+UPDATE "products" SET image_key = '/images/products/613-nsn3120-00-491-0314-2024-07-13t153926-250.jpg' WHERE "code" = '2520008309784';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-860-7340"},{"label":"Ürün Adı Kodu (INC)","value":"52051 ( VITES ÇATALI, ARAÇ )"}]$j$::jsonb, image_key = '/images/products/883-nsn3120-00-491-0314-2024-07-25t114335-309.jpg' WHERE "code" = '2520008607340';
 --> statement-breakpoint
@@ -368,7 +368,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"2
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-753-9267"},{"label":"Ürün Adı Kodu (INC)","value":"11007 ( SİLİNDİR MONTAJI, HİDROLİK FRENJİ, MASTER )"}]$j$::jsonb, image_key = '/images/products/895-nsn3120-00-491-0314-2024-07-25t124436-423.jpg' WHERE "code" = '2530007539267';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/149-mes-defense-26.jpg' WHERE "code" = '2530007732138';
+UPDATE "products" SET image_key = '/images/products/231-adsiz-tasarim-2024-10-02t135015-786.jpg' WHERE "code" = '2530007732138';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['6762344', '7767759', '00-776-7759', '007767759']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-776-7759"},{"label":"Ürün Adı Kodu (INC)","value":"37500 (AYAR VIDASI TERTIBATI, FREN)"}]$j$::jsonb WHERE "code" = '2530007767759';
 --> statement-breakpoint
@@ -388,7 +388,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"2
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['5703042', '00-876-8549', '008768549']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-876-8549"},{"label":"Ürün Adı Kodu (INC)","value":"34906 (PARÇA KİTİ, HİDROLİK AKÜMÜLATÖR)"}]$j$::jsonb, image_key = '/images/products/945-adsiz-tasarim-2024-05-20t192015-147.jpg' WHERE "code" = '2530008768549';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/139-mes-defense-36.jpg' WHERE "code" = '2530009628337';
+UPDATE "products" SET image_key = '/images/products/717-nsn3120-00-491-0314-2024-07-21t215036-811.jpg' WHERE "code" = '2530009628337';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['10916160', '00-974-9672', '009749672']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-974-9672"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb, image_key = '/images/products/756-adsiz-tasarim-2024-05-18t211821-119.jpg' WHERE "code" = '2530009749672';
 --> statement-breakpoint
@@ -484,9 +484,9 @@ UPDATE "products" SET image_key = '/images/products/197-adsiz-tasarim-2024-10-02
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"10 HAZIRAN 1971"},{"label":"NIIN (NIIN)","value":"00-476-6565"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb, image_key = '/images/products/003-nsn3120-00-491-0314-12.jpg' WHERE "code" = '2540004766565';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/169-mes-defense-11.jpg' WHERE "code" = '2540006783170';
+UPDATE "products" SET image_key = '/images/products/698-nsn3120-00-491-0314-2024-07-13t225958-537.jpg' WHERE "code" = '2540006783170';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/172-mes-defense-8.jpg' WHERE "code" = '2540006798046';
+UPDATE "products" SET image_key = '/images/products/317-nsn3120-00-491-0314-2024-07-10t130721-340.jpg' WHERE "code" = '2540006798046';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['10143701', '101437-01', '10866008', '152038005003', '00-690-2114', '006902114']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-690-2114"},{"label":"Ürün Adı Kodu (INC)","value":"33801 ( KOLTUK, ARAÇ )"}]$j$::jsonb, image_key = '/images/products/947-adsiz-tasarim-2024-05-20t193522-180.jpg' WHERE "code" = '2540006902114';
 --> statement-breakpoint
@@ -546,7 +546,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"2
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 MART 1968"},{"label":"NIIN (NIIN)","value":"00-758-9043"},{"label":"Ürün Adı Kodu (INC)","value":"30128 ( KAPAK, DOLGU AÇMA )"}]$j$::jsonb, image_key = '/images/products/350-aai1080.jpg' WHERE "code" = '2590007589043';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/167-mes-defense-13.jpg' WHERE "code" = '2590007821753';
+UPDATE "products" SET image_key = '/images/products/330-nsn3120-00-491-0314-2024-07-10t141226-490.jpg' WHERE "code" = '2590007821753';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"25"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-801-2355"},{"label":"Ürün Adı Kodu (INC)","value":"22249 ( ANAHTAR, IŞIN SEÇME, FAR )"}]$j$::jsonb, image_key = '/images/products/314-an10003.jpg' WHERE "code" = '2590008012355';
 --> statement-breakpoint
@@ -816,7 +816,7 @@ UPDATE "products" SET alternates = ARRAY['7320385', '00-678-4675', '006784675']:
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/103-adsiz-tasarim-2025-01-03t210700-705.jpg' WHERE "code" = '2910006799743';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/174-mes-defense-6.jpg' WHERE "code" = '2910007402171';
+UPDATE "products" SET image_key = '/images/products/638-nsn3120-00-491-0314-2024-07-13t165452-258.jpg' WHERE "code" = '2910007402171';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1961"},{"label":"NIIN (NIIN)","value":"00-740-9140"},{"label":"Ürün Adı Kodu (INC)","value":"21076 (PARÇA KİTİ, KARBÜRATÖR)"}]$j$::jsonb, image_key = '/images/products/898-nsn3120-00-491-0314-2024-07-25t125117-361.jpg' WHERE "code" = '2910007409140';
 --> statement-breakpoint
@@ -826,7 +826,7 @@ UPDATE "products" SET alternates = ARRAY['TP881A', '679681', '7034680', '00-785-
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/116-adsiz-tasarim-97.jpg' WHERE "code" = '2910008811039';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/168-mes-defense-12.jpg' WHERE "code" = '2910008844802';
+UPDATE "products" SET image_key = '/images/products/356-nsn3120-00-491-0314-2024-07-10t170856-380.jpg' WHERE "code" = '2910008844802';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1960"},{"label":"NIIN (NIIN)","value":"00-920-7580"},{"label":"Ürün Adı Kodu (INC)","value":"28595 (PARÇA KITI, YAKIT ENJEKTÖRÜ, DIZEL MOTOR)"}]$j$::jsonb, image_key = '/images/products/419-nsn3120-00-491-0314-2024-07-11t125553-428.jpg' WHERE "code" = '2910009207580';
 --> statement-breakpoint
@@ -888,7 +888,7 @@ UPDATE "products" SET alternates = ARRAY['5702706', '00-089-3367', '000893367']:
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1961"},{"label":"NIIN (NIIN)","value":"00-089-3369"},{"label":"Ürün Adı Kodu (INC)","value":"21078 (PARÇA KITI, ELEKTRIK MOTORU MARŞ MOTORU)"}]$j$::jsonb, image_key = '/images/products/505-nsn3120-00-491-0314-2024-07-11t184256-321.jpg' WHERE "code" = '2920000893369';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/164-mes-defense-16.jpg' WHERE "code" = '2920001522264';
+UPDATE "products" SET image_key = '/images/products/719-nsn3120-00-491-0314-2024-07-21t215459-575.jpg' WHERE "code" = '2920001522264';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"03 OCAK 1968"},{"label":"NIIN (NIIN)","value":"00-226-1592"},{"label":"Ürün Adı Kodu (INC)","value":"21078 (PARÇA KITI, ELEKTRIK MOTORU MARŞ MOTORU)"}]$j$::jsonb, image_key = '/images/products/506-nsn3120-00-491-0314-2024-07-11t184904-390.jpg' WHERE "code" = '2920002261592';
 --> statement-breakpoint
@@ -898,7 +898,7 @@ UPDATE "products" SET alternates = ARRAY['11682576', '00-290-9039', '002909039']
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['WE1301', '8723895', '26230061', '00-335-4265', '003354265']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-335-4265"},{"label":"Ürün Adı Kodu (INC)","value":"17169 ( REGÜLATÖR, MOTOR JENERATÖRÜ )"}]$j$::jsonb, image_key = '/images/products/988-aaj1099.jpg' WHERE "code" = '2920003354265';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/145-mes-defense-32.jpg' WHERE "code" = '2920003537216';
+UPDATE "products" SET image_key = '/images/products/878-nsn3120-00-491-0314-2024-07-25t001252-332.jpg' WHERE "code" = '2920003537216';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['11684057', '00-398-6540', '003986540']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"18 NISAN 1974"},{"label":"NIIN (NIIN)","value":"00-398-6540"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb WHERE "code" = '2920003986540';
 --> statement-breakpoint
@@ -912,7 +912,7 @@ UPDATE "products" SET alternates = ARRAY['8724750', '5945-00-612-5740', '00-612-
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1961"},{"label":"NIIN (NIIN)","value":"00-727-9884"},{"label":"Ürün Adı Kodu (INC)","value":"00462 ( ROTOR, JENERATÖR )"}]$j$::jsonb WHERE "code" = '2920007279884';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/138-mes-defense-37.jpg' WHERE "code" = '2920007359542';
+UPDATE "products" SET image_key = '/images/products/025-nsn3120-00-491-0314-28.jpg' WHERE "code" = '2920007359542';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/991-adsiz-tasarim-2024-11-29t124652-990.jpg' WHERE "code" = '2920007701641';
 --> statement-breakpoint
@@ -930,7 +930,7 @@ UPDATE "products" SET alternates = ARRAY['IPD7F3488', '31032', '7F3488', '186974
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1960"},{"label":"NIIN (NIIN)","value":"00-909-2483"},{"label":"Ürün Adı Kodu (INC)","value":"17311 ( JENERATÖR, MOTOR AKSESUARI )"}]$j$::jsonb, image_key = '/images/products/905-nsn3120-00-491-0314-2024-07-25t131041-723.jpg' WHERE "code" = '2920009092483';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/137-mes-defense-38.jpg' WHERE "code" = '2920009725378';
+UPDATE "products" SET image_key = '/images/products/215-bf10013-1.jpg' WHERE "code" = '2920009725378';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-986-0251"},{"label":"Ürün Adı Kodu (INC)","value":"21080 (PARÇA KITI, MOTOR JENERATÖRÜ)"}]$j$::jsonb WHERE "code" = '2920009860251';
 --> statement-breakpoint
@@ -1008,11 +1008,11 @@ UPDATE "products" SET image_key = '/images/products/787-nsn3120-00-491-0314-2024
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['11591586', '00-045-6873', '000456873']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"29 KASIM 1967"},{"label":"NIIN (NIIN)","value":"00-045-6873"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb WHERE "code" = '2940000456873';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/178-mes-defense-2.jpg' WHERE "code" = '2940001268611';
+UPDATE "products" SET image_key = '/images/products/095-nsn3120-00-491-0314-77.jpg' WHERE "code" = '2940001268611';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/996-2910-00-287-1912-9.jpg' WHERE "code" = '2940004076752';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/166-mes-defense-14.jpg' WHERE "code" = '2940006799726';
+UPDATE "products" SET image_key = '/images/products/445-nsn3120-00-491-0314-2024-07-11t151153-491.jpg' WHERE "code" = '2940006799726';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"29"},{"label":"NSN Ataması.","value":"01 OCAK 1960"},{"label":"NIIN (NIIN)","value":"00-909-2453"},{"label":"Ürün Adı Kodu (INC)","value":"77777 ( )"}]$j$::jsonb, image_key = '/images/products/907-nsn3120-00-491-0314-2024-07-25t131457-338.jpg' WHERE "code" = '2940009092453';
 --> statement-breakpoint
@@ -1144,7 +1144,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"4
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"29 KASIM 1967"},{"label":"NIIN (NIIN)","value":"00-884-4363"},{"label":"Ürün Adı Kodu (INC)","value":"05464 ( DİŞLİ, HELİS )"}]$j$::jsonb, image_key = '/images/products/403-ad10077-3.jpg' WHERE "code" = '3020008844363';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/165-mes-defense-15.jpg' WHERE "code" = '3020009089499';
+UPDATE "products" SET image_key = '/images/products/359-aab1486.jpg' WHERE "code" = '3020009089499';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"27 MAYIS 1979"},{"label":"NIIN (NIIN)","value":"01-077-6397"},{"label":"Ürün Adı Kodu (INC)","value":"05466 ( DİŞLİ, SPUR )"}]$j$::jsonb WHERE "code" = '3020010776397';
 --> statement-breakpoint
@@ -1168,7 +1168,7 @@ UPDATE "products" SET image_key = '/images/products/794-nsn3120-00-491-0314-2024
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"01 OCAK 1961"},{"label":"NIIN (NIIN)","value":"00-379-2815"},{"label":"Ürün Adı Kodu (INC)","value":"19147 ( KEMERLER, V, UYUMLU SET )"}]$j$::jsonb, image_key = '/images/products/325-nsn3120-00-491-0314-2024-07-10t133902-399.jpg' WHERE "code" = '3030003792815';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/148-mes-defense-29.jpg' WHERE "code" = '3030011337967';
+UPDATE "products" SET image_key = '/images/products/009-adsiz-tasarim-2024-05-20t225140-381.jpg' WHERE "code" = '3030011337967';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/362-aal1372.jpg' WHERE "code" = '3030012474686';
 --> statement-breakpoint
@@ -1214,7 +1214,7 @@ UPDATE "products" SET alternates = ARRAY['8761440', '00-678-4233', '281500678423
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['8682814', '00-678-4236', '006784236']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-678-4236"},{"label":"Ürün Adı Kodu (INC)","value":"60541 ( DİŞLİ MİLİ, SPUR )"}]$j$::jsonb, image_key = '/images/products/554-adsiz-tasarim-2024-05-14t164521-170.jpg' WHERE "code" = '3040006784236';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/155-mes-defense-23.jpg' WHERE "code" = '3040006788440';
+UPDATE "products" SET image_key = '/images/products/796-nsn3120-00-491-0314-2024-07-24t174806-415.jpg' WHERE "code" = '3040006788440';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-679-9639"},{"label":"Ürün Adı Kodu (INC)","value":"22914 ( ŞAFT, OMUZLU )"}]$j$::jsonb, image_key = '/images/products/107-nsn3120-00-491-0314-86.jpg' WHERE "code" = '3040006799639';
 --> statement-breakpoint
@@ -1230,7 +1230,7 @@ UPDATE "products" SET alternates = ARRAY['ARL7540473', '6764670', '7540473', '00
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['6762340', '7768063', '00-776-8063', '2520007768063', '007768063']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-776-8063"},{"label":"Ürün Adı Kodu (INC)","value":"18249 ( SONSUZ MIL )"}]$j$::jsonb, image_key = '/images/products/571-adsiz-tasarim-2024-05-14t191030-733.jpg' WHERE "code" = '3040007768063';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/170-mes-defense-10.jpg' WHERE "code" = '3040007824189';
+UPDATE "products" SET image_key = '/images/products/598-ad10005.jpg' WHERE "code" = '3040007824189';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['10898779', '00-861-1447', '008611447']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"30"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-861-1447"},{"label":"Ürün Adı Kodu (INC)","value":"60541 ( DİŞLİ MİLİ, SPUR )"}]$j$::jsonb, image_key = '/images/products/008-kkairis-depot-nsn-3040-00-861-1447_min.jpg' WHERE "code" = '3040008611447';
 --> statement-breakpoint
@@ -1462,7 +1462,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"3
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"31"},{"label":"NSN Ataması.","value":"13 EKİ 1969"},{"label":"NIIN (NIIN)","value":"00-498-9359"},{"label":"Ürün Adı Kodu (INC)","value":"30559 ( GÖVDE, RULMAN ÜNİTESİ )"}]$j$::jsonb, image_key = '/images/products/558-nsn3120-00-491-0314-2024-07-12t151808-284.jpg' WHERE "code" = '3130004989359';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/162-mes-defense-18.jpg' WHERE "code" = '3130007818903';
+UPDATE "products" SET image_key = '/images/products/227-adsiz-tasarim-2024-10-02t140840-700.jpg' WHERE "code" = '3130007818903';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/212-adsiz-tasarim-2024-10-02t150933-781.jpg' WHERE "code" = '3130009210477';
 --> statement-breakpoint
@@ -1558,7 +1558,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"4
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/747-nsn3120-00-491-0314-2024-07-22t194117-828.jpg' WHERE "code" = '4510123326038';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/173-mes-defense-7.jpg' WHERE "code" = '4520004561575';
+UPDATE "products" SET image_key = '/images/products/747-nsn3120-00-491-0314-2024-07-22t194117-828.jpg' WHERE "code" = '4520004561575';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/809-nsn3120-00-491-0314-2024-07-24t180415-442.jpg' WHERE "code" = '460362003';
 --> statement-breakpoint
@@ -1740,7 +1740,7 @@ UPDATE "products" SET image_key = '/images/products/203-adsiz-tasarim-2024-10-02
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['8761449', '00-457-1984', '004571984']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"47"},{"label":"NSN Ataması.","value":"08 EYLÜL 1969"},{"label":"NIIN (NIIN)","value":"00-457-1984"},{"label":"Ürün Adı Kodu (INC)","value":"03771 ( DİRSEK, TÜP )"}]$j$::jsonb WHERE "code" = '4730004571984';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/163-mes-defense-17.jpg' WHERE "code" = '4730005411578';
+UPDATE "products" SET image_key = '/images/products/376-nsn3120-00-491-0314-2024-07-10t190731-437.jpg' WHERE "code" = '4730005411578';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['MS2191664', 'MS21916-6-4', 'AS18280', 'AS2191664', 'AS21916-6-4', 'ER9196', 'ER919-6', 'ER91964', 'ER919-6-4', '47305414901', '4730-541-4901', '00-541-4901', '005414901']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"47"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-541-4901"},{"label":"Ürün Adı Kodu (INC)","value":"23541 ( REDÜKTÖR, PATRON )"}]$j$::jsonb, image_key = '/images/products/697-adsiz-tasarim-2024-05-16t154600-272.jpg' WHERE "code" = '4730005414901';
 --> statement-breakpoint
@@ -1924,7 +1924,7 @@ UPDATE "products" SET image_key = '/images/products/119-adsiz-tasarim-97.jpg' WH
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/120-white-green-blue-simple-professional-factory-organization-graph-10.jpg' WHERE "code" = '5305007254111';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/144-mes-defense-33.jpg' WHERE "code" = '5305007262568';
+UPDATE "products" SET image_key = '/images/products/821-bn10023.jpg' WHERE "code" = '5305007262568';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/118-whatsapp-image-2024-09-27-at-12-16-36_min.jpg' WHERE "code" = '5305007278810';
 --> statement-breakpoint
@@ -1992,7 +1992,7 @@ UPDATE "products" SET alternates = ARRAY['10898746', '00-837-9469', '008379469']
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-842-8223"},{"label":"Ürün Adı Kodu (INC)","value":"01847 ( CIVATA, MAKİNE )"}]$j$::jsonb, image_key = '/images/products/411-cf10094-31.jpg' WHERE "code" = '5306008428223';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/171-mes-defense-9.jpg' WHERE "code" = '5306008809786';
+UPDATE "products" SET image_key = '/images/products/250-nsn3120-00-491-0314-2024-07-09t173532-470.jpg' WHERE "code" = '5306008809786';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['7323987', '01-510-8451', '015108451']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"28 TEMMUZ 2003"},{"label":"NIIN (NIIN)","value":"01-510-8451"},{"label":"Ürün Adı Kodu (INC)","value":"01847 ( CIVATA, MAKİNE )"}]$j$::jsonb, image_key = '/images/products/851-cf10231-3.jpg' WHERE "code" = '5306015108451';
 --> statement-breakpoint
@@ -2162,7 +2162,7 @@ UPDATE "products" SET alternates = ARRAY['6764662', '7373455', '00-737-3455', '0
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['6702333', '7767889', '00-776-7889', '2520007767889', '007767889']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-776-7889"},{"label":"Ürün Adı Kodu (INC)","value":"16563 ( PİM, OMUZ, BAŞLI )"}]$j$::jsonb, image_key = '/images/products/799-by10255.jpg' WHERE "code" = '5315007767889';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/153-mes-defense-24.jpg' WHERE "code" = '5315008020240';
+UPDATE "products" SET image_key = '/images/products/826-adsiz-tasarim-2024-05-19t161448-796.jpg' WHERE "code" = '5315008020240';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['MS 24665-132', 'MS24665132', 'MS24665-132', 'A82-1', 'AN380C22', 'AN380C2-2', 'AX01AA003', 'AX01AA-003', 'CP1026', 'P6666', 'P7170', 'PE250011215B', 'PE25001-1215B', 'TR5080', 'TR50-80', 'XI1', '0714176', '10082621', '103361', '109155', '10P38028', '10P380-2-8', '112726', '12Z48PC6170 1', '13207E7300FN59', '1747HX', '2050310', '20503-10', '220718PC16', '25704281210470']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-839-2325"},{"label":"Ürün Adı Kodu (INC)","value":"02381 ( TOPLU İĞNE, ÇATAL )"}]$j$::jsonb, image_key = '/images/products/061-nsn3120-00-491-0314-28.jpg' WHERE "code" = '5315008392325';
 --> statement-breakpoint
@@ -2244,11 +2244,11 @@ UPDATE "products" SET alternates = ARRAY['8682679', '00-678-4669', '006784669']:
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['8762775', '00-678-4699', '006784699']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-678-4699"},{"label":"Ürün Adı Kodu (INC)","value":"04522 ( CONTA )"}]$j$::jsonb, image_key = '/images/products/539-dr02053.jpg' WHERE "code" = '5330006784699';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/179-mes-defense-1.jpg' WHERE "code" = '5330006797021';
+UPDATE "products" SET image_key = '/images/products/601-adsiz-tasarim-2024-05-15t133139-684.jpg' WHERE "code" = '5330006797021';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['586901', '8682769', '8E3776', '8E-3776', '00-679-7064', '006797064']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-679-7064"},{"label":"Ürün Adı Kodu (INC)","value":"04522 ( CONTA )"}]$j$::jsonb, image_key = '/images/products/795-adsiz-tasarim-2024-05-19t151035-225.jpg' WHERE "code" = '5330006797064';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/180-mes-defense.jpg' WHERE "code" = '5330006799248';
+UPDATE "products" SET image_key = '/images/products/563-adsiz-tasarim-2024-05-14t172217-761.jpg' WHERE "code" = '5330006799248';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/232-adsiz-tasarim-2024-10-02t134203-708.jpg' WHERE "code" = '5330006799249';
 --> statement-breakpoint
@@ -2278,13 +2278,13 @@ UPDATE "products" SET image_key = '/images/products/080-nsn3120-00-491-0314-67.j
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-792-9841"},{"label":"Ürün Adı Kodu (INC)","value":"04214 ( MÜHÜR, DÜZ KAPALI )"}]$j$::jsonb, image_key = '/images/products/033-bn10041-1.jpg' WHERE "code" = '5330007929841';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/146-mes-defense-31.jpg' WHERE "code" = '5330008045694';
+UPDATE "products" SET image_key = '/images/products/261-nsn3120-00-491-0314-2024-07-09t183101-266.jpg' WHERE "code" = '5330008045694';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/140-mes-defense-35.jpg' WHERE "code" = '5330008061028';
+UPDATE "products" SET image_key = '/images/products/836-cf10094-21.jpg' WHERE "code" = '5330008061028';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-840-3273"},{"label":"Ürün Adı Kodu (INC)","value":"04214 ( MÜHÜR, DÜZ KAPALI )"}]$j$::jsonb, image_key = '/images/products/089-bn10025.jpg' WHERE "code" = '5330008403273';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/177-mes-defense-3.jpg' WHERE "code" = '5330008768560';
+UPDATE "products" SET image_key = '/images/products/555-adsiz-tasarim-2024-05-14t164734-758.jpg' WHERE "code" = '5330008768560';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['11591585', '00-930-1624', '009301624']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"27 NISAN 1966"},{"label":"NIIN (NIIN)","value":"00-930-1624"},{"label":"Ürün Adı Kodu (INC)","value":"04522 ( CONTA )"}]$j$::jsonb, image_key = '/images/products/540-bn10163.jpg' WHERE "code" = '5330009301624';
 --> statement-breakpoint
@@ -2594,7 +2594,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"5
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['62.81.014', '6281014', '7709331', '00-695-8787', '006958787']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-695-8787"},{"label":"Ürün Adı Kodu (INC)","value":"04226 ( YAY, SARMAL, SIKIŞTIRMA )"}]$j$::jsonb, image_key = '/images/products/704-dr02011-1.jpg' WHERE "code" = '5360006958787';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/150-mes-defense-25.jpg' WHERE "code" = '5360007116174';
+UPDATE "products" SET image_key = '/images/products/869-cd10017-1.jpg' WHERE "code" = '5360007116174';
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/152-adsiz-tasarim-97.jpg' WHERE "code" = '5360007248222';
 --> statement-breakpoint
@@ -2604,7 +2604,7 @@ UPDATE "products" SET alternates = ARRAY['10911861', '00-888-9405', '008889405']
 --> statement-breakpoint
 UPDATE "products" SET image_key = '/images/products/198-adsiz-tasarim-2024-10-02t161831-986.jpg' WHERE "code" = '5360009146043';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/176-mes-defense-4.jpg' WHERE "code" = '5365000889876';
+UPDATE "products" SET image_key = '/images/products/881-be10082-3.jpg' WHERE "code" = '5365000889876';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['580599', '8698689', '00-209-0174', '002090174']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-209-0174"},{"label":"Ürün Adı Kodu (INC)","value":"24307 ( ARA PARÇA, HALKA )"}]$j$::jsonb WHERE "code" = '5365002090174';
 --> statement-breakpoint
@@ -2614,7 +2614,7 @@ UPDATE "products" SET alternates = ARRAY['8761268', '00-407-7003', '004077003']:
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['11684091', '00-518-5041', '005185041']::text[], attributes = $j$[{"label":"NSN Ataması.","value":"13 AĞUSTOS 1974"},{"label":"NIIN (NIIN)","value":"00-518-5041"},{"label":"Ürün Adı Kodu (INC)","value":"03801 ( FİŞİ, MAKİNE İPLİĞİ )"}]$j$::jsonb, image_key = '/images/products/551-aab1237-1.jpg' WHERE "code" = '5365005185041';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/147-mes-defense-30.jpg' WHERE "code" = '5365006213192';
+UPDATE "products" SET image_key = '/images/products/112-white-green-blue-simple-professional-factory-organization-graph-14.jpg' WHERE "code" = '5365006213192';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['6764979', '7348760', '7707751', '00-770-7751', '007707751']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"53"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-770-7751"},{"label":"Ürün Adı Kodu (INC)","value":"03801 ( FİŞİ, MAKİNE İPLİĞİ )"}]$j$::jsonb, image_key = '/images/products/787-aab1161.jpg' WHERE "code" = '5365007707751';
 --> statement-breakpoint
@@ -2744,7 +2744,7 @@ UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"5
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"59"},{"label":"NSN Ataması.","value":"01 OCAK 1961"},{"label":"NIIN (NIIN)","value":"00-699-9438"},{"label":"Ürün Adı Kodu (INC)","value":"02134 ( ANAHTAR, DÖNER )"}]$j$::jsonb, image_key = '/images/products/930-nsn3120-00-491-0314-2024-07-25t140330-361.jpg' WHERE "code" = '5930006999438';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/161-mes-defense-19.jpg' WHERE "code" = '5930007522766';
+UPDATE "products" SET image_key = '/images/products/749-ak10117.jpg' WHERE "code" = '5930007522766';
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['A3051S', 'SP1C4P', 'SP1C-4P', 'SP-1C-4R/P60', 'SP-1C-4R/P60/85814', 'SP1C4RP60', 'SP1C4RP6085814', 'PS6001', 'PS-6001', '10874979', '10874979-1', '5930PL0898083', '00-771-8119', '007718119', '108749791']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"59"},{"label":"NSN Ataması.","value":"01 OCAK 1962"},{"label":"NIIN (NIIN)","value":"00-771-8119"},{"label":"Ürün Adı Kodu (INC)","value":"00206 ( ANAHTAR, BASINÇ )"}]$j$::jsonb, image_key = '/images/products/201-nsn3120-00-491-0314-2024-06-02t014449-065.jpg' WHERE "code" = '5930007718119';
 --> statement-breakpoint
@@ -2802,7 +2802,7 @@ UPDATE "products" SET alternates = ARRAY['A14485', 'X455', '11684101', '00-423-3
 --> statement-breakpoint
 UPDATE "products" SET alternates = ARRAY['SD4071', 'WE15251', 'WE1525-1', 'WE3700', 'MILR11767', '46800', '59455523805', '5945-552-3805', '6501877', '650-1877', '8338636', '00-552-3805', '005523805']::text[], attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"59"},{"label":"NSN Ataması.","value":"01 OCAK 1963"},{"label":"NIIN (NIIN)","value":"00-552-3805"},{"label":"Ürün Adı Kodu (INC)","value":"00447 ( RÖLE DÜZENEĞİ )"}]$j$::jsonb, image_key = '/images/products/108-nsn3120-00-491-0314-57.jpg' WHERE "code" = '5945005523805';
 --> statement-breakpoint
-UPDATE "products" SET image_key = '/images/products/109-mes-defense-40.jpg' WHERE "code" = '5945006902707';
+UPDATE "products" SET image_key = '/images/products/129-nsn3120-00-491-0314-75.jpg' WHERE "code" = '5945006902707';
 --> statement-breakpoint
 UPDATE "products" SET attributes = $j$[{"label":"Tedarik Grubu (FSG)","value":"59"},{"label":"NSN Ataması.","value":"25 MART 1977"},{"label":"NIIN (NIIN)","value":"00-789-3706"},{"label":"Ürün Adı Kodu (INC)","value":"08410 ( FLAŞÖR, TERMAL )"}]$j$::jsonb, image_key = '/images/products/300-nsn3120-00-491-0314-2024-07-09t221815-016.jpg' WHERE "code" = '5945007893706';
 --> statement-breakpoint

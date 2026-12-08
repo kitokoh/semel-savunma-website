@@ -279,6 +279,12 @@ cp .env.example .env   # puis laisser DATABASE_URL vide (ou supprimer .env)
 bun run dev
 ```
 
+Un guide interactif pour démarrer en local, partager sur le réseau privé ou
+préparer un déploiement Cloud Run est disponible dans
+[client/public/deployer.html](./client/public/deployer.html), également servi à
+`/deployer.html` lorsque Vite est lancé. Il fournit des commandes copiables,
+mais ne les exécute jamais depuis le navigateur.
+
 Le HTML des pages publiques est rendu normalement, mais `/urunler` n'a pas de
 liens de catalogue et les fiches produit n'existent pas. `GET /api/health` dit
 pourquoi :
@@ -389,6 +395,13 @@ Le catalogue de référence et **tout le contenu CMS initial** (5 pages,
 migrations de données (`0001_catalogue_reference.sql`, `0002_mes_catalogue.sql`,
 `0004_cms_seed.sql`, `0005_i18n_en_ru.sql`, `0006_products_en_ru.sql`),
 donc présents aussi en production dès le premier déploiement.
+
+Les migrations suivantes corrigent les données déjà en base : `0018` renomme la
+marque (« Semel Savunma »), `0019` remplace les anciennes coordonnées, `0021`
+ajoute les détails de fiche et leurs photos, `0025` complète les données société
+(TVA, NSPA) et `0026` remplace les 39 visuels produit dont le nom de fichier
+portait l'ancienne marque (les fichiers d'origine sont conservés hors du build,
+dans `archive/anciens-visuels/`).
 
 ## Parité avec le site d'origine
 
