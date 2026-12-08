@@ -4,13 +4,16 @@
 import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
+  newsletterSubscribers,
   orderEvents,
   orderItems,
   orders,
   productCategories,
+  productReviews,
   products,
   quoteRequests,
   returnRequests,
+  transferNotices,
   users,
 } from "../drizzle/schema";
 
@@ -70,7 +73,7 @@ export async function listAllProducts() {
  */
 export async function listProductSitemapEntries() {
   return db
-    .select({ code: products.code, stockCode: products.stockCode })
+    .select({ code: products.code, stockCode: products.stockCode, updatedAt: products.updatedAt })
     .from(products)
     .where(eq(products.active, true))
     .orderBy(asc(products.code));
@@ -302,6 +305,7 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
         ...(patch.imageKey !== undefined ? { imageKey: patch.imageKey } : {}),
         ...(patch.active !== undefined ? { active: patch.active } : {}),
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
+        updatedAt: new Date(),
       })
       .where(eq(products.id, id))
       .returning();
@@ -644,4 +648,150 @@ export async function countOrdersByUser(userId: string) {
     .from(orders)
     .where(eq(orders.userId, userId));
   return row?.n ?? 0;
+}
+
+// ── Avis produits (parité « Yorumlar » du site d'origine) ───────────────────
+export async function listProductReviews(productId: string) {
+  return db
+    .select({
+      id: productReviews.id,
+      authorName: productReviews.authorName,
+      rating: productReviews.rating,
+      body: productReviews.body,
+      createdAt: productReviews.createdAt,
+    })
+    .from(productReviews)
+    .where(and(eq(productReviews.productId, productId), eq(productReviews.status, "published")))
+    .orderBy(desc(productReviews.createdAt))
+    .limit(50);
+}
+
+export async function createProductReview(input: {
+  productId: string;
+  userId: string;
+  authorName: string;
+  email?: string | null;
+  rating: number;
+  body: string;
+}) {
+  const [row] = await db
+    .insert(productReviews)
+    .values({
+      productId: input.productId,
+      userId: input.userId,
+      authorName: input.authorName,
+      email: input.email ?? null,
+      rating: Math.min(5, Math.max(1, Math.trunc(input.rating))),
+      body: input.body.trim(),
+    })
+    .returning();
+  return row;
+}
+
+export async function listAllReviews(limit = 200) {
+  return db
+    .select({
+      id: productReviews.id,
+      productCode: products.code,
+      productName: products.nameFr,
+      authorName: productReviews.authorName,
+      email: productReviews.email,
+      rating: productReviews.rating,
+      body: productReviews.body,
+      status: productReviews.status,
+      createdAt: productReviews.createdAt,
+    })
+    .from(productReviews)
+    .leftJoin(products, eq(products.id, productReviews.productId))
+    .orderBy(desc(productReviews.createdAt))
+    .limit(limit);
+}
+
+export async function setReviewStatus(id: string, status: "published" | "hidden") {
+  const [row] = await db
+    .update(productReviews)
+    .set({ status })
+    .where(eq(productReviews.id, id))
+    .returning();
+  return row ?? null;
+}
+
+// ── Notifications de virement (`/hesabim/havale-bildirim`) ──────────────────
+export async function createTransferNotice(input: {
+  userId: string;
+  orderId: string;
+  orderReference: string;
+  payerName: string;
+  amount: string;
+  bank?: string | null;
+  transferDate?: string | null;
+  note?: string | null;
+}) {
+  const [row] = await db
+    .insert(transferNotices)
+    .values({
+      userId: input.userId,
+      orderId: input.orderId,
+      orderReference: input.orderReference,
+      payerName: input.payerName,
+      amount: input.amount,
+      bank: input.bank ?? null,
+      transferDate: input.transferDate ?? null,
+      note: input.note ?? null,
+    })
+    .returning();
+  return row;
+}
+
+export async function listTransferNotices(limit = 200) {
+  return db
+    .select({
+      id: transferNotices.id,
+      orderReference: transferNotices.orderReference,
+      payerName: transferNotices.payerName,
+      amount: transferNotices.amount,
+      bank: transferNotices.bank,
+      transferDate: transferNotices.transferDate,
+      note: transferNotices.note,
+      status: transferNotices.status,
+      createdAt: transferNotices.createdAt,
+      email: users.email,
+    })
+    .from(transferNotices)
+    .leftJoin(users, eq(users.id, transferNotices.userId))
+    .orderBy(desc(transferNotices.createdAt))
+    .limit(limit);
+}
+
+export async function setTransferStatus(id: string, status: "new" | "read" | "confirmed") {
+  const [row] = await db
+    .update(transferNotices)
+    .set({ status })
+    .where(eq(transferNotices.id, id))
+    .returning();
+  return row ?? null;
+}
+
+// ── Newsletter (« Kampanyalardan Haberdar Olun ») ───────────────────────────
+export async function subscribeNewsletter(email: string, locale: string) {
+  const [row] = await db
+    .insert(newsletterSubscribers)
+    .values({ email: email.trim().toLowerCase(), locale })
+    .onConflictDoNothing({ target: newsletterSubscribers.email })
+    .returning();
+  return { created: Boolean(row) };
+}
+
+export async function listNewsletterSubscribers(limit = 500) {
+  return db
+    .select()
+    .from(newsletterSubscribers)
+    .orderBy(desc(newsletterSubscribers.createdAt))
+    .limit(limit);
+}
+
+/** Référence par identifiant (contrôle d'existence avant un avis produit). */
+export async function getProductById(id: string) {
+  const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
+  return row ?? null;
 }

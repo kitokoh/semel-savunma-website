@@ -165,6 +165,18 @@ export async function listPublishedPages() {
     .orderBy(asc(sitePages.sortOrder), asc(sitePages.slug));
 }
 
+/**
+ * Date de dernière modification des pages publiées, indexée par chemin.
+ * Alimente le `<lastmod>` du sitemap : la date vient de la base, pas du cache.
+ */
+export async function listPageUpdatedAt(): Promise<Record<string, Date>> {
+  const rows = await db
+    .select({ path: sitePages.path, updatedAt: sitePages.updatedAt })
+    .from(sitePages)
+    .where(eq(sitePages.published, true));
+  return Object.fromEntries(rows.map((r) => [r.path, r.updatedAt]));
+}
+
 export async function getPageBySlug(slug: string) {
   const [row] = await db.select().from(sitePages).where(eq(sitePages.slug, slug)).limit(1);
   return row ?? null;

@@ -26,7 +26,7 @@ vi.mock("./_core/db", () => ({
 
 vi.mock("./services/email", () => ({
   emailConfigured: () => false,
-  quoteRecipient: () => "info@messavunma.com",
+  quoteRecipient: () => "info@semelsavunma.com",
   sendQuoteNotification: vi.fn(),
   sendOrderStatusEmail: vi.fn(),
 }));
@@ -87,7 +87,7 @@ const mocks = vi.hoisted(() => ({
     },
   ]),
   listSettings: vi.fn(async () => [
-    { key: "contact.email", value: "info@messavunma.com", label: "E-mail", group: "contact", kind: "email" },
+    { key: "contact.email", value: "info@semelsavunma.com", label: "E-mail", group: "contact", kind: "email" },
   ]),
   listMedia: vi.fn(async () => []),
   createPage: vi.fn(async () => ({ id: "p1", slug: "news" })),
@@ -124,7 +124,7 @@ describe("cms router — lecture publique", () => {
 
   it("returns settings as a flat key/value map", async () => {
     const caller = makeCaller();
-    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@messavunma.com" });
+    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@semelsavunma.com" });
   });
 });
 

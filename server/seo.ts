@@ -16,8 +16,9 @@ import { kisiselVeriler } from "../client/src/content/legal-kvkk";
 import { gizlilik } from "../client/src/content/legal-gizlilik";
 import { iptalIade } from "../client/src/content/legal-iptal";
 import { LEGACY_REDIRECTS } from "../client/src/content/legacy-redirects";
+import { COMPANY } from "../client/src/content/legal";
 import type { LegalBlock } from "../client/src/content/legal";
-import { listAllContent, listPublishedPages } from "./cms";
+import { listAllContent, listPageUpdatedAt, listPublishedPages } from "./cms";
 import {
   getProductByCode,
   listProductCategories,
@@ -29,7 +30,7 @@ import type { productCategories, products } from "../drizzle/schema";
 /** Une ligne du catalogue, telle que la renvoie `getProductByCode`. */
 type ProductRow = typeof products.$inferSelect;
 
-export const SITE_URL = (process.env.SITE_URL ?? "https://www.messavunma.com").replace(/\/$/, "");
+export const SITE_URL = (process.env.SITE_URL ?? "https://www.semelsavunma.com").replace(/\/$/, "");
 export const DEFAULT_LOCALE: Locale = "tr";
 
 export type RouteDef = {
@@ -342,7 +343,7 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     tr: {
       title: "İletişim ve Teklif Talebi — Semel Savunma | Konya",
       description:
-        "NSN veya parça numarası, miktar ve teknik dokümanınızı iletin; üretim ve tedarik kapsamını değerlendirelim. Konya, Türkiye · +90 516 167 23 10.",
+        "NSN veya parça numarası, miktar ve teknik dokümanınızı iletin; üretim ve tedarik kapsamını değerlendirelim. Konya, Türkiye · +90 532 345 18 74.",
     },
     fr: {
       title: "Contact et demande de devis — Semel Savunma | Konya",
@@ -352,7 +353,7 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     en: {
       title: "Contact & Request a Quote — Semel Savunma | Konya",
       description:
-        "Send the NSN or part number, quantity and your technical documentation; we assess the production and sourcing scope. Konya, Türkiye · +90 516 167 23 10.",
+        "Send the NSN or part number, quantity and your technical documentation; we assess the production and sourcing scope. Konya, Türkiye · +90 532 345 18 74.",
     },
     ar: {
       title: "اتصل بنا واطلب عرض سعر — Semel Savunma | قونية",
@@ -393,21 +394,21 @@ const ORG = {
   name: "Semel Savunma",
   legalName: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ.",
   url: SITE_URL,
-  logo: `${SITE_URL}/images/logo-mes.png`,
+  logo: `${SITE_URL}/images/logo-semel.png`,
   description:
     "Production et approvisionnement de composants mécaniques, hydrauliques et électromécaniques pour plateformes de véhicules militaires.",
   address: {
     "@type": "PostalAddress",
-    streetAddress: "Fevziçakmak Mahallesi, 10560 Sokak, No: 5",
+    streetAddress: "Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B",
     addressLocality: "Karatay",
     addressRegion: "Konya",
     addressCountry: "TR",
   },
   contactPoint: {
     "@type": "ContactPoint",
-    telephone: "+90-516-167-23-10",
+    telephone: "+90-532-345-18-74",
     contactType: "sales",
-    email: "info@messavunma.com",
+    email: COMPANY.email,
     availableLanguage: ["tr", "fr", "en", "ar", "ru"],
   },
   identifier: { "@type": "PropertyValue", propertyID: "NCAGE", value: "TL832" },
@@ -436,8 +437,8 @@ function localBusiness(locale: Locale): object {
     name: "Semel Savunma",
     image: `${SITE_URL}/images/workshop.jpg`,
     url: localizedUrl(locale, "/iletisim"),
-    telephone: "+90-516-167-23-10",
-    email: "info@messavunma.com",
+    telephone: "+90-532-345-18-74",
+    email: COMPANY.email,
     address: ORG.address,
     openingHoursSpecification: {
       "@type": "OpeningHoursSpecification",
@@ -525,7 +526,7 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): st
     main =
       `<h1>${esc(tr("con.title1"))} ${esc(tr("con.title2"))}</h1>` +
       `<p>${esc(tr("con.sub"))}</p>` +
-      section(tr("con.infoTitle"), `${tr("con.addressValue")} · ${tr("con.phoneLabel")}: +90 516 167 23 10 · ${tr("con.emailLabel")}: info@messavunma.com`);
+      section(tr("con.infoTitle"), `${tr("con.addressValue")} · ${tr("con.phoneLabel")}: ${COMPANY.phone} · ${tr("con.emailLabel")}: ${COMPANY.email}`);
   }
 
   return `<header><a href="/${locale}">Semel Savunma</a><nav>${nav}</nav></header><main>${main}</main>`;
@@ -1044,7 +1045,18 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
 
   const body =
     `<main><h1>${esc(name)}</h1>` +
+    (product.imageKey ? `<img src="${esc(ogImage)}" alt="${esc(name)}" />` : "") +
     `<p>${esc(spec || name)}</p><ul>${rows}</ul>` +
+    // Références alternatives et tableau technique de la fiche d'origine :
+    // un crawler les lit même sans exécuter React.
+    ((product.alternates ?? []).length > 0
+      ? `<p>${esc(t(locale, "detail.alternates"))} : ${product.alternates.map(esc).join(", ")}</p>`
+      : "") +
+    (product.attributes && product.attributes.length > 0
+      ? `<section><h2>${esc(t(locale, "detail.attributes"))}</h2><ul>${product.attributes
+          .map((a) => `<li>${esc(a.label)} : ${esc(a.value)}</li>`)
+          .join("")}</ul></section>`
+      : "") +
     `<p><a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +
     `<a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
 
@@ -1115,9 +1127,26 @@ export function renderNotFoundPage(html: string, pathname: string): string {
 const SITEMAP_TTL_MS = 10 * 60_000;
 let sitemapCache: { at: number; xml: string } | null = null;
 
+/**
+ * Vide le cache du sitemap. Appelé après une écriture (fiche catalogue, page
+ * éditoriale) : le cache de 10 min évite de recalculer 17 000 URL à chaque
+ * requête, mais il ne doit jamais retarder une date de mise à jour.
+ */
+export function invalidateSitemapCache(): void {
+  sitemapCache = null;
+}
+
+/** Date W3C pour `<lastmod>` ; `null` quand la source n'en fournit pas. */
+function lastMod(date?: Date | string | null): string | null {
+  if (!date) return null;
+  const d = typeof date === "string" ? new Date(date) : date;
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
 /** URL simple, sans alternates (catalogue, trop volumineux pour les répéter). */
-function plainUrl(loc: string): string {
-  return `  <url>\n    <loc>${loc}</loc>\n  </url>`;
+function plainUrl(loc: string, updatedAt?: Date | null): string {
+  const lm = lastMod(updatedAt);
+  return `  <url>\n    <loc>${loc}</loc>` + (lm ? `\n    <lastmod>${lm}</lastmod>` : "") + `\n  </url>`;
 }
 
 /**
@@ -1127,7 +1156,7 @@ function plainUrl(loc: string): string {
 function sitemapEntry(
   path: string,
   locales: readonly Locale[],
-  opts: { changefreq?: string; priority?: string; fallback?: Locale } = {},
+  opts: { changefreq?: string; priority?: string; fallback?: Locale; lastmod?: Date | null } = {},
 ): string[] {
   const links = locales.map(
     (l) =>
@@ -1138,9 +1167,11 @@ function sitemapEntry(
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${localizedUrl(opts.fallback, path)}" />`,
     );
   }
+  const lm = lastMod(opts.lastmod);
   return locales.map(
     (l) =>
       `  <url>\n    <loc>${localizedUrl(l, path)}</loc>\n` +
+      (lm ? `    <lastmod>${lm}</lastmod>\n` : "") +
       (opts.changefreq ? `    <changefreq>${opts.changefreq}</changefreq>\n` : "") +
       (opts.priority ? `    <priority>${opts.priority}</priority>\n` : "") +
       `${links.join("\n")}\n  </url>`,
@@ -1155,14 +1186,28 @@ function sitemapEntry(
  *
  * Calculé une fois puis gardé 10 min : 3 500 lignes × 5 langues à chaque
  * requête serait un gaspillage, et le cache évite aussi de marteler la base.
+ * Les dates suivent la base : une écriture appelle `invalidateSitemapCache()`,
+ * et l'expiration naturelle relit de toute façon `updated_at` toutes les 10 min.
  */
 export async function sitemapXml(): Promise<string> {
   if (sitemapCache && Date.now() - sitemapCache.at < SITEMAP_TTL_MS) return sitemapCache.xml;
+
+  // Dates réelles de mise à jour : `site_pages.updated_at` pour les pages
+  // fixes, `products.updated_at` pour les fiches. Une page institutionnelle ou
+  // légale vit dans le code, sans ligne en base : elle reste sans `<lastmod>`
+  // plutôt que d'inventer une date.
+  let pageDates: Record<string, Date> = {};
+  try {
+    pageDates = await listPageUpdatedAt();
+  } catch {
+    // Base indisponible : sitemap sans lastmod plutôt qu'une 500.
+  }
 
   const urls = ROUTES.flatMap((route) =>
     sitemapEntry(route.path, LOCALES, {
       changefreq: route.path === "/" ? "weekly" : "monthly",
       priority: route.path === "/" ? "1.0" : "0.8",
+      lastmod: pageDates[route.path],
     }),
   );
 
@@ -1180,7 +1225,9 @@ export async function sitemapXml(): Promise<string> {
     const products = await listProductSitemapEntries();
     for (const p of products) {
       const code = encodeURIComponent(p.stockCode ?? p.code);
-      for (const locale of LOCALES) urls.push(plainUrl(localizedUrl(locale, `/urun/${code}`)));
+      for (const locale of LOCALES) {
+        urls.push(plainUrl(localizedUrl(locale, `/urun/${code}`), p.updatedAt));
+      }
     }
   } catch {
     // Base indisponible : on sert les pages fixes plutôt qu'une 500, et on ne
@@ -1222,8 +1269,8 @@ export function llmsTxt(): string {
     "> Semel Savunma (MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ., NCAGE TL832) is a defence company based in Konya, Türkiye. It manufactures and sources mechanical, hydraulic and electromechanical spare parts and components for military vehicle platforms (M113, M60/M48, M88, HMMWV, M939, M109/M110).",
     "",
     "## Key facts",
-    "- Location: Fevziçakmak Mahallesi, 10560 Sokak, No: 5, Karatay / Konya, Türkiye",
-    "- Contact: info@messavunma.com · +90 516 167 23 10",
+    "- Location: Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye",
+    "- Contact: info@semelsavunma.com · +90 532 345 18 74",
     "- Capabilities: custom manufacturing, domestic and international sourcing, localisation-focused R&D",
     "- Catalogue: NSN and part-number references published on the products page",
     "- Languages: Turkish (tr), French (fr), English (en), Arabic (ar), Russian (ru)",

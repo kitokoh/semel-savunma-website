@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, adminProcedure } from "./_core/trpc";
 import * as cms from "./cms";
 import { uploadImage, UploadError } from "./media-service";
+import { invalidateSitemapCache } from "./seo";
 
 const localeEnum = z.enum(cms.LOCALES);
 
@@ -145,7 +146,9 @@ export const cmsRouter = router({
 
   createPage: adminProcedure.input(pageInput).mutation(async ({ ctx, input }) => {
     try {
-      return await cms.createPage(input, actor(ctx));
+      const row = await cms.createPage(input, actor(ctx));
+      invalidateSitemapCache();
+      return row;
     } catch (e) {
       if (e instanceof Error && /unique|duplicate/i.test(e.message)) {
         throw new TRPCError({ code: "CONFLICT", message: "Ce slug de page existe déjà." });
@@ -159,6 +162,7 @@ export const cmsRouter = router({
     .mutation(async ({ ctx, input }) => {
       const row = await cms.updatePage(input.id, input.patch, actor(ctx));
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Page introuvable." });
+      invalidateSitemapCache(); // la page porte le `<lastmod>` de son URL
       return row;
     }),
 
@@ -166,6 +170,7 @@ export const cmsRouter = router({
     try {
       const ok = await cms.deletePage(input.id, actor(ctx));
       if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Page introuvable." });
+      invalidateSitemapCache();
       return { ok };
     } catch (e) {
       if (e instanceof Error && /système/.test(e.message)) {

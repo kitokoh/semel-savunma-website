@@ -69,7 +69,7 @@ export function cacheControlFor(file: string, hashed: Set<string> | null): strin
 const CANONICAL_HOST = new URL(SITE_URL).host.toLowerCase();
 
 /**
- * Le site n'a qu'une adresse canonique (`www.messavunma.com`). Quand il répond
+ * Le site n'a qu'une adresse canonique (`www.semelsavunma.com`). Quand il répond
  * aussi sur une autre — URL de préversion, IP, proxy interne — cette copie est
  * un doublon complet du site, et Google peut la choisir à la place de l'original
  * : deux jeux d'URL pour le même contenu, des signaux divisés, des canonical qui
@@ -106,7 +106,9 @@ export function mountClient(app: Hono): void {
   });
   app.get("/sitemap.xml", async (c) => {
     c.header("Content-Type", "application/xml; charset=utf-8");
-    c.header("Cache-Control", "public, max-age=3600");
+    // Même durée que le cache mémoire (10 min) : le `<lastmod>` relu après une
+    // écriture n'est pas retenu une heure par un intermédiaire.
+    c.header("Cache-Control", "public, max-age=600");
     return c.body(await sitemapXml());
   });
   app.get("/llms.txt", (c) => {

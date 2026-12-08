@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb } from "drizzle-orm/pg-core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SYSTEM TABLE — managed by the scaffold. The Agent MUST NOT redefine or drop
@@ -92,9 +92,15 @@ export const products = pgTable(
     specAr: text("spec_ar"),
     specRu: text("spec_ru"),
     imageKey: text("image_key"), // /images/xxx.jpg
+    /** Références alternatives publiées sur la fiche d'origine (NSN, P/N). */
+    alternates: text("alternates").array().notNull().default(sql`ARRAY[]::text[]`),
+    /** Tableau technique de la fiche d'origine (FSG, NIIN, INC…). */
+    attributes: jsonb("attributes").$type<{ label: string; value: string }[]>(),
     active: boolean("active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Dernière modification réelle d'une fiche : source du `<lastmod>` du sitemap. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("products_code_uq").on(t.code),
@@ -362,3 +368,72 @@ export const mediaBlobs = pgTable("media_blobs", {
   contentType: text("content_type").notNull().default("image/jpeg"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Parité avec le site d'origine : avis produits, virements, newsletter
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Avis laissés sur une fiche produit — repris de l'onglet « Yorumlar » du site
+ * d'origine. Un avis est publié par défaut et l'administration peut le masquer;
+ * le nom affiché est celui du compte, jamais l'e-mail.
+ */
+export const productReviews = pgTable(
+  "product_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull(),
+    email: text("email"),
+    rating: integer("rating").notNull().default(5),
+    body: text("body").notNull(),
+    /** published | hidden */
+    status: text("status").notNull().default("published"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("reviews_product_idx").on(t.productId, t.createdAt),
+    index("reviews_status_idx").on(t.status),
+  ],
+);
+
+/**
+ * Notification de virement bancaire — formulaire `/hesabim/havale-bildirim`
+ * du site d'origine. Rattachée à une commande du client connecté.
+ */
+export const transferNotices = pgTable(
+  "transfer_notices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    orderId: uuid("order_id").references(() => orders.id, { onDelete: "set null" }),
+    orderReference: text("order_reference").notNull(),
+    payerName: text("payer_name").notNull(),
+    amount: text("amount").notNull(),
+    bank: text("bank"),
+    transferDate: text("transfer_date"),
+    note: text("note"),
+    /** new | read | confirmed */
+    status: text("status").notNull().default("new"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("transfers_created_idx").on(t.createdAt),
+    index("transfers_status_idx").on(t.status),
+  ],
+);
+
+/** Inscription à la lettre d'information (« Kampanyalardan Haberdar Olun »). */
+export const newsletterSubscribers = pgTable(
+  "newsletter_subscribers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    locale: text("locale").notNull().default("tr"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("newsletter_email_uq").on(t.email)],
+);

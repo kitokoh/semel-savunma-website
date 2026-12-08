@@ -15,7 +15,7 @@ vi.mock("./_core/auth", () => {
 
 vi.mock("./services/email", () => ({
   emailConfigured: () => false,
-  quoteRecipient: () => "info@messavunma.com",
+  quoteRecipient: () => "info@semelsavunma.com",
   sendQuoteNotification: vi.fn(async () => ({
     sent: false,
     reason: "not_configured",

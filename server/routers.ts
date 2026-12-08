@@ -7,6 +7,7 @@ import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
 import { cmsRouter } from "./cms-router";
+import { invalidateSitemapCache } from "./seo";
 import {
   emailConfigured,
   quoteRecipient,
@@ -110,11 +111,37 @@ const productsRouter = router({
       return { product, related };
     }),
 
+  /** Avis publiés sur une fiche (« Yorumlar » du site d'origine). */
+  reviews: publicProcedure.input(z.object({ productId: z.uuid() })).query(({ input }) => q.listProductReviews(input.productId)),
+
+  addReview: protectedProcedure
+    .input(
+      z.object({
+        productId: z.uuid(),
+        rating: z.number().int().min(1).max(5),
+        body: z.string().min(10, "Décrivez votre expérience en quelques mots.").max(2000),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const product = await q.getProductById(input.productId);
+      if (!product) throw new TRPCError({ code: "NOT_FOUND", message: "Référence introuvable." });
+      return q.createProductReview({
+        productId: product.id,
+        userId: ctx.user.id,
+        authorName: ctx.user.name?.trim() || ctx.user.email.split("@")[0],
+        email: ctx.user.email,
+        rating: input.rating,
+        body: input.body,
+      });
+    }),
+
   adminList: adminProcedure.query(() => q.listAllProducts()),
 
   create: adminProcedure.input(productInput).mutation(async ({ input }) => {
     try {
-      return await q.createProduct(input);
+      const row = await q.createProduct(input);
+      invalidateSitemapCache(); // le sitemap doit voir la nouvelle fiche
+      return row;
     } catch (e) {
       if (e instanceof q.DuplicateCodeError) throw new TRPCError({ code: "CONFLICT", message: e.message });
       throw e;
@@ -127,6 +154,7 @@ const productsRouter = router({
       try {
         const row = await q.updateProduct(input.id, input.patch);
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence introuvable." });
+        invalidateSitemapCache(); // `<lastmod>` relu à la prochaine demande
         return row;
       } catch (e) {
         if (e instanceof q.DuplicateCodeError) throw new TRPCError({ code: "CONFLICT", message: e.message });
@@ -252,6 +280,33 @@ const ordersRouter = router({
       return order;
     }),
 
+  /** Notification de virement bancaire pour une de ses commandes. */
+  transferNotice: protectedProcedure
+    .input(
+      z.object({
+        orderId: z.uuid(),
+        payerName: z.string().min(2, "Indiquez le nom du payeur.").max(160),
+        amount: z.string().min(1, "Indiquez le montant.").max(60),
+        bank: z.string().max(120).nullish(),
+        transferDate: z.string().max(20).nullish(),
+        note: z.string().max(1000).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const order = await q.getOrderForUser(input.orderId, ctx.user.id);
+      if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+      return q.createTransferNotice({
+        userId: ctx.user.id,
+        orderId: order.id,
+        orderReference: order.reference,
+        payerName: input.payerName,
+        amount: input.amount,
+        bank: input.bank ?? null,
+        transferDate: input.transferDate ?? null,
+        note: input.note ?? null,
+      });
+    }),
+
   create: protectedProcedure
     .input(
       z.object({
@@ -329,6 +384,40 @@ const adminRouter = router({
     quotes: await q.quoteStats(),
     orders: await q.orderStats(),
   })),
+
+  // ── Parité : avis, virements, newsletter ──
+  reviews: adminProcedure.query(() => q.listAllReviews()),
+
+  setReviewStatus: adminProcedure
+    .input(z.object({ id: z.uuid(), status: z.enum(["published", "hidden"]) }))
+    .mutation(async ({ input }) => {
+      const row = await q.setReviewStatus(input.id, input.status);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Avis introuvable." });
+      return row;
+    }),
+
+  transfers: adminProcedure.query(() => q.listTransferNotices()),
+
+  setTransferStatus: adminProcedure
+    .input(z.object({ id: z.uuid(), status: z.enum(["new", "read", "confirmed"]) }))
+    .mutation(async ({ input }) => {
+      const row = await q.setTransferStatus(input.id, input.status);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Notification introuvable." });
+      return row;
+    }),
+
+  newsletter: adminProcedure.query(() => q.listNewsletterSubscribers()),
+});
+
+const newsletterRouter = router({
+  subscribe: publicProcedure
+    .input(
+      z.object({
+        email: z.email("Adresse e-mail invalide."),
+        locale: z.enum(["tr", "fr", "en", "ar", "ru"]).default("tr"),
+      }),
+    )
+    .mutation(({ input }) => q.subscribeNewsletter(input.email, input.locale)),
 });
 
 export const appRouter = router({
@@ -338,6 +427,7 @@ export const appRouter = router({
   quotes: quotesRouter,
   returns: returnsRouter,
   orders: ordersRouter,
+  newsletter: newsletterRouter,
   admin: adminRouter,
 });
 
