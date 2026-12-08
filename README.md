@@ -5,7 +5,7 @@ Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU)** a
 devis avec envoi d'e-mail réel, espace client (commandes + suivi) et espace
 d'administration.
 
-Refonte moderne du site [messavunma.com](https://www.messavunma.com/) — MES Arge Savunma
+Refonte moderne du site [semelsavunma.com](https://www.semelsavunma.com/) — MES Arge Savunma
 Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 
 > **Contenu** : textes, coordonnées, NSN et certifications proviennent du site public
@@ -259,9 +259,9 @@ Variables d'environnement (Web Admin → Secrets) :
 | Clé | Rôle |
 |---|---|
 | `RESEND_API_KEY` | envoi réel des e-mails |
-| `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@messavunma.com`) |
+| `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@semelsavunma.com`) |
 | `QUOTE_FROM_EMAIL` | expéditeur vérifié chez Resend |
-| `SITE_URL` | URL publique canonique (défaut `https://www.messavunma.com`) |
+| `SITE_URL` | URL publique canonique (défaut `https://www.semelsavunma.com`) |
 
 Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont
 enregistrées et visibles dans l'admin, seul l'envoi d'e-mail est désactivé.
@@ -324,6 +324,38 @@ Pour devenir administrateur, inscrire un compte via `/kayit` puis exécuter le
 docker exec messavunma-db psql -U messavunma -d messavunma \
   -c "UPDATE users SET role = 'admin' WHERE email = 'vous@exemple.com';"
 ```
+
+## Comptes de test (reproductibles)
+
+```bash
+bun run db:seed-test
+```
+
+Le script `scripts/seed-test-accounts.mjs` crée ou met à jour, dans la base
+courante :
+
+| Rôle | E-mail par défaut |
+| --- | --- |
+| Admin | `admin@semelsavunma.com` |
+| Client | `client@semelsavunma.com` (reçoit une commande de démonstration et un devis) |
+| Client | `client2@semelsavunma.com` (compte vierge) |
+
+Aucun mot de passe n'est versionné. Soit vous les fixez dans votre `.env`
+(local, non commité) :
+
+```dotenv
+TEST_ADMIN_PASSWORD=...
+TEST_CLIENT_PASSWORD=...
+```
+
+soit le script génère un mot de passe aléatoire et l'affiche **une seule fois**
+dans le terminal. Les e-mails sont personnalisables avec `TEST_ADMIN_EMAIL`,
+`TEST_CLIENT_EMAIL` et `TEST_CLIENT2_EMAIL`. Le script est idempotent : relancé,
+il ne duplique ni la commande ni le devis et laisse le mot de passe existant
+inchangé s'il n'est pas fourni.
+
+Ces comptes existent uniquement dans la base sur laquelle le script est lancé :
+un environnement neuf les recrée avec la même commande.
 
 ## Devenir administrateur
 
