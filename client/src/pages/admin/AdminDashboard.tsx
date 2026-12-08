@@ -12,6 +12,9 @@ export function AdminNav() {
     { href: "/admin/talepler", key: "adm.quotes" as const },
     { href: "/admin/siparisler", key: "adm.orders" as const },
     { href: "/admin/urunler", key: "adm.products" as const },
+    { href: "/admin/kullanicilar", key: "adm.users" as const },
+    { href: "/admin/analiz", key: "adm.analytics" as const },
+    { href: "/admin/denetim", key: "adm.audit" as const },
     { href: "/admin/messages", key: "adm.messages" as const },
     { href: "/admin/contenu", key: "adm.content" as const },
     { href: "/admin/pages", key: "adm.pages" as const },
@@ -181,7 +184,7 @@ export default function AdminDashboard() {
             </Link>
           </div>
           <ul className="divide-y divide-paper/10">
-            {(orders.data ?? []).slice(0, 5).map((r) => (
+            {(orders.data?.items ?? []).slice(0, 5).map((r) => (
               <li key={r.id} className="px-4 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -196,7 +199,7 @@ export default function AdminDashboard() {
                 </div>
               </li>
             ))}
-            {(orders.data ?? []).length === 0 && <li className="px-4 py-8 text-center text-sm text-paper/40">{t("adm.none")}</li>}
+            {(orders.data?.items ?? []).length === 0 && <li className="px-4 py-8 text-center text-sm text-paper/40">{t("adm.none")}</li>}
           </ul>
         </div>
       </div>

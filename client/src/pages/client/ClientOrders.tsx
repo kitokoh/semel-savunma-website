@@ -1,21 +1,46 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 
+const STATUSES = ["all", "submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
+
 export default function ClientOrders() {
   const { t } = useI18n();
-  const orders = trpc.orders.mine.useQuery();
-  const rows = orders.data ?? [];
+  const [filter, setFilter] = useState<(typeof STATUSES)[number]>("all");
+  const [search, setSearch] = useState("");
+  const orders = trpc.orders.minePaged.useQuery({ status: filter, term: search || undefined, pageSize: 20 });
+  const rows = orders.data?.items ?? [];
 
   return (
     <AccountShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-ink">{t("acc.orders")}</h2>
-        <Link href="/hesabim/yeni-siparis" className="btn btn--primary btn--sm">
-          {t("acc.newOrder")} <span className="arw">→</span>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("adm.search")}
+            className="input max-w-xs"
+          />
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as (typeof STATUSES)[number])}
+            className="select"
+          >
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {s === "all" ? t("adm.filterAll") : t(`st.${s}` as "st.submitted")}
+              </option>
+            ))}
+          </select>
+          <Link href="/hesabim/yeni-siparis" className="btn btn--primary btn--sm">
+            {t("acc.newOrder")} <span className="arw">→</span>
+          </Link>
+        </div>
       </div>
 
       {orders.isLoading && <Spinner label={t("acc.loading")} />}

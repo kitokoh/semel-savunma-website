@@ -22,6 +22,8 @@ export default function ProductDetail() {
 
   const detail = trpc.products.detail.useQuery({ code }, { enabled: code.length > 0 });
   const categories = trpc.products.categories.useQuery();
+  const favIds = trpc.products.favoriteIds.useQuery(undefined, { enabled: Boolean(user) });
+  const toggleFav = trpc.products.toggleFavorite.useMutation({ onSuccess: () => favIds.refetch() });
 
   if (detail.isLoading) {
     return (
@@ -34,6 +36,7 @@ export default function ProductDetail() {
   }
 
   const product = detail.data?.product ?? null;
+  const isFav = Boolean(product && favIds.data?.includes(product.id));
 
   if (!product) {
     return (
@@ -177,6 +180,15 @@ export default function ProductDetail() {
               >
                 {t("cat.order")}
               </button>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => toggleFav.mutate({ productId: product.id, on: !isFav })}
+                  className="btn btn--ghost w-full"
+                >
+                  {isFav ? t("fav.remove") : t("fav.add")}
+                </button>
+              )}
               <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent(`RFQ ${product.nsn ?? product.code}`)}`} className="btn btn--ghost w-full" dir="ltr">
                 {COMPANY.email}
               </a>

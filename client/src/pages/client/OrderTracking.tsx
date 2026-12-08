@@ -38,7 +38,12 @@ export default function OrderTracking() {
                 {new Date(order.data.createdAt).toLocaleString()}
               </p>
             </div>
-            <StatusPill status={order.data.status} />
+            <div className="flex items-center gap-2">
+              <StatusPill status={order.data.status} />
+              <button type="button" onClick={() => window.print()} className="btn btn--ghost btn--sm print:hidden">
+                {t("acc.print")}
+              </button>
+            </div>
           </div>
 
           {/* ── progress rail ── */}

@@ -10,9 +10,10 @@ const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 export default function AdminQuotes() {
   const { t } = useI18n();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const quotes = trpc.quotes.adminList.useQuery(filter === "all" ? {} : { status: filter });
+  const quotes = trpc.quotes.adminList.useQuery({ status: filter === "all" ? undefined : filter, term: search || undefined });
   const setStatus = trpc.quotes.setStatus.useMutation({
     onSuccess: () => quotes.refetch(),
   });
@@ -24,6 +25,13 @@ export default function AdminQuotes() {
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-paper">{t("adm.quotes")}</h2>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("adm.search")}
+          className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+        />
         <div className="flex flex-wrap gap-1">
           {FILTERS.map((f) => (
             <button

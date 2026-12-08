@@ -51,7 +51,10 @@ const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmissio
 
 export default function AdminProducts() {
   const { t, locale } = useI18n();
-  const list = trpc.products.adminList.useQuery();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const [page, setPage] = useState(1);
+  const list = trpc.products.adminPaged.useQuery({ term: search || undefined, status, page, pageSize: 25 });
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -75,7 +78,9 @@ export default function AdminProducts() {
     onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
   });
 
-  const rows = list.data ?? [];
+  const rows = list.data?.items ?? [];
+  const total = list.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / 25));
   const busy = create.isPending || update.isPending;
 
   function startEdit(id: string) {
@@ -167,6 +172,26 @@ export default function AdminProducts() {
         </p>
       )}
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          placeholder={t("adm.searchProducts")}
+          className="input max-w-sm border-paper/25 bg-ink/50 text-paper"
+        />
+        <select
+          value={status}
+          onChange={(e) => { setStatus(e.target.value as "all" | "active" | "inactive"); setPage(1); }}
+          className="select border-paper/25 bg-ink/50 text-paper"
+        >
+          <option value="all">{t("adm.filterAll")}</option>
+          <option value="active">{t("adm.active")}</option>
+          <option value="inactive">{t("adm.inactive")}</option>
+        </select>
+        <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
+      </div>
+
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
       {list.isSuccess && rows.length === 0 && (
@@ -229,6 +254,14 @@ export default function AdminProducts() {
       )}
 
       {/* editor */}
+      {pages > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-2">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="btn btn--ghost btn--sm text-paper disabled:opacity-40">←</button>
+          <span className="font-mono text-[0.6875rem] text-paper/60">{page} / {pages}</span>
+          <button type="button" disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="btn btn--ghost btn--sm text-paper disabled:opacity-40">→</button>
+        </div>
+      )}
+
       {editing && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-ink/70" onClick={() => setEditing(null)} aria-hidden="true" />

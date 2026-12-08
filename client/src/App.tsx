@@ -24,12 +24,16 @@ import InstitutionalRoute from "./pages/InstitutionalRoute";
 // ni celui du portail : c'est ~40 % du bundle en moins sur le premier chargement.
 const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const ClientDashboard = lazy(() => import("./pages/client/ClientDashboard"));
 const ClientOrders = lazy(() => import("./pages/client/ClientOrders"));
 const OrderTracking = lazy(() => import("./pages/client/OrderTracking"));
 const NewOrder = lazy(() => import("./pages/client/NewOrder"));
 const TransferNotice = lazy(() => import("./pages/client/TransferNotice"));
+const ClientProfile = lazy(() => import("./pages/client/ClientProfile"));
+const ClientFavorites = lazy(() => import("./pages/client/ClientFavorites"));
 
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
@@ -42,6 +46,9 @@ const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
 const AdminMedia = lazy(() => import("./pages/admin/cms/AdminMedia"));
 const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
 const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
+const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
+const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 
 /** Écran de chargement minimal, sans saut de mise en page. */
 function Loading() {
@@ -171,6 +178,8 @@ function LocalizedRoutes() {
         <Route path="/kayit" component={Signup} />
         <Route path="/login" component={Login} />
         <Route path="/signup" component={Signup} />
+        <Route path="/sifremi-unuttum" component={ForgotPassword} />
+        <Route path="/sifre-sifirla" component={ResetPassword} />
 
         {/* ── client area ── */}
         <Route path="/hesabim">
@@ -198,6 +207,16 @@ function LocalizedRoutes() {
             <TransferNotice />
           </Protected>
         </Route>
+        <Route path="/hesabim/profil">
+          <Protected>
+            <ClientProfile />
+          </Protected>
+        </Route>
+        <Route path="/hesabim/favoriler">
+          <Protected>
+            <ClientFavorites />
+          </Protected>
+        </Route>
 
         {/* ── admin ── */}
         <Route path="/admin">
@@ -218,6 +237,21 @@ function LocalizedRoutes() {
         <Route path="/admin/urunler">
           <AdminOnly>
             <AdminProducts />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/kullanicilar">
+          <AdminOnly>
+            <AdminUsers />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/analiz">
+          <AdminOnly>
+            <AdminAnalytics />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/denetim">
+          <AdminOnly>
+            <AdminAudit />
           </AdminOnly>
         </Route>
         <Route path="/admin/messages">

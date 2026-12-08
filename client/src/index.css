@@ -419,3 +419,10 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 }
+
+/* Impression d'un récapitulatif de commande (CLI-05). */
+@media print {
+  header, footer, nav, .print\:hidden { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .wrap { max-width: 100% !important; }
+}

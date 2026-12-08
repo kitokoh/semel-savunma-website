@@ -10,12 +10,13 @@ const STATUSES = ["submitted", "review", "production", "shipped", "delivered", "
 export default function AdminOrders() {
   const { t } = useI18n();
   const [filter, setFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [notify, setNotify] = useState(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const orders = trpc.admin.orders.useQuery(filter === "all" ? {} : { status: filter as (typeof STATUSES)[number] });
+  const orders = trpc.admin.orders.useQuery({ status: filter === "all" ? undefined : (filter as (typeof STATUSES)[number]), term: search || undefined });
   const detail = trpc.admin.orderById.useQuery({ id: openId ?? "" }, { enabled: Boolean(openId) });
   const setStatus = trpc.admin.setOrderStatus.useMutation({
     onSuccess: (res) => {
@@ -30,12 +31,19 @@ export default function AdminOrders() {
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
 
-  const rows = orders.data ?? [];
+  const rows = orders.data?.items ?? [];
 
   return (
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-paper">{t("adm.orders")}</h2>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("adm.search")}
+          className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+        />
         <div className="flex flex-wrap gap-1">
           <button
             type="button"

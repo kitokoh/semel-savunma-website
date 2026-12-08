@@ -13,6 +13,8 @@ export function AccountNav() {
     { href: "/hesabim/siparisler", key: "acc.orders" as const },
     { href: "/hesabim/yeni-siparis", key: "acc.newOrder" as const },
     { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
+    { href: "/hesabim/profil", key: "acc.profile" as const },
+    { href: "/hesabim/favoriler", key: "acc.favorites" as const },
   ];
   return (
     <nav className="flex flex-wrap gap-1 border-b border-hairline" aria-label={t("acc.title")}>
