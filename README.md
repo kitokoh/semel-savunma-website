@@ -22,6 +22,53 @@ Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 
 ---
 
+## Architecture technique et déploiement
+
+| Couche | Technologie | Responsabilité |
+|---|---|---|
+| Interface | React 19, Vite, Tailwind CSS 4, wouter | Site multilingue, espace client et administration |
+| Accès API | tRPC, TanStack Query, Zod | Contrats typés, validation et appels client |
+| Serveur | Node.js, Hono | API, sessions, médias et rendu HTML SEO |
+| Données | PostgreSQL, Drizzle ORM | Comptes, catalogue, CMS et commandes |
+| E-mail | Resend (facultatif) | Notifications de devis et de commandes |
+| Production | Docker, Google Cloud Run (cible documentée) | Conteneur Node unique, avec base PostgreSQL persistante |
+
+```mermaid
+flowchart LR
+  Visitor["Visiteur / client / admin"] --> Browser["Navigateur<br/>React 19 · wouter"]
+  Browser -->|"HTTPS · /trpc"| Hono["Node.js · Hono<br/>tRPC · Zod · Auth"]
+  Hono --> Drizzle["Drizzle ORM"]
+  Drizzle --> PostgreSQL[("PostgreSQL")]
+  Hono -->|"pré-rendu SEO"| Browser
+  Hono -. "optionnel · API HTTP" .-> Resend["Resend"]
+  Docker["Production : Docker / Cloud Run<br/>Hono sert le build Vite"] --> Hono
+```
+
+En développement, Vite et l’API Hono sont deux processus ; Vite relaie les
+requêtes API. En production, le Dockerfile construit les assets Vite et le
+bundle serveur, puis un seul processus Hono sert l’API et le site compilé.
+PostgreSQL reste un service séparé et persistant.
+
+| Mode | Adresse ou cible | Particularités |
+|---|---|---|
+| Local | `http://localhost:<PORT>/tr` | La base peut être omise pour afficher le site public. |
+| Réseau local | `http://<IP-DU-PC>:<PORT>/tr` | Même réseau privé ; ouvrir seulement le port Vite, pas celui de l’API. |
+| Distant | Google Cloud Run | Docker, secrets fournis par l’hébergeur et PostgreSQL managé ; appliquer les migrations avant la mise en service. |
+
+Le guide de lancement à la racine du dépôt est
+[deployer.html](./deployer.html). Ouvrez-le directement dans un navigateur.
+Il affiche les commandes à copier ; il ne lance aucune commande et ne stocke
+aucun secret.
+
+Les détails et diagrammes sont dans
+[docs/architecture/README.md](./docs/architecture/README.md) :
+[système](./docs/architecture/system.md),
+[déploiement](./docs/architecture/deployment.md),
+[données](./docs/architecture/data-model.md) et
+[sécurité / rôles](./docs/architecture/security.md).
+
+---
+
 ## Architecture
 
 Le flux d'une requête, de la base au navigateur :
@@ -280,10 +327,9 @@ bun run dev
 ```
 
 Un guide interactif pour démarrer en local, partager sur le réseau privé ou
-préparer un déploiement Cloud Run est disponible dans
-[client/public/deployer.html](./client/public/deployer.html), également servi à
-`/deployer.html` lorsque Vite est lancé. Il fournit des commandes copiables,
-mais ne les exécute jamais depuis le navigateur.
+préparer un déploiement Cloud Run est disponible dans le fichier racine
+[deployer.html](./deployer.html). Il fournit des commandes copiables, mais ne
+les exécute jamais depuis le navigateur.
 
 Le HTML des pages publiques est rendu normalement, mais `/urunler` n'a pas de
 liens de catalogue et les fiches produit n'existent pas. `GET /api/health` dit
@@ -347,8 +393,10 @@ courante :
 | Client | `client@semelsavunma.com` (reçoit une commande de démonstration et un devis) |
 | Client | `client2@semelsavunma.com` (compte vierge) |
 
-Aucun mot de passe n'est versionné. Soit vous les fixez dans votre `.env`
-(local, non commité) :
+Aucun mot de passe n'est versionné ni inclus dans la page HTML. Ces adresses
+sont des identifiants de démonstration pour une base de développement, pas des
+comptes de production. Soit vous fixez les mots de passe dans votre `.env`
+local (non commité) :
 
 ```dotenv
 TEST_ADMIN_PASSWORD=...

@@ -119,6 +119,20 @@ bun run dev</pre>
           <li>Collez les commandes. Ouvrez ensuite l’adresse affichée par Vite, généralement <code>http://localhost:3110/tr</code> (ou le port indiqué dans votre fichier <code>.env</code>).</li>
         </ol>
         <p>Sans base, le site public s’affiche ; <code>/api/health</code> indique l’état de la base.</p>
+        <h3>Comptes de démonstration (base locale uniquement)</h3>
+        <p>Pour préparer les parcours de connexion et d’administration, créez les comptes ci-dessous depuis une base de développement :</p>
+        <div class="grid">
+          <div>
+            <p><strong>Administrateur</strong><br /><code>admin@semelsavunma.com</code><br />Accès : <code>/admin</code></p>
+            <p><strong>Client avec commande de démonstration</strong><br /><code>client@semelsavunma.com</code><br />Accès : <code>/hesabim</code></p>
+          </div>
+          <div>
+            <p><strong>Client vierge</strong><br /><code>client2@semelsavunma.com</code><br />Accès : <code>/hesabim</code></p>
+            <div class="code-label"><span>Créer les comptes de test</span><button class="copy" type="button" data-copy="test-account-command">Copier</button></div>
+            <pre id="test-account-command">bun run db:seed-test</pre>
+          </div>
+        </div>
+        <p class="warning">À lancer uniquement sur la base de développement. Les mots de passe ne sont pas fixes : le script en génère de nouveaux et les affiche une seule fois dans le terminal. Notez-les localement ; ne les ajoutez jamais au HTML, au README ou au dépôt Git.</p>
       </section>
 
       <section class="panel" id="panel-lan" role="tabpanel" aria-labelledby="tab-lan" hidden>
@@ -173,17 +187,17 @@ Remove-Item Env:DATABASE_URL</pre>
         <div class="code-label"><span>Build et déploiement Cloud Run</span><button class="copy" type="button" data-copy="cloud-command">Copier</button></div>
         <pre id="cloud-command">gcloud auth login
 gcloud config set project &lt;PROJECT_ID&gt;
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
 gcloud artifacts repositories create semel-savunma --repository-format=docker --location=&lt;REGION&gt;
 gcloud builds submit --tag &lt;REGION&gt;-docker.pkg.dev/&lt;PROJECT_ID&gt;/semel-savunma/app:latest
 gcloud run deploy semel-savunma --image &lt;REGION&gt;-docker.pkg.dev/&lt;PROJECT_ID&gt;/semel-savunma/app:latest --region &lt;REGION&gt; --allow-unauthenticated --port 3000 --set-env-vars NODE_ENV=production,DB_DRIVER=http,SITE_URL=&lt;SITE_URL&gt; --set-secrets DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest</pre>
         <p class="status" aria-live="polite"></p>
-        <p class="warning">Remplacez les valeurs entre chevrons avant l’exécution. <code>DB_DRIVER=http</code> est prévu pour une URL compatible Neon ; pour un PostgreSQL TCP, adaptez le pilote. <code>--allow-unauthenticated</code> rend le site public : les pages d’administration doivent rester protégées par leur authentification.</p>
+        <p class="warning">Remplacez les valeurs entre chevrons avant l’exécution. <code>DB_DRIVER=http</code> est prévu pour une URL compatible Neon ; pour un PostgreSQL TCP, adaptez le pilote. Si Resend est utilisé, ajoutez <code>RESEND_API_KEY=RESEND_API_KEY:latest</code> à <code>--set-secrets</code>. <code>--allow-unauthenticated</code> rend le site public : les pages d’administration doivent rester protégées par leur authentification.</p>
       </section>
 
       <footer class="foot">
         <span>Cette page ne stocke aucun secret et ne lance aucune commande automatiquement.</span>
-        <a href="/tr">Retour au site</a>
+        <a href="https://www.semelsavunma.com/tr">Site public</a>
       </footer>
     </main>
 

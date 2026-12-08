@@ -54,7 +54,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Dış hizmetlere bağlantılar" },
     {
       kind: "p",
-      text: "English bağlantısı İngilizce MES Defense sitesine yönlendirir. WhatsApp, harita ve sosyal ağ bağlantıları ilgili hizmetleri açar. Bu sitelerde işlem yaptığınızda ilgili hizmetin veri işleme koşulları geçerli olabilir; bilgi paylaşmadan önce açıklamalarını inceleyin.",
+      text: "Dil bağlantıları sitenin ilgili dil sürümünü açar. WhatsApp, harita ve sosyal ağ bağlantıları ilgili hizmetleri açar. Bu sitelerde işlem yaptığınızda ilgili hizmetin veri işleme koşulları geçerli olabilir; bilgi paylaşmadan önce açıklamalarını inceleyin.",
     },
 
     { kind: "h", text: "Çerezler ve ölçüm" },
@@ -96,7 +96,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Liens vers des services externes" },
     {
       kind: "p",
-      text: "Le lien « English » renvoie au site anglais MES Defense. Les liens WhatsApp, cartes et réseaux sociaux ouvrent les services correspondants. Lorsque vous y effectuez des opérations, les conditions de traitement des données de ces services peuvent s'appliquer ; consultez leurs explications avant de partager des informations.",
+      text: "Les liens de langue ouvrent la version correspondante de ce site. Les liens WhatsApp, cartes et réseaux sociaux ouvrent les services correspondants. Lorsque vous y effectuez des opérations, les conditions de traitement des données de ces services peuvent s'appliquer ; consultez leurs explications avant de partager des informations.",
     },
 
     { kind: "h", text: "Cookies et mesure d'audience" },
@@ -138,7 +138,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "روابط الخدمات الخارجية" },
     {
       kind: "p",
-      text: "رابط English يحوّلكم إلى موقع MES Defense بالإنكليزية. وروابط واتساب والخرائط وشبكات التواصل تفتح الخدمات المعنية. وعند إجراء عمليات على تلك المواقع قد تسري شروط معالجة البيانات الخاصة بتلك الخدمات؛ راجعوا توضيحاتها قبل مشاركة المعلومات.",
+      text: "روابط اللغات تفتح النسخة المناسبة من هذا الموقع. وروابط واتساب والخرائط وشبكات التواصل تفتح الخدمات المعنية. وعند إجراء عمليات على تلك المواقع قد تسري شروط معالجة البيانات الخاصة بتلك الخدمات؛ راجعوا توضيحاتها قبل مشاركة المعلومات.",
     },
 
     { kind: "h", text: "ملفات تعريف الارتباط والقياس" },
