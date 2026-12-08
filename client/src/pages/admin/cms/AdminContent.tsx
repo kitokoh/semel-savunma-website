@@ -240,7 +240,7 @@ export default function AdminContent() {
               aria-selected={l === locale}
               className={cn(
                 "-mb-px flex items-center gap-2 border-b-2 px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-                l === locale ? "border-brass text-paper" : "border-transparent text-paper/50 hover:text-paper",
+                l === locale ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper",
               )}
             >
               <span>{meta.flag}</span>
@@ -272,7 +272,7 @@ export default function AdminContent() {
               key={key}
               className={cn(
                 "border bg-steel p-3",
-                isDirty ? "border-brass/60" : "border-paper/12",
+                isDirty ? "border-brand/60" : "border-paper/12",
               )}
             >
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
@@ -281,7 +281,7 @@ export default function AdminContent() {
                 </span>
                 <span className="flex items-center gap-2">
                   {overridden && (
-                    <span className="font-mono text-[0.5625rem] uppercase text-brass/70">modifié</span>
+                    <span className="font-mono text-[0.5625rem] uppercase text-brand/70">modifié</span>
                   )}
                   <span className="font-mono text-[0.5625rem] text-paper/25">
                     {SECTION_LABELS[meta?.section ?? ""] ?? meta?.section}
@@ -310,7 +310,7 @@ export default function AdminContent() {
       </div>
 
       {dirtyCount > 0 && (
-        <div className="sticky bottom-0 mt-4 flex items-center justify-between gap-3 border border-brass/40 bg-ink/95 px-4 py-3 backdrop-blur">
+        <div className="sticky bottom-0 mt-4 flex items-center justify-between gap-3 border border-brand/40 bg-ink/95 px-4 py-3 backdrop-blur">
           <span className="text-sm text-paper/70">
             {t("cms.unsaved")} · {dirtyCount}
           </span>

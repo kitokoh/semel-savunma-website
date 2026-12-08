@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "@/components/ui-kit";
+import { cn } from "@/lib/utils";
 
 const PLATFORMS = [
   { name: "M113", tag: "plat.tracked" as const, sub: "M113 A1 / A2 / A3 · M577 · M901", img: "/images/hero-m113.jpg" },
@@ -16,6 +18,9 @@ export default function Home() {
   const { t, locale } = useI18n();
   const products = trpc.products.list.useQuery();
   const featured = (products.data ?? []).slice(0, 3);
+  const subscribe = trpc.newsletter.subscribe.useMutation();
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "ok" | "already" | "error">("idle");
 
   return (
     <main>
@@ -42,7 +47,7 @@ export default function Home() {
           <h1 className="display-xl max-w-4xl text-paper">
             {t("hero.title1")}
             <br />
-            {t("hero.title2")} <em className="not-italic text-brass-soft">{t("hero.titleEm")}</em>
+            {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
           </h1>
           <p className="mt-7 max-w-xl text-[0.9375rem] leading-relaxed text-paper/70">{t("hero.sub")}</p>
           <div className="mt-10 flex flex-wrap gap-3">
@@ -81,7 +86,7 @@ export default function Home() {
             { n: "03", t: "home.info3t" as const, b: "home.info3b" as const, href: "/kurumsal" },
           ].map((c) => (
             <Link key={c.n} href={c.href} className="group bg-white p-7 transition-colors hover:bg-paper-2">
-              <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brass">{c.n}</span>
+              <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brand">{c.n}</span>
               <h3 className="mt-2 font-display text-lg font-semibold text-ink">{t(c.t)}</h3>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(c.b)}</p>
               <span className="mt-3 inline-block font-mono text-[0.625rem] uppercase tracking-[0.08em] text-ink/60 group-hover:text-ink">
@@ -137,7 +142,7 @@ export default function Home() {
                   {[1, 2, 3, 4].map((i) => (
                     <li key={i} className="group py-4">
                       <b className="flex items-baseline gap-3 text-[0.9375rem] font-semibold text-ink">
-                        <span className="font-mono text-[0.625rem] text-brass">0{i}</span>
+                        <span className="font-mono text-[0.625rem] text-brand">0{i}</span>
                         {t(`pos.diff${i}` as "pos.diff1")}
                       </b>
                       <span className="mt-1 block ps-7 text-sm leading-relaxed text-muted-foreground">
@@ -174,7 +179,7 @@ export default function Home() {
             {[1, 2, 3].map((i) => (
               <Reveal key={i} delay={i * 70}>
                 <article className="group flex h-full flex-col bg-ink p-6 transition-colors hover:bg-steel md:p-8">
-                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brass">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
                     {t(`cap.${i}num` as "cap.1num")}
                   </span>
                   <h3 className="display-sm mt-4 text-paper">{t(`cap.${i}title` as "cap.1title")}</h3>
@@ -183,7 +188,7 @@ export default function Home() {
                   </p>
                   <Link
                     href="/kabiliyetler"
-                    className="mt-6 inline-flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brass hover:text-brass-soft"
+                    className="mt-6 inline-flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand hover:text-brand-soft"
                   >
                     {t(`cap.${i}link` as "cap.1link")} <span className="arw">→</span>
                   </Link>
@@ -244,11 +249,11 @@ export default function Home() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
                   <div className="relative">
-                    <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brass">{t(p.tag)}</span>
+                    <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brand">{t(p.tag)}</span>
                     <h3 className="mt-2 font-display text-3xl font-semibold text-paper">{p.name}</h3>
                     <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
                   </div>
-                  <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brass">↗</span>
+                  <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">↗</span>
                 </Link>
               </Reveal>
             ))}
@@ -299,7 +304,7 @@ export default function Home() {
                     )}
                   </div>
                   <div className="flex flex-1 flex-col p-5">
-                    <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brass" dir="ltr">
+                    <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
                       NSN {p.nsn ?? "—"}
                     </p>
                     <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
@@ -311,7 +316,7 @@ export default function Home() {
                       {t("feat.material")} <b className="text-ink">{p.material ?? "—"}</b>
                     </p>
                     <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3">
-                      <Link href="/urunler" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brass">
+                      <Link href="/urunler" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
                         {t("feat.sheet")} <span className="arw">→</span>
                       </Link>
                       <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
@@ -348,7 +353,7 @@ export default function Home() {
             {[1, 2, 3, 4].map((i) => (
               <Reveal key={i} delay={i * 60}>
                 <div className="h-full bg-ink p-6">
-                  <span className="font-display text-4xl font-semibold text-brass/40">{String(i).padStart(2, "0")}</span>
+                  <span className="font-display text-4xl font-semibold text-brand/40">{String(i).padStart(2, "0")}</span>
                   <h3 className="mt-3 font-display text-lg font-semibold text-paper">{t(`proc.${i}t` as "proc.1t")}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-paper/55">{t(`proc.${i}b` as "proc.1b")}</p>
                 </div>
@@ -379,7 +384,7 @@ export default function Home() {
             {[1, 2, 3, 4].map((i) => (
               <Reveal key={i} delay={i * 50}>
                 <div className="flex gap-4 border-t border-hairline pt-4">
-                  <span className="font-mono text-[0.625rem] text-brass">{String(i).padStart(2, "0")}</span>
+                  <span className="font-mono text-[0.625rem] text-brand">{String(i).padStart(2, "0")}</span>
                   <div>
                     <h3 className="font-display text-lg font-semibold text-ink">{t(`ref.${i}t` as "ref.1t")}</h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`ref.${i}b` as "ref.1b")}</p>
@@ -434,7 +439,7 @@ export default function Home() {
                 <span className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink group-hover:text-paper">
                   {c.label}
                 </span>
-                <span className="text-brass">→</span>
+                <span className="text-brand">→</span>
               </Link>
             ))}
           </div>
@@ -459,23 +464,49 @@ export default function Home() {
               className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                // Pas de service d'envoi branché : on renvoie vers le formulaire
-                // de contact plutôt que d'afficher une confirmation mensongère.
-                window.location.href = "/iletisim";
+                subscribe.mutate(
+                  { email: newsletterEmail, locale },
+                  {
+                    onSuccess: (res) => {
+                      setNewsletterStatus(res.created ? "ok" : "already");
+                      setNewsletterEmail("");
+                    },
+                    onError: () => setNewsletterStatus("error"),
+                  },
+                );
               }}
             >
               <input
                 type="email"
                 required
+                value={newsletterEmail}
+                onChange={(e) => {
+                  setNewsletterEmail(e.target.value);
+                  setNewsletterStatus("idle");
+                }}
                 placeholder={t("home.newsPlaceholder")}
                 aria-label={t("home.newsPlaceholder")}
                 className="input flex-1"
               />
-              <button type="submit" className="btn btn--dark">
+              <button type="submit" className="btn btn--dark" disabled={subscribe.isPending}>
                 {t("home.newsCta")}
               </button>
             </form>
-            <p className="mt-2 text-[0.6875rem] leading-snug text-muted-foreground">{t("home.newsNote")}</p>
+            <p
+              className={cn(
+                "mt-2 text-[0.6875rem] leading-snug",
+                newsletterStatus === "error" ? "text-red-600" : "text-muted-foreground",
+              )}
+              role="status"
+            >
+              {newsletterStatus === "ok"
+                ? t("home.newsOk")
+                : newsletterStatus === "already"
+                  ? t("home.newsAlready")
+                  : newsletterStatus === "error"
+                    ? t("home.newsError")
+                    : t("home.newsNote")}
+            </p>
           </div>
         </div>
       </section>

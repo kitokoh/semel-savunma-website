@@ -12,6 +12,7 @@ export function AccountNav() {
     { href: "/hesabim", key: "acc.overview" as const },
     { href: "/hesabim/siparisler", key: "acc.orders" as const },
     { href: "/hesabim/yeni-siparis", key: "acc.newOrder" as const },
+    { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
   ];
   return (
     <nav className="flex flex-wrap gap-1 border-b border-hairline" aria-label={t("acc.title")}>
@@ -24,7 +25,7 @@ export function AccountNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "-mb-px border-b-2 px-3 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-              active ? "border-brass text-ink" : "border-transparent text-muted-foreground hover:text-ink",
+              active ? "border-brand text-ink" : "border-transparent text-muted-foreground hover:text-ink",
             )}
           >
             {t(i.key)}
@@ -100,7 +101,7 @@ export default function ClientDashboard() {
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold text-ink">{t("acc.recent")}</h2>
           {rows.length > 0 && (
-            <Link href="/hesabim/siparisler" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-brass hover:underline">
+            <Link href="/hesabim/siparisler" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-brand hover:underline">
               {t("acc.viewAll")} →
             </Link>
           )}
@@ -148,7 +149,7 @@ export default function ClientDashboard() {
                     <td className="text-end">
                       <Link
                         href={`/hesabim/siparisler/${o.id}`}
-                        className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brass hover:underline"
+                        className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline"
                       >
                         {t("acc.detail")} →
                       </Link>

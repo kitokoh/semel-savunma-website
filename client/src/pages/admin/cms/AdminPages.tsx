@@ -192,7 +192,7 @@ export default function AdminPages() {
                   <p className="text-sm text-paper/85">{p.titleFr}</p>
                   <p className="font-mono text-[0.625rem] text-paper/40" dir="ltr">
                     {p.slug}
-                    {p.system && <span className="ms-2 text-brass/60">· {t("cms.pageSystem")}</span>}
+                    {p.system && <span className="ms-2 text-brand/60">· {t("cms.pageSystem")}</span>}
                   </p>
                 </td>
                 <td className="font-mono text-[0.75rem] text-paper/60" dir="ltr">
@@ -216,7 +216,7 @@ export default function AdminPages() {
                       setEditing(p);
                       setMsg(null);
                     }}
-                    className="font-mono text-[0.625rem] uppercase text-brass hover:underline"
+                    className="font-mono text-[0.625rem] uppercase text-brand hover:underline"
                   >
                     {t("adm.editProduct")}
                   </button>
@@ -255,7 +255,7 @@ export default function AdminPages() {
             </div>
 
             {editing.system && (
-              <p className="mb-4 border border-brass/30 bg-brass/5 px-3 py-2 text-xs text-brass/80">
+              <p className="mb-4 border border-brand/30 bg-brand/5 px-3 py-2 text-xs text-brand/80">
                 {t("cms.pageSystemHint")}
               </p>
             )}
@@ -295,7 +295,7 @@ export default function AdminPages() {
                   onClick={() => setLocale(l)}
                   className={cn(
                     "-mb-px border-b-2 px-2.5 py-1.5 font-mono text-[0.625rem] uppercase",
-                    l === locale ? "border-brass text-paper" : "border-transparent text-paper/50",
+                    l === locale ? "border-brand text-paper" : "border-transparent text-paper/50",
                   )}
                 >
                   {LOCALE_META[l].flag} {LOCALE_META[l].short}

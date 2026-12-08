@@ -189,7 +189,7 @@ export default function AdminProducts() {
             <tbody className="[&>tr]:border-paper/10 [&>tr:hover]:bg-ink/40">
               {rows.map((p) => (
                 <tr key={p.id}>
-                  <td className="whitespace-nowrap font-mono text-[0.75rem] text-brass" dir="ltr">
+                  <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
                     {p.code}
                   </td>
                   <td className="max-w-[18rem]">
@@ -209,7 +209,7 @@ export default function AdminProducts() {
                     <button
                       type="button"
                       onClick={() => startEdit(p.id)}
-                      className="font-mono text-[0.625rem] uppercase text-brass hover:underline"
+                      className="font-mono text-[0.625rem] uppercase text-brand hover:underline"
                     >
                       {t("adm.editProduct")}
                     </button>

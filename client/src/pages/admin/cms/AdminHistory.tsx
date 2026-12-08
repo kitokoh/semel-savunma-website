@@ -72,7 +72,7 @@ export default function AdminHistory() {
                           ? "text-red-300/80"
                           : r.action === "create"
                             ? "text-emerald-300/80"
-                            : "text-brass/80",
+                            : "text-brand/80",
                       )}
                     >
                       {ACTION_LABEL[r.action] ?? r.action}
@@ -94,7 +94,7 @@ export default function AdminHistory() {
                         type="button"
                         onClick={() => restore.mutate({ id: r.id })}
                         disabled={restore.isPending}
-                        className="font-mono text-[0.625rem] uppercase text-brass hover:underline disabled:opacity-40"
+                        className="font-mono text-[0.625rem] uppercase text-brand hover:underline disabled:opacity-40"
                       >
                         {t("cms.restore")}
                       </button>

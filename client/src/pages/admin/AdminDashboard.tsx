@@ -12,6 +12,7 @@ export function AdminNav() {
     { href: "/admin/talepler", key: "adm.quotes" as const },
     { href: "/admin/siparisler", key: "adm.orders" as const },
     { href: "/admin/urunler", key: "adm.products" as const },
+    { href: "/admin/messages", key: "adm.messages" as const },
     { href: "/admin/contenu", key: "adm.content" as const },
     { href: "/admin/pages", key: "adm.pages" as const },
     { href: "/admin/medias", key: "adm.media" as const },
@@ -29,7 +30,7 @@ export function AdminNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "-mb-px border-b-2 px-3 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-              active ? "border-brass text-paper" : "border-transparent text-paper/50 hover:text-paper",
+              active ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper",
             )}
           >
             {t(i.key)}
@@ -116,7 +117,7 @@ export default function AdminDashboard() {
           "mb-6 border px-4 py-3 text-sm",
           delivery.data?.configured
             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-            : "border-brass/40 bg-brass/10 text-brass-soft",
+            : "border-brand/40 bg-brand/10 text-brand-soft",
         )}
       >
         <b className="font-mono text-[0.625rem] uppercase tracking-[0.12em]">{t("adm.emailConfigTitle")}</b>
@@ -145,7 +146,7 @@ export default function AdminDashboard() {
         {/* latest quotes */}
         <div className="border border-paper/15 bg-steel">
           <div className="flex items-center justify-between border-b border-paper/15 px-4 py-3">
-            <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brass">{t("adm.latestQuotes")}</h2>
+            <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("adm.latestQuotes")}</h2>
             <Link href="/admin/talepler" className="font-mono text-[0.625rem] uppercase text-paper/50 hover:text-paper">
               {t("adm.seeAll")} →
             </Link>
@@ -174,7 +175,7 @@ export default function AdminDashboard() {
         {/* latest orders */}
         <div className="border border-paper/15 bg-steel">
           <div className="flex items-center justify-between border-b border-paper/15 px-4 py-3">
-            <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brass">{t("adm.latestOrders")}</h2>
+            <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("adm.latestOrders")}</h2>
             <Link href="/admin/siparisler" className="font-mono text-[0.625rem] uppercase text-paper/50 hover:text-paper">
               {t("adm.seeAll")} →
             </Link>
@@ -202,7 +203,7 @@ export default function AdminDashboard() {
 
       {/* orders by status */}
       <div className="mt-6 border border-paper/15 bg-steel p-4">
-        <h2 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brass">{t("adm.byStatus")}</h2>
+        <h2 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("adm.byStatus")}</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {(["submitted", "review", "production", "shipped", "delivered", "cancelled"] as const).map((s) => (
             <div key={s} className="border border-paper/10 px-3 py-2.5">

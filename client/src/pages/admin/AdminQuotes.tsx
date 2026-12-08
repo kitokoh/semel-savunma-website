@@ -33,7 +33,7 @@ export default function AdminQuotes() {
               aria-pressed={filter === f}
               className={cn(
                 "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
-                filter === f ? "border-brass bg-brass text-white" : "border-paper/20 text-paper/60 hover:text-paper",
+                filter === f ? "border-brand bg-brand text-white" : "border-paper/20 text-paper/60 hover:text-paper",
               )}
             >
               {f === "all" ? t("adm.filterAll") : t(`st.${f}` as "st.new")}
@@ -77,7 +77,7 @@ export default function AdminQuotes() {
                   <td className="max-w-[16rem]">
                     <p className="truncate text-sm text-paper/80">{r.message}</p>
                     {r.productCode && (
-                      <p className="font-mono text-[0.625rem] text-brass" dir="ltr">
+                      <p className="font-mono text-[0.625rem] text-brand" dir="ltr">
                         {r.productCode}
                         {r.quantity ? ` × ${r.quantity}` : ""}
                       </p>
@@ -87,7 +87,7 @@ export default function AdminQuotes() {
                     <span
                       className={cn(
                         "font-mono text-[0.625rem] uppercase",
-                        r.emailSent ? "text-emerald-300" : "text-brass-soft",
+                        r.emailSent ? "text-emerald-300" : "text-brand-soft",
                       )}
                     >
                       {r.emailSent ? t("adm.mailSent") : t("adm.mailFailed")}
@@ -100,7 +100,7 @@ export default function AdminQuotes() {
                     <button
                       type="button"
                       onClick={() => setOpenId(r.id)}
-                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brass hover:underline"
+                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline"
                     >
                       {t("acc.detail")} →
                     </button>
@@ -161,7 +161,7 @@ export default function AdminQuotes() {
             </div>
 
             {!open.emailSent && open.emailError && (
-              <p className="mt-4 border border-brass/40 bg-brass/10 px-3 py-2 text-xs leading-relaxed text-brass-soft">
+              <p className="mt-4 border border-brand/40 bg-brand/10 px-3 py-2 text-xs leading-relaxed text-brand-soft">
                 {open.emailError}
               </p>
             )}

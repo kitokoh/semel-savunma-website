@@ -191,7 +191,7 @@ export default function Products() {
           </div>
 
           {activeCategory && (
-            <p className="mb-6 border-s-2 border-brass ps-3 text-sm text-muted-foreground">
+            <p className="mb-6 border-s-2 border-brand ps-3 text-sm text-muted-foreground">
               <b className="text-ink">{pickLocalized(activeCategory, "name", locale)}</b> — {t("cat.scope")}
             </p>
           )}
@@ -234,13 +234,13 @@ export default function Products() {
                     </div>
 
                     <div className="flex flex-1 flex-col p-5">
-                      <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brass" dir="ltr">
+                      <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
                         NSN {p.nsn ?? "—"}
                       </p>
                       <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
                         <Link
                           href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
-                          className="transition-colors hover:text-brass"
+                          className="transition-colors hover:text-brand"
                         >
                           {pickLocalized(p, "name", locale)}
                         </Link>

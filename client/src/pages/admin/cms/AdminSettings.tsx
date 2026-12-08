@@ -110,7 +110,7 @@ export default function AdminSettings() {
       <div className="space-y-6">
         {groups.map(([group, items]) => (
           <section key={group}>
-            <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brass/80">
+            <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand/80">
               {GROUP_LABELS[group] ?? group}
             </h3>
             <div className="space-y-3">
@@ -121,7 +121,7 @@ export default function AdminSettings() {
                 return (
                   <div
                     key={r.key}
-                    className={cn("border bg-steel p-3", isDirty ? "border-brass/60" : "border-paper/12")}
+                    className={cn("border bg-steel p-3", isDirty ? "border-brand/60" : "border-paper/12")}
                   >
                     <div className="mb-1.5 flex items-baseline justify-between gap-2">
                       <span className="text-sm text-paper/80">{r.label ?? r.key}</span>

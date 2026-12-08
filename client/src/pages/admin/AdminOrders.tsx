@@ -43,7 +43,7 @@ export default function AdminOrders() {
             aria-pressed={filter === "all"}
             className={cn(
               "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em]",
-              filter === "all" ? "border-brass bg-brass text-white" : "border-paper/20 text-paper/60 hover:text-paper",
+              filter === "all" ? "border-brand bg-brand text-white" : "border-paper/20 text-paper/60 hover:text-paper",
             )}
           >
             {t("adm.filterAll")}
@@ -56,7 +56,7 @@ export default function AdminOrders() {
               aria-pressed={filter === s}
               className={cn(
                 "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em]",
-                filter === s ? "border-brass bg-brass text-white" : "border-paper/20 text-paper/60 hover:text-paper",
+                filter === s ? "border-brand bg-brand text-white" : "border-paper/20 text-paper/60 hover:text-paper",
               )}
             >
               {t(`st.${s}` as "st.submitted")}
@@ -109,7 +109,7 @@ export default function AdminOrders() {
                         setFeedback(null);
                         setNote("");
                       }}
-                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brass hover:underline"
+                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline"
                     >
                       {t("acc.detail")} →
                     </button>
@@ -165,7 +165,7 @@ export default function AdminOrders() {
                   <tbody className="[&>tr]:border-paper/10">
                     {detail.data.items.map((it) => (
                       <tr key={it.id}>
-                        <td className="font-mono text-[0.75rem] text-brass" dir="ltr">
+                        <td className="font-mono text-[0.75rem] text-brand" dir="ltr">
                           {it.productCode}
                         </td>
                         <td className="text-paper/85">{it.productName}</td>
@@ -176,7 +176,7 @@ export default function AdminOrders() {
                 </table>
 
                 {detail.data.customerNote && (
-                  <div className="mt-4 border-s-2 border-brass bg-ink/40 p-3">
+                  <div className="mt-4 border-s-2 border-brand bg-ink/40 p-3">
                     <p className="mb-1 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">{t("adm.customerNote")}</p>
                     <p className="whitespace-pre-wrap text-sm text-paper/85">{detail.data.customerNote}</p>
                   </div>
@@ -194,7 +194,7 @@ export default function AdminOrders() {
                         className={cn(
                           "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors disabled:opacity-40",
                           detail.data!.status === s
-                            ? "border-brass bg-brass text-white"
+                            ? "border-brand bg-brand text-white"
                             : "border-paper/25 text-paper/70 hover:border-paper/60 hover:text-paper",
                         )}
                       >

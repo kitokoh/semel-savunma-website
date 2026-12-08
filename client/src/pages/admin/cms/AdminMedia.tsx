@@ -160,7 +160,7 @@ export default function AdminMedia() {
                     setEditing(m);
                     setMsg(null);
                   }}
-                  className="font-mono text-[0.625rem] uppercase text-brass hover:underline"
+                  className="font-mono text-[0.625rem] uppercase text-brand hover:underline"
                 >
                   {t("cms.altText")}
                 </button>
@@ -213,7 +213,7 @@ export default function AdminMedia() {
                   onClick={() => setLocale(l)}
                   className={cn(
                     "-mb-px border-b-2 px-2.5 py-1.5 font-mono text-[0.625rem] uppercase",
-                    l === locale ? "border-brass text-paper" : "border-transparent text-paper/50",
+                    l === locale ? "border-brand text-paper" : "border-transparent text-paper/50",
                   )}
                 >
                   {LOCALE_META[l].flag} {LOCALE_META[l].short}

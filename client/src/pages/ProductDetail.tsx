@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useRoute } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -72,6 +73,18 @@ export default function ProductDetail() {
       <section className="py-12 md:py-16">
         <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <div>
+            {product.imageKey && (
+              <figure className="mb-8 border border-hairline bg-white p-4">
+                <img
+                  src={product.imageKey}
+                  alt={pickLocalized(product, "name", locale)}
+                  className="mx-auto max-h-[420px] w-auto object-contain"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </figure>
+            )}
+
             <p className="eyebrow mb-4">{t("detail.identity")}</p>
             <dl className="divide-y divide-hairline border-y border-hairline">
               {rows.map((r) => (
@@ -83,6 +96,41 @@ export default function ProductDetail() {
                 </div>
               ))}
             </dl>
+
+            {(product.alternates ?? []).length > 0 && (
+              <>
+                <p className="eyebrow mt-10 mb-3">{t("detail.alternates")}</p>
+                <ul className="flex flex-wrap gap-2">
+                  {product.alternates.map((ref) => (
+                    <li
+                      key={ref}
+                      className="border border-hairline bg-white px-2.5 py-1 font-mono text-[0.6875rem] text-ink"
+                      dir="ltr"
+                    >
+                      {ref}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {product.attributes && product.attributes.length > 0 && (
+              <>
+                <p className="eyebrow mt-10 mb-3">{t("detail.attributes")}</p>
+                <dl className="divide-y divide-hairline border-y border-hairline">
+                  {product.attributes.map((attribute, i) => (
+                    <div key={`${attribute.label}-${i}`} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5">
+                      <dt className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                        {attribute.label}
+                      </dt>
+                      <dd className="font-mono text-sm text-ink" dir="ltr">
+                        {attribute.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            )}
 
             {categoryNames.length > 0 && (
               <>
@@ -137,6 +185,8 @@ export default function ProductDetail() {
         </div>
       </section>
 
+      <ProductReviews productId={product.id} />
+
       {related.length > 0 && (
         <section className="border-t border-hairline bg-paper-2 py-14 md:py-20">
           <div className="wrap">
@@ -146,7 +196,7 @@ export default function ProductDetail() {
               {related.map((p, i) => (
                 <Reveal key={p.id} delay={i * 40}>
                   <Link href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`} className="group flex h-full flex-col bg-white p-5 transition-colors hover:bg-paper">
-                    <span className="font-mono text-[0.625rem] tracking-[0.08em] text-brass" dir="ltr">
+                    <span className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
                       NSN {p.nsn ?? "—"}
                     </span>
                     <h3 className="mt-2 flex-1 font-display text-base font-semibold leading-tight text-ink">
@@ -171,5 +221,128 @@ export default function ProductDetail() {
         </div>
       </section>
     </main>
+  );
+}
+
+/**
+ * Onglet « Avis » de la fiche, repris du site d'origine (« Yorumlar »).
+ * Les avis sont publiés immédiatement ; l'administration peut les masquer.
+ */
+function ProductReviews({ productId }: { productId: string }) {
+  const { t } = useI18n();
+  const { user } = useAuth();
+  const utils = trpc.useUtils();
+  const reviews = trpc.products.reviews.useQuery({ productId });
+  const [rating, setRating] = useState(5);
+  const [body, setBody] = useState("");
+  const [sent, setSent] = useState(false);
+
+  const addReview = trpc.products.addReview.useMutation({
+    onSuccess: () => {
+      setSent(true);
+      setBody("");
+      setRating(5);
+      void utils.products.reviews.invalidate({ productId });
+    },
+  });
+
+  const rows = reviews.data ?? [];
+  const average = rows.length > 0 ? (rows.reduce((n, r) => n + r.rating, 0) / rows.length).toFixed(1) : null;
+
+  return (
+    <section className="border-t border-hairline bg-paper-2 py-14 md:py-20">
+      <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
+        <div>
+          <p className="eyebrow mb-2">{t("rev.eyebrow")}</p>
+          <h2 className="display-sm text-ink">{t("rev.title")}</h2>
+          {average && (
+            <p className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground" dir="ltr">
+              {"★".repeat(Math.round(Number(average)))} {average} / 5 · {rows.length}
+            </p>
+          )}
+
+          {reviews.isLoading && <p className="mt-6 text-sm text-muted-foreground">…</p>}
+
+          {reviews.isSuccess && rows.length === 0 && (
+            <p className="mt-6 text-sm text-muted-foreground">{t("rev.empty")}</p>
+          )}
+
+          {rows.length > 0 && (
+            <ul className="mt-6 divide-y divide-hairline border-y border-hairline">
+              {rows.map((r) => (
+                <li key={r.id} className="py-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-sm font-medium text-ink">{r.authorName}</p>
+                    <p className="font-mono text-[0.625rem] text-muted-foreground">
+                      {new Date(r.createdAt).toLocaleDateString()}
+                    </p>
+                  </div>
+                  <p className="mt-1 text-[0.75rem] text-brand" aria-label={`${r.rating} / 5`}>
+                    {"★".repeat(r.rating)}
+                    <span className="text-hairline">{"★".repeat(5 - r.rating)}</span>
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{r.body}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <aside className="border border-hairline bg-white p-6">
+          <h3 className="font-display text-lg font-semibold text-ink">{t("rev.formTitle")}</h3>
+          {!user ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t("rev.login")}{" "}
+              <Link href="/giris" className="underline decoration-brand underline-offset-4 hover:text-ink">
+                {t("nav.login")}
+              </Link>
+            </p>
+          ) : (
+            <form
+              className="mt-4 flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addReview.mutate({ productId, rating, body });
+              }}
+            >
+              <label className="text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                {t("rev.rating")}
+                <select
+                  value={rating}
+                  onChange={(e) => setRating(Number(e.target.value))}
+                  className="input mt-1"
+                >
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {"★".repeat(n)} ({n}/5)
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <textarea
+                required
+                minLength={10}
+                maxLength={2000}
+                rows={4}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder={t("rev.bodyPh")}
+                aria-label={t("rev.formTitle")}
+                className="input"
+              />
+              <button type="submit" className="btn btn--primary" disabled={addReview.isPending}>
+                {t("rev.submit")}
+              </button>
+              <p className="text-[0.6875rem] leading-snug text-muted-foreground" role="status">
+                {sent ? t("rev.thanks") : t("rev.formHint")}
+              </p>
+              {addReview.isError && (
+                <p className="text-[0.6875rem] text-red-600">{addReview.error.message}</p>
+              )}
+            </form>
+          )}
+        </aside>
+      </div>
+    </section>
   );
 }

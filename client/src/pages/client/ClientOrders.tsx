@@ -62,7 +62,7 @@ export default function ClientOrders() {
                   <td className="text-end">
                     <Link
                       href={`/hesabim/siparisler/${o.id}`}
-                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brass hover:underline"
+                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline"
                     >
                       {t("acc.detail")} →
                     </Link>

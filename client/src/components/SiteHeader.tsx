@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n } from "@/i18n/I18nProvider";
+import { trpc } from "@/_core/trpc";
+import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
+import { COMPANY } from "@/content/legal";
 
 const NAV = [
   { href: "/", key: "nav.home" as const },
@@ -16,11 +18,11 @@ const NAV = [
 export function BrandMark({ className }: { className?: string }) {
   return (
     <img
-      src="/images/logo-mes.png"
+      src="/images/logo-semel.svg"
       alt="Semel Savunma"
       className={cn("h-8 w-auto object-contain", className)}
-      width={1109}
-      height={378}
+      width={96}
+      height={96}
     />
   );
 }
@@ -115,7 +117,7 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
                 }}
                 className={cn(
                   "flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm transition-colors hover:bg-paper-2",
-                  l === locale ? "text-brass font-medium" : "text-ink",
+                  l === locale ? "text-brand font-medium" : "text-ink",
                 )}
               >
                 <span>{LOCALE_META[l].label}</span>
@@ -132,10 +134,12 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
 }
 
 export default function SiteHeader() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  // Les 20 familles de plateformes du menu « Ürünler » du site d'origine.
+  const categories = trpc.products.categories.useQuery(undefined, { staleTime: 10 * 60_000 });
 
   useEffect(() => {
     setOpen(false);
@@ -157,11 +161,11 @@ export default function SiteHeader() {
         <div className="wrap flex h-9 items-center justify-between font-mono text-[0.625rem] uppercase tracking-[0.12em]">
           <ul className="flex items-center gap-5">
             <li className="flex items-center gap-1.5 text-paper/85">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-brass" />
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-brand" />
               {t("topbar.available")}
             </li>
             <li>{t("topbar.location")}</li>
-            <li dir="ltr">+90 516 167 23 10</li>
+            <li dir="ltr">{COMPANY.phone}</li>
           </ul>
           <ul className="flex items-center gap-5">
             <li>
@@ -184,22 +188,63 @@ export default function SiteHeader() {
           <Brand />
 
           <nav className="hidden items-center gap-7 lg:flex" aria-label="Navigation">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive(item.href) ? "page" : undefined}
-                className={cn(
-                  "relative py-1 text-[0.8125rem] font-medium transition-colors",
-                  isActive(item.href) ? "text-ink" : "text-muted-foreground hover:text-ink",
-                )}
-              >
-                {t(item.key)}
-                {isActive(item.href) && (
-                  <span className="absolute inset-x-0 -bottom-0.5 h-px bg-brass" aria-hidden="true" />
-                )}
-              </Link>
-            ))}
+            {NAV.map((item) =>
+              item.href === "/urunler" ? (
+                <div key={item.href} className="group relative">
+                  <Link
+                    href={item.href}
+                    aria-current={isActive(item.href) ? "page" : undefined}
+                    className={cn(
+                      "relative flex items-center gap-1 py-1 text-[0.8125rem] font-medium transition-colors",
+                      isActive(item.href) ? "text-ink" : "text-muted-foreground hover:text-ink",
+                    )}
+                  >
+                    {t(item.key)}
+                    <span aria-hidden="true" className="text-[0.625rem]">
+                      ▾
+                    </span>
+                    {isActive(item.href) && (
+                      <span className="absolute inset-x-0 -bottom-0.5 h-px bg-brand" aria-hidden="true" />
+                    )}
+                  </Link>
+                  <div className="invisible absolute start-0 top-full z-50 w-[36rem] border border-hairline bg-white p-5 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                    <p className="eyebrow mb-3">{t("home.catTitle")}</p>
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+                      {(categories.data ?? []).map((c) => (
+                        <Link
+                          key={c.slug}
+                          href={`/urunler?kategori=${c.slug}`}
+                          className="truncate text-[0.8125rem] text-muted-foreground transition-colors hover:text-brand"
+                        >
+                          {pickLocalized(c, "name", locale)}
+                        </Link>
+                      ))}
+                    </div>
+                    <Link
+                      href="/urunler"
+                      className="mt-4 inline-block font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
+                    >
+                      {t("home.catAll")} →
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className={cn(
+                    "relative py-1 text-[0.8125rem] font-medium transition-colors",
+                    isActive(item.href) ? "text-ink" : "text-muted-foreground hover:text-ink",
+                  )}
+                >
+                  {t(item.key)}
+                  {isActive(item.href) && (
+                    <span className="absolute inset-x-0 -bottom-0.5 h-px bg-brand" aria-hidden="true" />
+                  )}
+                </Link>
+              ),
+            )}
           </nav>
 
           <div className="flex items-center gap-2">

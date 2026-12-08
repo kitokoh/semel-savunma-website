@@ -44,7 +44,7 @@ export default function OrderTracking() {
           {/* ── progress rail ── */}
           {order.data.status !== "cancelled" && (
             <div className="border border-hairline bg-white p-5">
-              <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brass">{t("acc.tracking")}</h3>
+              <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand">{t("acc.tracking")}</h3>
               <ol className="grid gap-3 sm:grid-cols-5">
                 {FLOW.map((s, i) => {
                   const currentIdx = FLOW.indexOf(order.data!.status as (typeof FLOW)[number]);
@@ -54,7 +54,7 @@ export default function OrderTracking() {
                       <span
                         className={cn(
                           "flex h-6 w-6 shrink-0 items-center justify-center border font-mono text-[0.625rem]",
-                          done ? "border-brass bg-brass text-white" : "border-hairline text-muted-foreground",
+                          done ? "border-brand bg-brand text-white" : "border-hairline text-muted-foreground",
                         )}
                       >
                         {done ? "✓" : i + 1}
@@ -82,7 +82,7 @@ export default function OrderTracking() {
               <tbody>
                 {order.data.items.map((it) => (
                   <tr key={it.id}>
-                    <td className="whitespace-nowrap font-mono text-[0.75rem] text-brass" dir="ltr">
+                    <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
                       {it.productCode}
                     </td>
                     <td className="text-ink">{it.productName}</td>
@@ -104,8 +104,8 @@ export default function OrderTracking() {
                 </div>
               )}
               {order.data.adminNote && (
-                <div className="border-s-2 border-brass bg-paper-2 p-4">
-                  <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brass">
+                <div className="border-s-2 border-brand bg-paper-2 p-4">
+                  <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">
                     {t("acc.adminNote")}
                   </h4>
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{order.data.adminNote}</p>
@@ -116,12 +116,12 @@ export default function OrderTracking() {
 
           {/* ── timeline ── */}
           <div className="border border-hairline bg-white p-5">
-            <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brass">{t("acc.timeline")}</h3>
+            <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand">{t("acc.timeline")}</h3>
             <ol className="space-y-0">
               {order.data.events.map((e, i) => (
                 <li key={e.id} className="relative flex gap-4 pb-4 last:pb-0">
                   <div className="flex flex-col items-center">
-                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brass" />
+                    <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand" />
                     {i < order.data!.events.length - 1 && <span className="mt-1 w-px flex-1 bg-hairline" />}
                   </div>
                   <div className="pb-1">

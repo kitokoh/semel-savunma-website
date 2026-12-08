@@ -67,15 +67,15 @@ export default function NewOrder() {
   if (created) {
     return (
       <AccountShell>
-        <div className="border border-brass/40 bg-white p-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-brass text-brass">
+        <div className="border border-brand/40 bg-white p-8 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-brand text-brand">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="m5 13 4 4L19 7" />
             </svg>
           </div>
           <h2 className="font-display text-2xl font-semibold text-ink">{t("acc.orderCreated")}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("acc.orderCreatedBody")}</p>
-          <p className="mt-4 font-mono text-sm font-medium text-brass" dir="ltr">
+          <p className="mt-4 font-mono text-sm font-medium text-brand" dir="ltr">
             {created.reference}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -148,7 +148,7 @@ export default function NewOrder() {
         {/* basket */}
         <div className="space-y-4">
           <div className="border border-hairline bg-white">
-            <h3 className="border-b border-hairline px-4 py-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brass">
+            <h3 className="border-b border-hairline px-4 py-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">
               {t("acc.basket")}
             </h3>
 

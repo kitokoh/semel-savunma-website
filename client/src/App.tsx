@@ -29,12 +29,14 @@ const ClientDashboard = lazy(() => import("./pages/client/ClientDashboard"));
 const ClientOrders = lazy(() => import("./pages/client/ClientOrders"));
 const OrderTracking = lazy(() => import("./pages/client/OrderTracking"));
 const NewOrder = lazy(() => import("./pages/client/NewOrder"));
+const TransferNotice = lazy(() => import("./pages/client/TransferNotice"));
 
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
+const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
 const AdminContent = lazy(() => import("./pages/admin/cms/AdminContent"));
 const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
 const AdminMedia = lazy(() => import("./pages/admin/cms/AdminMedia"));
@@ -191,6 +193,11 @@ function LocalizedRoutes() {
             <NewOrder />
           </Protected>
         </Route>
+        <Route path="/hesabim/havale-bildirim">
+          <Protected>
+            <TransferNotice />
+          </Protected>
+        </Route>
 
         {/* ── admin ── */}
         <Route path="/admin">
@@ -211,6 +218,11 @@ function LocalizedRoutes() {
         <Route path="/admin/urunler">
           <AdminOnly>
             <AdminProducts />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/messages">
+          <AdminOnly>
+            <AdminMessages />
           </AdminOnly>
         </Route>
         <Route path="/admin/contenu">
