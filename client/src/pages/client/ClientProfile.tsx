@@ -2,7 +2,8 @@ import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
-import { Link } from "wouter";
+import { AccountShell } from "./ClientDashboard";
+import { cn } from "@/lib/utils";
 
 export default function ClientProfile() {
   const { t } = useI18n();
@@ -13,94 +14,108 @@ export default function ClientProfile() {
   const [company, setCompany] = useState("");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const profile = trpc.auth.updateProfile.useMutation({
     onSuccess: () => {
-      setMsg(t("profile.saved"));
+      setInfoMsg({ ok: true, text: t("profile.saved") });
       utils.auth.me.invalidate();
     },
-    onError: (e) => setMsg(e.message),
+    onError: (e) => setInfoMsg({ ok: false, text: e.message }),
   });
   const password = trpc.auth.changePassword.useMutation({
     onSuccess: () => {
-      setMsg(t("profile.passwordChanged"));
+      setPwdMsg({ ok: true, text: t("profile.passwordChanged") });
       setCurrent("");
       setNext("");
     },
-    onError: (e) => setMsg(e.message),
+    onError: (e) => setPwdMsg({ ok: false, text: e.message }),
   });
 
   if (!user) return null;
 
-  return (
-    <div className="wrap py-10">
-      <h1 className="display text-ink">{t("profile.title")}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{t("profile.hint")}</p>
+  const note = (m: { ok: boolean; text: string } | null) =>
+    m && (
+      <p
+        role="status"
+        className={cn(
+          "mt-4 border px-3 py-2 text-sm",
+          m.ok
+            ? "border-emerald-600/30 bg-emerald-600/5 text-emerald-800"
+            : "border-destructive/30 bg-destructive/5 text-destructive",
+        )}
+      >
+        {m.text}
+      </p>
+    );
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+  return (
+    <AccountShell>
+      <div className="mb-5">
+        <h2 className="font-display text-xl font-semibold text-ink">{t("profile.title")}</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("profile.hint")}</p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setInfoMsg(null);
             profile.mutate({ name: name.trim() || null, phone: phone.trim() || null, company: company.trim() || null });
           }}
           className="border border-hairline bg-white p-5"
         >
-          <h2 className="font-display text-lg font-semibold text-ink">{t("profile.info")}</h2>
+          <h3 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("profile.info")}</h3>
           <div className="mt-4 space-y-3">
-            <label className="block text-xs uppercase tracking-[0.08em] text-muted-foreground">
-              {t("adm.email")}
-              <input value={user.email} disabled className="input mt-1 w-full bg-paper-2" />
-            </label>
-            <label className="block text-xs uppercase tracking-[0.08em] text-muted-foreground">
-              {t("profile.name")}
-              <input value={name} onChange={(e) => setName(e.target.value)} className="input mt-1 w-full" />
-            </label>
-            <label className="block text-xs uppercase tracking-[0.08em] text-muted-foreground">
-              {t("profile.phone")}
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} className="input mt-1 w-full" />
-            </label>
-            <label className="block text-xs uppercase tracking-[0.08em] text-muted-foreground">
-              {t("profile.company")}
-              <input value={company} onChange={(e) => setCompany(e.target.value)} className="input mt-1 w-full" />
-            </label>
+            <div className="field">
+              <label htmlFor="p-email">{t("adm.email")}</label>
+              <input id="p-email" value={user.email} disabled className="input bg-paper-2" dir="ltr" />
+            </div>
+            <div className="field">
+              <label htmlFor="p-name">{t("profile.name")}</label>
+              <input id="p-name" value={name} onChange={(e) => setName(e.target.value)} className="input" autoComplete="name" />
+            </div>
+            <div className="field">
+              <label htmlFor="p-phone">{t("profile.phone")}</label>
+              <input id="p-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="input" dir="ltr" autoComplete="tel" />
+            </div>
+            <div className="field">
+              <label htmlFor="p-company">{t("profile.company")}</label>
+              <input id="p-company" value={company} onChange={(e) => setCompany(e.target.value)} className="input" autoComplete="organization" />
+            </div>
           </div>
+          {note(infoMsg)}
           <button type="submit" disabled={profile.isPending} className="btn btn--primary mt-5">
-            {profile.isPending ? "…" : t("profile.save")}
+            {profile.isPending ? t("cms.saving") : t("profile.save")}
           </button>
         </form>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            setPwdMsg(null);
             password.mutate({ current, next });
           }}
           className="border border-hairline bg-white p-5"
         >
-          <h2 className="font-display text-lg font-semibold text-ink">{t("profile.password")}</h2>
+          <h3 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("profile.password")}</h3>
           <div className="mt-4 space-y-3">
-            <label className="block text-xs uppercase tracking-[0.08em] text-muted-foreground">
-              {t("profile.current")}
-              <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} className="input mt-1 w-full" />
-            </label>
-            <label className="block text-xs uppercase tracking-[0.08em] text-muted-foreground">
-              {t("profile.next")}
-              <input type="password" value={next} onChange={(e) => setNext(e.target.value)} className="input mt-1 w-full" />
-            </label>
+            <div className="field">
+              <label htmlFor="p-current">{t("profile.current")}</label>
+              <input id="p-current" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} className="input" autoComplete="current-password" />
+            </div>
+            <div className="field">
+              <label htmlFor="p-next">{t("profile.next")}</label>
+              <input id="p-next" type="password" value={next} onChange={(e) => setNext(e.target.value)} className="input" autoComplete="new-password" />
+            </div>
           </div>
-          <button type="submit" disabled={password.isPending} className="btn btn--dark mt-5">
-            {password.isPending ? "…" : t("profile.change")}
+          {note(pwdMsg)}
+          <button type="submit" disabled={password.isPending || !current || !next} className="btn btn--dark mt-5">
+            {password.isPending ? t("cms.saving") : t("profile.change")}
           </button>
         </form>
       </div>
-
-      {msg && <p className="mt-6 border border-hairline bg-paper-2 px-4 py-3 text-sm text-ink">{msg}</p>}
-
-      <div className="mt-8">
-        <Link href="/hesabim" className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-brand hover:underline">
-          ← {t("nav.account")}
-        </Link>
-      </div>
-    </div>
+    </AccountShell>
   );
 }

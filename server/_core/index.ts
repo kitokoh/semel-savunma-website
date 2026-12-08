@@ -103,7 +103,7 @@ process.on("uncaughtException", (err) => {
 const server = serve({ fetch: app.fetch, port });
 // Un port déjà pris échouait silencieusement : `serve` lève de façon
 // asynchrone, et le garde-fou `uncaughtException` ci-dessus gardait le process
-// en vie SANS rien écouter — un `bun run dev` qui semble démarré mais dont
+// en vie SANS rien écouter — un `pnpm run dev` qui semble démarré mais dont
 // l'API ne répond sur aucun port, avec un proxy Vite en ECONNREFUSED pour seul
 // indice. Ici l'échec est dit sur la console et rend la main.
 server.on("error", (err: NodeJS.ErrnoException) => {

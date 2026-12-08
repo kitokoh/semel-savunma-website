@@ -75,6 +75,9 @@ export default function NewOrder() {
           </div>
           <h2 className="font-display text-2xl font-semibold text-ink">{t("acc.orderCreated")}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("acc.orderCreatedBody")}</p>
+          <p className="mx-auto mt-3 max-w-md border-s-2 border-brand bg-paper-2 px-3 py-2 text-start text-[0.6875rem] leading-relaxed text-ink">
+            {t("acc.noPayment")}
+          </p>
           <p className="mt-4 font-mono text-sm font-medium text-brand" dir="ltr">
             {created.reference}
           </p>
@@ -118,6 +121,15 @@ export default function NewOrder() {
 
           {products.isLoading && <div className="p-4"><Spinner label={t("acc.loading")} /></div>}
 
+          {products.isError && (
+            <div className="m-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              <span>{t("adm.error")}</span>
+              <button type="button" onClick={() => void products.refetch()} className="btn btn--ghost btn--sm text-ink">
+                {t("adm.retry")}
+              </button>
+            </div>
+          )}
+
           <ul className="max-h-[28rem] divide-y divide-hairline overflow-y-auto">
             {available.map((p) => {
               const inBasket = lines.some((l) => l.productId === p.id);
@@ -148,8 +160,14 @@ export default function NewOrder() {
         {/* basket */}
         <div className="space-y-4">
           <div className="border border-hairline bg-white">
-            <h3 className="border-b border-hairline px-4 py-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">
-              {t("acc.basket")}
+            <h3 className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">
+              <span>{t("acc.basket")}</span>
+              {selected.length > 0 && (
+                <span className="text-muted-foreground">
+                  {selected.length} {t("adm.results")} ·{" "}
+                  {selected.reduce((n, l) => n + l.quantity, 0)} {t("acc.qty")}
+                </span>
+              )}
             </h3>
 
             {selected.length === 0 ? (
@@ -233,7 +251,9 @@ export default function NewOrder() {
               {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
             </button>
 
-            <p className="mt-3 text-[0.6875rem] leading-relaxed text-muted-foreground">{t("acc.noPayment")}</p>
+            <p className="mt-3 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">
+              {t("acc.noPayment")}
+            </p>
           </div>
         </div>
       </div>

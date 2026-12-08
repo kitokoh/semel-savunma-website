@@ -66,7 +66,7 @@ function pending(
     status: "migrations_pending",
     expected,
     applied,
-    detail: `${detail} : lancer \`bun run db:migrate\`.`,
+    detail: `${detail} : lancer \`pnpm run db:migrate\`.`,
   };
 }
 

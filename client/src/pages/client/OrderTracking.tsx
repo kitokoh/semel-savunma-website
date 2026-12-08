@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 const FLOW = ["submitted", "review", "production", "shipped", "delivered"] as const;
 
 export default function OrderTracking() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const localeTag =
+    locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
   const params = useParams<{ id: string }>();
   const order = trpc.orders.byId.useQuery({ id: params.id ?? "" }, { enabled: Boolean(params.id) });
 
@@ -34,8 +36,8 @@ export default function OrderTracking() {
               <h2 className="font-display text-2xl font-semibold text-ink" dir="ltr">
                 {order.data.reference}
               </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {new Date(order.data.createdAt).toLocaleString()}
+              <p className="mt-1 font-mono text-[0.6875rem] text-muted-foreground">
+                {new Date(order.data.createdAt).toLocaleString(localeTag, { dateStyle: "medium", timeStyle: "short" })}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -45,6 +47,10 @@ export default function OrderTracking() {
               </button>
             </div>
           </div>
+
+          <p className="border-s-2 border-brand bg-paper-2 px-4 py-3 text-sm leading-relaxed text-ink">
+            {t("cli.ordersNotice")}
+          </p>
 
           {/* ── progress rail ── */}
           {order.data.status !== "cancelled" && (
@@ -122,6 +128,9 @@ export default function OrderTracking() {
           {/* ── timeline ── */}
           <div className="border border-hairline bg-white p-5">
             <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand">{t("acc.timeline")}</h3>
+            {order.data.events.length === 0 && (
+              <p className="text-sm text-muted-foreground">{t("acc.timelineEmpty")}</p>
+            )}
             <ol className="space-y-0">
               {order.data.events.map((e, i) => (
                 <li key={e.id} className="relative flex gap-4 pb-4 last:pb-0">
@@ -133,7 +142,7 @@ export default function OrderTracking() {
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill status={e.status} />
                       <span className="font-mono text-[0.625rem] text-muted-foreground">
-                        {new Date(e.createdAt).toLocaleString()}
+                        {new Date(e.createdAt).toLocaleString(localeTag, { dateStyle: "medium", timeStyle: "short" })}
                       </span>
                     </div>
                     {e.note && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{e.note}</p>}
