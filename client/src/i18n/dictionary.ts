@@ -603,6 +603,10 @@ const tr = {
   "adm.publish": "Yayınla",
   "adm.hide": "Gizle",
   "adm.confirmTransfer": "Onayla",
+  "footer.shopping": "Alışveriş",
+  "footer.returns": "İptal ve iade formu",
+  "footer.nspa": "NSPA eProcurement",
+  "footer.taxNumber": "Vergi no",
 };
 
 export type TranslationKey = keyof typeof tr;
@@ -1189,6 +1193,10 @@ const fr: Record<TranslationKey, string> = {
   "adm.publish": "Publier",
   "adm.hide": "Masquer",
   "adm.confirmTransfer": "Confirmer",
+  "footer.shopping": "Achats",
+  "footer.returns": "Formulaire d'annulation et retour",
+  "footer.nspa": "NSPA eProcurement",
+  "footer.taxNumber": "N° de TVA",
 };
 
 const ar: Record<TranslationKey, string> = {
@@ -1773,6 +1781,10 @@ const ar: Record<TranslationKey, string> = {
   "adm.publish": "نشر",
   "adm.hide": "إخفاء",
   "adm.confirmTransfer": "تأكيد",
+  "footer.shopping": "التسوق",
+  "footer.returns": "نموذج الإلغاء والإرجاع",
+  "footer.nspa": "NSPA eProcurement",
+  "footer.taxNumber": "رقم الضريبة",
 };
 
 const en: Record<TranslationKey, string> = {
@@ -2357,6 +2369,10 @@ const en: Record<TranslationKey, string> = {
   "adm.publish": "Publish",
   "adm.hide": "Hide",
   "adm.confirmTransfer": "Confirm",
+  "footer.shopping": "Shopping",
+  "footer.returns": "Cancellation and return form",
+  "footer.nspa": "NSPA eProcurement",
+  "footer.taxNumber": "Tax number",
 };
 
 const ru: Record<TranslationKey, string> = {
@@ -2941,6 +2957,10 @@ const ru: Record<TranslationKey, string> = {
   "adm.publish": "Опубликовать",
   "adm.hide": "Скрыть",
   "adm.confirmTransfer": "Подтвердить",
+  "footer.shopping": "Покупки",
+  "footer.returns": "Форма отмены и возврата",
+  "footer.nspa": "NSPA eProcurement",
+  "footer.taxNumber": "Номер НДС",
 };
 
 export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { tr, fr, en, ar, ru };

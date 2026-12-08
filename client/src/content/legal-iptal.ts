@@ -46,6 +46,16 @@ export const iptalIade: LegalDoc = {
       text: "İade adresi ve taşıma düzenini netleştirmek için sevkiyat öncesinde bizimle iletişime geçin. Ürünü taşıma sırasında zarar görmeyecek şekilde paketleyin; varsa ilgili aksesuar ve belgeleri gönderiye ekleyin. Ticari siparişlerde iade masrafları ve geri ödeme koşulları, kabul edilmiş sipariş şartları ve uygulanabilir mevzuata göre belirlenir.",
     },
 
+    { kind: "h", text: "05 — İade ve iptal bildirim formu" },
+    {
+      kind: "p",
+      text: "İade, iptal veya arıza bildiriminizi sitedeki İptal ve İade Formu üzerinden iletebilirsiniz. Form; sipariş numarası, iletişim e-postası, talep türü ve varsa açıklama alanlarını içerir. Bildirim kayda alınır ve ticari ekibe iletilir; başvuruya verilen yanıt yazılı olarak iletilir.",
+    },
+    {
+      kind: "p",
+      text: "Formu kullanmak, aşağıdaki cayma hakkına ilişkin kanuni bildirim yerine geçmez; her iki yöntem de kullanılabilir. Bildirimde sipariş numarası, parça numarası / NSN, miktar ve teslim tarihinin belirtilmesi incelemeyi hızlandırır.",
+    },
+
     { kind: "h", text: "Tüketici işlemleri için — 14 gün cayma hakkı" },
     {
       kind: "p",
@@ -90,6 +100,16 @@ export const iptalIade: LegalDoc = {
       text: "Contactez-nous avant l'expédition pour préciser l'adresse de retour et les modalités de transport. Emballez le produit de manière à éviter tout dommage pendant le transport et joignez les accessoires et documents concernés. Pour les commandes commerciales, les frais de retour et les conditions de remboursement sont déterminés selon les conditions de commande acceptées et la réglementation applicable.",
     },
 
+    { kind: "h", text: "05 — Formulaire de retour et d'annulation" },
+    {
+      kind: "p",
+      text: "Vos demandes de retour, d'annulation ou de panne peuvent être transmises via le formulaire d'annulation et de retour du site. Il reprend le numéro de commande, l'e-mail de contact, le type de demande et, si besoin, une description. La demande est enregistrée et transmise à l'équipe commerciale ; la réponse à la demande est communiquée par écrit.",
+    },
+    {
+      kind: "p",
+      text: "L'usage du formulaire ne remplace pas la notification légale de rétractation décrite ci-dessous ; les deux moyens restent ouverts. Indiquer le numéro de commande, le numéro de pièce / NSN, la quantité et la date de livraison accélère l'examen.",
+    },
+
     { kind: "h", text: "Opérations de consommation — droit de rétractation de 14 jours" },
     {
       kind: "p",
@@ -132,6 +152,16 @@ export const iptalIade: LegalDoc = {
     {
       kind: "p",
       text: "تواصلوا معنا قبل الشحن لتحديد عنوان الإرجاع وترتيبات النقل. غلّفوا المنتج بما يمنع تلفه أثناء النقل، وأرفقوا الملحقات والمستندات ذات الصلة إن وجدت. وفي الطلبات التجارية تُحدَّد تكاليف الإرجاع وشروط الاسترداد وفق شروط الطلب المقبولة والتشريع المعمول به.",
+    },
+
+    { kind: "h", text: "٠٥ — نموذج الإبلاغ عن الإرجاع والإلغاء" },
+    {
+      kind: "p",
+      text: "يمكن إرسال طلبات الإرجاع أو الإلغاء أو العطل عبر نموذج الإلغاء والإرجاع في الموقع. ويتضمن النموذج رقم الطلب وبريد التواصل ونوع الطلب ووصفًا اختياريًا. ويُسجَّل الإبلاغ ويُحال إلى الفريق التجاري، ويُبلَّغ الرد على الطلب كتابيًا.",
+    },
+    {
+      kind: "p",
+      text: "لا يحل استخدام النموذج محل الإشعار القانوني بحق العدول الموصوف أدناه، ويمكن استخدام الطريقتين. ويسرّع ذكر رقم الطلب ورقم القطعة / NSN والكمية وتاريخ التسليم عملية الفحص.",
     },
 
     { kind: "h", text: "معاملات المستهلك — حق العدول خلال ١٤ يومًا" },

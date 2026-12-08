@@ -387,6 +387,13 @@ export default function Contact() {
                         {COMPANY.ncage}
                       </dd>
                     </div>
+                    {/* Inscription OTAN publiée par la société (issue #13). */}
+                    <div className="flex gap-1.5">
+                      <dt>{t("footer.nspa")}</dt>
+                      <dd className="font-mono text-ink" dir="ltr">
+                        NCAGE {COMPANY.ncage}
+                      </dd>
+                    </div>
                   </dl>
                 </div>
               </div>

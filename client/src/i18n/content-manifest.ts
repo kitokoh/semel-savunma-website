@@ -586,6 +586,10 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "adm.publish": { page: "admin", section: "adm", label: "Publier" },
   "adm.hide": { page: "admin", section: "adm", label: "Masquer" },
   "adm.confirmTransfer": { page: "admin", section: "adm", label: "Confirmer" },
+  "footer.shopping": { page: "global", section: "footer", label: "Achats" },
+  "footer.returns": { page: "global", section: "footer", label: "Formulaire d'annulation et retour" },
+  "footer.nspa": { page: "contact", section: "footer", label: "NSPA eProcurement" },
+  "footer.taxNumber": { page: "global", section: "footer", label: "N° de TVA" },
 };
 
 export const CONTENT_PAGES = [

@@ -166,6 +166,13 @@ function LocalizedRoutes() {
             <Contact />
           </PublicLayout>
         </Route>
+        {/* Ancienne adresse du formulaire de retour (`/iade-ve-iptal`), celle du
+            pied de page « Alışveriş » : la même page que /iade-ve-iptal-formu. */}
+        <Route path="/iade-ve-iptal">
+          <PublicLayout>
+            <Returns />
+          </PublicLayout>
+        </Route>
         {/* Pages légales turques obligatoires (contrat à distance, KVKK…). */}
         <Route path="/yasal/:slug">
           <PublicLayout>

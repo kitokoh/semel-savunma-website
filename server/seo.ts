@@ -59,7 +59,13 @@ export function isPrivatePath(path: string): boolean {
 }
 
 /** Pages publiques sans paramètre : les routes ci-dessus + les formulaires seuls. */
-const STATIC_PUBLIC_PATHS = new Set([...ROUTES.map((r) => r.path), "/iletisim-formu", "/iade-ve-iptal-formu"]);
+const STATIC_PUBLIC_PATHS = new Set([
+  ...ROUTES.map((r) => r.path),
+  "/iletisim-formu",
+  "/iade-ve-iptal-formu",
+  // Ancienne adresse du formulaire de retour, reprise du pied de page d'origine.
+  "/iade-ve-iptal",
+]);
 
 /** Slugs des pages institutionnelles (`/kurumsal/:slug`), identiques d'une langue à l'autre. */
 const INSTITUTIONAL_SLUGS = INSTITUTIONAL.tr.map((p) => p.slug);

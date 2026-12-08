@@ -26,6 +26,14 @@ export default function SiteFooter() {
                 <dt>MERSİS</dt>
                 <dd dir="ltr">{COMPANY.mersis}</dd>
               </div>
+              <div className="flex gap-2">
+                <dt>{t("footer.taxNumber")}</dt>
+                <dd dir="ltr">{COMPANY.taxNumber}</dd>
+              </div>
+              <div className="flex gap-2">
+                <dt>{t("footer.nspa")}</dt>
+                <dd dir="ltr">NCAGE {COMPANY.ncage}</dd>
+              </div>
             </dl>
           </div>
 
@@ -53,6 +61,29 @@ export default function SiteFooter() {
           </div>
 
           <div>
+            {/* Colonne « Alışveriş » du site d'origine : le formulaire de retour
+                et les conditions d'annulation sont à un clic du pied de page. */}
+            <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brand">
+              {t("footer.shopping")}
+            </h4>
+            <ul className="mb-8 space-y-2.5 text-sm">
+              <li>
+                <Link href="/iade-ve-iptal-formu" className="transition-colors hover:text-paper">
+                  {t("footer.returns")}
+                </Link>
+              </li>
+              <li>
+                <Link href="/yasal/iptal-ve-iade" className="transition-colors hover:text-paper">
+                  {t("legal.iptal")}
+                </Link>
+              </li>
+              <li>
+                <Link href="/urunler" className="transition-colors hover:text-paper">
+                  {t("nav.products")}
+                </Link>
+              </li>
+            </ul>
+
             <h4 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brand">{t("footer.legal")}</h4>
             <ul className="space-y-2.5 text-sm">
               <li>
