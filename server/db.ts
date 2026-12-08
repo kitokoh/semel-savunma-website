@@ -4,6 +4,8 @@
 import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
+  auditLog,
+  favorites,
   newsletterSubscribers,
   orderEvents,
   orderItems,
@@ -13,6 +15,7 @@ import {
   products,
   quoteRequests,
   returnRequests,
+  passwordResets,
   transferNotices,
   users,
 } from "../drizzle/schema";
@@ -794,4 +797,338 @@ export async function listNewsletterSubscribers(limit = 500) {
 export async function getProductById(id: string) {
   const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
   return row ?? null;
+}
+
+// ── Comptes / profil (CLI-02, ADM-02) ───────────────────────────────────────
+export async function updateUserProfile(userId: string, patch: { name?: string | null; phone?: string | null; company?: string | null }) {
+  const [row] = await db
+    .update(users)
+    .set({
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+      ...(patch.company !== undefined ? { company: patch.company } : {}),
+    })
+    .where(eq(users.id, userId))
+    .returning();
+  return row ?? null;
+}
+
+export async function setUserPasswordHash(userId: string, passwordHash: string) {
+  const [row] = await db.update(users).set({ passwordHash }).where(eq(users.id, userId)).returning();
+  return row ?? null;
+}
+
+export async function listUsersAdmin(limit = 500) {
+  return db
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      phone: users.phone,
+      company: users.company,
+      role: users.role,
+      createdAt: users.createdAt,
+    })
+    .from(users)
+    .orderBy(desc(users.createdAt))
+    .limit(limit);
+}
+
+export async function setUserRole(id: string, role: "user" | "admin") {
+  const [row] = await db.update(users).set({ role }).where(eq(users.id, id)).returning();
+  return row ?? null;
+}
+
+export async function countAdmins() {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.role, "admin"));
+  return r?.n ?? 0;
+}
+
+// ── Favoris (CLI-07) ────────────────────────────────────────────────────────
+export async function listFavoriteProductIds(userId: string) {
+  const rows = await db.select({ productId: favorites.productId }).from(favorites).where(eq(favorites.userId, userId));
+  return rows.map((r) => r.productId);
+}
+
+export async function listFavoritesWithProducts(userId: string) {
+  return db
+    .select({
+      id: products.id,
+      code: products.code,
+      nsn: products.nsn,
+      platform: products.platform,
+      nameFr: products.nameFr,
+      nameTr: products.nameTr,
+      nameEn: products.nameEn,
+      nameAr: products.nameAr,
+      nameRu: products.nameRu,
+      imageKey: products.imageKey,
+      addedAt: favorites.createdAt,
+    })
+    .from(favorites)
+    .innerJoin(products, eq(products.id, favorites.productId))
+    .where(eq(favorites.userId, userId))
+    .orderBy(desc(favorites.createdAt));
+}
+
+export async function addFavorite(userId: string, productId: string) {
+  await db.insert(favorites).values({ userId, productId }).onConflictDoNothing();
+  return true;
+}
+
+export async function removeFavorite(userId: string, productId: string) {
+  await db.delete(favorites).where(and(eq(favorites.userId, userId), eq(favorites.productId, productId)));
+  return true;
+}
+
+// ── Réinitialisation de mot de passe (CLI-03) ───────────────────────────────
+export async function createPasswordReset(userId: string, tokenHash: string, expiresAt: Date) {
+  // Invalider les jetons précédents non utilisés pour ce compte.
+  await db.delete(passwordResets).where(and(eq(passwordResets.userId, userId), sql`${passwordResets.usedAt} is null`));
+  const [row] = await db.insert(passwordResets).values({ userId, tokenHash, expiresAt }).returning();
+  return row;
+}
+
+export async function findPasswordReset(tokenHash: string) {
+  const [row] = await db
+    .select()
+    .from(passwordResets)
+    .where(eq(passwordResets.tokenHash, tokenHash))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function consumePasswordReset(id: string) {
+  await db.update(passwordResets).set({ usedAt: new Date() }).where(eq(passwordResets.id, id));
+}
+
+// ── Catalogue admin paginé + en masse (ADM-01, ADM-05) ──────────────────────
+export async function listProductsAdminPaged(query: {
+  page?: number;
+  pageSize?: number;
+  term?: string;
+  status?: "active" | "inactive" | "all";
+  categorySlug?: string;
+}) {
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
+  const filters = [];
+  if (query.status === "active") filters.push(eq(products.active, true));
+  else if (query.status === "inactive") filters.push(eq(products.active, false));
+  if (query.categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
+  if (query.term?.trim()) {
+    const t = `%${query.term.trim()}%`;
+    filters.push(
+      or(
+        ilike(products.code, t),
+        ilike(products.nsn, t),
+        ilike(products.partNumber, t),
+        ilike(products.stockCode, t),
+        ilike(products.platform, t),
+        ilike(products.nameFr, t),
+        ilike(products.nameTr, t),
+        ilike(products.nameAr, t),
+      )!,
+    );
+  }
+  const where = filters.length ? and(...filters) : undefined;
+  const [items, [counted]] = await Promise.all([
+    db.select().from(products).where(where).orderBy(asc(products.sortOrder), asc(products.code)).limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
+  ]);
+  return { items, total: counted?.n ?? 0, page, pageSize };
+}
+
+export async function bulkUpdateProducts(ids: string[], patch: { active?: boolean; categorySlugs?: string[] }) {
+  if (!ids.length) return 0;
+  const set: Record<string, unknown> = {};
+  if (patch.active !== undefined) set.active = patch.active;
+  if (patch.categorySlugs !== undefined) set.categorySlugs = patch.categorySlugs;
+  if (!Object.keys(set).length) return 0;
+  await db.update(products).set(set).where(inArray(products.id, ids));
+  return ids.length;
+}
+
+export async function bulkDeleteProducts(ids: string[]) {
+  if (!ids.length) return 0;
+  await db.delete(products).where(inArray(products.id, ids));
+  return ids.length;
+}
+
+// ── Commandes client paginées + recherche (CLI-04) ───────────────────────────
+export async function listOrdersByUserPaged(userId: string, query: { status?: string; term?: string; page?: number; pageSize?: number }) {
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, query.pageSize ?? 10));
+  const filters = [eq(orders.userId, userId)];
+  if (query.status && query.status !== "all") filters.push(eq(orders.status, query.status));
+  if (query.term?.trim()) {
+    const t = `%${query.term.trim()}%`;
+    filters.push(or(ilike(orders.reference, t), ilike(orders.customerNote, t))!);
+  }
+  const where = and(...filters);
+  const [rows, [counted]] = await Promise.all([
+    db.select().from(orders).where(where).orderBy(desc(orders.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
+    db.select({ n: sql<number>`count(*)::int` }).from(orders).where(where),
+  ]);
+  const withItems = await attachItems(rows);
+  return { items: withItems, total: counted?.n ?? 0, page, pageSize };
+}
+
+export async function listAllOrdersPaged(query: { status?: string; term?: string; page?: number; pageSize?: number }) {
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
+  const filters = [];
+  if (query.status && query.status !== "all") filters.push(eq(orders.status, query.status));
+  if (query.term?.trim()) {
+    const t = `%${query.term.trim()}%`;
+    filters.push(or(ilike(orders.reference, t), ilike(users.email, t), ilike(users.name, t))!);
+  }
+  const where = filters.length ? and(...filters) : undefined;
+  const [rows, [counted]] = await Promise.all([
+    db
+      .select({ order: orders, customerEmail: users.email, customerName: users.name })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(where)
+      .orderBy(desc(orders.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(where),
+  ]);
+  const flat = rows.map((r) => ({ ...r.order, customerEmail: r.customerEmail, customerName: r.customerName }));
+  const withItems = await attachItems(flat);
+  return { items: withItems, total: counted?.n ?? 0, page, pageSize };
+}
+
+// ── Devis / avis / virements filtrés (ADM-03) ───────────────────────────────
+
+export async function listQuotesFiltered(query: { status?: string; term?: string; limit?: number }) {
+  const filters = [];
+  if (query.status && query.status !== "all") filters.push(eq(quoteRequests.status, query.status));
+  if (query.term?.trim()) {
+    const t = `%${query.term.trim()}%`;
+    filters.push(or(ilike(quoteRequests.fullName, t), ilike(quoteRequests.email, t), ilike(quoteRequests.productCode, t), ilike(quoteRequests.company, t))!);
+  }
+  const where = filters.length ? and(...filters) : undefined;
+  return db.select().from(quoteRequests).where(where).orderBy(desc(quoteRequests.createdAt)).limit(query.limit ?? 200);
+}
+
+export async function listReviewsFiltered(query: { status?: string; term?: string; limit?: number }) {
+  const filters = [];
+  if (query.status && query.status !== "all") filters.push(eq(productReviews.status, query.status));
+  if (query.term?.trim()) {
+    const t = `%${query.term.trim()}%`;
+    filters.push(or(ilike(productReviews.authorName, t), ilike(productReviews.body, t), ilike(products.code, t))!);
+  }
+  const where = filters.length ? and(...filters) : undefined;
+  return db
+    .select({
+      id: productReviews.id,
+      productCode: products.code,
+      productName: products.nameFr,
+      authorName: productReviews.authorName,
+      email: productReviews.email,
+      rating: productReviews.rating,
+      body: productReviews.body,
+      status: productReviews.status,
+      createdAt: productReviews.createdAt,
+    })
+    .from(productReviews)
+    .leftJoin(products, eq(products.id, productReviews.productId))
+    .where(where)
+    .orderBy(desc(productReviews.createdAt))
+    .limit(query.limit ?? 200);
+}
+
+export async function listTransfersFiltered(query: { status?: string; term?: string; limit?: number }) {
+  const filters = [];
+  if (query.status && query.status !== "all") filters.push(eq(transferNotices.status, query.status));
+  if (query.term?.trim()) {
+    const t = `%${query.term.trim()}%`;
+    filters.push(or(ilike(transferNotices.payerName, t), ilike(transferNotices.orderReference, t), ilike(users.email, t))!);
+  }
+  const where = filters.length ? and(...filters) : undefined;
+  return db
+    .select({
+      id: transferNotices.id,
+      orderReference: transferNotices.orderReference,
+      payerName: transferNotices.payerName,
+      amount: transferNotices.amount,
+      bank: transferNotices.bank,
+      transferDate: transferNotices.transferDate,
+      note: transferNotices.note,
+      status: transferNotices.status,
+      createdAt: transferNotices.createdAt,
+      email: users.email,
+    })
+    .from(transferNotices)
+    .leftJoin(users, eq(users.id, transferNotices.userId))
+    .where(where)
+    .orderBy(desc(transferNotices.createdAt))
+    .limit(query.limit ?? 200);
+}
+
+export async function listNewsletterFiltered(term?: string) {
+  if (!term?.trim()) return listNewsletterSubscribers(500);
+  const t = `%${term.trim()}%`;
+  return db.select().from(newsletterSubscribers).where(ilike(newsletterSubscribers.email, t)).orderBy(desc(newsletterSubscribers.createdAt)).limit(500);
+}
+
+export async function getAdminAnalytics() {
+  const [counts] = await db.select({
+    products: sql<number>`(select count(*)::int from products)`,
+    activeProducts: sql<number>`(select count(*)::int from products where active)`,
+    orders: sql<number>`(select count(*)::int from orders)`,
+    pendingOrders: sql<number>`(select count(*)::int from orders where status in ('submitted','review','production'))`,
+    quotes: sql<number>`(select count(*)::int from quote_requests)`,
+    newQuotes: sql<number>`(select count(*)::int from quote_requests where status = 'new')`,
+    users: sql<number>`(select count(*)::int from users)`,
+    reviews: sql<number>`(select count(*)::int from product_reviews where status = 'new')`,
+    transfers: sql<number>`(select count(*)::int from transfer_notices where status = 'new')`,
+    subscribers: sql<number>`(select count(*)::int from newsletter_subscribers)`,
+  }).from(sql`(select 1) x`);
+
+  const top = await db
+    .select({ code: orderItems.productCode, qty: sql<number>`sum(${orderItems.quantity})::int` })
+    .from(orderItems)
+    .groupBy(orderItems.productCode)
+    .orderBy(desc(sql`sum(${orderItems.quantity})`))
+    .limit(8);
+
+  const trend = await db
+    .select({ day: sql<string>`to_char(${orders.createdAt}, 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
+    .from(orders)
+    .where(gte(orders.createdAt, new Date(Date.now() - 30 * 86400_000)))
+    .groupBy(sql`to_char(${orders.createdAt}, 'YYYY-MM-DD')`)
+    .orderBy(asc(sql`to_char(${orders.createdAt}, 'YYYY-MM-DD')`));
+
+  return { counts: counts ?? {}, topReferences: top, orderTrend: trend };
+}
+
+export async function writeAudit(input: {
+  actorId?: string | null;
+  actorEmail?: string | null;
+  action: string;
+  entity: string;
+  entityId?: string | null;
+  before?: unknown;
+  after?: unknown;
+}) {
+  await db.insert(auditLog).values({
+    actorId: input.actorId ?? null,
+    actorEmail: input.actorEmail ?? null,
+    action: input.action,
+    entity: input.entity,
+    entityId: input.entityId ?? null,
+    before: input.before ?? null,
+    after: input.after ?? null,
+  });
+}
+
+export async function listAudit(limit = 200) {
+  return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(limit);
 }

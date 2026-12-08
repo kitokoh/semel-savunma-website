@@ -3,9 +3,14 @@
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import { createHash, randomBytes } from "node:crypto";
+import { compare, hash as bcryptHash } from "bcryptjs";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
+import { db } from "./_core/db";
+import { users } from "../drizzle/schema";
+import { eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { invalidateSitemapCache } from "./seo";
 import {
@@ -19,6 +24,68 @@ import {
 // ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
+
+  updateProfile: protectedProcedure
+    .input(
+      z.object({
+        name: z.string().min(1).max(120).nullish(),
+        phone: z.string().max(60).nullish(),
+        company: z.string().max(160).nullish(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const row = await q.updateUserProfile(ctx.user.id, {
+        name: input.name === undefined ? undefined : input.name,
+        phone: input.phone === undefined ? undefined : input.phone,
+        company: input.company === undefined ? undefined : input.company,
+      });
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Compte introuvable." });
+      return row;
+    }),
+
+  changePassword: protectedProcedure
+    .input(z.object({ current: z.string(), next: z.string().min(8) }))
+    .mutation(async ({ ctx, input }) => {
+      const [row] = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
+      if (!row?.passwordHash) throw new TRPCError({ code: "BAD_REQUEST", message: "Compte sans mot de passe." });
+      const ok = await compare(input.current, row.passwordHash);
+      if (!ok) throw new TRPCError({ code: "UNAUTHORIZED", message: "Mot de passe actuel incorrect." });
+      const hash = await bcryptHash(input.next, 10);
+      await q.setUserPasswordHash(ctx.user.id, hash);
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "password.change", entity: "user", entityId: ctx.user.id });
+      return { ok: true };
+    }),
+
+  requestPasswordReset: publicProcedure
+    .input(z.object({ email: z.email() }))
+    .mutation(async ({ input }) => {
+      // Réponse neutre : on ne révèle jamais si l'adresse existe.
+      const [row] = await db.select().from(users).where(eq(users.email, input.email.toLowerCase())).limit(1);
+      if (row) {
+        const token = randomBytes(32).toString("hex");
+        const tokenHash = createHash("sha256").update(token).digest("hex");
+        const expiresAt = new Date(Date.now() + 30 * 60_000);
+        await q.createPasswordReset(row.id, tokenHash, expiresAt);
+        // En l'absence d'un service mail dédié, on renvoie le jeton pour le flux dev.
+        // En prod, envoyer par e-mail et ne pas l'exposer.
+        return { ok: true, resetToken: process.env.NODE_ENV === "production" ? null : token };
+      }
+      return { ok: true, resetToken: null };
+    }),
+
+  resetPassword: publicProcedure
+    .input(z.object({ token: z.string().min(20), password: z.string().min(8) }))
+    .mutation(async ({ input }) => {
+      const tokenHash = createHash("sha256").update(input.token).digest("hex");
+      const row = await q.findPasswordReset(tokenHash);
+      if (!row || row.usedAt || new Date(row.expiresAt) < new Date()) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Jeton invalide ou expiré." });
+      }
+      const hash = await bcryptHash(input.password, 10);
+      await q.setUserPasswordHash(row.userId, hash);
+      await q.consumePasswordReset(row.id);
+      return { ok: true };
+    }),
 
   signup: publicProcedure
     .input(
@@ -137,6 +204,53 @@ const productsRouter = router({
 
   adminList: adminProcedure.query(() => q.listAllProducts()),
 
+  adminPaged: adminProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(100).optional(),
+        term: z.string().max(80).optional(),
+        status: z.enum(["active", "inactive", "all"]).optional(),
+        categorySlug: z.string().max(60).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.listProductsAdminPaged(input ?? {})),
+
+  bulkUpdate: adminProcedure
+    .input(
+      z.object({
+        ids: z.array(z.uuid()).min(1).max(200),
+        active: z.boolean().optional(),
+        categorySlugs: z.array(z.string().max(60)).max(20).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const n = await q.bulkUpdateProducts(input.ids, { active: input.active, categorySlugs: input.categorySlugs });
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "product.bulkUpdate", entity: "product", after: input });
+      return { updated: n };
+    }),
+
+  bulkDelete: adminProcedure
+    .input(z.object({ ids: z.array(z.uuid()).min(1).max(200) }))
+    .mutation(async ({ ctx, input }) => {
+      const n = await q.bulkDeleteProducts(input.ids);
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "product.bulkDelete", entity: "product", after: { ids: input.ids } });
+      return { deleted: n };
+    }),
+
+  // ── Favoris client (CLI-07) ──
+  favoriteIds: protectedProcedure.query(({ ctx }) => q.listFavoriteProductIds(ctx.user.id)),
+
+  favorites: protectedProcedure.query(({ ctx }) => q.listFavoritesWithProducts(ctx.user.id)),
+
+  toggleFavorite: protectedProcedure
+    .input(z.object({ productId: z.uuid(), on: z.boolean() }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.on) await q.addFavorite(ctx.user.id, input.productId);
+      else await q.removeFavorite(ctx.user.id, input.productId);
+      return { ok: true };
+    }),
+
   create: adminProcedure.input(productInput).mutation(async ({ input }) => {
     try {
       const row = await q.createProduct(input);
@@ -210,8 +324,15 @@ const quotesRouter = router({
   })),
 
   adminList: adminProcedure
-    .input(z.object({ status: z.enum(["new", "read", "quoted", "closed"]).optional() }).optional())
-    .query(({ input }) => q.listQuotes(input?.status)),
+    .input(
+      z
+        .object({
+          status: z.enum(["new", "read", "quoted", "closed"]).optional(),
+          term: z.string().max(80).optional(),
+        })
+        .optional(),
+    )
+    .query(({ input }) => q.listQuotesFiltered({ status: input?.status, term: input?.term })),
 
   setStatus: adminProcedure
     .input(z.object({ id: z.uuid(), status: z.enum(["new", "read", "quoted", "closed"]) }))
@@ -269,6 +390,17 @@ const returnsRouter = router({
 // ── Commandes client ────────────────────────────────────────────────────────
 const ordersRouter = router({
   mine: protectedProcedure.query(({ ctx }) => q.listOrdersByUser(ctx.user.id)),
+
+  minePaged: protectedProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(50).optional(),
+        status: z.string().max(40).optional(),
+        term: z.string().max(80).optional(),
+      }).optional(),
+    )
+    .query(({ ctx, input }) => q.listOrdersByUserPaged(ctx.user.id, input ?? {})),
 
   mineCount: protectedProcedure.query(({ ctx }) => q.countOrdersByUser(ctx.user.id)),
 
@@ -332,8 +464,17 @@ const ordersRouter = router({
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
   orders: adminProcedure
-    .input(z.object({ status: z.enum(q.ORDER_STATUSES).optional() }).optional())
-    .query(({ input }) => q.listAllOrders(input?.status)),
+    .input(
+      z
+        .object({
+          status: z.enum(q.ORDER_STATUSES).optional(),
+          term: z.string().max(80).optional(),
+          page: z.number().int().min(1).optional(),
+          pageSize: z.number().int().min(1).max(100).optional(),
+        })
+        .optional(),
+    )
+    .query(({ input }) => q.listAllOrdersPaged(input ?? {})),
 
   orderById: adminProcedure.input(z.object({ id: z.uuid() })).query(async ({ input }) => {
     const order = await q.getOrderById(input.id);
@@ -386,7 +527,9 @@ const adminRouter = router({
   })),
 
   // ── Parité : avis, virements, newsletter ──
-  reviews: adminProcedure.query(() => q.listAllReviews()),
+  reviews: adminProcedure
+    .input(z.object({ status: z.enum(["new", "published", "hidden"]).optional(), term: z.string().max(80).optional() }).optional())
+    .query(({ input }) => q.listReviewsFiltered({ status: input?.status, term: input?.term })),
 
   setReviewStatus: adminProcedure
     .input(z.object({ id: z.uuid(), status: z.enum(["published", "hidden"]) }))
@@ -396,7 +539,9 @@ const adminRouter = router({
       return row;
     }),
 
-  transfers: adminProcedure.query(() => q.listTransferNotices()),
+  transfers: adminProcedure
+    .input(z.object({ status: z.enum(["new", "read", "confirmed"]).optional(), term: z.string().max(80).optional() }).optional())
+    .query(({ input }) => q.listTransfersFiltered({ status: input?.status, term: input?.term })),
 
   setTransferStatus: adminProcedure
     .input(z.object({ id: z.uuid(), status: z.enum(["new", "read", "confirmed"]) }))
@@ -406,7 +551,47 @@ const adminRouter = router({
       return row;
     }),
 
-  newsletter: adminProcedure.query(() => q.listNewsletterSubscribers()),
+  newsletter: adminProcedure
+    .input(z.object({ term: z.string().max(80).optional() }).optional())
+    .query(({ input }) => q.listNewsletterFiltered(input?.term)),
+
+  // ── Utilisateurs & rôles (ADM-02) ──
+  users: adminProcedure.query(() => q.listUsersAdmin()),
+
+  setUserRole: adminProcedure
+    .input(z.object({ id: z.uuid(), role: z.enum(["user", "admin"]) }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.role === "user") {
+        const n = await q.countAdmins();
+        // Empêcher de se retirer soi-même le dernier admin.
+        const [target] = await db.select().from(users).where(eq(users.id, input.id)).limit(1);
+        if (target?.role === "admin" && n <= 1) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Impossible de retirer le dernier administrateur." });
+        }
+      }
+      const row = await q.setUserRole(input.id, input.role);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Utilisateur introuvable." });
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "user.role", entity: "user", entityId: input.id, after: { role: input.role } });
+      return row;
+    }),
+
+  resetUserPassword: adminProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      const token = randomBytes(32).toString("hex");
+      const tokenHash = createHash("sha256").update(token).digest("hex");
+      const [row] = await db.select().from(users).where(eq(users.id, input.id)).limit(1);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Utilisateur introuvable." });
+      await q.createPasswordReset(row.id, tokenHash, new Date(Date.now() + 24 * 3600_000));
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "user.resetLink", entity: "user", entityId: input.id });
+      return { resetToken: token, email: row.email };
+    }),
+
+  // ── Tableau de bord de pilotage (ADM-07) ──
+  analytics: adminProcedure.query(() => q.getAdminAnalytics()),
+
+  // ── Journal d'audit (ADM-08) ──
+  audit: adminProcedure.query(() => q.listAudit()),
 });
 
 const newsletterRouter = router({
