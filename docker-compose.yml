@@ -1,7 +1,7 @@
 # Base PostgreSQL de développement local.
 #
 #   docker compose up -d
-#   bun run db:migrate
+#   pnpm run db:migrate
 #
 # Le port 5433 évite d'entrer en conflit avec un PostgreSQL déjà installé sur la
 # machine. Les données vivent dans un volume nommé : elles survivent à

@@ -4,10 +4,10 @@
   "type": "module",
   "packageManager": "pnpm@11.15.1",
   "scripts": {
-    "dev": "concurrently -k -n api,web -c blue,green \"bun run dev:api\" \"bun run dev:web\"",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "tsx watch server/_core/index.ts",
     "dev:web": "vite",
-    "build": "bun run build:web && bun run build:api",
+    "build": "npm run build:web && npm run build:api",
     "build:web": "vite build",
     "build:api": "node scripts/build-server.mjs",
     "start": "node dist/index.js",

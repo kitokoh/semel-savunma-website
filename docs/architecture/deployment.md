@@ -47,8 +47,9 @@ peuvent être remplacés par `.env` :
   si elle n’est pas configurée.
 
 ```powershell
-bun install
-bun run dev
+npm.cmd install --global pnpm@11.15.1
+pnpm.cmd install
+pnpm.cmd run dev
 ```
 
 Pour les fonctionnalités qui nécessitent les données, Docker Compose démarre
@@ -57,8 +58,8 @@ l’arrêt des conteneurs.
 
 ```powershell
 docker compose up -d
-bun run db:migrate
-bun run dev
+pnpm.cmd run db:migrate
+pnpm.cmd run dev
 ```
 
 `docker compose down -v` supprime le volume et les données de développement :
@@ -99,7 +100,7 @@ médiathèque CMS résident en base.
    `RESEND_API_KEY` uniquement si les e-mails sont utilisés.
 3. Vérifier la cible de la base et effectuer une sauvegarde.
 4. Depuis un runner de déploiement contrôlé qui a les migrations du dépôt,
-   appliquer `bun run db:migrate` avec l’URL de production. Le runtime Docker
+   appliquer `pnpm run db:migrate` avec l’URL de production. Le runtime Docker
    n’embarque pas le dossier `drizzle/migrations` ni `drizzle-kit` : cette étape
    doit donc précéder le déploiement, hors du conteneur d’exécution.
 5. Construire et publier l’image, puis déployer le service Cloud Run avec

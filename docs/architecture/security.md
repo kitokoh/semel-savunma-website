@@ -53,7 +53,7 @@ Les identifiants de test existent uniquement dans la base ciblée par
 | `user` | `client@semelsavunma.com` | Commande et demande de devis de démonstration |
 | `user` | `client2@semelsavunma.com` | Compte client vierge |
 
-Lancer `bun run db:seed-test` **uniquement contre une base locale ou de test**.
+Lancer `pnpm run db:seed-test` **uniquement contre une base locale ou de test**.
 En l’absence de mot de passe dans `TEST_ADMIN_PASSWORD` ou
 `TEST_CLIENT_PASSWORD`, le script en génère un, l’affiche une fois dans le
 terminal puis ne l’écrit pas dans le dépôt. Notez-le dans un gestionnaire de

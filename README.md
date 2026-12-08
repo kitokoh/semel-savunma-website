@@ -321,9 +321,21 @@ répondent par une erreur explicite au lieu de faire tomber le processus.
 
 ### Démarrer sans base
 
+Prérequis : **Node.js 20.19 ou plus récent** (npm est inclus). Ce dépôt utilise
+pnpm et `pnpm-lock.yaml` ; installez-le une fois depuis PowerShell ou un terminal :
+
+```powershell
+npm.cmd install --global pnpm@11.15.1
+```
+
+Dans PowerShell, utilisez `pnpm.cmd` si la stratégie d'exécution bloque
+`pnpm.ps1` (par exemple `pnpm.cmd install`). Le guide de démarrage fournit les
+commandes PowerShell adaptées.
+
 ```bash
 cp .env.example .env   # puis laisser DATABASE_URL vide (ou supprimer .env)
-bun run dev
+pnpm install
+pnpm run dev
 ```
 
 Un guide interactif pour démarrer en local, partager sur le réseau privé ou
@@ -354,8 +366,8 @@ pas entrer en conflit avec un serveur déjà installé) :
 ```bash
 docker compose up -d      # démarre messavunma-db
 docker compose ps         # doit afficher (healthy)
-bun run db:migrate        # schéma + catalogue + contenu CMS
-bun run dev
+pnpm run db:migrate       # schéma + catalogue + contenu CMS
+pnpm run dev
 ```
 
 Les migrations de données (`0001`, `0002`, `0004`–`0017`) insèrent le catalogue
@@ -381,7 +393,7 @@ docker exec messavunma-db psql -U messavunma -d messavunma \
 ## Comptes de test (reproductibles)
 
 ```bash
-bun run db:seed-test
+pnpm run db:seed-test
 ```
 
 Le script `scripts/seed-test-accounts.mjs` crée ou met à jour, dans la base

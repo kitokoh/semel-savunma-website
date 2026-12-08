@@ -219,7 +219,7 @@ export const INSTITUTIONAL_EN: InstPage[] = [
     gallery: CERTIFICATES,
     galleryTitle: "Published documents",
     galleryNote:
-      "The 10 certificates published on the site. Each is issued by BELCERT Uluslararası Belgelendirme Şirketi; the number appears under the image.",
+      "The 10 certificates published on the site. Each is issued by BELCERT Uluslararası Belgelendirme Şirketi; the number appears under the image. The documents carry the company name in force on their date of issue. Tap a document to enlarge it.",
     cta: {
       title: "Would you like information on our certificates?",
       body: "Contact our team for any detail on our documents and capabilities relating to sourcing, production and R&D processes.",
@@ -254,7 +254,7 @@ export const INSTITUTIONAL_EN: InstPage[] = [
     gallery: REFERENCES,
     galleryTitle: "Reference logos",
     galleryNote:
-      "The reference logos published on the site. Organisation names are left as they appear on the logo.",
+      "The organisation logos published on the site. Names are left as they appear on the logo; this is not a list of customers or suppliers.",
     cta: {
       title: "Let us assess your requirements together.",
       body: "Contact our team for your production, spare part sourcing and cooperation requests.",

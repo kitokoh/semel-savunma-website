@@ -590,6 +590,9 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "footer.returns": { page: "global", section: "footer", label: "Formulaire d'annulation et retour" },
   "footer.nspa": { page: "contact", section: "footer", label: "NSPA eProcurement" },
   "footer.taxNumber": { page: "global", section: "footer", label: "N° de TVA" },
+  "gallery.open": { page: "global", section: "gallery", label: "Ouvrir le document" },
+  "gallery.close": { page: "global", section: "gallery", label: "Fermer" },
+  "gallery.enlarge": { page: "global", section: "gallery", label: "Agrandir les documents" },
 };
 
 export const CONTENT_PAGES = [

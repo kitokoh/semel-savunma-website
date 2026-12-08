@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { useState } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
@@ -34,6 +35,10 @@ export type InstPage = {
 
 export default function Institutional({ page }: { page: InstPage }) {
   const { t } = useI18n();
+  // Document ouvert en grand : les certificats sont des scans A4, illisibles
+  // dans une vignette. La tuile reste un bouton (accessible au clavier) et
+  // l'image agrandie s'ouvre dans une boîte de dialogue native.
+  const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(null);
 
   return (
     <main>
@@ -89,19 +94,61 @@ export default function Institutional({ page }: { page: InstPage }) {
               {page.gallery.map((g, i) => (
                 <Reveal key={g.src} delay={Math.min(i, 6) * 40}>
                   <figure className="group border border-hairline bg-white">
-                    <img
-                      src={g.src}
-                      alt={g.caption}
-                      loading="lazy"
-                      className="aspect-[3/4] w-full bg-paper-2 object-contain p-2"
-                    />
-                    <figcaption className="border-t border-hairline px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground">
-                      {g.caption}
+                    <button
+                      type="button"
+                      onClick={() => setZoom(g)}
+                      className="block w-full cursor-zoom-in"
+                      aria-label={`${t("gallery.enlarge")} · ${g.caption}`}
+                    >
+                      <img
+                        src={g.src}
+                        alt={g.caption}
+                        loading="lazy"
+                        className="aspect-[3/4] w-full bg-paper-2 object-contain p-2"
+                      />
+                    </button>
+                    <figcaption className="flex items-center justify-between gap-2 border-t border-hairline px-3 py-2">
+                      <span className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground">
+                        {g.caption}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setZoom(g)}
+                        className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand underline-offset-2 hover:underline"
+                      >
+                        {t("gallery.open")}
+                      </button>
                     </figcaption>
                   </figure>
                 </Reveal>
               ))}
             </div>
+
+            {zoom && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label={zoom.caption}
+                onClick={() => setZoom(null)}
+              >
+                <figure className="max-h-full max-w-4xl overflow-auto bg-white p-3" onClick={(e) => e.stopPropagation()}>
+                  <img src={zoom.src} alt={zoom.caption} className="mx-auto max-h-[80vh] w-auto object-contain" />
+                  <figcaption className="mt-2 flex items-center justify-between gap-4 px-1">
+                    <span className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground">
+                      {zoom.caption}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setZoom(null)}
+                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand underline-offset-2 hover:underline"
+                    >
+                      {t("gallery.close")}
+                    </button>
+                  </figcaption>
+                </figure>
+              </div>
+            )}
           </div>
         </section>
       )}

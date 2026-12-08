@@ -110,11 +110,12 @@
 
         <label class="check"><input id="with-db" type="checkbox" /> <span>Démarrer aussi PostgreSQL avec Docker et appliquer les migrations (Docker Desktop doit être actif).</span></label>
         <div class="code-label"><span>Dans PowerShell, à la racine du projet</span><button class="copy" type="button" data-copy="local-command">Copier</button></div>
-        <pre id="local-command">bun install
-bun run dev</pre>
+        <pre id="local-command">npm.cmd install --global pnpm@11.15.1
+pnpm.cmd install
+pnpm.cmd run dev</pre>
         <p class="status" aria-live="polite"></p>
         <ol class="steps">
-          <li>Installez <strong>Bun</strong> si la commande <code>bun</code> est inconnue.</li>
+          <li>Installez <strong>Node.js 20.19 ou plus récent</strong> (npm est inclus). La première commande installe pnpm, le gestionnaire utilisé par ce dépôt.</li>
           <li>Ouvrez le dossier du projet dans VS Code, puis choisissez <strong>Terminal → Nouveau terminal</strong>.</li>
           <li>Collez les commandes. Ouvrez ensuite l’adresse affichée par Vite, généralement <code>http://localhost:3110/tr</code> (ou le port indiqué dans votre fichier <code>.env</code>).</li>
         </ol>
@@ -129,7 +130,7 @@ bun run dev</pre>
           <div>
             <p><strong>Client vierge</strong><br /><code>client2@semelsavunma.com</code><br />Accès : <code>/hesabim</code></p>
             <div class="code-label"><span>Créer les comptes de test</span><button class="copy" type="button" data-copy="test-account-command">Copier</button></div>
-            <pre id="test-account-command">bun run db:seed-test</pre>
+            <pre id="test-account-command">pnpm.cmd run db:seed-test</pre>
           </div>
         </div>
         <p class="warning">À lancer uniquement sur la base de développement. Les mots de passe ne sont pas fixes : le script en génère de nouveaux et les affiche une seule fois dans le terminal. Notez-les localement ; ne les ajoutez jamais au HTML, au README ou au dépôt Git.</p>
@@ -181,7 +182,7 @@ bun run dev</pre>
         </ol>
         <div class="code-label"><span>Migrations — PowerShell (invite sécurisée)</span><button class="copy" type="button" data-copy="migration-command">Copier</button></div>
         <pre id="migration-command">$env:DATABASE_URL = Read-Host "Collez l'URL PostgreSQL de production"
-bun run db:migrate
+pnpm.cmd run db:migrate
 Remove-Item Env:DATABASE_URL</pre>
         <p class="warning">Vérifiez que DATABASE_URL cible bien la base de production et qu’une sauvegarde récente existe avant d’appliquer des migrations.</p>
         <div class="code-label"><span>Build et déploiement Cloud Run</span><button class="copy" type="button" data-copy="cloud-command">Copier</button></div>
@@ -278,8 +279,8 @@ gcloud run deploy semel-savunma --image &lt;REGION&gt;-docker.pkg.dev/&lt;PROJEC
       const localCommand = document.getElementById("local-command");
       withDb.addEventListener("change", () => {
         localCommand.textContent = withDb.checked
-          ? "bun install\ndocker compose up -d\nbun run db:migrate\nbun run dev"
-          : "bun install\nbun run dev";
+          ? "npm.cmd install --global pnpm@11.15.1\npnpm.cmd install\ndocker compose up -d\npnpm.cmd run db:migrate\npnpm.cmd run dev"
+          : "npm.cmd install --global pnpm@11.15.1\npnpm.cmd install\npnpm.cmd run dev";
       });
 
       const projectInput = document.getElementById("gcp-project");

@@ -607,6 +607,9 @@ const tr = {
   "footer.returns": "İptal ve iade formu",
   "footer.nspa": "NSPA eProcurement",
   "footer.taxNumber": "Vergi no",
+  "gallery.open": "Belgeyi aç",
+  "gallery.close": "Kapat",
+  "gallery.enlarge": "Belgeleri büyüt",
 };
 
 export type TranslationKey = keyof typeof tr;
@@ -1197,6 +1200,9 @@ const fr: Record<TranslationKey, string> = {
   "footer.returns": "Formulaire d'annulation et retour",
   "footer.nspa": "NSPA eProcurement",
   "footer.taxNumber": "N° de TVA",
+  "gallery.open": "Ouvrir le document",
+  "gallery.close": "Fermer",
+  "gallery.enlarge": "Agrandir les documents",
 };
 
 const ar: Record<TranslationKey, string> = {
@@ -1785,6 +1791,9 @@ const ar: Record<TranslationKey, string> = {
   "footer.returns": "نموذج الإلغاء والإرجاع",
   "footer.nspa": "NSPA eProcurement",
   "footer.taxNumber": "رقم الضريبة",
+  "gallery.open": "فتح المستند",
+  "gallery.close": "إغلاق",
+  "gallery.enlarge": "تكبير المستندات",
 };
 
 const en: Record<TranslationKey, string> = {
@@ -2373,6 +2382,9 @@ const en: Record<TranslationKey, string> = {
   "footer.returns": "Cancellation and return form",
   "footer.nspa": "NSPA eProcurement",
   "footer.taxNumber": "Tax number",
+  "gallery.open": "Open document",
+  "gallery.close": "Close",
+  "gallery.enlarge": "Enlarge documents",
 };
 
 const ru: Record<TranslationKey, string> = {
@@ -2961,6 +2973,9 @@ const ru: Record<TranslationKey, string> = {
   "footer.returns": "Форма отмены и возврата",
   "footer.nspa": "NSPA eProcurement",
   "footer.taxNumber": "Номер НДС",
+  "gallery.open": "Открыть документ",
+  "gallery.close": "Закрыть",
+  "gallery.enlarge": "Увеличить документы",
 };
 
 export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { tr, fr, en, ar, ru };

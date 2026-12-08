@@ -8,6 +8,13 @@
  * Les fichiers ont été récupérés depuis messavunma.com puis convertis en WebP
  * (voir `client/public/images/legacy/`). Aucun logo n'est renommé : le site
  * d'origine ne publie pas de légende, on n'en invente pas.
+ *
+ * À savoir : les 10 certificats portent le nom que la société avait en 2014
+ * (« MES SAVUNMA », raison sociale MES ARGE SAVUNMA…), et les 10 « références »
+ * sont des logos d'organismes (armées et ministères turcs et américains,
+ * Aselsan, TAI, EDA, SAM.gov…) — ce ne sont pas des clients ni des fournisseurs.
+ * Les galeries l'indiquent en légende (`galleryNote`) et l'image est agrandie
+ * au clic : le document reste lisible, sans réécrire un scan.
  */
 export type LegacyMedia = { src: string; caption: string };
 
