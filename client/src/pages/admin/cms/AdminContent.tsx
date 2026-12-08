@@ -56,6 +56,9 @@ export default function AdminContent() {
   const [page, setPage] = useState<string>("home");
   const [section, setSection] = useState<string>("all");
   const [locale, setLocale] = useState<Locale>("fr");
+  // Vue « toutes les langues » : chaque texte affiche ses cinq versions côte à
+  // côte, pour saisir une traduction sans changer d'onglet à chaque champ.
+  const [allLocales, setAllLocales] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<Draft>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -143,7 +146,18 @@ export default function AdminContent() {
           <h2 className="font-display text-xl font-semibold text-paper">{t("cms.title")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-paper/50">{t("cms.subtitle")}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAllLocales((v) => !v)}
+            aria-pressed={allLocales}
+            className={cn(
+              "border px-2.5 py-1.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
+              allLocales ? "border-brand bg-brand text-white" : "border-paper/25 text-paper/70 hover:text-paper",
+            )}
+          >
+            {allLocales ? t("cms.singleLocale") : t("cms.allLocales")}
+          </button>
           <a href="/" target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm text-paper">
             {t("cms.preview")}
           </a>
@@ -227,8 +241,8 @@ export default function AdminContent() {
         </label>
       </div>
 
-      {/* Onglets de langue */}
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-paper/15">
+      {/* Onglets de langue (mode une langue) */}
+      <div className={cn("mb-4 flex flex-wrap gap-1 border-b border-paper/15", allLocales && "hidden")}>
         {LOCALES.map((l) => {
           const meta = LOCALE_META[l];
           const missing = pageKeys.filter((k) => !isOverridden(k, l)).length;
@@ -253,6 +267,15 @@ export default function AdminContent() {
 
       {rows.isLoading && <Spinner label={t("adm.loading")} />}
 
+      {rows.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("cms.loadError")}</span>
+          <button type="button" onClick={() => void rows.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
+
       {rows.isSuccess && visibleKeys.length === 0 && (
         <p className="border border-paper/15 bg-steel px-4 py-8 text-center text-sm text-paper/50">
           {t("cms.empty")}
@@ -261,12 +284,86 @@ export default function AdminContent() {
 
       <div className="space-y-3">
         {visibleKeys.map((key) => {
-          const compound = `${key}::${locale}`;
-          const value = draft[compound] ?? valueOf(key, locale);
-          const overridden = isOverridden(key, locale);
-          const isDirty = compound in draft;
-          const multiline = value.includes("\n") || value.length > 90;
           const meta = CONTENT_MANIFEST[key];
+          const draftKey = `${key}::${locale}`;
+          const isDirty = draftKey in draft;
+          const dirtyHere = LOCALES.some((l) => `${key}::${l}` in draft);
+
+          // Mode « toutes les langues » : les cinq champs du même texte, empilés.
+          if (allLocales) {
+            const anyValue = LOCALES.map((l) => draft[`${key}::${l}`] ?? valueOf(key, l));
+            const multiline = anyValue.some((v) => v.includes("\n") || v.length > 90);
+            return (
+              <div key={key} className={cn("border bg-steel p-3", dirtyHere ? "border-brand/60" : "border-paper/12")}>
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-[0.625rem] text-paper/40" dir="ltr">
+                    {key}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    {LOCALES.map((l) => (
+                      <span
+                        key={l}
+                        title={`${LOCALE_META[l].short} · ${isOverridden(key, l) ? t("cms.localeDone") : t("cms.localeFallback")}`}
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          isOverridden(key, l) ? "bg-emerald-400" : "bg-paper/20",
+                        )}
+                        aria-hidden="true"
+                      />
+                    ))}
+                    <span className="font-mono text-[0.5625rem] text-paper/25">
+                      {SECTION_LABELS[meta?.section ?? ""] ?? meta?.section}
+                    </span>
+                  </span>
+                </div>
+                <div className="grid gap-2 lg:grid-cols-2">
+                  {LOCALES.map((l) => {
+                    const lc = `${key}::${l}`;
+                    const value = draft[lc] ?? valueOf(key, l);
+                    const changed = lc in draft;
+                    return (
+                      <label key={l} className="block">
+                        <span className="mb-1 flex items-center justify-between font-mono text-[0.5625rem] uppercase tracking-[0.08em] text-paper/35">
+                          <span>
+                            {LOCALE_META[l].short} · {LOCALE_META[l].label}
+                          </span>
+                          <span className={cn(isOverridden(key, l) ? "text-emerald-400/70" : "text-paper/25")}>
+                            {isOverridden(key, l) ? t("cms.localeDone") : t("cms.localeFallback")}
+                          </span>
+                        </span>
+                        {multiline ? (
+                          <textarea
+                            value={value}
+                            onChange={(e) => setValue(key, l, e.target.value)}
+                            rows={Math.min(6, Math.max(2, Math.ceil(value.length / 60)))}
+                            dir={LOCALE_META[l].dir}
+                            className={cn(
+                              "w-full resize-y border bg-ink px-2.5 py-2 text-sm leading-relaxed text-paper",
+                              changed ? "border-brand/60" : "border-paper/20",
+                            )}
+                          />
+                        ) : (
+                          <input
+                            value={value}
+                            onChange={(e) => setValue(key, l, e.target.value)}
+                            dir={LOCALE_META[l].dir}
+                            className={cn(
+                              "w-full border bg-ink px-2.5 py-2 text-sm text-paper",
+                              changed ? "border-brand/60" : "border-paper/20",
+                            )}
+                          />
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          }
+
+          const value = draft[draftKey] ?? valueOf(key, locale);
+          const overridden = isOverridden(key, locale);
+          const multiline = value.includes("\n") || value.length > 90;
           return (
             <div
               key={key}

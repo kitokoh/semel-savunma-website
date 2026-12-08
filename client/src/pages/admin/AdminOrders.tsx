@@ -18,6 +18,7 @@ export default function AdminOrders() {
 
   const orders = trpc.admin.orders.useQuery({ status: filter === "all" ? undefined : (filter as (typeof STATUSES)[number]), term: search || undefined });
   const detail = trpc.admin.orderById.useQuery({ id: openId ?? "" }, { enabled: Boolean(openId) });
+  const utils = trpc.useUtils();
   const setStatus = trpc.admin.setOrderStatus.useMutation({
     onSuccess: (res) => {
       setFeedback({
@@ -25,8 +26,10 @@ export default function AdminOrders() {
         text: res.email.sent ? t("adm.emailSent") : res.email.detail ? `${t("adm.emailNotSent")} — ${res.email.detail}` : t("adm.updated"),
       });
       setNote("");
-      orders.refetch();
-      detail.refetch();
+      void orders.refetch();
+      void detail.refetch();
+      // Les compteurs du tableau de bord suivent le changement de statut.
+      void utils.admin.stats.invalidate();
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
@@ -70,12 +73,31 @@ export default function AdminOrders() {
               {t(`st.${s}` as "st.submitted")}
             </button>
           ))}
+          {orders.isSuccess && (
+            <span className="ms-2 self-center font-mono text-[0.625rem] text-paper/40">
+              {rows.length} {t("adm.results")}
+            </span>
+          )}
         </div>
       </div>
 
       {orders.isLoading && <Spinner label={t("adm.loading")} />}
 
-      {orders.isSuccess && rows.length === 0 && <EmptyState title={t("adm.noOrders")} hint={t("adm.noOrdersHint")} />}
+      {orders.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("adm.error")}</span>
+          <button type="button" onClick={() => void orders.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
+
+      {orders.isSuccess && rows.length === 0 && (
+        <EmptyState
+          title={filter === "all" ? t("adm.noOrders") : t("adm.none")}
+          hint={filter === "all" ? t("adm.noOrdersHint") : undefined}
+        />
+      )}
 
       {rows.length > 0 && (
         <div className="overflow-x-auto border border-paper/15 bg-steel">

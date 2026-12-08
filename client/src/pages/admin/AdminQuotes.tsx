@@ -7,6 +7,11 @@ import { cn } from "@/lib/utils";
 
 const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
+/**
+ * « À traiter » = demandes jamais lues. C'est le seul filtre qui appelle une
+ * action immédiate ; les autres servent au suivi.
+ */
+
 export default function AdminQuotes() {
   const { t } = useI18n();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -14,8 +19,13 @@ export default function AdminQuotes() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const quotes = trpc.quotes.adminList.useQuery({ status: filter === "all" ? undefined : filter, term: search || undefined });
+  const utils = trpc.useUtils();
   const setStatus = trpc.quotes.setStatus.useMutation({
-    onSuccess: () => quotes.refetch(),
+    onSuccess: () => {
+      void quotes.refetch();
+      // Le tableau de bord compte les demandes non lues : il doit suivre.
+      void utils.admin.stats.invalidate();
+    },
   });
 
   const rows = quotes.data ?? [];
@@ -32,7 +42,7 @@ export default function AdminQuotes() {
           placeholder={t("adm.search")}
           className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
         />
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -47,13 +57,32 @@ export default function AdminQuotes() {
               {f === "all" ? t("adm.filterAll") : t(`st.${f}` as "st.new")}
             </button>
           ))}
+          {quotes.isSuccess && (
+            <span className="ms-2 font-mono text-[0.625rem] text-paper/40">
+              {rows.length} {t("adm.results")}
+            </span>
+          )}
         </div>
       </div>
 
+      <p className="mb-4 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
+
       {quotes.isLoading && <Spinner label={t("adm.loading")} />}
 
+      {quotes.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("adm.error")}</span>
+          <button type="button" onClick={() => void quotes.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
+
       {quotes.isSuccess && rows.length === 0 && (
-        <EmptyState title={t("adm.noQuotes")} hint={t("adm.noQuotesHint")} />
+        <EmptyState
+          title={filter === "all" ? t("adm.noQuotes") : t("adm.none")}
+          hint={filter === "all" ? t("adm.noQuotesHint") : undefined}
+        />
       )}
 
       {rows.length > 0 && (

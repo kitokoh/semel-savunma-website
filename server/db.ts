@@ -1006,6 +1006,16 @@ export async function listAllOrdersPaged(query: { status?: string; term?: string
 
 // ── Devis / avis / virements filtrés (ADM-03) ───────────────────────────────
 
+/** Demandes de devis d'une adresse e-mail (espace client). */
+export async function listQuotesByEmail(email: string) {
+  return db
+    .select()
+    .from(quoteRequests)
+    .where(eq(quoteRequests.email, email.toLowerCase()))
+    .orderBy(desc(quoteRequests.createdAt))
+    .limit(100);
+}
+
 export async function listQuotesFiltered(query: { status?: string; term?: string; limit?: number }) {
   const filters = [];
   if (query.status && query.status !== "all") filters.push(eq(quoteRequests.status, query.status));

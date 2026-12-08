@@ -20,14 +20,41 @@ export default function AdminMessages() {
   const transfers = trpc.admin.transfers.useQuery();
   const subscribers = trpc.admin.newsletter.useQuery();
 
-  const setReview = trpc.admin.setReviewStatus.useMutation({ onSuccess: () => reviews.refetch() });
-  const setTransfer = trpc.admin.setTransferStatus.useMutation({ onSuccess: () => transfers.refetch() });
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const utils = trpc.useUtils();
+  const setReview = trpc.admin.setReviewStatus.useMutation({
+    onSuccess: () => {
+      setFeedback({ ok: true, text: t("adm.updated") });
+      void reviews.refetch();
+      void utils.admin.analytics.invalidate();
+    },
+    onError: (e) => setFeedback({ ok: false, text: e.message || t("adm.error") }),
+  });
+  const setTransfer = trpc.admin.setTransferStatus.useMutation({
+    onSuccess: () => {
+      setFeedback({ ok: true, text: t("adm.updated") });
+      void transfers.refetch();
+      void utils.admin.analytics.invalidate();
+    },
+    onError: (e) => setFeedback({ ok: false, text: e.message || t("adm.error") }),
+  });
 
   const labels: Record<(typeof TABS)[number], string> = {
     reviews: t("adm.reviews"),
     transfers: t("adm.transfers"),
     newsletter: t("adm.newsletter"),
   };
+
+  // Compteurs : ce qui demande une décision (avis à publier, virements à
+  // confirmer) est mis en avant ; les abonnés ne demandent aucune action.
+  const counts: Record<(typeof TABS)[number], number | null> = {
+    reviews: reviews.data ? reviews.data.filter((r) => r.status !== "published").length : null,
+    transfers: transfers.data ? transfers.data.filter((r) => r.status !== "confirmed").length : null,
+    newsletter: subscribers.data ? subscribers.data.length : null,
+  };
+
+  const queries = { reviews, transfers, newsletter: subscribers } as const;
+  const active = queries[tab];
 
   return (
     <AdminShell>
@@ -46,10 +73,42 @@ export default function AdminMessages() {
               )}
             >
               {labels[key]}
+              {counts[key] !== null && counts[key]! > 0 && (
+                <span
+                  className={cn(
+                    "ms-1.5 inline-block min-w-4 px-1 text-center text-[0.5625rem]",
+                    tab === key ? "bg-white/25 text-white" : "bg-paper/15 text-paper/70",
+                  )}
+                >
+                  {counts[key]}
+                </span>
+              )}
             </button>
           ))}
         </div>
       </div>
+
+      {feedback && (
+        <p
+          className={cn(
+            "mb-4 border px-3 py-2 text-sm",
+            feedback.ok
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              : "border-destructive/40 bg-destructive/10 text-red-200",
+          )}
+        >
+          {feedback.text}
+        </p>
+      )}
+
+      {active.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("adm.error")}</span>
+          <button type="button" onClick={() => void active.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
 
       {tab === "reviews" && (
         <>

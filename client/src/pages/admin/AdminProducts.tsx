@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
+import { MediaPicker } from "@/components/MediaPicker";
+import { LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,9 @@ const EMPTY: Draft = {
 
 const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
 
+/** `tr` → `Tr`, pour composer les noms de champs `nameFr`, `specAr`… */
+const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "En" | "Ar" | "Tr" | "Ru";
+
 export default function AdminProducts() {
   const { t, locale } = useI18n();
   const [search, setSearch] = useState("");
@@ -58,6 +63,9 @@ export default function AdminProducts() {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Langue éditée dans le formulaire : les cinq champs de nom et de
+  // description sont saisis par langue plutôt qu'en une seule grille.
+  const [tab, setTab] = useState<Locale>("fr");
 
   const create = trpc.products.create.useMutation({
     onSuccess: () => {
@@ -280,6 +288,7 @@ export default function AdminProducts() {
               </button>
             </div>
 
+            {/* Champs communs aux langues */}
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
@@ -287,17 +296,6 @@ export default function AdminProducts() {
                   ["nsn", "adm.nsn"],
                   ["platform", "adm.platform"],
                   ["material", "adm.material"],
-                  ["nameFr", "adm.nameFr"],
-                  ["nameTr", "adm.nameTr"],
-                  ["nameEn", "adm.nameEn"],
-                  ["nameAr", "adm.nameAr"],
-                  ["nameRu", "adm.nameRu"],
-                  ["specFr", "adm.specFr"],
-                  ["specTr", "adm.specTr"],
-                  ["specEn", "adm.specEn"],
-                  ["specAr", "adm.specAr"],
-                  ["specRu", "adm.specRu"],
-                  ["imageKey", "adm.image"],
                 ] as [keyof Draft, string][]
               ).map(([k, label]) => (
                 <div key={k} className="field">
@@ -308,12 +306,88 @@ export default function AdminProducts() {
                     id={`f-${k}`}
                     value={String(draft[k] ?? "")}
                     onChange={(e) => set(k, e.target.value as never)}
-                    dir={k === "nameAr" || k === "specAr" ? "rtl" : k === "code" || k === "nsn" ? "ltr" : undefined}
+                    dir={k === "code" || k === "nsn" ? "ltr" : undefined}
                     className="input border-paper/25 bg-ink/50 text-paper"
                   />
                 </div>
               ))}
+            </div>
 
+            {/* Nom et description, langue par langue */}
+            <div className="mt-5 border border-paper/15 bg-ink/40">
+              <div className="flex flex-wrap gap-1 border-b border-paper/15 px-2 pt-2" role="tablist">
+                {(["tr", "fr", "en", "ar", "ru"] as Locale[]).map((l) => {
+                  const nameKey = `name${cap(l)}` as keyof Draft;
+                  const filled = String(draft[nameKey] ?? "").trim() !== "";
+                  return (
+                    <button
+                      key={l}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === l}
+                      onClick={() => setTab(l)}
+                      className={cn(
+                        "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
+                        tab === l ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper",
+                      )}
+                    >
+                      {LOCALE_META[l].short}
+                      <span
+                        className={cn("h-1.5 w-1.5 rounded-full", filled ? "bg-emerald-400" : "bg-paper/25")}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid gap-3 p-3 sm:grid-cols-2">
+                {(
+                  [
+                    [`name${cap(tab)}`, "adm.name"],
+                    [`spec${cap(tab)}`, "adm.spec"],
+                  ] as [keyof Draft, string][]
+                ).map(([k, label]) => (
+                  <div key={k} className="field">
+                    <label htmlFor={`f-${k}`} className="text-paper/50">
+                      {t(label as "adm.code")} · {LOCALE_META[tab].short}
+                    </label>
+                    {String(k).startsWith("spec") ? (
+                      <textarea
+                        id={`f-${k}`}
+                        rows={4}
+                        value={String(draft[k] ?? "")}
+                        onChange={(e) => set(k, e.target.value as never)}
+                        dir={LOCALE_META[tab].dir}
+                        className="input resize-y border-paper/25 bg-ink/50 text-paper"
+                      />
+                    ) : (
+                      <input
+                        id={`f-${k}`}
+                        value={String(draft[k] ?? "")}
+                        onChange={(e) => set(k, e.target.value as never)}
+                        dir={LOCALE_META[tab].dir}
+                        className="input border-paper/25 bg-ink/50 text-paper"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Image de la fiche : choisie dans la médiathèque ou téléversée */}
+            <div className="mt-4 border border-paper/15 bg-ink/40 p-3">
+              <p className="mb-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/45">
+                {t("adm.image")}
+              </p>
+              <MediaPicker
+                value={draft.imageKey}
+                onChange={(url) => set("imageKey", url)}
+                folder="products"
+                inputId="f-imageKey"
+              />
+            </div>
+
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div className="field">
                 <label htmlFor="f-category" className="text-paper/50">
                   {t("adm.category")}

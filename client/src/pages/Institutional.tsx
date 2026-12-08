@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
@@ -39,6 +40,24 @@ export default function Institutional({ page }: { page: InstPage }) {
   // dans une vignette. La tuile reste un bouton (accessible au clavier) et
   // l'image agrandie s'ouvre dans une boîte de dialogue native.
   const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(null);
+
+  // Images publiées dans la médiathèque : elles s'ajoutent à la galerie sans
+  // toucher au code. Les visuels historiques restent la base, et une image de la
+  // médiathèque portant la même légende la remplace au lieu de la doubler.
+  const media = trpc.cms.publicMedia.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  const gallery = useMemo(() => {
+    const base = page.gallery ?? [];
+    const uploaded = (media.data ?? [])
+      .filter((m) => m.folder === `institutional-${page.slug}`)
+      .map((m) => ({ src: m.url, caption: m.filename.replace(/\.[a-z0-9]+$/i, "") }));
+    if (uploaded.length === 0) return base;
+    const replaced = new Set(uploaded.map((u) => u.caption));
+    return [...uploaded, ...base.filter((g) => !replaced.has(g.caption))];
+  }, [page.gallery, page.slug, media.data]);
 
   return (
     <main>
@@ -83,7 +102,7 @@ export default function Institutional({ page }: { page: InstPage }) {
         </section>
       ))}
 
-      {page.gallery && page.gallery.length > 0 && (
+      {gallery.length > 0 && (
         <section className="border-b border-hairline py-14 md:py-20">
           <div className="wrap">
             {page.galleryTitle && <h2 className="display mb-2 text-ink">{page.galleryTitle}</h2>}
@@ -91,7 +110,7 @@ export default function Institutional({ page }: { page: InstPage }) {
               <p className="mb-8 max-w-2xl text-sm leading-relaxed text-muted-foreground">{page.galleryNote}</p>
             )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {page.gallery.map((g, i) => (
+              {gallery.map((g, i) => (
                 <Reveal key={g.src} delay={Math.min(i, 6) * 40}>
                   <figure className="group border border-hairline bg-white">
                     <button

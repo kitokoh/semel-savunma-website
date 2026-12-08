@@ -317,6 +317,32 @@ const quotesRouter = router({
     };
   }),
 
+  /**
+   * Espace client : les demandes rattachées à l'adresse du compte connecté.
+   *
+   * Une demande n'est pas une commande : la page « Mes demandes » ne peut donc
+   * pas s'appuyer sur `adminList`, réservée aux administrateurs. La référence
+   * est reconstruite avec la même règle que `submit` (`DEV-année-6 caractères`).
+   */
+  mineByEmail: protectedProcedure
+    .input(z.object({ email: z.email() }))
+    .query(async ({ ctx, input }) => {
+      // On ne renvoie que les demandes de l'adresse du compte connecté : une
+      // adresse fournie par le client ne peut pas servir à lire celles d'autrui.
+      if (!ctx.user.email || ctx.user.email.toLowerCase() !== input.email.toLowerCase()) {
+        return [];
+      }
+      const rows = await q.listQuotesByEmail(input.email);
+      return rows.map((r) => ({
+        id: r.id,
+        reference: `DEV-${new Date(r.createdAt).getFullYear()}-${r.id.slice(0, 6).toUpperCase()}`,
+        createdAt: r.createdAt,
+        productCode: r.productCode,
+        quantity: r.quantity,
+        status: r.status,
+      }));
+    }),
+
   /** Public: lets the contact page state whether mail delivery is wired. */
   deliveryStatus: publicProcedure.query(() => ({
     configured: emailConfigured(),

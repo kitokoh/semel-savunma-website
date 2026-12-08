@@ -10,6 +10,7 @@ export function AccountNav() {
   const [location] = useLocation();
   const items = [
     { href: "/hesabim", key: "acc.overview" as const },
+    { href: "/hesabim/talepler", key: "acc.requests" as const },
     { href: "/hesabim/siparisler", key: "acc.orders" as const },
     { href: "/hesabim/yeni-siparis", key: "acc.newOrder" as const },
     { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
@@ -86,6 +87,41 @@ export default function ClientDashboard() {
 
   return (
     <AccountShell>
+      {/* Prochaine étape : une phrase, une action. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-hairline bg-white px-4 py-3">
+        <div>
+          <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-muted-foreground">
+            {t("cli.nextAction")}
+          </p>
+          <p className="mt-0.5 text-sm text-ink">
+            {orders.isError
+              ? t("adm.error")
+              : orders.isLoading
+                ? t("acc.loading")
+                : inProgress > 0
+                  ? `${t("cli.ordersNotice")} · ${inProgress}`
+                  : rows.length === 0
+                    ? t("acc.noOrdersHint")
+                    : t("cli.quoteNotice")}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {orders.isError ? (
+            <button type="button" onClick={() => void orders.refetch()} className="btn btn--ghost btn--sm text-ink">
+              {t("adm.retry")}
+            </button>
+          ) : inProgress > 0 ? (
+            <Link href="/hesabim/siparisler" className="btn btn--primary btn--sm">
+              {t("cli.trackOrder")} <span className="arw">→</span>
+            </Link>
+          ) : (
+            <Link href="/urunler" className="btn btn--primary btn--sm">
+              {t("acc.browse")} <span className="arw">→</span>
+            </Link>
+          )}
+        </div>
+      </div>
+
       <div className="grid gap-px border border-hairline bg-hairline sm:grid-cols-3">
         {[
           { n: rows.length, l: "acc.totalOrders" as const },
@@ -93,7 +129,15 @@ export default function ClientDashboard() {
           { n: delivered, l: "acc.delivered" as const },
         ].map((s) => (
           <div key={s.l} className="bg-white px-5 py-5">
-            <b className="block font-display text-3xl font-semibold text-ink">{s.n}</b>
+            <b className="block font-display text-3xl font-semibold text-ink">
+              {orders.isError ? (
+                <span className="text-sm font-normal text-muted-foreground">{t("adm.error")}</span>
+              ) : orders.isLoading ? (
+                <span className="inline-block h-6 w-10 animate-pulse bg-hairline" aria-hidden="true" />
+              ) : (
+                s.n
+              )}
+            </b>
             <span className="mt-1 block text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t(s.l)}</span>
           </div>
         ))}
