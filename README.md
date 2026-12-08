@@ -123,18 +123,19 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
 - **Pages institutionnelles et légales** : `/xx/kurumsal/<slug>` et
   `/xx/yasal/<slug>` reçoivent leur titre, leur description, leur canonical,
   leur JSON-LD `WebPage` et un corps pré-rendu (sections, articles, listes) tirés
-  de `institutional.ts` et des documents légaux. Ce contenu n'existe qu'en TR, FR
-  et AR : une requête dans une autre langue sert la version de repli (TR pour
-  l'institutionnel, FR pour le légal), la canonise et ne déclare que ces trois
-  `hreflang`.
+  de `institutional.ts` et des documents légaux. Ce contenu existe en TR, FR, AR
+  et EN : l'anglais est dans `institutional.en.ts` (issue #12) et dans les
+  fichiers `legal-<page>.en.ts` (issue #10). Le russe, non traduit, sert la
+  version de repli (TR pour l'institutionnel, FR pour le légal), la canonise et
+  ne déclare que les quatre `hreflang` réellement servis.
 - **hreflang** : chaque page déclare ses 5 variantes plus `x-default` (turc) ;
-  les pages institutionnelles et légales en déclarent 3, `x-default` pointant sur
+  les pages institutionnelles et légales en déclarent 4, `x-default` pointant sur
   la langue de repli réellement servie (TR pour l'institutionnel, FR pour le légal).
 - **Canonical** : une URL par langue (`/tr`, `/fr`, `/en`, `/ar`, `/ru`).
 - **JSON-LD** : `Organization` (NCAGE TL832, adresse Konya), `BreadcrumbList`,
   `LocalBusiness` sur la page contact.
 - **`sitemap.xml`** multilingue : pages fixes avec alternates hreflang, pages
-  institutionnelles et légales (TR/FR/AR), et **tout le catalogue** (une URL par
+  institutionnelles et légales (TR/FR/AR/EN), et **tout le catalogue** (une URL par
   référence et par langue, ~17 000 entrées, recalculées au plus une fois par
   10 min) ;
   **`robots.txt`** autorisant explicitement GPTBot, OAI-SearchBot,

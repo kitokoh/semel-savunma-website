@@ -1,4 +1,5 @@
 import type { LegalDoc } from "./legal";
+import { bodyEn } from "./legal-gizlilik.en";
 
 /**
  * Gizlilik ve Güvenlik — confidentialité et sécurité.
@@ -16,6 +17,10 @@ export const gizlilik: LegalDoc = {
     "Bu sitede uygulanan bilgi paylaşımı, hesap güvenliği ve ziyaret ölçümü kuralları.",
   introAr:
     "قواعد مشاركة المعلومات وأمان الحساب وقياس الزيارات المطبقة على هذا الموقع.",
+
+  titleEn: "Privacy and security",
+  introEn:
+    "Information-sharing, account-security and audience-measurement rules applied on this site.",
 
   bodyTr: [
     { kind: "h", text: "İletişim ve teklif talepleri" },
@@ -142,4 +147,6 @@ export const gizlilik: LegalDoc = {
       text: "إلى جانب التقنيات المستخدمة للجلسة ووظائف الموقع، يوجد رمز Google Analytics لقياس الزيارات. يمكنكم إدارة ملفات تعريف الارتباط من إعدادات المتصفح؛ وقد يؤثر حجب بعضها على وظائف الموقع. ولا يُغني تفضيل المتصفح عن آليات الإشعار والموافقة المنفصلة التي يفرضها التشريع.",
     },
   ],
+
+  bodyEn,
 };

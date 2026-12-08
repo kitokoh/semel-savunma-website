@@ -1,4 +1,5 @@
 import type { LegalDoc } from "./legal";
+import { bodyEn } from "./legal-iptal.en";
 
 /**
  * İptal ve İade Koşulları — annulation, retour et droit de rétractation.
@@ -16,6 +17,10 @@ export const iptalIade: LegalDoc = {
     "Üretim ve tedarik siparişlerinize ilişkin değişiklik, iptal ve iade başvuruları.",
   introAr:
     "طلبات التعديل والإلغاء والإرجاع المتعلقة بطلبات التصنيع والتوريد.",
+
+  titleEn: "Cancellation, return and right of withdrawal",
+  introEn:
+    "Modification, cancellation and return requests concerning your manufacturing and sourcing orders.",
 
   bodyTr: [
     { kind: "h", text: "01 — Ticari siparişler" },
@@ -178,4 +183,6 @@ export const iptalIade: LegalDoc = {
       text: "قد تخضع المنتجات المُعدّة وفق طلب خاص أو حاجة شخصية للعميل للاستثناء القانوني من حق العدول. ولا يُنشئ توريد منتج قياسي بناءً على طلب هذا الاستثناء بحد ذاته. وتُحفظ الحقوق المتعلقة بالمنتج المعيب. ولا يُعد تنسيق الإرجاع شرط موافقة مسبقة للإشعار بالعدول.",
     },
   ],
+
+  bodyEn,
 };

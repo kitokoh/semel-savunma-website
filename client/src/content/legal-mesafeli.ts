@@ -1,4 +1,5 @@
 import type { LegalDoc } from "./legal";
+import { bodyEn } from "./legal-mesafeli.en";
 
 /**
  * Mesafeli Satış Sözleşmesi — contrat de vente à distance.
@@ -16,6 +17,10 @@ export const mesafeliSatis: LegalDoc = {
     "Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları. Siparişe özel bilgiler ödeme öncesinde alıcıya sunulur ve kabul edilir.",
   introAr:
     "الشروط العامة المطبقة على الطلبات المبرمة عن بُعد. تُعرض المعلومات الخاصة بكل طلب ويتم قبولها قبل الدفع.",
+
+  titleEn: "Distance sales contract",
+  introEn:
+    "General terms applicable to orders placed at a distance. The information specific to each order is presented to the buyer and accepted before payment.",
 
   bodyTr: [
     { kind: "h", text: "1. Taraflar ve kapsam" },
@@ -220,4 +225,6 @@ export const mesafeliSatis: LegalDoc = {
       text: "تُبيَّن هوية المشتري وعنوان الفاتورة والتسليم وتاريخ الطلب والمنتجات والأسعار وشروط الدفع والتسليم لكل طلب، إضافة إلى النص العام. ولا تعني قراءة هذه الصفحة استكمال بيانات الطلب أو القيام بالإشعار المسبق الإلزامي.",
     },
   ],
+
+  bodyEn,
 };

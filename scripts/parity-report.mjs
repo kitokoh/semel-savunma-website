@@ -57,15 +57,19 @@ check("Fiches avec détails techniques", "> 0", String(detailUpdates.size), deta
 
 // ── Pages institutionnelles ─────────────────────────────────────────────────
 const institutional = read("client/src/content/institutional.ts");
+// La traduction anglaise vit dans `institutional.en.ts` (issue #12) : le compte
+// des langues additionne les deux fichiers.
+const institutionalEn = read("client/src/content/institutional.en.ts");
 const INSTITUTIONAL_SLUGS = ["arge", "uretim", "tedarik", "sertifikalar", "referanslar"];
 const pagesMigration = read("drizzle/migrations/0017_pages_institutionnelles_legales.sql");
+const countSlugs = (src) => (slug) => (src.match(new RegExp(`slug: "${slug}"`, "g")) ?? []).length;
 for (const slug of INSTITUTIONAL_SLUGS) {
-  const inContent = (institutional.match(new RegExp(`slug: "${slug}"`, "g")) ?? []).length;
+  const inContent = countSlugs(institutional)(slug) + countSlugs(institutionalEn)(slug);
   check(
     `Page /kurumsal/${slug}`,
-    "TR + FR + AR",
+    "TR + FR + AR + EN",
     `${inContent} langue(s)`,
-    inContent === 3 && pagesMigration.includes(`'${slug}'`),
+    inContent === 4 && pagesMigration.includes(`'${slug}'`),
   );
 }
 
@@ -78,13 +82,26 @@ const LEGAL = [
 ];
 for (const [slug, file, minSections] of LEGAL) {
   const src = read(file);
+  // `bodyEn` vient de `legal-<slug>.en.ts` (issue #10) : on lit les deux fichiers.
+  const en = read(file.replace(/\.ts$/, ".en.ts"));
   const bodies = ["bodyTr", "bodyFr", "bodyAr"].filter((b) => src.includes(`${b}: [`));
+  // Le fichier anglais est un tableau exporté sous le nom `bodyEn`.
+  if (/export const bodyEn\b/.test(en)) bodies.push("bodyEn");
+  // Sections d'origine (TR) : le texte anglais est vérifié séparément ci-dessous.
   const sections = (src.match(/kind: "h"/g) ?? []).length / 3;
+  const enSections = (en.match(/kind: "h"/g) ?? []).length;
   check(
     `Page /yasal/${slug}`,
-    `${minSections}+ section(s), TR/FR/AR`,
+    `${minSections}+ section(s), TR/FR/AR/EN`,
     `${Math.round(sections)} section(s), ${bodies.length} langue(s)`,
-    bodies.length === 3 && sections >= minSections && pagesMigration.includes(`'${slug}'`),
+    bodies.length === 4 && sections >= minSections && pagesMigration.includes(`'${slug}'`),
+  );
+  // La version anglaise doit couvrir les mêmes sections que l'original.
+  check(
+    `Page /yasal/${slug} (EN)`,
+    `${Math.round(sections)} section(s)`,
+    `${enSections} section(s)`,
+    enSections === Math.round(sections),
   );
 }
 

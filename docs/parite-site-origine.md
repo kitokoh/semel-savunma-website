@@ -4,22 +4,26 @@ Généré par `node scripts/parity-report.mjs` (issue #15). Chaque ligne est lue
 dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre saisi
 à la main. Relancer le script après un import ou une modification de contenu.
 
-**Résultat : 31/31 points conformes.**
+**Résultat : 35/35 points conformes.**
 
 | | Point | Attendu (site d'origine) | Constaté |
 |---|---|---|---|
 | ✅ | Références catalogue importées | 3 479 | 3529 |
 | ✅ | Catégories de plateforme | 20 | 20 |
 | ✅ | Fiches avec détails techniques | > 0 | 1780 |
-| ✅ | Page /kurumsal/arge | TR + FR + AR | 3 langue(s) |
-| ✅ | Page /kurumsal/uretim | TR + FR + AR | 3 langue(s) |
-| ✅ | Page /kurumsal/tedarik | TR + FR + AR | 3 langue(s) |
-| ✅ | Page /kurumsal/sertifikalar | TR + FR + AR | 3 langue(s) |
-| ✅ | Page /kurumsal/referanslar | TR + FR + AR | 3 langue(s) |
-| ✅ | Page /yasal/mesafeli-satis-sozlesmesi | 9+ section(s), TR/FR/AR | 9 section(s), 3 langue(s) |
-| ✅ | Page /yasal/kisisel-veriler-politikasi | 1+ section(s), TR/FR/AR | 11 section(s), 3 langue(s) |
-| ✅ | Page /yasal/gizlilik-ve-guvenlik | 1+ section(s), TR/FR/AR | 6 section(s), 3 langue(s) |
-| ✅ | Page /yasal/iptal-ve-iade | 1+ section(s), TR/FR/AR | 6 section(s), 3 langue(s) |
+| ✅ | Page /kurumsal/arge | TR + FR + AR + EN | 4 langue(s) |
+| ✅ | Page /kurumsal/uretim | TR + FR + AR + EN | 4 langue(s) |
+| ✅ | Page /kurumsal/tedarik | TR + FR + AR + EN | 4 langue(s) |
+| ✅ | Page /kurumsal/sertifikalar | TR + FR + AR + EN | 4 langue(s) |
+| ✅ | Page /kurumsal/referanslar | TR + FR + AR + EN | 4 langue(s) |
+| ✅ | Page /yasal/mesafeli-satis-sozlesmesi | 9+ section(s), TR/FR/AR/EN | 9 section(s), 4 langue(s) |
+| ✅ | Page /yasal/mesafeli-satis-sozlesmesi (EN) | 9 section(s) | 9 section(s) |
+| ✅ | Page /yasal/kisisel-veriler-politikasi | 1+ section(s), TR/FR/AR/EN | 11 section(s), 4 langue(s) |
+| ✅ | Page /yasal/kisisel-veriler-politikasi (EN) | 11 section(s) | 11 section(s) |
+| ✅ | Page /yasal/gizlilik-ve-guvenlik | 1+ section(s), TR/FR/AR/EN | 6 section(s), 4 langue(s) |
+| ✅ | Page /yasal/gizlilik-ve-guvenlik (EN) | 6 section(s) | 6 section(s) |
+| ✅ | Page /yasal/iptal-ve-iade | 1+ section(s), TR/FR/AR/EN | 6 section(s), 4 langue(s) |
+| ✅ | Page /yasal/iptal-ve-iade (EN) | 6 section(s) | 6 section(s) |
 | ✅ | Raison sociale | MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ | présent |
 | ✅ | Adresse | Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B | présent |
 | ✅ | Téléphone | +90 532 345 18 74 | présent |

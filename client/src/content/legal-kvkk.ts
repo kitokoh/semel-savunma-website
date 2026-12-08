@@ -1,4 +1,5 @@
 import type { LegalDoc } from "./legal";
+import { bodyEn } from "./legal-kvkk.en";
 
 /**
  * Kişisel Veriler Politikası — politique de protection des données (KVKK, loi 6698).
@@ -16,6 +17,10 @@ export const kisiselVeriler: LegalDoc = {
     "6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında veri sorumlusu sıfatıyla bilgilendirme.",
   introAr:
     "إشعار بصفة المسؤول عن معالجة البيانات وفقًا للقانون التركي رقم 6698 لحماية البيانات الشخصية.",
+
+  titleEn: "Personal data policy (KVKK)",
+  introEn:
+    "Information from the data controller under Turkish Law No. 6698 on the Protection of Personal Data (KVKK).",
 
   bodyTr: [
     { kind: "h", text: "Kişisel Veriler Kanunu hakkında genel bilgilendirme" },
@@ -335,4 +340,6 @@ export const kisiselVeriler: LegalDoc = {
       text: "تُنجَز الطلبات في أقرب وقت بحسب طبيعتها وفي مدة أقصاها ثلاثون يومًا. الهاتف: +90 532 345 18 74. البريد الإلكتروني: info@semelsavunma.com.",
     },
   ],
+
+  bodyEn,
 };

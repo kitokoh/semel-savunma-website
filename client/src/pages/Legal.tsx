@@ -10,15 +10,22 @@ import { iptalIade } from "@/content/legal-iptal";
 /** Les 4 pages légales publiées par le site d'origine. */
 export const LEGAL_DOCS: LegalDoc[] = [mesafeliSatis, kisiselVeriler, gizlilik, iptalIade];
 
+/**
+ * Titre ou chapeau dans la langue demandée. Les quatre documents sont rédigés
+ * en TR / FR / AR / EN (issue #10) ; le russe, non traduit, retombe sur le
+ * français — comme le rendu serveur, pour que les deux textes concordent.
+ */
 function pick(doc: LegalDoc, field: "title" | "intro", locale: string) {
   if (locale === "tr") return field === "title" ? doc.titleTr : doc.introTr;
   if (locale === "ar") return field === "title" ? doc.titleAr : doc.introAr;
+  if (locale === "en") return field === "title" ? doc.titleEn : doc.introEn;
   return field === "title" ? doc.titleFr : doc.introFr;
 }
 
 function body(doc: LegalDoc, locale: string): LegalBlock[] {
   if (locale === "tr") return doc.bodyTr;
   if (locale === "ar") return doc.bodyAr;
+  if (locale === "en") return doc.bodyEn;
   return doc.bodyFr;
 }
 

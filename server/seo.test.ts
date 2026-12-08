@@ -121,10 +121,11 @@ describe("sitemap", () => {
     expect(xml).toContain("/en/urun/B-2"); // repli sur le code
     expect(xml).toContain("/tr/kurumsal/arge");
     expect(xml).toContain("/fr/yasal/mesafeli-satis-sozlesmesi");
-    // Contenu institutionnel et légal rédigé en TR / FR / AR seulement.
-    expect(xml).not.toContain("/en/kurumsal/arge");
+    // Contenu institutionnel et légal rédigé en TR / FR / AR / EN (issues #10, #12).
+    expect(xml).toContain("/en/kurumsal/arge");
+    expect(xml).toContain("/en/yasal/mesafeli-satis-sozlesmesi");
     // Chaque page déclare ses alternates hreflang ; les pages institutionnelles
-    // et légales n'ont que TR / FR / AR, avec x-default sur leur langue de repli.
+    // et légales ont TR / FR / AR / EN, avec x-default sur leur langue de repli.
     expect(xml).toContain('xhtml:link rel="alternate" hreflang="fr"');
     expect(xml).toContain(
       '<xhtml:link rel="alternate" hreflang="x-default" href="https://www.semelsavunma.com/fr/yasal/gizlilik-ve-guvenlik" />',
@@ -229,8 +230,8 @@ describe("fiche produit", () => {
 
 // Ces pages étaient dans le sitemap mais recevaient le shell générique :
 // titre « App », pas de description ni de canonical. Leur contenu est rédigé en
-// TR / FR / AR ; les autres langues reprennent le repli du client et sont
-// canonisées sur la langue réellement servie.
+// TR / FR / AR / EN ; le russe reprend le repli du client et est canonisé sur la
+// langue réellement servie.
 describe("pages institutionnelles et légales", () => {
   const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
 
@@ -242,15 +243,16 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/fr/kurumsal/arge"');
     expect(html).toContain('hreflang="ar" href="https://www.semelsavunma.com/ar/kurumsal/arge"');
     expect(html).toContain('hreflang="x-default" href="https://www.semelsavunma.com/tr/kurumsal/arge"');
-    // Pas de variante EN / RU : ce contenu n'existe pas dans ces langues.
-    expect(html).not.toContain('hreflang="en"');
+    // Pas de variante RU : ce contenu n'existe pas en russe.
+    expect(html).toContain('hreflang="en" href="https://www.semelsavunma.com/en/kurumsal/arge"');
+    expect(html).not.toContain('hreflang="ru"');
     expect(html).toContain('<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>');
     expect(html).toContain('"@type":"WebPage"');
     expect(html).not.toContain("<title>app</title>");
   });
 
-  it("institutionnel : une langue non rédigée est canonisée sur le turc", () => {
-    const html = seo.renderPage({ pathname: "/en/kurumsal/tedarik", html: SHELL });
+  it("institutionnel : le russe, non rédigé, est canonisé sur le turc", () => {
+    const html = seo.renderPage({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
 
     expect(html).toContain('<html lang="tr" dir="ltr">');
     expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/tr/kurumsal/tedarik"');
@@ -302,13 +304,13 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain('"name":"TITRE ADMIN"');
   });
 
-  it("institutionnel : une langue non rédigée lit l'override de sa langue de repli", () => {
+  it("institutionnel : le russe lit l'override de sa langue de repli", () => {
     const html = seo.renderPage(
-      { pathname: "/en/kurumsal/tedarik", html: SHELL },
+      { pathname: "/ru/kurumsal/tedarik", html: SHELL },
       override("/kurumsal/tedarik", "tr", { title: "TITRE TURC ADMIN" }),
     );
 
-    // La page EN sert le texte TR : c'est donc l'override TR qui s'applique.
+    // La page RU sert le texte TR : c'est donc l'override TR qui s'applique.
     expect(html).toContain("<title>TITRE TURC ADMIN</title>");
   });
 

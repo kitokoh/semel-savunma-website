@@ -22,12 +22,16 @@ export type LegalDoc = {
   titleFr: string;
   titleTr: string;
   titleAr: string;
+  /** Version anglaise : rédigée à la reprise du site d'origine (issue #10). */
+  titleEn: string;
   introFr: string;
   introTr: string;
   introAr: string;
+  introEn: string;
   bodyFr: LegalBlock[];
   bodyTr: LegalBlock[];
   bodyAr: LegalBlock[];
+  bodyEn: LegalBlock[];
 };
 
 /** Données d'entreprise reprises telles quelles du site d'origine. */

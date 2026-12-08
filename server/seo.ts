@@ -77,11 +77,12 @@ const LEGAL_DOCS = [mesafeliSatis, kisiselVeriler, gizlilik, iptalIade];
 const LEGAL_SLUGS = LEGAL_DOCS.map((d) => d.slug);
 
 /**
- * Langues réellement rédigées pour les pages institutionnelles et légales.
- * Le client retombe sur le TR (institutionnel) ou le FR (légal) ailleurs ; le
- * rendu SEO fait de même et canonise vers la langue de repli.
+ * Langues réellement rédigées pour les pages institutionnelles et légales :
+ * TR, FR, AR et EN (issue #10, #12). Le russe n'est pas traduit ; le client
+ * retombe sur le TR (institutionnel) ou le FR (légal), et le rendu SEO fait de
+ * même en canonisant vers cette langue de repli.
  */
-const CONTENT_LOCALES = ["tr", "fr", "ar"] as const;
+const CONTENT_LOCALES = ["tr", "fr", "ar", "en"] as const;
 type ContentLocale = (typeof CONTENT_LOCALES)[number];
 
 /** Chemin normalisé : barre finale retirée (`/fr/urunler/` → `/fr/urunler`). */
@@ -886,12 +887,13 @@ function renderLegalPage(html: string, locale: Locale, slug: string, overrides: 
   if (!found) return html;
   const { doc, contentLocale } = found;
 
+  // Quatre langues rédigées (TR/FR/AR/EN) : le russe retombe sur le FR, comme le client.
   const docTitle =
-    contentLocale === "tr" ? doc.titleTr : contentLocale === "ar" ? doc.titleAr : doc.titleFr;
+    contentLocale === "tr" ? doc.titleTr : contentLocale === "ar" ? doc.titleAr : contentLocale === "en" ? doc.titleEn : doc.titleFr;
   const intro =
-    contentLocale === "tr" ? doc.introTr : contentLocale === "ar" ? doc.introAr : doc.introFr;
+    contentLocale === "tr" ? doc.introTr : contentLocale === "ar" ? doc.introAr : contentLocale === "en" ? doc.introEn : doc.introFr;
   const blocks: LegalBlock[] =
-    contentLocale === "tr" ? doc.bodyTr : contentLocale === "ar" ? doc.bodyAr : doc.bodyFr;
+    contentLocale === "tr" ? doc.bodyTr : contentLocale === "ar" ? doc.bodyAr : contentLocale === "en" ? doc.bodyEn : doc.bodyFr;
 
   const path = `/yasal/${doc.slug}`;
   const canonical = localizedUrl(contentLocale, path);
