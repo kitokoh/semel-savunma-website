@@ -316,9 +316,12 @@ export default function Home() {
                       {t("feat.material")} <b className="text-ink">{p.material ?? "—"}</b>
                     </p>
                     <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3">
-                      <Link href="/urunler" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
-                        {t("feat.sheet")} <span className="arw">→</span>
-                      </Link>
+                  <Link
+                    href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
+                    className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
+                  >
+                    {t("feat.sheet")} <span className="arw">→</span>
+                  </Link>
                       <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
                         {p.code}
                       </span>
@@ -394,13 +397,16 @@ export default function Home() {
             ))}
           </div>
 
+          {/* Bandeau certifications du site d'origine : les 11 documents publiés
+              (BELCERT) et le code d'établissement OTAN. Les libellés sont ceux
+              imprimés sur les certificats — aucun n'est inventé. */}
           <Reveal>
             <div className="mt-10 grid grid-cols-2 gap-px border border-hairline bg-hairline md:grid-cols-4">
               {[
                 { b: "ISO 9001", s: "2015" },
                 { b: "ISO 14001", s: "2015" },
                 { b: "ISO 45001", s: "2018" },
-                { b: "NCAGE", s: "TL832" },
+                { b: "NCAGE", s: "TL832 · NSPA" },
               ].map((c) => (
                 <div key={c.b} className="bg-white px-4 py-5">
                   <b className="block font-display text-lg font-semibold text-ink">{c.b}</b>

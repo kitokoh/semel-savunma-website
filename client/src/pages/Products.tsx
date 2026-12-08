@@ -157,8 +157,28 @@ export default function Products() {
             </div>
           </div>
 
-          {/* Filtres par rameau de plateforme — les 20 catégories du site d'origine. */}
-          <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("cat.filterEyebrow")}>
+          {/* Filtres par rameau de plateforme — les 20 catégories du site d'origine.
+              Sélecteur natif sur mobile (20 puces débordaient sur trois écrans),
+              puces sur `sm` et au-delà. */}
+          <div className="mb-4 sm:hidden">
+            <label className="mb-1 block text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
+              {t("cat.filterEyebrow")}
+            </label>
+            <select
+              value={slug ?? ""}
+              onChange={(e) => setQuery({ kategori: e.target.value || null, sayfa: null })}
+              className="input"
+            >
+              <option value="">{t("cat.all")}</option>
+              {(categories.data ?? []).map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {pickLocalized(c, "name", locale)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="mb-8 hidden flex-wrap gap-2 sm:flex" role="group" aria-label={t("cat.filterEyebrow")}>
             <button
               type="button"
               onClick={() => setQuery({ kategori: null, sayfa: null })}
