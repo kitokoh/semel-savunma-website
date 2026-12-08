@@ -83,6 +83,12 @@ describe("redirections permanentes", () => {
     expect(await seo.permanentRedirectFor("/sayfalar/")).toBe("/tr/kurumsal");
   });
 
+  it("redirige les anciennes URL de catégorie et de marque", async () => {
+    expect(await seo.permanentRedirectFor("/kategori/m-1117-serisi")).toBe("/tr/urunler?kategori=m-1117-serisi");
+    expect(await seo.permanentRedirectFor("/en/kategori/5-ton")).toBe("/en/urunler?kategori=5-ton");
+    expect(await seo.permanentRedirectFor("/marka/mes-savunma")).toBe("/tr/kurumsal");
+  });
+
   it("ne redirige ni une URL déjà bonne, ni une adresse inconnue", async () => {
     expect(await seo.permanentRedirectFor("/fr/urunler")).toBeNull();
     expect(await seo.permanentRedirectFor("/sayfa/inconnu")).toBeNull();

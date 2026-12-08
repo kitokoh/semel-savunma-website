@@ -195,6 +195,18 @@ export async function permanentRedirectFor(rawPath: string): Promise<string | nu
   const legacy = LEGACY_REDIRECTS[clean];
   if (legacy) return `/${locale}${legacy === "/" ? "" : legacy}`;
 
+  // Anciennes URL de catégorie (`/kategori/<slug>`) : le catalogue les reprend
+  // en filtre. Les slugs sont ceux du site d'origine, conservés à l'import.
+  const category = segmentAfter(clean, "/kategori/");
+  if (category) {
+    const slug = decodeSafe(category).replace(/\/$/, "");
+    if (slug) return `/${locale}/urunler?kategori=${encodeURIComponent(slug)}`;
+  }
+
+  // Ancienne page de marque (`/marka/mes-savunma`) : son contenu est repris
+  // dans la page institutionnelle.
+  if (segmentAfter(clean, "/marka/")) return `/${locale}/kurumsal`;
+
   const code = segmentAfter(clean, "/urun/");
   if (!code) return null;
   const requested = decodeSafe(code);
