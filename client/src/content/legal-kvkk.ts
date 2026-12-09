@@ -117,7 +117,7 @@ export const kisiselVeriler: LegalDoc = {
     { kind: "h", text: "Veri sorumlusu ve başvuru" },
     {
       kind: "p",
-      text: "Veri sorumlusu MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ'dir. MERSİS No: 0619118706600001; ticaret sicil numarası: 64584.",
+      text: "Veri sorumlusu SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ'dir. ",
     },
     {
       kind: "p",
@@ -223,7 +223,7 @@ export const kisiselVeriler: LegalDoc = {
     { kind: "h", text: "Responsable du traitement et demandes" },
     {
       kind: "p",
-      text: "Le responsable du traitement est MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. MERSIS n° 0619118706600001 ; numéro de registre du commerce : 64584.",
+      text: "Le responsable du traitement est SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. ",
     },
     {
       kind: "p",
@@ -329,7 +329,7 @@ export const kisiselVeriler: LegalDoc = {
     { kind: "h", text: "المسؤول عن المعالجة وتقديم الطلبات" },
     {
       kind: "p",
-      text: "المسؤول عن معالجة البيانات هو MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. رقم MERSIS: 0619118706600001؛ رقم السجل التجاري: 64584.",
+      text: "المسؤول عن معالجة البيانات هو SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. ",
     },
     {
       kind: "p",

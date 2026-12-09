@@ -7,6 +7,7 @@ import { router, publicProcedure, adminProcedure } from "./_core/trpc";
 import * as cms from "./cms";
 import { uploadImage, UploadError } from "./media-service";
 import { invalidateSitemapCache } from "./seo";
+import { emailDeliveryStatus, sendTestEmail } from "./services/email";
 
 const localeEnum = z.enum(cms.LOCALES);
 
@@ -72,7 +73,11 @@ const settingInput = z.object({
   value: z.string().max(5000),
   label: z.string().max(200).nullish(),
   group: z.string().max(60).optional(),
-  kind: z.enum(["text", "textarea", "email", "tel", "url"]).optional(),
+  kind: z.enum(["text", "textarea", "email", "tel", "url", "toggle"]).optional(),
+}).superRefine((item, ctx) => {
+  if (item.kind === "email" && item.value && !z.email().safeParse(item.value).success) {
+    ctx.addIssue({ code: "custom", path: ["value"], message: "Saisissez une adresse e-mail valide." });
+  }
 });
 
 function actor(ctx: { user: { id: string; email: string | null } }) {
@@ -115,7 +120,7 @@ export const cmsRouter = router({
 
   publicSettings: publicProcedure.query(async () => {
     const rows = await cms.listSettings();
-    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    return Object.fromEntries(rows.filter((r) => r.group !== "email").map((r) => [r.key, r.value]));
   }),
 
   publicMedia: publicProcedure.query(async () => {
@@ -214,7 +219,11 @@ export const cmsRouter = router({
     return { ok: true, storageKey: row.storageKey };
   }),
 
-  adminSettings: adminProcedure.query(() => cms.listSettings()),
+  adminSettings: adminProcedure.query(() => cms.listAdminSettings()),
+
+  emailDeliveryStatus: adminProcedure.query(() => emailDeliveryStatus()),
+
+  sendTestEmail: adminProcedure.mutation(() => sendTestEmail()),
 
   saveSettings: adminProcedure
     .input(z.object({ items: z.array(settingInput).min(1).max(200) }))

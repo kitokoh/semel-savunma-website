@@ -52,11 +52,11 @@ const TIMELINE: { year: string; text: Tri }[] = [
   {
     year: "2022",
     text: T(
-      "NATO tedarik ekosistemine katılım: NCAGE TL832 kodu ve NSPA eProcurement kaydı.",
-      "Intégration à l'écosystème d'approvisionnement de l'OTAN : code NCAGE TL832 et enregistrement NSPA eProcurement.",
-      "الانضمام إلى منظومة التوريد في الناتو: رمز NCAGE TL832 والتسجيل في NSPA eProcurement.",
-      "Joining the NATO supply ecosystem: NCAGE TL832 code and NSPA eProcurement registration.",
-      "Вхождение в систему снабжения НАТО: код NCAGE TL832 и регистрация NSPA eProcurement.",
+      "NATO tedarik ekosistemine katılım: NCAGE TN127 kodu ve NSPA eProcurement kaydı.",
+      "Intégration à l'écosystème d'approvisionnement de l'OTAN : code NCAGE TN127 et enregistrement NSPA eProcurement.",
+      "الانضمام إلى منظومة التوريد في الناتو: رمز NCAGE TN127 والتسجيل في NSPA eProcurement.",
+      "Joining the NATO supply ecosystem: NCAGE TN127 code and NSPA eProcurement registration.",
+      "Вхождение в систему снабжения НАТО: код NCAGE TN127 и регистрация NSPA eProcurement.",
     ),
   },
   {
@@ -139,7 +139,7 @@ export default function Corporate() {
           {[
             { v: "2014", l: t("stats.area") },
             { v: "Konya", l: t("con.address") },
-            { v: "TL832", l: "NCAGE" },
+            { v: "TN127", l: "NCAGE" },
             { v: "3", l: "ISO 9001 · 14001 · 45001" },
           ].map((s) => (
             <div key={s.l} className="bg-ink px-4 py-7">
@@ -423,10 +423,8 @@ export default function Corporate() {
             <dl className="mt-6 divide-y divide-hairline border-t border-hairline text-sm">
               {[
                 { k: t("con.address"), v: COMPANY.addressShort },
-                { k: "Vergi Dairesi", v: "Meram · 6191187066" },
-                { k: "MERSİS", v: "0619118706600001" },
-                { k: "Sicil No", v: "64584" },
-                { k: "NCAGE", v: "TL832" },
+                { k: "Vergi Dairesi", v: "Selçuk (Konya) · 6191302258" },
+                { k: "NCAGE", v: "TN127" },
               ].map((r) => (
                 <div key={r.k} className="flex flex-wrap justify-between gap-2 py-2.5">
                   <dt className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">{r.k}</dt>

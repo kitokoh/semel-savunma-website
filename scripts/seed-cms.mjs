@@ -54,8 +54,8 @@ const PAGES = [
 
 const SETTINGS = [
   { key: "company.name", value: "Semel Savunma", label: "Nom de l'entreprise", group: "company", kind: "text" },
-  { key: "company.legal", value: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ", label: "Raison sociale", group: "company", kind: "text" },
-  { key: "company.ncage", value: "TL832", label: "Code NCAGE (OTAN)", group: "company", kind: "text" },
+  { key: "company.legal", value: "SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ", label: "Raison sociale", group: "company", kind: "text" },
+  { key: "company.ncage", value: "TN127", label: "Code NCAGE (OTAN)", group: "company", kind: "text" },
   { key: "company.founded", value: "2014", label: "Année de création", group: "company", kind: "text" },
   { key: "contact.email", value: "info@semelsavunma.com", label: "E-mail de contact", group: "contact", kind: "email" },
   { key: "contact.phone", value: "+90 532 345 18 74", label: "Téléphone", group: "contact", kind: "tel" },

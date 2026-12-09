@@ -21,6 +21,15 @@ export type PageRow = typeof sitePages.$inferSelect;
 export type MediaRow = typeof media.$inferSelect;
 export type SettingRow = typeof siteSettings.$inferSelect;
 
+const ADMIN_EMAIL_SETTING_DEFAULTS: Omit<SettingRow, "id" | "updatedAt">[] = [
+  { key: "email.recipient", value: "info@semelsavunma.com", label: "Adresse de réception des demandes", group: "email", kind: "email" },
+  { key: "email.from", value: "Semel Savunma <onboarding@resend.dev>", label: "Adresse d’expédition (à vérifier)", group: "email", kind: "text" },
+  { key: "email.notify.quotes", value: "true", label: "Notifier les nouvelles demandes de devis", group: "email", kind: "toggle" },
+  { key: "email.notify.returns", value: "true", label: "Notifier les demandes de retour / annulation", group: "email", kind: "toggle" },
+  { key: "email.notify.newOrders", value: "true", label: "Notifier les nouvelles commandes", group: "email", kind: "toggle" },
+  { key: "email.notify.orderStatus", value: "true", label: "Notifier les changements de statut au client", group: "email", kind: "toggle" },
+];
+
 // ── Contenu ──────────────────────────────────────────────────────────────────
 
 /** Tout le contenu publié, groupé par clé puis langue. */
@@ -441,6 +450,25 @@ export async function deleteMedia(id: string, actor: { id: string; email: string
 
 export async function listSettings() {
   return db.select().from(siteSettings).orderBy(asc(siteSettings.group), asc(siteSettings.key));
+}
+
+/** Settings shown in admin, including mail defaults before first save. */
+export async function listAdminSettings() {
+  const rows = await listSettings();
+  const present = new Set(rows.map((row) => row.key));
+  const defaults = ADMIN_EMAIL_SETTING_DEFAULTS
+    .filter((row) => !present.has(row.key))
+    .map((row) => ({ ...row, id: `default-${row.key}`, updatedAt: new Date(0) }));
+  return [...rows, ...defaults].sort((a, b) => a.group.localeCompare(b.group) || a.key.localeCompare(b.key));
+}
+
+/** Read only stored values for runtime integrations; never expose them publicly. */
+export async function readStoredSettings(keys: string[]) {
+  if (keys.length === 0) return {} as Record<string, string>;
+  const rows = await db.select({ key: siteSettings.key, value: siteSettings.value })
+    .from(siteSettings)
+    .where(inArray(siteSettings.key, keys));
+  return Object.fromEntries(rows.map((row) => [row.key, row.value]));
 }
 
 export async function saveSettings(

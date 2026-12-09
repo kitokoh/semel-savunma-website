@@ -1,23 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Spinner } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
-import { clearBasket, getBasket, removeFromBasket, setQuantity, type BasketLine } from "@/lib/basket";
+import { addToBasket, clearBasket, getBasket, removeFromBasket, setQuantity, type BasketLine } from "@/lib/basket";
+import { ProductVisual } from "@/components/ProductVisual";
 
 export default function NewOrder() {
   const { t, locale } = useI18n();
-  const [, navigate] = useLocation();
-  void navigate;
-  const products = trpc.products.list.useQuery();
-  const create = trpc.orders.create.useMutation();
-  const utils = trpc.useUtils();
-
   const [lines, setLines] = useState<BasketLine[]>([]);
   const [term, setTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [pickPage, setPickPage] = useState(1);
   const [note, setNote] = useState("");
+  const [step, setStep] = useState<1 | 2>(1);
   const [created, setCreated] = useState<{ id: string; reference: string } | null>(null);
+
+  const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: 24 });
+  const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
+  const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
+  const create = trpc.orders.create.useMutation();
+  const utils = trpc.useUtils();
 
   useEffect(() => {
     setLines(getBasket());
@@ -26,27 +30,23 @@ export default function NewOrder() {
     return () => window.removeEventListener("semel:basket", sync);
   }, []);
 
-  const byId = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchTerm(term.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [term]);
 
-  const available = useMemo(() => {
-    const rows = products.data ?? [];
-    const q = term.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((p) =>
-      [p.code, p.nsn, p.platform, p.nameFr, p.nameTr, p.nameAr].filter(Boolean).some((v) => String(v).toLowerCase().includes(q)),
-    );
-  }, [products.data, term]);
+  useEffect(() => setPickPage(1), [searchTerm]);
+
+  const byId = useMemo(() => new Map([...(selectedProducts.data ?? []), ...(products.data?.items ?? [])].map((p) => [p.id, p])), [products.data?.items, selectedProducts.data]);
+
+  const available = products.data?.items ?? [];
+  const pageCount = Math.max(1, Math.ceil((products.data?.total ?? 0) / 24));
 
   const selected = lines.filter((l) => byId.has(l.productId));
 
   function add(productId: string) {
-    const next = [...lines];
-    const found = next.find((l) => l.productId === productId);
-    if (found) found.quantity += 1;
-    else next.push({ productId, quantity: 1 });
-    setLines(next);
-    window.localStorage.setItem("semel.basket", JSON.stringify(next));
-    window.dispatchEvent(new Event("semel:basket"));
+    addToBasket(productId, 1);
+    setLines(getBasket());
   }
 
   function submit() {
@@ -96,12 +96,20 @@ export default function NewOrder() {
 
   return (
     <AccountShell>
-      <div className="mb-5">
+      <div className="mb-6">
         <h2 className="font-display text-xl font-semibold text-ink">{t("acc.newOrderTitle")}</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("acc.newOrderSub")}</p>
+        <ol className="mt-5 grid max-w-xl grid-cols-2 border border-hairline bg-white text-xs" aria-label={t("acc.newOrderTitle")}>
+          {[1, 2].map((n) => (
+            <li key={n} aria-current={step === n ? "step" : undefined} className={`flex items-center gap-2 px-3 py-3 ${step === n ? "border-b-2 border-brand bg-brand/5 font-medium text-ink" : "text-muted-foreground"}`}>
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[0.625rem] ${step === n ? "border-brand bg-brand text-white" : "border-hairline"}`}>{n}</span>
+              {n === 1 ? t("acc.orderStep1") : t("acc.orderStep2")}
+            </li>
+          ))}
+        </ol>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      {step === 1 ? <div className="grid gap-6 lg:grid-cols-[1.35fr_0.85fr]">
         {/* picker */}
         <div className="border border-hairline bg-white">
           <div className="border-b border-hairline p-4">
@@ -130,21 +138,26 @@ export default function NewOrder() {
             </div>
           )}
 
-          <ul className="max-h-[28rem] divide-y divide-hairline overflow-y-auto">
+          <ul className="min-h-28 max-h-[36rem] divide-y divide-hairline overflow-y-auto">
             {available.map((p) => {
               const inBasket = lines.some((l) => l.productId === p.id);
               return (
-                <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">{pickLocalized(p, "name", locale)}</p>
-                    <p className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
-                      {p.code} · {p.platform}
+                <li key={p.id} className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-paper/70 sm:px-4">
+                  <div className="h-14 w-16 shrink-0 overflow-hidden border border-hairline bg-paper-2">
+                    <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-medium leading-snug text-ink">{pickLocalized(p, "name", locale)}</p>
+                    <p className="mt-1 truncate font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
+                      {p.stockCode ?? p.code} · NSN {p.nsn ?? "—"} · {p.platform}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => add(p.id)}
-                    className={inBasket ? "btn btn--dark btn--sm" : "btn btn--ghost btn--sm text-ink"}
+                    disabled={!inBasket && lines.length >= 50}
+                    aria-label={`${inBasket ? t("acc.added") : t("acc.add")} — ${pickLocalized(p, "name", locale)}`}
+                    className={inBasket ? "btn btn--dark btn--sm shrink-0" : "btn btn--ghost btn--sm shrink-0 text-ink"}
                   >
                     {inBasket ? t("acc.added") : t("acc.add")}
                   </button>
@@ -155,6 +168,14 @@ export default function NewOrder() {
               <li className="px-4 py-8 text-center text-sm text-muted-foreground">{t("cat.empty")}</li>
             )}
           </ul>
+          {products.isSuccess && pageCount > 1 && (
+            <nav className="flex items-center justify-between border-t border-hairline px-4 py-3" aria-label={t("cat.pagination")}>
+              <button type="button" onClick={() => setPickPage((p) => Math.max(1, p - 1))} disabled={pickPage <= 1} className="font-mono text-[0.625rem] uppercase text-muted-foreground hover:text-ink disabled:opacity-40">← {t("cat.prev")}</button>
+              <span className="font-mono text-[0.625rem] text-muted-foreground">{pickPage} / {pageCount}</span>
+              <button type="button" onClick={() => setPickPage((p) => Math.min(pageCount, p + 1))} disabled={pickPage >= pageCount} className="font-mono text-[0.625rem] uppercase text-muted-foreground hover:text-ink disabled:opacity-40">{t("cat.next")} →</button>
+            </nav>
+          )}
+          {lines.length >= 50 && <p className="border-t border-hairline bg-paper-2 px-4 py-2 text-xs text-muted-foreground">{t("acc.orderLimit")}</p>}
         </div>
 
         {/* basket */}
@@ -225,38 +246,74 @@ export default function NewOrder() {
           </div>
 
           <div className="border border-hairline bg-white p-4">
-            <label htmlFor="note" className="mb-1.5 block font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
-              {t("acc.noteLabel")}
-            </label>
-            <textarea
-              id="note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t("acc.notePh")}
-              className="textarea min-h-[5rem]"
-            />
-
-            {create.isError && (
-              <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                {create.error.message || t("acc.orderError")}
-              </p>
-            )}
-
             <button
               type="button"
-              onClick={submit}
-              disabled={selected.length === 0 || create.isPending}
+              onClick={() => setStep(2)}
+              disabled={selected.length === 0 || selected.length > 50}
               className="btn btn--primary mt-3 w-full"
             >
-              {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
+              {t("acc.continueReview")} <span className="arw">→</span>
             </button>
+            {selected.length > 50 && <p className="mt-2 text-xs text-destructive" role="alert">{t("acc.orderLimit")}</p>}
 
             <p className="mt-3 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">
               {t("acc.noPayment")}
             </p>
           </div>
         </div>
-      </div>
+      </div> : (
+        <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+          <section className="border border-hairline bg-white">
+            <div className="border-b border-hairline p-4 sm:p-5">
+              <h3 className="font-display text-lg font-semibold text-ink">{t("acc.reviewTitle")}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("acc.reviewHint")}</p>
+            </div>
+            {selected.length === 0 ? (
+              <p className="p-6 text-sm text-muted-foreground">{t("acc.basketEmptyHint")}</p>
+            ) : (
+              <ul className="divide-y divide-hairline">
+                {selected.map((line) => {
+                  const p = byId.get(line.productId)!;
+                  return (
+                    <li key={line.productId} className="flex items-center gap-3 p-4 sm:gap-4">
+                      <div className="h-16 w-20 shrink-0 overflow-hidden border border-hairline bg-paper-2">
+                        <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-sm font-medium text-ink">{pickLocalized(p, "name", locale)}</p>
+                        <p className="mt-1 font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{p.stockCode ?? p.code} · NSN {p.nsn ?? "—"}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <label className="sr-only" htmlFor={`review-q-${line.productId}`}>{t("acc.qty")}</label>
+                        <input id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
+                        <button type="button" onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <div className="border-t border-hairline p-4 sm:p-5">
+              <label htmlFor="note" className="mb-1.5 block font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{t("acc.noteLabel")}</label>
+              <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
+              {create.isError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{create.error.message || t("acc.orderError")}</p>}
+            </div>
+          </section>
+
+          <aside className="h-fit border border-hairline bg-white p-5 lg:sticky lg:top-24">
+            <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("acc.basket")}</p>
+            <div className="mt-4 divide-y divide-hairline border-y border-hairline py-1 text-sm">
+              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.results")}</span><span className="font-medium text-ink">{selected.length}</span></div>
+              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("acc.qty")}</span><span className="font-medium text-ink">{selected.reduce((n, line) => n + line.quantity, 0)}</span></div>
+            </div>
+            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{t("acc.noPayment")}</p>
+            <button type="button" onClick={submit} disabled={selected.length === 0 || create.isPending} className="btn btn--primary mt-4 w-full">
+              {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
+            </button>
+            <button type="button" onClick={() => setStep(1)} disabled={create.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
+          </aside>
+        </div>
+      )}
     </AccountShell>
   );
 }

@@ -125,7 +125,7 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "footer.contact": { page: "global", section: "footer", label: "Contact" },
   "footer.hours": { page: "contact", section: "footer", label: "Lun – Ven · 08:00 – 18:00 (TRT)" },
   "footer.rights": { page: "global", section: "footer", label: "Tous droits réservés." },
-  "footer.demo": { page: "corporate", section: "footer", label: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ. · NCAGE TL832" },
+  "footer.demo": { page: "corporate", section: "footer", label: "SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LTD. ŞTİ. · NCAGE TN127" },
   "footer.legal": { page: "global", section: "footer", label: "Mentions légales" },
   "footer.taxLine": { page: "global", section: "footer", label: "TVA" },
   "footer.registryLine": { page: "global", section: "footer", label: "Registre du commerce" },

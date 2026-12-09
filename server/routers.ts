@@ -14,8 +14,8 @@ import { eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { invalidateSitemapCache } from "./seo";
 import {
-  emailConfigured,
-  quoteRecipient,
+  emailDeliveryStatus,
+  sendNewOrderNotification,
   sendOrderStatusEmail,
   sendQuoteNotification,
   sendReturnNotification,
@@ -141,6 +141,8 @@ const productInput = z.object({
   specFr: z.string().max(300).nullish(),
   specTr: z.string().max(300).nullish(),
   specAr: z.string().max(300).nullish(),
+  specEn: z.string().max(300).nullish(),
+  specRu: z.string().max(300).nullish(),
   imageKey: z.string().max(300).nullish(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
@@ -148,6 +150,14 @@ const productInput = z.object({
 
 const productsRouter = router({
   list: publicProcedure.query(() => q.listActiveProducts()),
+
+  /** Références déjà choisies dans le panier, indépendantes de la page de recherche. */
+  byIds: publicProcedure
+    .input(z.object({ ids: z.array(z.uuid()).max(100) }))
+    .query(async ({ input }) => {
+      const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
+      return rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
+    }),
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
   categories: publicProcedure.query(() => q.listProductCategories()),
@@ -213,6 +223,9 @@ const productsRouter = router({
       });
     }),
 
+  /** Couverture des traductions du catalogue (écran admin). */
+  translationStats: adminProcedure.query(() => q.productTranslationStats()),
+
   adminList: adminProcedure.query(() => q.listAllProducts()),
 
   adminPaged: adminProcedure
@@ -223,6 +236,8 @@ const productsRouter = router({
         term: z.string().max(80).optional(),
         status: z.enum(["active", "inactive", "all"]).optional(),
         categorySlug: z.string().max(60).optional(),
+        /** Fiches dont le nom manque dans cette langue. */
+        missing: z.enum(["tr", "fr", "en", "ar", "ru"]).optional(),
       }).optional(),
     )
     .query(({ input }) => q.listProductsAdminPaged(input ?? {})),
@@ -355,10 +370,10 @@ const quotesRouter = router({
     }),
 
   /** Public: lets the contact page state whether mail delivery is wired. */
-  deliveryStatus: publicProcedure.query(() => ({
-    configured: emailConfigured(),
-    recipient: quoteRecipient(),
-  })),
+  deliveryStatus: publicProcedure.query(async () => {
+    const status = await emailDeliveryStatus();
+    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyQuotes };
+  }),
 
   adminList: adminProcedure
     .input(
@@ -418,10 +433,10 @@ const returnsRouter = router({
     };
   }),
 
-  deliveryStatus: publicProcedure.query(() => ({
-    configured: emailConfigured(),
-    recipient: quoteRecipient(),
-  })),
+  deliveryStatus: publicProcedure.query(async () => {
+    const status = await emailDeliveryStatus();
+    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyReturns };
+  }),
 });
 
 // ── Commandes client ────────────────────────────────────────────────────────
@@ -488,7 +503,20 @@ const ordersRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await q.createOrder({ userId: ctx.user.id, ...input });
+        const order = await q.createOrder({ userId: ctx.user.id, ...input });
+        let email: { sent: boolean; detail: string | null } = { sent: false, detail: null };
+        try {
+          const outcome = await sendNewOrderNotification({
+            reference: order.reference,
+            customerName: ctx.user.name,
+            customerEmail: ctx.user.email,
+            note: input.customerNote ?? null,
+          });
+          email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
+        } catch (e) {
+          email = { sent: false, detail: e instanceof Error ? e.message : "Échec de notification." };
+        }
+        return { ...order, notificationEmail: email };
       } catch (e) {
         if (e instanceof q.EmptyOrderError || e instanceof q.UnknownProductError) {
           throw new TRPCError({ code: "BAD_REQUEST", message: e.message });

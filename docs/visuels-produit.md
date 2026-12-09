@@ -1,0 +1,45 @@
+# Visuels produit — inventaire et état
+
+Suivi de l'issue #20. Le détail référence par référence est dans [`visuels-produit.csv`](./visuels-produit.csv) (une ligne par référence active, 3 533 lignes, séparateur `;`, ouverture directe dans Excel).
+
+## Où en est le catalogue
+
+| État | Références | Part |
+|---|---:|---:|
+| Conservée — image correcte, rattachée à la bonne référence | 1035 | 29 % |
+| Douteuse — un même fichier illustre plusieurs références | 296 | 8 % |
+| À traiter — définition faible (côté court < 400 px) | 101 | 3 % |
+| Introuvable — aucune image source | 2101 | 59 % |
+| **Total** | **3533** | |
+
+## Ce qui a été corrigé
+
+Migration `0028_nettoyage_visuels_produit.sql`, rejouable, sans suppression de fichier :
+
+- **25 références affichaient le logo de l'entreprise** à la place d'une pièce (`214-adsiz-tasarim-97.jpg` et ses copies). Aucune source correcte n'existe pour ces références : `image_key` repasse à `NULL` et le visuel technique de secours de `ProductVisual` prend le relais. Aucune photo n'est inventée.
+- **14 références pointaient vers une vignette `_min`** (5 à 9 Ko, largeur ~240 px) alors que la version pleine résolution du même visuel dormait dans le dossier : le rattachement utilise désormais la version lisible.
+- Les fichiers sources restent en place, intacts : la migration ne change que la colonne `image_key`.
+
+## Ce qui reste à faire, et pourquoi je ne le fais pas sans vous
+
+**296 références « douteuses »** partagent un même fichier avec d'autres. 258 fichiers sont concernés : 134 paires, puis des groupes de 3 à 36 références (36 références partagent une seule photo, 24 en partagent une autre…). Ces pièces sont vraisemblablement de la même famille, mais **je ne peux pas décider que la photo montre bien chacune d'elles** : l'issue l'interdit explicitement (« ne pas associer une pièce à partir d'une simple ressemblance »). Deux options : les garder (utile au visiteur, imprécis) ou les vider comme le logo (honnête, mais 296 fiches passent au visuel de secours). À trancher par vous.
+
+**101 références « à traiter »** ont une image dont le côté court fait moins de 400 px. Aucune n'a de source meilleure dans le dépôt : les agrandir donnerait une image floue. Il faut une nouvelle prise de vue ou un fichier d'origine.
+
+**2 101 références n'ont aucune image.** Le visuel de secours les couvre déjà. Rien à inventer : la liste est dans le CSV pour la prise de vue.
+
+**66 fichiers du dossier ne sont rattachés à aucune référence** (dont 5 doublons exacts d'une image déjà utilisée). Aucun n'a pu être apparié par son NSN à une référence sans photo : je ne les ai donc pas rattachés à l'aveugle. Ils restent en place.
+
+## Poids et format
+
+Les 1 462 fichiers du dossier pèsent 34 Mo au total, 22 Ko en médiane, 69 Ko au maximum : **aucun ne dépasse la limite de 250 Ko** de l'issue. Le format est JPEG partout. Une conversion WebP allégerait d'environ un tiers, mais elle n'est pas nécessaire ici et toucherait 1 462 fichiers : elle attend votre accord.
+
+## Comment reprendre
+
+1. Ouvrir `visuels-produit.csv`, filtrer sur `etat`.
+
+2. Pour `douteuse` : dire, fichier par fichier, si la photo illustre bien toutes les références qui la partagent, ou seulement la première.
+
+3. Pour `a_traiter` et `introuvable` : fournir les visuels ; ils se rattachent par le code produit, sans toucher au code du site.
+
+4. Après chaque lot : `UPDATE products SET image_key = …` par code, puis régénérer ce manifeste.

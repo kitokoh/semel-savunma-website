@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
+import { ZoomIn, ZoomOut, X } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
@@ -7,6 +8,7 @@ import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { addToBasket } from "@/lib/basket";
 import { COMPANY } from "@/content/legal";
+import { ProductVisual } from "@/components/ProductVisual";
 
 /**
  * Fiche d'une référence du catalogue — `/urun/:code`.
@@ -28,7 +30,28 @@ export default function ProductDetail() {
   // range dans `produit-<code>`, en plus de l'image principale de la fiche.
   const media = trpc.cms.publicMedia.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
   const [photo, setPhoto] = useState<string | null>(null);
+  const [zoomOpen, setZoomOpen] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const zoomTrigger = useRef<HTMLButtonElement>(null);
+  const zoomClose = useRef<HTMLButtonElement>(null);
   const toggleFav = trpc.products.toggleFavorite.useMutation({ onSuccess: () => favIds.refetch() });
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    const trigger = zoomTrigger.current;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setZoomOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    zoomClose.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+      trigger?.focus();
+    };
+  }, [zoomOpen]);
 
   if (detail.isLoading) {
     return (
@@ -90,16 +113,26 @@ export default function ProductDetail() {
       <section className="py-12 md:py-16">
         <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <div>
-            {shown && (
-              <figure className="mb-4 border border-hairline bg-white p-4">
-                <img
-                  src={shown}
-                  alt={pickLocalized(product, "name", locale)}
-                  className="mx-auto max-h-[420px] w-auto object-contain"
-                  decoding="async"
-                />
-              </figure>
-            )}
+            <figure className="group relative mb-4 aspect-[4/3] overflow-hidden border border-hairline bg-white">
+              <ProductVisual
+                src={shown}
+                alt={pickLocalized(product, "name", locale)}
+                category={product.category}
+                code={product.stockCode ?? product.code}
+                className="p-8"
+              />
+              {shown && (
+                <button
+                  ref={zoomTrigger}
+                  type="button"
+                  onClick={() => { setZoomLevel(1); setZoomOpen(true); }}
+                  aria-label={t("detail.zoom")}
+                  className="absolute end-3 top-3 z-10 flex h-10 w-10 items-center justify-center border border-hairline bg-white/95 text-ink shadow-sm transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  <ZoomIn aria-hidden="true" className="h-5 w-5" />
+                </button>
+              )}
+            </figure>
 
             {gallery.length > 1 && (
               <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
@@ -202,11 +235,11 @@ export default function ProductDetail() {
               <button
                 type="button"
                 onClick={() => {
+                  addToBasket(product.id, 1);
                   if (!user) {
                     window.location.href = "/giris";
                     return;
                   }
-                  addToBasket(product.id, 1);
                   window.location.href = "/hesabim/yeni-siparis";
                 }}
                 className="btn btn--ghost w-full"
@@ -237,6 +270,31 @@ export default function ProductDetail() {
         </div>
       </section>
 
+      {zoomOpen && shown && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/90 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t("detail.zoom")} onClick={() => setZoomOpen(false)}>
+          <div className="flex max-h-full w-full max-w-6xl flex-col border border-white/15 bg-ink p-3 text-paper shadow-2xl sm:p-5" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3">
+              <p className="min-w-0 truncate font-mono text-xs text-paper/75" dir="auto">{pickLocalized(product, "name", locale)}</p>
+              <button ref={zoomClose} type="button" onClick={() => setZoomOpen(false)} aria-label={t("detail.zoomClose")} className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-paper transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
+                <X aria-hidden="true" className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-4">
+              <img src={shown} alt={pickLocalized(product, "name", locale)} className="max-h-[68vh] max-w-full object-contain transition-transform duration-200" style={{ transform: `scale(${zoomLevel})` }} />
+            </div>
+            <div className="flex items-center justify-center gap-3 border-t border-white/10 pt-3">
+              <button type="button" onClick={() => setZoomLevel((level) => Math.max(1, level - 1))} disabled={zoomLevel <= 1} aria-label={t("detail.zoomOut")} className="flex h-10 w-10 items-center justify-center border border-white/20 text-paper transition-colors hover:bg-white/10 disabled:opacity-40">
+                <ZoomOut aria-hidden="true" className="h-5 w-5" />
+              </button>
+              <span className="min-w-12 text-center font-mono text-xs text-paper/75" aria-live="polite">{zoomLevel}×</span>
+              <button type="button" onClick={() => setZoomLevel((level) => Math.min(3, level + 1))} disabled={zoomLevel >= 3} aria-label={t("detail.zoomIn")} className="flex h-10 w-10 items-center justify-center border border-white/20 text-paper transition-colors hover:bg-white/10 disabled:opacity-40">
+                <ZoomIn aria-hidden="true" className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ProductReviews productId={product.id} />
 
       {related.length > 0 && (
@@ -247,7 +305,11 @@ export default function ProductDetail() {
             <div className="mt-8 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
               {related.map((p, i) => (
                 <Reveal key={p.id} delay={i * 40}>
-                  <Link href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`} className="group flex h-full flex-col bg-white p-5 transition-colors hover:bg-paper">
+                  <Link href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`} className="group flex h-full flex-col bg-white transition-colors hover:bg-paper">
+                    <div className="aspect-[16/10] overflow-hidden border-b border-hairline bg-paper-2">
+                      <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
+                    </div>
+                    <div className="flex flex-1 flex-col p-5">
                     <span className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
                       NSN {p.nsn ?? "—"}
                     </span>
@@ -257,6 +319,7 @@ export default function ProductDetail() {
                     <span className="mt-3 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground group-hover:text-ink">
                       {t("detail.open")} →
                     </span>
+                    </div>
                   </Link>
                 </Reveal>
               ))}

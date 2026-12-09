@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@keyframes semel-mark-breathe {
+  0%, 100% { opacity: .82; transform: translateY(1px) scale(.96); }
+  50% { opacity: 1; transform: translateY(-2px) scale(1); }
+}
+
+.brand-loader-mark {
+  animation: semel-mark-breathe 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-loader-mark { animation: none; }
+}
+
 /* Tailwind v4 is CSS-first: no tailwind.config / postcss / autoprefixer.
    Dark mode is class-based (add `dark` on <html>/<body>); shadcn/ui token set. */
 @custom-variant dark (&:is(.dark *));

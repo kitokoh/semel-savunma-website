@@ -36,15 +36,13 @@ export type LegalDoc = {
 
 /** Données d'entreprise reprises telles quelles du site d'origine. */
 export const COMPANY = {
-  legalName: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ",
+  legalName: "SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ",
   address: "Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye",
   addressShort: "Tatlıcak Mah., Mesnevi-1 Sk., A Blok No: 43 B, Karatay / Konya",
   phone: "+90 532 345 18 74",
   phoneHref: "+905323451874",
   email: "info@semelsavunma.com",
-  mersis: "0619118706600001",
-  tradeRegistry: "64584",
-  taxOffice: "Meram",
-  taxNumber: "6191187066",
-  ncage: "TL832",
+  taxOffice: "Selçuk (Konya)",
+  taxNumber: "6191302258",
+  ncage: "TN127",
 } as const;

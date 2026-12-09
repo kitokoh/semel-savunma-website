@@ -26,7 +26,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "1. Taraflar ve kapsam" },
     {
       kind: "p",
-      text: "Satıcı: MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. MERSİS: 0619118706600001. Vergi dairesi: Meram. Vergi numarası: 6191187066. Adres ve iletişim bilgileri aşağıdadır.",
+      text: "Satıcı: SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. Vergi dairesi: Selçuk (Konya). Vergi numarası: 6191302258. Adres ve iletişim bilgileri aşağıdadır.",
     },
     {
       kind: "p",
@@ -94,7 +94,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "1. Parties et périmètre" },
     {
       kind: "p",
-      text: "Vendeur : MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. MERSIS : 0619118706600001. Centre fiscal : Meram. Numéro fiscal : 6191187066. L'adresse et les coordonnées figurent ci-dessous.",
+      text: "Vendeur : SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. Centre fiscal : Selçuk (Konya). Numéro fiscal : 6191302258. L'adresse et les coordonnées figurent ci-dessous.",
     },
     {
       kind: "p",
@@ -162,7 +162,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "١. الأطراف والنطاق" },
     {
       kind: "p",
-      text: "البائع: MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. رقم MERSIS: 0619118706600001. دائرة الضرائب: مرام. الرقم الضريبي: 6191187066. العنوان وبيانات الاتصال مدرجة أدناه.",
+      text: "البائع: SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. رقم دائرة الضرائب: سلجوق (قونية). الرقم الضريبي: 6191302258. العنوان وبيانات الاتصال مدرجة أدناه.",
     },
     {
       kind: "p",

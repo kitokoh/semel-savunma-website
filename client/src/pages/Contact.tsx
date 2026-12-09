@@ -282,7 +282,7 @@ export default function Contact() {
                   </div>
 
                   {/* Honest status: says whether mail delivery is actually wired. */}
-                  {delivery.data && !delivery.data.configured && (
+                  {delivery.data && (!delivery.data.configured || !delivery.data.enabled) && (
                     <p className="border-s-2 border-brand bg-paper-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
                       {t("con.successStored")}
                     </p>
@@ -359,18 +359,6 @@ export default function Contact() {
                     {t("con.legalIds")}
                   </p>
                   <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">
-                    <div className="flex gap-1.5">
-                      <dt>MERSİS</dt>
-                      <dd className="font-mono text-ink" dir="ltr">
-                        {COMPANY.mersis}
-                      </dd>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <dt>{t("legal.tradeRegistry")}</dt>
-                      <dd className="font-mono text-ink" dir="ltr">
-                        {COMPANY.tradeRegistry}
-                      </dd>
-                    </div>
                     <div className="flex gap-1.5">
                       <dt>{t("legal.taxOffice")}</dt>
                       <dd className="font-mono text-ink">{COMPANY.taxOffice}</dd>

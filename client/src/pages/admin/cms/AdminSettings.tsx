@@ -18,6 +18,7 @@ const GROUP_LABELS: Record<string, string> = {
   contact: "Coordonnées",
   social: "Réseaux sociaux",
   company: "Entreprise",
+  email: "E-mails et notifications",
   general: "Général",
 };
 
@@ -25,6 +26,7 @@ export default function AdminSettings() {
   const { t } = useI18n();
   const utils = trpc.useUtils();
   const list = trpc.cms.adminSettings.useQuery();
+  const emailStatus = trpc.cms.emailDeliveryStatus.useQuery();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -36,6 +38,10 @@ export default function AdminSettings() {
       utils.cms.publicSettings.invalidate();
     },
     onError: (e) => setMsg({ ok: false, text: e.message || t("cms.saveError") }),
+  });
+  const testEmail = trpc.cms.sendTestEmail.useMutation({
+    onSuccess: (r) => setMsg({ ok: r.sent, text: r.sent ? "E-mail de test envoyé." : r.detail }),
+    onError: (e) => setMsg({ ok: false, text: e.message || "Impossible d'envoyer l'e-mail de test." }),
   });
 
   const rows = (list.data ?? []) as SettingRow[];
@@ -74,7 +80,7 @@ export default function AdminSettings() {
                 value: draft[r.key] ?? r.value,
                 label: r.label,
                 group: r.group,
-                kind: r.kind as "text" | "textarea" | "email" | "tel" | "url",
+                kind: r.kind as "text" | "textarea" | "email" | "tel" | "url" | "toggle",
               })),
             })
           }
@@ -101,6 +107,28 @@ export default function AdminSettings() {
 
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
+      <section className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-paper/12 bg-steel p-4">
+        <div>
+          <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-paper/45">Connexion au service d’e-mail</p>
+          <p className={cn("mt-1 text-sm font-medium", emailStatus.data?.configured ? "text-emerald-300" : "text-amber-200")}>
+            {emailStatus.isLoading ? "Vérification…" : emailStatus.data?.configured ? "Clé d’envoi configurée" : "Clé d’envoi manquante"}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-paper/50">
+            {emailStatus.data?.configured
+              ? `Les alertes sont envoyées à ${emailStatus.data.recipient}.`
+              : "Ajoutez RESEND_API_KEY dans les secrets de l’hébergement. La clé reste hors de la base et de cet écran."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => testEmail.mutate()}
+          disabled={!emailStatus.data?.configured || testEmail.isPending}
+          className="btn btn--ghost btn--sm text-paper disabled:opacity-40"
+        >
+          {testEmail.isPending ? "Envoi…" : "Envoyer un e-mail de test"}
+        </button>
+      </section>
+
       {list.isSuccess && rows.length === 0 && (
         <p className="border border-paper/15 bg-steel px-4 py-10 text-center text-sm text-paper/50">
           {t("cms.empty")}
@@ -113,6 +141,11 @@ export default function AdminSettings() {
             <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand/80">
               {GROUP_LABELS[group] ?? group}
             </h3>
+          {group === "email" && (
+            <p className="mb-3 max-w-3xl text-xs leading-relaxed text-paper/45">
+              L’expéditeur doit être validé sur Resend. La clé API se configure uniquement dans les secrets sécurisés de l’hébergement.
+            </p>
+          )}
             <div className="space-y-3">
               {items.map((r) => {
                 const value = draft[r.key] ?? r.value;
@@ -129,7 +162,17 @@ export default function AdminSettings() {
                         {r.key}
                       </span>
                     </div>
-                    {multiline ? (
+                    {r.kind === "toggle" ? (
+                      <label className="flex min-h-11 items-center justify-between gap-4 text-sm text-paper/70">
+                        <span>{value === "true" ? "Activé" : "Désactivé"}</span>
+                        <input
+                          type="checkbox"
+                          checked={value === "true"}
+                          onChange={(e) => setDraft((d) => ({ ...d, [r.key]: String(e.target.checked) }))}
+                          className="h-5 w-5 accent-[var(--brand)]"
+                        />
+                      </label>
+                    ) : multiline ? (
                       <textarea
                         value={value}
                         onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
@@ -138,6 +181,7 @@ export default function AdminSettings() {
                       />
                     ) : (
                       <input
+                        type={r.kind === "email" ? "email" : r.kind === "tel" ? "tel" : r.kind === "url" ? "url" : "text"}
                         value={value}
                         onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
                         dir={r.kind === "email" || r.kind === "tel" || r.kind === "url" ? "ltr" : undefined}

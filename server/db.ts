@@ -1,7 +1,7 @@
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
-import { and, asc, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
@@ -968,6 +968,7 @@ export async function listProductsAdminPaged(query: {
   term?: string;
   status?: "active" | "inactive" | "all";
   categorySlug?: string;
+  missing?: "tr" | "fr" | "en" | "ar" | "ru";
 }) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
@@ -975,6 +976,16 @@ export async function listProductsAdminPaged(query: {
   if (query.status === "active") filters.push(eq(products.active, true));
   else if (query.status === "inactive") filters.push(eq(products.active, false));
   if (query.categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
+  if (query.missing) {
+    const column = {
+      tr: products.nameTr,
+      fr: products.nameFr,
+      en: products.nameEn,
+      ar: products.nameAr,
+      ru: products.nameRu,
+    }[query.missing];
+    filters.push(sql`coalesce(trim(${column}), '') = ''`);
+  }
   if (query.term?.trim()) {
     const t = `%${query.term.trim()}%`;
     filters.push(
@@ -996,6 +1007,23 @@ export async function listProductsAdminPaged(query: {
     db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
   ]);
   return { items, total: counted?.n ?? 0, page, pageSize };
+}
+
+/** Fiches du catalogue portant un nom dans chaque langue (écran admin). */
+export async function productTranslationStats() {
+  const filled = (column: AnyColumn) =>
+    sql<number>`count(*) filter (where coalesce(trim(${column}), '') <> '')::int`;
+  const [row] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      tr: filled(products.nameTr),
+      fr: filled(products.nameFr),
+      en: filled(products.nameEn),
+      ar: filled(products.nameAr),
+      ru: filled(products.nameRu),
+    })
+    .from(products);
+  return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0 };
 }
 
 export async function bulkUpdateProducts(ids: string[], patch: { active?: boolean; categorySlugs?: string[] }) {

@@ -67,6 +67,11 @@ Les détails et diagrammes sont dans
 [données](./docs/architecture/data-model.md) et
 [sécurité / rôles](./docs/architecture/security.md).
 
+Les **visuels produit** ont leur propre suivi (issue #20) :
+[`docs/visuels-produit.md`](./docs/visuels-produit.md) pour l'état du catalogue et
+[`docs/visuels-produit.csv`](./docs/visuels-produit.csv) pour la liste référence par
+référence (3 533 lignes, état de chaque image).
+
 ---
 
 ## Architecture

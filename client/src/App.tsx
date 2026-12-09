@@ -53,7 +53,18 @@ const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
 
 /** Écran de chargement minimal, sans saut de mise en page. */
 function Loading() {
-  return <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">…</div>;
+  const { t } = useI18n();
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center bg-paper px-6" role="status" aria-live="polite" aria-busy="true">
+      <div className="flex flex-col items-center gap-4 text-center">
+        <span className="relative flex h-24 w-24 items-center justify-center">
+          <span aria-hidden="true" className="absolute inset-1 rounded-full border border-brand/15 border-t-brand motion-reduce:animate-none animate-spin" />
+          <img src="/images/semel-eagle-icon.png" alt="" className="brand-loader-mark h-14 w-14 object-contain" />
+        </span>
+        <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-muted-foreground">{t("cat.loading")}</span>
+      </div>
+    </div>
+  );
 }
 
 /** Public pages share the marketing chrome (header + footer). */

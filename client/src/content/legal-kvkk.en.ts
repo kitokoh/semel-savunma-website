@@ -101,7 +101,7 @@ export const bodyEn: LegalBlock[] = [
   { kind: "h", text: "Data controller and requests" },
   {
     kind: "p",
-    text: "The data controller is MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. MERSIS No: 0619118706600001; trade registry number: 64584.",
+    text: "The data controller is SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ.",
   },
   {
     kind: "p",

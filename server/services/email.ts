@@ -12,24 +12,51 @@
 // truth ("envoyé" vs "clé non configurée").
 import { outboundFetch } from "../_core/fetch";
 import { env } from "../_core/env";
+import * as cms from "../cms";
 
 export type EmailOutcome =
   | { sent: true; id: string | null }
-  | { sent: false; reason: "not_configured" | "provider_error"; detail: string };
+  | { sent: false; reason: "not_configured" | "disabled" | "provider_error"; detail: string };
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
-/** True when a provider key is present — used to tell the UI what to expect. */
+/** The API key is a host secret and is never stored in the CMS database. */
 export function emailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY);
+  try {
+    return Boolean(env.secret("RESEND_API_KEY"));
+  } catch {
+    return false;
+  }
 }
 
-export function quoteRecipient(): string {
-  return env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com");
+const MAIL_SETTING_KEYS = [
+  "email.recipient",
+  "email.from",
+  "email.notify.quotes",
+  "email.notify.returns",
+  "email.notify.newOrders",
+  "email.notify.orderStatus",
+] as const;
+
+function enabled(value: string | undefined, fallback = true): boolean {
+  return value === undefined ? fallback : value === "true";
 }
 
-function fromAddress(): string {
-  return env.config("QUOTE_FROM_EMAIL", "Semel Savunma <onboarding@resend.dev>");
+async function mailPreferences() {
+  const values = await cms.readStoredSettings([...MAIL_SETTING_KEYS]);
+  return {
+    recipient: values["email.recipient"] ?? env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com"),
+    from: values["email.from"] ?? env.config("QUOTE_FROM_EMAIL", "Semel Savunma <onboarding@resend.dev>"),
+    notifyQuotes: enabled(values["email.notify.quotes"]),
+    notifyReturns: enabled(values["email.notify.returns"]),
+    notifyNewOrders: enabled(values["email.notify.newOrders"]),
+    notifyOrderStatus: enabled(values["email.notify.orderStatus"]),
+  };
+}
+
+export async function emailDeliveryStatus() {
+  const settings = await mailPreferences();
+  return { configured: emailConfigured(), ...settings };
 }
 
 function escapeHtml(s: string): string {
@@ -46,7 +73,11 @@ async function send(payload: {
   subject: string;
   html: string;
   replyTo?: string;
+  enabled?: boolean;
 }): Promise<EmailOutcome> {
+  if (payload.enabled === false) {
+    return { sent: false, reason: "disabled", detail: "Cette notification est désactivée dans les réglages e-mail." };
+  }
   if (!emailConfigured()) {
     return {
       sent: false,
@@ -55,6 +86,10 @@ async function send(payload: {
     };
   }
   try {
+    const settings = await mailPreferences();
+    if (!settings.from || /[\r\n]/.test(settings.from)) {
+      return { sent: false, reason: "provider_error", detail: "L'adresse d'expédition configurée est invalide." };
+    }
     const res = await outboundFetch(RESEND_ENDPOINT, {
       method: "POST",
       headers: {
@@ -62,7 +97,7 @@ async function send(payload: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: fromAddress(),
+        from: settings.from,
         to: payload.to,
         subject: payload.subject,
         html: payload.html,
@@ -105,6 +140,7 @@ export type QuoteEmailData = {
 
 /** Notifies the sales desk that a new quote request arrived. */
 export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOutcome> {
+  const settings = await mailPreferences();
   const rows: [string, string | null | undefined][] = [
     ["Nom", q.fullName],
     ["Société", q.company],
@@ -144,12 +180,13 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
     </div>`;
 
   return send({
-    to: [quoteRecipient()],
+    to: [settings.recipient],
     subject: `[Devis] ${q.productCode ? q.productCode + " — " : ""}${q.fullName}${
       q.company ? ` (${q.company})` : ""
     }`,
     html,
     replyTo: q.email,
+    enabled: settings.notifyQuotes,
   });
 }
 
@@ -161,6 +198,7 @@ export async function sendOrderStatusEmail(input: {
   statusLabel: string;
   note?: string | null;
 }): Promise<EmailOutcome> {
+  const settings = await mailPreferences();
   const html = `
     <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:600px">
       <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
@@ -187,6 +225,32 @@ export async function sendOrderStatusEmail(input: {
     to: [input.to],
     subject: `Commande ${input.reference} — ${input.statusLabel}`,
     html,
+    enabled: settings.notifyOrderStatus,
+  });
+}
+
+/** Notifies the sales desk when a signed-in customer creates an order. */
+export async function sendNewOrderNotification(input: {
+  reference: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  note?: string | null;
+}): Promise<EmailOutcome> {
+  const settings = await mailPreferences();
+  const html = `
+    <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
+      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#0047ba;margin:0 0 6px">Semel Savunma — nouvelle commande</p>
+      <h1 style="font-size:22px;margin:0 0 18px">${escapeHtml(input.reference)}</h1>
+      <p><strong>Client :</strong> ${escapeHtml(input.customerName || "Client")}</p>
+      <p><strong>E-mail :</strong> ${escapeHtml(input.customerEmail || "—")}</p>
+      ${input.note ? `<p style="white-space:pre-wrap;background:#f4f1eb;padding:14px">${escapeHtml(input.note)}</p>` : ""}
+    </div>`;
+  return send({
+    to: [settings.recipient],
+    subject: `[Commande] ${input.reference} — ${input.customerName || input.customerEmail || "Nouveau client"}`,
+    html,
+    replyTo: input.customerEmail ?? undefined,
+    enabled: settings.notifyNewOrders,
   });
 }
 
@@ -207,6 +271,7 @@ const RETURN_KIND_LABEL: Record<string, string> = {
 
 /** Notifies the sales desk that a return / cancellation request arrived. */
 export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailOutcome> {
+  const settings = await mailPreferences();
   const rows: [string, string | null | undefined][] = [
     ["E-mail", r.email],
     ["Numéro de commande", r.orderReference],
@@ -244,9 +309,20 @@ export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailO
     </div>`;
 
   return send({
-    to: [quoteRecipient()],
+    to: [settings.recipient],
     subject: `[Retour] ${r.orderReference} — ${RETURN_KIND_LABEL[r.kind] ?? r.kind}`,
     html,
     replyTo: r.email,
+    enabled: settings.notifyReturns,
+  });
+}
+
+/** Sends a delivery check only to the admin-configured recipient. */
+export async function sendTestEmail(): Promise<EmailOutcome> {
+  const settings = await mailPreferences();
+  return send({
+    to: [settings.recipient],
+    subject: "Semel Savunma — test de messagerie",
+    html: "<p>La configuration des e-mails Semel Savunma fonctionne.</p>",
   });
 }

@@ -425,7 +425,7 @@ const ORG = {
   "@type": "Organization",
   "@id": `${SITE_URL}/#organization`,
   name: "Semel Savunma",
-  legalName: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ.",
+  legalName: "SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LTD. ŞTİ.",
   url: SITE_URL,
   // Emblème sur fond bleu : lisible dans les aperçus de recherche et les cartes.
   logo: `${SITE_URL}/images/logo-semel-icon-512.png`,
@@ -445,7 +445,7 @@ const ORG = {
     email: COMPANY.email,
     availableLanguage: ["tr", "fr", "en", "ar", "ru"],
   },
-  identifier: { "@type": "PropertyValue", propertyID: "NCAGE", value: "TL832" },
+  identifier: { "@type": "PropertyValue", propertyID: "NCAGE", value: "TN127" },
   // Zone servie et profils de langue : le reste de l'identité (adresse,
   // téléphone, contact) est déjà au-dessus et ne doit pas être dupliqué.
   areaServed: { "@type": "Country", name: "TR" },
@@ -1393,7 +1393,7 @@ export function llmsTxt(): string {
   const lines = [
     "# Semel Savunma",
     "",
-    "> Semel Savunma (MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ., NCAGE TL832) is a defence company based in Konya, Türkiye. It manufactures and sources mechanical, hydraulic and electromechanical spare parts and components for military vehicle platforms (M113, M60/M48, M88, HMMWV, M939, M109/M110).",
+    "> Semel Savunma (SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LTD. ŞTİ., NCAGE TN127) is a defence company based in Konya, Türkiye. It manufactures and sources mechanical, hydraulic and electromechanical spare parts and components for military vehicle platforms (M113, M60/M48, M88, HMMWV, M939, M109/M110).",
     "",
     "## Key facts",
     "- Location: Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye",

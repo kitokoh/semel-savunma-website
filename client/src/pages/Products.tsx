@@ -6,6 +6,7 @@ import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { EmptyState, ErrorNote, PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { addToBasket } from "@/lib/basket";
 import { cn } from "@/lib/utils";
+import { ProductVisual } from "@/components/ProductVisual";
 
 const PAGE_SIZE = 24;
 
@@ -110,11 +111,12 @@ export default function Products() {
     locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
 
   function onOrder(productId: string) {
+    // Le panier reste local après une connexion : la sélection n'est pas perdue.
+    addToBasket(productId, 1);
     if (!user) {
       navigate("/giris");
       return;
     }
-    addToBasket(productId, 1);
     setAdded(productId);
     window.setTimeout(() => setAdded(null), 1800);
   }
@@ -375,6 +377,15 @@ export default function Products() {
                 </div>
               )}
 
+              {added && user && (
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-brand/20 bg-brand/[0.04] px-4 py-3 text-sm" role="status">
+                  <span className="text-ink">{t("acc.added")}</span>
+                  <Link href="/hesabim/yeni-siparis" className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline">
+                    {t("acc.newOrder")} →
+                  </Link>
+                </div>
+              )}
+
               {result.isLoading && <Spinner label={t("cat.loading")} />}
 
               {result.isError && (
@@ -402,14 +413,12 @@ export default function Products() {
                           <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
                             {t(`cat.cat.${p.category}` as "cat.cat.hydraulique")}
                           </span>
-                          {p.imageKey && (
-                            <img
-                              src={p.imageKey}
-                              alt=""
-                              loading="lazy"
-                              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                            />
-                          )}
+                          <ProductVisual
+                            src={p.imageKey}
+                            alt={pickLocalized(p, "name", locale)}
+                            category={p.category}
+                            code={p.stockCode ?? p.code}
+                          />
                         </div>
 
                         <div className="flex flex-1 flex-col p-5">

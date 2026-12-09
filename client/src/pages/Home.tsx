@@ -421,7 +421,7 @@ export default function Home() {
                 { b: "ISO 9001", s: "2015" },
                 { b: "ISO 14001", s: "2015" },
                 { b: "ISO 45001", s: "2018" },
-                { b: "NCAGE", s: "TL832 · NSPA" },
+                { b: "NCAGE", s: "TN127 · NSPA" },
               ].map((c) => (
                 <div key={c.b} className="bg-white px-4 py-5">
                   <b className="block font-display text-lg font-semibold text-ink">{c.b}</b>

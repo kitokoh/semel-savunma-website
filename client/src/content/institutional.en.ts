@@ -210,7 +210,7 @@ export const INSTITUTIONAL_EN: InstPage[] = [
           { title: "ISO 10002:2018", text: "Customer satisfaction and complaints handling" },
           { title: "ISO 3100:2018", text: "Risk management" },
           {
-            title: "NCAGE TL832",
+            title: "NCAGE TN127",
             text: "NATO commercial and government entity code · NSPA eProcurement registration",
           },
         ],

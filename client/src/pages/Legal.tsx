@@ -97,18 +97,6 @@ export default function Legal() {
               </p>
               <dl className="mt-4 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
                 <div className="flex gap-1.5">
-                  <dt>MERSİS</dt>
-                  <dd className="font-mono text-ink" dir="ltr">
-                    {COMPANY.mersis}
-                  </dd>
-                </div>
-                <div className="flex gap-1.5">
-                  <dt>{t("legal.tradeRegistry")}</dt>
-                  <dd className="font-mono text-ink" dir="ltr">
-                    {COMPANY.tradeRegistry}
-                  </dd>
-                </div>
-                <div className="flex gap-1.5">
                   <dt>{t("legal.taxOffice")}</dt>
                   <dd className="font-mono text-ink">{COMPANY.taxOffice}</dd>
                 </div>

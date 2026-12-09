@@ -3,6 +3,7 @@ import { Link, Redirect } from "wouter";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
+import { getBasket } from "@/lib/basket";
 
 export default function Login() {
   const { t } = useI18n();
@@ -27,7 +28,7 @@ export default function Login() {
 
   // Declarative redirect: waits until `user` actually exists, so the guard on
   // the target route does not bounce the freshly signed-in user back here.
-  if (user) return <Redirect to={user.role === "admin" ? "/admin" : "/hesabim"} />;
+  if (user) return <Redirect to={user.role === "admin" ? "/admin" : getBasket().length > 0 ? "/hesabim/yeni-siparis" : "/hesabim"} />;
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">

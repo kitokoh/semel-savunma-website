@@ -59,7 +59,16 @@ export default function AdminProducts() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [page, setPage] = useState(1);
-  const list = trpc.products.adminPaged.useQuery({ term: search || undefined, status, page, pageSize: 25 });
+  // Langue dont le nom manque sur la fiche : « toutes les langues » par défaut.
+  const [missing, setMissing] = useState<"" | Locale>("");
+  const list = trpc.products.adminPaged.useQuery({
+    term: search || undefined,
+    status,
+    missing: missing || undefined,
+    page,
+    pageSize: 25,
+  });
+  const stats = trpc.products.translationStats.useQuery();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -73,6 +82,7 @@ export default function AdminProducts() {
       setEditing(null);
       setDraft(EMPTY);
       list.refetch();
+      stats.refetch();
     },
     onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
   });
@@ -82,6 +92,7 @@ export default function AdminProducts() {
       setMsg({ ok: true, text: t("adm.saved") });
       setEditing(null);
       list.refetch();
+      stats.refetch();
     },
     onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
   });
@@ -155,6 +166,14 @@ export default function AdminProducts() {
         <div>
           <h2 className="font-display text-xl font-semibold text-paper">{t("adm.productsTitle")}</h2>
           <p className="mt-1 text-sm text-paper/50">{t("adm.productsSub")}</p>
+          <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
+            {t("adm.translationsCoverage")} ·{" "}
+            {stats.data
+              ? (["tr", "fr", "en", "ar", "ru"] as Locale[])
+                  .map((l) => `${LOCALE_META[l].short} ${stats.data[l]}/${stats.data.total}`)
+                  .join(" · ")
+              : "…"}
+          </p>
         </div>
         <button
           type="button"
@@ -197,6 +216,19 @@ export default function AdminProducts() {
           <option value="active">{t("adm.active")}</option>
           <option value="inactive">{t("adm.inactive")}</option>
         </select>
+        <select
+          value={missing}
+          onChange={(e) => { setMissing(e.target.value as "" | Locale); setPage(1); }}
+          className="select border-paper/25 bg-ink/50 text-paper"
+          aria-label={t("adm.missingTranslation")}
+        >
+          <option value="">{t("adm.allLanguages")}</option>
+          {(["tr", "fr", "en", "ar", "ru"] as Locale[]).map((l) => (
+            <option key={l} value={l}>
+              {t("adm.missingTranslation")} · {LOCALE_META[l].short}
+            </option>
+          ))}
+        </select>
         <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
       </div>
 
@@ -215,6 +247,7 @@ export default function AdminProducts() {
                 <th>{t("nav.products")}</th>
                 <th>{t("adm.category")}</th>
                 <th>{t("adm.platform")}</th>
+                <th>{t("adm.languages")}</th>
                 <th>{t("acc.status")}</th>
                 <th />
               </tr>
@@ -233,6 +266,26 @@ export default function AdminProducts() {
                   </td>
                   <td className="text-[0.6875rem] text-paper/60">{t(`cat.cat.${p.category}` as "cat.cat.mecanique")}</td>
                   <td className="text-[0.6875rem] text-paper/60">{p.platform}</td>
+                  <td>
+                    <span className="flex gap-1.5">
+                      {(["tr", "fr", "en", "ar", "ru"] as Locale[]).map((l) => {
+                        const value = p[`name${cap(l)}` as "nameFr"];
+                        const done = typeof value === "string" && value.trim() !== "";
+                        return (
+                          <span
+                            key={l}
+                            title={`${LOCALE_META[l].short} : ${done ? value : t("adm.missingTranslation")}`}
+                            className={cn(
+                              "font-mono text-[0.5625rem] uppercase",
+                              done ? "text-emerald-300" : "text-paper/25",
+                            )}
+                          >
+                            {LOCALE_META[l].short}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  </td>
                   <td>
                     <span className={cn("font-mono text-[0.625rem] uppercase", p.active ? "text-emerald-300" : "text-paper/35")}>
                       {p.active ? t("adm.active") : t("adm.inactive")}

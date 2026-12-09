@@ -23,10 +23,6 @@ export default function SiteFooter() {
                 </dd>
               </div>
               <div className="flex gap-2">
-                <dt>MERSİS</dt>
-                <dd dir="ltr">{COMPANY.mersis}</dd>
-              </div>
-              <div className="flex gap-2">
                 <dt>{t("footer.taxNumber")}</dt>
                 <dd dir="ltr">{COMPANY.taxNumber}</dd>
               </div>
@@ -141,10 +137,6 @@ export default function SiteFooter() {
         <div className="mt-12 flex flex-col gap-2 border-t border-paper/10 pt-6 text-[0.6875rem] text-paper/40 sm:flex-row sm:items-center sm:justify-between">
           <span>
             © {year} {COMPANY.legalName} {t("footer.rights")}
-          </span>
-          <span className="font-mono" dir="ltr">
-            {t("footer.taxLine")} {COMPANY.taxOffice} / {COMPANY.taxNumber} · {t("footer.registryLine")}{" "}
-            {COMPANY.tradeRegistry}
           </span>
         </div>
       </div>

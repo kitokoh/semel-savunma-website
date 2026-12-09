@@ -12,7 +12,7 @@ export const bodyEn: LegalBlock[] = [
   { kind: "h", text: "1. Parties and scope" },
   {
     kind: "p",
-    text: "Seller: MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ. MERSIS: 0619118706600001. Tax office: Meram. Tax number: 6191187066. The address and contact details are set out below.",
+    text: "Seller: SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. Tax office: Selçuk (Konya). Tax number: 6191302258. The address and contact details are set out below.",
   },
   {
     kind: "p",
