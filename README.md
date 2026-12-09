@@ -248,6 +248,19 @@ React 19 + Vite + Tailwind v4, routage par **wouter**.
   vitrine vide. Les vignettes passent par `ProductVisual`, qui sert un visuel de
   secours quand la photo manque — c'est le cas des 25 références dont l'image
   était le logo de l'entreprise (migration `0028`).
+- **Contact** (`client/src/pages/Contact.tsx`) : formulaire groupé en trois
+  repères (coordonnées, besoin), compteur de caractères sur le message (limite
+  serveur 4 000), bouton « Vider le formulaire », et une colonne de contact
+  direct en tête — e-mail, téléphone, WhatsApp et itinéraire cliquables, plus
+  une copie de l'adresse (`navigator.clipboard`, silencieuse si le contexte la
+  refuse). Le bandeau qui dit que l'envoi automatique d'e-mail n'est pas
+  configuré est conservé : il annonce l'état réel, il ne le masque pas.
+- **Pied de page** (`client/src/components/SiteFooter.tsx`) : accroche de
+  marque, identifiants défense en lignes alignées, quatre colonnes de liens
+  (navigation, entreprise, mentions légales + achats, contact), puis un bandeau
+  de bas de page avec les certifications publiées, l'origine (Konya) et un
+  bouton « Haut de page ». Les intitulés de colonne sont des `h2`, l'adresse
+  est un `<address>` : la structure reste lisible par un lecteur d'écran.
 
 ### 5. Multilingue
 

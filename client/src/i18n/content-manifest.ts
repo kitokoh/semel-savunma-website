@@ -764,6 +764,20 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "cap.jumpCta": { page: "capabilities", section: "cap", label: "Devis" },
   "cap.platformSearch": { page: "capabilities", section: "cap", label: "Chercher sur cette plateforme" },
   "legal.contents": { page: "global", section: "legal", label: "Sommaire" },
+  "con.step1": { page: "contact", section: "con", label: "1 — Demande" },
+  "con.step2": { page: "contact", section: "con", label: "2 — Coordonnées" },
+  "con.step3": { page: "contact", section: "con", label: "3 — Description du besoin" },
+  "con.optional": { page: "contact", section: "con", label: "facultatif" },
+  "con.copyEmail": { page: "contact", section: "con", label: "Copier l'e-mail" },
+  "con.copied": { page: "contact", section: "con", label: "Copié" },
+  "con.directTitle": { page: "contact", section: "con", label: "Contact direct" },
+  "con.directBody": { page: "contact", section: "con", label: "Si vous préférez écrire sans passer par le formulaire, l'e-mail et le …" },
+  "con.reset": { page: "contact", section: "con", label: "Vider le formulaire" },
+  "footer.tagline": { page: "global", section: "footer", label: "Production et approvisionnement pour véhicules militaires" },
+  "footer.certs": { page: "global", section: "footer", label: "Certifications" },
+  "footer.madeIn": { page: "global", section: "footer", label: "Production à Konya, Türkiye" },
+  "footer.top": { page: "global", section: "footer", label: "Haut de page" },
+  "footer.whatsapp": { page: "contact", section: "footer", label: "Écrire sur WhatsApp" },
 };
 
 export const CONTENT_PAGES = [

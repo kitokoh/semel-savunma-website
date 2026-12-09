@@ -36,6 +36,9 @@ export default function Contact() {
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [result, setResult] = useState<{ reference: string; emailSent: boolean } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Un visiteur sans formulaire (ou dont l'envoi échoue) doit pouvoir joindre
+  // l'équipe : le bouton copie l'adresse et confirme pendant deux secondes.
+  const [copied, setCopied] = useState(false);
 
   const delivery = trpc.quotes.deliveryStatus.useQuery();
   const submit = trpc.quotes.submit.useMutation();
@@ -151,6 +154,7 @@ export default function Contact() {
                       {submitError}
                     </div>
                   )}
+                  <p className="step-mark">{t("con.step2")}</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="field">
                       <label htmlFor="fullName">
@@ -237,7 +241,7 @@ export default function Contact() {
                       />
                     </div>
 
-                    <div className="field sm:col-span-2">
+                    <div className="field">
                       <label htmlFor="quantity">{t("con.quantity")}</label>
                       <input
                         id="quantity"
@@ -250,6 +254,7 @@ export default function Contact() {
                     </div>
                   </div>
 
+                  <p className="step-mark">{t("con.step3")}</p>
                   <div className="field">
                     <label htmlFor="message">
                       {t("con.message")} <span className="text-brand">*</span>
@@ -262,8 +267,18 @@ export default function Contact() {
                       className={`textarea ${errors.message ? "input--error" : ""}`}
                       placeholder={t("con.messagePh")}
                       aria-invalid={Boolean(errors.message)}
+                      maxLength={4000}
                     />
-                    {errors.message && <span className="text-xs text-destructive">{errors.message}</span>}
+                    <div className="flex items-baseline justify-between gap-2">
+                      {errors.message ? (
+                        <span className="text-xs text-destructive">{errors.message}</span>
+                      ) : (
+                        <span className="text-[0.6875rem] text-muted-foreground">{t("con.messagePh")}</span>
+                      )}
+                      <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
+                        {form.message.trim().length} / 4000
+                      </span>
+                    </div>
                   </div>
 
                   {submit.isError && (
@@ -276,9 +291,23 @@ export default function Contact() {
                     <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
                       * {t("con.required")}
                     </span>
-                    <button type="submit" disabled={busy} className="btn btn--primary">
-                      {busy ? t("con.sending") : t("con.submit")} <span className="arw">→</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForm(EMPTY);
+                          setErrors({});
+                          setSubmitError(null);
+                        }}
+                        disabled={busy}
+                        className="btn btn--ghost btn--sm text-ink"
+                      >
+                        {t("con.reset")}
+                      </button>
+                      <button type="submit" disabled={busy} className="btn btn--primary">
+                        {busy ? t("con.sending") : t("con.submit")} <span className="arw">→</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Honest status: says whether mail delivery is actually wired. */}
@@ -295,6 +324,67 @@ export default function Contact() {
           {/* ── SIDEBAR ── */}
           <Reveal>
             <div className="space-y-6">
+              {/* Le premier bloc de la colonne est ce qu'un visiteur pressé
+                  cherche : écrire, appeler, venir. Tout y est cliquable. */}
+              <div className="border border-hairline bg-white p-6">
+                <h3 className="mb-1 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
+                  {t("con.directTitle")}
+                </h3>
+                <p className="mb-4 text-xs leading-relaxed text-muted-foreground">{t("con.directBody")}</p>
+                <div className="grid gap-2">
+                  <a href={`mailto:${COMPANY.email}`} className="contact-row" dir="ltr">
+                    <span className="contact-row__k">{t("con.emailLabel")}</span>
+                    <span className="contact-row__v">{COMPANY.email}</span>
+                    <span aria-hidden="true" className="contact-row__a">→</span>
+                  </a>
+                  <a href={`tel:${COMPANY.phoneHref}`} className="contact-row" dir="ltr">
+                    <span className="contact-row__k">{t("con.phoneLabel")}</span>
+                    <span className="contact-row__v">{COMPANY.phone}</span>
+                    <span aria-hidden="true" className="contact-row__a">→</span>
+                  </a>
+                  <a
+                    href={`https://wa.me/${COMPANY.phoneHref.replace("+", "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="contact-row"
+                  >
+                    <span className="contact-row__k">WhatsApp</span>
+                    <span className="contact-row__v">{t("footer.whatsapp")}</span>
+                    <span aria-hidden="true" className="contact-row__a">↗</span>
+                  </a>
+                  <a
+                    href="https://www.google.com/maps/search/?api=1&query=Tatl%C4%B1cak+Mahallesi+Mesnevi-1+Sokak+A+Blok+No+43+B+Karatay+Konya"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="contact-row"
+                  >
+                    <span className="contact-row__k">{t("con.mapLabel")}</span>
+                    <span className="contact-row__v">{t("con.mapCta")}</span>
+                    <span aria-hidden="true" className="contact-row__a">↗</span>
+                  </a>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(COMPANY.email).then(
+                        () => {
+                          setCopied(true);
+                          window.setTimeout(() => setCopied(false), 2000);
+                        },
+                        // Presse-papiers refusé (contexte non sécurisé) : le lien
+                        // mailto au-dessus reste la voie normale.
+                        () => setCopied(false),
+                      );
+                    }}
+                    className="btn btn--ghost btn--sm text-ink"
+                  >
+                    {copied ? t("con.copied") : t("con.copyEmail")}
+                  </button>
+                  <span className="text-[0.6875rem] text-muted-foreground">{t("con.hoursLabel")} · {t("footer.hours")}</span>
+                </div>
+              </div>
+
               <div className="border border-hairline bg-paper-2 p-6">
                 <h3 className="mb-4 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
                   {t("con.infoTitle")}
@@ -305,51 +395,8 @@ export default function Contact() {
                     <dd className="mt-0.5 whitespace-pre-line font-medium text-ink">{t("con.addressValue")}</dd>
                   </div>
                   <div>
-                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.phoneLabel")}</dt>
-                    <dd className="mt-0.5">
-                      <a href={`tel:${COMPANY.phoneHref}`} dir="ltr" className="font-medium text-ink hover:text-brand">
-                        {COMPANY.phone}
-                      </a>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.emailLabel")}</dt>
-                    <dd className="mt-0.5">
-                      <a href={`mailto:${COMPANY.email}`} dir="ltr" className="font-medium text-ink hover:text-brand">
-                        {COMPANY.email}
-                      </a>
-                    </dd>
-                  </div>
-                  <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.hoursLabel")}</dt>
                     <dd className="mt-0.5 font-medium text-ink">{t("footer.hours")}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">WhatsApp</dt>
-                    <dd className="mt-0.5">
-                      <a
-                        href={`https://wa.me/${COMPANY.phoneHref.replace("+", "")}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        dir="ltr"
-                        className="font-medium text-ink hover:text-brand"
-                      >
-                        {COMPANY.phone}
-                      </a>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.mapLabel")}</dt>
-                    <dd className="mt-0.5">
-                      <a
-                        href="https://www.google.com/maps/search/?api=1&query=Tatl%C4%B1cak+Mahallesi+Mesnevi-1+Sokak+A+Blok+No+43+B+Karatay+Konya"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-ink hover:text-brand"
-                      >
-                        {t("con.mapCta")} ↗
-                      </a>
-                    </dd>
                   </div>
                 </dl>
 
@@ -367,12 +414,6 @@ export default function Contact() {
                       <dt>{t("legal.taxNumber")}</dt>
                       <dd className="font-mono text-ink" dir="ltr">
                         {COMPANY.taxNumber}
-                      </dd>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <dt>NCAGE</dt>
-                      <dd className="font-mono text-ink" dir="ltr">
-                        {COMPANY.ncage}
                       </dd>
                     </div>
                     {/* Inscription OTAN publiée par la société (issue #13). */}
