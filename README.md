@@ -201,6 +201,14 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
   même page) ; URL inconnue → **404 réel** ; `/admin` → `noindex, nofollow`.
 - **SEO éditable** : titres et descriptions peuvent être surchargés depuis
   l'admin (lus en base, cache 60 s non bloquant).
+- **Vérifier après chaque mise en ligne** : `/robots.txt`, `/sitemap.xml` et
+  `/llms.txt` doivent répondre **200**. Au 9 décembre 2026, le domaine
+  `www.semelsavunma.com` sert encore le site précédent (PHP derrière nginx,
+  `Set-Cookie: PHPSESSID`, `Server: nginx`) : ces trois adresses y répondent
+  **404**, et `/api/health` aussi. La même version lancée localement en
+  production (`NODE_ENV=production node dist/index.js`) les sert toutes en 200,
+  avec 17 866 URL au sitemap. Tant que le domaine pointe ailleurs, le balisage
+  décrit ici n'est vu par aucun moteur : la mise en service reste à faire.
 
 **Performance.** Compression gzip/brotli de toutes les réponses texte (page
 d'accueil ≈ 6,9 Ko → 2,35 Ko), `Cache-Control: immutable` sur les assets hashés

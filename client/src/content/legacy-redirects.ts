@@ -6,6 +6,12 @@
  * donc pas répondre 404 avant que le client ne la redirige.
  */
 export const LEGACY_REDIRECTS: Record<string, string> = {
+  // Routes du site semelsavunma.com actuellement en ligne.
+  "/hakkimizda": "/kurumsal",
+  "/faaliyet-alanlarimiz": "/kabiliyetler",
+  "/urunlerimiz": "/urunler",
+  "/tank-envanteri": "/urunler",
+
   // Pages institutionnelles
   "/sayfa/kurumsal": "/kurumsal",
   "/sayfa/ar-ge": "/kurumsal/arge",

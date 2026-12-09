@@ -202,6 +202,20 @@ export async function permanentRedirectFor(rawPath: string): Promise<string | nu
   const legacy = LEGACY_REDIRECTS[clean];
   if (legacy) return `/${locale}${legacy === "/" ? "" : legacy}`;
 
+  // Le site semelsavunma.com expose ses fiches sous
+  // `/tr/urunlerimiz/<slug>`. Les anciennes fiches ont été reprises dans le
+  // catalogue ; leur slug (NSN ou P/N) permet de retrouver le code canonique.
+  const oldProduct = segmentAfter(clean, "/urunlerimiz/");
+  if (oldProduct) {
+    try {
+      const product = await resolveProduct(decodeSafe(oldProduct).replace(/\/$/, ""));
+      if (product) return `/${locale}/urun/${encodeURIComponent(productCanonicalCode(product))}`;
+    } catch {
+      // Une base indisponible ne doit pas transformer une ancienne adresse en
+      // redirection erronée ; la suite du rendu décidera du statut de la page.
+    }
+  }
+
   // Anciennes URL de catégorie (`/kategori/<slug>`) : le catalogue les reprend
   // en filtre. Les slugs sont ceux du site d'origine, conservés à l'import.
   const category = segmentAfter(clean, "/kategori/");
