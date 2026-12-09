@@ -10,6 +10,107 @@
   animation: semel-mark-breathe 1.6s ease-in-out infinite;
 }
 
+@keyframes semel-page-enter {
+  0% { opacity: 0; transform: translate3d(0, 2rem, 0) scale(1.28); }
+  18% { opacity: 1; }
+  72% { opacity: .9; transform: translate3d(0, 0, 0) scale(.78); }
+  100% { opacity: 0; transform: translate3d(0, -.5rem, 0) scale(.72); }
+}
+
+@keyframes semel-transition-exit {
+  0%, 72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes semel-transition-halo {
+  0%, 100% { opacity: .45; transform: scale(.94); }
+  50% { opacity: .9; transform: scale(1.06); }
+}
+
+.semel-page-transition {
+  position: fixed;
+  z-index: 200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgba(13, 17, 23, .96);
+  color: #f6f4ef;
+  pointer-events: none;
+  animation: semel-transition-exit .82s ease both;
+}
+.semel-page-transition__frame {
+  position: relative;
+  display: grid;
+  width: min(64vw, 19rem);
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, rgba(0, 71, 186, .3), rgba(13, 17, 23, .96) 70%);
+  box-shadow: 0 0 0 1rem rgba(255, 255, 255, .025), 0 1.5rem 5rem rgba(0, 0, 0, .45);
+}
+.semel-page-transition__vehicle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  animation: semel-page-enter .82s cubic-bezier(.2, .75, .25, 1) both;
+}
+.semel-page-transition__halo {
+  position: absolute;
+  z-index: 2;
+  inset: .45rem;
+  border: 1px solid rgba(255, 255, 255, .58);
+  border-top-color: #4b91ff;
+  border-radius: 50%;
+  animation: semel-transition-halo 1.6s ease-in-out infinite;
+}
+.semel-page-transition__solo-mark {
+  position: relative;
+  z-index: 1;
+  width: 5rem;
+  height: 5rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0 .9rem rgba(255, 255, 255, .22));
+  animation: semel-mark-breathe 1.6s ease-in-out infinite;
+}
+.semel-page-transition__badge {
+  position: absolute;
+  z-index: 3;
+  right: 1.4rem;
+  bottom: 1.4rem;
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(13, 17, 23, .78);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(8px);
+}
+.semel-page-transition__badge img {
+  width: 1.7rem;
+  height: 1.7rem;
+  object-fit: contain;
+  animation: semel-mark-breathe 1.6s ease-in-out infinite;
+}
+.semel-page-transition__label {
+  position: absolute;
+  top: calc(50% + min(32vw, 9.5rem) + 1.7rem);
+  max-width: calc(100vw - 2rem);
+  overflow: hidden;
+  color: rgba(246, 244, 239, .72);
+  font: 600 .65rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .18em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 @keyframes semel-hero-frame {
   0% { opacity: 0; transform: scale(1.025); }
   4%, 38% { opacity: 1; transform: scale(1.09); }
@@ -55,6 +156,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .brand-loader-mark { animation: none; }
+  .semel-page-transition { animation-duration: .22s; }
+  .semel-page-transition__vehicle { animation-duration: .22s; }
+  .semel-page-transition__solo-mark, .semel-page-transition__badge img, .semel-page-transition__halo { animation: none; }
 }
 
 /* Tailwind v4 is CSS-first: no tailwind.config / postcss / autoprefixer.
@@ -396,8 +500,10 @@
     opacity: 0.1;
     pointer-events: none;
   }
+  /* les photos du catalogue sont déjà encadrées et filigranées : aucune ombre
+     ni filet ajouté par le CSS, qui doublerait ceux du fichier */
   .pv__photo {
-    filter: drop-shadow(0 6px 14px rgba(21, 54, 94, 0.12));
+    filter: none;
   }
 
   /* ── pied de page ── */

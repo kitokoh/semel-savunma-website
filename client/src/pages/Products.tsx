@@ -306,7 +306,11 @@ export default function Products() {
                       <li key={c.slug}>
                         <button
                           type="button"
-                          onClick={() => setQuery({ kategori: c.slug, sayfa: null })}
+                          onClick={() => {
+                            const platformName = pickLocalized(c, "name", locale);
+                            window.dispatchEvent(new CustomEvent("semel:platform-transition", { detail: { platform: platformName } }));
+                            setQuery({ kategori: c.slug, sayfa: null });
+                          }}
                           aria-pressed={slug === c.slug}
                           className={cn(
                             "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",

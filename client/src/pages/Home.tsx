@@ -191,7 +191,7 @@ export default function Home() {
             />
           </Reveal>
 
-          <div className="grid gap-px bg-paper/12 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <Reveal key={i} delay={i * 70}>
                 <article className="group flex h-full flex-col bg-white transition-shadow duration-300 hover:shadow-[0_18px_45px_-28px_rgba(13,17,23,0.45)]">
@@ -253,6 +253,7 @@ export default function Home() {
                   type="button"
                   onClick={() => {
                     setPlatform(platform === p.name ? null : p.name);
+                    window.dispatchEvent(new CustomEvent("semel:platform-transition", { detail: { platform: p.name, image: p.img } }));
                     // Le résultat du filtre est plus bas dans la page : on y va.
                     document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}

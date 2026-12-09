@@ -245,11 +245,10 @@ export default function Capabilities() {
       </section>
 
       {/* ── R&D ── */}
-      <section id="arge" className="scroll-mt-24 bg-ink py-16 text-paper md:py-24">
+      <section id="arge" className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
-              light
               eyebrow={t("cap.3num")}
               title={
                 <>
@@ -262,7 +261,18 @@ export default function Capabilities() {
             />
           </Reveal>
 
-          <div className="grid gap-px bg-paper/12 md:grid-cols-3">
+          <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-stretch">
+            <Reveal>
+              <figure className="group relative h-full min-h-[20rem] overflow-hidden bg-ink">
+                <img src="/images/metrology.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/10 to-transparent" aria-hidden="true" />
+                <figcaption className="absolute inset-x-0 bottom-0 p-5 text-white md:p-7">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-white/70">{t("cap.3num")}</span>
+                  <p className="display-sm mt-2 max-w-sm">{t("cap.3title")}</p>
+                </figcaption>
+              </figure>
+            </Reveal>
+            <div className="flex flex-col gap-3">
             {[
               {
                 t: T("Tersine mühendislik", "Rétro-ingénierie", "الهندسة العكسية", "Reverse engineering", "Обратный инжиниринг"),
@@ -296,13 +306,18 @@ export default function Capabilities() {
               },
             ].map((c, i) => (
               <Reveal key={i} delay={i * 60}>
-                <div className="h-full bg-ink p-6 md:p-8">
-                  <span className="font-mono text-[0.625rem] text-brand">0{i + 1}</span>
-                  <h3 className="display-sm mt-3 text-paper">{L(c.t)}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-paper/60">{L(c.b)}</p>
+                <div className="h-full border border-hairline bg-white p-5 md:p-6">
+                  <div className="flex items-start gap-4">
+                    <span className="font-mono text-xs text-brand">0{i + 1}</span>
+                    <div>
+                      <h3 className="display-sm text-ink">{L(c.t)}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{L(c.b)}</p>
+                    </div>
+                  </div>
                 </div>
               </Reveal>
             ))}
+            </div>
           </div>
         </div>
       </section>

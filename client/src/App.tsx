@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
 import { useAuth } from "./_core/useAuth";
@@ -63,6 +63,79 @@ function Loading() {
         </span>
         <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-muted-foreground">{t("cat.loading")}</span>
       </div>
+    </div>
+  );
+}
+
+type TransitionVisual = { image: string | null; label: string };
+
+function platformVisual(value: string): string {
+  const name = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (name.includes("m113") || name.includes("m577") || name.includes("m901")) return "/images/hero-m113.jpg";
+  if (name.includes("m88")) return "/images/recovery-m88.jpg";
+  if (name.includes("hmmwv") || name.includes("humvee") || name.includes("m1117")) return "/images/hmmwv.jpg";
+  if (name.includes("m939") || name.includes("5-ton") || name.includes("m911")) return "/images/truck-m939.jpg";
+  if (name.includes("m109") || name.includes("m110") || name.includes("m198")) return "/images/apc.jpg";
+  if (name.includes("leopard") || name.includes("m60") || name.includes("m48") || name.includes("abrams") || name.includes("bradley")) return "/images/tank.jpg";
+  return "/images/hero-vehicle.jpg";
+}
+
+/** Transition brève et identifiable pour les changements de page et de plateforme. */
+function PageTransition() {
+  const [visual, setVisual] = useState<TransitionVisual | null>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (next: TransitionVisual) => {
+      if (timer) clearTimeout(timer);
+      setVisual(next);
+      timer = setTimeout(() => setVisual(null), window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 220 : 820);
+    };
+
+    const onClick = (event: MouseEvent) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!target || target.target === "_blank" || target.hasAttribute("download")) return;
+      const destination = new URL(target.href, window.location.href);
+      if (destination.origin !== window.location.origin || destination.pathname === window.location.pathname) return;
+
+      const query = destination.searchParams.get("q")?.trim() ?? "";
+      const isProductRoute = /\/urun(?:ler)?(?:\/|$)/i.test(destination.pathname);
+      const image = query ? platformVisual(query) : isProductRoute ? "/images/vehicle-detail.jpg" : null;
+      show({ image, label: query || "Semel Savunma" });
+    };
+
+    const onPlatformSelect = (event: Event) => {
+      const detail = (event as CustomEvent<{ platform: string; image?: string }>).detail;
+      if (detail?.platform) show({ image: detail.image ?? platformVisual(detail.platform), label: detail.platform });
+    };
+
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("semel:platform-transition", onPlatformSelect);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("semel:platform-transition", onPlatformSelect);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  if (!visual) return null;
+  return (
+    <div className="semel-page-transition" role="status" aria-live="polite" aria-busy="true" aria-label={`${visual.label} — Semel Savunma`}>
+      <div className="semel-page-transition__frame">
+        <span className="semel-page-transition__halo" aria-hidden="true" />
+        {visual.image ? (
+          <>
+            <img className="semel-page-transition__vehicle" src={visual.image} alt="" aria-hidden="true" />
+            <span className="semel-page-transition__badge" aria-hidden="true">
+              <img src="/images/logo-semel-mark.png" alt="" />
+            </span>
+          </>
+        ) : (
+          <img className="semel-page-transition__solo-mark" src="/images/logo-semel-mark.png" alt="" aria-hidden="true" />
+        )}
+      </div>
+      <span className="semel-page-transition__label">{visual.label}</span>
     </div>
   );
 }
@@ -371,6 +444,7 @@ function LocalizedRoutes() {
 export default function App() {
   return (
     <ContentProvider>
+      <PageTransition />
       <LocalizedRoutes />
     </ContentProvider>
   );

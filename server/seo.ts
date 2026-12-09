@@ -30,7 +30,7 @@ import type { productCategories, products } from "../drizzle/schema";
 /** Une ligne du catalogue, telle que la renvoie `getProductByCode`. */
 type ProductRow = typeof products.$inferSelect;
 
-export const SITE_URL = (process.env.SITE_URL ?? "https://www.semelsavunma.com").replace(/\/$/, "");
+export const SITE_URL = (process.env.SITE_URL ?? "https://semelsavunma.com.tr").replace(/\/$/, "");
 export const DEFAULT_LOCALE: Locale = "tr";
 
 export type RouteDef = {

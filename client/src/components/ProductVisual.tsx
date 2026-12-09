@@ -41,14 +41,18 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
       {/* fond commun : papier clair, trame technique, marque en filigrane */}
       <div aria-hidden="true" className="pv__bg absolute inset-0" />
       <div aria-hidden="true" className="pv__grid absolute inset-0" />
-      <img
-        src="/images/logo-semel-mark.png"
-        alt=""
-        aria-hidden="true"
-        loading="lazy"
-        decoding="async"
-        className="pv__mark absolute end-2 bottom-2 z-[1] w-[16%] max-w-[4.5rem] min-w-[2rem]"
-      />
+      {/* Filigrane du cadre de secours : les photos du catalogue le portent
+          déjà dans leur fichier (scripts/python/visuels_produit.py). */}
+      {(!src || failed) && (
+        <img
+          src="/images/logo-semel-mark.png"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          className="pv__mark absolute end-2 bottom-2 z-[1] w-[16%] max-w-[4.5rem] min-w-[2rem]"
+        />
+      )}
 
       {src && !failed ? (
         // La photo garde sa propre mise en page : elle est posée sur le fond
@@ -60,7 +64,7 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="pv__photo relative z-[2] max-h-[86%] max-w-[86%] object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+          className="pv__photo absolute inset-0 z-[2] h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
         />
       ) : (
         <div role="img" aria-label={alt} className="relative z-[2] flex flex-col items-center justify-center gap-3 px-4 text-center">
@@ -70,8 +74,7 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
           {code && <span className="font-mono text-[0.625rem] tracking-[0.14em] text-brand/80" dir="ltr">{code}</span>}
         </div>
       )}
-      <span aria-hidden="true" className="absolute bottom-3 start-3 z-[3] h-2 w-2 border-s border-b border-brand/35" />
-      <span aria-hidden="true" className="absolute bottom-3 end-3 z-[3] h-2 w-2 border-e border-b border-brand/35" />
+
     </div>
   );
 }

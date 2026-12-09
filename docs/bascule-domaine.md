@@ -1,4 +1,4 @@
-# Basculer `www.semelsavunma.com` vers cette application
+# Basculer vers `semelsavunma.com.tr`
 
 Constat du **9 décembre 2026** : le domaine sert encore le site précédent
 (PHP derrière nginx, `Set-Cookie: PHPSESSID`, `<meta name="author" content="ikidijital">`).
@@ -64,7 +64,7 @@ gcloud builds submit --tag <REGION>-docker.pkg.dev/<PROJECT_ID>/semel-savunma/ap
 gcloud run deploy semel-savunma \
   --image <REGION>-docker.pkg.dev/<PROJECT_ID>/semel-savunma/app:latest \
   --region <REGION> --allow-unauthenticated --port 3000 \
-  --set-env-vars NODE_ENV=production,DB_DRIVER=tcp,SITE_URL=https://www.semelsavunma.com \
+  --set-env-vars NODE_ENV=production,DB_DRIVER=tcp,SITE_URL=https://semelsavunma.com.tr \
   --set-secrets DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest
 ```
 
@@ -124,24 +124,19 @@ sachant que la propagation prend de quelques minutes à quelques heures.
 1. **Relever les enregistrements actuels** (`A`, `AAAA`, `CNAME`, `MX`, `TXT`)
    et les conserver hors ligne. Les enregistrements `MX` et `TXT` (messagerie,
    vérifications) **ne doivent pas** être touchés.
-2. Dans Cloud Run, ajouter le domaine personnalisé :
-   ```bash
-   gcloud run domain-mappings create --service semel-savunma \
-     --domain www.semelsavunma.com --region <REGION>
-   ```
-   La commande affiche l'enregistrement à créer (un `CNAME` vers
-   `ghs.googlehosted.com`).
-3. Créer cet enregistrement chez le registrar, **en abaissant d'abord le TTL**
-   (par exemple à 300 s) si possible.
-4. Décider du sort du domaine nu `semelsavunma.com` : il doit **rediriger en
-   301** vers `https://www.semelsavunma.com` (une seule adresse canonique).
-   Utiliser la redirection du registrar ou un mapping Cloud Run distinct —
-   jamais deux sites servis en parallèle.
-5. Attendre que le certificat soit émis (Cloud Run le fait automatiquement,
-   cela peut prendre jusqu'à une heure) :
-   ```bash
-   gcloud run domain-mappings describe --domain www.semelsavunma.com --region <REGION>
-   ```
+2. Rattacher `semelsavunma.com.tr` à Cloud Run via Firebase Hosting ou un
+   répartiteur de charge externe global. Le mapping de domaine direct Cloud Run
+   est encore en aperçu et Google ne le recommande pas pour la production.
+3. Appliquer chez le registrar **les enregistrements DNS fournis par la
+   configuration choisie**, après avoir abaissé le TTL (par exemple à 300 s).
+   Ne remplacez pas les enregistrements d'e-mail (`MX`, SPF, DKIM, DMARC).
+4. Définir `https://semelsavunma.com.tr` comme adresse canonique. Rediriger en
+   `301` `www.semelsavunma.com.tr` vers le domaine nu, et l'ancien
+   `semelsavunma.com` vers les chemins équivalents sur `.com.tr`. L'ancien site
+   doit préserver les chemins dans ses redirections pour ne pas perdre les
+   fiches produits et les signaux de recherche.
+5. Attendre l'émission du certificat HTTPS par l'hébergement frontal, puis
+   confirmer que les trois variantes redirigent vers l'adresse canonique.
 
 ---
 
@@ -150,7 +145,7 @@ sachant que la propagation prend de quelques minutes à quelques heures.
 ```bash
 for p in /api/health /robots.txt /llms.txt /sitemap.xml /tr /tr/urunler; do
   printf '%-14s ' "$p"
-  curl -s -o /dev/null -w '%{http_code}\n' "https://www.semelsavunma.com$p"
+  curl -s -o /dev/null -w '%{http_code}\n' "https://semelsavunma.com.tr$p"
 done
 ```
 
@@ -158,16 +153,17 @@ Attendu : `200` partout, plus la redirection `301` de `/` vers `/tr`.
 
 ```bash
 # Une seule adresse canonique, celle du domaine
-curl -s https://www.semelsavunma.com/tr | grep -o '<link rel="canonical"[^>]*>'
-curl -sI https://www.semelsavunma.com/ | grep -i '^location'
+curl -s https://semelsavunma.com.tr/tr | grep -o '<link rel="canonical"[^>]*>'
+curl -sI https://semelsavunma.com.tr/ | grep -i '^location'
 ```
 
 Vérifiez dans le navigateur, **sur le vrai domaine** : accueil, catalogue, fiche
 produit, formulaire de contact, connexion admin, connexion client.
 
 Puis, dans Google Search Console : ajouter la propriété si ce n'est pas fait,
-soumettre `https://www.semelsavunma.com/sitemap.xml`, et demander l'indexation
-de l'accueil et du catalogue.
+soumettre `https://semelsavunma.com.tr/sitemap.xml`, et demander l'indexation
+de l'accueil et du catalogue. Si la migration complète de `.com` vers `.com.tr`
+est confirmée dans Search Console, utiliser aussi l'outil « Changement d'adresse ».
 
 ---
 
@@ -202,7 +198,7 @@ l'étape 3 : c'est la raison pour laquelle ils doivent être conservés.
 
 - **Hébergeur de la base** : Cloud SQL, Neon ou autre — le document ne le
   suppose pas. `DB_DRIVER` en dépend.
-- **Sort du domaine nu** : redirection chez le registrar (le plus simple) ou
-  mapping Cloud Run distinct.
+- **DNS et frontal** : choisir Firebase Hosting ou le répartiteur de charge
+  global avant de publier les nouveaux enregistrements.
 - **Qui exécute la bascule** : chaque commande ci-dessus modifie un service
   distant ou un enregistrement public. Aucune n'est lancée par l'assistant.

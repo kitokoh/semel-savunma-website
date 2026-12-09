@@ -101,8 +101,9 @@ médiathèque CMS résident en base.
 3. Vérifier la cible de la base et effectuer une sauvegarde.
 4. Depuis un runner de déploiement contrôlé qui a les migrations du dépôt,
    appliquer `pnpm run db:migrate` avec l’URL de production. Le runtime Docker
-   n’embarque pas le dossier `drizzle/migrations` ni `drizzle-kit` : cette étape
-   doit donc précéder le déploiement, hors du conteneur d’exécution.
+   embarque les fichiers `drizzle/migrations` pour le contrôle de santé, mais
+   pas `drizzle-kit` : cette étape doit donc précéder le déploiement, depuis le
+   dépôt et hors du conteneur d’exécution.
 5. Construire et publier l’image, puis déployer le service Cloud Run avec
    `NODE_ENV=production`, `PORT` fourni par la plateforme, `SITE_URL` et les
    secrets nécessaires.

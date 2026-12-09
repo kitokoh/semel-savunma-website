@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ZoomIn, ZoomOut, X } from "lucide-react";
+import { ZoomIn } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
+import { ImageLightbox } from "@/components/ImageLightbox";
 import { cn } from "@/lib/utils";
 import { addToBasket } from "@/lib/basket";
 import { COMPANY } from "@/content/legal";
@@ -31,7 +32,7 @@ export default function ProductDetail() {
   const media = trpc.cms.publicMedia.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
   const [photo, setPhoto] = useState<string | null>(null);
   const [zoomOpen, setZoomOpen] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const [, setZoomLevel] = useState(1);
   const zoomTrigger = useRef<HTMLButtonElement>(null);
   const zoomClose = useRef<HTMLButtonElement>(null);
   const toggleFav = trpc.products.toggleFavorite.useMutation({ onSuccess: () => favIds.refetch() });
@@ -133,13 +134,21 @@ export default function ProductDetail() {
         <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <div>
             <figure className="group relative mb-4 aspect-[4/3] overflow-hidden border border-hairline bg-white">
-              <ProductVisual
-                src={shown}
-                alt={pickLocalized(product, "name", locale)}
-                category={product.category}
-                code={product.stockCode ?? product.code}
-                className="p-8"
-              />
+              <button
+                type="button"
+                onClick={() => { if (shown) { setZoomLevel(1); setZoomOpen(true); } }}
+                disabled={!shown}
+                aria-label={t("detail.zoom")}
+                className="block h-full w-full cursor-zoom-in disabled:cursor-default"
+              >
+                <ProductVisual
+                  src={shown}
+                  alt={pickLocalized(product, "name", locale)}
+                  category={product.category}
+                  code={product.stockCode ?? product.code}
+                  className=""
+                />
+              </button>
               {shown && (
                 <button
                   ref={zoomTrigger}
@@ -290,28 +299,19 @@ export default function ProductDetail() {
       </section>
 
       {zoomOpen && shown && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/90 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t("detail.zoom")} onClick={() => setZoomOpen(false)}>
-          <div className="flex max-h-full w-full max-w-6xl flex-col border border-white/15 bg-ink p-3 text-paper shadow-2xl sm:p-5" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3">
-              <p className="min-w-0 truncate font-mono text-xs text-paper/75" dir="auto">{pickLocalized(product, "name", locale)}</p>
-              <button ref={zoomClose} type="button" onClick={() => setZoomOpen(false)} aria-label={t("detail.zoomClose")} className="flex h-10 w-10 shrink-0 items-center justify-center border border-white/20 text-paper transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
-                <X aria-hidden="true" className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden py-4">
-              <img src={shown} alt={pickLocalized(product, "name", locale)} className="max-h-[68vh] max-w-full object-contain transition-transform duration-200" style={{ transform: `scale(${zoomLevel})` }} />
-            </div>
-            <div className="flex items-center justify-center gap-3 border-t border-white/10 pt-3">
-              <button type="button" onClick={() => setZoomLevel((level) => Math.max(1, level - 1))} disabled={zoomLevel <= 1} aria-label={t("detail.zoomOut")} className="flex h-10 w-10 items-center justify-center border border-white/20 text-paper transition-colors hover:bg-white/10 disabled:opacity-40">
-                <ZoomOut aria-hidden="true" className="h-5 w-5" />
-              </button>
-              <span className="min-w-12 text-center font-mono text-xs text-paper/75" aria-live="polite">{zoomLevel}×</span>
-              <button type="button" onClick={() => setZoomLevel((level) => Math.min(3, level + 1))} disabled={zoomLevel >= 3} aria-label={t("detail.zoomIn")} className="flex h-10 w-10 items-center justify-center border border-white/20 text-paper transition-colors hover:bg-white/10 disabled:opacity-40">
-                <ZoomIn aria-hidden="true" className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <ImageLightbox
+          src={shown}
+          alt={pickLocalized(product, "name", locale)}
+          labels={{
+            title: t("detail.lightbox"),
+            close: t("detail.zoomClose"),
+            zoomIn: t("detail.zoomIn"),
+            zoomOut: t("detail.zoomOut"),
+            reset: t("detail.lightboxReset"),
+            hint: t("detail.lightboxHint"),
+          }}
+          onClose={() => { setZoomOpen(false); zoomTrigger.current?.focus(); }}
+        />
       )}
 
       <ProductReviews productId={product.id} />

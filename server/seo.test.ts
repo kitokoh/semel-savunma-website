@@ -128,13 +128,13 @@ describe("sitemap", () => {
     // et légales ont TR / FR / AR / EN, avec x-default sur leur langue de repli.
     expect(xml).toContain('xhtml:link rel="alternate" hreflang="fr"');
     expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="x-default" href="https://www.semelsavunma.com/fr/yasal/gizlilik-ve-guvenlik" />',
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik" />',
     );
     expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="ar" href="https://www.semelsavunma.com/ar/kurumsal/tedarik" />',
+      '<xhtml:link rel="alternate" hreflang="ar" href="https://semelsavunma.com.tr/ar/kurumsal/tedarik" />',
     );
     expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="x-default" href="https://www.semelsavunma.com/tr/kurumsal/arge" />',
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge" />',
     );
     // `<lastmod>` = date de mise à jour réelle de la fiche.
     expect(xml).toContain("<lastmod>2026-11-20T08:00:00.000Z</lastmod>");
@@ -199,8 +199,8 @@ describe("fiche produit", () => {
     expect(html).toContain("<title>Relais électromagnétique — NSN 5945-00-768-7083 | Semel Savunma</title>");
     expect(html).toContain('content="24 V DC · boîtier étanche · M939 / HMMWV');
     // Canonical : le code stock, pas l'ancienne adresse ni le NSN.
-    expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/fr/urun/STK-42"');
-    expect(html).toContain('hreflang="ru" href="https://www.semelsavunma.com/ru/urun/STK-42"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/urun/STK-42"');
+    expect(html).toContain('hreflang="ru" href="https://semelsavunma.com.tr/ru/urun/STK-42"');
     expect(html).toContain('"@type":"Product"');
     expect(html).toContain('"sku":"5945-00-768-7083"');
     expect(html).toContain('"mpn":"12713754"');
@@ -216,7 +216,7 @@ describe("fiche produit", () => {
     const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-43", html: SHELL });
 
     expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | Semel Savunma</title>");
-    expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/en/urun/STK-43"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/en/urun/STK-43"');
   });
 
   it("laisse le shell intact pour un code inconnu (le serveur répond 404)", async () => {
@@ -240,11 +240,11 @@ describe("pages institutionnelles et légales", () => {
 
     expect(html).toContain("R&amp;D — Du besoin à la solution");
     expect(html).toContain('content="Nous menons des travaux de R&amp;D à Konya');
-    expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/fr/kurumsal/arge"');
-    expect(html).toContain('hreflang="ar" href="https://www.semelsavunma.com/ar/kurumsal/arge"');
-    expect(html).toContain('hreflang="x-default" href="https://www.semelsavunma.com/tr/kurumsal/arge"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/kurumsal/arge"');
+    expect(html).toContain('hreflang="ar" href="https://semelsavunma.com.tr/ar/kurumsal/arge"');
+    expect(html).toContain('hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"');
     // Pas de variante RU : ce contenu n'existe pas en russe.
-    expect(html).toContain('hreflang="en" href="https://www.semelsavunma.com/en/kurumsal/arge"');
+    expect(html).toContain('hreflang="en" href="https://semelsavunma.com.tr/en/kurumsal/arge"');
     expect(html).not.toContain('hreflang="ru"');
     expect(html).toContain('<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>');
     expect(html).toContain('"@type":"WebPage"');
@@ -255,7 +255,7 @@ describe("pages institutionnelles et légales", () => {
     const html = seo.renderPage({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
 
     expect(html).toContain('<html lang="tr" dir="ltr">');
-    expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/tr/kurumsal/tedarik"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/tr/kurumsal/tedarik"');
     // Page TR de repli, pas la page 1 du tableau (ar-ge).
     expect(html).toContain("<h1>Doğru parçaya ulaşmak, doğru tanımlamayla başlar.</h1>");
   });
@@ -266,9 +266,9 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — Semel Savunma</title>");
     expect(html).toContain("Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları");
     expect(html).toContain(
-      'rel="canonical" href="https://www.semelsavunma.com/tr/yasal/mesafeli-satis-sozlesmesi"',
+      'rel="canonical" href="https://semelsavunma.com.tr/tr/yasal/mesafeli-satis-sozlesmesi"',
     );
-    expect(html).toContain('hreflang="fr" href="https://www.semelsavunma.com/fr/yasal/mesafeli-satis-sozlesmesi"');
+    expect(html).toContain('hreflang="fr" href="https://semelsavunma.com.tr/fr/yasal/mesafeli-satis-sozlesmesi"');
     expect(html).toContain("<h2>1. Taraflar ve kapsam</h2>");
     expect(html).not.toContain("<title>app</title>");
   });
@@ -278,10 +278,10 @@ describe("pages institutionnelles et légales", () => {
 
     expect(html).toContain('<html lang="fr" dir="ltr">');
     expect(html).toContain("<title>Confidentialité et sécurité — Semel Savunma</title>");
-    expect(html).toContain('rel="canonical" href="https://www.semelsavunma.com/fr/yasal/gizlilik-ve-guvenlik"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"');
     // x-default = la langue servie ici (FR), pas le TR des pages institutionnelles.
     expect(html).toContain(
-      'hreflang="x-default" href="https://www.semelsavunma.com/fr/yasal/gizlilik-ve-guvenlik"',
+      'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
     );
   });
 

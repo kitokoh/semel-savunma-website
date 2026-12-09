@@ -71,6 +71,65 @@ Les détails et diagrammes sont dans
 [données](./docs/architecture/data-model.md) et
 [sécurité / rôles](./docs/architecture/security.md).
 
+### Déployer en production (Google Cloud Run + Neon)
+
+Le dépôt contient un `Dockerfile` prêt pour Cloud Run. Prévoyez un projet
+Google Cloud avec facturation activée, `gcloud` installé, une base PostgreSQL
+Neon persistante et une URL HTTPS canonique. Le service Cloud Run est public ;
+les opérations admin restent protégées par les rôles de l'application.
+
+1. Dans Neon, créez une base de production et gardez son URL PostgreSQL directe
+   (non poolée) pour les migrations. Dans Google Cloud Secret Manager, créez les
+   secrets `DATABASE_URL` et `JWT_SECRET` ; accordez au compte de service Cloud
+   Run l'accès à ces secrets. Ajoutez `RESEND_API_KEY` uniquement si l'envoi
+   d'e-mails est activé. N'utilisez pas la base locale ni les comptes de test.
+2. Depuis PowerShell, à la racine du dépôt, installez les dépendances et appliquez
+   les migrations à la base de production après avoir vérifié son URL et sa
+   sauvegarde :
+
+   ```powershell
+   pnpm.cmd install --frozen-lockfile
+   $env:DATABASE_URL = Read-Host "URL PostgreSQL directe de production"
+   pnpm.cmd run db:migrate
+   Remove-Item Env:DATABASE_URL
+   ```
+
+3. Configurez le projet, créez le dépôt Artifact Registry une seule fois,
+   construisez l'image avec Cloud Build et déployez-la. Remplacez la valeur de
+   `SITE_URL` par le domaine HTTPS canonique de production :
+
+   ```powershell
+   $PROJECT_ID = Read-Host "ID du projet Google Cloud"
+   $REGION = "europe-west1"
+   $SITE_URL = "https://semelsavunma.com.tr"
+
+   gcloud auth login
+   gcloud config set project $PROJECT_ID
+   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+   gcloud artifacts repositories create semel-savunma --repository-format=docker --location=$REGION
+   gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/semel-savunma/app:latest"
+   gcloud run deploy semel-savunma `
+     --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/semel-savunma/app:latest" `
+     --region $REGION --allow-unauthenticated --port 3000 `
+     --set-env-vars "NODE_ENV=production,DB_DRIVER=http,SITE_URL=$SITE_URL" `
+     --set-secrets "DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest"
+   ```
+
+   `DB_DRIVER=http` convient à Neon. Pour un autre PostgreSQL, utilisez
+   `DB_DRIVER=tcp` et vérifiez que Cloud Run peut joindre la base. Pour activer
+   Resend, ajoutez `RESEND_API_KEY=RESEND_API_KEY:latest` à `--set-secrets`.
+   Si le dépôt Artifact Registry existe déjà, omettez sa commande de création.
+4. Vérifiez l'URL de service et l'état de la base avant de basculer le DNS :
+
+   ```powershell
+   $SERVICE_URL = gcloud run services describe semel-savunma --region $REGION --format="value(status.url)"
+   Invoke-WebRequest "$SERVICE_URL/api/health"
+   ```
+
+   Le contrôle doit indiquer `db.status: ok`. Pour rattacher le domaine et
+   basculer le DNS avec un plan de retour arrière, suivez
+   [`docs/bascule-domaine.md`](./docs/bascule-domaine.md).
+
 Les **visuels produit** ont leur propre suivi (issue #20) :
 [`docs/visuels-produit.md`](./docs/visuels-produit.md) pour l'état du catalogue et
 [`docs/visuels-produit.csv`](./docs/visuels-produit.csv) pour la liste référence par
@@ -370,7 +429,7 @@ Variables d'environnement (Web Admin → Secrets) :
 | `RESEND_API_KEY` | envoi réel des e-mails |
 | `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@semelsavunma.com`) |
 | `QUOTE_FROM_EMAIL` | expéditeur vérifié chez Resend |
-| `SITE_URL` | URL publique canonique (défaut `https://www.semelsavunma.com`) |
+| `SITE_URL` | URL publique canonique (défaut `https://semelsavunma.com.tr`) |
 
 Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont
 enregistrées et visibles dans l'admin, seul l'envoi d'e-mail est désactivé.
