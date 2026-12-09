@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "../AdminDashboard";
-import { Spinner } from "@/components/ui-kit";
+import { EmptyState, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
 type SettingRow = {
@@ -29,6 +29,7 @@ export default function AdminSettings() {
   const emailStatus = trpc.cms.emailDeliveryStatus.useQuery();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [search, setSearch] = useState("");
 
   const save = trpc.cms.saveSettings.useMutation({
     onSuccess: (r) => {
@@ -64,14 +65,57 @@ export default function AdminSettings() {
 
   const dirty = rows.filter((r) => (draft[r.key] ?? r.value) !== r.value);
 
+  // Recherche sur le libellé, la clé et la valeur : « telefon » doit trouver le
+  // champ même quand son libellé est dans une autre langue.
+  const matches = (r: SettingRow) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (r.label ?? "").toLowerCase().includes(q) ||
+      r.key.toLowerCase().includes(q) ||
+      (draft[r.key] ?? r.value).toLowerCase().includes(q)
+    );
+  };
+
   return (
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold text-paper">{t("cms.settingsTitle")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-paper/50">{t("cms.settingsHint")}</p>
+          {list.isSuccess && (
+            <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
+              {rows.length} {t("cms.settingsCount")}
+              {dirty.length > 0 && (
+                <span className="ms-2 text-amber-200/80">
+                  · {dirty.length} {t("cms.settingsDirty")}
+                </span>
+              )}
+            </p>
+          )}
         </div>
-        <button
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("adm.search")}
+            aria-label={t("adm.search")}
+            className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+          />
+          {dirty.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(Object.fromEntries(rows.map((r) => [r.key, r.value])));
+                setMsg(null);
+              }}
+              className="btn btn--ghost btn--sm text-paper"
+            >
+              {t("cms.settingsReset")}
+            </button>
+          )}
+          <button
           type="button"
           onClick={() =>
             save.mutate({
@@ -89,7 +133,8 @@ export default function AdminSettings() {
         >
           {save.isPending ? t("cms.saving") : t("cms.save")}
           {dirty.length > 0 && <span className="ms-2 font-mono text-[0.625rem]">({dirty.length})</span>}
-        </button>
+          </button>
+        </div>
       </div>
 
       {msg && (
@@ -106,6 +151,15 @@ export default function AdminSettings() {
       )}
 
       {list.isLoading && <Spinner label={t("adm.loading")} />}
+
+      {list.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("adm.error")}</span>
+          <button type="button" onClick={() => void list.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
 
       <section className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-paper/12 bg-steel p-4">
         <div>
@@ -130,13 +184,14 @@ export default function AdminSettings() {
       </section>
 
       {list.isSuccess && rows.length === 0 && (
-        <p className="border border-paper/15 bg-steel px-4 py-10 text-center text-sm text-paper/50">
-          {t("cms.empty")}
-        </p>
+        <EmptyState title={t("cms.settingsEmpty")} hint={t("cms.settingsHint")} />
       )}
 
       <div className="space-y-6">
-        {groups.map(([group, items]) => (
+        {groups.map(([group, all]) => {
+          const items = all.filter(matches);
+          if (items.length === 0) return null;
+          return (
           <section key={group}>
             <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand/80">
               {GROUP_LABELS[group] ?? group}
@@ -193,7 +248,8 @@ export default function AdminSettings() {
               })}
             </div>
           </section>
-        ))}
+          );
+        })}
       </div>
     </AdminShell>
   );

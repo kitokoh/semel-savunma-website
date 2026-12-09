@@ -1,9 +1,9 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { AdminShell } from "../AdminDashboard";
-import { Spinner } from "@/components/ui-kit";
+import { EmptyState, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -42,6 +42,9 @@ export default function AdminMedia() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [editing, setEditing] = useState<MediaRow | null>(null);
   const [locale, setLocale] = useState<Locale>("fr");
+  const [search, setSearch] = useState("");
+  const [onlyMissingAlt, setOnlyMissingAlt] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const upload = trpc.cms.uploadMedia.useMutation();
   const update = trpc.cms.updateMedia.useMutation({
@@ -63,29 +66,47 @@ export default function AdminMedia() {
 
   async function onFiles(files: FileList | null) {
     if (!files || files.length === 0) return;
+    const list_ = Array.from(files);
     setMsg(null);
     setUploading(true);
+    setProgress({ done: 0, total: list_.length });
+    // Un fichier refusé ne doit pas interrompre les suivants : on compte les
+    // réussites et les échecs, et on dit les deux à la fin.
+    const failed: string[] = [];
+    let done = 0;
     try {
-      for (const file of Array.from(files)) {
+      for (const file of list_) {
         if (file.size > MAX_BYTES) {
-          setMsg({ ok: false, text: `${file.name} — ${t("cms.uploadError")} (8 Mo)` });
+          failed.push(`${file.name} (8 Mo)`);
+          setProgress({ done: ++done, total: list_.length });
           continue;
         }
-        const dataBase64 = await readAsBase64(file);
-        await upload.mutateAsync({
-          filename: file.name,
-          contentType: file.type || "image/jpeg",
-          dataBase64,
-          folder: "general",
+        try {
+          const dataBase64 = await readAsBase64(file);
+          await upload.mutateAsync({
+            filename: file.name,
+            contentType: file.type || "image/jpeg",
+            dataBase64,
+            folder: "general",
+          });
+        } catch (e) {
+          failed.push(`${file.name}${e instanceof Error ? ` — ${e.message}` : ""}`);
+        }
+        setProgress({ done: ++done, total: list_.length });
+      }
+      if (failed.length === 0) {
+        setMsg({ ok: true, text: t("cms.uploaded") });
+      } else {
+        setMsg({
+          ok: list_.length > failed.length,
+          text: `${list_.length - failed.length}/${list_.length} — ${t("cms.uploaded")} · ${failed.join(", ")}`,
         });
       }
-      setMsg({ ok: true, text: t("cms.uploaded") });
       utils.cms.adminMedia.invalidate();
       utils.cms.publicMedia.invalidate();
-    } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : t("cms.uploadError") });
     } finally {
       setUploading(false);
+      setProgress(null);
       if (fileInput.current) fileInput.current.value = "";
     }
   }
@@ -93,12 +114,51 @@ export default function AdminMedia() {
   const rows = (list.data ?? []) as MediaRow[];
   const altKey = `alt${cap(locale)}` as keyof MediaRow;
 
+  // Une image sans texte alternatif est invisible pour un lecteur d'écran et
+  // pour les moteurs : l'écran les compte et sait les isoler.
+  const missingAlt = rows.filter((m) => !(m.altFr ?? "").trim()).length;
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((m) => {
+      if (onlyMissingAlt && (m.altFr ?? "").trim()) return false;
+      if (!q) return true;
+      return m.filename.toLowerCase().includes(q) || m.url.toLowerCase().includes(q) || m.folder.toLowerCase().includes(q);
+    });
+  }, [rows, search, onlyMissingAlt]);
+
   return (
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-semibold text-paper">{t("cms.mediaTitle")}</h2>
           <p className="mt-1 max-w-2xl text-sm text-paper/50">{t("cms.mediaHint")}</p>
+          {list.isSuccess && (
+            <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
+              {rows.length} {t("cms.mediaCount")}
+              {missingAlt > 0 && <span className="ms-2 text-amber-200/80">· {missingAlt} {t("cms.mediaAltMissing")}</span>}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("adm.search")}
+            aria-label={t("adm.search")}
+            className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+          />
+          <button
+            type="button"
+            onClick={() => setOnlyMissingAlt((v) => !v)}
+            aria-pressed={onlyMissingAlt}
+            className={cn(
+              "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
+              onlyMissingAlt ? "border-brand bg-brand text-white" : "border-paper/20 text-paper/60 hover:text-paper",
+            )}
+          >
+            {t("cms.mediaAltMissing")}
+          </button>
         </div>
         <div>
           <input
@@ -114,7 +174,11 @@ export default function AdminMedia() {
             htmlFor="cms-upload"
             className={cn("btn btn--primary btn--sm cursor-pointer", uploading && "pointer-events-none opacity-50")}
           >
-            {uploading ? t("cms.uploading") : t("cms.upload")}
+            {uploading
+              ? progress
+                ? `${t("cms.uploading")} ${progress.done}/${progress.total}`
+                : t("cms.uploading")
+              : t("cms.upload")}
           </label>
         </div>
       </div>
@@ -134,14 +198,24 @@ export default function AdminMedia() {
 
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
-      {list.isSuccess && rows.length === 0 && (
-        <p className="border border-paper/15 bg-steel px-4 py-10 text-center text-sm text-paper/50">
-          {t("cms.noMedia")}
-        </p>
+      {list.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("adm.error")}</span>
+          <button type="button" onClick={() => void list.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
+
+      {list.isSuccess && visible.length === 0 && (
+        <EmptyState
+          title={rows.length === 0 ? t("cms.mediaEmpty") : t("cms.mediaNoResults")}
+          hint={rows.length === 0 ? t("cms.mediaHint") : t("adm.search")}
+        />
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {rows.map((m) => (
+        {visible.map((m) => (
           <figure key={m.id} className="border border-paper/15 bg-steel">
             <div className="aspect-[4/3] overflow-hidden bg-ink">
               <img src={m.url} alt={m.altFr ?? m.filename} className="h-full w-full object-cover" loading="lazy" />
@@ -150,6 +224,11 @@ export default function AdminMedia() {
               <p className="truncate font-mono text-[0.6875rem] text-paper/70" dir="ltr">
                 {m.filename}
               </p>
+              {!(m.altFr ?? "").trim() && (
+                <p className="mt-0.5 font-mono text-[0.5625rem] uppercase text-amber-200/80">
+                  {t("cms.mediaAltMissing")}
+                </p>
+              )}
               <p className="mt-0.5 truncate font-mono text-[0.5625rem] text-paper/35" dir="ltr">
                 {m.url}
               </p>

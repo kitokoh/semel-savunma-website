@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { AdminShell } from "../AdminDashboard";
-import { Spinner } from "@/components/ui-kit";
+import { EmptyState, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
 type PageRow = {
@@ -43,6 +43,8 @@ export default function AdminPages() {
   const [editing, setEditing] = useState<PageRow | null>(null);
   const [locale, setLocale] = useState<Locale>("fr");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [search, setSearch] = useState("");
+  const [scope, setScope] = useState<"all" | "nav" | "published" | "draft">("all");
 
   const update = trpc.cms.updatePage.useMutation({
     onSuccess: () => {
@@ -71,6 +73,23 @@ export default function AdminPages() {
   });
 
   const rows = (list.data ?? []) as PageRow[];
+
+  // Le filtre porte sur ce que l'admin cherche vraiment : une page par son
+  // adresse, ou l'ensemble des pages absentes du menu / non publiées.
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((p) => {
+      if (scope === "nav" && !p.inNav) return false;
+      if (scope === "published" && !p.published) return false;
+      if (scope === "draft" && p.published) return false;
+      if (!q) return true;
+      return (
+        p.titleFr.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q) ||
+        p.path.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, search, scope]);
 
   function blank(): PageRow {
     return {
@@ -146,17 +165,52 @@ export default function AdminPages() {
         <div>
           <h2 className="font-display text-xl font-semibold text-paper">{t("cms.pagesTitle")}</h2>
           <p className="mt-1 text-sm text-paper/50">{t("cms.pagesHint")}</p>
+          {list.isSuccess && (
+            <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
+              {rows.length} {t("cms.pagesCount")}
+            </p>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(blank());
-            setMsg(null);
-          }}
-          className="btn btn--primary btn--sm"
-        >
-          {t("cms.newPage")} <span className="arw">+</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("adm.search")}
+            aria-label={t("adm.search")}
+            className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+          />
+          {(["all", "nav", "published", "draft"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setScope(f)}
+              aria-pressed={scope === f}
+              className={cn(
+                "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
+                scope === f ? "border-brand bg-brand text-white" : "border-paper/20 text-paper/60 hover:text-paper",
+              )}
+            >
+              {f === "all"
+                ? t("adm.filterAll")
+                : f === "nav"
+                  ? t("cms.pageInNav")
+                  : f === "published"
+                    ? t("cms.pagePublished")
+                    : t("adm.inactive")}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(blank());
+              setMsg(null);
+            }}
+            className="btn btn--primary btn--sm"
+          >
+            {t("cms.newPage")} <span className="arw">+</span>
+          </button>
+        </div>
       </div>
 
       {msg && (
@@ -174,6 +228,37 @@ export default function AdminPages() {
 
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
+      {list.isError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{t("adm.error")}</span>
+          <button type="button" onClick={() => void list.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {t("adm.retry")}
+          </button>
+        </div>
+      )}
+
+      {list.isSuccess && visible.length === 0 && (
+        <EmptyState
+          title={rows.length === 0 ? t("cms.pagesEmpty") : t("cms.pagesNoResults")}
+          hint={rows.length === 0 ? t("cms.pagesHint") : t("adm.search")}
+          action={
+            rows.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(blank());
+                  setMsg(null);
+                }}
+                className="btn btn--primary btn--sm"
+              >
+                {t("cms.newPage")} <span className="arw">+</span>
+              </button>
+            ) : undefined
+          }
+        />
+      )}
+
+      {visible.length > 0 && (
       <div className="overflow-x-auto border border-paper/15 bg-steel">
         <table className="dtable text-paper">
           <thead>
@@ -186,7 +271,7 @@ export default function AdminPages() {
             </tr>
           </thead>
           <tbody className="[&>tr]:border-paper/10 [&>tr:hover]:bg-ink/40">
-            {rows.map((p) => (
+            {visible.map((p) => (
               <tr key={p.id}>
                 <td>
                   <p className="text-sm text-paper/85">{p.titleFr}</p>
@@ -237,6 +322,7 @@ export default function AdminPages() {
           </tbody>
         </table>
       </div>
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/80 p-4 backdrop-blur-sm">
