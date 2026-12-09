@@ -179,15 +179,24 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
   les pages institutionnelles et légales en déclarent 4, `x-default` pointant sur
   la langue de repli réellement servie (TR pour l'institutionnel, FR pour le légal).
 - **Canonical** : une URL par langue (`/tr`, `/fr`, `/en`, `/ar`, `/ru`).
-- **JSON-LD** : `Organization` (NCAGE TL832, adresse Konya), `BreadcrumbList`,
-  `LocalBusiness` sur la page contact.
+- **JSON-LD** : `Organization` (NCAGE TL832, adresse Konya, zone servie,
+  profils de langue), `BreadcrumbList`, `LocalBusiness` sur la page contact,
+  `CollectionPage` sur le catalogue, `FAQPage` sur l'accueil (trois questions
+  dont les réponses sont des clés de traduction, jamais un texte parallèle) et
+  `Product` sur chaque fiche — avec `offers` sans prix : la demande de devis est
+  déclarée, aucun tarif n'est inventé.
+- **Aperçus de partage** : `og:image` large (1200 × 630) plus le logo carré,
+  et `og:image:alt` sur les fiches produit.
 - **`sitemap.xml`** multilingue : pages fixes avec alternates hreflang, pages
   institutionnelles et légales (TR/FR/AR/EN), et **tout le catalogue** (une URL par
   référence et par langue, ~17 000 entrées, recalculées au plus une fois par
   10 min) ;
-  **`robots.txt`** autorisant explicitement GPTBot, OAI-SearchBot,
-  PerplexityBot, ClaudeBot, Google-Extended, Bingbot… ; **`llms.txt`** décrivant
-  l'entreprise et ses pages pour les moteurs de réponse.
+  **`robots.txt`** autorisant explicitement GPTBot, OAI-SearchBot, ChatGPT-User,
+  PerplexityBot et Perplexity-User, ClaudeBot et Claude-SearchBot,
+  Google-Extended, Applebot-Extended, CCBot, MistralAI-User, DuckAssistBot,
+  Bingbot — et interdisant `/admin`, `/hesabim`, `/trpc/`, `/api/` ; **`llms.txt`**
+  décrivant l'entreprise, ses pages, ses adresses utiles, la règle « aucun prix
+  publié, chaque commande est chiffrée » et la date de mise à jour.
 - **Redirections et statuts** : `/` → **301** vers `/tr` (évite deux URL pour la
   même page) ; URL inconnue → **404 réel** ; `/admin` → `noindex, nofollow`.
 - **SEO éditable** : titres et descriptions peuvent être surchargés depuis

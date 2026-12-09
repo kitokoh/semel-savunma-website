@@ -370,6 +370,75 @@ describe("pages fixes", () => {
   });
 });
 
+// Le balisage doit dire la même chose que la page : une FAQ déclarée sans
+// texte, ou une offre sans prix inventé, trompent les moteurs de réponse.
+describe("données structurées", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+
+  const graphOf = (html: string): { "@graph": Record<string, unknown>[] } => {
+    const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    return JSON.parse(match?.[1] ?? "{}");
+  };
+
+  it("l'accueil déclare une FAQ dont les réponses sont traduites", () => {
+    const html = seo.renderPage({ pathname: "/fr", html: SHELL });
+    const faq = graphOf(html)["@graph"].find((n) => n["@type"] === "FAQPage") as
+      | { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }
+      | undefined;
+
+    expect(faq).toBeDefined();
+    expect(faq!.mainEntity.length).toBeGreaterThanOrEqual(3);
+    for (const q of faq!.mainEntity) {
+      expect(q.name.trim().length).toBeGreaterThan(10);
+      expect(q.acceptedAnswer.text.trim().length).toBeGreaterThan(20);
+      // Jamais la clé brute : une traduction manquante s'afficherait telle quelle.
+      expect(q.name).not.toContain("seo.");
+      expect(q.acceptedAnswer.text).not.toContain("detail.");
+    }
+  });
+
+  it("le catalogue est déclaré comme une collection de la bonne langue", () => {
+    const html = seo.renderPage({ pathname: "/tr/urunler", html: SHELL });
+    const page = graphOf(html)["@graph"].find((n) => n["@type"] === "CollectionPage") as
+      | { inLanguage: string; url: string }
+      | undefined;
+
+    expect(page?.inLanguage).toBe("tr");
+    expect(page?.url).toContain("/tr/urunler");
+  });
+
+  it("l'accueil ne déclare ni collection ni offre de produit", () => {
+    const graph = graphOf(seo.renderPage({ pathname: "/fr", html: SHELL }))["@graph"];
+    expect(graph.some((n) => n["@type"] === "CollectionPage")).toBe(false);
+    expect(graph.some((n) => n["@type"] === "Product")).toBe(false);
+  });
+});
+
+// robots.txt et llms.txt sont la porte d'entrée des moteurs et des IA : une
+// faute ici retire le site des réponses générées.
+describe("robots.txt et llms.txt", () => {
+  it("robots.txt interdit les espaces privés et autorise nommément les IA", () => {
+    const txt = seo.robotsTxt();
+    expect(txt).toContain("Disallow: /admin");
+    expect(txt).toContain("Disallow: /hesabim");
+    expect(txt).toContain("Disallow: /trpc/");
+    for (const bot of ["GPTBot", "OAI-SearchBot", "PerplexityBot", "ClaudeBot", "Google-Extended"]) {
+      expect(txt).toContain(`User-agent: ${bot}`);
+    }
+    expect(txt).toMatch(/Sitemap: https?:\/\/.*\/sitemap\.xml/);
+  });
+
+  it("llms.txt donne le contact, le catalogue et la règle de prix", () => {
+    const txt = seo.llmsTxt();
+    expect(txt.startsWith("# Semel Savunma")).toBe(true);
+    expect(txt).toContain("info@semelsavunma.com");
+    expect(txt).toContain("/en/urunler");
+    expect(txt).toContain("/sitemap.xml");
+    // La règle commerciale ne doit jamais être omise : pas de prix publiés.
+    expect(txt.toLowerCase()).toContain("prices are not published");
+  });
+});
+
 describe("corps pré-rendu", () => {
   const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
 

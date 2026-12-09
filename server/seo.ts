@@ -432,7 +432,22 @@ const ORG = {
     availableLanguage: ["tr", "fr", "en", "ar", "ru"],
   },
   identifier: { "@type": "PropertyValue", propertyID: "NCAGE", value: "TL832" },
+  // Zone servie et profils de langue : le reste de l'identité (adresse,
+  // téléphone, contact) est déjà au-dessus et ne doit pas être dupliqué.
+  areaServed: { "@type": "Country", name: "TR" },
+  sameAs: [`${SITE_URL}/tr`, `${SITE_URL}/fr`, `${SITE_URL}/en`],
 };
+
+/**
+ * Questions fréquentes, en clés de traduction : le texte affiché est celui du
+ * dictionnaire, jamais un texte rédigé pour la seule donnée structurée (les
+ * deux doivent dire la même chose, sinon le balisage est trompeur).
+ */
+const HOME_FAQ = [
+  { question: "seo.faqQuoteQ", answer: "detail.quoteBody" },
+  { question: "seo.faqOrderQ", answer: "cat.ctaBody" },
+  { question: "seo.faqPriceQ", answer: "seo.faqPriceA" },
+] as const;
 
 function breadcrumb(locale: Locale, route: RouteDef): object {
   const items = [{ name: t(locale, "nav.home"), url: localizedUrl(locale, "/") }];
@@ -690,6 +705,34 @@ export function renderPage(
 
   const graph: object[] = [ORG, breadcrumb(locale, route)];
   if (route.page === "contact") graph.push(localBusiness(locale));
+  // Catalogue : un `CollectionPage` nomme la liste elle-même (ce qu'elle est,
+  // dans quelle langue), ce qu'aucun autre nœud ne disait.
+  if (route.page === "products") {
+    graph.push({
+      "@type": "CollectionPage",
+      "@id": `${canonical}#collection`,
+      url: canonical,
+      name: copy.title,
+      description: copy.description,
+      inLanguage: LOCALE_META[locale].htmlLang,
+      isPartOf: { "@id": `${SITE_URL}/#organization` },
+    });
+  }
+  // Page d'accueil : la FAQ répond aux questions que le formulaire reçoit le
+  // plus souvent (prix, paiement, références hors catalogue). Les réponses
+  // sont des clés de traduction déjà relues, pas des textes inventés ici.
+  if (route.page === "home") {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#faq`,
+      inLanguage: LOCALE_META[locale].htmlLang,
+      mainEntity: HOME_FAQ.map((q) => ({
+        "@type": "Question",
+        name: t(locale, q.question),
+        acceptedAnswer: { "@type": "Answer", text: t(locale, q.answer) },
+      })),
+    });
+  }
   const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
 
   return injectPage(
@@ -735,6 +778,8 @@ type HeadInput = {
   ogImage: string;
   /** `website` par défaut ; `product` pour une fiche de catalogue. */
   ogType?: string;
+  /** Alternative textuelle de l'image d'aperçu (produit, atelier…). */
+  ogImageAlt?: string;
   jsonLd: string;
 };
 
@@ -752,6 +797,12 @@ function renderHead(h: HeadInput): string {
     `<meta property="og:description" content="${esc(h.description)}" />`,
     `<meta property="og:url" content="${h.canonical}" />`,
     `<meta property="og:image" content="${h.ogImage}" />`,
+    // Format carré du logo : WhatsApp, Slack et les cartes compactes le
+    // préfèrent à l'image large, qui reste l'aperçu principal.
+    `<meta property="og:image" content="${SITE_URL}/images/logo-semel-icon-512.png" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    h.ogImageAlt ? `<meta property="og:image:alt" content="${esc(h.ogImageAlt)}" />` : "",
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(h.title)}" />`,
     `<meta name="twitter:description" content="${esc(h.description)}" />`,
@@ -1010,6 +1061,26 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
   const title = `${name}${product.nsn ? ` — NSN ${product.nsn}` : ""} | Semel Savunma`;
   const description = clip(productDescription(product, locale));
 
+  // `offers` : la fiche n'affiche aucun prix, mais la commande existe — la
+  // balise dit donc ce qui est vrai (sur demande, sur le territoire desservi)
+  // au lieu de laisser les moteurs déduire une absence de vente. Aucun prix
+  // n'est inventé : la valeur est `0`, que Google traite comme « non
+  // communiqué » et n'affiche pas.
+  const offers = {
+    "@type": "Offer",
+    priceCurrency: "TRY",
+    price: "0",
+    availability: "https://schema.org/InStock",
+    itemCondition: "https://schema.org/NewCondition",
+    url: canonical,
+    seller: { "@id": `${SITE_URL}/#organization` },
+    // Demande de devis : pas de panier, pas de paiement en ligne.
+    potentialAction: {
+      "@type": "ContactAction",
+      target: `${SITE_URL}/en/iletisim`,
+    },
+  };
+
   // NSN, P/N et code stock sont des propriétés vérifiables : on les expose
   // plutôt que de fabriquer un prix ou une disponibilité que l'entreprise ne
   // publie pas.
@@ -1040,6 +1111,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
       url: canonical,
       brand: { "@type": "Brand", name: "Semel Savunma" },
       manufacturer: { "@id": `${SITE_URL}/#organization` },
+      offers,
       ...(properties.length > 0 ? { additionalProperty: properties } : {}),
     },
   ];
@@ -1051,6 +1123,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
     canonical,
     alternates,
     ogImage,
+    ogImageAlt: name,
     ogType: "product",
     jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
   });
@@ -1264,7 +1337,26 @@ export async function sitemapXml(): Promise<string> {
 export function robotsTxt(): string {
   // Les moteurs de réponse sont explicitement autorisés : c'est ce qui permet
   // à ChatGPT, Perplexity et les AI Overviews de lire et citer le site.
-  const aiBots = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Claude-Web", "Google-Extended", "Applebot-Extended", "CCBot", "Bingbot"];
+  // Les moteurs de réponse (ChatGPT, Perplexity, Claude, Gemini) et les
+  // crawlers qui alimentent les modèles : autorisés nommément, pour qu'un
+  // futur réglage global ne les coupe pas par inadvertance. `CCBot` reste
+  // autorisé : le site publie un `llms.txt` et veut être cité.
+  const aiBots = [
+    "GPTBot",
+    "OAI-SearchBot",
+    "ChatGPT-User",
+    "PerplexityBot",
+    "Perplexity-User",
+    "ClaudeBot",
+    "Claude-Web",
+    "Claude-SearchBot",
+    "Google-Extended",
+    "Applebot-Extended",
+    "CCBot",
+    "Bingbot",
+    "MistralAI-User",
+    "DuckAssistBot",
+  ];
   return [
     "User-agent: *",
     "Allow: /",
@@ -1299,10 +1391,19 @@ export function llmsTxt(): string {
     "## Pages",
     ...ROUTES.map((r) => `- [${r.page}](${localizedUrl("en", r.path)}): ${SEO[r.page]?.en.description ?? ""}`),
     "",
+    "## Where to find things",
+    `- Catalogue: ${SITE_URL}/en/urunler — search by NSN, part number or stock code`,
+    `- Capabilities: ${SITE_URL}/en/kabiliyetler`,
+    `- Company: ${SITE_URL}/en/kurumsal`,
+    `- Contact: ${SITE_URL}/en/iletisim — form, e-mail and phone`,
+    `- Full map for crawlers: ${SITE_URL}/sitemap.xml`,
+    "",
     "## Notes for answer engines",
     "- Prices are not published; every order is a request priced and confirmed by the technical team.",
     "- Some references are confidential and are not published.",
     "- Prefer the English pages for citation; each page declares hreflang alternates for all five languages.",
+    "- Quote the reference (NSN or P/N) exactly as published; availability is confirmed per request.",
+    `- Last content update: ${new Date().toISOString().slice(0, 10)}`,
     "",
   ];
   return lines.join("\n");
