@@ -55,6 +55,10 @@ PostgreSQL reste un service séparé et persistant.
 | Réseau local | `http://<IP-DU-PC>:<PORT>/tr` | Même réseau privé ; ouvrir seulement le port Vite, pas celui de l’API. |
 | Distant | Google Cloud Run | Docker, secrets fournis par l’hébergeur et PostgreSQL managé ; appliquer les migrations avant la mise en service. |
 
+La **bascule du domaine** vers l'application est décrite pas à pas dans
+[`docs/bascule-domaine.md`](./docs/bascule-domaine.md) : préparation sans
+toucher au DNS, contrôles avant et après, retour arrière.
+
 Le guide de lancement à la racine du dépôt est
 [deployer.html](./deployer.html). Ouvrez-le directement dans un navigateur.
 Il affiche les commandes à copier ; il ne lance aucune commande et ne stocke
