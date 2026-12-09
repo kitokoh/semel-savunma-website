@@ -144,14 +144,37 @@ export default function SiteHeader() {
   const { user } = useAuth();
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const [productMenuOpen, setProductMenuOpen] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
+  const productMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const productMenuRef = useRef<HTMLDivElement>(null);
   // Les 20 familles de plateformes du menu « Ürünler » du site d'origine.
   const categories = trpc.products.categories.useQuery(undefined, { staleTime: 10 * 60_000 });
 
   useEffect(() => {
     setOpen(false);
+    setProductMenuOpen(false);
   }, [location]);
+
+  useEffect(() => {
+    if (!productMenuOpen) return;
+    function onProductMenuKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setProductMenuOpen(false);
+        productMenuTriggerRef.current?.focus();
+      }
+    }
+    function onProductMenuPointerDown(event: MouseEvent) {
+      if (productMenuRef.current && !productMenuRef.current.contains(event.target as Node)) setProductMenuOpen(false);
+    }
+    document.addEventListener("keydown", onProductMenuKeyDown);
+    document.addEventListener("mousedown", onProductMenuPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onProductMenuKeyDown);
+      document.removeEventListener("mousedown", onProductMenuPointerDown);
+    };
+  }, [productMenuOpen]);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
@@ -225,26 +248,25 @@ export default function SiteHeader() {
           <nav className="hidden h-full items-center gap-6 lg:flex" aria-label="Navigation">
             {NAV.map((item) =>
               item.href === "/urunler" ? (
-                <div key={item.href} className="group relative">
+                <div key={item.href} ref={productMenuRef} className="group relative" onMouseEnter={() => setProductMenuOpen(true)} onMouseLeave={() => setProductMenuOpen(false)}>
                   <Link
                     href={item.href}
                     aria-current={isActive(item.href) ? "page" : undefined}
                     className={cn(
-                      "relative flex h-full items-center gap-2 border-b-2 border-transparent pt-0.5 text-[0.8125rem] font-semibold transition-colors duration-200",
+                      "relative flex h-full items-center border-b-2 border-transparent pt-0.5 text-[0.8125rem] font-semibold transition-colors duration-200",
                       isActive(item.href) ? "border-brand text-brand-navy" : "text-muted-foreground hover:text-ink",
                     )}
                   >
                     {t(item.key)}
-                    <span aria-hidden="true" className="text-[0.625rem] transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180">
-                      ⌄
-                    </span>
                   </Link>
-                  <div className="invisible absolute start-1/2 top-full z-50 w-[min(54rem,calc(100vw-3rem))] -translate-x-1/2 translate-y-3 pt-2 opacity-0 transition duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 rtl:translate-x-1/2">
+                  <button ref={productMenuTriggerRef} type="button" aria-label={`${t(item.key)} · ${productMenuOpen ? t("nav.close") : t("nav.menu")}`} aria-haspopup="true" aria-expanded={productMenuOpen} aria-controls="products-mega-menu" onClick={() => setProductMenuOpen((value) => !value)} className="-ms-1 flex h-8 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
+                    <svg viewBox="0 0 16 16" className={cn("h-3 w-3 transition-transform duration-200", productMenuOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
+                  </button>
+                  <div id="products-mega-menu" className={cn("invisible absolute start-1/2 top-full z-50 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 translate-y-3 pt-2 opacity-0 transition duration-200 rtl:translate-x-1/2", productMenuOpen && "visible translate-y-0 opacity-100", "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100")}>
                     <div className="grid grid-cols-[15rem_1fr] overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_28px_70px_rgba(13,17,23,0.2)]">
                       <div className="relative flex min-h-[20rem] flex-col justify-between overflow-hidden bg-brand-navy p-6 text-white">
-                        <div className="absolute -end-10 -top-8 opacity-[0.12]">
-                          <BrandMark className="h-48" />
-                        </div>
+                        <img src="/images/hero-m113.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity transition-transform duration-700 group-hover:scale-105" />
+                        <div className="absolute inset-0 bg-gradient-to-b from-brand-navy/70 via-brand-navy/45 to-brand-navy" />
                         <div className="relative">
                           <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-[0.2em] text-white/60">SEMEL SAVUNMA</p>
                           <h2 className="max-w-[11rem] font-display text-3xl font-semibold leading-none">{t("home.catTitle")}</h2>
@@ -257,7 +279,7 @@ export default function SiteHeader() {
                           </Link>
                         </div>
                       </div>
-                      <div className="p-6">
+                      <div className="relative p-6">
                         <div className="mb-3 flex items-center justify-between border-b border-hairline pb-3">
                           <p className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-muted-foreground">{t("home.catTitle")}</p>
                           <span className="font-mono text-[0.625rem] text-muted-foreground">{String(categories.data?.length ?? 0).padStart(2, "0")}</span>

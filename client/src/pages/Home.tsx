@@ -31,55 +31,59 @@ export default function Home() {
   const subscribe = trpc.newsletter.subscribe.useMutation();
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "ok" | "already" | "error">("idle");
+  const [heroAnimationPaused, setHeroAnimationPaused] = useState(false);
 
   return (
     <main>
       {/* ── HERO ── */}
-      <section className="relative isolate overflow-hidden border-b border-hairline bg-paper">
-        <div className="absolute inset-y-0 end-0 hidden w-[64%] lg:block" aria-hidden="true">
-          <img src="/images/cnc-lathe.jpg" alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover object-[58%_center]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-paper via-paper/75 via-12% to-transparent to-45%" />
-          <div className="absolute inset-y-0 end-0 w-[15%] bg-gradient-to-l from-ink/15 to-transparent" />
+      <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
+        <div className="absolute inset-0" aria-hidden="true">
+          <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
+          <img src="/images/hero-m113.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
+          <img src="/images/tank.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
+          <div className="absolute inset-0 bg-gradient-to-r from-ink/95 via-ink/80 to-ink/35" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/15 to-ink/35" />
+          <div className="hero-stage__grid absolute inset-0 opacity-[0.13]" />
         </div>
-        <div className="wrap relative flex min-h-[clamp(34rem,68svh,43rem)] w-full flex-col items-stretch justify-center py-12 md:py-16 lg:flex-row lg:items-center lg:justify-start lg:py-16">
-          <div className="relative z-10 w-full max-w-2xl lg:w-[56%]">
-            <p className="eyebrow mb-6 inline-flex items-center gap-3 text-brand-navy">
-              <span className="flex h-2 w-2 items-center justify-center rounded-full bg-brand"><span className="h-1 w-1 rounded-full bg-white" /></span>
+        <div className="wrap relative z-10 flex min-h-[clamp(36rem,78svh,49rem)] flex-col justify-center py-14 pb-36 md:py-20 md:pb-40">
+          <div className="max-w-3xl">
+            <p className="hero-rise hero-rise--one eyebrow mb-6 inline-flex items-center gap-3 text-paper/85">
+              <span className="relative flex h-2.5 w-2.5 items-center justify-center rounded-full bg-brand-soft"><span className="absolute h-full w-full animate-ping rounded-full bg-brand-soft/60" /><span className="relative h-1.5 w-1.5 rounded-full bg-white" /></span>
               {t("hero.kicker")}
             </p>
-            <h1 className="display max-w-3xl text-balance text-ink md:text-[clamp(3.5rem,5.3vw,5rem)] md:leading-[0.94]">
+            <h1 className="hero-rise hero-rise--two display max-w-4xl text-balance text-paper md:text-[clamp(4rem,7vw,6.75rem)] md:leading-[0.9]">
               {t("hero.title1")}
               <br />
-              {t("hero.title2")} <em className="not-italic text-brand">{t("hero.titleEm")}</em>
+              {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
+            <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
+            <div className="hero-rise hero-rise--four mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
               <Link href="/urunler" className="btn btn--primary">
                 {t("hero.cta1")} <span className="arw">→</span>
               </Link>
-              <Link href="/kabiliyetler" className="btn border border-hairline bg-white/80 text-ink transition-colors hover:border-brand/40 hover:text-brand-navy">
+              <Link href="/kabiliyetler" className="btn btn--ghost text-paper">
                 {t("hero.cta2")} <span className="arw">→</span>
               </Link>
             </div>
-            <div className="mt-8 flex items-center gap-3 border-s-2 border-brand-red ps-3 text-sm text-muted-foreground md:mt-10">
-              <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand-navy">NCAGE</span>
-              <span className="font-semibold text-ink">TN127</span>
+            <div className="hero-rise hero-rise--four mt-8 flex items-center gap-3 border-s-2 border-brand-red ps-3 text-sm text-paper/70 md:mt-10">
+              <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/60">NCAGE</span>
+              <span className="font-semibold text-paper">TN127</span>
               <span className="h-1 w-1 rounded-full bg-brand-red" aria-hidden="true" />
               <span>{t("topbar.location")}</span>
             </div>
           </div>
-
-          <div className="relative mt-10 w-full lg:hidden">
-            <figure className="relative aspect-[1.55/1] overflow-hidden bg-ink">
-              <img src="/images/cnc-lathe.jpg" alt="" aria-hidden="true" decoding="async" className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/40 to-transparent" aria-hidden="true" />
-              <figcaption className="absolute bottom-0 start-0 p-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-white">NSN · P/N · TN127</figcaption>
-            </figure>
-          </div>
         </div>
 
-        <div className="border-t border-hairline bg-white">
-          <div className="wrap grid grid-cols-2 divide-x divide-y divide-hairline md:grid-cols-4 md:divide-y-0">
+        <button type="button" onClick={() => setHeroAnimationPaused((paused) => !paused)} aria-pressed={heroAnimationPaused} aria-label={t(heroAnimationPaused ? "hero.motionPlay" : "hero.motionPause")} className="absolute end-6 top-6 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-ink/35 text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:end-10 md:top-8">
+          {heroAnimationPaused ? (
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
+          )}
+        </button>
+
+        <div className="relative z-10 border-t border-white/20 bg-ink/55 backdrop-blur-md">
+          <div className="wrap grid grid-cols-2 divide-x divide-y divide-white/15 md:grid-cols-4 md:divide-y-0">
             {[
               { v: "2014", l: "hero.stat1" as const },
               { v: "12+", l: "hero.stat2" as const },
@@ -87,8 +91,8 @@ export default function Home() {
               { v: "ISO", l: "hero.stat4" as const },
             ].map((s) => (
               <div key={s.l} className="px-4 py-5 first:ps-0 even:pe-0 md:px-6 md:py-6 md:first:ps-6">
-                <b className="block font-display text-3xl font-semibold tracking-tight text-brand-navy md:text-4xl">{s.v}</b>
-                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-muted-foreground md:text-[0.6875rem]">{t(s.l)}</span>
+                <b className="block font-display text-3xl font-semibold tracking-tight text-paper md:text-4xl">{s.v}</b>
+                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-paper/60 md:text-[0.6875rem]">{t(s.l)}</span>
               </div>
             ))}
           </div>

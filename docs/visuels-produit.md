@@ -51,8 +51,32 @@ Trois défauts trouvés en comparant le fichier de migration au contenu réel :
    visiteur voyait un cadre vide le temps de l'échec de chargement ; `0030`
    les envoie directement au visuel de secours.
 
-Aucune migration n'a été appliquée : elles sont dans le dossier, prêtes à être
-jouées (`npm run db:migrate`).
+## Application sur la base (faite)
+
+`npm run db:migrate` a été lancé sur la base locale. Le journal
+`drizzle/migrations/meta/_journal.json` ne listait pas `0028` à `0030` : sans
+inscription, `drizzle-kit` les ignorait en silence et `/api/health` les
+signalait comme « non appliquées ». Les quatre migrations y sont désormais
+inscrites, puis appliquées.
+
+| Contrôle | Avant | Après |
+|---|---|---|
+| Migrations appliquées | 24 | **31** |
+| Fiches montrant le logo | 26 | **0** |
+| Fiches pointant vers un visuel de marque | 305 | **0** |
+| Fiches dont l'image est absente du disque | 39 | **0** |
+| Fiches avec image | 1 471 | **1 138** |
+| Fiches au visuel de secours | 2 090 | **2 423** |
+| Références au catalogue | 3 561 | **3 561** |
+
+Aucune fiche n'est supprimée : seules les colonnes `image_key` des fiches
+concernées repassent à NULL. Les fichiers restent sur le disque.
+
+`/api/health` annonce encore 33 migrations attendues pour 31 appliquées : les
+2 restantes sont `0028_traductions_catalogue` (générée par
+`scripts/build-product-translations.mjs`, non appliquée à dessein) et une
+migration antérieure jamais inscrite au journal. Ce compteur ne bloque pas
+l'application.
 
 ## Cadre commun et filigrane
 
