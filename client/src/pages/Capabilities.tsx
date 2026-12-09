@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
-import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
+import { PageHero, PageNav, Reveal, SectionHead } from "@/components/ui-kit";
 
 /** Contenu éditorial localisé : une entrée par langue, sans repli silencieux. */
 type Tri = Record<Locale, string>;
@@ -144,8 +144,21 @@ export default function Capabilities() {
         image="/images/workshop.jpg"
       />
 
+      <div className="wrap pt-8">
+        <PageNav
+          label={t("nav.capabilities")}
+          items={[
+            { href: "#uretim", label: t("cap.jumpProduction") },
+            { href: "#tedarik", label: t("cap.jumpSupply") },
+            { href: "#arge", label: t("cap.jumpRd") },
+            { href: "#platformlar", label: t("cap.jumpPlatforms") },
+            { href: "#teklif", label: t("cap.jumpCta") },
+          ]}
+        />
+      </div>
+
       {/* ── PRODUCTION ── */}
-      <section id="uretim" className="border-b border-hairline py-16 md:py-24">
+      <section id="uretim" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -181,7 +194,7 @@ export default function Capabilities() {
       </section>
 
       {/* ── SUPPLY ── */}
-      <section id="tedarik" className="border-b border-hairline bg-paper-2 py-16 md:py-24">
+      <section id="tedarik" className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -220,7 +233,7 @@ export default function Capabilities() {
       </section>
 
       {/* ── R&D ── */}
-      <section id="arge" className="bg-ink py-16 text-paper md:py-24">
+      <section id="arge" className="scroll-mt-24 bg-ink py-16 text-paper md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -283,7 +296,7 @@ export default function Capabilities() {
       </section>
 
       {/* ── PLATFORMS ── */}
-      <section className="border-b border-hairline py-16 md:py-24">
+      <section id="platformlar" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -302,12 +315,16 @@ export default function Capabilities() {
           <Reveal>
             <ul className="flex flex-wrap gap-2">
               {PLATFORMS.map((p) => (
-                <li
-                  key={p}
-                  className="border border-hairline bg-white px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-ink transition-colors hover:border-brand hover:text-brand"
-                  dir="ltr"
-                >
-                  {p}
+                <li key={p}>
+                  <Link
+                    href={`/urunler?q=${encodeURIComponent(p)}`}
+                    title={`${t("cap.platformSearch")} — ${p}`}
+                    className="inline-flex items-center gap-2 border border-hairline bg-white px-3 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-ink transition-colors hover:border-brand hover:text-brand"
+                    dir="ltr"
+                  >
+                    {p}
+                    <span aria-hidden="true" className="text-brand/60">→</span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -316,7 +333,7 @@ export default function Capabilities() {
       </section>
 
       {/* ── CTA ── */}
-      <section className="relative overflow-hidden bg-ink text-paper">
+      <section id="teklif" className="scroll-mt-24 relative overflow-hidden bg-ink text-paper">
         <img src="/images/truck-m939.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-20" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/90 to-ink/50" />
         <div className="wrap relative grid gap-8 py-16 md:grid-cols-[1.3fr_1fr] md:items-center md:py-20">

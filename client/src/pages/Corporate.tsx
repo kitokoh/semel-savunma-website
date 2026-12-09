@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
-import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
+import { PageHero, PageNav, Reveal, SectionHead } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
 
 /** Contenu éditorial localisé : une entrée par langue. */
@@ -133,8 +133,23 @@ export default function Corporate() {
         image="/images/workshop.jpg"
       />
 
+      {/* sommaire : la page est longue, ses ancres sont de vrais liens */}
+      <div className="wrap pt-8">
+        <PageNav
+          label={t("nav.company")}
+          items={[
+            { href: "#kunye", label: t("corp.jumpFacts") },
+            { href: "#biz-kimiz", label: t("corp.jumpWho") },
+            { href: "#faaliyetler", label: t("corp.jumpActivities") },
+            { href: "#tarihce", label: t("corp.jumpTimeline") },
+            { href: "#degerler", label: t("corp.jumpValues") },
+            { href: "#kunye-iletisim", label: t("corp.jumpContact") },
+          ]}
+        />
+      </div>
+
       {/* key facts */}
-      <section className="border-b border-hairline bg-ink text-paper">
+      <section id="kunye" className="scroll-mt-24 border-b border-hairline bg-ink text-paper">
         <div className="wrap grid grid-cols-2 gap-px bg-paper/12 md:grid-cols-4">
           {[
             { v: "2014", l: t("stats.area") },
@@ -151,7 +166,7 @@ export default function Corporate() {
       </section>
 
       {/* who we are */}
-      <section className="border-b border-hairline bg-paper-2 py-16 md:py-24">
+      <section id="biz-kimiz" className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -212,7 +227,7 @@ export default function Corporate() {
       </section>
 
       {/* activités + approche de travail (page /sayfa/kurumsal d'origine) */}
-      <section className="border-b border-hairline py-16 md:py-24">
+      <section id="faaliyetler" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -350,7 +365,7 @@ export default function Corporate() {
       </section>
 
       {/* timeline */}
-      <section className="border-b border-hairline py-16 md:py-24">
+      <section id="tarihce" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -381,7 +396,7 @@ export default function Corporate() {
       </section>
 
       {/* values */}
-      <section className="bg-ink py-16 text-paper md:py-24">
+      <section id="degerler" className="scroll-mt-24 bg-ink py-16 text-paper md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -412,7 +427,7 @@ export default function Corporate() {
       </section>
 
       {/* legal + CTA */}
-      <section className="border-b border-hairline py-16 md:py-20">
+      <section id="kunye-iletisim" className="scroll-mt-24 border-b border-hairline py-16 md:py-20">
         <div className="wrap grid gap-10 md:grid-cols-2">
           <div>
             <p className="eyebrow mb-3">{t("footer.demo")}</p>

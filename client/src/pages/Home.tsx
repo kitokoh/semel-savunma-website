@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "@/components/ui-kit";
+import { ProductVisual } from "@/components/ProductVisual";
 import { cn } from "@/lib/utils";
 
 const PLATFORMS = [
@@ -17,7 +18,16 @@ const PLATFORMS = [
 export default function Home() {
   const { t, locale } = useI18n();
   const products = trpc.products.list.useQuery();
-  const featured = (products.data ?? []).slice(0, 3);
+  // Le visiteur qui arrive par l'accueil cherche d'abord son véhicule : choisir
+  // une plateforme filtre les références mises en avant, au lieu de le renvoyer
+  // vers le catalogue entier. Le catalogue reste la destination complète.
+  const [platform, setPlatform] = useState<string | null>(null);
+  const featured = useMemo(() => {
+    const all = products.data ?? [];
+    if (!platform) return all.slice(0, 3);
+    const match = all.filter((p) => p.platform === platform);
+    return (match.length > 0 ? match : all).slice(0, 3);
+  }, [products.data, platform]);
   const subscribe = trpc.newsletter.subscribe.useMutation();
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "ok" | "already" | "error">("idle");
@@ -251,9 +261,18 @@ export default function Home() {
           <div className="grid gap-px bg-paper/12 sm:grid-cols-2 lg:grid-cols-3">
             {PLATFORMS.map((p, i) => (
               <Reveal key={p.name} delay={i * 50}>
-                <Link
-                  href="/urunler"
-                  className="group relative flex h-full min-h-[13rem] flex-col justify-end overflow-hidden bg-ink p-6"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlatform(platform === p.name ? null : p.name);
+                    // Le résultat du filtre est plus bas dans la page : on y va.
+                    document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                  aria-pressed={platform === p.name}
+                  className={cn(
+                    "group relative flex h-full min-h-[13rem] w-full flex-col justify-end overflow-hidden bg-ink p-6 text-start",
+                    platform === p.name && "ring-2 ring-brand ring-inset",
+                  )}
                 >
                   <img
                     src={p.img}
@@ -268,16 +287,41 @@ export default function Home() {
                     <h3 className="mt-2 font-display text-3xl font-semibold text-paper">{p.name}</h3>
                     <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
                   </div>
-                  <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">↗</span>
-                </Link>
+                  <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">
+                    {platform === p.name ? "✓" : "↗"}
+                  </span>
+                </button>
               </Reveal>
             ))}
           </div>
+
+          <Reveal>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-paper/45">
+                {platform ? `${t("feat.platform")} · ${platform}` : t("home.platFilterHint")}
+              </p>
+              {platform && (
+                <button
+                  type="button"
+                  onClick={() => setPlatform(null)}
+                  className="border border-paper/25 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/70 hover:text-paper"
+                >
+                  {t("home.platAll")} ×
+                </button>
+              )}
+              <Link
+                href={platform ? `/urunler?q=${encodeURIComponent(platform)}` : "/urunler"}
+                className="ms-auto font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-brand hover:text-brand-soft"
+              >
+                {t("feat.cta")} <span className="arw">→</span>
+              </Link>
+            </div>
+          </Reveal>
         </div>
       </section>
 
       {/* ── FEATURED PRODUCTS ── */}
-      <section className="border-b border-hairline bg-paper-2 py-16 md:py-24">
+      <section id="vitrine" className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -302,6 +346,15 @@ export default function Home() {
             {products.isLoading &&
               [0, 1, 2].map((i) => <div key={i} className="h-80 animate-pulse border border-hairline bg-white/60" />)}
 
+            {products.isError && (
+              <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3 border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                <span>{t("home.productsError")}</span>
+                <button type="button" onClick={() => void products.refetch()} className="btn btn--ghost btn--sm text-ink">
+                  {t("adm.retry")}
+                </button>
+              </div>
+            )}
+
             {featured.map((p, i) => (
               <Reveal key={p.id} delay={i * 60} className="h-full">
                 <article className="group flex h-full flex-col border border-hairline bg-white transition-shadow duration-300 hover:shadow-[0_18px_40px_-24px_rgba(13,17,23,0.45)]">
@@ -309,14 +362,12 @@ export default function Home() {
                     <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
                       {t(`cat.cat.${p.category}` as "cat.cat.mecanique")}
                     </span>
-                    {p.imageKey && (
-                      <img
-                        src={p.imageKey}
-                        alt=""
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
-                    )}
+                    <ProductVisual
+                      src={p.imageKey}
+                      alt={pickLocalized(p, "name", locale)}
+                      category={p.category}
+                      code={p.stockCode ?? p.code}
+                    />
                   </div>
                   <div className="flex flex-1 flex-col p-5">
                     <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">

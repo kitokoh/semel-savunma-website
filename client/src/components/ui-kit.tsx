@@ -171,3 +171,39 @@ export function PageHero({
     </section>
   );
 }
+
+/**
+ * Sommaire d'une page longue (`/kurumsal`, `/kabiliyetler`).
+ *
+ * Les ancres sont des liens : elles fonctionnent sans JavaScript, se copient et
+ * s'indexent. `scroll-mt` compense l'en-tête collant, sans quoi le titre visé
+ * arrive sous la barre.
+ */
+export function PageNav({
+  items,
+  label,
+  sticky = false,
+}: {
+  items: { href: string; label: string }[];
+  label?: string;
+  sticky?: boolean;
+}) {
+  return (
+    <nav aria-label={label} className={sticky ? "md:sticky md:top-24" : undefined}>
+      <ol className="flex flex-wrap gap-x-5 gap-y-2 border-y border-hairline py-3">
+        {items.map((it, i) => (
+          <li key={it.href}>
+            <a
+              href={it.href}
+              className="group inline-flex items-baseline gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-ink"
+            >
+              <span className="text-brand/70">{String(i + 1).padStart(2, "0")}</span>
+              <span className="group-hover:underline">{it.label}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+

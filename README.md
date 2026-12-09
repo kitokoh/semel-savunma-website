@@ -234,6 +234,20 @@ React 19 + Vite + Tailwind v4, routage par **wouter**.
 - `PublicLayout` partage l'en-tête et le pied de page ; `AdminOnly` protège les
   routes d'administration (connecté **et** rôle `admin`).
 - Le routeur utilise `base={/${locale}}` : les liens internes restent localisés.
+- **Navigation dans les pages longues** : `/kurumsal` et `/kabiliyetler` portent
+  un sommaire d'ancres (`PageNav` dans `ui-kit.tsx`), et chaque document de
+  `/yasal/:slug` un sommaire de ses propres titres. Les ancres sont des liens
+  `<a href="#…">` — utilisables sans JavaScript, copiables et indexables — et
+  les sections portent `scroll-mt-24` pour ne pas finir sous l'en-tête collant.
+  Les titres légaux sont identifiés par leur **rang** (`madde-N`), pas par leur
+  texte, qui change selon la langue.
+- **Accueil** : la grille des plateformes filtre les références mises en avant
+  (`aria-pressed` sur chaque plateforme, remise à zéro possible) au lieu de
+  renvoyer au catalogue entier ; la section porte l'ancre `#vitrine`. Un échec
+  de chargement affiche un message et un bouton « réessayer », jamais une
+  vitrine vide. Les vignettes passent par `ProductVisual`, qui sert un visuel de
+  secours quand la photo manque — c'est le cas des 25 références dont l'image
+  était le logo de l'entreprise (migration `0028`).
 
 ### 5. Multilingue
 

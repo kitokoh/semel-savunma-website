@@ -29,10 +29,22 @@ function body(doc: LegalDoc, locale: string): LegalBlock[] {
   return doc.bodyFr;
 }
 
-function Block({ block }: { block: LegalBlock }) {
+/**
+ * Ancre stable d'un titre : les titres des quatre documents sont rédigés dans
+ * quatre langues, leur texte ne peut donc pas servir d'identifiant. Le rang du
+ * titre dans le document, lui, ne change pas d'une langue à l'autre.
+ */
+function headingId(index: number) {
+  return `madde-${index + 1}`;
+}
+
+function Block({ block, index }: { block: LegalBlock; index: number }) {
   if (block.kind === "h") {
     return (
-      <h2 className="mt-10 mb-3 border-t border-hairline pt-6 font-display text-xl font-semibold text-ink first:mt-0 first:border-0 first:pt-0">
+      <h2
+        id={headingId(index)}
+        className="scroll-mt-24 mt-10 mb-3 border-t border-hairline pt-6 font-display text-xl font-semibold text-ink first:mt-0 first:border-0 first:pt-0"
+      >
         {block.text}
       </h2>
     );
@@ -77,8 +89,35 @@ export default function Legal() {
         <div className="wrap grid gap-10 lg:grid-cols-[1fr_18rem] lg:items-start">
           <article className="max-w-3xl">
             <p className="eyebrow mb-6">{doc.eyebrow}</p>
+
+            {/* Sommaire du document : un texte légal se lit en sautant à la
+                clause qui concerne le visiteur, pas en défilant. */}
+            {(() => {
+              const heads = body(doc, locale)
+                .map((b, i) => ({ b, i }))
+                .filter((x) => x.b.kind === "h");
+              if (heads.length < 3) return null;
+              return (
+                <nav aria-label={t("legal.contents")} className="mb-8 border border-hairline bg-paper-2 p-4 md:p-5">
+                  <p className="eyebrow mb-2">{t("legal.contents")}</p>
+                  <ol className="grid gap-1 sm:grid-cols-2">
+                    {heads.map((h, n) => (
+                      <li key={h.i}>
+                        <a
+                          href={`#${headingId(h.i)}`}
+                          className="flex gap-2 py-0.5 text-sm text-muted-foreground transition-colors hover:text-ink"
+                        >
+                          <span className="font-mono text-[0.625rem] text-brand">{String(n + 1).padStart(2, "0")}</span>
+                          <span>{(h.b as { text: string }).text}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ol>
+                </nav>
+              );
+            })()}
             {body(doc, locale).map((b, i) => (
-              <Block key={i} block={b} />
+              <Block key={i} block={b} index={i} />
             ))}
 
             {/* Coordonnées du responsable, reprises du site d'origine. */}
