@@ -28,6 +28,20 @@ export default function Home() {
     const match = all.filter((p) => p.platform === platform);
     return (match.length > 0 ? match : all).slice(0, 3);
   }, [products.data, platform]);
+  // Le catalogue porte le nom de plateforme en turc ; les rameaux le portent
+  // dans les quatre langues. On rapproche les deux pour afficher le nom traduit.
+  const categories = trpc.products.categories.useQuery();
+  const platformLabels = useMemo(() => {
+    const byName = new Map<string, string>();
+    for (const c of categories.data ?? []) {
+      const label = pickLocalized(c, "name", locale);
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr]) {
+        if (raw && !byName.has(raw)) byName.set(raw, label);
+      }
+    }
+    return byName;
+  }, [categories.data, locale]);
+  const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
   const subscribe = trpc.newsletter.subscribe.useMutation();
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "ok" | "already" | "error">("idle");
@@ -40,9 +54,9 @@ export default function Home() {
         <div className="absolute inset-0" aria-hidden="true">
           <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
           <img src="/images/hero-m113.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
-          <img src="/images/tank.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
-          <div className="absolute inset-0 bg-gradient-to-r from-ink/95 via-ink/80 to-ink/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/15 to-ink/35" />
+          <img src="/images/hero-vehicle.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
+          <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
+          <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-ink/10" />
           <div className="hero-stage__grid absolute inset-0 opacity-[0.13]" />
         </div>
         <div className="wrap relative z-10 flex min-h-[clamp(36rem,78svh,49rem)] flex-col justify-center py-14 pb-36 md:py-20 md:pb-40">
@@ -99,26 +113,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── 3 BLOCS INFO (site d'origine : Ar-Ge, ISO, Faaliyet Alanları) ── */}
-      <section className="border-b border-hairline bg-white">
-        <div className="wrap grid gap-px bg-hairline md:grid-cols-3">
-          {[
-            { n: "01", t: "home.info1t" as const, b: "home.info1b" as const, href: "/kurumsal/arge" },
-            { n: "02", t: "home.info2t" as const, b: "home.info2b" as const, href: "/kurumsal/sertifikalar" },
-            { n: "03", t: "home.info3t" as const, b: "home.info3b" as const, href: "/kurumsal" },
-          ].map((c) => (
-            <Link key={c.n} href={c.href} className="group bg-white p-7 transition-colors hover:bg-paper-2">
-              <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brand">{c.n}</span>
-              <h3 className="mt-2 font-display text-lg font-semibold text-ink">{t(c.t)}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(c.b)}</p>
-              <span className="mt-3 inline-block font-mono text-[0.625rem] uppercase tracking-[0.08em] text-ink/60 group-hover:text-ink">
-                {t("home.more")} →
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
       {/* ── POSITIONING ── */}
       <section className="border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
@@ -145,16 +139,17 @@ export default function Home() {
 
           <Reveal>
             <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-              <figure className="group relative overflow-hidden">
+              <figure className="group relative overflow-hidden bg-ink">
                 <img
-                  src="/images/workshop.jpg"
+                  src="/images/cnc-lathe.jpg"
                   alt=""
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   loading="lazy"
                 />
-                <figcaption className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" aria-hidden="true" />
+                <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-white md:p-5">
                   <span>{t("pos.caption")}</span>
-                  <span>{t("pos.captionTag")}</span>
+                  <span className="border border-white/35 bg-ink/35 px-2.5 py-1.5 backdrop-blur-sm">{t("pos.captionTag")}</span>
                 </figcaption>
               </figure>
 
@@ -180,11 +175,10 @@ export default function Home() {
       </section>
 
       {/* ── CAPABILITIES ── */}
-      <section className="bg-ink py-16 text-paper md:py-24">
+      <section className="border-y border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">
           <Reveal>
             <SectionHead
-              light
               eyebrow={t("cap.eyebrow")}
               title={
                 <>
@@ -200,40 +194,37 @@ export default function Home() {
           <div className="grid gap-px bg-paper/12 md:grid-cols-3">
             {[1, 2, 3].map((i) => (
               <Reveal key={i} delay={i * 70}>
-                <article className="group flex h-full flex-col bg-ink p-6 transition-colors hover:bg-steel md:p-8">
-                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
-                    {t(`cap.${i}num` as "cap.1num")}
-                  </span>
-                  <h3 className="display-sm mt-4 text-paper">{t(`cap.${i}title` as "cap.1title")}</h3>
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-paper/60">
-                    {t(`cap.${i}body` as "cap.1body")}
-                  </p>
-                  <Link
-                    href="/kabiliyetler"
-                    className="mt-6 inline-flex items-center gap-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand hover:text-brand-soft"
-                  >
-                    {t(`cap.${i}link` as "cap.1link")} <span className="arw">→</span>
-                  </Link>
+                <article className="group flex h-full flex-col bg-white transition-shadow duration-300 hover:shadow-[0_18px_45px_-28px_rgba(13,17,23,0.45)]">
+                  <div className="relative aspect-[16/9] overflow-hidden bg-ink">
+                    <img
+                      src={["/images/cnc-lathe.jpg", "/images/warehouse.jpg", "/images/metrology.jpg"][i - 1]}
+                      alt=""
+                      aria-hidden="true"
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover opacity-90 transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-ink/75 via-transparent to-ink/10" />
+                    <span className="absolute start-4 top-4 border border-white/35 bg-ink/40 px-2.5 py-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-white backdrop-blur-sm">
+                      {t(`cap.${i}num` as "cap.1num")}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col p-6 md:p-7">
+                    <h3 className="display-sm text-ink">{t(`cap.${i}title` as "cap.1title")}</h3>
+                    <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+                      {t(`cap.${i}body` as "cap.1body")}
+                    </p>
+                    <Link
+                      href={`/kabiliyetler#${["uretim", "tedarik", "arge"][i - 1]}`}
+                      className="mt-6 inline-flex items-center gap-2 border-t border-hairline pt-4 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand-navy transition-colors hover:text-brand"
+                    >
+                      {t(`cap.${i}link` as "cap.1link")} <span className="arw">→</span>
+                    </Link>
+                  </div>
                 </article>
               </Reveal>
             ))}
           </div>
-
-          <Reveal>
-            <div className="mt-12 grid grid-cols-2 gap-px bg-paper/12 md:grid-cols-4">
-              {[
-                { v: "2014", l: "stats.area" as const },
-                { v: "12+", l: "stats.people" as const },
-                { v: "20", l: "stats.families" as const },
-                { v: "3", l: "stats.fpy" as const },
-              ].map((s) => (
-                <div key={s.l} className="bg-ink px-4 py-6">
-                  <b className="block font-display text-2xl font-semibold text-paper md:text-3xl">{s.v}</b>
-                  <span className="mt-1 block text-[0.625rem] uppercase tracking-[0.1em] text-paper/40">{t(s.l)}</span>
-                </div>
-              ))}
-            </div>
-          </Reveal>
         </div>
       </section>
 
@@ -374,7 +365,7 @@ export default function Home() {
                       {pickLocalized(p, "name", locale)}
                     </h3>
                     <p className="mt-2 flex-1 text-xs leading-relaxed text-muted-foreground">
-                      {t("feat.platform")} <b className="text-ink">{p.platform}</b>
+                      {t("feat.platform")} <b className="text-ink">{platformLabel(p.platform)}</b>
                       <br />
                       {t("feat.material")} <b className="text-ink">{p.material ?? "—"}</b>
                     </p>

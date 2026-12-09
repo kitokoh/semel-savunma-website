@@ -2023,3 +2023,317 @@ TOOL KT E E@@@TOOL KIT, SERVICE@@@Инструментальный компле�
 TOOL KT SER@@@TOOL, BREECH@@@Инструмент, затвор
 TOOL,BREECH@@@TOOLKIT, GENERAL@@@Инструментальный комплект, общий
 TOOLKIT GE@@@TOOLKIT, GENERAL@@@Инструментальный комплект, общий
+TOOLKIT,EL@@@TOOLKIT, ELECTRIC@@@Инструментальный комплект, электрический
+TOP ASSEMBL@@@TOP ASSEMBLY@@@Верхний узел
+TOPLU IĞNE, ÇATAL@@@PIN, FORK@@@Штифт, вилка
+TORCH SET C@@@TORCH SET, CUTTING@@@Резак, комплект
+TOROID ASSEMBLY –@@@TOROID ASSEMBLY@@@Тороидальный узел
+TORQUEROD@@@TORQUE ROD@@@Тяга крутящего момента
+TORSION  BAR@@@TORSION BAR@@@Торсионный вал
+TORSION BAR,SUSPENSION@@@TORSION BAR, SUSPENSION@@@Торсионный вал, подвеска
+TORSİYON ÇUBUĞU,SÜSPANSİYON@@@TORSION BAR, SUSPENSION@@@Торсионный вал, подвеска
+TOW BAR CLEVIS@@@TOW BAR CLEVIS@@@Сцепка, серьга
+TOW PUMP AS@@@TOW PUMP ASSEMBLY@@@Буксирный насос, узел
+TOWBAR MOTO@@@TOWBAR MOTOR@@@Мотор буксирной штанги
+TR CARRIER ASSEMBLY@@@CARRIER ASSEMBLY, TRACK@@@Водило, узел, гусеница
+TRACK  SHOE@@@TRACK SHOE@@@Башмак гусеницы
+TRACK SHOE@@@TRACK SHOE@@@Башмак гусеницы
+TRACK SUSPENSION PIVOT ARM ASSEMBLY@@@TRACK SUSPENSION PIVOT ARM ASSEMBLY@@@Рычаг поворота подвески гусеницы, узел
+TRAINING Al@@@TRAINING, AL@@@Обучение, АЛ
+TRANS UPGRA@@@TRANSFER UPGRADE@@@Модернизация передачи
+TRANSFER TR@@@TRANSFER TRANSMISSION@@@Передача трансмиссии
+TRANSFORMATÖR, GÜÇ@@@TRANSFORMER, POWER@@@Трансформатор, силовой
+TRANSFORMER PULSE@@@TRANSFORMER, PULSE@@@Трансформатор, импульсный
+TRANSMISION@@@TRANSMISSION@@@Трансмиссия
+TRANSMISSIO@@@TRANSMISSION@@@Трансмиссия
+TRANSMISSION@@@TRANSMISSION@@@Трансмиссия
+TRANSMITTER,LIQUID QUANTITY@@@TRANSMITTER, LIQUID QUANTITY@@@Датчик, количество жидкости
+TRANSMITTER,PRESSUR@@@TRANSMITTER, PRESSURE@@@Датчик, давление
+TRANSMITTER,PRESSURE@@@TRANSMITTER, PRESSURE@@@Датчик, давление
+TRAP,MOISTU@@@TRAP, MOISTURE@@@Ловушка, влага
+TRAVEL  LOCK@@@TRAVEL LOCK@@@Стопор хода
+TREADLE, VAL@@@TREADLE, VALVE@@@Педаль, клапан
+TRIGGER ASSEMBLY FL@@@TRIGGER ASSEMBLY, FL@@@Спусковой механизм, ФЛ
+TUB ASSY@@@TUB ASSEMBLY@@@Ванна, узел
+TUBE@@@TUBE@@@Труба
+TUBE ASSE@@@TUBE ASSEMBLY@@@Труба, узел
+TUBE ASSEMB@@@TUBE ASSEMBLY@@@Труба, узел
+TUBE ASSY@@@TUBE ASSEMBLY@@@Труба, узел
+TUBE COUPLING NUT@@@TUBE COUPLING NUT@@@Гайка муфты трубки
+TUBE LOCK A@@@TUBE LOCK ASSEMBLY@@@Замок трубки, узел
+TUBE TEE@@@TUBE TEE@@@Тройник трубный
+TUBE TO BOSS ELBOW@@@TUBE TO BOSS ELBOW@@@Угольник с трубы на бобышку
+TUBE TO HOSE STRAIGHT ADAPTER@@@TUBE TO HOSE STRAIGHT ADAPTER@@@Переходник с трубы на шланг, прямой
+TUBE,BENT,M@@@TUBE, BENT, METALLIC@@@Трубка, гнутая, металлическая
+TUBE,BOOM S@@@TUBE, BOOM SUPPORT@@@Трубка, опора стрелы
+TUBE,CANNON@@@TUBE, CANNON@@@Трубка, пушка
+TUBE,METALL@@@TUBE, METALLIC@@@Трубка, металлическая
+TUBEASSEMB@@@TUBE ASSEMBLY@@@Трубка, узел
+TUBING NON@@@TUBING, NONMETALLIC@@@Трубопровод, неметаллический
+TUBING,NOME@@@TUBING, NONMETALLIC@@@Трубопровод, неметаллический
+TUBING,NONM@@@TUBING, NONMETALLIC@@@Трубопровод, неметаллический
+TURBOCHARGE@@@TURBOCHARGER@@@Турбокомпрессор
+TURBOSUPERCHARGER@@@TURBOSUPERCHARGER@@@Турбонагнетатель
+TURBOSUPERCHARGER, E@@@TURBOSUPERCHARGER, E@@@Турбонагнетатель, E
+TURRET POWE@@@TURRET POWER@@@Башня, питание
+TURRET.COMB@@@TURRET, COMBINED@@@Башня, комбинированная
+TUTUCU HALKASI@@@RETAINING RING@@@Стопорное кольцо
+TUTUCU VE HALKA MONTAJI@@@RETAINER AND RING ASSEMBLY@@@Фиксатор и кольцо, узел
+TUTUCU, AMBALAJ@@@RETAINER, PACKAGING@@@Фиксатор, упаковка
+TUTUCU, LENS@@@RETAINER, LENS@@@Фиксатор, линза
+TUTUCU, MÜHÜR@@@RETAINER, SEAL@@@Фиксатор, уплотнение
+TUTUCU, SARMAL SIKIŞTIRMA SPR@@@RETAINER, SPIRAL COMPRESSION SPRING@@@Фиксатор, спиральная пружина сжатия
+TUTUCU, ÖRTÜ CONTASI@@@RETAINER, COVER GASKET@@@Фиксатор, прокладка крышки
+TUTUCU,AMBALAJ@@@RETAINER, PACKAGING@@@Фиксатор, упаковка
+TUTUCU,LENS@@@RETAINER, LENS@@@Фиксатор, линза
+TUTUCU,YAĞ@@@RETAINER, OIL@@@Фиксатор, масло
+Tee, Pipe, To@@@TEE, PIPE, TO@@@Тройник, с трубы
+Teledyne 902-18 Çift DPDT 6V 8 Pin TO-5 PCB Rölesi@@@TELEDYNE 902-18 DUAL DPDT 6V 8 PIN TO-5 PCB RELAY@@@Реле Teledyne 902-18 двойное DPDT 6В 8 выводов TO-5 PCB
+Transmitter@@@TRANSMITTER@@@Датчик
+Tube Assemble@@@TUBE ASSEMBLY@@@Трубка, узел
+Tube, Bent@@@TUBE, BENT@@@Трубка, гнутая
+Turbosuper@@@TURBOSUPERCHARGER@@@Турбонагнетатель
+TÜP ASY YAĞ FİLTRESİ@@@TUBE ASSEMBLY, OIL FILTER@@@Трубка, узел, масляный фильтр
+TÜP, BAĞIMLI SILINDIR@@@TUBE, DEPENDENT CYLINDER@@@Трубка, зависимый цилиндр
+TÜP, BÜKÜLMÜŞ@@@TUBE, BENT@@@Трубка, гнутая
+TÜP, BÜKÜLMÜŞ, METALIK@@@TUBE, BENT, METALLIC@@@Трубка, гнутая, металлическая
+TÜRBIN@@@TURBINE@@@Турбина
+TÜRBİN@@@TURBINE@@@Турбина
+UEBERTRAGUNGSVORRIC@@@TRANSFER DEVICE@@@Устройство передачи
+UEBERWACHUNGSGERAET@@@MONITORING DEVICE@@@Устройство контроля
+UMSCHALTER@@@SWITCH, CHANGE-OVER@@@Переключатель, перекидной
+UYDU JOKEY@@@SATELLITE JOYSTICK@@@Джойстик спутника
+UÇ, ESNEK KAPLIN@@@END, FLEXIBLE COUPLING@@@Наконечник, гибкая муфта
+UÇ, VIDA DIŞI@@@END, EXTERNAL THREAD@@@Наконечник, наружная резьба
+V BELT@@@V BELT@@@Ремень клиновой
+V KEMERI 12,5Χ1.030@@@V BELT 12.5X1.030@@@Ремень клиновой 12,5×1,030
+VACUUM PUMP@@@VACUUM PUMP@@@Вакуумный насос
+VAKUM POMPASI, PISTONLU@@@VACUUM PUMP, PISTON@@@Вакуумный насос, поршневой
+VAKUM POMPASI, PİSTONLU@@@VACUUM PUMP, PISTON@@@Вакуумный насос, поршневой
+VALF@@@VALVE@@@Клапан
+VALF GOVDESI TERTIBATI@@@VALVE BODY ASSEMBLY@@@Корпус клапана, узел
+VALF GR@@@VALVE GROUP@@@Группа клапанов
+VALF GÖVDESI TERTIBATI@@@VALVE BODY ASSEMBLY@@@Корпус клапана, узел
+VALF MONTAJI, FREN@@@VALVE ASSEMBLY, BRAKE@@@Клапан, узел, тормоз
+VALF TAKMA TRAVERS SABITLEYICI@@@VALVE MOUNT, TRAVERSING LOCK@@@Клапан, крепление, стопор траверсы
+VALF, DOĞRUSAL, YÖN KONTROLÜ@@@VALVE, LINEAR, DIRECTIONAL CONTROL@@@Клапан, линейный, управление направлением
+VALF, DÜZENLEME, SIVI BASINCI@@@VALVE, REGULATION, FLUID PRESSURE@@@Клапан, регулирование, давление жидкости
+VALF, PNÖMATIK LASTIK@@@VALVE, PNEUMATIC TIRE@@@Клапан, пневматическая шина
+VALF, POPET, MOTOR@@@VALVE, POPPET, ENGINE@@@Клапан, тарельчатый, двигатель
+VALF, POPPET, MOTOR@@@VALVE, POPPET, ENGINE@@@Клапан, тарельчатый, двигатель
+VALF, SOLENOID@@@VALVE, SOLENOID@@@Клапан, соленоид
+VALF,KONTROL@@@VALVE, CONTROL@@@Клапан, управление
+VALF,POPPET,MOTOR@@@VALVE, POPPET, ENGINE@@@Клапан, тарельчатый, двигатель
+VALF,SOLENOID@@@VALVE, SOLENOID@@@Клапан, соленоид
+VALF,TEE@@@VALVE, TEE@@@Клапан, тройник
+VALF,YANGIN SÖNDÜRÜCÜ@@@VALVE, FIRE EXTINGUISHER@@@Клапан, огнетушитель
+VALI, DIZEL MOTOR@@@VALVE, DIESEL ENGINE@@@Клапан, дизельный двигатель
+VALVE ASSEM@@@VALVE ASSEMBLY@@@Клапан, узел
+VALVE ASSEMBLY,MANIFOLD@@@VALVE ASSEMBLY, MANIFOLD@@@Клапан, узел, коллектор
+VALVE FOUR WAY CONTROL@@@VALVE, FOUR-WAY CONTROL@@@Клапан, четырёхходовой, управление
+VALVE INNE@@@VALVE, INNER@@@Клапан, внутренний
+VALVE LINE@@@VALVE, LINE@@@Клапан, линейный
+VALVE, LINEA@@@VALVE, LINEAR, DIRECTIONAL CONTROL@@@Клапан, линейный, управление направлением
+VALVE, REFRI@@@VALVE, REFRIGERANT@@@Клапан, хладагент
+VALVE, TEE@@@VALVE, TEE@@@Клапан, тройник
+VALVE,BALL@@@VALVE, BALL@@@Клапан, шаровой
+VALVE,BRAKE@@@VALVE, BRAKE@@@Клапан, тормозной
+VALVE,CHECK@@@VALVE, CHECK@@@Клапан, обратный
+VALVE,CONNE@@@VALVE, CONNECTOR@@@Клапан, соединитель
+VALVE,DRAKE@@@VALVE, DRAIN@@@Клапан, сливной
+VALVE,FLOW@@@VALVE, FLOW@@@Клапан, потока
+VALVE,LINEA@@@VALVE, LINEAR, DIRECTIONAL CONTROL@@@Клапан, линейный, управление направлением
+VALVE,LINEAR,DIRECTIONAL CONTROL@@@VALVE, PLUG@@@Клапан, пробка
+VALVE,PLUG@@@VALVE, PNEUMATIC@@@Клапан, пневматический
+VALVE,PNEUM@@@VALVE, REGULATING@@@Клапан, регулирующий
+VALVE,REGUL@@@VALVE, RELAY@@@Клапан, реле
+VALVE,RELAY@@@VALVE, RELIEF@@@Клапан, предохранительный
+VALVE,RELIE@@@VALVE, SAFETY@@@Клапан, предохранительный
+VALVE,SAFET@@@VALVE, SOLENOID@@@Клапан, соленоид
+VALVE,SOLEN@@@VALVE, SOLENOID@@@Клапан, соленоид
+VALVE,SOLENOID@@@VALVE, SERVICE@@@Клапан, сервисный
+VALVE,SRVC@@@VALVE, STOP@@@Клапан, стопорный
+VALVE,STOP-@@@VALVE, EXPANSION@@@Клапан, расширительный
+VANA@@@VALVE, RELIABILITY@@@Клапан, надёжность
+VANA, AKIŞ KONTROLÜ@@@VANE, FLOW CONTROL@@@Заслонка, управление потоком
+VANA, FIŞ@@@VANE, POPPET@@@Заслонка, тарельчатая
+VANA, POPPET@@@VANE, SERVO, TRAVERSING@@@Заслонка, серво, траверса
+VANA, SERVO, TRAVERS@@@VANE, FUEL, REGULATOR@@@Заслонка, топливо, регулятор
+VANA, YAKIT, REGULATI@@@VANEAXIAL FAN@@@Вентилятор, осевой лопаточный
+VANEAXIAL FAN@@@VAPOR COMPRESSOR@@@Компрессор, паровой
+VAPOR COMP@@@BRACKET, VEHICULAR COMPONENTS@@@Кронштейн, компоненты ТС
+VEHICULAR COMPONENTS BRACKET@@@BRACKET, VEHICULAR COMPONENTS FILLER NECK@@@Кронштейн, компоненты ТС, заливная горловина
+VEHICULAR COMPONENTS FILLER NECK@@@HANDLE, VEHICULAR DOOR@@@Рукоятка, дверь ТС
+VEHICULAR DOOR HANDLE@@@FENDER, VEHICULAR@@@Крыло, ТС
+VEHICULAR FENDER@@@SPLASH GUARD, VEHICULAR@@@Брызговик, ТС
+VEHICULAR SPLASH GUARD@@@STOP LIGHT, VEHICULAR@@@Стоп-сигнал, ТС
+VEHICULAR STOP LIGHT@@@COMPANION FLANGE, VEHICULAR UNIVERSAL JOINT@@@Ответный фланец, карданный вал ТС
+VEHICULAR UNIVERSAL JOINT COMPANION FLANGE@@@COMPANION FLANGE, VEHICULAR UNIVERSAL JOINT@@@Ответный фланец, карданный вал ТС
+VEHICULAR UNIVERSAL JOINT COMPANION FLANGE@@@VALVE, MAGNETIC@@@Клапан, магнитный
+VENTIL, MIKNATIS-@@@VALVE, CONTROL@@@Клапан, управление
+VENTIL, STEUER-, GE@@@VALVE UNIT@@@Клапан, узел
+VENTILTEILBAUGRUPPE NNS: 4820-12-305-0865@@@VALVE UNIT, NNS: 4820-12-305-0865@@@Клапан, узел, NNS: 4820-12-305-0865
+VERICI@@@TRANSMITTER@@@Датчик
+VERICI, BASINÇ@@@TRANSMITTER, PRESSURE@@@Датчик, давление
+VERICI, TEMPERA@@@TRANSMITTER, TEMPERATURE@@@Датчик, температура
+VERSTAERKER@@@AMPLIFIER@@@Усилитель
+VERTEILERSTUECK, DR@@@DISTRIBUTOR PIECE, DR@@@Распределитель, DR
+VERİCİ,SIVI MİKTARI@@@TRANSMITTER, LIQUID QUANTITY@@@Датчик, количество жидкости
+VIDA MONTAJI@@@SCREW ASSEMBLY@@@Винт, узел
+VIDA, KAPAK, ALTIGEN KAFA@@@SCREW, COVER, HEXAGON HEAD@@@Винт, крышка, шестигранная головка
+VIDA, SÜRÜCÜ@@@SCREW, DRIVER@@@Винт, привод
+VIDA,KAPAK,ALTIGEN BAŞLI@@@SCREW, COVER, HEXAGON HEAD@@@Винт, крышка, шестигранная головка
+VIDALI KILAVUZ ÇEKME@@@THREADED GUIDE, PULL@@@Резьбовой направляющий, вытяжной
+VIEWER,NIGH@@@VIEWER, NIGHT@@@Смотровое устройство, ночное
+VISE,CONT@@@VISE, CONTINUOUS@@@Тиски, непрерывные
+VITES KAYMALI DEBRIYAJ@@@SLIDING CLUTCH, GEAR@@@Скользящая муфта, передача
+VITES MILI, ÇOKLU DIŞLI@@@SHAFT, MULTIPLE GEAR@@@Вал, многозубчатый
+VITES ÇATALI, ARAÇ@@@FORK, VEHICLE@@@Вилка, ТС
+VOLAN MONTAJI, E@@@FLYWHEEL ASSEMBLY, E@@@Маховик, узел, E
+VOLAN,MOTOR@@@FLYWHEEL, ENGINE@@@Маховик, двигатель
+VOLTAGE REGULATOR@@@VOLTAGE REGULATOR@@@Регулятор напряжения
+Valve, Expansion@@@VALVE, EXPANSION@@@Клапан, расширительный
+Valve, Reliability@@@VALVE, RELIABILITY@@@Клапан, надёжность
+Voltage Regulator 28 Volt 25 Amp@@@VOLTAGE REGULATOR 28 VOLT 25 AMP@@@Регулятор напряжения 28 В 25 А
+Voltage Regulator M48-M60 (NSN: 6110-00-467-4000)@@@VOLTAGE REGULATOR M48-M60 (NSN: 6110-00-467-4000)@@@Регулятор напряжения M48-M60 (NSN: 6110-00-467-4000)
+VİDA MONTAJI,AYAR@@@SCREW ASSEMBLY, ADJUSTMENT@@@Винт, узел, регулировка
+VİDA, KAPAK, ALTIGEN BAŞLI@@@SCREW, COVER, HEXAGON HEAD@@@Винт, крышка, шестигранная головка
+VİDA, KAPAK, ALTIGEN KAFA@@@SCREW, COVER, HEXAGON HEAD@@@Винт, крышка, шестигранная головка
+VİDA, KAPAK, SOKET HE@@@SCREW, COVER, SOCKET HEAD@@@Винт, крышка, внутренний шестигранник
+VİDA, MAKİNE@@@SCREW, MACHINE@@@Винт, машинный
+VİDA,MAKİNE@@@SCREW, MACHINE@@@Винт, машинный
+VİDA,TAHRİK@@@SCREW, DRIVE@@@Винт, приводной
+W7PCX 5 ELEKTROMANYETIK ROLE@@@ELECTROMAGNETIC RELAY W7PCX 5@@@Электромагнитное реле W7PCX 5
+WASHER FLAT@@@WASHER, FLAT@@@Шайба, плоская
+WASHER LOCK@@@WASHER, LOCK@@@Шайба, стопорная
+WASHER,FLAT@@@WASHER, FLAT@@@Шайба, плоская
+WATEROUTLE@@@WATER OUTLET@@@Выход воды
+WEAPON SYSTEM RESILIENT MOUNT@@@WEAPON SYSTEM RESILIENT MOUNT@@@Крепление системы оружия, эластичное
+WEB  CTN  OD@@@WEB CTN OD@@@WEB CTN OD
+WELDING STUD@@@WELDING STUD@@@Шпилька сварная
+WHEEL, PNEUM@@@WHEEL, PNEUMATIC@@@Колесо, пневматическое
+WHEEL,SOLID@@@WHEEL, SOLID@@@Колесо, сплошное
+WINCH,DRUM@@@WINCH, DRUM@@@Лебёдка, барабан
+WINDOW ASSE@@@WINDOW ASSEMBLY@@@Окно, узел
+WINDOW OPTI@@@WINDOW, OPTICAL@@@Окно, оптическое
+WINDOW,VEHI@@@WINDOW, VEHICLE@@@Окно, ТС
+WIPER, OIL@@@WIPER, OIL@@@Стеклоочиститель, масло
+WIRE@@@WIRE@@@Провод
+WIRE ROPE A@@@WIRE ROPE ASSEMBLY@@@Канат, узел
+WIRE,ELECTR@@@WIRE, ELECTRICAL@@@Провод, электрический
+WIRING@@@WIRING@@@Проводка
+WIRING  HARN@@@WIRING HARNESS@@@Жгут проводов
+WIRING HAR@@@WIRING HARNESS@@@Жгут проводов
+WIRING HARN@@@WIRING HARNESS@@@Жгут проводов
+WIRING HARNESS@@@WIRING HARNESS@@@Жгут проводов
+WIRING HARNESS@@@WIRING HARNESS@@@Жгут проводов
+WIRINGHARN@@@WIRING HARNESS@@@Жгут проводов
+WIRINGHARNESS@@@WIRING HARNESS@@@Жгут проводов
+WOODRUFF KEY@@@WOODRUFF KEY@@@Шпонка Вудруффа
+WRAPPER,RUB@@@WRAPPER, RUBBER@@@Обёртка, резиновая
+WRENCH, IMPA@@@WRENCH, IMPACT@@@Ключ, ударный
+WRENCH,BOX@@@WRENCH, BOX@@@Ключ, накидной
+WRENCH,SOCK@@@WRENCH, SOCKET@@@Ключ, торцевой
+WRENCH,SPAN@@@WRENCH, SPANNER@@@Ключ, разводной
+WRENCH,SPLI@@@WRENCH, SPLIT@@@Ключ, разрезной
+Winch, Davitt@@@WINCH, DAVIT@@@Лебёдка, стрела
+XMSN MDL CD@@@TRANSMISSION MODEL CODE@@@Код модели трансмиссии
+YAKIT FİLTRESİ@@@FUEL FILTER@@@Топливный фильтр
+YAKIT POMPASI@@@FUEL PUMP@@@Топливный насос
+YAKIT SU AYIRICI FILTRESI@@@FUEL WATER SEPARATOR FILTER@@@Фильтр-сепаратор топлива и воды
+YARDIMCI KONTROL@@@AUXILIARY CONTROL@@@Вспомогательное управление
+YARI ILETKEN CIHAZ MONTAJI@@@SEMICONDUCTOR DEVICE ASSEMBLY@@@Устройство полупроводниковое, узел
+YASTIK ASY ARKA RE@@@CUSHION ASSEMBLY, REAR@@@Подушка, узел, задняя
+YASTIK, KOLTUK, ARAÇ@@@CUSHION, SEAT, VEHICLE@@@Подушка, сиденье, ТС
+YASTIK,KOLTUK SIRT,ARAÇ@@@CUSHION, SEAT BACK, VEHICLE@@@Подушка, спинка сиденья, ТС
+YATAK BURCU P / N A000040520106@@@BEARING SLEEVE P/N A000040520106@@@Втулка подшипника P/N A000040520106
+YAY, DÖNÜŞ PISTONU@@@SPRING, RETURN PISTON@@@Пружина, возврат поршня
+YAY, SARMAL, SIKIŞTIRMA@@@SPRING, SPIRAL, COMPRESSION@@@Пружина, спиральная, сжатия
+YAY,HELİS,SIKIŞTIRMA@@@SPRING, HELICAL, COMPRESSION@@@Пружина, винтовая, сжатия
+YAĞ FILTRESI@@@OIL FILTER@@@Масляный фильтр
+YAĞ GÖSTERGESI (ΔΕΙΚΤΗΣ ΛΑΔΙΟΥ)@@@OIL INDICATOR@@@Указатель масла
+YAĞ KARTERI@@@OIL SUMP@@@Поддон масляный
+YAĞ KARTERI CONTASI@@@OIL SUMP GASKET@@@Прокладка поддона масляного
+YAĞ POMPASI GRUP,MOTOR@@@OIL PUMP GROUP, ENGINE@@@Масляный насос, группа, двигатель
+YAĞ POMPASI KOMPLESI, MOTOR@@@OIL PUMP ASSEMBLY, ENGINE@@@Масляный насос, узел, двигатель
+YAĞ SOĞUTUCU GRUBU@@@OIL COOLER GROUP@@@Масляный охладитель, группа
+YAĞ SOĞUTUCU KAPAK CONTASI@@@OIL COOLER COVER GASKET@@@Прокладка крышки масляного охладителя
+YENI ZELANDA 2460 30 000 0005@@@NEW ZEALAND 2460 30 000 0005@@@Новая Зеландия 2460 30 000 0005
+YIKAYICI, ANAHTAR@@@WASHER, SWITCH@@@Шайба, выключатель
+YIKAYICI, DÜZ@@@WASHER, PLAIN@@@Шайба, плоская
+YIKAYICI, GÖMME@@@WASHER, RECESSED@@@Шайба, утопленная
+YIKAYICI, KILIT@@@WASHER, LOCK@@@Шайба, стопорная
+YIKAYICI, OLUKLU@@@WASHER, GROOVED@@@Шайба, с канавкой
+YIKAYICI, YAY GERGINLIĞI@@@WASHER, SPRING TENSION@@@Шайба, натяжение пружины
+YOKE,UNIVER@@@YOKE, UNIVERSAL@@@Вилка, карданная
+YULAR@@@HALTER@@@Повод
+Yağ Pompası@@@OIL PUMP@@@Масляный насос
+Yeni@@@NEW@@@Новая
+Yeni Zelanda: 1240-12-170-4407@@@NEW ZEALAND: 1240-12-170-4407@@@Новая Зеландия: 1240-12-170-4407
+Yeni Zelanda: 5340-12-166-9165@@@NEW ZEALAND: 5340-12-166-9165@@@Новая Зеландия: 5340-12-166-9165
+Yeni Zelanda: 6240-12-165-5766@@@NEW ZEALAND: 6240-12-165-5766@@@Новая Зеландия: 6240-12-165-5766
+Yeni Zelanda: 6680-12-151-8466@@@NEW ZEALAND: 6680-12-151-8466@@@Новая Зеландия: 6680-12-151-8466
+Yeni Zelanda:2460-30-000-0005@@@NEW ZEALAND: 2460-30-000-0005@@@Новая Зеландия: 2460-30-000-0005
+Yeni Zelanda:2510-12-193-5324@@@NEW ZEALAND: 2510-12-193-5324@@@Новая Зеландия: 2510-12-193-5324
+Yeni Zelanda:2520-01-019-7730@@@NEW ZEALAND: 2520-01-019-7730@@@Новая Зеландия: 2520-01-019-7730
+Yeni Zelanda:2590-01-055-4704@@@NEW ZEALAND: 2590-01-055-4704@@@Новая Зеландия: 2590-01-055-4704
+Yeni Zelanda:2815-00-397-3314@@@NEW ZEALAND: 2815-00-397-3314@@@Новая Зеландия: 2815-00-397-3314
+Yeni Zelanda:2910-12-323-1346@@@NEW ZEALAND: 2910-12-323-1346@@@Новая Зеландия: 2910-12-323-1346
+Yeni Zelanda:2990-00-369-8766@@@NEW ZEALAND: 2990-00-369-8766@@@Новая Зеландия: 2990-00-369-8766
+Yeni Zelanda:3110-00-120-4367@@@NEW ZEALAND: 3110-00-120-4367@@@Новая Зеландия: 3110-00-120-4367
+Yeni Zelanda:3120-00-410-1987@@@NEW ZEALAND: 3120-00-410-1987@@@Новая Зеландия: 3120-00-410-1987
+Yeni Zelanda:3120-00-410-1988@@@NEW ZEALAND: 3120-00-410-1988@@@Новая Зеландия: 3120-00-410-1988
+Yeni Zelanda:4720-00-420-4396@@@NEW ZEALAND: 4720-00-420-4396@@@Новая Зеландия: 4720-00-420-4396
+Yeni Zelanda:5330-01-028-4809@@@NEW ZEALAND: 5330-01-028-4809@@@Новая Зеландия: 5330-01-028-4809
+Yeni Zelanda:5998-01-017-2994@@@NEW ZEALAND: 5998-01-017-2994@@@Новая Зеландия: 5998-01-017-2994
+YÖNETIM KURULU MONTAJI M60@@@BOARD ASSEMBLY, MANAGEMENT M60@@@Плата, узел, управление M60
+YÜKSELTME MEKANİZMASI@@@ELEVATING MECHANISM@@@Механизм подъёма
+YÜZÜK@@@RING@@@Кольцо
+YÜZÜK SETI@@@RING SET@@@Комплект колец
+YÜZÜK, SICHERUNGS@@@RING, SAFETY@@@Кольцо, предохранительное
+ZYLINDERBAUGRUPPE@@@CYLINDER ASSEMBLY@@@Цилиндр, узел
+ZİNCİR@@@CHAIN@@@Цепь
+ZİNCİR, RULO@@@CHAIN, ROLLER@@@Цепь, роликовая
+ÇAPA, BURULMA ÇUBUĞU@@@ANCHOR, TORSION BAR@@@Анкер, торсионный вал
+ÇARK, FAN, EKSENEL@@@FAN, AXIAL@@@Вентилятор, осевой
+ÇEKIRDEK MONTAJI, SIVI SOĞUTUCU@@@CORE ASSEMBLY, LIQUID COOLER@@@Сердечник, узел, жидкостный охладитель
+ÇEKTIRME VE POMPA, UÇ@@@PULLER AND PUMP, END@@@Съёмник и насос, конец
+ÇERÇEVE YAĞ KEÇESI@@@FRAME, OIL SEAL@@@Рамка, масляное уплотнение
+ÇEYREK, YANGIN KONTROL@@@QUARTER, FIRE CONTROL@@@Четверть, управление огнём
+ÇEYREK, YANGIN KONTROLÜ@@@QUARTER, FIRE CONTROL@@@Четверть, управление огнём
+ÇIKARTMA@@@REMOVAL@@@Снятие
+ÖLÇÜ, BASINÇ@@@MEASURE, PRESSURE@@@Измеритель, давление
+ÖLÇÜM ÇUBUĞU, SIVI SEVIYESI@@@DIPSTICK, LIQUID LEVEL@@@Щуп, уровень жидкости
+ÖN AMPLIFIKATÖR, VIDEO@@@PREAMPLIFIER, VIDEO@@@Предусилитель, видео
+ÖN ISITICI ANAHTARI@@@PREHEATER SWITCH@@@Выключатель предпускового подогрева
+ÖRTÜ, FAN SOĞUTMA@@@COVER, FAN COOLING@@@Крышка, охлаждение вентилятора
+ÖRTÜ, FAN, RADYATÖR@@@COVER, FAN, RADIATOR@@@Крышка, вентилятор, радиатор
+ÖRTÜ, SOĞUTMA MANIFOLDU@@@COVER, COOLING MANIFOLD@@@Крышка, охлаждающий коллектор
+ÖRTÜ, SOĞUTMA MOTORU@@@COVER, COOLING ENGINE@@@Крышка, охлаждение двигателя
+ÖRTÜ, SİLİNDİR SOĞUTMA@@@COVER, CYLINDER COOLING@@@Крышка, охлаждение цилиндра
+ÖRÜMCEK, ÜNIVERSAL ORTAK, ARAÇ@@@SPIDER, UNIVERSAL JOINT, VEHICLE@@@Паук, карданный шарнир, ТС
+ÜFLEYICI TAKMA, VANTILATÖR, TABANCA@@@BLOWER MOUNT, FAN, GUN@@@Крепление нагнетателя, вентилятор, орудие
+ÜNITE MONTAJI@@@UNIT ASSEMBLY@@@Узел, блок
+ÜNIVERSAL EKLEM, ARAÇ@@@UNIVERSAL JOINT, VEHICLE@@@Карданный шарнир, ТС
+İDA,MAKİNE@@@MACHINE SCREW@@@Винт машинный
+İLETIM ALT MONTAJI, CROSSDR@@@TRANSMISSION LOWER SUBASSEMBLY, CROSS DRIVE@@@Трансмиссия, нижний подузел, крестообразный привод
+İLETIŞIM KURULANI@@@COMMUNICATIONS BOARD@@@Плата связи
+İTICI MONTAJ, FUE@@@PUSHER, MOUNT, FUEL@@@Толкатель, крепление, топливо
+İTICI, MOTOR POPET VALFI@@@PUSHER, ENGINE POPPET VALVE@@@Толкатель, клапан тарельчатый двигателя
+İTME ÇUBUĞU, MOTOR POP@@@PUSH ROD, ENGINE POPPET@@@Толкатель, двигатель, тарельчатый
+İZOLASYON KILIFI, TERMAL@@@THERMAL INSULATION SLEEVE@@@Теплоизоляционный чехол
+İZOLASYON ÖRTÜSÜ, TERMAL@@@THERMAL INSULATION COVER@@@Теплоизоляционное покрытие
+İZOLASYON, EGZOZ BORUSU@@@EXHAUST PIPE INSULATION@@@Теплоизоляция выхлопной трубы
+İZOLATÖR, KASE@@@INSULATOR, CASE@@@Изолятор, корпус
+İZOLATÖR, PLAKA@@@INSULATOR, PLATE@@@Изолятор, пластина
+İki Pozisyonlu Minyatür Görünüm Deklanşörü@@@TWO-POSITION MINIATURE VIEW DECLUTCH@@@Двухпозиционный миниатюрный вид, декланш
+ŞAFT MONTAJI, ESNEK@@@FLEXIBLE SHAFT ASSEMBLY@@@Гибкий вал, узел
+ŞAFT, AKS, OTOMOTIV@@@SHAFT, AXLE, AUTOMOTIVE@@@Вал, ось, автомобильный
+ŞAFT, DIREKSIYON FRENI@@@SHAFT, STEERING BRAKE@@@Вал, рулевой тормоз
+ŞAFT, DÜZ@@@SHAFT, PLAIN@@@Вал, гладкий
+ŞAFT, OMUZLU@@@SHAFT, SHOULDERED@@@Вал, с буртиком
+ŞANZIMAN CONTA SETI GD 290@@@GASKET SET, TRANSMISSION GD 290@@@Комплект прокладок, трансмиссия GD 290
+ŞIM SETI@@@SHIM SET@@@Комплект прокладок регулировочных
+ΑΣΦΑΛΕΙΑ@@@SAFETY@@@Безопасность
+ΛΑΣΤΙΧΟΣΩΛΗΝΑΣ@@@RUBBER HOSE@@@Шланг резиновый
+اكلم  محر‎ي@@@GUN@@@Орудие

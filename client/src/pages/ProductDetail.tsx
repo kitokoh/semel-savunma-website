@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
 import { ZoomIn, ZoomOut, X } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -53,6 +53,25 @@ export default function ProductDetail() {
     };
   }, [zoomOpen]);
 
+  /**
+   * Nom de plateforme localisé. Le catalogue porte `platform` en turc (libellé
+   * historique du site d'origine) ; les rameaux portent le nom dans les quatre
+   * langues, on le rapproche pour l'afficher dans la langue du visiteur.
+   * Déclaré avec les autres hooks : un `useMemo` après les retours anticipés
+   * ci-dessous changeait l'ordre des hooks et cassait la fiche.
+   */
+  const platformLabels = useMemo(() => {
+    const byName = new Map<string, string>();
+    for (const c of categories.data ?? []) {
+      const label = pickLocalized(c, "name", locale);
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr]) {
+        if (raw && !byName.has(raw)) byName.set(raw, label);
+      }
+    }
+    return byName;
+  }, [categories.data, locale]);
+  const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
+
   if (detail.isLoading) {
     return (
       <main>
@@ -97,7 +116,7 @@ export default function ProductDetail() {
     { k: "NSN", v: product.nsn ?? "—" },
     { k: "P/N", v: product.partNumber ?? "—" },
     { k: t("detail.stockCode"), v: product.stockCode ?? product.code },
-    { k: t("feat.platform"), v: product.platform },
+    { k: t("feat.platform"), v: platformLabel(product.platform) },
     { k: t("detail.family"), v: t(`cat.cat.${product.category}` as "cat.cat.hydraulique") },
   ];
 

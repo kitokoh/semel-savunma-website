@@ -11,9 +11,9 @@
 }
 
 @keyframes semel-hero-frame {
-  0%, 3% { opacity: 0; transform: scale(1.035); }
-  6%, 29% { opacity: 1; transform: scale(1.09); }
-  36%, 100% { opacity: 0; transform: scale(1.13); }
+  0% { opacity: 0; transform: scale(1.025); }
+  4%, 38% { opacity: 1; transform: scale(1.09); }
+  43%, 100% { opacity: 0; transform: scale(1.12); }
 }
 
 @keyframes semel-hero-rise {
@@ -49,6 +49,7 @@
   .hero-stage__frame, .hero-rise { animation: none !important; }
   .hero-stage__frame { opacity: 0; transform: none; }
   .hero-stage__frame--primary { opacity: 1; }
+  .hero-rise { opacity: 1; transform: none; }
   .hero-stage .animate-ping { animation: none !important; }
 }
 

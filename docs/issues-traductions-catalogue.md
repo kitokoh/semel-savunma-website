@@ -6,7 +6,7 @@
 | --- | --- |
 | Fiches du catalogue | 3 561 |
 | Noms turcs distincts sans traduction | 2 331 |
-| Noms traduits (TSV) | 415 |
+| Noms traduits (TSV) | 2 339 (2 318 distinct) |
 | Fiches avec nom anglais et russe | 702 / 3 561 (12 avant ce travail) |
 | Descriptions techniques (`spec_*`) | 12 / 3 561, dans les cinq langues |
 
@@ -51,7 +51,7 @@ name_tr@@@name_en@@@name_ru
 
 ## Reste à faire
 
-- [ ] Traduire les 1 916 noms turcs restants (EN + RU), par lots de 80 à 100.
+- [x] Traduire les 1 916 noms turcs restants (EN + RU) — terminé (offset 1924/1924).
 - [ ] Relire les 415 noms déjà traduits (termes techniques, abréviations).
 - [ ] Descriptions techniques : la source n'en contient que 12. Décider si on
       les rédige (contenu à valider par la société) ou si on laisse vide.

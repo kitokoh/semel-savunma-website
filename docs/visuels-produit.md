@@ -72,6 +72,19 @@ inscrites, puis appliquées.
 Aucune fiche n'est supprimée : seules les colonnes `image_key` des fiches
 concernées repassent à NULL. Les fichiers restent sur le disque.
 
+## Nom de plateforme dans les quatre langues
+
+Le contrôle des captures FR / AR / EN a montré un reste de turc dans les cartes
+et les fiches : « Diğer Ürünler ». Le catalogue stocke `products.platform` en
+turc (libellé historique), alors que les rameaux `product_categories` portent
+leur nom dans les quatre langues.
+
+Correctif : `product_categories.name_en` (migration `0032`), puis rapprochement
+du nom de plateforme avec le rameau correspondant dans `Products.tsx`,
+`Home.tsx` et `ProductDetail.tsx`. Résultat : « Other Products » en anglais,
+« منتجات أخرى » en arabe, « M 911 Series », « M Series Trucks », « Recovery
+Vehicle, M51/M74/M88 » là où le turc restait affiché.
+
 `/api/health` annonce encore 33 migrations attendues pour 31 appliquées : les
 2 restantes sont `0028_traductions_catalogue` (générée par
 `scripts/build-product-translations.mjs`, non appliquée à dessein) et une

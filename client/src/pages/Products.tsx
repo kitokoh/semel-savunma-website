@@ -80,6 +80,22 @@ export default function Products() {
   }
 
   const categories = trpc.products.categories.useQuery();
+  /**
+   * Nom de plateforme localisé. Le catalogue porte `platform` en turc (libellé
+   * historique du site d'origine) : on le rapproche du rameau de même nom pour
+   * lire le nom dans la langue du visiteur, sinon on garde la valeur d'origine.
+   */
+  const platformLabels = useMemo(() => {
+    const byName = new Map<string, string>();
+    for (const c of categories.data ?? []) {
+      const label = pickLocalized(c, "name", locale);
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr]) {
+        if (raw && !byName.has(raw)) byName.set(raw, label);
+      }
+    }
+    return byName;
+  }, [categories.data, locale]);
+  const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
   // Poids des facettes : mêmes compteurs que le catalogue, ils ne bougent
   // qu'à une modification de fiche.
   const facets = trpc.products.facets.useQuery(undefined, { staleTime: 15 * 60 * 1000 });
@@ -436,7 +452,7 @@ export default function Products() {
                           <dl className="mt-3 flex-1 space-y-1 text-xs text-muted-foreground">
                             <div className="flex gap-1.5">
                               <dt>{t("feat.platform")}</dt>
-                              <dd className="font-medium text-ink">{p.platform}</dd>
+                              <dd className="font-medium text-ink">{platformLabel(p.platform)}</dd>
                             </div>
                             {p.partNumber && (
                               <div className="flex gap-1.5">

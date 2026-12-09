@@ -47,6 +47,7 @@ export const productCategories = pgTable(
     slug: text("slug").notNull(), // m-1117-serisi
     nameTr: text("name_tr").notNull(),
     nameFr: text("name_fr").notNull(),
+    nameEn: text("name_en").notNull(),
     nameAr: text("name_ar").notNull(),
     /** Bandeau visuel de la catégorie. */
     imageKey: text("image_key"),

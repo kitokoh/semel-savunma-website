@@ -248,7 +248,7 @@ export default function SiteHeader() {
           <nav className="hidden h-full items-center gap-6 lg:flex" aria-label="Navigation">
             {NAV.map((item) =>
               item.href === "/urunler" ? (
-                <div key={item.href} ref={productMenuRef} className="group relative" onMouseEnter={() => setProductMenuOpen(true)} onMouseLeave={() => setProductMenuOpen(false)}>
+                <div key={item.href} ref={productMenuRef} className="group relative flex h-full items-center">
                   <Link
                     href={item.href}
                     aria-current={isActive(item.href) ? "page" : undefined}
@@ -262,14 +262,14 @@ export default function SiteHeader() {
                   <button ref={productMenuTriggerRef} type="button" aria-label={`${t(item.key)} · ${productMenuOpen ? t("nav.close") : t("nav.menu")}`} aria-haspopup="true" aria-expanded={productMenuOpen} aria-controls="products-mega-menu" onClick={() => setProductMenuOpen((value) => !value)} className="-ms-1 flex h-8 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
                     <svg viewBox="0 0 16 16" className={cn("h-3 w-3 transition-transform duration-200", productMenuOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
                   </button>
-                  <div id="products-mega-menu" className={cn("invisible absolute start-1/2 top-full z-50 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 translate-y-3 pt-2 opacity-0 transition duration-200 rtl:translate-x-1/2", productMenuOpen && "visible translate-y-0 opacity-100", "group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100")}>
+                  <div id="products-mega-menu" className={cn("invisible absolute start-1/2 top-full z-50 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 translate-y-3 pt-2 opacity-0 transition duration-200 rtl:translate-x-1/2", productMenuOpen && "visible translate-y-0 opacity-100")}>
                     <div className="grid grid-cols-[15rem_1fr] overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_28px_70px_rgba(13,17,23,0.2)]">
                       <div className="relative flex min-h-[20rem] flex-col justify-between overflow-hidden bg-brand-navy p-6 text-white">
                         <img src="/images/hero-m113.jpg" alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-35 mix-blend-luminosity transition-transform duration-700 group-hover:scale-105" />
                         <div className="absolute inset-0 bg-gradient-to-b from-brand-navy/70 via-brand-navy/45 to-brand-navy" />
                         <div className="relative">
                           <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-[0.2em] text-white/60">SEMEL SAVUNMA</p>
-                          <h2 className="max-w-[11rem] font-display text-3xl font-semibold leading-none">{t("home.catTitle")}</h2>
+                          <h2 className="max-w-[11rem] font-display text-3xl font-semibold leading-none">{t("nav.products")}</h2>
                         </div>
                         <div className="relative">
                           <div className="mb-4 h-px w-10 bg-brand-soft" />

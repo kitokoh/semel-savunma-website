@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
-import { PageHero, PageNav, Reveal, SectionHead } from "@/components/ui-kit";
+import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
 
 /** Contenu éditorial localisé : une entrée par langue, sans repli silencieux. */
 type Tri = Record<Locale, string>;
@@ -141,24 +141,35 @@ export default function Capabilities() {
           </>
         }
         sub={t("cap.lead")}
-        image="/images/workshop.jpg"
+        image="/images/hero-vehicle.jpg"
       />
 
-      <div className="wrap pt-8">
-        <PageNav
-          label={t("nav.capabilities")}
-          items={[
-            { href: "#uretim", label: t("cap.jumpProduction") },
-            { href: "#tedarik", label: t("cap.jumpSupply") },
-            { href: "#arge", label: t("cap.jumpRd") },
-            { href: "#platformlar", label: t("cap.jumpPlatforms") },
-            { href: "#teklif", label: t("cap.jumpCta") },
-          ]}
-        />
+      <div className="wrap relative z-20 -mt-6">
+        <nav aria-label={t("nav.capabilities")}>
+          <ol className="grid gap-1 rounded-xl border border-hairline bg-white p-1 shadow-[0_12px_32px_rgba(13,17,23,0.1)] sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              { href: "#uretim", label: t("cap.jumpProduction") },
+              { href: "#tedarik", label: t("cap.jumpSupply") },
+              { href: "#arge", label: t("cap.jumpRd") },
+              { href: "#platformlar", label: t("cap.jumpPlatforms") },
+              { href: "#teklif", label: t("cap.jumpCta") },
+            ].map((item, i) => (
+              <li key={item.href}>
+                <a href={item.href} className="group flex h-full items-center justify-between gap-2 rounded-lg px-3 py-3 transition-colors hover:bg-paper-2">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span className="font-mono text-[0.625rem] text-brand">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="truncate text-xs font-semibold text-ink">{item.label}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-brand/60 transition-transform group-hover:translate-x-0.5">→</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
       </div>
 
       {/* ── PRODUCTION ── */}
-      <section id="uretim" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
+      <section id="uretim" className="scroll-mt-24 border-b border-hairline py-16 md:py-20">
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -174,16 +185,17 @@ export default function Capabilities() {
             />
           </Reveal>
 
-          <div className="grid gap-px bg-hairline sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {PRODUCTION.map((c, i) => (
               <Reveal key={c.n} delay={i * 50}>
-                <article className="group flex h-full flex-col bg-white p-6 transition-colors hover:bg-paper-2">
-                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
-                    {c.n} / {t("cap.eyebrow")}
-                  </span>
-                  <h3 className="display-sm mt-3 text-ink">{L(c.title)}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{L(c.body)}</p>
-                  <p className="mt-4 border-t border-hairline pt-3 font-mono text-[0.625rem] leading-relaxed text-brand/90">
+                <article className="group flex h-full flex-col border border-hairline border-t-2 border-t-brand/70 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-28px_rgba(13,17,23,0.5)] md:p-7">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">{c.n} / {t("cap.eyebrow")}</span>
+                    <span aria-hidden="true" className="font-display text-2xl font-semibold text-brand/25">{c.n}</span>
+                  </div>
+                  <h3 className="display-sm mt-4 text-ink">{L(c.title)}</h3>
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{L(c.body)}</p>
+                  <p className="mt-5 border-t border-hairline pt-4 font-mono text-[0.625rem] leading-relaxed text-brand-navy">
                     {L(c.tags)}
                   </p>
                 </article>
