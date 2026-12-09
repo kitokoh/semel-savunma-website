@@ -625,6 +625,8 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "cms.mediaTitle": { page: "admin", section: "cms", label: "Médiathèque" },
   "cms.mediaHint": { page: "admin", section: "cms", label: "Téléversez des images et renseignez leur texte alternatif dans chaque …" },
   "cms.upload": { page: "admin", section: "cms", label: "Téléverser une image" },
+  "cms.conform": { page: "admin", section: "cms", label: "Conformer l’image à la charte" },
+  "cms.conformHint": { page: "admin", section: "cms", label: "Le cadre, le filigrane et le fond du catalogue sont appliqués à l’imag…" },
   "cms.uploading": { page: "admin", section: "cms", label: "Téléversement…" },
   "cms.uploaded": { page: "admin", section: "cms", label: "Image téléversée." },
   "cms.uploadError": { page: "admin", section: "cms", label: "Téléversement impossible." },

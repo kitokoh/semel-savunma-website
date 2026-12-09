@@ -161,7 +161,7 @@ export default function ProductDetail() {
                   type="button"
                   onClick={() => { setZoomLevel(1); setZoomOpen(true); }}
                   aria-label={t("detail.zoom")}
-                  className="absolute end-3 top-3 z-10 flex h-10 w-10 items-center justify-center border border-hairline bg-white/95 text-ink shadow-sm transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+                  className="absolute end-3 top-3 z-10 flex h-10 w-10 items-center justify-center border border-hairline bg-white/95 text-ink shadow-sm transition duration-200 hover:scale-105 hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand active:scale-95"
                 >
                   <ZoomIn aria-hidden="true" className="h-5 w-5" />
                 </button>
@@ -178,7 +178,7 @@ export default function ProductDetail() {
                     aria-pressed={shown === g.url}
                     aria-label={g.label}
                     className={cn(
-                      "h-16 w-16 border bg-white p-1 transition-colors",
+                      "h-16 w-16 border bg-white p-1 transition duration-200 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0",
                       shown === g.url ? "border-brand" : "border-hairline hover:border-ink/40",
                     )}
                   >

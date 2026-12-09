@@ -395,6 +395,9 @@
   [data-slot="button"]:active:not(:disabled) {
     transform: translateY(1px) scale(0.985);
   }
+  [data-slot="button"]:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
   .btn:focus-visible,
   [data-slot="button"]:focus-visible {
     outline: 2px solid var(--brand);

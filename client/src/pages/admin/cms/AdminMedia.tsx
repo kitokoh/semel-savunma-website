@@ -45,6 +45,9 @@ export default function AdminMedia() {
   const [search, setSearch] = useState("");
   const [onlyMissingAlt, setOnlyMissingAlt] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  // « Conformer » : la charte du catalogue est appliquée à l'image téléversée
+  // (cadre commun, filigrane, détourage prudent) avant son enregistrement.
+  const [conformer, setConformer] = useState(true);
 
   const upload = trpc.cms.uploadMedia.useMutation();
   const update = trpc.cms.updateMedia.useMutation({
@@ -88,6 +91,7 @@ export default function AdminMedia() {
             contentType: file.type || "image/jpeg",
             dataBase64,
             folder: "general",
+            uniformiser: conformer,
           });
         } catch (e) {
           failed.push(`${file.name}${e instanceof Error ? ` — ${e.message}` : ""}`);
@@ -179,6 +183,20 @@ export default function AdminMedia() {
                 ? `${t("cms.uploading")} ${progress.done}/${progress.total}`
                 : t("cms.uploading")
               : t("cms.upload")}
+          </label>
+          <label
+            htmlFor="cms-conformer"
+            className="mt-2 flex cursor-pointer items-center gap-2 text-xs text-paper/70"
+            title={t("cms.conformHint")}
+          >
+            <input
+              id="cms-conformer"
+              type="checkbox"
+              checked={conformer}
+              onChange={(e) => setConformer(e.target.checked)}
+              className="h-3.5 w-3.5 accent-brand"
+            />
+            {t("cms.conform")}
           </label>
         </div>
       </div>

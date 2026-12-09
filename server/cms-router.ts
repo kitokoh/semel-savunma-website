@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, adminProcedure } from "./_core/trpc";
 import * as cms from "./cms";
 import { uploadImage, UploadError } from "./media-service";
+import { uniformiserVisuel, VisuelError } from "./visuel-service";
 import { invalidateSitemapCache } from "./seo";
 import { emailDeliveryStatus, sendTestEmail } from "./services/email";
 
@@ -253,11 +254,29 @@ export const cmsRouter = router({
         altTr: z.string().max(300).nullish(),
         altRu: z.string().max(300).nullish(),
         altUk: z.string().max(300).nullish(),
+        // uniformiser : applique la charte du catalogue (cadre, filigrane,
+        // détourage prudent) avant d'enregistrer le fichier
+        uniformiser: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      let aEnregistrer = input;
+      if (input.uniformiser) {
+        try {
+          const v = await uniformiserVisuel({ dataBase64: input.dataBase64, filename: input.filename });
+          aEnregistrer = {
+            ...input,
+            filename: input.filename.replace(/\.[a-z0-9]{1,5}$/i, "") + ".jpg",
+            contentType: "image/jpeg",
+            dataBase64: v.dataUrl,
+          };
+        } catch (e) {
+          if (e instanceof VisuelError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
+          throw e;
+        }
+      }
       try {
-        return await uploadImage(input, actor(ctx));
+        return await uploadImage(aEnregistrer, actor(ctx));
       } catch (e) {
         if (e instanceof UploadError) throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
         throw e;
