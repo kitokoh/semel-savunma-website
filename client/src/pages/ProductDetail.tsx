@@ -139,7 +139,7 @@ export default function ProductDetail() {
                 onClick={() => { if (shown) { setZoomLevel(1); setZoomOpen(true); } }}
                 disabled={!shown}
                 aria-label={t("detail.zoom")}
-                className="block h-full w-full cursor-zoom-in disabled:cursor-default"
+                className="group relative block h-full w-full cursor-zoom-in disabled:cursor-default"
               >
                 <ProductVisual
                   src={shown}
@@ -148,6 +148,12 @@ export default function ProductDetail() {
                   code={product.stockCode ?? product.code}
                   className=""
                 />
+                {shown && (
+                  <span className="product-zoom-cue pointer-events-none absolute bottom-3 start-3 z-10 inline-flex items-center gap-2 border border-ink/10 bg-white/95 px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-ink shadow-sm">
+                    <ZoomIn aria-hidden="true" className="h-4 w-4 text-brand" />
+                    {t("detail.zoom")}
+                  </span>
+                )}
               </button>
               {shown && (
                 <button

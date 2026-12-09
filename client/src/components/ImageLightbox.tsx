@@ -114,7 +114,7 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur-sm"
+      className="product-lightbox fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={labels.title}
@@ -152,7 +152,7 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
           src={src}
           alt={alt}
           draggable={false}
-          className="max-h-full max-w-full select-none object-contain transition-transform duration-150 ease-out"
+          className="product-lightbox__image max-h-full max-w-full select-none object-contain transition-transform duration-150 ease-out"
           style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
         />
       </div>

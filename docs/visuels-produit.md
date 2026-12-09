@@ -93,7 +93,27 @@ l'application.
 
 ## Cadre commun et filigrane
 
-Les photos du catalogue viennent du site d'origine, dans des formats très différents (500×500 pour 974 fichiers, 600×450, 354×600, 600×600…) et sur des fonds tout aussi variés. `ProductVisual` les présente toutes dans le **même cadre** : même rapport (16/10 dans les cartes), même fond de papier tramé, même filet d'angle, et la marque Semel en filigrane à 10 % d'opacité dans le coin. La photo, elle, est contenue dans le cadre (`object-contain`) et garde sa propre forme : elle n'est jamais rognée et son fond n'est pas repeint, ce qui trahirait le montage. Les fichiers image restent tels quels — aucune retouche, aucun recadrage, aucune conversion.
+Les photos du catalogue viennent du site d'origine, dans des formats très différents (500×500 pour 974 fichiers, 600×450, 354×600, 600×600…) et sur des fonds tout aussi variés. `ProductVisual` les présente toutes dans le **même cadre** : même rapport (16/10 dans les cartes), même fond de papier tramé, même filet d'angle, et la marque Semel en filigrane à 10 % d'opacité dans le coin. La photo, elle, est contenue dans le cadre (`object-contain`) et garde sa propre forme : elle n'est jamais rognée et son fond n'est pas repeint, ce qui trahirait le montage. Les fichiers image sont désormais **retravaillés en amont**, une fois pour
+toutes, par `scripts/python/visuels_produit.py` : carré 760 × 760 px, qualité 72,
+fond commun (dégradé bleu clair + trame technique), filet intérieur, filigrane
+Semel dans le coin bas-droit. La photo entière est contenue dans la zone utile
+(97 % de la largeur) : aucune pièce n'est coupée. `ProductVisual` se contente
+alors de poser ce fichier dans son cadre, sans ombre ni filet supplémentaire,
+pour ne pas doubler le montage.
+
+```bash
+python scripts/python/visuels_produit.py --check          # diagnostic
+python scripts/python/visuels_produit.py --out client/public/images/products
+```
+
+**Originaux conservés** : `archive/visuels-origine-2026-12/products/`
+(1 462 fichiers, 36,3 Mo). Le traitement est réversible : on recopie les
+originaux puis on relance le script.
+
+**Zoom** : sur la fiche produit, la photo est un bouton qui ouvre
+`client/src/components/ImageLightbox.tsx` — molette qui zoome sous le curseur,
+boutons + / − / reset, déplacement par glisser quand on est zoomé, double-clic
+1× / 2×, clavier `+` `−` `0` `Échap`, focus rendu à la vignette à la fermeture.
 
 ## Ce qui reste à faire, et pourquoi je ne le fais pas sans vous
 

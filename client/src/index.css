@@ -391,6 +391,52 @@
     cursor: pointer;
     white-space: nowrap;
   }
+  .btn:active:not(:disabled),
+  [data-slot="button"]:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+  }
+  .btn:focus-visible,
+  [data-slot="button"]:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+  }
+  .btn .arw {
+    transition: transform 0.2s ease;
+  }
+  .btn:hover:not(:disabled) .arw {
+    transform: translateX(3px);
+  }
+  html[dir="rtl"] .btn:hover:not(:disabled) .arw {
+    transform: translateX(-3px);
+  }
+  .product-zoom-cue {
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .group:hover .product-zoom-cue,
+  .group:focus-visible .product-zoom-cue,
+  .group:focus-within .product-zoom-cue {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  @media (hover: none) {
+    .product-zoom-cue { opacity: 1; transform: none; }
+  }
+  .product-lightbox {
+    animation: product-lightbox-in 180ms ease-out both;
+  }
+  .product-lightbox__image {
+    animation: product-image-in 260ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+  }
+  @keyframes product-lightbox-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes product-image-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; }
+  }
   html[lang="ar"] .btn {
     letter-spacing: 0;
     font-family: var(--font-sans);

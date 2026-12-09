@@ -130,7 +130,10 @@ les opérations admin restent protégées par les rôles de l'application.
    basculer le DNS avec un plan de retour arrière, suivez
    [`docs/bascule-domaine.md`](./docs/bascule-domaine.md).
 
-Les **visuels produit** ont leur propre suivi (issue #20) :
+Les **visuels produit** sont uniformisés par
+`scripts/python/visuels_produit.py` (carré 760 px, fond commun, filigrane
+Semel ; originaux dans `archive/visuels-origine-2026-12/`) et s'ouvrent en zoom
+professionnel sur la fiche produit. Ils ont leur propre suivi (issue #20) :
 [`docs/visuels-produit.md`](./docs/visuels-produit.md) pour l'état du catalogue et
 [`docs/visuels-produit.csv`](./docs/visuels-produit.csv) pour la liste référence par
 référence (3 533 lignes, état de chaque image).
