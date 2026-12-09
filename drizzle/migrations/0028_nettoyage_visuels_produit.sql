@@ -1,24 +1,26 @@
--- Nettoyage des visuels produit (issue #20).
+-- Nettoyage des visuels produit.
 --
--- Deux défauts constatés sur les 447 rattachements d'origine :
---   1. 25 références affichaient le logo de l'entreprise à la place d'une
---      pièce : ce n'est pas une photo de produit, et il n'y a pas de source
---      correcte à substituer. `image_key` repasse à NULL et le visuel
---      technique de secours (ProductVisual) prend le relais — aucune image
---      n'est inventée.
---   2. 14 références étaient rattachées à une vignette `_min` (5 à 9 Ko,
---      largeur ~240 px) alors que la version pleine résolution du même
---      visuel existe dans le dossier : on rattache la version lisible.
+-- 1. Les fiches dont l'image n'est pas une photo de pièce mais le logo de
+--    l'entreprise repassent à `image_key = NULL` : le visuel de secours de
+--    `ProductVisual` prend le relais. Aucune photo n'est inventée et aucun
+--    fichier n'est supprimé du disque.
+--    Le fichier concerné est `*-adsiz-tasarim-97.jpg` (carré doré et gris,
+--    « MES SAVUNMA »), présent en 24 copies identiques dans le dossier. Le
+--    contrôle porte sur le contenu des fichiers, pas sur leur nom : une copie
+--    nommée autrement ne passe pas au travers.
+-- 2. Les fiches qui pointaient vers une vignette `_min` (largeur ~240 px)
+--    reprennent la version pleine résolution du même visuel.
 --
--- Les fichiers restent en place : rien n'est supprimé.
+-- Rejouable : une fiche dont l'image a été choisie depuis Admin → Média n'est
+-- jamais écrasée (le second UPDATE vérifie encore l'ancienne valeur).
 
 -- 1. Logo d'entreprise à la place d'une pièce → visuel de secours
 UPDATE "products" SET image_key = NULL WHERE "code" IN (
-  '2510003143585', '2520000156686', '2590009184187', '289YCNH33X', '2910008811039',
-  '3110001567971', '3110005545922', '3AMXCFCWY1', '3SK961NS48', '3TDHVRY1H4',
-  '4710007013875', '4730009144713', '5305007029070', '5305007254098', '5330001873638',
-  '5340002821653', '5342006797998', '5360007248222', '5530006799791', '5945008935458',
-  'AQYGSZJSWH', 'C7KLD7QJTB', 'GDRNXLHY1M', 'HKXNDPJL67', 'M7NARZUEGX'
+  '2510003143585', '2590009184187', '289YCNH33X', '2910008811039', '3110001567971',
+  '3110005545922', '3AMXCFCWY1', '3SK961NS48', '3TDHVRY1H4', '4710007013875', '4730009144713',
+  '5305007029070', '5305007254098', '5330001873638', '5340002821653', '5342006797998',
+  '5360007248222', '5530006799791', '5945008935458', 'AQYGSZJSWH', 'C7KLD7QJTB', 'GDRNXLHY1M',
+  'HKXNDPJL67', 'M7NARZUEGX'
 );
 --> statement-breakpoint
 
@@ -37,4 +39,3 @@ UPDATE "products" SET image_key = '/images/products/041-kkairis-depot-nsn-4730-0
 UPDATE "products" SET image_key = '/images/products/042-kkairis-depot-nsn-4730-00-935-1643-1.jpg' WHERE "code" = '4730009351643' AND image_key = '/images/products/042-kkairis-depot-nsn-4730-00-935-1643-1_min.jpg';
 UPDATE "products" SET image_key = '/images/products/046-kkairis-depot-nsn-4810-00-933-4113.jpg' WHERE "code" = '4810009334113' AND image_key = '/images/products/046-kkairis-depot-nsn-4810-00-933-4113_min.jpg';
 UPDATE "products" SET image_key = '/images/products/169-kkairis-depot-nsn-6680-00-973-1263.jpg' WHERE "code" = '6680009731263' AND image_key = '/images/products/169-kkairis-depot-nsn-6680-00-973-1263_min.jpg';
---> statement-breakpoint

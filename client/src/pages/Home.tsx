@@ -35,14 +35,19 @@ export default function Home() {
   return (
     <main>
       {/* ── HERO ── */}
-      <section className="relative overflow-hidden border-b border-hairline bg-paper">
-        <div className="wrap grid items-center gap-10 py-12 md:py-16 lg:min-h-[37rem] lg:grid-cols-[1fr_0.92fr] lg:gap-14 lg:py-14">
-          <div className="relative z-10 max-w-2xl">
+      <section className="relative isolate overflow-hidden border-b border-hairline bg-paper">
+        <div className="absolute inset-y-0 end-0 hidden w-[64%] lg:block" aria-hidden="true">
+          <img src="/images/cnc-lathe.jpg" alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover object-[58%_center]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-paper via-paper/75 via-12% to-transparent to-45%" />
+          <div className="absolute inset-y-0 end-0 w-[15%] bg-gradient-to-l from-ink/15 to-transparent" />
+        </div>
+        <div className="wrap relative flex min-h-[clamp(34rem,68svh,43rem)] w-full flex-col items-stretch justify-center py-12 md:py-16 lg:flex-row lg:items-center lg:justify-start lg:py-16">
+          <div className="relative z-10 w-full max-w-2xl lg:w-[56%]">
             <p className="eyebrow mb-6 inline-flex items-center gap-3 text-brand-navy">
-              <span className="h-px w-8 bg-brand" aria-hidden="true" />
+              <span className="flex h-2 w-2 items-center justify-center rounded-full bg-brand"><span className="h-1 w-1 rounded-full bg-white" /></span>
               {t("hero.kicker")}
             </p>
-            <h1 className="display-xl max-w-3xl text-balance text-ink">
+            <h1 className="display max-w-3xl text-balance text-ink md:text-[clamp(3.5rem,5.3vw,5rem)] md:leading-[0.94]">
               {t("hero.title1")}
               <br />
               {t("hero.title2")} <em className="not-italic text-brand">{t("hero.titleEm")}</em>
@@ -52,21 +57,23 @@ export default function Home() {
               <Link href="/urunler" className="btn btn--primary">
                 {t("hero.cta1")} <span className="arw">→</span>
               </Link>
-              <Link href="/kabiliyetler" className="btn border border-hairline bg-white text-ink transition-colors hover:border-brand/40 hover:text-brand-navy">
+              <Link href="/kabiliyetler" className="btn border border-hairline bg-white/80 text-ink transition-colors hover:border-brand/40 hover:text-brand-navy">
                 {t("hero.cta2")} <span className="arw">→</span>
               </Link>
             </div>
+            <div className="mt-8 flex items-center gap-3 border-s-2 border-brand-red ps-3 text-sm text-muted-foreground md:mt-10">
+              <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand-navy">NCAGE</span>
+              <span className="font-semibold text-ink">TN127</span>
+              <span className="h-1 w-1 rounded-full bg-brand-red" aria-hidden="true" />
+              <span>{t("topbar.location")}</span>
+            </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[42rem] lg:ms-auto">
-            <div className="absolute -bottom-3 -end-3 h-[72%] w-[72%] border-b-2 border-e-2 border-brand/45" aria-hidden="true" />
-            <figure className="relative aspect-[1.25/1] overflow-hidden bg-ink shadow-[0_24px_60px_rgba(13,17,23,0.15)]">
-              <img src="/images/components.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent" aria-hidden="true" />
-              <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 text-white md:p-6">
-                <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-white/80">NSN · P/N</span>
-                <span className="shrink-0 border border-white/35 bg-ink/30 px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] backdrop-blur-sm">NCAGE&nbsp; TN127</span>
-              </figcaption>
+          <div className="relative mt-10 w-full lg:hidden">
+            <figure className="relative aspect-[1.55/1] overflow-hidden bg-ink">
+              <img src="/images/cnc-lathe.jpg" alt="" aria-hidden="true" decoding="async" className="h-full w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/40 to-transparent" aria-hidden="true" />
+              <figcaption className="absolute bottom-0 start-0 p-4 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-white">NSN · P/N · TN127</figcaption>
             </figure>
           </div>
         </div>

@@ -1,15 +1,16 @@
 -- Visuels de l'ancienne marque retirés du catalogue.
 --
--- 277 fiches produits pointaient vers un fichier image qui n'est pas une photo
--- de pièce mais le logo de l'ancienne marque (« MES SAVUNMA », carré doré et
--- gris). Ces fichiers restent sur le disque — rien n'est supprimé — mais
--- `image_key` repasse à NULL : la fiche affiche alors le visuel de secours
--- (`ProductVisual`), qui est aux couleurs de Semel.
+-- Ces 277 fiches pointaient vers un fichier image qui n'est pas une photo de
+-- pièce mais une image de marque (« MES SAVUNMA », carré doré et gris) ou un
+-- visuel d'entreprise. Les fichiers restent sur le disque — rien n'est
+-- supprimé — mais `image_key` repasse à NULL : la fiche affiche alors le
+-- visuel de secours (`ProductVisual`), qui est aux couleurs de Semel.
 --
--- La migration 0028 en avait traité 24 par la même règle ; celle-ci couvre le
--- reste du lot. Elle ne touche que les fiches dont l'image est encore l'un de
--- ces fichiers : une photo choisie depuis Admin → Média n'est jamais écrasée,
--- et la migration peut être rejouée sans effet.
+-- La migration 0028 traite les 24 copies identiques du logo lui-même
+-- (`*-adsiz-tasarim-97.jpg`) ; celle-ci couvre le reste du lot. Elle ne touche
+-- que les fiches dont l'image est encore l'un de ces fichiers : une photo
+-- choisie depuis Admin → Média n'est jamais écrasée, et la migration peut être
+-- rejouée sans effet.
 --
 -- Les photos de pièces prises par le fournisseur `kkairis-depot` ne sont pas
 -- concernées : ce sont de vraies pièces, pas le logo.

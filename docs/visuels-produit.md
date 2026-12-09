@@ -26,6 +26,34 @@ Un deuxième lot montrait encore le logo de l'ancienne marque (« MES SAVUNMA »
 
 Les photos de pièces prises par le fournisseur `kkairis-depot` **ne sont pas** concernées : ce sont de vraies pièces, pas le logo.
 
+## Vérification sur la base, et ce qu'elle a révélé
+
+Contrôle fait directement sur la base locale (`messavunma-db`) :
+
+| Contrôle | Résultat |
+|---|---|
+| Références en base | **3 561** — le catalogue affiche bien 3 561 résultats (`products.paged`) |
+| Fiches montrant le logo `*-adsiz-tasarim-97.jpg` | 24 (toutes corrigées par `0028`, réécrite) |
+| Fiches pointant vers un autre visuel de marque | 277 (traitées par `0029`) |
+| Fiches dont l'image n'existe pas sur le disque | 39 (traitées par `0030`) |
+
+Trois défauts trouvés en comparant le fichier de migration au contenu réel :
+
+1. **`0028` ne visait pas le bon fichier.** Ses 25 codes correspondaient à des
+   photos de pièces, pas au logo : la migration aurait vidé 25 fiches correctes
+   sans retirer le logo. Le logo est en réalité en 24 copies identiques de
+   `*-adsiz-tasarim-97.jpg`, repérées par leur contenu (empreinte MD5), pas par
+   leur nom. `0028` a été réécrite sur ces 24 codes.
+2. **Une vignette mal classée dans `0029`** (`2520000156686`) : sa vignette
+   `_min` est remplacée par la version pleine résolution par `0028`, la vider
+   aurait perdu cette correction.
+3. **39 fiches pointaient vers un fichier absent** (`*-mes-defense-*.jpg`). Le
+   visiteur voyait un cadre vide le temps de l'échec de chargement ; `0030`
+   les envoie directement au visuel de secours.
+
+Aucune migration n'a été appliquée : elles sont dans le dossier, prêtes à être
+jouées (`npm run db:migrate`).
+
 ## Cadre commun et filigrane
 
 Les photos du catalogue viennent du site d'origine, dans des formats très différents (500×500 pour 974 fichiers, 600×450, 354×600, 600×600…) et sur des fonds tout aussi variés. `ProductVisual` les présente toutes dans le **même cadre** : même rapport (16/10 dans les cartes), même fond de papier tramé, même filet d'angle, et la marque Semel en filigrane à 10 % d'opacité dans le coin. La photo, elle, est contenue dans le cadre (`object-contain`) et garde sa propre forme : elle n'est jamais rognée et son fond n'est pas repeint, ce qui trahirait le montage. Les fichiers image restent tels quels — aucune retouche, aucun recadrage, aucune conversion.
