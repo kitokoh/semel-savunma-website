@@ -35,58 +35,44 @@ export default function Home() {
   return (
     <main>
       {/* ── HERO ── */}
-      <section className="relative overflow-hidden bg-ink text-paper">
-        <img
-          src="/images/slider.jpg"
-          alt=""
-          aria-hidden="true"
-          fetchPriority="high"
-          decoding="async"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-50"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/25" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-ink/25" />
-        <img
-          src="/images/logo-semel-mark.png"
-          alt=""
-          aria-hidden="true"
-          width={267}
-          height={170}
-          decoding="async"
-          className="pointer-events-none absolute -end-10 top-8 hidden h-auto w-[min(40vw,34rem)] opacity-[0.09] brightness-0 invert lg:block"
-        />
-        <div
-          className="absolute inset-0 opacity-[0.18] mix-blend-overlay"
-          style={{
-            backgroundImage:
-              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")",
-          }}
-          aria-hidden="true"
-        />
+      <section className="relative overflow-hidden border-b border-hairline bg-paper">
+        <div className="wrap grid items-center gap-10 py-12 md:py-16 lg:min-h-[37rem] lg:grid-cols-[1fr_0.92fr] lg:gap-14 lg:py-14">
+          <div className="relative z-10 max-w-2xl">
+            <p className="eyebrow mb-6 inline-flex items-center gap-3 text-brand-navy">
+              <span className="h-px w-8 bg-brand" aria-hidden="true" />
+              {t("hero.kicker")}
+            </p>
+            <h1 className="display-xl max-w-3xl text-balance text-ink">
+              {t("hero.title1")}
+              <br />
+              {t("hero.title2")} <em className="not-italic text-brand">{t("hero.titleEm")}</em>
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
+              <Link href="/urunler" className="btn btn--primary">
+                {t("hero.cta1")} <span className="arw">→</span>
+              </Link>
+              <Link href="/kabiliyetler" className="btn border border-hairline bg-white text-ink transition-colors hover:border-brand/40 hover:text-brand-navy">
+                {t("hero.cta2")} <span className="arw">→</span>
+              </Link>
+            </div>
+          </div>
 
-        <div className="wrap relative flex min-h-[clamp(32rem,72svh,44rem)] flex-col justify-center py-16 md:py-20">
-          <p className="eyebrow mb-5 inline-flex items-center gap-3 text-brand-soft">
-            <span className="h-px w-8 bg-brand-soft" aria-hidden="true" />
-            {t("hero.kicker")}
-          </p>
-          <h1 className="display-xl max-w-4xl text-balance text-paper">
-            {t("hero.title1")}
-            <br />
-            {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
-          </h1>
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-paper/75 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
-            <Link href="/urunler" className="btn btn--primary">
-              {t("hero.cta1")} <span className="arw">→</span>
-            </Link>
-            <Link href="/kabiliyetler" className="btn btn--ghost text-paper">
-              {t("hero.cta2")} <span className="arw">→</span>
-            </Link>
+          <div className="relative mx-auto w-full max-w-[42rem] lg:ms-auto">
+            <div className="absolute -bottom-3 -end-3 h-[72%] w-[72%] border-b-2 border-e-2 border-brand/45" aria-hidden="true" />
+            <figure className="relative aspect-[1.25/1] overflow-hidden bg-ink shadow-[0_24px_60px_rgba(13,17,23,0.15)]">
+              <img src="/images/components.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent" aria-hidden="true" />
+              <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-5 text-white md:p-6">
+                <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-white/80">NSN · P/N</span>
+                <span className="shrink-0 border border-white/35 bg-ink/30 px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] backdrop-blur-sm">NCAGE&nbsp; TN127</span>
+              </figcaption>
+            </figure>
           </div>
         </div>
 
-        <div className="relative border-t border-paper/12 bg-ink/40 backdrop-blur-sm">
-          <div className="wrap grid grid-cols-2 divide-x divide-y divide-paper/12 md:grid-cols-4 md:divide-y-0">
+        <div className="border-t border-hairline bg-white">
+          <div className="wrap grid grid-cols-2 divide-x divide-y divide-hairline md:grid-cols-4 md:divide-y-0">
             {[
               { v: "2014", l: "hero.stat1" as const },
               { v: "12+", l: "hero.stat2" as const },
@@ -94,8 +80,8 @@ export default function Home() {
               { v: "ISO", l: "hero.stat4" as const },
             ].map((s) => (
               <div key={s.l} className="px-4 py-5 first:ps-0 even:pe-0 md:px-6 md:py-6 md:first:ps-6">
-                <b className="block font-display text-3xl font-semibold tracking-tight text-paper md:text-4xl">{s.v}</b>
-                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-paper/55 md:text-[0.6875rem]">{t(s.l)}</span>
+                <b className="block font-display text-3xl font-semibold tracking-tight text-brand-navy md:text-4xl">{s.v}</b>
+                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-muted-foreground md:text-[0.6875rem]">{t(s.l)}</span>
               </div>
             ))}
           </div>

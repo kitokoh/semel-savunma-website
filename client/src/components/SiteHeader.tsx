@@ -218,11 +218,11 @@ export default function SiteHeader() {
       </div>
 
       {/* main nav */}
-      <header className="sticky top-0 z-40 border-b border-hairline bg-paper/95 shadow-[0_2px_12px_rgba(13,17,23,0.04)] backdrop-blur-sm">
-        <div className="wrap flex h-[4.25rem] items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 border-b border-hairline bg-paper/95 shadow-[0_6px_22px_rgba(13,17,23,0.045)] backdrop-blur-xl">
+        <div className="wrap flex h-[5rem] items-center justify-between gap-5">
           <Brand />
 
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="Navigation">
+          <nav className="hidden h-full items-center gap-6 lg:flex" aria-label="Navigation">
             {NAV.map((item) =>
               item.href === "/urunler" ? (
                 <div key={item.href} className="group relative">
@@ -230,37 +230,49 @@ export default function SiteHeader() {
                     href={item.href}
                     aria-current={isActive(item.href) ? "page" : undefined}
                     className={cn(
-                      "relative flex items-center gap-1 py-1 text-[0.8125rem] font-medium transition-colors",
-                      isActive(item.href) ? "text-ink" : "text-muted-foreground hover:text-ink",
+                      "relative flex h-full items-center gap-2 border-b-2 border-transparent pt-0.5 text-[0.8125rem] font-semibold transition-colors duration-200",
+                      isActive(item.href) ? "border-brand text-brand-navy" : "text-muted-foreground hover:text-ink",
                     )}
                   >
                     {t(item.key)}
-                    <span aria-hidden="true" className="text-[0.625rem]">
-                      ▾
+                    <span aria-hidden="true" className="text-[0.625rem] transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180">
+                      ⌄
                     </span>
-                    {isActive(item.href) && (
-                      <span className="absolute inset-x-0 -bottom-0.5 h-px bg-brand" aria-hidden="true" />
-                    )}
                   </Link>
-                  <div className="invisible absolute start-0 top-full z-50 w-[36rem] border border-hairline bg-white p-5 opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
-                    <p className="eyebrow mb-3">{t("home.catTitle")}</p>
-                    <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
-                      {(categories.data ?? []).map((c) => (
-                        <Link
-                          key={c.slug}
-                          href={`/urunler?kategori=${c.slug}`}
-                          className="truncate text-[0.8125rem] text-muted-foreground transition-colors hover:text-brand"
-                        >
-                          {pickLocalized(c, "name", locale)}
-                        </Link>
-                      ))}
+                  <div className="invisible absolute start-1/2 top-full z-50 w-[min(54rem,calc(100vw-3rem))] -translate-x-1/2 translate-y-3 pt-2 opacity-0 transition duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 rtl:translate-x-1/2">
+                    <div className="grid grid-cols-[15rem_1fr] overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_28px_70px_rgba(13,17,23,0.2)]">
+                      <div className="relative flex min-h-[20rem] flex-col justify-between overflow-hidden bg-brand-navy p-6 text-white">
+                        <div className="absolute -end-10 -top-8 opacity-[0.12]">
+                          <BrandMark className="h-48" />
+                        </div>
+                        <div className="relative">
+                          <p className="mb-2 font-mono text-[0.6rem] uppercase tracking-[0.2em] text-white/60">SEMEL SAVUNMA</p>
+                          <h2 className="max-w-[11rem] font-display text-3xl font-semibold leading-none">{t("home.catTitle")}</h2>
+                        </div>
+                        <div className="relative">
+                          <div className="mb-4 h-px w-10 bg-brand-soft" />
+                          <p className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-white/65">NSN · P/N · TN127</p>
+                          <Link href="/urunler" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-white transition-colors hover:text-blue-200">
+                            {t("home.catAll")} <span aria-hidden="true">→</span>
+                          </Link>
+                        </div>
+                      </div>
+                      <div className="p-6">
+                        <div className="mb-3 flex items-center justify-between border-b border-hairline pb-3">
+                          <p className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-muted-foreground">{t("home.catTitle")}</p>
+                          <span className="font-mono text-[0.625rem] text-muted-foreground">{String(categories.data?.length ?? 0).padStart(2, "0")}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                          {(categories.data ?? []).map((c, i) => (
+                            <Link key={c.slug} href={`/urunler?kategori=${c.slug}`} className="group/item flex min-w-0 items-center gap-3 border-b border-hairline/60 py-2.5 text-[0.8125rem] text-muted-foreground transition-colors hover:text-brand-navy">
+                              <span className="font-mono text-[0.5625rem] text-brand/65">{String(i + 1).padStart(2, "0")}</span>
+                              <span className="truncate">{pickLocalized(c, "name", locale)}</span>
+                              <span className="ms-auto opacity-0 transition-opacity group-hover/item:opacity-100" aria-hidden="true">→</span>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <Link
-                      href="/urunler"
-                      className="mt-4 inline-block font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
-                    >
-                      {t("home.catAll")} →
-                    </Link>
                   </div>
                 </div>
               ) : (
@@ -269,14 +281,11 @@ export default function SiteHeader() {
                   href={item.href}
                   aria-current={isActive(item.href) ? "page" : undefined}
                   className={cn(
-                    "relative py-1 text-[0.8125rem] font-medium transition-colors",
-                    isActive(item.href) ? "text-ink" : "text-muted-foreground hover:text-ink",
+                    "relative flex h-full items-center border-b-2 border-transparent pt-0.5 text-[0.8125rem] font-semibold transition-colors duration-200",
+                    isActive(item.href) ? "border-brand text-brand-navy" : "text-muted-foreground hover:text-ink",
                   )}
                 >
                   {t(item.key)}
-                  {isActive(item.href) && (
-                    <span className="absolute inset-x-0 -bottom-0.5 h-px bg-brand" aria-hidden="true" />
-                  )}
                 </Link>
               ),
             )}
@@ -290,7 +299,7 @@ export default function SiteHeader() {
             {user ? (
               <Link
                 href={user.role === "admin" ? "/admin" : "/hesabim"}
-                className="hidden items-center gap-1.5 border border-hairline px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-ink transition-colors hover:border-ink/40 sm:flex"
+                className="hidden items-center gap-2 rounded-md px-2.5 py-2 text-[0.75rem] font-semibold text-muted-foreground transition-colors hover:bg-paper-2 hover:text-brand-navy sm:flex"
               >
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
                   <circle cx="12" cy="8" r="3.5" />
@@ -301,7 +310,7 @@ export default function SiteHeader() {
             ) : (
               <Link
                 href="/giris"
-                className="hidden items-center gap-1.5 border border-hairline px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-ink transition-colors hover:border-ink/40 sm:flex"
+                className="hidden items-center gap-2 rounded-md px-2.5 py-2 text-[0.75rem] font-semibold text-muted-foreground transition-colors hover:bg-paper-2 hover:text-brand-navy sm:flex"
               >
                 {t("nav.login")}
               </Link>
@@ -332,7 +341,7 @@ export default function SiteHeader() {
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("nav.menu")}>
           <div className="absolute inset-0 bg-ink/60" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="absolute inset-y-0 end-0 flex w-[min(22rem,88vw)] flex-col bg-paper shadow-2xl">
-            <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
+            <div className="flex items-center justify-between border-b border-hairline bg-white px-5 py-4">
               <Brand />
               <button
                 ref={menuCloseRef}
@@ -345,29 +354,30 @@ export default function SiteHeader() {
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-5 py-4">
+            <nav className="flex-1 overflow-y-auto bg-paper-2/50 px-5 py-5">
               {NAV.map((item, i) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="flex items-center justify-between border-b border-hairline py-3.5 text-lg font-medium text-ink"
+                  aria-current={isActive(item.href) ? "page" : undefined}
+                  className={cn("mb-2 flex items-center justify-between rounded-xl border px-4 py-4 text-base font-semibold transition-colors", isActive(item.href) ? "border-brand/20 bg-white text-brand-navy shadow-sm" : "border-transparent text-ink hover:border-hairline hover:bg-white")}
                 >
                   {t(item.key)}
-                  <span className="font-mono text-[0.625rem] text-muted-foreground">
+                  <span className={cn("font-mono text-[0.625rem]", isActive(item.href) ? "text-brand" : "text-muted-foreground")}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                 </Link>
               ))}
               <Link
                 href={user ? (user.role === "admin" ? "/admin" : "/hesabim") : "/giris"}
-                className="flex items-center justify-between border-b border-hairline py-3.5 text-lg font-medium text-ink"
+                className="mt-3 flex items-center justify-between rounded-xl border border-hairline bg-white px-4 py-4 text-base font-semibold text-ink"
               >
                 {user ? (user.role === "admin" ? t("nav.admin") : t("nav.account")) : t("nav.login")}
                 <span className="font-mono text-[0.625rem] text-muted-foreground">06</span>
               </Link>
             </nav>
 
-            <div className="space-y-3 border-t border-hairline px-5 py-4">
+            <div className="space-y-3 border-t border-hairline bg-white px-5 py-5">
               <LanguageSwitcher />
               <Link href="/iletisim" className="btn btn--primary w-full">
                 {t("nav.quote")} <span className="arw">→</span>

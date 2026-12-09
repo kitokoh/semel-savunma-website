@@ -25,6 +25,15 @@ export function Reveal({ children, className, delay = 0 }: { children: ReactNode
       },
       { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
     );
+    // Un bloc déjà dans la fenêtre au montage n'a rien à révéler : il
+    // apparaît sans animation. Sans cela, une liste de résultats se
+    // reconstruit en bas de l'écran après chaque filtre et reste invisible
+    // (opacité 0) jusqu'au défilement — le visiteur voit une page vide.
+    const box = el.getBoundingClientRect();
+    if (box.top < window.innerHeight && box.bottom > 0) {
+      el.classList.add("is-in");
+      return;
+    }
     io.observe(el);
     // Safety net: never leave content invisible if the observer never fires
     // (print, full-page capture, a browser that skips IO callbacks).

@@ -413,3 +413,483 @@ CONTROL,REM@@@Control, remote@@@Управление, дистанционное
 CONTROL,ROD@@@Control, rod@@@Управление, тяга
 CONTROL-POW@@@Control, power@@@Управление, силовое
 CONTROLASS@@@Control assembly@@@Узел управления
+AIR LINE MANIFOLD@@@=@@@Коллектор воздушной магистрали
+ANAHTAR, GEÇİŞ@@@SWITCH, TRANSFER@@@Переключатель, перекидной
+ANNULAR BALL BEARING@@@=@@@Шарикоподшипник кольцевой
+BALL BEARING UNIT@@@=@@@Подшипниковый узел шариковый
+BASINÇ SILINDIRI (ΠΑΡΑΚΥΚΛΟΣ ΠΙΈΣΗΣ ΤΗΣ ΖΕΥΞΗΣ)@@@PRESSURE CYLINDER@@@Цилиндр давления
+BEFLE,HAVA AKIŞI,UÇAK DIŞI TARİF@@@FEED, AIR FLOW, NON-AIRCRAFT SPEC@@@Подача, воздушный поток, неавиационное исполнение
+BELL CRANK@@@=@@@Двуплечий рычаг
+BOSS NIPPLE@@@=@@@Штуцер-бобышка
+CAP,IGNITION DISTRIBUTION@@@=@@@Крышка, распределитель зажигания
+CARGO HATCH PARTS KIT@@@=@@@Ремкомплект грузового люка
+CARRIER  ASS@@@=@@@Узел водила в сборе
+COMPRESSION HELICAL SPRING@@@=@@@Пружина сжатия винтовая
+CONTA VE ÖNCEDEN ŞEKİLLENDİRİLMİŞ SALMASTRA SETİ@@@GASKET AND PREFORMED PACKING SET@@@Комплект прокладок и предварительно формованных уплотнений
+CONTROLUNIT,ELECTRO@@@=@@@Блок управления, электронный
+COOLER,FLUI@@@COOLER, FLUID@@@Охладитель, жидкость
+COOLER-DEWA@@@COOLER-DEWAR@@@Охладитель-сосуд Дьюара
+CORD SET@@@=@@@Комплект шнуров
+COUNTERBALA@@@COUNTERBALANCE@@@Противовес
+COUPLER ASSEMBLY@@@=@@@Соединительный узел в сборе
+COUPLING AS@@@COUPLING ASSEMBLY@@@Муфта в сборе
+COUPLING ASSEMBLY, QUICK DISCONNE@@@=@@@Муфта в сборе, быстроразъёмная
+COUPLING ASSEMBLY,Q@@@COUPLING ASSEMBLY, QUICK DISCONNECT@@@Муфта в сборе, быстроразъёмная
+COUPLING, PI@@@COUPLING, PIPE@@@Муфта, трубная
+COUPLING,CL@@@COUPLING, CLAMP@@@Муфта, хомутовая
+COUPLING,PI@@@COUPLING, PIPE@@@Муфта, трубная
+COUPLING,SH@@@COUPLING, SHAFT@@@Муфта, вал
+COVER@@@=@@@Крышка
+COVER END@@@=@@@Торцевая крышка
+COVER, ACC@@@COVER, ACCESS@@@Крышка, люк доступа
+COVER,AC@@@COVER, ACCESS@@@Крышка, люк доступа
+COVER,ACCES@@@=@@@Крышка, люк доступа
+COVER,ACCESS@@@=@@@Крышка, люк доступа
+COVER,ELECTRICAL CO@@@=@@@Крышка, электрический разъём
+COVER,FITTE@@@COVER, FITTING@@@Крышка, штуцер
+COVER,GUN@@@=@@@Крышка, пушка
+COVER,INSTRUMENT@@@=@@@Крышка, прибор
+CRADLE CLIP@@@=@@@Зажим люльки
+CRADLE,CANN@@@CRADLE, CANNON@@@Люлька, пушка
+CRANK,HAND@@@=@@@Рукоятка, ручная
+CRANKSHAFT@@@=@@@Коленчатый вал
+CURTAIN,VEH@@@CURTAIN, VEHICLE@@@Занавес, транспортное средство
+CUSHION,SEA@@@CUSHION, SEAT@@@Подушка, сиденье
+CVG-HT Gyroscope@@@=@@@Гироскоп CVG-HT
+CYLINDEARS@@@CYLINDERS@@@Цилиндры
+CYLINDER@@@=@@@Цилиндр
+CYLINDER AS@@@CYLINDER ASSEMBLY@@@Цилиндр в сборе
+CYLINDER HE@@@CYLINDER HEAD@@@Головка цилиндра
+CYLINDER SL@@@CYLINDER SLEEVE@@@Гильза цилиндра
+CYLINDER, HY@@@CYLINDER, HYDRAULIC@@@Цилиндр, гидравлический
+CYLINDER,AC@@@CYLINDER, ACTUATOR@@@Цилиндр, привод
+CYLINDER,HY@@@CYLINDER, HYDRAULIC@@@Цилиндр, гидравлический
+CYLINDER,RE@@@CYLINDER, REGULATOR@@@Цилиндр, регулятор
+CYLINDERAS@@@CYLINDER ASSY@@@Цилиндр в сборе
+CYLINDERHE@@@CYLINDER HEAD@@@Головка цилиндра
+CYLINDERRE@@@CYLINDER, REGULATOR@@@Цилиндр, регулятор
+CYLINDRICAL ROLLER BEARING@@@=@@@Роликоподшипник цилиндрический
+Cable Assemble@@@CABLE ASSEMBLY@@@Кабельный узел
+Chamber, AI@@@CHAMBER, AIR@@@Камера, воздушная
+Circuit Breaker@@@=@@@Автоматический выключатель
+Clamp, Hose@@@=@@@Хомут, шланг
+Compressor@@@=@@@Компрессор
+Conta, Transmisyon 5330-00-736-0281@@@GASKET, TRANSMISSION 5330-00-736-0281@@@Прокладка, трансмиссия 5330-00-736-0281
+Coupling, Str@@@COUPLING, STRAIGHT@@@Муфта, прямая
+DAEMPFUNG , 132-530-3004@@@DAMPER 132-530-3004@@@Демпфер 132-530-3004
+DAMIZLIK, DÜZ@@@STUD, PLAIN@@@Шпилька, гладкая
+DAMIZLIK, OMUZLU@@@STUD, SHOULDERED@@@Шпилька, с буртиком
+DAMPER  ASS@@@=@@@Демпфер в сборе
+DAVUL@@@DRUM@@@Барабан
+DAĞITIM BAŞKANI@@@DISTRIBUTION HEAD@@@Головка распределителя
+DAĞITIM VANASI@@@DISTRIBUTION VALVE@@@Распределительный клапан
+DAĞITIM VANASI SETI@@@DISTRIBUTION VALVE SET@@@Комплект распределительного клапана
+DEBRIYAJ YARISI, POZITIF, ARAÇ@@@CLUTCH HALF, POSITIVE, VEHICLE@@@Полумуфта, кулачковая, транспортное средство
+DEBRİYAJ, POZİTİF, ARAÇ@@@CLUTCH, POSITIVE, VEHICLE@@@Сцепление, кулачковое, транспортное средство
+DECAL@@@=@@@Наклейка
+DEFLEKTOR,HAVA AKIŞI@@@DEFLECTOR, AIR FLOW@@@Дефлектор, воздушный поток
+DEFLEKTÖR, HAVA AKIŞI@@@DEFLECTOR, AIR FLOW@@@Дефлектор, воздушный поток
+DESTEK MONTAJI,TURBOŞARJ@@@SUPPORT MOUNT, TURBOCHARGER@@@Кронштейн, турбокомпрессор
+DESTEK, KOLTUK, ARAÇ@@@SUPPORT, SEAT, VEHICLE@@@Опора, сиденье, транспортное средство
+DESTEK, ÖN MONTAJ@@@SUPPORT, FRONT MOUNT@@@Опора, передний кронштейн
+DESTEK,AKSESUAR KAM SÜRÜCÜ BEVE@@@SUPPORT, ACCESSORY CAM DRIVE BEVEL@@@Опора, привод кулачка, коническая передача
+DETECTOR CO@@@DETECTOR@@@Детектор
+DETECTOR DE@@@=@@@Детектор
+DETECTOR,LI@@@DETECTOR, LIGHT@@@Детектор, свет
+DETERGENT,G@@@=@@@Моющее средство
+DEVRE KARTI MONTAJI@@@CIRCUIT BOARD ASSEMBLY@@@Монтаж печатной платы
+DEVRE KESICI@@@CIRCUIT BREAKER@@@Автоматический выключатель
+DIAL INDICATING PRESSURE GAGE@@@=@@@Манометр с циферблатом
+DIAPHRAGM@@@=@@@Мембрана
+DIAPHRAGM,C@@@=@@@Мембрана
+DICHTUNGSSATZ@@@GASKET SET@@@Комплект прокладок
+DICHTUNGSSATZ, SPEZ@@@GASKET SET, SPECIAL@@@Комплект прокладок, специальный
+DIESEL ENGINE BLOCK@@@=@@@Блок дизельного двигателя
+DIESEL ENGINE CYLINDER HEAD@@@=@@@Головка цилиндра дизельного двигателя
+DIFF ASSY,S@@@DIFF ASSEMBLY@@@Дифференциал в сборе
+DIKME@@@UPRIGHT@@@Стойка
+DIRECT ACTION SHOCK ABSORBER@@@=@@@Амортизатор прямого действия
+DIREKSIYON DIŞLISI@@@STEERING GEAR@@@Шестерня рулевого управления
+DIRENÇ, DEĞIŞKEN@@@RESISTOR, VARIABLE@@@Резистор, переменный
+DIRENÇ, DEĞIŞKEN, KABLOSUZ YARA@@@RESISTOR, VARIABLE, WIREWOUND@@@Резистор, переменный, проволочный
+DIRENÇ, DEĞIŞKEN, W@@@RESISTOR, VARIABLE, WIREWOUND@@@Резистор, переменный, проволочный
+DIRSEK HORTUM BORUSU@@@ELBOW HOSE PIPE@@@Угольник, шланг
+DIRSEK, FLANŞTAN HORTUMA@@@ELBOW, FLANGE TO HOSE@@@Угольник, с фланца на шланг
+DIRSEK, TÜP@@@ELBOW, TUBE@@@Угольник, трубка
+DIRT AND LIQUID DEFLECTOR@@@=@@@Грязежидкостный дефлектор
+DISK@@@=@@@Диск
+DISK (ΔΙΣΚΟΣ ΠΕΔΗΣ ΧΩΡΙΣ ΑΜΙΑΝΤΟ)@@@DISK, BRAKE@@@Диск, тормозной
+DISK BRAKE@@@=@@@Дисковый тормоз
+DISK CLUTCH@@@=@@@Дисковое сцепление
+DISK P/N: 1 460 100 707@@@=@@@Диск P/N: 1 460 100 707
+DISK SETI, DEBRIYAJ@@@DISC SET, CLUTCH@@@Комплект дисков, сцепление
+DISK, DEBRIYAJ@@@DISC, CLUTCH@@@Диск, сцепление
+DISK, DEBRIYAJ, ARAÇ 2520-00-735-9097@@@DISC, CLUTCH, VEHICLE 2520-00-735-9097@@@Диск, сцепление, транспортное средство 2520-00-735-9097
+DISLI MAHMUZ@@@SPUR GEAR@@@Прямозубая шестерня
+DISPLAY UNI@@@DISPLAY UNIT@@@Блок индикации
+DISTRIBUTIO@@@DISTRIBUTION@@@Распределение
+DOLGU BOYNU, ARAÇ BILEŞENLERI@@@FILLER NECK, VEHICLE COMPONENTS@@@Заливная горловина, компоненты ТС
+DOLGU BOYU,ARAÇ BİLEŞENLERİ@@@FILLER NECK, VEHICLE COMPONENTS@@@Заливная горловина, компоненты ТС
+DOOR VEH@@@DOOR, VEHICLE@@@Дверь, транспортное средство
+DOOR VEHICU@@@DOOR, VEHICLE@@@Дверь, транспортное средство
+DOOR,ACCESS@@@=@@@Дверь, люк доступа
+DOOR,HATCH@@@=@@@Дверь, люк
+DOOR,HATCH,VEHICLE@@@=@@@Дверь, люк, транспортное средство
+DOOR,METAL@@@=@@@Дверь, металлическая
+DOOR,VEHICU@@@DOOR, VEHICLE@@@Дверь, транспортное средство
+DOUBLE HEXAGON SELF LOCKING@@@=@@@Самоконтрящаяся, двусторонний шестигранник
+DOUBLE HEXAGON SELF-LOCKING@@@=@@@Самоконтрящаяся, двусторонний шестигранник
+DRIFT PIN,T@@@DRIFT PIN, TAPER@@@Бородок, конический
+DRIVE ASSY@@@=@@@Привод в сборе
+DRIVE SHAFT@@@=@@@Приводной вал
+DRIVE UNIT@@@=@@@Приводной блок
+DRUCKKNOPF@@@PUSH BUTTON@@@Кнопка
+DRY CLEAN@@@=@@@Сухая очистка
+Dryer, Air-G@@@DRYER, AIR@@@Осушитель воздуха
+DÖNÜŞTÜRÜCÜ@@@CONVERTER@@@Преобразователь
+DÖNÜŞTÜRÜCÜ, HAREKET ALICI@@@CONVERTER, MOTION PICKUP@@@Преобразователь, датчик движения
+DÖNÜŞTÜRÜCÜ, HAREKETLI ALICI@@@CONVERTER, MOVING PICKUP@@@Преобразователь, подвижный датчик
+DÜZ RONDELA@@@FLAT WASHER@@@Плоская шайба
+DİRSEK, BORU@@@ELBOW, PIPE@@@Угольник, труба
+DİRSEK, BORUDAN TÜPE@@@ELBOW, PIPE TO TUBE@@@Угольник, с трубы на трубку
+DİRSEK,BORU@@@ELBOW, PIPE@@@Угольник, труба
+DİRSEK,BORUDAN BORUYA@@@ELBOW, PIPE TO PIPE@@@Угольник, с трубы на трубу
+DİRSEK,BORUDAN PATRON'A@@@ELBOW, PIPE TO BOSS@@@Угольник, с трубы на бобышку
+DİRSEK,FLANŞTAN HORTUMA NSN: 4730-00-575-0398@@@ELBOW, FLANGE TO HOSE NSN: 4730-00-575-0398@@@Угольник, с фланца на шланг NSN: 4730-00-575-0398
+DİRSEĞİ, BORU@@@ELBOW, PIPE@@@Угольник, труба
+DİRSEĞİ, BORUDAN BORUYA@@@ELBOW, PIPE TO PIPE@@@Угольник, с трубы на трубу
+DİRSEĞİM, BORU@@@ELBOW, PIPE@@@Угольник, труба
+DİRSEĞİM, TÜP@@@ELBOW, TUBE@@@Угольник, трубка
+DİSK SETİ,DEBRIYAJ@@@DISC SET, CLUTCH@@@Комплект дисков, сцепление
+DİSK, DEBRİYAJ, ARAÇ@@@DISC, CLUTCH, VEHICLE@@@Диск, сцепление, транспортное средство
+DİŞLİ KÜMESİ@@@GEAR SET@@@Комплект шестерён
+DİŞLİ MİLİ, DÜZ@@@GEAR SHAFT, PLAIN@@@Вал шестерни, гладкий
+DİŞLİ SETİ,KONİK,EŞLEŞMİŞ@@@GEAR SET, BEVEL, MATCHED@@@Комплект шестерён, конический, подобранный
+DİŞLİ TEKERLEK@@@GEAR WHEEL@@@Зубчатое колесо
+DİŞLİ, DÜZ@@@GEAR, SPUR@@@Шестерня, прямозубая
+DİŞLİ, EĞİK@@@GEAR, HELICAL@@@Шестерня, косозубая
+DİŞLİ, HELISEL@@@GEAR, HELICAL@@@Шестерня, косозубая
+DİŞLİ, HELİZ@@@GEAR, HELICAL@@@Шестерня, косозубая
+DİŞLİ, MAHMUZ@@@GEAR, SPUR@@@Шестерня, прямозубая
+DİŞLİ, SARMAL@@@GEAR, WORM@@@Шестерня, червячная
+ECA INTERFA@@@ECA INTERFACE@@@Интерфейс ECA
+EKLE, MOTOR VALF YUVASI@@@INSERT, ENGINE VALVE SEAT@@@Вставка, седло клапана двигателя
+EKRAN MONTAJI, HAVA GIRIŞI@@@SCREEN ASSEMBLY, AIR INLET@@@Экран, воздухозаборник
+EKRAN, HAVA TEMIZLEYICI@@@SCREEN, AIR CLEANER@@@Экран, воздухоочиститель
+EKRAN, YAĞ KARTERI REZERV GIRIŞI@@@SCREEN, OIL PAN RESERVE INLET@@@Экран, вход резервуара масляного картера
+EKSANTRIK MILI@@@CAMSHAFT@@@Распределительный вал
+EKSANTRIK MILI, MOTOR@@@CAMSHAFT, ENGINE@@@Распределительный вал, двигатель
+EL KIRMA@@@HAND CRIMP@@@Ручная опрессовка
+ELBOW@@@=@@@Угольник
+ELBOW  ASSEM@@@ELBOW ASSEMBLY@@@Угольник в сборе
+ELBOW, HOSE@@@=@@@Угольник, шланг
+ELBOW, PIPE@@@=@@@Угольник, труба
+ELBOW, TUBE@@@=@@@Угольник, трубка
+ELBOW,PIPE@@@ELBOW, PIPE@@@Угольник, труба
+ELE CONTROLLER UNIT@@@ELECTRONIC CONTROLLER UNIT@@@Электронный блок управления
+ELECTRICAL CONDUIT COUPLING NUT@@@=@@@Гайка муфты электропроводки
+ELECTRICAL CONNECTOR INSERT@@@=@@@Вставка электрического соединителя
+ELECTRICAL CONTACT RING ASSEMBLY@@@=@@@Узел контактного кольца
+ELECTRICAL FUEL PUMP@@@=@@@Электрический топливный насос
+ELECTRICAL LEAD@@@=@@@Электрический провод
+ELECTRICAL PLUG CONNECTOR@@@=@@@Электрический штекерный соединитель
+ELECTRICAL PLUG CONNECTOR@@@=@@@Электрический штекерный соединитель
+ELECTRICAL RECEPTACLE CONNECTOR@@@=@@@Электрический гнездовой соединитель
+ELECTRICAL RESISTANCE TEMPERATURE INDICATOR@@@=@@@Указатель температуры сопротивления
+ELECTRICAL RESISTANCE TEMPERATURE TRANSMITTER@@@=@@@Датчик температуры сопротивления
+ELECTROMAGNETIC RELAY@@@=@@@Электромагнитное реле
+ELECTRONIC@@@=@@@Электронный
+ELEK YAĞ KARTERI TEMIZLEME@@@SCREEN, OIL PAN CLEANING@@@Сетка, очистка масляного картера
+ELEKTRONIK BILEŞENLER MONTAJI@@@ELECTRONIC COMPONENTS ASSEMBLY@@@Монтаж электронных компонентов
+ELEKTRONIK KONTROL ÜNITESI@@@ELECTRONIC CONTROL UNIT@@@Электронный блок управления
+ELEKTRONİK ÖZEL AH23CN460AB@@@ELECTRONIC SPECIAL AH23CN460AB@@@Электронный специальный AH23CN460AB
+ELEKTROT@@@ELECTRODE@@@Электрод
+ELEVATING HOUSING@@@=@@@Корпус подъёмника
+ELEVATINGS@@@ELEVATING@@@Подъёмный
+EMICI, AŞIRI GERILIM@@@ABSORBER, OVERVOLTAGE@@@Ограничитель перенапряжения
+END COVER A@@@=@@@Торцевая крышка A
+ENGINE  CONT@@@ENGINE CONTROL@@@Управление двигателем
+ENGINE ACCESSORY GENERATOR@@@=@@@Генератор двигателя
+ENGINE AND@@@=@@@Двигатель и ...
+ENGINE BLOC@@@ENGINE BLOCK@@@Блок двигателя
+ENGINE COOLING SYSTEM PUMP@@@=@@@Насос системы охлаждения двигателя
+ENGINE GENERATOR REGULATOR@@@=@@@Регулятор генератора двигателя
+ENGINE MODU@@@ENGINE MODULE@@@Модуль двигателя
+ENGINE MOUNT BRACKET@@@=@@@Кронштейн крепления двигателя
+ENGINE POPPET VALVE@@@=@@@Тарельчатый клапан двигателя
+ENGINE REBU@@@ENGINE REBUILD@@@Капитальный ремонт двигателя
+ENGINE, DIES@@@ENGINE, DIESEL@@@Двигатель, дизельный
+ENGINE,DIES@@@ENGINE, DIESEL@@@Двигатель, дизельный
+ENGINE,DRES@@@ENGINE, DIESEL@@@Двигатель, дизельный
+ENGINE,GAS@@@=@@@Двигатель, бензиновый
+ENGINE,W CO@@@ENGINE WITH CONTROL@@@Двигатель с управлением
+ENGINE,WITH@@@ENGINE, WITH@@@Двигатель с ...
+ENGINEMODU@@@ENGINE MODULE@@@Модуль двигателя
+ENJEKSIYON KONTROLÜ, M@@@INJECTION CONTROL@@@Управление впрыском
+ENJEKTÖR GRUBU, F@@@INJECTOR GROUP@@@Группа форсунок
+ENJEKTÖR GRUBU, YAKIT@@@INJECTOR GROUP, FUEL@@@Группа форсунок, топливо
+EPOXYPRIME@@@EPOXY PRIMER@@@Эпоксидная грунтовка
+EQUILIBRATO@@@EQUILIBRATOR@@@Балансир
+ES210 143B ROLE@@@ES210 143B RELAY@@@Реле ES210 143B
+EVACUATOR,B@@@EVACUATOR@@@Эвакуатор
+EVAPORATOR@@@=@@@Испаритель
+EXHAUST MANIFOLD@@@=@@@Выпускной коллектор
+EXHAUST MUFFLER@@@=@@@Глушитель
+EXHAUST PIPE@@@=@@@Выпускная труба
+EXTENSION HELICAL SPRING@@@=@@@Пружина растяжения винтовая
+EXTINGUISHE@@@EXTINGUISHER@@@Огнетушитель
+EXTINGUISHER FIRE CO2 12257169@@@=@@@Огнетушитель CO2 12257169
+EXTN SOCKET@@@EXTENSION SOCKET@@@Удлинительная головка
+EXTRACTOR A@@@=@@@Съёмник
+EXTRACTOR,P@@@=@@@Съёмник
+EYE BOLT@@@=@@@Рым-болт
+Elbow, Oil C@@@ELBOW, OIL COOLER@@@Угольник, маслоохладитель
+Elbow, Pipe@@@=@@@Угольник, труба
+Elbow, Tube@@@=@@@Угольник, трубка
+FAIRLEAD YARISI, BORU ŞEKLINDEKI@@@FAIRLEAD HALF, TUBULAR@@@Половина направляющей, трубчатая
+FAN VE HUB MONTAJI@@@FAN AND HUB ASSEMBLY@@@Вентилятор со втулкой, узел
+FAN, DOLAŞIMDA@@@FAN, CIRCULATING@@@Вентилятор, циркуляционный
+FAN,SANTRIFÜJ@@@FAN, CENTRIFUGAL@@@Вентилятор, центробежный
+FAN,VANEAXI@@@FAN, VANE AXIAL@@@Вентилятор, осевой лопаточный
+FAR ANAHTAR DÜĞMESI@@@HEADLIGHT SWITCH BUTTON@@@Кнопка выключателя фар
+FAR YEŞIL (LED LAMBA)@@@HEADLIGHT GREEN (LED LAMP)@@@Фара зелёная (светодиод)
+FCA-325-6 MS27743-6 RÖLE@@@FCA-325-6 MS27743-6 RELAY@@@Реле FCA-325-6 MS27743-6
+FEEDER,AUTO@@@=@@@Питатель, автоматический
+FENDER, VEH@@@FENDER, VEHICLE@@@Крыло, транспортное средство
+FENDER, VEHI@@@FENDER, VEHICLE@@@Крыло, транспортное средство
+FENDER,VEHI@@@FENDER, VEHICLE@@@Крыло, транспортное средство
+FIFTH WHEEL@@@=@@@Седельное устройство
+FILTER@@@=@@@Фильтр
+FILTER ASSE@@@FILTER ASSEMBLY@@@Фильтр в сборе
+FILTER ELEM@@@FILTER ELEMENT@@@Фильтрующий элемент
+FILTER ELEMENT@@@=@@@Фильтрующий элемент
+FILTER ELEMENT,FLUI@@@FILTER ELEMENT, FLUID@@@Фильтрующий элемент, жидкость
+FILTER ELEMENT,FLUID@@@FILTER ELEMENT, FLUID@@@Фильтрующий элемент, жидкость
+FILTER ELEMENT,FLUID -@@@FILTER ELEMENT, FLUID@@@Фильтрующий элемент, жидкость
+FILTER ELEMENT,FLUID –@@@FILTER ELEMENT, FLUID@@@Фильтрующий элемент, жидкость
+FILTER,FLUI@@@FILTER, FLUID@@@Фильтр, жидкость
+FILTER-DRIE@@@FILTER-DRIER@@@Фильтр-осушитель
+FILTER-SEPA@@@FILTER-SEPARATOR@@@Фильтр-сепаратор
+FILTRE@@@FILTER@@@Фильтр
+FILTRE ELEMANI, EMME HAVASI TEMIZLEME@@@FILTER ELEMENT, INTAKE AIR CLEANING@@@Фильтрующий элемент, очистка всасываемого воздуха
+FILTRE ELEMANI, KLIMA@@@FILTER ELEMENT, AIR CONDITIONING@@@Фильтрующий элемент, кондиционер
+FILTRE ELEMANI, SIVI@@@FILTER ELEMENT, FLUID@@@Фильтрующий элемент, жидкость
+FILTRE P/N: 11084401@@@=@@@Фильтр P/N: 11084401
+FILTRE, SIVI@@@FILTER, FLUID@@@Фильтр, жидкость
+FINAL DRIVE@@@=@@@Главная передача
+FIRE EXTING RELEASE@@@FIRE EXTINGUISHER RELEASE@@@Пуск огнетушителя
+FIRING LANYARD@@@=@@@Трос спусковой
+FIRÇA SETI, ELECTRICA@@@BRUSH SET, ELECTRICAL@@@Комплект щёток, электрический
+FIRÇA,ELEKTRİK KONTAKLI@@@BRUSH, ELECTRICAL CONTACT@@@Щётка, электрический контакт
+FIRÇALAR (ΣΕΙΡΑ ΨΗΚΤΡΩΝ)@@@BRUSHES@@@Щётки
+FITTING@@@=@@@Штуцер
+FITTING, LUB@@@FITTING, LUBRICANT@@@Штуцер, смазочный
+FITTING,T@@@=@@@Штуцер
+FIXED MOUNTING MECHANICAL TACHOMETER@@@=@@@Механический тахометр, стационарный
+FIXTURE,TRA@@@FIXTURE, TRANSPORT@@@Приспособление, транспортировочное
+FIŞ MONTAJI, PERIS@@@PLUG ASSEMBLY, PERISCOPE@@@Узел штекера, перископ
+FIŞ TAKMA YAKIT DEPOSU@@@PLUG-IN FUEL TANK@@@Топливный бак с разъёмом
+FIŞ, BORU@@@PLUG, PIPE@@@Заглушка, труба
+FIŞ, BORU, MANYETIK@@@PLUG, PIPE, MAGNETIC@@@Заглушка, труба, магнитная
+FIŞ, HAVALANDIRMA@@@PLUG, VENT@@@Пробка, вентиляция
+FIŞ, MAKINE DIŞI@@@PLUG, MALE@@@Штекер, наружный
+FIŞ, MAKINE İPLIĞI@@@PLUG, FEMALE THREAD@@@Пробка, внутренняя резьба
+FLANGE@@@=@@@Фланец
+FLANGE TO HOSE ELBOW@@@=@@@Угольник с фланца на шланг
+FLANŞ TAKIMI, ÇIKIŞ@@@FLANGE SET, OUTLET@@@Комплект фланцев, выход
+FLANŞ, BORU@@@FLANGE, PIPE@@@Фланец, труба
+FLANŞ, EGZOZ BORUSU@@@FLANGE, EXHAUST PIPE@@@Фланец, выпускная труба
+FLANŞ, EKSANTRIK MILI, MOTOR@@@FLANGE, CAMSHAFT, ENGINE@@@Фланец, распределительный вал, двигатель
+FLANŞ, REFAKATÇI, ARAÇ DIŞI UN@@@FLANGE, COMPANION, NON-VEHICLE@@@Фланец, ответный, не для ТС
+FLASHER THERMAL SOLID-STATE@@@=@@@Прерыватель тепловой полупроводниковый
+FLAT WASHER@@@=@@@Плоская шайба
+FLAŞ@@@FLASHER@@@Прерыватель
+FLAŞÖR, TERMAL@@@FLASHER, THERMAL@@@Прерыватель, тепловой
+FLAŞÖR,TERMAL@@@FLASHER, THERMAL@@@Прерыватель, тепловой
+FLEXIBLE DRIVE SHAFT@@@=@@@Гибкий приводной вал
+FLUID FILTER ELEMENT@@@=@@@Фильтрующий элемент жидкости
+FLUID FILTER ELEMENT@@@=@@@Фильтрующий элемент жидкости
+FLUID,PENET@@@FLUID, PENETRATING@@@Жидкость, проникающая
+FLYWHEEL,EN@@@FLYWHEEL, ENGINE@@@Маховик, двигатель
+FRAME SECTION,STRUCTURAL@@@=@@@Секция рамы, конструкционная
+FRAME STRUC@@@FRAME STRUCTURE@@@Конструкция рамы
+FRAME,STRUC@@@FRAME, STRUCTURAL@@@Рама, конструкционная
+FREN BALATASI@@@BRAKE LINING@@@Тормозная накладка
+FREN HORTUMU (ΝΤΙΖΑ ΧΕΙΡΟΦΡΈΝΟΥ ΑΡ.) Yeni Zelanda: 2530-12-316-0485@@@BRAKE HOSE, FRONT LEFT, New Zealand: 2530-12-316-0485@@@Тормозной шланг, передний левый, Новая Зеландия: 2530-12-316-0485
+FREN HORTUMU (ΝΤΙΖΑ ΧΕΙΡΟΦΡΕΝΟΥ ΔΕΞ.) Yeni Zelanda: 2530-12-316-0486@@@BRAKE HOSE, FRONT RIGHT, New Zealand: 2530-12-316-0486@@@Тормозной шланг, передний правый, Новая Зеландия: 2530-12-316-0486
+FREN PABUCU@@@BRAKE SHOE@@@Тормозная колодка
+FREN PABUCU SETI@@@BRAKE SHOE SET@@@Комплект тормозных колодок
+FREN PABUCU SETI (ΤΑΚΑΚΙΑ)@@@BRAKE SHOE SET@@@Комплект тормозных колодок
+FREN SEVRO@@@BRAKE SERVO@@@Вакуумный усилитель тормозов
+FUEL INJECTION NOZZLE@@@=@@@Топливная форсунка
+FUEL INJECTOR PLUNGER@@@=@@@Плунжер топливной форсунки
+FUEL PUMP ASSEMBLY@@@=@@@Топливный насос в сборе
+FUEL SYSTEM@@@=@@@Топливная система
+FUEL,FILTER@@@=@@@Топливо, фильтр
+Filter, Fluid@@@=@@@Фильтр, жидкость
+Fitting, Pipe@@@=@@@Штуцер, труба
+Fitting, Str@@@FITTING, STRAIGHT@@@Штуцер, прямой
+FİLTRE MONTAJI,ELEKTRİKSEL@@@FILTER ASSEMBLY, ELECTRICAL@@@Фильтр, узел, электрический
+FİLTRE,SIVI@@@FILTER, FLUID@@@Фильтр, жидкость
+FİTİL@@@WICK@@@Фитиль
+FİŞ,MAKİNE DİŞİ@@@PLUG, FEMALE@@@Штекер, внутренний
+GAGE ROD-CA@@@GAGE ROD@@@Щуп
+GAGE, INJECT@@@GAGE, INJECTOR@@@Индикатор форсунки
+GASFEDER, STICKSTOF@@@GAS SPRING, NITROGEN@@@Пневмопружина, азот
+GASKET@@@=@@@Прокладка
+GASKET@@@=@@@Прокладка
+GASKET AND PREFORMED PACKING SET@@@=@@@Комплект прокладок и предварительно формованных уплотнений
+GASKET SET@@@=@@@Комплект прокладок
+GASKET, SEAL@@@=@@@Прокладка, уплотнение
+GEAR, SPUR@@@=@@@Шестерня, прямозубая
+GEAR,HELICAL@@@GEAR, HELICAL@@@Шестерня, косозубая
+GEAR,INTERN@@@GEAR, INTERNAL@@@Шестерня, внутренняя
+GEAR,SPUR@@@GEAR, SPUR@@@Шестерня, прямозубая
+GENERATOR@@@=@@@Генератор
+GENERATOR,D@@@=@@@Генератор
+GENERATOR,E@@@=@@@Генератор
+GENERATOR,ENGINE ACCESSORY@@@GENERATOR, ENGINE ACCESSORY@@@Генератор, двигатель
+GEPE 80508CA06 01 000@@@=@@@GEPE 80508CA06 01 000
+GERGI KASNAĞI@@@TENSION PULLEY@@@Натяжной ролик
+GETRIEBE, MEKANIK@@@GEARBOX, MECHANICAL@@@Коробка передач, механическая
+GI-CVG-A23XXD Gyroscope@@@=@@@Гироскоп GI-CVG-A23XXD
+GI-CVG-E22XXD Jiroskop@@@GI-CVG-E22XXD GYROSCOPE@@@Гироскоп GI-CVG-E22XXD
+GI-CVG-F21XXD Jiroskop@@@GI-CVG-F21XXD GYROSCOPE@@@Гироскоп GI-CVG-F21XXD
+GI-CVG-N2x00A/D GI-CVG-N1x00A/D Jiroskoplar@@@GI-CVG-N2x00A/D GI-CVG-N1x00A/D GYROSCOPES@@@Гироскопы GI-CVG-N2x00A/D GI-CVG-N1x00A/D
+GI-CVG-U1100A Jiroskop@@@GI-CVG-U1100A GYROSCOPE@@@Гироскоп GI-CVG-U1100A
+GLASS,LAMIN@@@GLASS, LAMINATED@@@Стекло, ламинированное
+GOVERNOR AS@@@GOVERNOR ASSEMBLY@@@Регулятор в сборе
+GREASE,AIRC@@@GREASE, AIRCRAFT@@@Смазка, авиационная
+GREASE,MOLY@@@GREASE, MOLYBDENUM@@@Смазка, молибденовая
+GRILLE,META@@@GRILLE, METAL@@@Решётка, металлическая
+GRIP ASSEMB@@@GRIP ASSEMBLY@@@Рукоятка в сборе
+GRIP ASSEMBLY,TRAVERSING@@@GRIP ASSEMBLY, TRAVERSING@@@Рукоятка, поворотный механизм
+GRIP,HANDLE@@@GRIP, HANDLE@@@Рукоятка
+GUARD@@@=@@@Ограждение
+GUARD SIDE@@@=@@@Ограждение, боковое
+GUARD SPLAS@@@GUARD, SPLASH@@@Ограждение, брызгозащитное
+GUARD, LAMP@@@=@@@Ограждение, лампа
+GUARD,HOSE-TUBING@@@GUARD, HOSE/TUBING@@@Ограждение, шланг/трубка
+GUARD,SPLAS@@@GUARD, SPLASH@@@Ограждение, брызгозащитное
+GUNSHIED,FR@@@GUN SHIELD@@@Щиток пушки
+GYROSCOPE@@@=@@@Гироскоп
+GYROSCOPE GSL 82 WITH 260628406-A BOARD@@@=@@@Гироскоп GSL 82 с платой 260628406-A
+Gasket@@@=@@@Прокладка
+GÖBEK MONTAJI,SIVI SOĞUTMA@@@HUB ASSEMBLY, LIQUID COOLING@@@Ступица, узел, жидкостное охлаждение
+GÖBEK, FREN KAMPANASI@@@HUB, BRAKE DRUM@@@Ступица, тормозной барабан
+GÖBEK, GÖVDE@@@HUB, BODY@@@Ступица, корпус
+GÖBEK, TEKERLEK, ARAÇ@@@HUB, WHEEL, VEHICLE@@@Ступица, колесо, транспортное средство
+GÖBEK, ÜFLEYICI SÜRÜCÜ@@@HUB, BLOWER DRIVE@@@Ступица, привод вентилятора
+GÖRME, SONSUZLUK@@@SIGHT, INFINITY@@@Прицел, бесконечность
+GÖRÜNTÜ YOĞUNLAŞTIRICI TÜP@@@IMAGE INTENSIFIER TUBE@@@Трубка усилителя изображения
+GÖRÜNTÜ YOĞUNLAŞTIRICI, GECE GÖRÜŞ@@@IMAGE INTENSIFIER, NIGHT VISION@@@Усилитель изображения, ночное видение
+GÖSTERGE (ΣΥΝΘΕΤΟ ΟΡΓΑΝΟ)@@@GAGE@@@Индикатор
+GÖSTERGE, BASINÇ@@@GAGE, PRESSURE@@@Индикатор, давление
+GÖSTERGE, HAVA TEMIZLEYICI@@@GAGE, AIR CLEANER@@@Индикатор, воздухоочиститель
+GÖSTERGE, VALF ENJEKTÖRÜ@@@GAGE, VALVE INJECTOR@@@Индикатор, клапан-форсунка
+GÖSTERGE,AZİMUT@@@GAGE, AZIMUTH@@@Индикатор, азимут
+GÖVDE GRUBU@@@BODY GROUP@@@Группа корпуса
+GÖVDE TAKIMI, PERSCOPE@@@BODY ASSEMBLY, PERISCOPE@@@Корпус, узел, перископ
+GÖVDE VE VANA MONTAJI@@@BODY AND VALVE ASSEMBLY@@@Корпус и клапан, узел
+GÖVDE, KANAMA, PARÇA@@@BODY, BLEED, PART@@@Корпус, дренаж, деталь
+GÖVDE, MEKANIK@@@BODY, MECHANICAL@@@Корпус, механический
+GÖVDE, MEKANIK TAHRIK@@@BODY, MECHANICAL DRIVE@@@Корпус, механический привод
+GÖVDE, RULMAN ÜNITESI@@@BODY, BEARING UNIT@@@Корпус, подшипниковый узел
+GÖVDE, SANTRIFÜJ FAN@@@BODY, CENTRIFUGAL FAN@@@Корпус, центробежный вентилятор
+GÖVDE, VANA 2530-00-735-4233@@@BODY, VALVE 2530-00-735-4233@@@Корпус, клапан 2530-00-735-4233
+GÖVDE, YAĞ POMPASI MONTAJI, HAVA DIŞI@@@BODY, OIL PUMP ASSEMBLY, NON-AIRCRAFT@@@Корпус, масляный насос, неавиационный
+GÖZ, KALDIRMA, MOTOR@@@EYE, LIFTING, ENGINE@@@Проушина, подъёмная, двигатель
+GÜVERTE@@@DECK@@@Палуба
+HALFSHAFT@@@=@@@Полуось
+HALFSHAFT  A@@@=@@@Полуось A
+HALKA@@@RING@@@Кольцо
+HALKA SETI, PISTON@@@RING SET, PISTON@@@Комплект колец, поршень
+HALKA SETI, PISTON 0,010@@@RING SET, PISTON 0.010@@@Комплект колец, поршень 0,010
+HALKA SETI, PISTON 0,030@@@RING SET, PISTON 0.030@@@Комплект колец, поршень 0,030
+HALKA, PISTON@@@RING, PISTON@@@Кольцо, поршневое
+HANDL MAN@@@HANDLE, MANUAL@@@Рукоятка, ручная
+HANDLE, LOCKING, GUNNERY@@@=@@@Рукоятка, стопорная, орудийная
+HANDLE,BAIL@@@=@@@Скоба, рукоятка
+HANDLE,BREE@@@HANDLE, BREECH@@@Рукоятка, затвор
+HANDLE,DOOR@@@=@@@Рукоятка, дверь
+HANDLE,MANU@@@HANDLE, MANUAL@@@Рукоятка, ручная
+HANDLE,SWIT@@@HANDLE, SWITCH@@@Рукоятка, выключатель
+HARDWARE KI@@@HARDWARE KIT@@@Комплект крепежа
+HAVA ALMA VANASI, PARÇA@@@AIR INTAKE VALVE, PART@@@Клапан забора воздуха, деталь
+HAVA FILTRESI@@@AIR FILTER@@@Воздушный фильтр
+HAVA KOMPRESÖRÜ@@@AIR COMPRESSOR@@@Воздушный компрессор
+HAVA KURUTUCU KARTUŞU@@@AIR DRYER CARTRIDGE@@@Патрон осушителя воздуха
+HAVA TEMIZLEYICI FILTRESI@@@AIR CLEANER FILTER@@@Фильтр воздухоочистителя
+HAVA-HİDROLİK FREN SL@@@AIR-HYDRAULIC BRAKE@@@Пневмогидравлический тормоз
+HAVALANDIRMA@@@VENTILATION@@@Вентиляция
+HEAD ASSEMB@@@HEAD ASSEMBLY@@@Головка в сборе
+HEADED STRAIGHT PIN@@@=@@@Штифт прямой с головкой
+HEADLIGHT@@@=@@@Фара
+HEADLIGHT BEAM SELECTING SWITCH@@@=@@@Переключатель дальнего и ближнего света
+HEATER@@@=@@@Обогреватель
+HEATER VALVE RELAY@@@=@@@Реле клапана обогревателя
+HEATING SPARK PLUG CABLE@@@=@@@Провод свечи накаливания
+HEXAGON HEAD CAP SCREW@@@=@@@Винт с шестигранной головкой
+HEXAGON SELF-LOCKING NUT@@@=@@@Гайка шестигранная самоконтрящаяся
+HEXAGON SELF-LOCKING NUT@@@=@@@Гайка шестигранная самоконтрящаяся
+HIDROLIK FILTRE (ΦΙΛΤΡΟ ΤΙΜΟΝΊΟΥ)@@@HYDRAULIC FILTER@@@Гидравлический фильтр
+HIDROLIK, POMPA@@@HYDRAULIC PUMP@@@Гидравлический насос
+HINGE,DOOR@@@=@@@Петля, дверь
+HOOD ASSY@@@HOOD ASSEMBLY@@@Капот в сборе
+HOOD SHELL@@@=@@@Оболочка капота
+HOOK,BATTER@@@HOOK, BATTERY@@@Крюк, аккумулятор
+HOOK,CARGO@@@=@@@Крюк, грузовой
+HOROZ, KAPATMA, VIDA GÖVDESI@@@COCK, SHUTOFF, SCREW BODY@@@Кран, запорный, корпус винта
+HORTUM@@@HOSE@@@Шланг
+HORTUM (FREN HORTUMU)@@@HOSE (BRAKE HOSE)@@@Шланг (тормозной шланг)
+HORTUM G8 (13/12'') P/N: 606 401 012@@@HOSE G8 (13/12") P/N: 606 401 012@@@Шланг G8 (13/12") P/N: 606 401 012
+HORTUM HATTI@@@HOSE LINE@@@Шланговая линия
+HORTUM MONTAJI, METALIK OLMAYAN@@@HOSE ASSEMBLY, NONMETALLIC@@@Шланг, узел, неметаллический
+HORTUM MONTAJI,METALİK OLMAYAN@@@HOSE ASSEMBLY, NONMETALLIC@@@Шланг, узел, неметаллический
+HORTUM TERTIBATI, METALIK OLMAYAN@@@HOSE ASSEMBLY, NONMETALLIC@@@Шланг в сборе, неметаллический
+HORTUM TERTIBATI, METALIK OLMAYAN MSN: 4720-00-766-0903@@@HOSE ASSEMBLY, NONMETALLIC MSN: 4720-00-766-0903@@@Шланг в сборе, неметаллический MSN: 4720-00-766-0903
+HORTUM, HAVA KANALI@@@HOSE, AIR DUCT@@@Шланг, воздуховод
+HORTUM, HAVA SOLUMA@@@HOSE, BREATHING AIR@@@Шланг, дыхательный воздух
+HORTUM, HAVA SOLUNUM@@@HOSE, BREATHING AIR@@@Шланг, дыхательный воздух
+HORTUM, ÖNCEDEN ŞEKILLENDIRILMIŞ@@@HOSE, PREFORMED@@@Шланг, предварительно формованный
+HORTUM,METALİK OLMAYAN@@@HOSE, NONMETALLIC@@@Шланг, неметаллический
+HORTUM,ÖNCE ŞEKİLLENDİRİLMİŞ@@@HOSE, PREFORMED@@@Шланг, предварительно формованный
+HOSE@@@=@@@Шланг
+HOSE  ASSEMB@@@HOSE ASSEMBLY@@@Шланг в сборе
+HOSE ,NONMET@@@HOSE, NONMETALLIC@@@Шланг, неметаллический
+HOSE ASS@@@HOSE ASSEMBLY@@@Шланг в сборе
+HOSE ASSEMB@@@HOSE ASSEMBLY@@@Шланг в сборе
+HOSE ASSY@@@HOSE ASSEMBLY@@@Шланг в сборе
+HOSE PREFO@@@HOSE, PREFORMED@@@Шланг, формованный
+HOSE, 55IN@@@=@@@Шланг, 55 дюймов
+HOSE, NONMET@@@HOSE, NONMETALLIC@@@Шланг, неметаллический
+HOSE,AIR@@@=@@@Шланг, воздушный
+HOSE,AIRDU@@@HOSE, AIR DUCT@@@Шланг, воздуховод
+HOSE,ASS@@@HOSE ASSEMBLY@@@Шланг в сборе
+HOSE,NOMET@@@HOSE, NONMETALLIC@@@Шланг, неметаллический
+HOSE,NONMET@@@HOSE, NONMETALLIC@@@Шланг, неметаллический
+HOSE,PREFOR@@@HOSE, PREFORMED@@@Шланг, формованный
+HOSE,PREFORMED@@@=@@@Шланг, формованный
+HOSE,RUBBER@@@=@@@Шланг, резиновый
+HOSEASSEMB@@@HOSE ASSEMBLY@@@Шланг в сборе
+HOUSING  ASS@@@HOUSING ASSEMBLY@@@Корпус в сборе
+HOUSING ASSEMBLY@@@HOUSING ASSEMBLY@@@Корпус в сборе
+HOUSING ASSY@@@HOUSING ASSEMBLY@@@Корпус в сборе
+HOUSING LT@@@HOUSING, LEFT@@@Корпус, левый
+HOUSING NO2@@@HOUSING NO. 2@@@Корпус № 2
+HOUSING RT@@@HOUSING, RIGHT@@@Корпус, правый
+HOUSING, BEA@@@HOUSING, BEARING@@@Корпус, подшипник
+HOUSING,BEA@@@HOUSING, BEARING@@@Корпус, подшипник
+HOUSING,CLU@@@HOUSING, CLUTCH@@@Корпус, сцепление
+HOUSING,STE@@@HOUSING, STEERING@@@Корпус, рулевое управление
+HRCL 85JV2 5935 01 099 8354 SOKET TAKILABILIR ELEKTRONIK BILESENLER@@@HRCL 85JV2 5935 01 099 8354 SOCKET, REMOVABLE ELECTRONIC COMPONENTS@@@Разъём HRCL 85JV2 5935 01 099 8354 для съёмных электронных компонентов
+HRCL-85JV2 5935-01-099-8354 SOKET,TAKILABİLİR ELEKTRONİK BİLEŞENLER@@@HRCL-85JV2 5935-01-099-8354 SOCKET, REMOVABLE ELECTRONIC COMPONENTS@@@Разъём HRCL-85JV2 5935-01-099-8354 для съёмных электронных компонентов
+HUB ASY PARÇA@@@HUB ASSEMBLY PART@@@Ступица, узел, деталь
+HUB CAP,WHE@@@HUB CAP, WHEEL@@@Колпак ступицы, колесо
+HUB, WHEEL@@@=@@@Ступица, колесо
+HYDRA CONTROL VALVE@@@=@@@Гидравлический распределительный клапан
+HYDRAULIC F@@@HYDRAULIC@@@Гидравлический
+HYDRAULIC PUMP@@@=@@@Гидравлический насос
+HYDRAULICF@@@HYDRAULIC@@@Гидравлический
+Hella B36 Horn Military 24V.@@@=@@@Звуковой сигнал Hella B36 Military 24V
+Hose Assembly@@@=@@@Шланг в сборе

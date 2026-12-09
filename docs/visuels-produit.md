@@ -20,6 +20,16 @@ Migration `0028_nettoyage_visuels_produit.sql`, rejouable, sans suppression de f
 - **14 références pointaient vers une vignette `_min`** (5 à 9 Ko, largeur ~240 px) alors que la version pleine résolution du même visuel dormait dans le dossier : le rattachement utilise désormais la version lisible.
 - Les fichiers sources restent en place, intacts : la migration ne change que la colonne `image_key`.
 
+## L'ancien logo, retiré du catalogue (migration `0029`)
+
+Un deuxième lot montrait encore le logo de l'ancienne marque (« MES SAVUNMA », carré doré et gris) : **277 fiches**, en plus des 24 déjà traitées par la migration `0028`. La migration `0029_retrait_visuels_ancienne_marque.sql` passe leur `image_key` à `NULL`, avec la même règle que la première — rien n'est supprimé du disque, et une photo choisie depuis Admin → Média n'est jamais écrasée. Les fiches concernées affichent désormais le visuel de secours de `ProductVisual`.
+
+Les photos de pièces prises par le fournisseur `kkairis-depot` **ne sont pas** concernées : ce sont de vraies pièces, pas le logo.
+
+## Cadre commun et filigrane
+
+Les photos du catalogue viennent du site d'origine, dans des formats très différents (500×500 pour 974 fichiers, 600×450, 354×600, 600×600…) et sur des fonds tout aussi variés. `ProductVisual` les présente toutes dans le **même cadre** : même rapport (16/10 dans les cartes), même fond de papier tramé, même filet d'angle, et la marque Semel en filigrane à 10 % d'opacité dans le coin. La photo, elle, est contenue dans le cadre (`object-contain`) et garde sa propre forme : elle n'est jamais rognée et son fond n'est pas repeint, ce qui trahirait le montage. Les fichiers image restent tels quels — aucune retouche, aucun recadrage, aucune conversion.
+
 ## Ce qui reste à faire, et pourquoi je ne le fais pas sans vous
 
 **296 références « douteuses »** partagent un même fichier avec d'autres. 258 fichiers sont concernés : 134 paires, puis des groupes de 3 à 36 références (36 références partagent une seule photo, 24 en partagent une autre…). Ces pièces sont vraisemblablement de la même famille, mais **je ne peux pas décider que la photo montre bien chacune d'elles** : l'issue l'interdit explicitement (« ne pas associer une pièce à partir d'une simple ressemblance »). Deux options : les garder (utile au visiteur, imprécis) ou les vider comme le logo (honnête, mais 296 fiches passent au visuel de secours). À trancher par vous.

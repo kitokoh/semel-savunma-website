@@ -248,6 +248,14 @@ React 19 + Vite + Tailwind v4, routage par **wouter**.
   vitrine vide. Les vignettes passent par `ProductVisual`, qui sert un visuel de
   secours quand la photo manque — c'est le cas des 25 références dont l'image
   était le logo de l'entreprise (migration `0028`).
+- **Visuels produit** : toutes les fiches passent par `ProductVisual`, qui les
+  présente dans un cadre unique (fond de papier tramé, filet d'angle, marque
+  Semel en filigrane à 10 %). Les photos viennent du site d'origine dans des
+  formats très divers : elles sont contenues dans le cadre, jamais rognées, et
+  leur propre fond n'est pas repeint. Les visuels qui montraient l'ancien logo
+  sont retirés du catalogue par la migration
+  `0029_retrait_visuels_ancienne_marque.sql` (277 fiches, fichiers conservés) —
+  voir `docs/visuels-produit.md`.
 - **Contact** (`client/src/pages/Contact.tsx`) : formulaire groupé en trois
   repères (coordonnées, besoin), compteur de caractères sur le message (limite
   serveur 4 000), bouton « Vider le formulaire », et une colonne de contact

@@ -59,7 +59,7 @@ function Loading() {
       <div className="flex flex-col items-center gap-4 text-center">
         <span className="relative flex h-24 w-24 items-center justify-center">
           <span aria-hidden="true" className="absolute inset-1 rounded-full border border-brand/15 border-t-brand motion-reduce:animate-none animate-spin" />
-          <img src="/images/semel-eagle-icon.png" alt="" className="brand-loader-mark h-14 w-14 object-contain" />
+          <img src="/images/logo-semel-mark.png" alt="" className="brand-loader-mark h-14 w-14 object-contain" />
         </span>
         <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-muted-foreground">{t("cat.loading")}</span>
       </div>
