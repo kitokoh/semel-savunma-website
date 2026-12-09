@@ -30,9 +30,21 @@ export default function Home() {
           src="/images/slider.jpg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-45"
+          fetchPriority="high"
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-50"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-ink/90 via-ink/75 to-ink" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-ink/25" />
+        <img
+          src="/images/logo-semel-mark.png"
+          alt=""
+          aria-hidden="true"
+          width={267}
+          height={170}
+          decoding="async"
+          className="pointer-events-none absolute -end-10 top-8 hidden h-auto w-[min(40vw,34rem)] opacity-[0.09] brightness-0 invert lg:block"
+        />
         <div
           className="absolute inset-0 opacity-[0.18] mix-blend-overlay"
           style={{
@@ -42,15 +54,18 @@ export default function Home() {
           aria-hidden="true"
         />
 
-        <div className="wrap relative flex min-h-[clamp(32rem,76vh,46rem)] flex-col justify-center py-20">
-          <p className="eyebrow mb-5">{t("hero.kicker")}</p>
-          <h1 className="display-xl max-w-4xl text-paper">
+        <div className="wrap relative flex min-h-[clamp(32rem,72svh,44rem)] flex-col justify-center py-16 md:py-20">
+          <p className="eyebrow mb-5 inline-flex items-center gap-3 text-brand-soft">
+            <span className="h-px w-8 bg-brand-soft" aria-hidden="true" />
+            {t("hero.kicker")}
+          </p>
+          <h1 className="display-xl max-w-4xl text-balance text-paper">
             {t("hero.title1")}
             <br />
             {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
           </h1>
-          <p className="mt-7 max-w-xl text-[0.9375rem] leading-relaxed text-paper/70">{t("hero.sub")}</p>
-          <div className="mt-10 flex flex-wrap gap-3">
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-paper/75 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
             <Link href="/urunler" className="btn btn--primary">
               {t("hero.cta1")} <span className="arw">→</span>
             </Link>
@@ -61,16 +76,16 @@ export default function Home() {
         </div>
 
         <div className="relative border-t border-paper/12 bg-ink/40 backdrop-blur-sm">
-          <div className="wrap grid grid-cols-2 divide-paper/12 md:grid-cols-4 md:divide-x">
+          <div className="wrap grid grid-cols-2 divide-x divide-y divide-paper/12 md:grid-cols-4 md:divide-y-0">
             {[
               { v: "2014", l: "hero.stat1" as const },
               { v: "12+", l: "hero.stat2" as const },
               { v: "20", l: "hero.stat3" as const },
               { v: "ISO", l: "hero.stat4" as const },
             ].map((s) => (
-              <div key={s.l} className="px-1 py-6 md:px-6">
-                <b className="block font-display text-3xl font-semibold text-paper md:text-4xl">{s.v}</b>
-                <span className="mt-1 block text-[0.6875rem] uppercase tracking-[0.1em] text-paper/45">{t(s.l)}</span>
+              <div key={s.l} className="px-4 py-5 first:ps-0 even:pe-0 md:px-6 md:py-6 md:first:ps-6">
+                <b className="block font-display text-3xl font-semibold tracking-tight text-paper md:text-4xl">{s.v}</b>
+                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-paper/55 md:text-[0.6875rem]">{t(s.l)}</span>
               </div>
             ))}
           </div>

@@ -3,6 +3,7 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
+import { Brand } from "@/components/SiteHeader";
 import type { TranslationKey } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +129,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+  const activePage = ALL_NAV.find((item) => item.href === "/admin" ? location === "/admin" : location.startsWith(item.href));
 
   async function onLogout() {
     await logout();
@@ -139,14 +141,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-[60vh] bg-ink py-10 text-paper md:py-14">
       <div className="wrap">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow mb-1.5">{t("adm.title")}</p>
-            <h1 className="display text-paper">{t("adm.dashboard")}</h1>
-            <p className="mt-1 font-mono text-[0.6875rem] text-paper/45" dir="ltr">
-              {t("adm.signedAs")} {user?.email} · {t("adm.role")}: {user?.role}
-            </p>
-          </div>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-paper/10 pb-4">
+          <Brand light />
           <div className="flex gap-2">
             <Link href="/" className="btn btn--ghost btn--sm text-paper">
               {t("adm.backToSite")}
@@ -154,6 +150,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-paper">
               {t("nav.logout")}
             </button>
+          </div>
+        </div>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow mb-1.5">{t("adm.title")}</p>
+            <h1 className="display text-paper">{t(activePage?.key ?? "adm.dashboard")}</h1>
+            <p className="mt-1 font-mono text-[0.6875rem] text-paper/45" dir="ltr">
+              {t("adm.signedAs")} {user?.email} · {t("adm.role")}: {user?.role}
+            </p>
           </div>
         </div>
 

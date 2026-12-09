@@ -16,7 +16,7 @@
    nomment quelque chose (étoiles, filets, titres de marque), jamais de
    couleur d'action — un bouton bordeaux se lirait comme une alerte. */
 :root {
-  --radius: 0.125rem;
+  --radius: 0.25rem;
 
   --background: hsl(42 24% 95%);        /* paper */
   --foreground: hsl(215 25% 8%);        /* ink */
@@ -108,10 +108,10 @@
   --color-sage: var(--sage);
   --color-hairline: var(--hairline);
 
-  --radius-sm: 0.0625rem;
-  --radius-md: 0.125rem;
-  --radius-lg: 0.125rem;
-  --radius-xl: 0.25rem;
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
 
   --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
@@ -226,8 +226,8 @@
     text-transform: uppercase;
     font-weight: 500;
     border: 1px solid transparent;
-    border-radius: 0;
-    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    border-radius: 0.1875rem;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
     cursor: pointer;
     white-space: nowrap;
   }
@@ -248,6 +248,8 @@
   .btn--primary:hover:not(:disabled) {
     background: hsl(217 100% 29%);
     border-color: hsl(217 100% 29%);
+    box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--brand) 70%, transparent);
+    transform: translateY(-1px);
   }
   .btn--dark {
     background: var(--ink);
@@ -256,6 +258,7 @@
   }
   .btn--dark:hover:not(:disabled) {
     background: var(--steel);
+    transform: translateY(-1px);
   }
   .btn--ghost {
     background: transparent;
@@ -304,7 +307,8 @@
     width: 100%;
     background: #fff;
     border: 1px solid var(--input);
-    border-radius: 0;
+    border-radius: 0.1875rem;
+    min-height: 2.875rem;
     padding: 0.7rem 0.85rem;
     font-size: 0.9375rem;
     color: var(--ink);
@@ -334,6 +338,8 @@
   .panel {
     background: #fff;
     border: 1px solid var(--hairline);
+    border-radius: 0.25rem;
+    box-shadow: 0 12px 32px -28px rgba(13, 17, 23, 0.38);
   }
   .panel--dark {
     background: var(--steel);
@@ -355,6 +361,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     border: 1px solid currentColor;
+    border-radius: 999px;
     white-space: nowrap;
   }
   html[lang="ar"] .pill {
@@ -416,6 +423,14 @@
     transform: none;
   }
   @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
     .reveal {
       opacity: 1;
       transform: none;

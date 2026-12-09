@@ -57,24 +57,8 @@ export function BrandWordmark({ className, light = false }: { className?: string
 export function Brand({ light = false }: { light?: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="Semel Savunma">
-      <BrandMark className="h-9 md:h-10" />
-      <span className="flex flex-col leading-none">
-        <span
-          className={cn("font-display text-[1.5rem] font-bold uppercase tracking-[0.015em]", light ? "text-brand-red-soft" : "text-brand-red")}
-        >
-          SEMEL
-        </span>
-        <span
-          className={cn(
-            "mt-0.5 flex items-center gap-1 font-mono text-[0.5625rem] font-semibold uppercase tracking-[0.2em]",
-            light ? "text-paper/75" : "text-brand-navy",
-          )}
-        >
-          <span aria-hidden="true" className="text-brand-red">★</span>
-          SAVUNMA
-          <span aria-hidden="true" className="text-brand-red">★</span>
-        </span>
-      </span>
+      <BrandMark className={cn("h-9 md:h-10", light && "drop-shadow-[0_0_3px_rgba(255,255,255,0.2)]")} />
+      <BrandWordmark light={light} className="h-7 md:h-8" />
     </Link>
   );
 }
@@ -160,6 +144,8 @@ export default function SiteHeader() {
   const { user } = useAuth();
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuCloseRef = useRef<HTMLButtonElement>(null);
   // Les 20 familles de plateformes du menu « Ürünler » du site d'origine.
   const categories = trpc.products.categories.useQuery(undefined, { staleTime: 10 * 60_000 });
 
@@ -172,6 +158,33 @@ export default function SiteHeader() {
     return () => {
       document.body.style.overflow = "";
     };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    menuCloseRef.current?.focus();
+    function onDialogKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        menuTriggerRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      const focusable = dialog?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", onDialogKeyDown);
+    return () => document.removeEventListener("keydown", onDialogKeyDown);
   }, [open]);
 
   const isActive = (href: string) => (href === "/" ? location === "/" : location.startsWith(href));
@@ -299,6 +312,7 @@ export default function SiteHeader() {
             </Link>
 
             <button
+              ref={menuTriggerRef}
               type="button"
               onClick={() => setOpen(true)}
               aria-label={t("nav.menu")}
@@ -321,6 +335,7 @@ export default function SiteHeader() {
             <div className="flex items-center justify-between border-b border-hairline px-5 py-4">
               <Brand />
               <button
+                ref={menuCloseRef}
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label={t("nav.close")}

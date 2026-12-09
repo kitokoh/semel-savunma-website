@@ -3,11 +3,12 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
+import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
 
 export function AccountNav() {
   const { t } = useI18n();
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const items = [
     { href: "/hesabim", key: "acc.overview" as const },
     { href: "/hesabim/talepler", key: "acc.requests" as const },
@@ -17,25 +18,39 @@ export function AccountNav() {
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
   ];
+  const activeHref = items.find((i) => i.href === "/hesabim" ? location === i.href : location.startsWith(i.href))?.href ?? "/hesabim";
   return (
-    <nav className="flex flex-wrap gap-1 border-b border-hairline" aria-label={t("acc.title")}>
-      {items.map((i) => {
-        const active = i.href === "/hesabim" ? location === "/hesabim" : location.startsWith(i.href);
-        return (
-          <Link
-            key={i.href}
-            href={i.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
-              active ? "border-brand text-ink" : "border-transparent text-muted-foreground hover:text-ink",
-            )}
-          >
-            {t(i.key)}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <div className="border-b border-hairline py-3 lg:hidden">
+        <label className="sr-only" htmlFor="account-navigation">{t("acc.title")}</label>
+        <select
+          id="account-navigation"
+          className="select w-full"
+          value={activeHref}
+          onChange={(e) => navigate(e.currentTarget.value)}
+        >
+          {items.map((i) => <option key={i.href} value={i.href}>{t(i.key)}</option>)}
+        </select>
+      </div>
+      <nav className="hidden flex-wrap gap-1 border-b border-hairline lg:flex" aria-label={t("acc.title")}>
+        {items.map((i) => {
+          const active = i.href === "/hesabim" ? location === i.href : location.startsWith(i.href);
+          return (
+            <Link
+              key={i.href}
+              href={i.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "-mb-px min-h-11 border-b-2 px-3 py-2.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
+                active ? "border-brand text-ink" : "border-transparent text-muted-foreground hover:text-ink",
+              )}
+            >
+              {t(i.key)}
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }
 
@@ -54,6 +69,12 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-[60vh] bg-paper-2 py-10 md:py-14">
       <div className="wrap">
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+          <Brand />
+          <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-ink">
+            {t("nav.logout")}
+          </button>
+        </div>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="eyebrow mb-1.5">{t("acc.title")}</p>
@@ -65,9 +86,6 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
               {user?.email}
             </p>
           </div>
-          <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-ink">
-            {t("nav.logout")}
-          </button>
         </div>
 
         <AccountNav />

@@ -154,19 +154,19 @@ export function PageHero({
   image?: string;
 }) {
   return (
-    <section className="relative overflow-hidden border-b border-ink/15 bg-ink text-paper">
+    <section className="relative isolate overflow-hidden border-b border-ink/15 bg-ink text-paper">
       {image && (
         <>
-          <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-25" />
-          <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/40" />
+          <img src={image} alt="" aria-hidden="true" decoding="async" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+          <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/50" />
         </>
       )}
-      <div className="wrap relative py-14 md:py-20">
-        <nav className="mb-5 flex items-center gap-2 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/45">
+      <div className="wrap relative flex min-h-[17rem] flex-col justify-center py-12 md:min-h-[21rem] md:py-16">
+        <nav className="mb-5 flex items-center gap-3 border-s-2 border-brand ps-3 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/60">
           <span>{crumb}</span>
         </nav>
-        <h1 className="display-xl max-w-3xl text-paper">{title}</h1>
-        {sub && <p className="mt-5 max-w-2xl text-[0.9375rem] leading-relaxed text-paper/65">{sub}</p>}
+        <h1 className="display-xl max-w-4xl text-balance text-paper">{title}</h1>
+        {sub && <p className="mt-5 max-w-2xl text-base leading-relaxed text-paper/70 md:text-[1.0625rem]">{sub}</p>}
       </div>
     </section>
   );
