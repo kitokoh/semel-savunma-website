@@ -15,14 +15,41 @@ const NAV = [
   { href: "/iletisim", key: "nav.contact" as const },
 ];
 
+/**
+ * Emblème seul (aigle au bouclier), détouré, sans fond.
+ *
+ * Le fichier est transparent : il se pose aussi bien sur le papier clair de
+ * l'en-tête que sur le fond sombre du pied de page, en grand comme en petit.
+ * Les proportions (267 × 170) sont en attributs pour éviter tout décalage de
+ * mise en page pendant le chargement.
+ */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <img
-      src="/images/logo-semel.svg"
+      src="/images/logo-semel-mark.png"
+      alt=""
+      aria-hidden="true"
+      className={cn("h-10 w-auto shrink-0 object-contain", className)}
+      width={267}
+      height={170}
+      decoding="async"
+    />
+  );
+}
+
+/**
+ * Signature « SEMEL / ★ SAVUNMA ★ » seule, sans fond — pour les emplacements
+ * où la hauteur est comptée (barre du pied de page, documents imprimés).
+ */
+export function BrandWordmark({ className, light = false }: { className?: string; light?: boolean }) {
+  return (
+    <img
+      src="/images/logo-semel-wordmark.png"
       alt="Semel Savunma"
-      className={cn("h-8 w-auto object-contain", className)}
-      width={96}
-      height={96}
+      className={cn("h-7 w-auto object-contain", light && "brightness-0 invert", className)}
+      width={672}
+      height={238}
+      decoding="async"
     />
   );
 }
@@ -30,27 +57,22 @@ export function BrandMark({ className }: { className?: string }) {
 export function Brand({ light = false }: { light?: boolean }) {
   return (
     <Link href="/" className="flex items-center gap-2.5" aria-label="Semel Savunma">
-      <span
-        className={cn(
-          "flex items-center justify-center px-2 py-1.5",
-          light ? "bg-paper" : "bg-transparent",
-        )}
-      >
-        <BrandMark className="h-7" />
-      </span>
+      <BrandMark className="h-9 md:h-10" />
       <span className="flex flex-col leading-none">
         <span
-          className={cn("font-display text-[1.15rem] font-semibold tracking-tight", light ? "text-paper" : "text-ink")}
+          className={cn("font-display text-[1.5rem] font-bold uppercase tracking-[0.015em]", light ? "text-brand-red-soft" : "text-brand-red")}
         >
-          Semel Savunma
+          SEMEL
         </span>
         <span
           className={cn(
-            "mt-0.5 font-mono text-[0.5rem] uppercase tracking-[0.2em]",
-            light ? "text-paper/55" : "text-muted-foreground",
+            "mt-0.5 flex items-center gap-1 font-mono text-[0.5625rem] font-semibold uppercase tracking-[0.2em]",
+            light ? "text-paper/75" : "text-brand-navy",
           )}
         >
-          Konya · Türkiye
+          <span aria-hidden="true" className="text-brand-red">★</span>
+          SAVUNMA
+          <span aria-hidden="true" className="text-brand-red">★</span>
         </span>
       </span>
     </Link>
@@ -183,7 +205,7 @@ export default function SiteHeader() {
       </div>
 
       {/* main nav */}
-      <header className="sticky top-0 z-40 border-b border-hairline bg-paper/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-hairline bg-paper/95 shadow-[0_2px_12px_rgba(13,17,23,0.04)] backdrop-blur-sm">
         <div className="wrap flex h-[4.25rem] items-center justify-between gap-4">
           <Brand />
 

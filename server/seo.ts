@@ -413,7 +413,8 @@ const ORG = {
   name: "Semel Savunma",
   legalName: "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LTD. ŞTİ.",
   url: SITE_URL,
-  logo: `${SITE_URL}/images/logo-semel.png`,
+  // Emblème sur fond bleu : lisible dans les aperçus de recherche et les cartes.
+  logo: `${SITE_URL}/images/logo-semel-icon-512.png`,
   description:
     "Production et approvisionnement de composants mécaniques, hydrauliques et électromécaniques pour plateformes de véhicules militaires.",
   address: {

@@ -6,8 +6,15 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ── Semel Savunma design tokens ───────────────────────────────────────────────
-   Ink #0d1117 · Steel #161d26 · Paper #f6f4ef · Bleu institutionnel turc #0047ba · Sage #999b8c
-   Sharp corners, hairline rules, condensed display type. */
+   Ink #0d1117 · Steel #161d26 · Paper #f6f4ef · Bleu institutionnel #0047ba
+   Bordeaux du logo #991b22 · Marine du logo #1c2a58 · Sage #999b8c
+   Sharp corners, hairline rules, condensed display type.
+
+   L'accent d'interface reste le bleu institutionnel (#0047ba) : c'est lui qui
+   porte les boutons, les liens et les focus. Le bordeaux et le marine sont
+   relevés sur le logo fourni ; ils servent de couleurs de marque là où elles
+   nomment quelque chose (étoiles, filets, titres de marque), jamais de
+   couleur d'action — un bouton bordeaux se lirait comme une alerte. */
 :root {
   --radius: 0.125rem;
 
@@ -39,6 +46,9 @@
   --paper-2: hsl(42 20% 91%);
   --brand: hsl(217 100% 36.5%);
   --brand-soft: hsl(213 62% 53%);
+  --brand-red: hsl(356 70% 35%);       /* #991b22 — « SEMEL » du logo */
+  --brand-red-soft: hsl(356 54% 58%);  /* variante lisible sur fond sombre */
+  --brand-navy: hsl(226 54% 24%);      /* #1c2a58 — « SAVUNMA » du logo */
   --sage: hsl(75 8% 58%);
   --hairline: hsl(42 12% 83%);
 }
@@ -92,6 +102,9 @@
   --color-paper-2: var(--paper-2);
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-red: var(--brand-red);
+  --color-brand-red-soft: var(--brand-red-soft);
+  --color-brand-navy: var(--brand-navy);
   --color-sage: var(--sage);
   --color-hairline: var(--hairline);
 
@@ -233,8 +246,8 @@
     border-color: var(--brand);
   }
   .btn--primary:hover:not(:disabled) {
-    background: hsl(44 50% 33%);
-    border-color: hsl(44 50% 33%);
+    background: hsl(217 100% 29%);
+    border-color: hsl(217 100% 29%);
   }
   .btn--dark {
     background: var(--ink);
@@ -306,7 +319,7 @@
   .select:focus {
     outline: none;
     border-color: var(--brand);
-    box-shadow: 0 0 0 3px hsl(44 47% 40% / 0.16);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
   }
   .textarea {
     min-height: 7.5rem;
