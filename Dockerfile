@@ -36,6 +36,7 @@ WORKDIR /app
 COPY --from=build /app/package.json ./package.json
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/drizzle/migrations ./drizzle/migrations
 USER node
 EXPOSE 3000
 # App listens on process.env.PORT (Cloud Run injects it); serve.ts reads
