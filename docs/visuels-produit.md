@@ -110,6 +110,16 @@ python scripts/python/visuels_produit.py --out client/public/images/products
 (1 462 fichiers, 36,3 Mo). Le traitement est réversible : on recopie les
 originaux puis on relance le script.
 
+**Uniformisation à l'envoi (admin)** : dans Admin → Médias, la case
+« Conformer l'image à la charte » (cochée par défaut) passe chaque image
+téléversée par `scripts/python/visuel_upload.py` via
+`server/visuel-service.ts` : même cadre 760 px, même fond, même filigrane, et
+**détourage tenté** du fond. Le détourage n'est gardé que s'il est propre —
+fond repéré sur le bord le plus uniforme, sujet compact, contour franc ;
+sinon la photo est posée telle quelle sur le cadre. Une pièce mitée n'est
+jamais publiée. Le serveur a besoin de Python + Pillow
+(`pip install pillow`, ou `PYTHON_BIN` pour désigner l'interpréteur).
+
 **Zoom** : sur la fiche produit, la photo est un bouton qui ouvre
 `client/src/components/ImageLightbox.tsx` — molette qui zoome sous le curseur,
 boutons + / − / reset, déplacement par glisser quand on est zoomé, double-clic
