@@ -203,6 +203,32 @@ def detourer(photo: Image.Image):
     return sortie, f"détouré (fond {nom_bord})"
 
 
+# Empreintes des fichiers qui sont un LOGO et non une pièce : 24 copies
+# identiques du logo de l'ancienne marque (« MES SAVUNMA », carré doré et gris).
+# Ces fichiers ont été retirés du catalogue par les migrations 0028/0031 ; s'ils
+# reviennent par un envoi, ils sont remplacés par la marque Semel ci-dessous.
+EMPREINTES_LOGO = {
+    "5d4e3917a8e9ea22ee3ed67566356324",
+    "bec4513e6e28685fb7d57aaddccbdd4b",
+}
+
+LOGO_SEMEL = os.path.join(RACINE, "client", "public", "images", "logo-semel.svg")
+
+
+def marque_semel():
+    """Logo Semel seul, pour remplacer un visuel qui n'est pas une pièce."""
+    # le SVG d'abord (net à toute taille) ; le PNG complet en second recours
+    for chemin in (LOGO_SEMEL, os.path.join(RACINE, "client", "public", "images", "logo-semel.png"), os.path.join(RACINE, "client", "public", "images", "logo-semel-wordmark.png")):
+        if os.path.exists(chemin):
+            try:
+                im = Image.open(chemin).convert("RGBA")
+                im.thumbnail((SIDE - 2 * int(SIDE * PAD), SIDE - 2 * int(SIDE * PAD)), Image.LANCZOS)
+                return im, os.path.basename(chemin)
+            except Exception:  # noqa: BLE001
+                continue
+    return None, ""
+
+
 def composer(photo: Image.Image, marque: Image.Image):
     travail = photo.convert("RGBA")
     detoure = False
@@ -277,6 +303,33 @@ def main() -> int:
         photo.load()
     except Exception as e:  # noqa: BLE001
         print(json.dumps({"ok": False, "message": f"image illisible : {e}"}))
+        return 1
+
+    import hashlib
+
+    empreinte = hashlib.md5(source).hexdigest()
+    if empreinte in EMPREINTES_LOGO:
+        logo, nom = marque_semel()
+        if logo is not None:
+            cadre = fond()
+            cadre.alpha_composite(logo, ((SIDE - logo.width) // 2, (SIDE - logo.height) // 2))
+            tampon = io.BytesIO()
+            cadre.convert("RGB").save(tampon, "JPEG", quality=QUALITY, optimize=True, progressive=True)
+            print(
+                json.dumps(
+                    {
+                        "ok": True,
+                        "largeur": SIDE,
+                        "hauteur": SIDE,
+                        "poids": len(tampon.getvalue()),
+                        "detoure": False,
+                        "message": f"logo de l'ancienne marque remplacé par la marque Semel ({nom})",
+                        "dataUrl": "data:image/jpeg;base64," + base64.b64encode(tampon.getvalue()).decode("ascii"),
+                    }
+                )
+            )
+            return 0
+        print(json.dumps({"ok": False, "message": "logo de l'ancienne marque : aucune marque Semel disponible"}))
         return 1
 
     marque = None
