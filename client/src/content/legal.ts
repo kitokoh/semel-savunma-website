@@ -44,5 +44,12 @@ export const COMPANY = {
   email: "info@semelsavunma.com",
   taxOffice: "Selçuk (Konya)",
   taxNumber: "6191302258",
+  // NCAGE TN127 (fiche NCAGE du 20.11.2025) — pas TL832, qui était le code de
+  // l'ancienne société.
   ncage: "TN127",
+  // Identifiants de la plaque fiscale du 28.11.2024. MERSİS et sicil ne sont
+  // pas sur les documents fournis : laissés vides plutôt qu'inventés, et la
+  // page ne les affiche pas tant qu'ils sont vides.
+  mersis: "",
+  sicil: "",
 } as const;

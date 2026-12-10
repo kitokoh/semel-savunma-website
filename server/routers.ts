@@ -129,7 +129,7 @@ const productInput = z.object({
   nsn: z.string().max(40).nullish(),
   partNumber: z.string().max(80).nullish(),
   stockCode: z.string().max(40).nullish(),
-  category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure"]),
+  category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"]),
   platform: z.string().min(1).max(120),
   categorySlugs: z.array(z.string().max(60)).max(20).optional(),
   material: z.string().max(200).nullish(),
@@ -168,7 +168,7 @@ const productsRouter = router({
       z.object({
         categorySlug: z.string().max(60).nullish(),
         term: z.string().max(80).nullish(),
-        family: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure"]).nullish(),
+        family: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"]).nullish(),
         sort: z.enum(["pertinence", "code", "recent"]).nullish(),
         page: z.number().int().min(1).max(500).optional(),
         pageSize: z.number().int().min(1).max(100).optional(),

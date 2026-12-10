@@ -108,18 +108,31 @@ for (const [slug, file, minSections] of LEGAL) {
 // ── Données société (issue #13) ─────────────────────────────────────────────
 const legal = read("client/src/content/legal.ts");
 const settings = read("drizzle/migrations/0025_donnees_societe.sql");
+// Les valeurs attendues sont celles des documents officiels fournis par la
+// société (plaque fiscale du 28.11.2024 et fiche NCAGE TN127 du 20.11.2025),
+// pas celles de l'ancien site : la migration `0034_identite_officielle` fait
+// autorité pour une base existante. MERSİS et sicil n'y figurent pas — ils sont
+// donc vérifiés comme « à fournir », pas comme conformes ni absents.
+const official = read("drizzle/migrations/0034_identite_officielle.sql");
 const COMPANY_CHECKS = [
-  ["Raison sociale", "MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ"],
+  ["Raison sociale", "SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ"],
   ["Adresse", "Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B"],
   ["Téléphone", "+90 532 345 18 74"],
   ["E-mail", "info@semelsavunma.com"],
-  ["MERSİS", "0619118706600001"],
-  ["Sicil", "64584"],
-  ["Vergi no", "6191187066"],
-  ["NCAGE", "TL832"],
+  ["Vergi no", "6191302258"],
+  ["NCAGE", "TN127"],
 ];
 for (const [label, value] of COMPANY_CHECKS) {
-  check(label, value, legal.includes(value) || settings.includes(value) ? "présent" : "absent", legal.includes(value) || settings.includes(value));
+  const present = legal.includes(value) || settings.includes(value) || official.includes(value);
+  check(label, value, present ? "présent" : "absent", present);
+}
+// Non fournis par les documents officiels : signalés, jamais inventés.
+for (const [label, value] of [
+  ["MERSİS", "0619118706600001"],
+  ["Sicil", "64584"],
+]) {
+  const present = legal.includes(value) || settings.includes(value) || official.includes(value);
+  check(label, value, present ? "présent" : "à fournir (absent des documents)", present);
 }
 const footer = read("client/src/components/SiteFooter.tsx");
 check("WhatsApp", "wa.me/<téléphone>", footer.includes("wa.me/") ? "présent" : "absent", footer.includes("wa.me/"));

@@ -239,6 +239,20 @@
       "when": 1799300000000,
       "tag": "0032_categories_nom_anglais",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1799400000000,
+      "tag": "0033_activite_logicielle",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1799500000000,
+      "tag": "0034_identite_officielle",
+      "breakpoints": true
     }
   ]
 }

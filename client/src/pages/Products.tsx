@@ -11,7 +11,7 @@ import { ProductVisual } from "@/components/ProductVisual";
 const PAGE_SIZE = 24;
 
 /** Familles techniques (`products.category`), dans l'ordre du catalogue. */
-const FAMILIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
+const FAMILIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"] as const;
 type Family = (typeof FAMILIES)[number];
 
 const SORTS = ["pertinence", "code", "recent"] as const;
@@ -443,7 +443,7 @@ export default function Products() {
 
                         <div className="flex flex-1 flex-col p-5">
                           <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
-                            NSN {p.nsn ?? "—"}
+                            {p.nsn ? `NSN ${p.nsn}` : p.code}
                           </p>
                           <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
                             <Link

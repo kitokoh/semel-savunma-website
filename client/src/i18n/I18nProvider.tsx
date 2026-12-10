@@ -144,9 +144,11 @@ export function pickLocalized<T extends Record<string, unknown>>(
   const suffix = locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : locale === "en" ? "En" : locale === "ru" ? "Ru" : "Tr";
   const value = row[`${base}${suffix}`];
   if (typeof value === "string" && value.trim()) return value;
-  // Repli : anglais, puis turc (langue de référence du catalogue).
-  const en = row[`${base}En`];
-  if (typeof en === "string" && en.trim()) return en;
-  const fallback = row[`${base}Tr`];
-  return typeof fallback === "string" ? fallback : "";
+  // Repli : anglais, turc (langue de référence du catalogue), puis arabe.
+  // L'arabe en dernier évite qu'une fiche sans traduction affiche un blanc.
+  for (const key of [`${base}En`, `${base}Tr`, `${base}Ar`]) {
+    const v = row[key];
+    if (typeof v === "string" && v.trim()) return v;
+  }
+  return "";
 }

@@ -4,7 +4,7 @@ Généré par `node scripts/parity-report.mjs` (issue #15). Chaque ligne est lue
 dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre saisi
 à la main. Relancer le script après un import ou une modification de contenu.
 
-**Résultat : 32/35 points conformes.**
+**Résultat : 33/35 points conformes.**
 
 | | Point | Attendu (site d'origine) | Constaté |
 |---|---|---|---|
@@ -24,14 +24,14 @@ dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre sa
 | ✅ | Page /yasal/gizlilik-ve-guvenlik (EN) | 6 section(s) | 6 section(s) |
 | ✅ | Page /yasal/iptal-ve-iade | 1+ section(s), TR/FR/AR/EN | 6 section(s), 4 langue(s) |
 | ✅ | Page /yasal/iptal-ve-iade (EN) | 6 section(s) | 6 section(s) |
-| ❌ | Raison sociale | MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ | absent |
+| ✅ | Raison sociale | SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ | présent |
 | ✅ | Adresse | Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B | présent |
 | ✅ | Téléphone | +90 532 345 18 74 | présent |
 | ✅ | E-mail | info@semelsavunma.com | présent |
-| ❌ | MERSİS | 0619118706600001 | absent |
-| ❌ | Sicil | 64584 | absent |
-| ✅ | Vergi no | 6191187066 | présent |
-| ✅ | NCAGE | TL832 | présent |
+| ✅ | Vergi no | 6191302258 | présent |
+| ✅ | NCAGE | TN127 | présent |
+| ❌ | MERSİS | 0619118706600001 | à fournir (absent des documents) |
+| ❌ | Sicil | 64584 | à fournir (absent des documents) |
 | ✅ | WhatsApp | wa.me/<téléphone> | présent |
 | ✅ | Lien Google Maps | présent | présent |
 | ✅ | NSPA eProcurement | présent | présent |
@@ -54,3 +54,21 @@ dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre sa
 - L'ancien numéro de téléphone et l'ancienne adresse (`Fevziçakmak Mah.`) des
   migrations historiques sont remplacés par ceux de la société (migration 0019) ;
   les seeds 0004 restent inchangés car une migration appliquée ne se réécrit pas.
+
+## Identité officielle (mise à jour)
+
+La raison sociale, le numéro fiscal, l'adresse et le NCAGE ont été alignés sur
+les **documents officiels fournis par la société** : plaque fiscale du
+28.11.2024 (Gelir İdaresi Başkanlığı) et fiche NCAGE TN127 du 20.11.2025.
+
+| Champ | Ancien site | Officiel retenu |
+|---|---|---|
+| Raison sociale | MES ARGE SAVUNMA YATIRIM SANAYİ TİCARET LİMİTED ŞİRKETİ | SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ |
+| Vergi no | 6191187066 | **6191302258** |
+| NCAGE | TL832 | **TN127** |
+| Adresse | Tatlıcak Mah. Mesnevi-1 Sk. A Blok No: 43 B | idem, complétée « Karatay / Konya, Türkiye » |
+
+Appliqué par `drizzle/migrations/0034_identite_officielle.sql` (base) et par
+`client/src/content/legal.ts` (pages). **MERSİS et sicil** ne figurent sur aucun
+des deux documents : ils restent vides et ne s'affichent pas, plutôt que d'être
+inventés.

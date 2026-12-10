@@ -49,7 +49,7 @@ const EMPTY: Draft = {
   active: true,
 };
 
-const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure"] as const;
+const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"] as const;
 
 /** `tr` → `Tr`, pour composer les noms de champs `nameFr`, `specAr`… */
 const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "En" | "Ar" | "Tr" | "Ru";

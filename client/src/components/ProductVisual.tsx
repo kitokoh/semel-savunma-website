@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Cog, Cpu, Droplet, SlidersHorizontal } from "lucide-react";
+import { Box, Cog, Code2, Cpu, Droplet, SlidersHorizontal } from "lucide-react";
 
 type Props = {
   src?: string | null;
@@ -15,6 +15,7 @@ const ICONS = {
   electromecanique: Cpu,
   transmission: SlidersHorizontal,
   structure: Box,
+  logiciel: Code2,
 } as const;
 
 /**

@@ -145,6 +145,32 @@ export default function Legal() {
                     {COMPANY.taxNumber}
                   </dd>
                 </div>
+                {/* MERSİS et sicil ne s'affichent que s'ils sont renseignés :
+                    un identifiant inventé vaut moins qu'une ligne absente. */}
+                {COMPANY.ncage ? (
+                  <div className="flex gap-1.5">
+                    <dt>NCAGE</dt>
+                    <dd className="font-mono text-ink" dir="ltr">
+                      {COMPANY.ncage}
+                    </dd>
+                  </div>
+                ) : null}
+                {COMPANY.mersis ? (
+                  <div className="flex gap-1.5">
+                    <dt>MERSİS</dt>
+                    <dd className="font-mono text-ink" dir="ltr">
+                      {COMPANY.mersis}
+                    </dd>
+                  </div>
+                ) : null}
+                {COMPANY.sicil ? (
+                  <div className="flex gap-1.5">
+                    <dt>Sicil</dt>
+                    <dd className="font-mono text-ink" dir="ltr">
+                      {COMPANY.sicil}
+                    </dd>
+                  </div>
+                ) : null}
               </dl>
             </div>
           </article>

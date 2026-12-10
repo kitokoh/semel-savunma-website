@@ -416,6 +416,34 @@ function t(locale: Locale, key: string): string {
   return dict[key] ?? (DICTIONARIES[DEFAULT_LOCALE] as Record<string, string>)[key] ?? key;
 }
 
+/**
+ * Libellé d'attribut technique traduit. Les attributs du catalogue d'origine
+ * portent leur libellé en turc (« Tedarik Grubu (FSG) », « NSN Ataması. »…) :
+ * la fiche React les traduit déjà, le HTML rendu côté serveur doit faire de
+ * même, sinon un crawler (ou un visiteur sans JS) lit du turc dans une page
+ * française. Un libellé inconnu est rendu tel quel.
+ */
+function attributeLabel(locale: Locale, raw: string): string {
+  const key = raw
+    .toLowerCase()
+    .replace(/[ıİ]/g, "i")
+    .replace(/ş/g, "s")
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .trim();
+  if (key.startsWith("tedarik grubu") || key.includes("(fsg)")) return t(locale, "detail.attrFsg");
+  if (key.startsWith("nsn atama")) return t(locale, "detail.attrNsnAssigned");
+  if (key.startsWith("niin")) return t(locale, "detail.attrNiin");
+  if (key.startsWith("urun adi kodu") || key.startsWith("oge adi kodu") || key.startsWith("öğe adi kodu"))
+    return t(locale, "detail.attrInc");
+  if (key.startsWith("kafes kodu") || key.startsWith("cage")) return t(locale, "detail.attrCage");
+  if (key.startsWith("uretici")) return t(locale, "detail.attrManufacturer");
+  if (key.startsWith("parca numarasi")) return t(locale, "detail.attrPartNumber");
+  return raw;
+}
+
 function routeByPath(path: string): RouteDef | undefined {
   return ROUTES.find((r) => r.path === path);
 }
@@ -1162,7 +1190,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
       : "") +
     (product.attributes && product.attributes.length > 0
       ? `<section><h2>${esc(t(locale, "detail.attributes"))}</h2><ul>${product.attributes
-          .map((a) => `<li>${esc(a.label)} : ${esc(a.value)}</li>`)
+          .map((a) => `<li>${esc(attributeLabel(locale, a.label))} : ${esc(a.value)}</li>`)
           .join("")}</ul></section>`
       : "") +
     `<p><a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +

@@ -191,13 +191,13 @@ export default function Home() {
             />
           </Reveal>
 
-          <div className="grid gap-3 md:grid-cols-3">
-            {[1, 2, 3].map((i) => (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
               <Reveal key={i} delay={i * 70}>
                 <article className="group flex h-full flex-col bg-white transition-shadow duration-300 hover:shadow-[0_18px_45px_-28px_rgba(13,17,23,0.45)]">
                   <div className="relative aspect-[16/9] overflow-hidden bg-ink">
                     <img
-                      src={["/images/cnc-lathe.jpg", "/images/warehouse.jpg", "/images/metrology.jpg"][i - 1]}
+                      src={["/images/cnc-lathe.jpg", "/images/warehouse.jpg", "/images/metrology.jpg", "/images/components.jpg"][i - 1]}
                       alt=""
                       aria-hidden="true"
                       loading="lazy"
@@ -215,7 +215,7 @@ export default function Home() {
                       {t(`cap.${i}body` as "cap.1body")}
                     </p>
                     <Link
-                      href={`/kabiliyetler#${["uretim", "tedarik", "arge"][i - 1]}`}
+                      href={`/kabiliyetler#${["uretim", "tedarik", "arge", "yazilim"][i - 1]}`}
                       className="mt-6 inline-flex items-center gap-2 border-t border-hairline pt-4 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand-navy transition-colors hover:text-brand"
                     >
                       {t(`cap.${i}link` as "cap.1link")} <span className="arw">→</span>

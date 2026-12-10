@@ -128,6 +128,11 @@ const PLATFORMS = [
 export default function Capabilities() {
   const { t, locale } = useI18n();
   const L = (v: Tri) => v[locale];
+  const softwareDetails = [
+    { title: t("cap.4item1title"), body: t("cap.4item1body") },
+    { title: t("cap.4item2title"), body: t("cap.4item2body") },
+    { title: t("cap.4item3title"), body: t("cap.4item3body") },
+  ];
 
   return (
     <main>
@@ -146,11 +151,12 @@ export default function Capabilities() {
 
       <div className="wrap relative z-20 -mt-6">
         <nav aria-label={t("nav.capabilities")}>
-          <ol className="grid gap-1 rounded-xl border border-hairline bg-white p-1 shadow-[0_12px_32px_rgba(13,17,23,0.1)] sm:grid-cols-3 lg:grid-cols-5">
+          <ol className="grid gap-1 rounded-xl border border-hairline bg-white p-1 shadow-[0_12px_32px_rgba(13,17,23,0.1)] sm:grid-cols-2 lg:grid-cols-6">
             {[
               { href: "#uretim", label: t("cap.jumpProduction") },
               { href: "#tedarik", label: t("cap.jumpSupply") },
               { href: "#arge", label: t("cap.jumpRd") },
+              { href: "#yazilim", label: t("cap.jumpSoftware") },
               { href: "#platformlar", label: t("cap.jumpPlatforms") },
               { href: "#teklif", label: t("cap.jumpCta") },
             ].map((item, i) => (
@@ -318,6 +324,31 @@ export default function Capabilities() {
               </Reveal>
             ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── SOFTWARE & EMBEDDED SYSTEMS ── */}
+      <section id="yazilim" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
+        <div className="wrap">
+          <Reveal>
+            <SectionHead eyebrow={t("cap.4num")} title={t("cap.4title")} lead={t("cap.4body")} />
+          </Reveal>
+          <div className="grid gap-3 md:grid-cols-3">
+            {softwareDetails.map((item, i) => (
+              <Reveal key={item.title} delay={(i + 1) * 60}>
+                <article className="h-full border border-hairline border-t-2 border-t-brand/70 bg-white p-6 md:p-7">
+                  <span className="font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">0{i + 1}</span>
+                  <h3 className="display-sm mt-4 text-ink">{item.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                </article>
+              </Reveal>
+            ))}
+          </div>
+          <div className="mt-7">
+            <Link href="/iletisim" className="btn btn--ghost btn--sm">
+              {t("cap.4link")} <span className="arw">→</span>
+            </Link>
           </div>
         </div>
       </section>

@@ -73,6 +73,33 @@ export default function ProductDetail() {
   }, [categories.data, locale]);
   const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
 
+  /**
+   * Libellé d'attribut technique traduit. Les attributs viennent du catalogue
+   * d'origine et portent leur libellé en turc (« Tedarik Grubu (FSG) »…) : sur
+   * une fiche française ou arabe, ils restaient turcs. On les rapproche par
+   * leur préfixe normalisé ; un libellé inconnu s'affiche tel quel plutôt que
+   * d'être masqué.
+   */
+  const attributeLabel = (raw: string): string => {
+    const key = raw
+      .toLowerCase()
+      .replace(/[ıİ]/g, "i")
+      .replace(/ş/g, "s")
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c")
+      .trim();
+    if (key.startsWith("tedarik grubu") || key.includes("(fsg)")) return t("detail.attrFsg");
+    if (key.startsWith("nsn atamas") || key.startsWith("nsn atama")) return t("detail.attrNsnAssigned");
+    if (key.startsWith("niin")) return t("detail.attrNiin");
+    if (key.startsWith("urun adi kodu") || key.startsWith("öğe adi kodu") || key.startsWith("oge adi kodu")) return t("detail.attrInc");
+    if (key.startsWith("kafes kodu") || key.startsWith("cage")) return t("detail.attrCage");
+    if (key.startsWith("uretici")) return t("detail.attrManufacturer");
+    if (key.startsWith("parca numarasi")) return t("detail.attrPartNumber");
+    return raw;
+  };
+
   if (detail.isLoading) {
     return (
       <main>
@@ -114,8 +141,8 @@ export default function ProductDetail() {
   const shown = photo ?? gallery[0]?.url ?? null;
 
   const rows: { k: string; v: string }[] = [
-    { k: "NSN", v: product.nsn ?? "—" },
-    { k: "P/N", v: product.partNumber ?? "—" },
+    ...(product.nsn ? [{ k: "NSN", v: product.nsn }] : []),
+    ...(product.partNumber ? [{ k: "P/N", v: product.partNumber }] : []),
     { k: t("detail.stockCode"), v: product.stockCode ?? product.code },
     { k: t("feat.platform"), v: platformLabel(product.platform) },
     { k: t("detail.family"), v: t(`cat.cat.${product.category}` as "cat.cat.hydraulique") },
@@ -224,7 +251,7 @@ export default function ProductDetail() {
                   {product.attributes.map((attribute, i) => (
                     <div key={`${attribute.label}-${i}`} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5">
                       <dt className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
-                        {attribute.label}
+                        {attributeLabel(attribute.label)}
                       </dt>
                       <dd className="font-mono text-sm text-ink" dir="ltr">
                         {attribute.value}
