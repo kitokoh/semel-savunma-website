@@ -28,9 +28,18 @@ beforeAll(async () => {
   );
 });
 
-/** What a browser would actually ask for: `/@fs` + the absolute path. */
+/**
+ * What a browser would actually ask for: `/@fs/` + the absolute path.
+ *
+ * The separator after `/@fs` is part of the URL, not of the path. Built with
+ * `path.join` on Windows it came out as `C:\Users\…`, i.e. `/@fsC:\Users\…`
+ * with no separator — which Vite rejects for *every* file, so the three
+ * "serves …" cases failed on Windows for a reason that had nothing to do with
+ * `fs.allow`. On POSIX `path.join` yields the leading slash and the bug is
+ * invisible; that is why it only ever showed up here.
+ */
 const served = (rel: string) =>
-  isFileServingAllowed(config, `/@fs${path.join(ROOT, rel)}`);
+  isFileServingAllowed(config, `/@fs/${path.join(ROOT, rel).replace(/\\/g, "/")}`);
 
 describe("dev server file exposure", () => {
   // The client needs these; narrowing fs.allow must not cost the app its own

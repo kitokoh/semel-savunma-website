@@ -24,8 +24,13 @@ vi.mock("pg", () => ({
 async function loadWith(driver: "http" | "tcp", dbPoolMax = 5) {
   vi.resetModules();
   poolConfigs.length = 0;
+  // `databaseConfigured` must be part of the fake env: db.ts checks it FIRST, and
+  // without it `driver` stayed null — every case then failed on
+  // DatabaseNotConfiguredError (or on an empty pool list) for a reason that had
+  // nothing to do with what the test asks. Same trap as a real deploy with no
+  // DATABASE_URL, which is why the flag exists.
   vi.doMock("./env", () => ({
-    env: { dbDriver: driver, databaseUrl: "postgres://x", dbPoolMax },
+    env: { databaseConfigured: true, dbDriver: driver, databaseUrl: "postgres://x", dbPoolMax },
   }));
   return await import("./db");
 }
