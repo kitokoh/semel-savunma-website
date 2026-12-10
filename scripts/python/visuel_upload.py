@@ -100,13 +100,66 @@ def detourer(photo: Image.Image):
         if meilleur is None or ecart < meilleur[0]:
             meilleur = (ecart, nom, moy)
 
+    # Un dessin technique au trait (plan NSN) n'a pas de « fond » à retirer :
+    # le détourer ne fait que rogner le blanc autour du schéma. On le pose tel
+    # quel sur le cadre, comme les photos non détourables.
+    # Couleurs distinctes après quantification : une photo (même en gris) en a
+    # des dizaines, un schéma au trait une poignée. Mesuré sur le catalogue :
+    # photos 36–48, plan NSN 8. Le seuil est donc 16, pas 8.
+    couleurs = {(c[0] // 32) * 65536 + (c[1] // 32) * 256 + (c[2] // 32) for c in px}
+    if len(couleurs) <= 16:
+        return None, "dessin au trait (pas de fond à détourer)"
+
     ecart, nom_bord, moy = meilleur
+    # `ecart` est l'écart-type du bord : il sert à mesurer la netteté du fond,
+    # PAS à élargir le seuil. Un seuil élargi (2,2 × ecart) laissait passer le
+    # carrelage clair autour des pièces ; il est maintenant fixe et serré.
     if ecart > 22:
         return None, f"aucun fond uni sur les bords (meilleur : {nom_bord}, écart {ecart:.0f})"
 
     # seuil resserré : un écart trop large laissait passer les dalles de sol
     # (carrelage clair autour de la pièce), qui restaient dans la découpe
-    seuil = max(30, min(ecart * 2.2, 62))
+    # (seuil serré : à 62, le carrelage clair autour d'une pièce passait pour du
+    # sujet et restait dans la découpe — dalles, ombres, étiquettes)
+    seuil = 46
+
+    # Une bande unie sur un bord (fond blanc d'un scan, liseré du cadre) n'est
+    # pas la photo : on la retire avant de mesurer, sinon le sujet est déclaré
+    # « collé au bord » et le détourage est refusé.
+    origine = (w, h)
+    rognage = [0, 0]
+
+    def est_fond(c):
+        return ((c[0] - moy[0]) ** 2 + (c[1] - moy[1]) ** 2 + (c[2] - moy[2]) ** 2) ** 0.5 <= seuil
+
+    for _ in range(40):
+        change = False
+        lignes = [0] + [h - 1] + [y for y in range(h)]
+        if all(est_fond(px[x]) for x in range(w)):  # première ligne de fond
+            px = px[w:]
+            h -= 1
+            rognage[1] += 1
+            change = True
+        elif all(est_fond(px[(h - 1) * w + x]) for x in range(w)):
+            px = px[: (h - 1) * w]
+            h -= 1
+            change = True
+        else:
+            colonnes = [px[y * w] for y in range(h)]
+            if all(est_fond(c) for c in colonnes):
+                px = [px[y * w + x] for y in range(h) for x in range(1, w)]
+                w -= 1
+                rognage[0] += 1
+                change = True
+            else:
+                colonnes = [px[y * w + w - 1] for y in range(h)]
+                if all(est_fond(c) for c in colonnes):
+                    px = [px[y * w + x] for y in range(h) for x in range(w - 1)]
+                    w -= 1
+                    change = True
+        if not change or w < 8 or h < 8:
+            break
+
     masque = Image.new("L", (w, h), 0)
     mp = masque.load()
     for y in range(h):
@@ -135,10 +188,18 @@ def detourer(photo: Image.Image):
     if intermediaires > 0.14:
         return None, f"contour flou ({intermediaires * 100:.0f} % de transitions)"
 
-    m = doux.resize(photo.size, Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.7))
-    sortie = photo.convert("RGBA")
+    # Le masque a été calculé sur l'échantillon ROGNÉ : on le reporte sur la
+    # même zone de la photo, sinon un bord uni retiré réapparaît dans le rendu.
+    zone = (
+        round(rognage[0] * photo.width / origine[0]),
+        round(rognage[1] * photo.height / origine[1]),
+        round((rognage[0] + w) * photo.width / origine[0]),
+        round((rognage[1] + h) * photo.height / origine[1]),
+    )
+    m = doux.resize((zone[2] - zone[0], zone[3] - zone[1]), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.7))
+    sortie = photo.convert("RGBA").crop(zone)
     sortie.putalpha(m)
-    sortie = sortie.crop(m.getbbox() or (0, 0, *photo.size))
+    sortie = sortie.crop(m.getbbox() or (0, 0, *sortie.size))
     return sortie, f"détouré (fond {nom_bord})"
 
 
@@ -170,16 +231,36 @@ def composer(photo: Image.Image, marque: Image.Image):
         )
     cadre.alpha_composite(redim, (x, y))
 
+    # Filigrane : il se pose sur le fond, jamais sur la pièce. Quand la pièce
+    # occupe la zone bas-droite (pièce large ou haute), il passe dans le coin
+    # opposé, où le cadre est libre.
     if marque is not None:
         cible = int(SIDE * 0.17)
         m = marque.copy()
         m.thumbnail((cible, cible), Image.LANCZOS)
         alpha = m.split()[-1].point(lambda a: int(a * 0.5))
         m.putalpha(alpha)
-        cadre.alpha_composite(
-            m,
-            (SIDE - m.width - int(SIDE * 0.055), SIDE - m.height - int(SIDE * 0.055)),
-        )
+        coin = int(SIDE * 0.055)
+        droit = SIDE - m.width - coin
+        bas = SIDE - m.height - coin
+        # un filigrane par-dessus la pièce la masque : on vérifie l'alpha de la
+        # photo à l'endroit du coin avant de l'y mettre
+        # (variable héritée : la boucle ci-dessous refait ce test pour chaque coin)
+        # La photo est posée AU CENTRE : ce qui est libre, ce sont les coins.
+        # On prend le premier coin dont la photo n'y met rien (alpha ~ 0).
+        for cx, cy in ((droit, bas), (coin, coin), (droit, coin), (coin, bas)):
+            if redim.mode != "RGBA":
+                cadre.alpha_composite(m, (cx, cy))
+                break
+            boite = redim.crop(
+                (max(0, cx - x), max(0, cy - y), max(0, cx - x + m.width), max(0, cy - y + m.height))
+            )
+            a = boite.split()[-1]
+            if sum(a.get_flattened_data()) / max(1, a.width * a.height) < 12:
+                cadre.alpha_composite(m, (cx, cy))
+                break
+        else:
+            cadre.alpha_composite(m, (droit, bas))
 
     return cadre.convert("RGB"), detoure, raison
 
