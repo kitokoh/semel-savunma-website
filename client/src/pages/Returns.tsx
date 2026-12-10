@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
 
@@ -16,6 +16,12 @@ type Kind = "panne" | "iade" | "iptal";
  * et transmise au service commercial ; l'écran dit si l'e-mail est parti.
  */
 export default function Returns() {
+
+  // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
+  const { read } = useCompany();
+  const companyEmail = read("contact.email", COMPANY.email);
+  const companyPhone = read("contact.phone", COMPANY.phone);
+  const companyPhoneHref = read("contact.phone", COMPANY.phoneHref).replace(/\s/g, "");
   const { t, locale } = useI18n();
   const [email, setEmail] = useState("");
   const [orderReference, setOrderReference] = useState("");
@@ -196,16 +202,16 @@ export default function Returns() {
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.emailLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href={`mailto:${COMPANY.email}`} dir="ltr" className="font-medium text-ink hover:text-brand">
-                        {COMPANY.email}
+                      <a href={`mailto:${companyEmail}`} dir="ltr" className="font-medium text-ink hover:text-brand">
+                        {companyEmail}
                       </a>
                     </dd>
                   </div>
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.phoneLabel")}</dt>
                     <dd className="mt-0.5">
-                      <a href={`tel:${COMPANY.phone.replace(/\s/g, "")}`} dir="ltr" className="font-medium text-ink hover:text-brand">
-                        {COMPANY.phone}
+                      <a href={`tel:${companyPhoneHref}`} dir="ltr" className="font-medium text-ink hover:text-brand">
+                        {companyPhone}
                       </a>
                     </dd>
                   </div>

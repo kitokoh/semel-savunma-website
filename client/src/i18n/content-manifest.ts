@@ -219,6 +219,7 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "cat.cat.electronique": { page: "products", section: "cat", label: "Électronique" },
   "cat.cat.transmission": { page: "products", section: "cat", label: "Transmission" },
   "cat.cat.structure": { page: "products", section: "cat", label: "Pièces structurelles" },
+  "cat.cat.logiciel": { page: "products", section: "cat", label: "Solutions logicielles" },
   "cat.band1": { page: "products", section: "cat", label: "Année de création" },
   "cat.band2": { page: "products", section: "cat", label: "Domaines d'activité" },
   "cat.band3": { page: "products", section: "cat", label: "Familles de plateformes" },

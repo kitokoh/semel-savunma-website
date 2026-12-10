@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { PageHero, PageNav, Reveal, SectionHead } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
@@ -115,6 +115,10 @@ const VALUES: { title: Tri; body: Tri }[] = [
 ];
 
 export default function Corporate() {
+  // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
+  const { read } = useCompany();
+  const legalName = read("company.legal", COMPANY.legalName);
+  const addressShort = read("contact.address_short", COMPANY.addressShort);
   const { t, locale } = useI18n();
   const L = (v: Tri) => v[locale];
 
@@ -434,10 +438,10 @@ export default function Corporate() {
             {/* Marque affichée : Semel Savunma. La raison sociale complète est
                 reprise sous elle, telle qu'elle figure au registre du commerce. */}
             <h2 className="display-sm text-ink">SEMEL SAVUNMA</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{COMPANY.legalName}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{legalName}</p>
             <dl className="mt-6 divide-y divide-hairline border-t border-hairline text-sm">
               {[
-                { k: t("con.address"), v: COMPANY.addressShort },
+                { k: t("con.address"), v: addressShort },
                 { k: "Vergi Dairesi", v: "Selçuk (Konya) · 6191302258" },
                 { k: "NCAGE", v: "TN127" },
               ].map((r) => (

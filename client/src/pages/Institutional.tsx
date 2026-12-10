@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
 
@@ -36,7 +36,10 @@ export type InstPage = {
 
 export default function Institutional({ page }: { page: InstPage }) {
   const { t } = useI18n();
-  // Document ouvert en grand : les certificats sont des scans A4, illisibles
+
+  // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
+  const { read } = useCompany();
+  const email = read("contact.email", COMPANY.email);  // Document ouvert en grand : les certificats sont des scans A4, illisibles
   // dans une vignette. La tuile reste un bouton (accessible au clavier) et
   // l'image agrandie s'ouvre dans une boîte de dialogue native.
   const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(null);
@@ -190,8 +193,8 @@ export default function Institutional({ page }: { page: InstPage }) {
             <Link href="/iletisim" className="btn btn--primary">
               {t("inst.ctaContact")} <span className="arw">→</span>
             </Link>
-            <a href={`mailto:${COMPANY.email}`} className="btn btn--ghost text-paper" dir="ltr">
-              {COMPANY.email}
+            <a href={`mailto:${email}`} className="btn btn--ghost text-paper" dir="ltr">
+              {email}
             </a>
           </div>
         </div>

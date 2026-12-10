@@ -1,10 +1,19 @@
 import { Link } from "wouter";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { Brand } from "./SiteHeader";
 import { COMPANY } from "@/content/legal";
 
 export default function SiteFooter() {
   const { t } = useI18n();
+  // Valeurs saisies dans Admin → Réglages, repli sur les constantes du site.
+  const { read } = useCompany();
+  const ncage = read("company.ncage", COMPANY.ncage);
+  const taxNumber = read("contact.tax_number", COMPANY.taxNumber);
+  const legalName = read("company.legal", COMPANY.legalName);
+  const taxOffice = read("contact.tax_office", COMPANY.taxOffice);
+  const phone = read("contact.phone", COMPANY.phone);
+  const phoneHref = read("contact.phone", COMPANY.phoneHref).replace(/\s/g, "");
+  const email = read("contact.email", COMPANY.email);
   const year = new Date().getFullYear();
 
   return (
@@ -18,9 +27,9 @@ export default function SiteFooter() {
             {/* Identifiants défense publiés par la société sur son site. */}
             <dl className="mt-5 grid max-w-xs gap-px bg-paper/10">
               {[
-                { k: "NCAGE", v: COMPANY.ncage, accent: true },
-                { k: t("footer.taxNumber"), v: COMPANY.taxNumber, accent: false },
-                { k: t("footer.nspa"), v: `NCAGE ${COMPANY.ncage}`, accent: false },
+                { k: "NCAGE", v: ncage, accent: true },
+                { k: t("footer.taxNumber"), v: taxNumber, accent: false },
+                { k: t("footer.nspa"), v: `NCAGE ${ncage}`, accent: false },
               ].map((row) => (
                 <div key={row.k} className="flex items-baseline justify-between gap-3 bg-ink px-2.5 py-1.5">
                   <dt className="font-mono text-[0.5625rem] uppercase tracking-[0.1em] text-paper/40">{row.k}</dt>
@@ -108,18 +117,18 @@ export default function SiteFooter() {
             <address className="space-y-2.5 text-sm not-italic">
               <p className="whitespace-pre-line text-paper/60">{t("con.addressValue")}</p>
               <p>
-                <a href={`tel:${COMPANY.phoneHref}`} className="footer-link" dir="ltr">
-                  {COMPANY.phone}
+                <a href={`tel:${phoneHref}`} className="footer-link" dir="ltr">
+                  {phone}
                 </a>
               </p>
               <p>
-                <a href={`mailto:${COMPANY.email}`} className="footer-link" dir="ltr">
-                  {COMPANY.email}
+                <a href={`mailto:${email}`} className="footer-link" dir="ltr">
+                  {email}
                 </a>
               </p>
               <p>
                 <a
-                  href={`https://wa.me/${COMPANY.phoneHref.replace("+", "")}`}
+                  href={`https://wa.me/${phoneHref.replace("+", "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="footer-link inline-flex items-center gap-1.5"
@@ -136,7 +145,7 @@ export default function SiteFooter() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             {/* Libellés repris des certificats publiés — aucun n'est inventé. */}
             <ul aria-label={t("footer.certs")} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              {["ISO 9001", "ISO 14001", "ISO 45001", `NCAGE ${COMPANY.ncage}`].map((c) => (
+              {["ISO 9001", "ISO 14001", "ISO 45001", `NCAGE ${ncage}`].map((c) => (
                 <li
                   key={c}
                   className="border border-paper/15 px-2.5 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper/55"
@@ -163,10 +172,10 @@ export default function SiteFooter() {
 
           <div className="mt-5 flex flex-col gap-1 border-t border-paper/10 pt-4 text-[0.6875rem] text-paper/40 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              © {year} {COMPANY.legalName} {t("footer.rights")}
+              © {year} {legalName} {t("footer.rights")}
             </span>
             <span className="font-mono uppercase tracking-[0.08em]" dir="ltr">
-              {COMPANY.taxOffice} · {COMPANY.taxNumber}
+              {taxOffice} · {taxNumber}
             </span>
           </div>
         </div>

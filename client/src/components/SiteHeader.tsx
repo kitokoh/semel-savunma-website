@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/useAuth";
 import { trpc } from "@/_core/trpc";
-import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
+import { useI18n, pickLocalized, useCompany } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 import { COMPANY } from "@/content/legal";
@@ -141,6 +141,9 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
 
 export default function SiteHeader() {
   const { t, locale } = useI18n();
+  // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
+  const { read } = useCompany();
+  const phone = read("contact.phone", COMPANY.phone);
   const { user } = useAuth();
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
@@ -223,7 +226,7 @@ export default function SiteHeader() {
               {t("topbar.available")}
             </li>
             <li>{t("topbar.location")}</li>
-            <li dir="ltr">{COMPANY.phone}</li>
+            <li dir="ltr">{phone}</li>
           </ul>
           <ul className="flex items-center gap-5">
             <li>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearch } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
 
@@ -30,6 +30,14 @@ const EMPTY: FormState = {
 
 export default function Contact() {
   const { t, locale } = useI18n();
+  // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
+  const { read } = useCompany();
+  const email = read("contact.email", COMPANY.email);
+  const phone = read("contact.phone", COMPANY.phone);
+  const phoneHref = read("contact.phone", COMPANY.phoneHref).replace(/\s/g, "");
+  const taxOffice = read("contact.tax_office", COMPANY.taxOffice);
+  const taxNumber = read("contact.tax_number", COMPANY.taxNumber);
+  const ncage = read("company.ncage", COMPANY.ncage);
   const { user } = useAuth();
   const search = useSearch();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -332,18 +340,18 @@ export default function Contact() {
                 </h3>
                 <p className="mb-4 text-xs leading-relaxed text-muted-foreground">{t("con.directBody")}</p>
                 <div className="grid gap-2">
-                  <a href={`mailto:${COMPANY.email}`} className="contact-row" dir="ltr">
+                  <a href={`mailto:${email}`} className="contact-row" dir="ltr">
                     <span className="contact-row__k">{t("con.emailLabel")}</span>
-                    <span className="contact-row__v">{COMPANY.email}</span>
+                    <span className="contact-row__v">{email}</span>
                     <span aria-hidden="true" className="contact-row__a">→</span>
                   </a>
-                  <a href={`tel:${COMPANY.phoneHref}`} className="contact-row" dir="ltr">
+                  <a href={`tel:${phoneHref}`} className="contact-row" dir="ltr">
                     <span className="contact-row__k">{t("con.phoneLabel")}</span>
-                    <span className="contact-row__v">{COMPANY.phone}</span>
+                    <span className="contact-row__v">{phone}</span>
                     <span aria-hidden="true" className="contact-row__a">→</span>
                   </a>
                   <a
-                    href={`https://wa.me/${COMPANY.phoneHref.replace("+", "")}`}
+                    href={`https://wa.me/${phoneHref.replace("+", "")}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="contact-row"
@@ -367,7 +375,7 @@ export default function Contact() {
                   <button
                     type="button"
                     onClick={() => {
-                      void navigator.clipboard?.writeText(COMPANY.email).then(
+                      void navigator.clipboard?.writeText(email).then(
                         () => {
                           setCopied(true);
                           window.setTimeout(() => setCopied(false), 2000);
@@ -408,19 +416,19 @@ export default function Contact() {
                   <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">
                     <div className="flex gap-1.5">
                       <dt>{t("legal.taxOffice")}</dt>
-                      <dd className="font-mono text-ink">{COMPANY.taxOffice}</dd>
+                      <dd className="font-mono text-ink">{taxOffice}</dd>
                     </div>
                     <div className="flex gap-1.5">
                       <dt>{t("legal.taxNumber")}</dt>
                       <dd className="font-mono text-ink" dir="ltr">
-                        {COMPANY.taxNumber}
+                        {taxNumber}
                       </dd>
                     </div>
                     {/* Inscription OTAN publiée par la société (issue #13). */}
                     <div className="flex gap-1.5">
                       <dt>{t("footer.nspa")}</dt>
                       <dd className="font-mono text-ink" dir="ltr">
-                        NCAGE {COMPANY.ncage}
+                        NCAGE {ncage}
                       </dd>
                     </div>
                   </dl>

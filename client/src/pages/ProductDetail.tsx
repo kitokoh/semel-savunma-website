@@ -3,7 +3,7 @@ import { Link, useRoute } from "wouter";
 import { ZoomIn } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
+import { useI18n, pickLocalized, useCompany } from "@/i18n/I18nProvider";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,10 @@ import { ProductVisual } from "@/components/ProductVisual";
  * d'information, avec le code stock (ou le NSN) comme identifiant d'URL.
  */
 export default function ProductDetail() {
-  const { t, locale } = useI18n();
+
+  // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
+  const { read } = useCompany();
+  const email = read("contact.email", COMPANY.email);  const { t, locale } = useI18n();
   const { user } = useAuth();
   const [, params] = useRoute("/urun/:code");
   const code = decodeURIComponent(params?.code ?? "");
@@ -323,8 +326,8 @@ export default function ProductDetail() {
                   {toggleFav.error.message || t("adm.error")}
                 </p>
               )}
-              <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent(`RFQ ${product.nsn ?? product.code}`)}`} className="btn btn--ghost w-full" dir="ltr">
-                {COMPANY.email}
+              <a href={`mailto:${email}?subject=${encodeURIComponent(`RFQ ${product.nsn ?? product.code}`)}`} className="btn btn--ghost w-full" dir="ltr">
+                {email}
               </a>
             </div>
           </aside>

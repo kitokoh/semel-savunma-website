@@ -18,7 +18,7 @@ import { iptalIade } from "../client/src/content/legal-iptal";
 import { LEGACY_REDIRECTS } from "../client/src/content/legacy-redirects";
 import { COMPANY } from "../client/src/content/legal";
 import type { LegalBlock } from "../client/src/content/legal";
-import { listAllContent, listPageUpdatedAt, listPublishedPages } from "./cms";
+import { listAllContent, listPageUpdatedAt, listPublishedPages, readStoredSettings } from "./cms";
 import {
   getProductByCode,
   listProductCategories,
@@ -449,7 +449,7 @@ function routeByPath(path: string): RouteDef | undefined {
 }
 
 // ── JSON-LD ──────────────────────────────────────────────────────────────────
-const ORG = {
+const ORG_BASE = {
   "@type": "Organization",
   "@id": `${SITE_URL}/#organization`,
   name: "Semel Savunma",
@@ -481,6 +481,74 @@ const ORG = {
 };
 
 /**
+ * Données structurées de l'organisation, avec les valeurs saisies dans
+ * l'administration (raison sociale, NCAGE, e-mail). `identifier` ne liste que
+ * les numéros réellement renseignés : un MERSİS vide ne devient pas une
+ * propriété vide dans le JSON-LD.
+ */
+function orgJsonLd(identity: Record<string, string>) {
+  const ids = [{ "@type": "PropertyValue", propertyID: "NCAGE", value: identity.ncage }];
+  if (identity.mersis) ids.push({ "@type": "PropertyValue", propertyID: "MERSIS", value: identity.mersis });
+  if (identity.sicil) ids.push({ "@type": "PropertyValue", propertyID: "sicil", value: identity.sicil });
+  if (identity.taxNumber) ids.push({ "@type": "PropertyValue", propertyID: "VAT", value: identity.taxNumber });
+  return {
+    ...ORG_BASE,
+    legalName: identity.legalName,
+    email: identity.email,
+    telephone: identity.phone,
+    identifier: ids.length === 1 ? ids[0] : ids,
+    contactPoint: { ...ORG_BASE.contactPoint, email: identity.email, telephone: identity.phone.replace(/\s/g, "") },
+  };
+}
+
+/**
+ * Identité publiée : réglages `site_settings` (Admin → Réglages), avec repli sur
+ * les constantes ci-dessus. Mise en cache une minute — le HTML d'une page est
+ * rendu à chaque requête, une requête SQL par page serait du gaspillage, mais
+ * un numéro fiscal corrigé dans l'administration doit apparaître sans
+ * redéploiement.
+ */
+let identityCache: { at: number; value: Record<string, string> } | null = null;
+
+export async function siteIdentity(): Promise<Record<string, string>> {
+  if (identityCache && Date.now() - identityCache.at < 60_000) return identityCache.value;
+  let stored: Record<string, string> = {};
+  try {
+    stored = await readStoredSettings([
+      "company.legal",
+      "company.ncage",
+      "company.mersis",
+      "company.sicil",
+      "contact.tax_office",
+      "contact.tax_number",
+      "contact.email",
+      "contact.phone",
+      "contact.address",
+    ]);
+  } catch {
+    // Base indisponible : le HTML garde les constantes compilées, jamais vide.
+    stored = {};
+  }
+  const pick = (key: string, fallback: string) => {
+    const v = stored[key];
+    return typeof v === "string" && v.trim() ? v.trim() : fallback;
+  };
+  const value = {
+    legalName: pick("company.legal", COMPANY.legalName),
+    ncage: pick("company.ncage", COMPANY.ncage),
+    mersis: pick("company.mersis", COMPANY.mersis),
+    sicil: pick("company.sicil", COMPANY.sicil),
+    taxOffice: pick("contact.tax_office", COMPANY.taxOffice),
+    taxNumber: pick("contact.tax_number", COMPANY.taxNumber),
+    email: pick("contact.email", COMPANY.email),
+    phone: pick("contact.phone", COMPANY.phone),
+    address: pick("contact.address", COMPANY.address),
+  };
+  identityCache = { at: Date.now(), value };
+  return value;
+}
+
+/**
  * Questions fréquentes, en clés de traduction : le texte affiché est celui du
  * dictionnaire, jamais un texte rédigé pour la seule donnée structurée (les
  * deux doivent dire la même chose, sinon le balisage est trompeur).
@@ -507,16 +575,16 @@ function breadcrumb(locale: Locale, route: RouteDef): object {
   };
 }
 
-function localBusiness(locale: Locale): object {
+function localBusiness(locale: Locale, identity: Record<string, string>): object {
   return {
     "@type": "LocalBusiness",
     "@id": `${SITE_URL}/#localbusiness`,
     name: "Semel Savunma",
     image: `${SITE_URL}/images/workshop.jpg`,
     url: localizedUrl(locale, "/iletisim"),
-    telephone: "+90-532-345-18-74",
-    email: COMPANY.email,
-    address: ORG.address,
+    telephone: identity.phone.replace(/\s/g, ""),
+    email: identity.email,
+    address: ORG_BASE.address,
     openingHoursSpecification: {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
@@ -700,30 +768,32 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
   if (productCode) {
     try {
       const product = await resolveProduct(decodeSafe(productCode));
-      if (product) return renderProductPage(html, locale, product);
+      if (product) return renderProductPage(html, locale, product, await siteIdentity());
     } catch {
       // Base indisponible : on rend le shell, le client fera son propre appel.
     }
   }
 
   const { seo, content } = currentCache();
-  return renderPage({ pathname, html }, seo, content);
+  return await renderPage({ pathname, html }, seo, content);
 }
 
-export function renderPage(
+export async function renderPage(
   { pathname, html }: RenderInput,
   overrides: OverrideMap = {},
   content: ContentMap = {},
-): string {
+): Promise<string> {
   const { locale, path } = splitLocale(pathname);
+  // Identité publiée (raison sociale, NCAGE, coordonnées) : réglages admin.
+  const identity = await siteIdentity();
 
   // Pages à contenu éditorial (institutionnel, légal) : titre, description,
   // canonical et hreflang viennent du contenu de la page, pas du shell.
   const clean = normalizePath(path);
   const institutional = segmentAfter(clean, "/kurumsal/");
-  if (institutional) return renderInstitutionalPage(html, locale, institutional, overrides);
+  if (institutional) return renderInstitutionalPage(html, locale, institutional, overrides, identity);
   const legal = segmentAfter(clean, "/yasal/");
-  if (legal) return renderLegalPage(html, locale, legal, overrides);
+  if (legal) return renderLegalPage(html, locale, legal, overrides, identity);
 
   const route = routeByPath(clean);
 
@@ -745,8 +815,8 @@ export function renderPage(
 
   const alternates = alternatesFor(route.path, LOCALES, DEFAULT_LOCALE);
 
-  const graph: object[] = [ORG, breadcrumb(locale, route)];
-  if (route.page === "contact") graph.push(localBusiness(locale));
+  const graph: object[] = [orgJsonLd(identity), breadcrumb(locale, route)];
+  if (route.page === "contact") graph.push(localBusiness(locale, identity));
   // Catalogue : un `CollectionPage` nomme la liste elle-même (ce qu'elle est,
   // dans quelle langue), ce qu'aucun autre nœud ne disait.
   if (route.page === "products") {
@@ -906,6 +976,7 @@ function renderInstitutionalPage(
   locale: Locale,
   slug: string,
   overrides: OverrideMap,
+  identity: Record<string, string>,
 ): string {
   const found = findInstitutional(slug, locale);
   // Slug inconnu : le serveur répond déjà 404, on laisse le shell intact.
@@ -924,7 +995,7 @@ function renderInstitutionalPage(
   });
 
   const graph: object[] = [
-    ORG,
+    orgJsonLd(identity),
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -976,7 +1047,13 @@ function renderInstitutionalPage(
   return injectPage(html, contentLocale, head, body);
 }
 
-function renderLegalPage(html: string, locale: Locale, slug: string, overrides: OverrideMap): string {
+function renderLegalPage(
+  html: string,
+  locale: Locale,
+  slug: string,
+  overrides: OverrideMap,
+  identity: Record<string, string>,
+): string {
   const found = findLegal(slug, locale);
   if (!found) return html;
   const { doc, contentLocale } = found;
@@ -997,7 +1074,7 @@ function renderLegalPage(html: string, locale: Locale, slug: string, overrides: 
   });
 
   const graph: object[] = [
-    ORG,
+    orgJsonLd(identity),
     {
       "@type": "BreadcrumbList",
       itemListElement: [
@@ -1087,7 +1164,12 @@ function productDescription(product: ProductRow, locale: Locale): string {
     .join(" · ");
 }
 
-function renderProductPage(html: string, locale: Locale, product: ProductRow): string {
+function renderProductPage(
+  html: string,
+  locale: Locale,
+  product: ProductRow,
+  identity: Record<string, string>,
+): string {
   const name = productText(product, "name", locale);
   const spec = productText(product, "spec", locale);
 
@@ -1132,7 +1214,7 @@ function renderProductPage(html: string, locale: Locale, product: ProductRow): s
   if (product.stockCode) properties.push({ "@type": "PropertyValue", propertyID: "stockCode", value: product.stockCode });
 
   const graph: object[] = [
-    ORG,
+    orgJsonLd(identity),
     {
       "@type": "BreadcrumbList",
       itemListElement: [

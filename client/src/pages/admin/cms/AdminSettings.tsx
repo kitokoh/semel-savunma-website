@@ -5,6 +5,18 @@ import { AdminShell } from "../AdminDashboard";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
+/**
+ * Réglages dont une valeur vide casserait l'affichage public : ils sont
+ * signalés dans l'écran et le compteur d'enregistrement les distingue.
+ */
+const REQUIRED_KEYS = new Set([
+  "company.legal",
+  "company.ncage",
+  "contact.email",
+  "contact.phone",
+  "contact.address",
+]);
+
 type SettingRow = {
   id: string;
   key: string;
@@ -64,6 +76,9 @@ export default function AdminSettings() {
   }, [rows]);
 
   const dirty = rows.filter((r) => (draft[r.key] ?? r.value) !== r.value);
+  // Champs requis vidés dans le brouillon : le site retombera sur la constante
+  // compilée, ce qui n'est presque jamais voulu — on le dit avant d'enregistrer.
+  const emptiedRequired = dirty.filter((r) => REQUIRED_KEYS.has(r.key) && !(draft[r.key] ?? r.value).trim());
 
   // Recherche sur le libellé, la clé et la valeur : « telefon » doit trouver le
   // champ même quand son libellé est dans une autre langue.
@@ -137,6 +152,12 @@ export default function AdminSettings() {
         </div>
       </div>
 
+      {emptiedRequired.length > 0 && (
+        <p className="mb-4 border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">
+          {emptiedRequired.map((r) => r.label ?? r.key).join(", ")} : champ requis laissé vide.
+        </p>
+      )}
+
       {msg && (
         <p
           className={cn(
@@ -160,6 +181,30 @@ export default function AdminSettings() {
           </button>
         </div>
       )}
+
+      {/*
+        Accès direct aux trois groupes qui portent l'identité publiée sur le
+        site : sans eux, il faut chercher « ncage » dans 40 champs pour changer
+        un numéro fiscal.
+      */}
+      <nav className="mb-6 flex flex-wrap items-center gap-2" aria-label="Groupes de réglages">
+        {groups.map(([group, all]) => (
+          <button
+            key={group}
+            type="button"
+            onClick={() => {
+              setSearch("");
+              document
+                .getElementById(`settings-group-${group}`)
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="border border-paper/15 px-3 py-1.5 font-mono text-[0.625rem] uppercase tracking-[0.1em] text-paper/60 transition-colors hover:border-brand/50 hover:text-paper"
+          >
+            {GROUP_LABELS[group] ?? group}
+            <span className="ms-1.5 text-paper/30">{all.length}</span>
+          </button>
+        ))}
+      </nav>
 
       <section className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-paper/12 bg-steel p-4">
         <div>
@@ -192,7 +237,7 @@ export default function AdminSettings() {
           const items = all.filter(matches);
           if (items.length === 0) return null;
           return (
-          <section key={group}>
+          <section key={group} id={`settings-group-${group}`} className="scroll-mt-24">
             <h3 className="mb-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-brand/80">
               {GROUP_LABELS[group] ?? group}
             </h3>
@@ -212,11 +257,23 @@ export default function AdminSettings() {
                     className={cn("border bg-steel p-3", isDirty ? "border-brand/60" : "border-paper/12")}
                   >
                     <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                      <span className="text-sm text-paper/80">{r.label ?? r.key}</span>
+                      <span className="text-sm text-paper/80">
+                        {r.label ?? r.key}
+                        {REQUIRED_KEYS.has(r.key) && (
+                          <span className="ms-1.5 font-mono text-[0.5625rem] uppercase tracking-[0.1em] text-brand/70">
+                            requis
+                          </span>
+                        )}
+                      </span>
                       <span className="font-mono text-[0.5625rem] text-paper/30" dir="ltr">
                         {r.key}
                       </span>
                     </div>
+                    {REQUIRED_KEYS.has(r.key) && !value.trim() && (
+                      <p className="mb-1.5 text-xs text-amber-200">
+                        Vide : la page publique gardera la valeur compilée du site.
+                      </p>
+                    )}
                     {r.kind === "toggle" ? (
                       <label className="flex min-h-11 items-center justify-between gap-4 text-sm text-paper/70">
                         <span>{value === "true" ? "Activé" : "Désactivé"}</span>

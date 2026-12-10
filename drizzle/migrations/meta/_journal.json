@@ -253,6 +253,20 @@
       "when": 1799500000000,
       "tag": "0034_identite_officielle",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1799600000000,
+      "tag": "0035_catalogue_logiciel",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1799700000000,
+      "tag": "0035_identite_editable",
+      "breakpoints": true
     }
   ]
 }

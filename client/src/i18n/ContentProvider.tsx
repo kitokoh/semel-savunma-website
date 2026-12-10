@@ -18,6 +18,19 @@ export function ContentProvider({ children }: { children: ReactNode }) {
     retry: 1,
   });
 
+  // Réglages publics : mêmes valeurs que l'écran Admin → Réglages. Une requête
+  // séparée pour que le contenu éditorial continue de s'afficher même si elle
+  // échoue (repli sur les constantes compilées).
+  const settingsQuery = trpc.cms.publicSettings.useQuery(undefined, {
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+  const settings = useMemo<Record<string, string>>(
+    () => (settingsQuery.data ?? {}) as Record<string, string>,
+    [settingsQuery.data],
+  );
+
   const content = useMemo<ContentMap>(() => {
     const map: ContentMap = {};
     for (const row of query.data ?? []) {
@@ -28,5 +41,9 @@ export function ContentProvider({ children }: { children: ReactNode }) {
     return map;
   }, [query.data]);
 
-  return <I18nProvider content={content}>{children}</I18nProvider>;
+  return (
+    <I18nProvider content={content} settings={settings}>
+      {children}
+    </I18nProvider>
+  );
 }

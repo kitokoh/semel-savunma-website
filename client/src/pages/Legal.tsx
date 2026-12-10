@@ -1,5 +1,5 @@
 import { Link, useRoute } from "wouter";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { PageHero } from "@/components/ui-kit";
 import { COMPANY, type LegalBlock, type LegalDoc } from "@/content/legal";
 import { mesafeliSatis } from "@/content/legal-mesafeli";
@@ -65,6 +65,21 @@ function Block({ block, index }: { block: LegalBlock; index: number }) {
 
 export default function Legal() {
   const { t, locale } = useI18n();
+  // Identité et coordonnées saisies dans Admin → Réglages : la page légale ne
+  // doit pas dépendre d'une constante compilée pour afficher le vendeur.
+  const { read } = useCompany();
+  const legalName = read("company.legal", COMPANY.legalName);
+  const address = read("contact.address", COMPANY.address);
+  const email = read("contact.email", COMPANY.email);
+  const phone = read("contact.phone", COMPANY.phone);
+  const phoneHref = read("contact.phone", COMPANY.phoneHref).replace(/\s/g, "");
+  const taxOffice = read("contact.tax_office", COMPANY.taxOffice);
+  const taxNumber = read("contact.tax_number", COMPANY.taxNumber);
+  const ncage = read("company.ncage", COMPANY.ncage);
+  // MERSİS et sicil : vides tant que la société ne les a pas fournis. La page
+  // n'affiche pas de ligne vide.
+  const mersis = read("company.mersis", COMPANY.mersis);
+  const sicil = read("company.sicil", COMPANY.sicil);
   const [, params] = useRoute("/yasal/:slug");
   const doc = LEGAL_DOCS.find((d) => d.slug === params?.slug);
 
@@ -123,51 +138,51 @@ export default function Legal() {
             {/* Coordonnées du responsable, reprises du site d'origine. */}
             <div className="mt-12 border border-hairline bg-paper-2 p-6">
               <p className="eyebrow mb-3">{t("legal.contactTitle")}</p>
-              <p className="text-sm font-semibold text-ink">{COMPANY.legalName}</p>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{COMPANY.address}</p>
+              <p className="text-sm font-semibold text-ink">{legalName}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{address}</p>
               <p className="mt-2 text-sm text-muted-foreground" dir="ltr">
-                <a href={`mailto:${COMPANY.email}`} className="hover:text-ink">
-                  {COMPANY.email}
+                <a href={`mailto:${email}`} className="hover:text-ink">
+                  {email}
                 </a>{" "}
                 ·{" "}
-                <a href={`tel:${COMPANY.phoneHref}`} className="hover:text-ink">
-                  {COMPANY.phone}
+                <a href={`tel:${phoneHref}`} className="hover:text-ink">
+                  {phone}
                 </a>
               </p>
               <dl className="mt-4 grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
                 <div className="flex gap-1.5">
                   <dt>{t("legal.taxOffice")}</dt>
-                  <dd className="font-mono text-ink">{COMPANY.taxOffice}</dd>
+                  <dd className="font-mono text-ink">{taxOffice}</dd>
                 </div>
                 <div className="flex gap-1.5">
                   <dt>{t("legal.taxNumber")}</dt>
                   <dd className="font-mono text-ink" dir="ltr">
-                    {COMPANY.taxNumber}
+                    {taxNumber}
                   </dd>
                 </div>
                 {/* MERSİS et sicil ne s'affichent que s'ils sont renseignés :
                     un identifiant inventé vaut moins qu'une ligne absente. */}
-                {COMPANY.ncage ? (
+                {ncage ? (
                   <div className="flex gap-1.5">
                     <dt>NCAGE</dt>
                     <dd className="font-mono text-ink" dir="ltr">
-                      {COMPANY.ncage}
+                      {ncage}
                     </dd>
                   </div>
                 ) : null}
-                {COMPANY.mersis ? (
+                {mersis ? (
                   <div className="flex gap-1.5">
                     <dt>MERSİS</dt>
                     <dd className="font-mono text-ink" dir="ltr">
-                      {COMPANY.mersis}
+                      {mersis}
                     </dd>
                   </div>
                 ) : null}
-                {COMPANY.sicil ? (
+                {sicil ? (
                   <div className="flex gap-1.5">
                     <dt>Sicil</dt>
                     <dd className="font-mono text-ink" dir="ltr">
-                      {COMPANY.sicil}
+                      {sicil}
                     </dd>
                   </div>
                 ) : null}

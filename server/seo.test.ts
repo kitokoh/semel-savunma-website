@@ -235,8 +235,8 @@ describe("fiche produit", () => {
 describe("pages institutionnelles et légales", () => {
   const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
 
-  it("institutionnel : titre, description, canonical et hreflang depuis le contenu", () => {
-    const html = seo.renderPage({ pathname: "/fr/kurumsal/arge", html: SHELL });
+  it("institutionnel : titre, description, canonical et hreflang depuis le contenu", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/fr/kurumsal/arge", html: SHELL });
 
     expect(html).toContain("R&amp;D — Du besoin à la solution");
     expect(html).toContain('content="Nous menons des travaux de R&amp;D à Konya');
@@ -251,8 +251,8 @@ describe("pages institutionnelles et légales", () => {
     expect(html).not.toContain("<title>app</title>");
   });
 
-  it("institutionnel : le russe, non rédigé, est canonisé sur le turc", () => {
-    const html = seo.renderPage({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
+  it("institutionnel : le russe, non rédigé, est canonisé sur le turc", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
 
     expect(html).toContain('<html lang="tr" dir="ltr">');
     expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/tr/kurumsal/tedarik"');
@@ -260,8 +260,8 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain("<h1>Doğru parçaya ulaşmak, doğru tanımlamayla başlar.</h1>");
   });
 
-  it("légal : titre, description, canonical et corps complet depuis le contenu", () => {
-    const html = seo.renderPage({ pathname: "/tr/yasal/mesafeli-satis-sozlesmesi", html: SHELL });
+  it("légal : titre, description, canonical et corps complet depuis le contenu", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/tr/yasal/mesafeli-satis-sozlesmesi", html: SHELL });
 
     expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — Semel Savunma</title>");
     expect(html).toContain("Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları");
@@ -273,8 +273,8 @@ describe("pages institutionnelles et légales", () => {
     expect(html).not.toContain("<title>app</title>");
   });
 
-  it("légal : EN et RU reprennent le texte français et le canonisent", () => {
-    const html = seo.renderPage({ pathname: "/ru/yasal/gizlilik-ve-guvenlik", html: SHELL });
+  it("légal : EN et RU reprennent le texte français et le canonisent", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/ru/yasal/gizlilik-ve-guvenlik", html: SHELL });
 
     expect(html).toContain('<html lang="fr" dir="ltr">');
     expect(html).toContain("<title>Confidentialité et sécurité — Semel Savunma</title>");
@@ -285,15 +285,15 @@ describe("pages institutionnelles et légales", () => {
     );
   });
 
-  it("laisse le shell intact pour un slug inconnu (le serveur répond 404)", () => {
-    expect(seo.renderPage({ pathname: "/tr/yasal/inconnu", html: SHELL })).toBe(SHELL);
-    expect(seo.renderPage({ pathname: "/tr/kurumsal/inconnu", html: SHELL })).toBe(SHELL);
+  it("laisse le shell intact pour un slug inconnu (le serveur répond 404)", async () => {
+    expect(await seo.renderPageAsync({ pathname: "/tr/yasal/inconnu", html: SHELL })).toBe(SHELL);
+    expect(await seo.renderPageAsync({ pathname: "/tr/kurumsal/inconnu", html: SHELL })).toBe(SHELL);
   });
 
   // Ce que l'éditeur saisit dans Admin → Pages prime sur le texte du code,
   // comme pour les pages fixes.
-  it("institutionnel : le titre et la description de l'admin remplacent ceux du code", () => {
-    const html = seo.renderPage(
+  it("institutionnel : le titre et la description de l'admin remplacent ceux du code", async () => {
+    const html = await seo.renderPage(
       { pathname: "/fr/kurumsal/arge", html: SHELL },
       override("/kurumsal/arge", "fr", { title: "TITRE ADMIN", description: "DESCRIPTION ADMIN" }),
     );
@@ -304,8 +304,8 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain('"name":"TITRE ADMIN"');
   });
 
-  it("institutionnel : le russe lit l'override de sa langue de repli", () => {
-    const html = seo.renderPage(
+  it("institutionnel : le russe lit l'override de sa langue de repli", async () => {
+    const html = await seo.renderPage(
       { pathname: "/ru/kurumsal/tedarik", html: SHELL },
       override("/kurumsal/tedarik", "tr", { title: "TITRE TURC ADMIN" }),
     );
@@ -314,8 +314,8 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain("<title>TITRE TURC ADMIN</title>");
   });
 
-  it("légal : le titre de l'admin s'applique, une description vide retombe sur l'intro", () => {
-    const html = seo.renderPage(
+  it("légal : le titre de l'admin s'applique, une description vide retombe sur l'intro", async () => {
+    const html = await seo.renderPage(
       { pathname: "/tr/yasal/gizlilik-ve-guvenlik", html: SHELL },
       override("/yasal/gizlilik-ve-guvenlik", "tr", { title: "TITRE LÉGAL ADMIN", description: "  " }),
     );
@@ -328,8 +328,8 @@ describe("pages institutionnelles et légales", () => {
 describe("pages fixes", () => {
   const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
 
-  it("le titre SEO de l'admin remplace celui codé pour le chemin de la page", () => {
-    const html = seo.renderPage(
+  it("le titre SEO de l'admin remplace celui codé pour le chemin de la page", async () => {
+    const html = await seo.renderPage(
       { pathname: "/fr/urunler", html: SHELL },
       override("/urunler", "fr", { title: "CATALOGUE ADMIN" }),
     );
@@ -380,8 +380,8 @@ describe("données structurées", () => {
     return JSON.parse(match?.[1] ?? "{}");
   };
 
-  it("l'accueil déclare une FAQ dont les réponses sont traduites", () => {
-    const html = seo.renderPage({ pathname: "/fr", html: SHELL });
+  it("l'accueil déclare une FAQ dont les réponses sont traduites", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/fr", html: SHELL });
     const faq = graphOf(html)["@graph"].find((n) => n["@type"] === "FAQPage") as
       | { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }
       | undefined;
@@ -397,8 +397,8 @@ describe("données structurées", () => {
     }
   });
 
-  it("le catalogue est déclaré comme une collection de la bonne langue", () => {
-    const html = seo.renderPage({ pathname: "/tr/urunler", html: SHELL });
+  it("le catalogue est déclaré comme une collection de la bonne langue", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/tr/urunler", html: SHELL });
     const page = graphOf(html)["@graph"].find((n) => n["@type"] === "CollectionPage") as
       | { inLanguage: string; url: string }
       | undefined;
@@ -407,8 +407,8 @@ describe("données structurées", () => {
     expect(page?.url).toContain("/tr/urunler");
   });
 
-  it("l'accueil ne déclare ni collection ni offre de produit", () => {
-    const graph = graphOf(seo.renderPage({ pathname: "/fr", html: SHELL }))["@graph"];
+  it("l'accueil ne déclare ni collection ni offre de produit", async () => {
+    const graph = graphOf(await seo.renderPageAsync({ pathname: "/fr", html: SHELL }))["@graph"];
     expect(graph.some((n) => n["@type"] === "CollectionPage")).toBe(false);
     expect(graph.some((n) => n["@type"] === "Product")).toBe(false);
   });
@@ -442,16 +442,16 @@ describe("robots.txt et llms.txt", () => {
 describe("corps pré-rendu", () => {
   const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
 
-  it("sert le texte publié dans le CMS, pas celui du dictionnaire", () => {
-    const html = seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
+  it("sert le texte publié dans le CMS, pas celui du dictionnaire", async () => {
+    const html = await seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
       home: { fr: { "hero.title1": "TITRE DEPUIS LE CMS" } },
     });
 
     expect(html).toContain("TITRE DEPUIS LE CMS");
   });
 
-  it("retombe sur les clés transverses (`global`) puis sur le dictionnaire", () => {
-    const html = seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
+  it("retombe sur les clés transverses (`global`) puis sur le dictionnaire", async () => {
+    const html = await seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
       global: { fr: { "nav.home": "Accueil CMS" } },
     });
 

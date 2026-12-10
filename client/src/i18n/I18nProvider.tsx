@@ -25,6 +25,12 @@ type I18nValue = {
   isRtl: boolean;
   /** Contenu éditorial brut (utile aux écrans d'administration). */
   content: ContentMap;
+  /**
+   * Réglages saisis dans Admin → Réglages (`site_settings`). Le code les lit
+   * avec un repli : une valeur absente laisse la constante compilée en place,
+   * donc un réglage vide ne casse jamais une page.
+   */
+  settings: Record<string, string>;
 };
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -59,9 +65,11 @@ function pathWithLocale(l: Locale): string {
 export function I18nProvider({
   children,
   content = {},
+  settings = {},
 }: {
   children: ReactNode;
   content?: ContentMap;
+  settings?: Record<string, string>;
 }) {
   const [locale, setLocaleState] = useState<Locale>(detectInitial);
 
@@ -123,8 +131,9 @@ export function I18nProvider({
       dir: LOCALE_META[locale].dir,
       isRtl: LOCALE_META[locale].dir === "rtl",
       content,
+      settings,
     };
-  }, [locale, setLocale, content]);
+  }, [locale, setLocale, content, settings]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
@@ -133,6 +142,23 @@ export function useI18n(): I18nValue {
   const ctx = useContext(I18nContext);
   if (!ctx) throw new Error("useI18n must be used within <I18nProvider>");
   return ctx;
+}
+
+/**
+ * Réglages de société éditables depuis Admin → Réglages.
+ *
+ * `useCompany()` renvoie les valeurs saisies en base et, pour chaque champ non
+ * renseigné, la constante de `content/legal.ts` : les pages ne peuvent pas
+ * afficher un blanc parce qu'un réglage a été vidé. Les clés suivent celles de
+ * `site_settings` (`company.legal`, `contact.tax_number`, …).
+ */
+export function useCompany() {
+  const { settings } = useI18n();
+  const read = (key: string, fallback: string) => {
+    const v = settings[key];
+    return typeof v === "string" && v.trim() ? v.trim() : fallback;
+  };
+  return { read, settings };
 }
 
 /** Picks the right column of a multilingual record (product names, specs…). */
