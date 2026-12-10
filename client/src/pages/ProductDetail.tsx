@@ -4,6 +4,7 @@ import { ZoomIn } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized, useCompany } from "@/i18n/I18nProvider";
+import { INC_TRANSLATIONS, translateTrDate } from "@/content/inc-translations";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,9 @@ import { ProductVisual } from "@/components/ProductVisual";
  * code stock, plateforme et demande de devis. On reprend la même structure
  * d'information, avec le code stock (ou le NSN) comme identifiant d'URL.
  */
+// Index INC construit une fois pour toutes (393 entrées).
+const INC_INDEX = new Map(INC_TRANSLATIONS.map((row) => [row.raw.trim(), row]));
+
 export default function ProductDetail() {
 
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
@@ -101,6 +105,24 @@ export default function ProductDetail() {
     if (key.startsWith("uretici")) return t("detail.attrManufacturer");
     if (key.startsWith("parca numarasi")) return t("detail.attrPartNumber");
     return raw;
+  };
+
+  // Les valeurs INC arrivent de la base en turc : "22602 ( GÖRME, SONSUZLUK )".
+  // On ne traduit que la désignation, le code reste identique.
+  const attributeValue = (raw: string): string => {
+    if (!raw) return raw;
+    if (locale === "tr") return raw;
+    const hit = INC_INDEX.get(raw.trim());
+    if (!hit) return raw;
+    return locale === "ru" ? hit.ru : hit.en;
+  };
+
+  // Les dates d'attribution NSN sont aussi stockées en turc ("15 NISAN 1974").
+  const attributeValueI18n = (label: string, value: string): string => {
+    if (locale === "tr") return value;
+    const l = label.toLowerCase();
+    if (l.startsWith("nsn atama") || l.includes("nsn assignment")) return translateTrDate(value, locale);
+    return attributeValue(value);
   };
 
   if (detail.isLoading) {
@@ -257,7 +279,7 @@ export default function ProductDetail() {
                         {attributeLabel(attribute.label)}
                       </dt>
                       <dd className="font-mono text-sm text-ink" dir="ltr">
-                        {attribute.value}
+                        {attributeValueI18n(attribute.label, attribute.value)}
                       </dd>
                     </div>
                   ))}

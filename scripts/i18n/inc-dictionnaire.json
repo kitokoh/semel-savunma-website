@@ -1,0 +1,1558 @@
+{
+ "GÖRME, SONSUZLUK": [
+  "SIGHTING, INFINITY",
+  "Прицел, бесконечность"
+ ],
+ "PERISKOP, ZIRHLI ARAÇ": [
+  "PERISCOPE, ARMORED VEHICLE",
+  "Перископ, бронетранспортёр"
+ ],
+ "BAŞLIK, OPTİK CİHAZ": [
+  "HEAD, OPTICAL INSTRUMENT",
+  "Головка, оптический прибор"
+ ],
+ "PENCERE, OPTİK ALET": [
+  "WINDOW, OPTICAL INSTRUMENT",
+  "Окно, оптический прибор"
+ ],
+ "ÇEYREK, ATIŞ KONTROL": [
+  "QUADRANT, FIRE CONTROL",
+  "Квадрант, управление огнём"
+ ],
+ "KABUK, ELEKTRİK KONNEKTÖRÜ": [
+  "SHELL, ELECTRICAL CONNECTOR",
+  "Корпус, электрический соединитель"
+ ],
+ "PİSTONLU, TABANCA GAZ SİLİNDİR": [
+  "PISTON, HAND GAS CYLINDER",
+  "Поршень, газовый цилиндр пистолета"
+ ],
+ "RULMAN, KÜRESEL, ROTA UCU": [
+  "BEARING, SPHERICAL, ROD END",
+  "Подшипник, сферический, наконечник тяги"
+ ],
+ "IŞIK, KUBBE": [
+  "LIGHT, DOME",
+  "Светильник, купольный"
+ ],
+ "FLAŞÖR, TERMAL": [
+  "FLASHER, THERMAL",
+  "Проблесковый маяк, тепловой"
+ ],
+ "VANA, YANGIN SÖNDÜRÜCÜ": [
+  "VALVE, FIRE EXTINGUISHER",
+  "Клапан, огнетушитель"
+ ],
+ "DİRSEK, BORUDAN BORUYA": [
+  "ELBOW, PIPE TO PIPE",
+  "Угольник, труба к трубе"
+ ],
+ "FİLTRE, SIVI": [
+  "FILTER, FLUID",
+  "Фильтр, жидкостный"
+ ],
+ "POMPA, DÖNER": [
+  "PUMP, ROTARY",
+  "Насос, роторный"
+ ],
+ "HORTUM, METALİK OLMAYAN": [
+  "HOSE, NONMETALLIC",
+  "Шланг, неметаллический"
+ ],
+ "BURULMA ÇUBUĞU, SÜSPANSIYON": [
+  "TORSION BAR, SUSPENSION",
+  "Торсион, подвеска"
+ ],
+ "AMORTİSÖR, DİREKT ETKİ": [
+  "SHOCK ABSORBER, DIRECT ACTION",
+  "Амортизатор, прямого действия"
+ ],
+ "BAR, STABILIZATÖR": [
+  "BAR, STABILIZER",
+  "Штанга, стабилизатор"
+ ],
+ "PARÇA KITI, MEKANIK ŞANZIMAN": [
+  "PARTS KIT, MECHANICAL TRANSMISSION",
+  "Комплект деталей, механическая трансмиссия"
+ ],
+ "PERVANE ŞAFTI, ARAÇ DIŞI": [
+  "PROPELLER SHAFT, NONVEHICULAR",
+  "Карданный вал, неавтомобильный"
+ ],
+ "PARÇA KİTİ, ÜNİVERSAL BAĞLANTI": [
+  "PARTS KIT, UNIVERSAL JOINT",
+  "Комплект деталей, универсальный шарнир"
+ ],
+ "DİSK, DEBRİYAJ, ARAÇ": [
+  "DISK, CLUTCH, VEHICULAR",
+  "Диск, сцепление, автомобильный"
+ ],
+ "PARÇA KITI, ÜNIVERSAL MAFSAL": [
+  "PARTS KIT, UNIVERSAL JOINT",
+  "Комплект деталей, универсальный шарнир"
+ ],
+ "VITES ÇATALI, ARAÇ": [
+  "SHIFT FORK, VEHICULAR",
+  "Вилка переключения передач, автомобильная"
+ ],
+ "MANŞON, ŞANZIMAN": [
+  "SLEEVE, TRANSMISSION",
+  "Втулка, коробка передач"
+ ],
+ "BOYUNDURUK, ÜNIVERSAL MAFSAL, ARAÇ": [
+  "YOKE, UNIVERSAL JOINT, VEHICULAR",
+  "Вилка, универсальный шарнир, автомобильная"
+ ],
+ "PARÇA KITI, HIDROLIK ŞANZIMAN": [
+  "PARTS KIT, HYDRAULIC TRANSMISSION",
+  "Комплект деталей, гидравлическая трансмиссия"
+ ],
+ "DEBRİYAJ, POZİTİF, ARAÇ": [
+  "CLUTCH, POSITIVE, VEHICULAR",
+  "Сцепление, кулачковое, автомобильное"
+ ],
+ "MİL, DİNGİL, OTOMOTİV": [
+  "SHAFT, AXLE, AUTOMOTIVE",
+  "Вал, ось, автомобильный"
+ ],
+ "ÜNIVERSAL MAFSAL, ARAÇ": [
+  "UNIVERSAL JOINT, VEHICULAR",
+  "Универсальный шарнир, автомобильный"
+ ],
+ "PARÇA KITI, HAVA-HIDROLIK FREN KÖLE SILINDIRI": [
+  "PARTS KIT, AIR-HYDRAULIC BRAKE SLAVE CYLINDER",
+  "Комплект деталей, пневмогидравлический рабочий цилиндр тормоза"
+ ],
+ "SİLİNDİR MONTAJI, ÇALIŞTIRMA, LİNEER": [
+  "CYLINDER ASSEMBLY, ACTUATING, LINEAR",
+  "Цилиндр в сборе, приводной, линейный"
+ ],
+ "KOL MONTAJI, PIVOT, PALET SÜSPANSIYONU": [
+  "ARM ASSEMBLY, PIVOT, TRACK SUSPENSION",
+  "Рычаг в сборе, поворотный, подвеска гусеницы"
+ ],
+ "BAĞLANTI, FREN PABUCU, AYAR KOLI0": [
+  "LINK, BRAKE SHOE, ADJUSTING",
+  "Тяга, тормозная колодка, регулировочная"
+ ],
+ "GÖBEK, TEKERLEK, ARAÇ": [
+  "HUB, WHEEL, VEHICULAR",
+  "Ступица, колесо, автомобильная"
+ ],
+ "GÖVDE, VANA": [
+  "BODY, VALVE",
+  "Корпус, клапан"
+ ],
+ "SİLİNDİR MONTAJI, HİDROLİK FRENJİ, MASTER": [
+  "CYLINDER ASSEMBLY, HYDRAULIC BRAKE, MASTER",
+  "Цилиндр в сборе, гидравлический тормозной, главный"
+ ],
+ "TEKERLEK, KATI KAUÇUK LASTIK": [
+  "WHEEL, SOLID RUBBER TIRE",
+  "Колесо, массивная резиновая шина"
+ ],
+ "PARÇA KİTİ, HİDROLİK AKÜMÜLATÖR": [
+  "PARTS KIT, HYDRAULIC ACCUMULATOR",
+  "Комплект деталей, гидроаккумулятор"
+ ],
+ "PARÇA KITI, HIDROLIK FREN ANA SILINDIRI ASSEMBLY0": [
+  "PARTS KIT, HYDRAULIC BRAKE MASTER CYLINDER ASSEMBLY",
+  "Комплект деталей, главный тормозной цилиндр в сборе"
+ ],
+ "JANT, TEKERLEK, PNÖMATİK LASTİK": [
+  "RIM, WHEEL, PNEUMATIC TIRE",
+  "Обод, колесо, пневматическая шина"
+ ],
+ "ROT BAŞI, DIREKSIYON": [
+  "TIE ROD END, STEERING",
+  "Наконечник рулевой тяги, рулевое управление"
+ ],
+ "ROT, DİREKSİYON": [
+  "TIE ROD, STEERING",
+  "Рулевая тяга, рулевое управление"
+ ],
+ "AVARA KOLU, DIREKSIYON, ARAÇ": [
+  "IDLER ARM, STEERING, VEHICULAR",
+  "Промежуточный рычаг, рулевое управление, автомобильный"
+ ],
+ "KOL, DİREKSİYON DİŞLİSİ": [
+  "ARM, STEERING GEAR",
+  "Рычаг, рулевой механизм"
+ ],
+ "SÜRÜKLEME BAĞLANTISI, DIREKSIYON": [
+  "DRAG LINK, STEERING",
+  "Продольная рулевая тяга"
+ ],
+ "ROTOR, DİSK FREN": [
+  "ROTOR, DISC BRAKE",
+  "Ротор, дисковый тормоз"
+ ],
+ "DİREKSİYON DİŞLİSİ": [
+  "STEERING GEAR",
+  "Рулевой механизм"
+ ],
+ "PARÇA KITI, KALIPER, DISK FREN": [
+  "PARTS KIT, CALIPER, DISC BRAKE",
+  "Комплект деталей, суппорт, дисковый тормоз"
+ ],
+ "FREN PABUCU SETİ": [
+  "BRAKE SHOE SET",
+  "Комплект тормозных колодок"
+ ],
+ "BALATA, SÜRTÜNME": [
+  "LINING, FRICTION",
+  "Накладка, фрикционная"
+ ],
+ "PARÇA KİTİ, ROTİL": [
+  "PARTS KIT, BALL JOINT",
+  "Комплект деталей, шаровой шарнир"
+ ],
+ "KİLİT, KOLTUK, SIRT": [
+  "LOCK, SEAT, BACK",
+  "Замок, сиденье, спинка"
+ ],
+ "KOLTUK, ARAÇ": [
+  "SEAT, VEHICULAR",
+  "Сиденье, автомобильное"
+ ],
+ "MANDAL, KAPI, ARAÇ": [
+  "LATCH, DOOR, VEHICULAR",
+  "Защёлка, дверь, автомобильная"
+ ],
+ "MINDER, KOLTUK, ARAÇ": [
+  "CUSHION, SEAT, VEHICULAR",
+  "Подушка, сиденье, автомобильная"
+ ],
+ "MINDER, KOLTUK ARKALIĞI, ARAÇ": [
+  "CUSHION, SEAT BACK, VEHICULAR",
+  "Подушка, спинка сиденья, автомобильная"
+ ],
+ "BIÇAK, ÖN CAM SILECEĞI": [
+  "BLADE, WINDSHIELD WIPER",
+  "Щётка, стеклоочиститель"
+ ],
+ "AYNA BAŞLIĞI, ARAÇ": [
+  "MIRROR HEAD, VEHICULAR",
+  "Головка зеркала, автомобильная"
+ ],
+ "ŞALTER, STOP LAMBASI, OTOMOTİV": [
+  "SWITCH, STOP LIGHT, AUTOMOTIVE",
+  "Выключатель, стоп-сигнал, автомобильный"
+ ],
+ "KAPAK, DOLGU AÇMA": [
+  "COVER, FILLER OPENING",
+  "Крышка, заливная горловина"
+ ],
+ "KURŞUN, ELEKTRİKLİ": [
+  "LEAD, ELECTRICAL",
+  "Провод, электрический"
+ ],
+ "SİLİNDİR MONTAJI, ÇALIŞTIRMA, DOĞRUSAL": [
+  "CYLINDER ASSEMBLY, ACTUATING, LINEAR",
+  "Цилиндр в сборе, приводной, линейный"
+ ],
+ "ANAHTAR, IŞIN SEÇME, FAR": [
+  "SWITCH, BEAM SELECTING, HEADLIGHT",
+  "Переключатель, выбор света, фара"
+ ],
+ "MODİFİKASYON KİTİ, ARAÇ EKİPMAN BİLEŞENLERİ": [
+  "MODIFICATION KIT, VEHICULAR EQUIPMENT COMPONENTS",
+  "Комплект доработки, компоненты автомобильного оборудования"
+ ],
+ "VALF, PNÖMATİK LASTİK": [
+  "VALVE, PNEUMATIC TIRE",
+  "Клапан, пневматическая шина"
+ ],
+ "BÖLME, HAVA AKIŞI, UÇAKSIZ PISTONLU MOTOR": [
+  "BAFFLE, AIR FLOW, NONAIRCRAFT PISTON ENGINE",
+  "Дефлектор, воздушный поток, неавиационный поршневой двигатель"
+ ],
+ "KOLTUK, HELİSEL BASTIRMA YAYI": [
+  "SPRING, HELICAL, COMPRESSION",
+  "Пружина, винтовая, сжатия"
+ ],
+ "KİLİT, VALF YAYI TUTUCU": [
+  "LOCK, VALVE SPRING RETAINER",
+  "Замок, тарелка пружины клапана"
+ ],
+ "HALKA, PİSTON": [
+  "RING, PISTON",
+  "Кольцо, поршневое"
+ ],
+ "EKSANTRIK MİLİ, MOTOR": [
+  "CAMSHAFT, ENGINE",
+  "Распределительный вал, двигатель"
+ ],
+ "SİLİNDİR KAPAĞI, DİZEL MOTOR": [
+  "CYLINDER HEAD, DIESEL ENGINE",
+  "Головка цилиндра, дизельный двигатель"
+ ],
+ "PARÇA KITI, PISTON GRUBU, MOTOR": [
+  "PARTS KIT, PISTON ASSEMBLY, ENGINE",
+  "Комплект деталей, поршневой узел, двигатель"
+ ],
+ "MOTOR BLOĞU MONTAJI, DIESEL0": [
+  "ENGINE BLOCK ASSEMBLY, DIESEL",
+  "Блок цилиндров в сборе, дизельный"
+ ],
+ "İTME ÇUBUĞU, MOTOR POPET VALFI": [
+  "PUSH ROD, ENGINE POPPET VALVE",
+  "Штанга толкателя, клапан двигателя"
+ ],
+ "BIYEL KOLU, PİSTON": [
+  "CONNECTING ROD, PISTON",
+  "Шатун, поршень"
+ ],
+ "GÖVDE, MEKANİK TAHRİK": [
+  "HOUSING, MECHANICAL DRIVE",
+  "Корпус, механический привод"
+ ],
+ "PİSTONLU, İÇTEN YANMALI MOTOR": [
+  "PISTON, INTERNAL COMBUSTION ENGINE",
+  "Поршень, двигатель внутреннего сгорания"
+ ],
+ "MANIFOLD, EMİŞ": [
+  "MANIFOLD, INTAKE",
+  "Коллектор, впускной"
+ ],
+ "HALKA SETİ, PİSTON": [
+  "RING SET, PISTON",
+  "Комплект колец, поршневой"
+ ],
+ "KÜLBÜTÖR KOLU, MOTOR POPET VALFI": [
+  "ROCKER ARM, ENGINE POPPET VALVE",
+  "Коромысло, клапан двигателя"
+ ],
+ "KILAVUZ, VALF GÖVDESI": [
+  "GUIDE, VALVE STEM",
+  "Втулка, стержень клапана"
+ ],
+ "YAY, SARMAL, SIKIŞTIRMA": [
+  "SPRING, HELICAL, COMPRESSION",
+  "Пружина, винтовая, сжатия"
+ ],
+ "ŞAFT, OMUZLU": [
+  "SHAFT, SHOULDERED",
+  "Вал, ступенчатый"
+ ],
+ "DİŞLİ, HELİS": [
+  "GEAR, HELICAL",
+  "Шестерня, косозубая"
+ ],
+ "PARÇA KITI, KÜLBÜTÖR KOLU KAPAĞI": [
+  "PARTS KIT, ROCKER ARM COVER",
+  "Комплект деталей, крышка коромысел"
+ ],
+ "SİLİNDİR KOVANI": [
+  "SLEEVE, CYLINDER",
+  "Гильза, цилиндровая"
+ ],
+ "YAĞ POMPASI KOMPLESI, MOTOR": [
+  "OIL PUMP ASSEMBLY, ENGINE",
+  "Масляный насос в сборе, двигатель"
+ ],
+ "KRANK MİLİ, MOTOR": [
+  "CRANKSHAFT, ENGINE",
+  "Коленчатый вал, двигатель"
+ ],
+ "PİM, PİSTON": [
+  "PIN, PISTON",
+  "Палец, поршневой"
+ ],
+ "İTİCİ, MOTOR POPPET VALF": [
+  "TAPPET, ENGINE POPPET VALVE",
+  "Толкатель, клапан двигателя"
+ ],
+ "YAĞ TAVASI": [
+  "PAN, OIL",
+  "Поддон, масляный"
+ ],
+ "FİLTRE ELEMANI, SIVI": [
+  "FILTER ELEMENT, FLUID",
+  "Фильтроэлемент, жидкостный"
+ ],
+ "PARÇA KITI, YAKIT ENJEKSIYON MEMESI": [
+  "PARTS KIT, FUEL INJECTION NOZZLE",
+  "Комплект деталей, форсунка впрыска топлива"
+ ],
+ "DOLGU BOYNU, ARAÇ BILEŞENLERI": [
+  "FILLER NECK, VEHICULAR COMPONENTS",
+  "Заливная горловина, автомобильные компоненты"
+ ],
+ "NOZUL, YAKIT ENJEKSİYONU": [
+  "NOZZLE, FUEL INJECTION",
+  "Форсунка, впрыск топлива"
+ ],
+ "PARÇA KITI, YAKIT POMPASININ ÖLÇÜLMESI VE DAĞITILMASI": [
+  "PARTS KIT, FUEL PUMP METERING AND DISTRIBUTING",
+  "Комплект деталей, топливный насос дозирования и распределения"
+ ],
+ "KAPAK, DOLUM AÇMA": [
+  "CAP, FILLER OPENING",
+  "Пробка, заливная горловина"
+ ],
+ "PARÇA KITI, YAKIT ENJEKTÖRÜ, DIZEL MOTOR": [
+  "PARTS KIT, FUEL INJECTOR, DIESEL ENGINE",
+  "Комплект деталей, топливная форсунка, дизельный двигатель"
+ ],
+ "PARÇA KITI, MOTOR YAKIT POMPASI": [
+  "PARTS KIT, ENGINE FUEL PUMP",
+  "Комплект деталей, топливный насос двигателя"
+ ],
+ "PARÇA KİTİ, KARBÜRATÖR": [
+  "PARTS KIT, CARBURETOR",
+  "Комплект деталей, карбюратор"
+ ],
+ "EKSANTRIK MILI, ÖLÇÜM VE DAĞITIM, YAKIT POMPASI": [
+  "CAMSHAFT, METERING AND DISTRIBUTING, FUEL PUMP",
+  "Кулачковый вал, дозирование и распределение, топливный насос"
+ ],
+ "KARBÜRATÖR, ŞAMANDIRA": [
+  "CARBURETOR, FLOAT",
+  "Карбюратор, поплавковый"
+ ],
+ "PÜSKÜRTME UCU, NOZUL, UÇAK DIŞI YAKIT ENJEKTÖRÜ": [
+  "SPRAY TIP, NOZZLE, NONAIRCRAFT FUEL INJECTOR",
+  "Распылитель, форсунка, неавиационная топливная форсунка"
+ ],
+ "POMPA, YAKIT, ÖLÇÜM VE DAĞITIM": [
+  "PUMP, FUEL, METERING AND DISTRIBUTING",
+  "Насос, топливный, дозирования и распределения"
+ ],
+ "MANŞON, SOĞUTMA, YAKIT ENJEKSIYON NOZULU": [
+  "SLEEVE, COOLING, FUEL INJECTION NOZZLE",
+  "Втулка, охлаждающая, форсунка впрыска топлива"
+ ],
+ "POMPA, YAKIT, KAM AKTÜATÖRLÜ": [
+  "PUMP, FUEL, CAM ACTUATED",
+  "Насос, топливный, кулачковый"
+ ],
+ "ENJEKTÖR TERTIBATI, YAKIT": [
+  "INJECTOR ASSEMBLY, FUEL",
+  "Форсунка в сборе, топливная"
+ ],
+ "PARÇA KITI, ELEKTRIK MOTORU MARŞ MOTORU": [
+  "PARTS KIT, ELECTRIC MOTOR STARTER",
+  "Комплект деталей, электрический стартер"
+ ],
+ "MARŞ MOTORU, MOTOR, ELEKTRİKLİ": [
+  "STARTER, MOTOR, ELECTRIC",
+  "Стартер, двигатель, электрический"
+ ],
+ "REGÜLATÖR, MOTOR JENERATÖRÜ": [
+  "REGULATOR, ENGINE GENERATOR",
+  "Регулятор, генератор двигателя"
+ ],
+ "JENERATÖR, MOTOR AKSESUARI": [
+  "GENERATOR, ENGINE ACCESSORY",
+  "Генератор, принадлежность двигателя"
+ ],
+ "RÖLE, ELEKTROMANYETİK": [
+  "RELAY, ELECTROMAGNETIC",
+  "Реле, электромагнитное"
+ ],
+ "ROTOR, JENERATÖR": [
+  "ROTOR, GENERATOR",
+  "Ротор, генератор"
+ ],
+ "RÖLE-SOLENOID, MOTOR YOL VERICI, ELEKTRIKLI": [
+  "RELAY-SOLENOID, ENGINE STARTER, ELECTRIC",
+  "Реле-соленоид, стартер двигателя, электрический"
+ ],
+ "PARÇA KITI, MOTOR JENERATÖRÜ": [
+  "PARTS KIT, ENGINE GENERATOR",
+  "Комплект деталей, генератор двигателя"
+ ],
+ "SÜRÜCÜ, MOTOR, ELEKTRIKLI MARŞ MOTORU": [
+  "DRIVE, ENGINE, ELECTRIC STARTER",
+  "Привод, двигатель, электрический стартер"
+ ],
+ "PARÇA KİTİ, BAŞLANGIÇ TAHRIKI": [
+  "PARTS KIT, STARTER DRIVE",
+  "Комплект деталей, привод стартера"
+ ],
+ "KOL, AYARLAMA, KAYIŞ GERGINLIĞI": [
+  "ARM, ADJUSTING, BELT TENSION",
+  "Рычаг, регулировочный, натяжение ремня"
+ ],
+ "ÇARK, FAN, EKSENEL": [
+  "IMPELLER, FAN, AXIAL",
+  "Рабочее колесо, вентилятор, осевое"
+ ],
+ "ÖRTÜ, FAN, RADYATÖR": [
+  "SHROUD, FAN, RADIATOR",
+  "Кожух, вентилятор, радиатор"
+ ],
+ "PARÇA KITI, MOTOR SU POMPASI": [
+  "PARTS KIT, ENGINE WATER PUMP",
+  "Комплект деталей, водяной насос двигателя"
+ ],
+ "KABLO MONTAJI, GÜÇ, ELEKTRIK": [
+  "CABLE ASSEMBLY, POWER, ELECTRICAL",
+  "Кабельный узел, силовой, электрический"
+ ],
+ "POMPA, SOĞUTMA SISTEMI, MOTOR": [
+  "PUMP, COOLING SYSTEM, ENGINE",
+  "Насос, система охлаждения, двигатель"
+ ],
+ "ÇEKIRDEK MONTAJI, SIVI SOĞUTUCU": [
+  "CORE ASSEMBLY, FLUID COOLER",
+  "Сердцевина в сборе, жидкостный охладитель"
+ ],
+ "FİLTRE ELEMANI, EMİŞ HAVASI TEMİZLEYİCİ": [
+  "FILTER ELEMENT, INTAKE AIR CLEANER",
+  "Фильтроэлемент, воздухоочиститель впуска"
+ ],
+ "ISITICI, SOĞUTMA SIVISI, MOTOR": [
+  "HEATER, ENGINE COOLANT",
+  "Подогреватель, охлаждающая жидкость, двигатель"
+ ],
+ "REGÜLATÖR, DİZEL MOTOR": [
+  "REGULATOR, DIESEL ENGINE",
+  "Регулятор, дизельный двигатель"
+ ],
+ "FLANŞ, EGZOZ BORUSU": [
+  "FLANGE, EXHAUST PIPE",
+  "Фланец, выхлопная труба"
+ ],
+ "GÖVDE, YAĞ POMPASI TERTIBATI, UÇAKSIZ MOTOR": [
+  "HOUSING, OIL PUMP ASSEMBLY, NONAIRCRAFT ENGINE",
+  "Корпус, масляный насос в сборе, неавиационный двигатель"
+ ],
+ "SENSÖR, EGR VALFI, EMISYON KONTROLÜ": [
+  "SENSOR, EGR VALVE, EMISSION CONTROL",
+  "Датчик, клапан EGR, контроль выбросов"
+ ],
+ "DİŞLİ, DİŞLİ": [
+  "GEAR, GEAR",
+  "Шестерня, зубчатая"
+ ],
+ "DİŞLİ TAKIMI, KONİK, EŞLEŞMİŞ": [
+  "GEAR SET, BEVEL, MATCHED",
+  "Комплект шестерён, конический, подобранный"
+ ],
+ "TAHRİK ÜNİTESİ, AÇI": [
+  "DRIVE UNIT, ANGULAR",
+  "Приводной блок, угловой"
+ ],
+ "KAPLİN, MİL, ESNEK": [
+  "COUPLING, SHAFT, FLEXIBLE",
+  "Муфта, вал, гибкая"
+ ],
+ "FLANŞ, EŞLIKÇI, ARAÇ DIŞI ÜNIVERSAL BAĞLANTI": [
+  "FLANGE, COMPANION, NONVEHICULAR UNIVERSAL JOINT",
+  "Фланец, ответный, неавтомобильный универсальный шарнир"
+ ],
+ "PARÇA KİTİ, MEKANİK ŞANZIMAN": [
+  "PARTS KIT, MECHANICAL TRANSMISSION",
+  "Комплект деталей, механическая трансмиссия"
+ ],
+ "DİŞLİ, SPUR": [
+  "GEAR, SPUR",
+  "Шестерня, прямозубая"
+ ],
+ "VITES KAYMALI DEBRIYAJ, DÜZ": [
+  "CLUTCH, SLIDING, STRAIGHT",
+  "Сцепление, скользящее, прямое"
+ ],
+ "DİŞLİ KÜMESİ": [
+  "GEAR CLUSTER",
+  "Блок шестерён"
+ ],
+ "DİŞLİ TAKIMI ( EĞİL, EŞLEŞTİRİLMİŞ": [
+  "GEAR SET, BEVEL, MATCHED",
+  "Комплект шестерён, конический, подобранный"
+ ],
+ "VANA, AKIŞ KONTROLÜ": [
+  "VALVE, FLOW CONTROL",
+  "Клапан, регулирование потока"
+ ],
+ "DİŞLİ, EĞİK": [
+  "GEAR, HELICAL",
+  "Шестерня, косозубая"
+ ],
+ "ŞAFT, DÜZ": [
+  "SHAFT, STRAIGHT",
+  "Вал, прямой"
+ ],
+ "SİLİNDİR, ÇALIŞTIRMA, DOĞRUSAL": [
+  "CYLINDER, ACTUATING, LINEAR",
+  "Цилиндр, приводной, линейный"
+ ],
+ "BRAKET, GÖZ, DÖNER ŞAFT": [
+  "BRACKET, EYE, ROTATING SHAFT",
+  "Кронштейн, проушина, вращающийся вал"
+ ],
+ "DİŞLİ MİLİ, SPUR": [
+  "GEAR SHAFT, SPUR",
+  "Вал-шестерня, прямозубый"
+ ],
+ "GÖBEK, GÖVDE": [
+  "HUB, BODY",
+  "Ступица, корпус"
+ ],
+ "PLAKA, TUTUCU, ŞAFT": [
+  "PLATE, RETAINER, SHAFT",
+  "Пластина, фиксатор, вал"
+ ],
+ "KAFA, HİDROLİK MOTOR-POMPA": [
+  "HEAD, HYDRAULIC MOTOR-PUMP",
+  "Головка, гидромотор-насос"
+ ],
+ "BAĞLANTI BAĞLANTISI, RIJIT": [
+  "COUPLING, RIGID",
+  "Соединение, жёсткое"
+ ],
+ "DİRSEK, TÜP": [
+  "ELBOW, TUBE",
+  "Угольник, трубка"
+ ],
+ "RULMAN, BILYA, ROT BAŞI": [
+  "BEARING, BALL, ROD END",
+  "Подшипник, шариковый, наконечник тяги"
+ ],
+ "BURÇ, KOVAN": [
+  "BUSHING, SLEEVE",
+  "Втулка, гильза"
+ ],
+ "RULMAN SETİ, KOVAN": [
+  "BEARING SET, SLEEVE",
+  "Комплект подшипников, втулка"
+ ],
+ "RULMAN, YIKAYICI, İTME": [
+  "BEARING, WASHER, THRUST",
+  "Подшипник, шайба, упорный"
+ ],
+ "RULMAN, DÜZ, ÇUBUK BAŞI": [
+  "BEARING, PLAIN, ROD END",
+  "Подшипник, скольжения, наконечник тяги"
+ ],
+ "RULMAN YARIM SET, MANŞON": [
+  "BEARING HALF SET, SLEEVE",
+  "Полукомплект подшипников, втулка"
+ ],
+ "GÖVDE, RULMAN ÜNİTESİ": [
+  "HOUSING, BEARING UNIT",
+  "Корпус, подшипниковый узел"
+ ],
+ "VİDA, KAPAK, ALTIGEN BAŞLI": [
+  "SCREW, CAP, HEXAGON HEAD",
+  "Винт, с шестигранной головкой"
+ ],
+ "PARÇA KİTİ, ELEKTRİK MOTORU BAŞLATICI": [
+  "PARTS KIT, ELECTRIC MOTOR STARTER",
+  "Комплект деталей, электрический стартер"
+ ],
+ "FİLTRE KURUTUCU, SOĞUTUCU": [
+  "FILTER-DRIER, COOLER",
+  "Фильтр-осушитель, охладитель"
+ ],
+ "FAN, SIRKÜLASYON": [
+  "FAN, CIRCULATING",
+  "Вентилятор, циркуляционный"
+ ],
+ "KOMPRESÖR ÜNİTESİ, PISTONLU": [
+  "COMPRESSOR UNIT, PISTON",
+  "Компрессорный блок, поршневой"
+ ],
+ "PARÇA KITI, KOMPRESÖR": [
+  "PARTS KIT, COMPRESSOR",
+  "Комплект деталей, компрессор"
+ ],
+ "POMPA, HİDROLİK ŞAHMERDAN, ELLE TAHRIKLI": [
+  "PUMP, HYDRAULIC RAM, HAND DRIVEN",
+  "Насос, гидравлический, с ручным приводом"
+ ],
+ "POMPA, EKSENEL PİSTONLAR": [
+  "PUMP, AXIAL PISTONS",
+  "Насос, аксиально-поршневой"
+ ],
+ "KONNEKTÖR, SIVI, POMPA": [
+  "CONNECTOR, FLUID, PUMP",
+  "Соединитель, жидкостный, насос"
+ ],
+ "BRAKET, FİLTRE MONTAJI": [
+  "BRACKET, FILTER MOUNTING",
+  "Кронштейн, крепление фильтра"
+ ],
+ "SEPARATÖR , SU, SIVI YAKIT": [
+  "SEPARATOR, WATER, LIQUID FUEL",
+  "Сепаратор, вода, жидкое топливо"
+ ],
+ "PARÇA KITI, SIVI BASINÇ FILTRESI": [
+  "PARTS KIT, FLUID PRESSURE FILTER",
+  "Комплект деталей, фильтр давления жидкости"
+ ],
+ "PARÇA KITI, HAVA KURUTUCU0": [
+  "PARTS KIT, AIR DRYER",
+  "Комплект деталей, осушитель воздуха"
+ ],
+ "TÜP, BÜKÜLMÜŞ, METALİK": [
+  "TUBE, BENT, METALLIC",
+  "Трубка, гнутая, металлическая"
+ ],
+ "HORTUM, ÖNCEDEN ŞEKILLENDIRILMIŞ": [
+  "HOSE, PREFORMED",
+  "Шланг, предварительно отформованный"
+ ],
+ "ADAPTÖR, DÜZ, TÜPTEN PATRONA": [
+  "ADAPTER, STRAIGHT, TUBE TO BOSS",
+  "Переходник, прямой, трубка к бобышке"
+ ],
+ "ADAPTÖR, DÜZ, BORUDAN BORUYA": [
+  "ADAPTER, STRAIGHT, PIPE TO PIPE",
+  "Переходник, прямой, труба к трубе"
+ ],
+ "FIŞ, BORU, MANYETIK": [
+  "PLUG, TUBE, MAGNETIC",
+  "Пробка, трубка, магнитная"
+ ],
+ "MANŞON, HORTUM BAĞLANTISI": [
+  "SLEEVE, HOSE CONNECTION",
+  "Втулка, соединение шланга"
+ ],
+ "KAPLIN MONTAJI, HIZLI BAĞLANTI KESME": [
+  "COUPLING ASSEMBLY, QUICK DISCONNECT",
+  "Муфта в сборе, быстроразъёмная"
+ ],
+ "ADAPTÖR, DÜZ, FLANŞTAN HORTUMA": [
+  "ADAPTER, STRAIGHT, FLANGE TO HOSE",
+  "Переходник, прямой, фланец к шлангу"
+ ],
+ "BURÇ, BORU": [
+  "BUSHING, PIPE",
+  "Втулка, труба"
+ ],
+ "CİVATA, SIVI GEÇİŞİ": [
+  "BOLT, FLUID PASSAGE",
+  "Болт, с каналом для жидкости"
+ ],
+ "FİŞ, BORU": [
+  "PLUG, TUBE",
+  "Пробка, трубка"
+ ],
+ "DİRSEK, FLANŞTAN HORTUMA": [
+  "ELBOW, FLANGE TO HOSE",
+  "Угольник, фланец к шлангу"
+ ],
+ "DİRSEK, BORU": [
+  "ELBOW, PIPE",
+  "Угольник, труба"
+ ],
+ "KAPLİN, BORU": [
+  "COUPLING, PIPE",
+  "Муфта, труба"
+ ],
+ "TEE, FLANŞTAN BORUYA": [
+  "TEE, FLANGE TO PIPE",
+  "Тройник, фланец к трубе"
+ ],
+ "TEE, TÜP": [
+  "TEE, TUBE",
+  "Тройник, трубка"
+ ],
+ "FLANŞ, BORU": [
+  "FLANGE, PIPE",
+  "Фланец, труба"
+ ],
+ "REDÜKTÖR, PATRON": [
+  "REDUCER, BOSS",
+  "Переход, бобышка"
+ ],
+ "ADAPTÖR BURCU": [
+  "ADAPTER BUSHING",
+  "Переходная втулка"
+ ],
+ "MEME UCU, TÜP": [
+  "NIPPLE, TUBE",
+  "Ниппель, трубка"
+ ],
+ "KELEPÇE, HORTUM": [
+  "CLAMP, HOSE",
+  "Хомут, шланг"
+ ],
+ "ADAPTÖR, DÜZ, FLANŞTAN BORUYA": [
+  "ADAPTER, STRAIGHT, FLANGE TO PIPE",
+  "Переходник, прямой, фланец к трубе"
+ ],
+ "KAPLIN YARISI, HIZLI BAĞLANTI KESME": [
+  "COUPLING HALF, QUICK DISCONNECT",
+  "Полумуфта, быстроразъёмная"
+ ],
+ "DİRSEĞİ, TÜP": [
+  "ELBOW, TUBE",
+  "Угольник, трубка"
+ ],
+ "ADAPTÖR, DÜZ, BORUDAN PATRONA": [
+  "ADAPTER, STRAIGHT, PIPE TO BOSS",
+  "Переходник, прямой, труба к бобышке"
+ ],
+ "SERVO VALF, HİDROLİK": [
+  "SERVO VALVE, HYDRAULIC",
+  "Сервоклапан, гидравлический"
+ ],
+ "VALF, LINEER, YÖN KONTROLÜ": [
+  "VALVE, LINEAR, DIRECTIONAL CONTROL",
+  "Клапан, линейный, направляющий"
+ ],
+ "VALF, AYAR, AKIŞKAN BASINCI": [
+  "VALVE, REGULATING, FLUID PRESSURE",
+  "Клапан, регулирующий, давление жидкости"
+ ],
+ "MUSLUK, KAPATMA, VIDA GÖVDESI": [
+  "COCK, SHUTOFF, SCREW STEM",
+  "Кран, запорный, с винтовым штоком"
+ ],
+ "SÜRGÜLÜ, YÖN KONTROLLÜ LINEER VALF": [
+  "VALVE, LINEAR, DIRECTIONAL CONTROL, SPOOL",
+  "Клапан, линейный, направляющий, золотниковый"
+ ],
+ "DİŞLİ TEKERLEK": [
+  "GEAR WHEEL",
+  "Зубчатое колесо"
+ ],
+ "TERMOSTAT, AKIŞ KONTROL": [
+  "THERMOSTAT, FLOW CONTROL",
+  "Термостат, регулирование потока"
+ ],
+ "VİDA, SÜRÜCÜ": [
+  "SCREW, DRIVE",
+  "Винт, приводной"
+ ],
+ "VİDA, KAPAK, SOKET BAŞI": [
+  "SCREW, CAP, SOCKET HEAD",
+  "Винт, с внутренним шестигранником"
+ ],
+ "AYAR VİDASI": [
+  "SETSCREW",
+  "Установочный винт"
+ ],
+ "VİDA, MAKİNE": [
+  "SCREW, MACHINE",
+  "Винт, машинный"
+ ],
+ "CIVATA, MAKİNE": [
+  "BOLT, MACHINE",
+  "Болт, машинный"
+ ],
+ "SOMUN, KENDİNDEN KİLİTLİ, ALTIGEN": [
+  "NUT, SELF-LOCKING, HEXAGON",
+  "Гайка, самоконтрящаяся, шестигранная"
+ ],
+ "SAPLAMA, DÜZ": [
+  "STUD, STRAIGHT",
+  "Шпилька, прямая"
+ ],
+ "ÇIVILI, OMUZLU": [
+  "STUD, SHOULDERED",
+  "Шпилька, ступенчатая"
+ ],
+ "YIKAMACI, DÜZ": [
+  "WASHER, FLAT",
+  "Шайба, плоская"
+ ],
+ "ÇAMAŞIR MAKİNESİ, ANAHTAR": [
+  "WASHER, KEY",
+  "Шайба, стопорная"
+ ],
+ "SOMUN, DÜZ, UZATILMIŞ PUL, ÇİFT ALTIGEN": [
+  "NUT, PLAIN, EXTENDED WASHER, DOUBLE HEXAGON",
+  "Гайка, простая, с увеличенной шайбой, двойной шестигранник"
+ ],
+ "SOMUN, DÜZ, YUVARLAK": [
+  "NUT, PLAIN, ROUND",
+  "Гайка, простая, круглая"
+ ],
+ "YIKAMACI, KİLİT": [
+  "WASHER, LOCK",
+  "Шайба, стопорная"
+ ],
+ "SOMUN, KENDİNDEN KİLİTLİ, PERÇİN": [
+  "NUT, SELF-LOCKING, RIVET",
+  "Гайка, самоконтрящаяся, заклёпочная"
+ ],
+ "SOMUN, DÜZ, ALTIGEN": [
+  "NUT, PLAIN, HEXAGON",
+  "Гайка, простая, шестигранная"
+ ],
+ "PUL, OMUZLU VE GÖMME": [
+  "WASHER, SHOULDERED AND COUNTERSUNK",
+  "Шайба, ступенчатая и потайная"
+ ],
+ "YIKAYICI, YAY GERGINLIĞI": [
+  "WASHER, SPRING TENSION",
+  "Шайба, пружинная"
+ ],
+ "SOMUN, DÜZ, KAPAKLI": [
+  "NUT, PLAIN, CAP",
+  "Гайка, простая, колпачковая"
+ ],
+ "SOMUN, DÜZ, OLUKLU, ALTIGEN": [
+  "NUT, PLAIN, SLOTTED, HEXAGON",
+  "Гайка, простая, прорезная, шестигранная"
+ ],
+ "ÇAMAŞIR MAKİNESİ, GÖMME": [
+  "WASHER, COUNTERSUNK",
+  "Шайба, потайная"
+ ],
+ "SOMUN, DÜZ, UZATILMIŞ PUL, ALTIGEN": [
+  "NUT, PLAIN, EXTENDED WASHER, HEXAGON",
+  "Гайка, простая, с увеличенной шайбой, шестигранная"
+ ],
+ "PİM, YAY": [
+  "PIN, SPRING",
+  "Штифт, пружинный"
+ ],
+ "TOPLU İĞNE, ÇATAL": [
+  "PIN, COTTER",
+  "Шплинт, вилка"
+ ],
+ "PIM, DÜZ, BAŞSIZ": [
+  "PIN, STRAIGHT, HEADLESS",
+  "Штифт, прямой, без головки"
+ ],
+ "PİM, OMUZ, BAŞLI": [
+  "PIN, SHOULDER, HEADED",
+  "Штифт, ступенчатый, с головкой"
+ ],
+ "HALKA, İSTINAT": [
+  "RING, RETAINING",
+  "Кольцо, стопорное"
+ ],
+ "INSERT, VİDA DİŞ": [
+  "INSERT, SCREW THREAD",
+  "Вставка, резьбовая"
+ ],
+ "MÜHÜR, DÜZ KAPALI": [
+  "SEAL, PLAIN ENCASED",
+  "Уплотнение, простое закрытое"
+ ],
+ "CONTA SETİ": [
+  "GASKET SET",
+  "Комплект прокладок"
+ ],
+ "TUTUCU, MÜHÜR": [
+  "RETAINER, SEAL",
+  "Фиксатор, уплотнение"
+ ],
+ "MÜHÜR, DÜZ": [
+  "SEAL, PLAIN",
+  "Уплотнение, простое"
+ ],
+ "KEÇE MONTAJI, ŞAFT, YAYLI": [
+  "SEAL ASSEMBLY, SHAFT, SPRING LOADED",
+  "Уплотнение в сборе, вал, пружинное"
+ ],
+ "AMBALAJ, ÖNCEDEN ŞEKILLENDIRILMIŞ": [
+  "PACKING, PREFORMED",
+  "Уплотнение, предварительно отформованное"
+ ],
+ "CONTA, METALİK OLMAYAN ŞERİT": [
+  "GASKET, NONMETALLIC STRIP",
+  "Прокладка, неметаллическая полоса"
+ ],
+ "CONTA, METALİK OLMAYAN YUVARLAK KESİM": [
+  "GASKET, NONMETALLIC ROUND CUT",
+  "Прокладка, неметаллическая круглая"
+ ],
+ "PARÇA KITI, CONTA DEĞIŞIMI, MEKANIK EKIPMAN": [
+  "PARTS KIT, GASKET REPLACEMENT, MECHANICAL EQUIPMENT",
+  "Комплект деталей, замена прокладок, механическое оборудование"
+ ],
+ "KAPAK, ERİŞİM": [
+  "COVER, ACCESS",
+  "Крышка, доступ"
+ ],
+ "BRAKET, AÇI": [
+  "BRACKET, ANGLE",
+  "Кронштейн, угловой"
+ ],
+ "PLAKA, TUTUCU, MÜHÜR": [
+  "PLATE, RETAINER, SEAL",
+  "Пластина, фиксатор, уплотнение"
+ ],
+ "KELEPÇE, DÖNGÜ": [
+  "CLAMP, LOOP",
+  "Хомут, петлевой"
+ ],
+ "KAYIŞ, İSTINAT": [
+  "STRAP, RETAINING",
+  "Лента, фиксирующая"
+ ],
+ "BANT, İSTİNAT": [
+  "STRAP, RETAINING",
+  "Лента, фиксирующая"
+ ],
+ "GÖVDE, SANTRİFÜJ FAN": [
+  "HOUSING, CENTRIFUGAL FAN",
+  "Корпус, центробежный вентилятор"
+ ],
+ "TUTUCU, HELİSEL SIKIŞTIRMA YAYI": [
+  "RETAINER, HELICAL COMPRESSION SPRING",
+  "Фиксатор, винтовая пружина сжатия"
+ ],
+ "KLİP, YAY GERİLİMİ": [
+  "CLIP, SPRING TENSION",
+  "Зажим, пружинный"
+ ],
+ "CLEVIS, ÇUBUK UCU": [
+  "CLEVIS, ROD END",
+  "Вилка, наконечник тяги"
+ ],
+ "BRAKET, ÇİFT AÇILI": [
+  "BRACKET, DOUBLE ANGLE",
+  "Кронштейн, двойной угловой"
+ ],
+ "KAPAK, KORUYUCU, TOZ VE NEM SIZDIRMAZLIĞI": [
+  "COVER, PROTECTIVE, DUST AND MOISTURE SEAL",
+  "Крышка, защитная, от пыли и влаги"
+ ],
+ "FAIRLEAD YARISI, BORU ŞEKLINDE": [
+  "FAIRLEAD HALF, TUBULAR",
+  "Полунаправляющая, трубчатая"
+ ],
+ "KAPLIN, KELEPÇE, YIVLI": [
+  "COUPLING, CLAMP, GROOVED",
+  "Муфта, хомутовая, с канавкой"
+ ],
+ "ARA PARÇA, HALKA": [
+  "SPACER, RING",
+  "Проставка, кольцо"
+ ],
+ "CIVATA, GÖZ": [
+  "BOLT, EYE",
+  "Болт, рым"
+ ],
+ "ARA PARÇA, KOL": [
+  "SPACER, ARM",
+  "Проставка, рычаг"
+ ],
+ "FİŞİ, MAKİNE İPLİĞİ": [
+  "PLUG, MACHINE THREAD",
+  "Пробка, машинная резьба"
+ ],
+ "ŞIM SETİ": [
+  "SHIM SET",
+  "Комплект прокладок-регуляторов"
+ ],
+ "ARA PARÇA, PLAKA": [
+  "SPACER, PLATE",
+  "Проставка, пластина"
+ ],
+ "ŞIM": [
+  "SHIM",
+  "Прокладка-регулятор"
+ ],
+ "ŞİM": [
+  "SHIM",
+  "Прокладка-регулятор"
+ ],
+ "YAY, HELİSLİ, BASINÇLI": [
+  "SPRING, HELICAL, COMPRESSION",
+  "Пружина, винтовая, сжатия"
+ ],
+ "İZOLASYON MANŞONU, TERMAL": [
+  "INSULATION SLEEVE, THERMAL",
+  "Изоляционная втулка, термическая"
+ ],
+ "İZOLASYON ÖRTÜSÜ, TERMAL": [
+  "INSULATION COVER, THERMAL",
+  "Изоляционный чехол, термический"
+ ],
+ "SEGMAN TAKIMI, PİSTON": [
+  "RING SET, PISTON",
+  "Комплект колец, поршневой"
+ ],
+ "RULMAN, KÜRESEL, DAİRE": [
+  "BEARING, SPHERICAL, CIRCULAR",
+  "Подшипник, сферический, круговой"
+ ],
+ "GÖRÜNTÜ YOĞUNLAŞTIRICI TÜP, GECE GÖRÜŞÜ": [
+  "IMAGE INTENSIFIER TUBE, NIGHT VISION",
+  "Трубка электронно-оптического преобразователя, ночное видение"
+ ],
+ "GÖRÜNTÜ YOĞUNLAŞTIRICI, GECE GÖRÜŞÜ": [
+  "IMAGE INTENSIFIER, NIGHT VISION",
+  "Электронно-оптический преобразователь, ночное видение"
+ ],
+ "MONTAJ, GÖRÜNTÜLEYICI": [
+  "MOUNT, VIEWER",
+  "Крепление, видоискатель"
+ ],
+ "KONTROL, GÖSTERGE": [
+  "CONTROL, INDICATOR",
+  "Блок управления, индикатор"
+ ],
+ "KONTROL, FREKANS SEÇICI": [
+  "CONTROL, FREQUENCY SELECTOR",
+  "Блок управления, селектор частоты"
+ ],
+ "DİRENÇ, DEĞİŞKEN, TEL SARGILI, HASSASİYET DIŞI": [
+  "RESISTOR, VARIABLE, WIRE WOUND, NONPRECISION",
+  "Резистор, переменный, проволочный, невысокой точности"
+ ],
+ "DİRENÇ, DEĞİŞKEN, TELSİZ SARGI, HASSASİYET": [
+  "RESISTOR, VARIABLE, WIRE WOUND, PRECISION",
+  "Резистор, переменный, проволочный, прецизионный"
+ ],
+ "EMICI, AŞIRI GERILIM": [
+  "ABSORBER, OVERVOLTAGE",
+  "Ограничитель перенапряжений"
+ ],
+ "ANAHTAR, GEÇIŞ": [
+  "SWITCH, TOGGLE",
+  "Переключатель, тумблерный"
+ ],
+ "ANAHTAR, BASINÇ": [
+  "SWITCH, PRESSURE",
+  "Выключатель, давления"
+ ],
+ "ANAHTAR, ÇEKME": [
+  "SWITCH, PULL",
+  "Выключатель, тяговый"
+ ],
+ "ANAHTAR, DÖNER": [
+  "SWITCH, ROTARY",
+  "Переключатель, поворотный"
+ ],
+ "ANAHTAR DÜZENEĞİ": [
+  "SWITCH ASSEMBLY",
+  "Выключатель в сборе"
+ ],
+ "ANAHTAR, TERMOSTATİK": [
+  "SWITCH, THERMOSTATIC",
+  "Выключатель, термостатический"
+ ],
+ "KONNEKTÖR, FİŞ, ELEKTRİK": [
+  "CONNECTOR, PLUG, ELECTRICAL",
+  "Соединитель, вилка, электрический"
+ ],
+ "BRAKET, ELEKTRİK KONNEKTÖRÜ": [
+  "BRACKET, ELECTRICAL CONNECTOR",
+  "Кронштейн, электрический соединитель"
+ ],
+ "KONNEKTÖR, FİŞ, ELEKTRİKLİ": [
+  "CONNECTOR, PLUG, ELECTRICAL",
+  "Соединитель, вилка, электрический"
+ ],
+ "KONNEKTÖR, PRIZ, ELEKTRIK": [
+  "CONNECTOR, RECEPTACLE, ELECTRICAL",
+  "Соединитель, розетка, электрическая"
+ ],
+ "TERMİNAL, LUG": [
+  "TERMINAL, LUG",
+  "Клемма, наконечник"
+ ],
+ "TERMINAL SETI, HIZLI BAĞLANTI KESME": [
+  "TERMINAL SET, QUICK DISCONNECT",
+  "Комплект клемм, быстроразъёмный"
+ ],
+ "ADAPTÖR, AKÜ TERMINALI": [
+  "ADAPTER, BATTERY TERMINAL",
+  "Переходник, клемма аккумулятора"
+ ],
+ "SOLENOID, ELEKTRİKLİ": [
+  "SOLENOID, ELECTRICAL",
+  "Соленоид, электрический"
+ ],
+ "KÖŞELI AYRAÇ, SOLENOID0": [
+  "SPACER, ANGULAR, SOLENOID",
+  "Проставка, угловая, соленоид"
+ ],
+ "RÖLE DÜZENEĞİ": [
+  "RELAY ASSEMBLY",
+  "Реле в сборе"
+ ],
+ "TRAFO, GÜÇ": [
+  "TRANSFORMER, POWER",
+  "Трансформатор, силовой"
+ ],
+ "YARI İLETKEN CİHAZ MONTAJI": [
+  "SEMICONDUCTOR DEVICE ASSEMBLY",
+  "Сборка полупроводникового прибора"
+ ],
+ "İZOLATÖR, PLAKA": [
+  "INSULATOR, PLATE",
+  "Изолятор, пластина"
+ ],
+ "İZOLATÖR, KASE": [
+  "INSULATOR, BOWL",
+  "Изолятор, чашечный"
+ ],
+ "FIRÇA SETİ, ELEKTRİK KONTAĞI": [
+  "BRUSH SET, ELECTRICAL CONTACT",
+  "Комплект щёток, электрический контакт"
+ ],
+ "KABLO MONTAJI, ÖZEL AMAÇLI, ELEKTRİKLİ": [
+  "CABLE ASSEMBLY, SPECIAL PURPOSE, ELECTRICAL",
+  "Кабельный узел, специального назначения, электрический"
+ ],
+ "KABLO MONTAJI, ÖZEL AMAÇLI, ELEKTRİKLİ, DALLI": [
+  "CABLE ASSEMBLY, SPECIAL PURPOSE, ELECTRICAL, BRANCHED",
+  "Кабельный узел, специального назначения, электрический, разветвлённый"
+ ],
+ "KURŞUN MONTAJI, ELEKTRİKLİ": [
+  "LEAD ASSEMBLY, ELECTRICAL",
+  "Провод в сборе, электрический"
+ ],
+ "ELEKTRONİK BİLEŞENLER MONTAJI": [
+  "ELECTRONIC COMPONENTS ASSEMBLY",
+  "Сборка электронных компонентов"
+ ],
+ "KONNEKTÖR-ANAHTAR MONTAJI": [
+  "CONNECTOR-SWITCH ASSEMBLY",
+  "Сборка соединитель-выключатель"
+ ],
+ "AMPLİFİKATÖRÜ, ELEKTRONİK KONTROL": [
+  "AMPLIFIER, ELECTRONIC CONTROL",
+  "Усилитель, электронное управление"
+ ],
+ "IŞIK, GÖSTERGE": [
+  "LIGHT, INDICATOR",
+  "Лампа, индикаторная"
+ ],
+ "STOP LAMBASI-ARKA LAMBASI, ARAÇ": [
+  "STOP LIGHT-TAILLIGHT, VEHICULAR",
+  "Стоп-сигнал-задний фонарь, автомобильный"
+ ],
+ "HAFİF, KUBBE": [
+  "LIGHT, DOME",
+  "Светильник, купольный"
+ ],
+ "GÖVDE, IŞIK": [
+  "HOUSING, LIGHT",
+  "Корпус, светильник"
+ ],
+ "IŞIK, OTOPARK": [
+  "LIGHT, PARKING",
+  "Фонарь, стояночный"
+ ],
+ "LENS, IŞIK": [
+  "LENS, LIGHT",
+  "Линза, светильник"
+ ],
+ "IŞIK, İŞARETLEYICI, AÇIKLIK": [
+  "LIGHT, INDICATOR, PANEL",
+  "Лампа, индикаторная, панельная"
+ ],
+ "KONTROL, YÖN SİNYAL LAMBASI, OTOMOTİV": [
+  "CONTROL, DIRECTIONAL SIGNAL LIGHT, AUTOMOTIVE",
+  "Блок управления, указатель поворота, автомобильный"
+ ],
+ "GÖSTERGE, BASINÇ": [
+  "INDICATOR, PRESSURE",
+  "Индикатор, давления"
+ ],
+ "VERICI, BASINÇ": [
+  "TRANSMITTER, PRESSURE",
+  "Датчик-передатчик, давления"
+ ],
+ "PRİZMA, OPTİK CİHAZ, MONTE EDİLMİŞ": [
+  "PRISM, OPTICAL INSTRUMENT, MOUNTED",
+  "Призма, оптический прибор, в оправе"
+ ],
+ "ŞAFT MONTAJI, ESNEK": [
+  "SHAFT ASSEMBLY, FLEXIBLE",
+  "Вал в сборе, гибкий"
+ ],
+ "ADAPTÖR, HIZ GÖSTERGESI-TAKOMETRE SÜRÜCÜ": [
+  "ADAPTER, SPEEDOMETER-TACHOMETER DRIVE",
+  "Переходник, привод спидометра-тахометра"
+ ],
+ "TERMOSTAT, AKIŞ KONTROLÜ": [
+  "THERMOSTAT, FLOW CONTROL",
+  "Термостат, регулирование потока"
+ ],
+ "DÖNÜŞTÜRÜCÜ, HAREKETLI ALICI": [
+  "CONVERTER, MOVING RECEIVER",
+  "Преобразователь, подвижный приёмник"
+ ],
+ "DÖNÜŞTÜRÜCÜ, HAREKETLİ ALMA": [
+  "CONVERTER, MOVING RECEIVER",
+  "Преобразователь, подвижный приёмник"
+ ],
+ "YATAK, RULMAN ÜNİTESİ": [
+  "SEAT, BEARING UNIT",
+  "Гнездо, подшипниковый узел"
+ ],
+ "DİRSEK, BORUDAN BAŞA": [
+  "ELBOW, PIPE TO HEAD",
+  "Угольник, труба к головке"
+ ],
+ "MARŞ, MOTOR, ELEKTRİKLİ": [
+  "STARTER, MOTOR, ELECTRIC",
+  "Стартер, двигатель, электрический"
+ ],
+ "ÇIKARTMA": [
+  "EXTRACTOR",
+  "Съёмник"
+ ],
+ "KÜRESEL, RULMAN": [
+  "BEARING, BALL",
+  "Подшипник, шариковый"
+ ],
+ "PARÇA KİTİ, MOTOR JENERATÖR": [
+  "PARTS KIT, ENGINE GENERATOR",
+  "Комплект деталей, генератор двигателя"
+ ],
+ "RULMAN, MAKARALI, SİLİNDİRİK": [
+  "BEARING, ROLLER, CYLINDRICAL",
+  "Подшипник, роликовый, цилиндрический"
+ ],
+ "SOMUN, BORU KAPLİN": [
+  "NUT, TUBE COUPLING",
+  "Гайка, муфтовая"
+ ],
+ "KONTROL, ARAMA IŞIĞI": [
+  "CONTROL, SEARCHLIGHT",
+  "Блок управления, прожектор"
+ ],
+ "KORUMA, DİZEL MOTOR": [
+  "GUARD, DIESEL ENGINE",
+  "Защитный кожух, дизельный двигатель"
+ ],
+ "FİTİL": [
+  "WICK",
+  "Фитиль"
+ ],
+ "DEFLEKTÖR, HAVA AKIŞI": [
+  "DEFLECTOR, AIR FLOW",
+  "Дефлектор, воздушный поток"
+ ],
+ "ARMATÜR, MOTOR": [
+  "ARMATURE, MOTOR",
+  "Якорь, электродвигатель"
+ ],
+ "CONTA, METALİK OLMAYAN YUVARLAK KESİT": [
+  "GASKET, NONMETALLIC ROUND CUT",
+  "Прокладка, неметаллическая круглая"
+ ],
+ "FANLI, SANTRİFÜJLÜ": [
+  "FAN, CENTRIFUGAL",
+  "Вентилятор, центробежный"
+ ],
+ "BORU, METALİK": [
+  "PIPE, METALLIC",
+  "Труба, металлическая"
+ ],
+ "TORSİYON ÇUBUĞU, SÜSPANSİYON": [
+  "TORSION BAR, SUSPENSION",
+  "Торсион, подвеска"
+ ],
+ "REGÜLATÖR, GERİLİM": [
+  "REGULATOR, VOLTAGE",
+  "Регулятор, напряжения"
+ ],
+ "KONEKTÖR, PRİZ, ELEKTRİK": [
+  "CONNECTOR, RECEPTACLE, ELECTRICAL",
+  "Соединитель, розетка, электрическая"
+ ],
+ "FİŞ, MAKİNE DİŞİ": [
+  "PLUG, MACHINE THREAD",
+  "Пробка, машинная резьба"
+ ],
+ "CONTA, DÜZ": [
+  "GASKET, PLAIN",
+  "Прокладка, простая"
+ ],
+ "BORU, BÜKÜLMÜŞ, METALİK": [
+  "PIPE, BENT, METALLIC",
+  "Труба, гнутая, металлическая"
+ ],
+ "PARÇA KİTİ, ELEKTRİK MOTORU0": [
+  "PARTS KIT, ELECTRIC MOTOR",
+  "Комплект деталей, электродвигатель"
+ ],
+ "GÖSTERGE, AZİMUT": [
+  "INDICATOR, AZIMUTH",
+  "Индикатор, азимут"
+ ],
+ "KAPLİN MONTAJI, HIZLI BAĞLANTI AYIRMA": [
+  "COUPLING ASSEMBLY, QUICK DISCONNECT",
+  "Муфта в сборе, быстроразъёмная"
+ ],
+ "PERİSKOP, ZIRHLI ARAÇ": [
+  "PERISCOPE, ARMORED VEHICLE",
+  "Перископ, бронетранспортёр"
+ ],
+ "KONEKTÖR, SIVI, POMPA": [
+  "CONNECTOR, FLUID, PUMP",
+  "Соединитель, жидкостный, насос"
+ ],
+ "KURŞUN VE BORU MONTAJI, ELEKTRİKLİ": [
+  "LEAD AND PIPE ASSEMBLY, ELECTRICAL",
+  "Провод и трубка в сборе, электрические"
+ ],
+ "PARÇA KİTİ, SIVI BASINÇ FİLTRESİ": [
+  "PARTS KIT, FLUID PRESSURE FILTER",
+  "Комплект деталей, фильтр давления жидкости"
+ ],
+ "KIŞA HAZIRLAMA KİTİ, ARAÇ": [
+  "WINTERIZATION KIT, VEHICULAR",
+  "Комплект зимней подготовки, автомобильный"
+ ],
+ "HORTUM MONTAJI, METALİK OLMAYAN": [
+  "HOSE ASSEMBLY, NONMETALLIC",
+  "Шланг в сборе, неметаллический"
+ ],
+ "KABLO MONTAJI, ÖZEL AMAÇLI, ELEKTRİKLİ, BRANŞLI": [
+  "CABLE ASSEMBLY, SPECIAL PURPOSE, ELECTRICAL, BRANCHED",
+  "Кабельный узел, специального назначения, электрический, разветвлённый"
+ ],
+ "PİSTON, SOLENOID": [
+  "PISTON, SOLENOID",
+  "Поршень, соленоид"
+ ],
+ "RÖLE-SOLENOİD, MOTOR BAŞLATICI, ELEKTRİKLİ": [
+  "RELAY-SOLENOID, ENGINE STARTER, ELECTRIC",
+  "Реле-соленоид, стартер двигателя, электрический"
+ ],
+ "YAYLI, DÜZ": [
+  "SPRING, FLAT",
+  "Пружина, плоская"
+ ],
+ "SOMUN, BURÇ TUTUCU, ELEKTRİK KONNEKTÖRÜ": [
+  "NUT, BUSHING RETAINER, ELECTRICAL CONNECTOR",
+  "Гайка, фиксатор втулки, электрический соединитель"
+ ],
+ "KONEKTÖR MONTAJI, ELEKTRİKLİ": [
+  "CONNECTOR ASSEMBLY, ELECTRICAL",
+  "Соединитель в сборе, электрический"
+ ],
+ "BOOT, ARAÇ BİLEŞENLERİ": [
+  "BOOT, VEHICULAR COMPONENTS",
+  "Чехол, автомобильные компоненты"
+ ],
+ "BRAKET, GÖZLÜ, DÖNER MİL": [
+  "BRACKET, EYE, ROTATING SHAFT",
+  "Кронштейн, проушина, вращающийся вал"
+ ],
+ "DİŞLİ MİLİ, ÇOKLU DİŞLİ": [
+  "GEAR SHAFT, MULTIPLE GEARS",
+  "Вал-шестерня, многозубый"
+ ],
+ "RULMAN, MAKARALI, İĞNE": [
+  "BEARING, ROLLER, NEEDLE",
+  "Подшипник, роликовый, игольчатый"
+ ],
+ "KABLO DEMETI, DALLANMIŞ": [
+  "CABLE ASSEMBLY, BRANCHED",
+  "Кабельный жгут, разветвлённый"
+ ],
+ "SİLİNDİR KOMPLESİ, HİDROLİK FRENJİ, MASTER": [
+  "CYLINDER ASSEMBLY, HYDRAULIC BRAKE, MASTER",
+  "Цилиндр в сборе, гидравлический тормозной, главный"
+ ],
+ "CONTA, DÜZ KAPLAMALI": [
+  "GASKET, PLAIN ENCASED",
+  "Прокладка, простая закрытая"
+ ],
+ "VAKUM POMPASI, PİSTONLU": [
+  "VACUUM PUMP, PISTON",
+  "Вакуумный насос, поршневой"
+ ],
+ "MİNDER, KOLTUK ARKA, ARAÇ": [
+  "CUSHION, SEAT BACK, VEHICULAR",
+  "Подушка, спинка сиденья, автомобильная"
+ ],
+ "VERİCİ, SIVI MİKTARI": [
+  "TRANSMITTER, LIQUID QUANTITY",
+  "Датчик-передатчик, количество жидкости"
+ ],
+ "BURÇ, METALİK OLMAYAN": [
+  "BUSHING, NONMETALLIC",
+  "Втулка, неметаллическая"
+ ],
+ "CONTA VE ÖNCEDEN ŞEKİLLENDİRİLMİŞ SALMASTRA SETİ": [
+  "GASKET AND PREFORMED PACKING SET",
+  "Комплект прокладок и предварительно отформованных уплотнений"
+ ],
+ "FIRÇA, ELEKTRİK KONTAKLI": [
+  "BRUSH, ELECTRICAL CONTACT",
+  "Щётка, электрический контакт"
+ ],
+ "KOLTUK, HELİS BASMA YAYI": [
+  "SPRING, HELICAL, COMPRESSION",
+  "Пружина, винтовая, сжатия"
+ ],
+ "YAĞ POMPASI GRUBU, MOTOR": [
+  "OIL PUMP ASSEMBLY, ENGINE",
+  "Масляный насос в сборе, двигатель"
+ ],
+ "FİLTRE MONTAJI, ELEKTRİKLİ": [
+  "FILTER ASSEMBLY, ELECTRICAL",
+  "Фильтр в сборе, электрический"
+ ],
+ "VALF, TİŞÖR": [
+  "VALVE, TISSUE",
+  "Клапан, тканевый"
+ ],
+ "BURÇ, MANŞON": [
+  "BUSHING, SLEEVE",
+  "Втулка, гильза"
+ ],
+ "MİL, OMUZLU": [
+  "SHAFT, SHOULDERED",
+  "Вал, ступенчатый"
+ ],
+ "ÇEYREK, YANGIN KONTROL": [
+  "QUADRANT, FIRE CONTROL",
+  "Квадрант, управление огнём"
+ ],
+ "RONDELA, DÜZ": [
+  "WASHER, FLAT",
+  "Шайба, плоская"
+ ],
+ "DOLGU BOYU, ARAÇ BİLEŞENLERİ": [
+  "FILLER NECK, VEHICULAR COMPONENTS",
+  "Заливная горловина, автомобильные компоненты"
+ ],
+ "HORTUM, ÖNCEDEN ŞEKİLLENDİRİLMİŞ": [
+  "HOSE, PREFORMED",
+  "Шланг, предварительно отформованный"
+ ],
+ "KAYIŞ, TUTUCU": [
+  "STRAP, RETAINING",
+  "Лента, фиксирующая"
+ ],
+ "RULMANLI, DÜZ, KENDİNDEN HİZALANAN": [
+  "BEARING, PLAIN, SELF-ALIGNING",
+  "Подшипник, скольжения, самоустанавливающийся"
+ ],
+ "KAUÇUK YUVARLAK KESİT": [
+  "RUBBER ROUND SECTION",
+  "Резиновое круглое сечение"
+ ],
+ "SOĞUTUCU, SIVI, ŞANZIMAN": [
+  "COOLER, FLUID, TRANSMISSION",
+  "Охладитель, жидкостный, коробка передач"
+ ],
+ "BAĞLANTI BAĞLANTISI, SERT": [
+  "COUPLING, RIGID",
+  "Соединение, жёсткое"
+ ],
+ "JENERATÖR MERCEDES MS290GDT": [
+  "GENERATOR MERCEDES MS290GDT",
+  "Генератор MERCEDES MS290GDT"
+ ],
+ "NSN'YI DEĞIŞTIR:6620-00-732-1347": [
+  "NSN:6620-00-732-1347",
+  "NSN:6620-00-732-1347"
+ ],
+ "PARÇA KİTİ, YAKIT ENJEKTÖRÜ, DİZEL MOTOR": [
+  "PARTS KIT, FUEL INJECTOR, DIESEL ENGINE",
+  "Комплект деталей, топливная форсунка, дизельный двигатель"
+ ],
+ "ÇEKİRDEK MONTAJI, SIVI SOĞUTUCU": [
+  "CORE ASSEMBLY, FLUID COOLER",
+  "Сердцевина в сборе, жидкостный охладитель"
+ ],
+ "IŞIK, İŞARETLEYİCİ, AÇIKLIK": [
+  "LIGHT, INDICATOR, PANEL",
+  "Лампа, индикаторная, панельная"
+ ],
+ "CIVATA, SIVI GEÇİŞİ": [
+  "BOLT, FLUID PASSAGE",
+  "Болт, с каналом для жидкости"
+ ]
+}

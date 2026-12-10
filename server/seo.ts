@@ -16,6 +16,7 @@ import { kisiselVeriler } from "../client/src/content/legal-kvkk";
 import { gizlilik } from "../client/src/content/legal-gizlilik";
 import { iptalIade } from "../client/src/content/legal-iptal";
 import { LEGACY_REDIRECTS } from "../client/src/content/legacy-redirects";
+import { INC_TRANSLATIONS, translateTrDate } from "../client/src/content/inc-translations";
 import { COMPANY } from "../client/src/content/legal";
 import type { LegalBlock } from "../client/src/content/legal";
 import { listAllContent, listPageUpdatedAt, listPublishedPages, readStoredSettings } from "./cms";
@@ -423,6 +424,8 @@ function t(locale: Locale, key: string): string {
  * même, sinon un crawler (ou un visiteur sans JS) lit du turc dans une page
  * française. Un libellé inconnu est rendu tel quel.
  */
+const INC_INDEX = new Map(INC_TRANSLATIONS.map((row) => [row.raw.trim(), row]));
+
 function attributeLabel(locale: Locale, raw: string): string {
   const key = raw
     .toLowerCase()
@@ -442,6 +445,23 @@ function attributeLabel(locale: Locale, raw: string): string {
   if (key.startsWith("uretici")) return t(locale, "detail.attrManufacturer");
   if (key.startsWith("parca numarasi")) return t(locale, "detail.attrPartNumber");
   return raw;
+}
+
+// Valeurs INC (Item Name Code) : la base les stocke en turc
+// ("22602 ( GÖRME, SONSUZLUK )"). On traduit la désignation, le code reste.
+function attributeValue(locale: Locale, raw: string): string {
+  if (!raw || locale === "tr") return raw;
+  const hit = INC_INDEX.get(raw.trim());
+  if (!hit) return raw;
+  return locale === "ru" ? hit.ru : hit.en;
+}
+
+// Dates d'attribution NSN, elles aussi stockées en turc ("15 NISAN 1974").
+function attributeValueI18n(locale: Locale, label: string, value: string): string {
+  if (locale === "tr") return value;
+  const l = label.toLowerCase();
+  if (l.startsWith("nsn atama")) return translateTrDate(value, locale);
+  return attributeValue(locale, value);
 }
 
 function routeByPath(path: string): RouteDef | undefined {
@@ -1272,7 +1292,7 @@ function renderProductPage(
       : "") +
     (product.attributes && product.attributes.length > 0
       ? `<section><h2>${esc(t(locale, "detail.attributes"))}</h2><ul>${product.attributes
-          .map((a) => `<li>${esc(attributeLabel(locale, a.label))} : ${esc(a.value)}</li>`)
+          .map((a) => `<li>${esc(attributeLabel(locale, a.label))} : ${esc(attributeValueI18n(locale, a.label, a.value))}</li>`)
           .join("")}</ul></section>`
       : "") +
     `<p><a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +
