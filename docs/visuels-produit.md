@@ -120,6 +120,22 @@ sinon la photo est posée telle quelle sur le cadre. Une pièce mitée n'est
 jamais publiée. Le serveur a besoin de Python + Pillow
 (`pip install pillow`, ou `PYTHON_BIN` pour désigner l'interpréteur).
 
+**Lot complet (2026-12)** : le détourage a été relancé sur les 1 462 photos
+du catalogue — **970 détourées** proprement, **492 laissées telles quelles**
+(plans techniques au trait, sachets métallisés, fonds non exploitables),
+**0 échec**. Les originaux restent dans `archive/visuels-origine-2026-12/` :
+
+```bash
+python scripts/python/visuel_upload.py --lot archive/visuels-origine-2026-12/products client/public/images/products
+```
+
+Trois règles apprises sur ce lot, toutes dans le script :
+- le fond se repère sur le **bord le plus uniforme**, jamais sur toute l'image ;
+- un **dessin au trait** (plan NSN) n'est pas détouré — il n'a pas de fond à
+  retirer, et le découper rognait le schéma ;
+- le **filigrane** se pose dans un coin où la photo ne met rien (alpha ≈ 0),
+  sinon il passait par-dessus la pièce.
+
 **Zoom** : sur la fiche produit, la photo est un bouton qui ouvre
 `client/src/components/ImageLightbox.tsx` — molette qui zoome sous le curseur,
 boutons + / − / reset, déplacement par glisser quand on est zoomé, double-clic

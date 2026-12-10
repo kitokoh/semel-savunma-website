@@ -314,5 +314,45 @@ def main() -> int:
     return 0
 
 
+def lot(dossier_entree: str, dossier_sortie: str) -> int:
+    """Relance le traitement sur tout un dossier (les photos du catalogue).
+
+    Les fichiers sont réécrits en place — les originaux sont dans
+    `archive/visuels-origine-2026-12/`. Un fichier en échec est laissé tel quel
+    et compté : le lot ne s'arrête pas pour une photo.
+    """
+    import glob
+
+    sources = sorted(glob.glob(os.path.join(dossier_entree, "*.jpg")))
+    os.makedirs(dossier_sortie, exist_ok=True)
+    bilan = {"total": 0, "detoure": 0, "brut": 0, "echec": 0}
+    for src in sources:
+        bilan["total"] += 1
+        try:
+            with open(src, "rb") as f:
+                brut = f.read()
+            photo = Image.open(io.BytesIO(brut))
+            photo.load()
+            try:
+                from PIL import ImageOps
+
+                photo = ImageOps.exif_transpose(photo)
+            except Exception:  # noqa: BLE001
+                pass
+            marque = Image.open(MARQUE).convert("RGBA") if os.path.exists(MARQUE) else None
+            final, detoure, _ = composer(photo, marque)
+            final.save(os.path.join(dossier_sortie, os.path.basename(src)), "JPEG", quality=QUALITY, optimize=True, progressive=True)
+            bilan["detoure" if detoure else "brut"] += 1
+        except Exception as e:  # noqa: BLE001
+            bilan["echec"] += 1
+            print(f"echec {os.path.basename(src)} : {e}", file=sys.stderr)
+        if bilan["total"] % 100 == 0:
+            print(f"{bilan['total']}/{len(sources)}", file=sys.stderr)
+    print(json.dumps(bilan))
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 4 and sys.argv[1] == "--lot":
+        sys.exit(lot(sys.argv[2], sys.argv[3]))
     sys.exit(main())
