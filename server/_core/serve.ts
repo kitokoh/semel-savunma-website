@@ -16,6 +16,7 @@ import {
   permanentRedirectFor,
   splitLocale,
 } from "../seo";
+import { LOCALES, type Locale } from "../../client/src/i18n/dictionary";
 
 // The ONE place the runtime touches the filesystem (DESIGN §5.1). In prod the
 // single Hono process serves the built SPA from dist/public + an index.html
@@ -37,6 +38,39 @@ const PUBLIC_DIR = "dist/public";
 const REVALIDATE = "no-cache";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const MANIFEST = path.join(PUBLIC_DIR, ".vite", "manifest.json");
+
+/** Un fichier (logo, image, bundle) : jamais de redirection de langue dessus. */
+function isAssetPath(pathname: string): boolean {
+  return /\.[a-z0-9]{2,5}$/i.test(pathname.split("?")[0] ?? "");
+}
+
+/**
+ * Langue préférée d'après l'en-tête `Accept-Language`.
+ *
+ * On suit l'ordre de préférence du navigateur et on ne retient que les langues
+ * publiées : « fr-CA,fr;q=0.9,en;q=0.8 » donne `fr`, « ru » donne `ru`. Un
+ * visiteur dont la langue n'est pas publiée (allemand, espagnol…) n'est pas
+ * redirigé : il reste sur le turc, la version la plus complète.
+ */
+function localeFromAcceptLanguage(header: string | undefined): Locale | null {
+  if (!header) return null;
+  const ranked = header
+    .split(",")
+    .map((part) => {
+      const [tag, ...params] = part.trim().split(";");
+      const q = params.find((p) => p.trim().startsWith("q="));
+      const weight = q ? Number(q.trim().slice(2)) : 1;
+      return { tag: (tag ?? "").trim().toLowerCase(), weight: Number.isFinite(weight) ? weight : 0 };
+    })
+    .filter((r) => r.tag && r.weight > 0)
+    .sort((a, b) => b.weight - a.weight);
+
+  for (const { tag } of ranked) {
+    const short = tag.slice(0, 2);
+    if ((LOCALES as readonly string[]).includes(short)) return short as Locale;
+  }
+  return null;
+}
 
 type ManifestEntry = { file?: string; css?: string[]; assets?: string[] };
 
@@ -142,6 +176,22 @@ export function mountClient(app: Hono): void {
   // SPA fallback : le HTML est enrichi par requête (titre, description,
   // canonical, hreflang, OG, JSON-LD, corps pré-rendu) selon la langue de l'URL.
   app.get("*", async (c) => {
+    // Langue demandée par le navigateur : sur une adresse SANS préfixe (`/`,
+    // `/urunler`), on y redirige en 302. Le turc reste la langue par défaut,
+    // mais un francophone qui tape l'adresse du site arrive directement sur la
+    // version française — titre, canonical et contenu compris. La redirection
+    // est temporaire : la langue du visiteur peut changer d'un jour à l'autre,
+    // et l'URL préfixée reste la seule adresse indexable.
+    const barePath = c.req.path;
+    if (splitLocale(barePath).prefixed === false && !isAssetPath(barePath)) {
+      const wanted = localeFromAcceptLanguage(c.req.header("accept-language"));
+      if (wanted && wanted !== DEFAULT_LOCALE) {
+        const target = `/${wanted}${barePath === "/" ? "" : barePath}${new URL(c.req.url).search}`;
+        c.header("Vary", "Accept-Language");
+        return c.redirect(target, 302);
+      }
+    }
+
     const pathname = c.req.path;
 
     // 301 avant tout rendu : anciennes adresses du site d'origine et fiches

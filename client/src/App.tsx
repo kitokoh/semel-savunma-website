@@ -5,6 +5,7 @@ import { useAuth } from "./_core/useAuth";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
+import WhatsAppBubble from "./components/WhatsAppBubble";
 
 // ── Public : chargé avec le bundle initial (c'est la page d'atterrissage). ──
 import Home from "./pages/Home";
@@ -148,6 +149,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
       <SiteHeader />
       <div className="flex-1">{children}</div>
       <SiteFooter />
+      <WhatsAppBubble />
     </div>
   );
 }

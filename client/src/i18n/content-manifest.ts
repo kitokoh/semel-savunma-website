@@ -842,6 +842,8 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "footer.madeIn": { page: "global", section: "footer", label: "Production à Konya, Türkiye" },
   "footer.top": { page: "global", section: "footer", label: "Haut de page" },
   "footer.whatsapp": { page: "contact", section: "footer", label: "Écrire sur WhatsApp" },
+  "wa.intro": { page: "contact", section: "footer", label: "Message d'accueil WhatsApp" },
+  "wa.close": { page: "contact", section: "footer", label: "Fermer le message WhatsApp" },
 };
 
 export const CONTENT_PAGES = [

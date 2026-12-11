@@ -865,6 +865,7 @@ const tr = {
   "footer.madeIn": "Konya, Türkiye'de üretim",
   "footer.top": "Başa dön",
   "footer.whatsapp": "WhatsApp ile yazın",
+  "wa.intro": "Sorunuzu yazın, satış ekibimiz mesai saatleri içinde yanıtlar.", "wa.close": "Bu iletiyi kapat",
 };
 
 export type TranslationKey = keyof typeof tr;
@@ -1713,6 +1714,7 @@ const fr: Record<TranslationKey, string> = {
   "footer.madeIn": "Production à Konya, Türkiye",
   "footer.top": "Haut de page",
   "footer.whatsapp": "Écrire sur WhatsApp",
+  "wa.intro": "Écrivez-nous : l'équipe commerciale répond pendant les heures de bureau.", "wa.close": "Fermer ce message",
 };
 
 const ar: Record<TranslationKey, string> = {
@@ -2559,6 +2561,7 @@ const ar: Record<TranslationKey, string> = {
   "footer.madeIn": "الإنتاج في قونية، تركيا",
   "footer.top": "إلى الأعلى",
   "footer.whatsapp": "اكتب على واتساب",
+  "wa.intro": "اكتب سؤالك، وسيجيبك فريق المبيعات خلال ساعات العمل.", "wa.close": "إغلاق هذه الرسالة",
 };
 
 const en: Record<TranslationKey, string> = {
@@ -3405,6 +3408,7 @@ const en: Record<TranslationKey, string> = {
   "footer.madeIn": "Production in Konya, Türkiye",
   "footer.top": "Back to top",
   "footer.whatsapp": "Message on WhatsApp",
+  "wa.intro": "Send your question; the sales team answers during office hours.", "wa.close": "Close this message",
 };
 
 const ru: Record<TranslationKey, string> = {
@@ -4251,6 +4255,7 @@ const ru: Record<TranslationKey, string> = {
   "footer.madeIn": "Производство в Конье, Турция",
   "footer.top": "Наверх",
   "footer.whatsapp": "Написать в WhatsApp",
+  "wa.intro": "Напишите вопрос — отдел продаж ответит в рабочие часы.", "wa.close": "Закрыть сообщение",
 };
 
 export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { tr, fr, en, ar, ru };
