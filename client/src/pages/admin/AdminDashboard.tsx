@@ -49,6 +49,7 @@ const NAV_GROUPS: { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "
       { href: "/admin/reglages", key: "adm.settings" },
       { href: "/admin/historique", key: "adm.history" },
       { href: "/admin/emails", key: "adm.emails" },
+      { href: "/admin/integrations", key: "adm.emails" },
     ],
   },
 ];

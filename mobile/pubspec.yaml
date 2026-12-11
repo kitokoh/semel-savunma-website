@@ -36,6 +36,7 @@ dependencies:
   barcode: ^2.2.9
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.0
   mobile_scanner: ^7.5.0
   pdf: ^3.13.1
   printing: ^5.15.1

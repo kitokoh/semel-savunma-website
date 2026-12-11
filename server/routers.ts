@@ -13,6 +13,10 @@ import { users } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { invalidateSitemapCache } from "./seo";
+import { listIntegrationStatuses, saveIntegration } from "./services/integration-settings";
+import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
+import { sendWhatsAppTest, sendAdminNewOrderWhatsApp, sendCustomerStatusWhatsApp, sendCustomerPhotoWhatsApp } from "./services/whatsapp";
+import { StorageError, storageCommit, storagePutUrl, storageDeleteOwned } from "./_core/storage";
 import {
   emailDeliveryStatus,
   sendNewOrderNotification,
@@ -25,6 +29,17 @@ import {
 // ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
+
+  notificationPreferences: protectedProcedure.query(({ ctx }) => q.getNotificationPreferences(ctx.user.id)),
+
+  updateNotificationPreferences: protectedProcedure.input(z.object({
+    emailEnabled: z.boolean(), whatsappEnabled: z.boolean(), whatsappPhone: z.string().trim().max(30).nullish(),
+  })).mutation(async ({ ctx, input }) => {
+    if (input.whatsappEnabled && !/^\+[1-9]\d{7,14}$/.test(input.whatsappPhone ?? "")) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Pour WhatsApp, indiquez un numéro au format international +..." });
+    }
+    return q.saveNotificationPreferences({ ...input, userId: ctx.user.id });
+  }),
 
   updateProfile: protectedProcedure
     .input(
@@ -683,7 +698,14 @@ const ordersRouter = router({
         } catch (e) {
           email = { sent: false, detail: e instanceof Error ? e.message : "Échec de notification." };
         }
-        return { ...order, notificationEmail: email };
+        let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: null };
+        try {
+          const outcome = await sendAdminNewOrderWhatsApp({ reference: order.reference, customerName: ctx.user.name ?? ctx.user.email });
+          whatsapp = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
+        } catch (e) {
+          whatsapp = { sent: false, detail: e instanceof Error ? e.message : "Échec de notification WhatsApp." };
+        }
+        return { ...order, notificationEmail: email, notificationWhatsApp: whatsapp };
       } catch (e) {
         if (e instanceof q.EmptyOrderError || e instanceof q.UnknownProductError) {
           throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
@@ -714,6 +736,57 @@ const adminRouter = router({
     return order;
   }),
 
+  prepareOrderPhotoUpload: adminProcedure.input(z.object({ orderId: z.uuid(), fileName: z.string().trim().min(1).max(120) }))
+    .mutation(async ({ ctx, input }) => {
+      const order = await q.getOrderById(input.orderId);
+      if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+      const suffix = randomBytes(18).toString("hex");
+      const storageKey = `orders/${input.orderId}/${suffix}.jpg`;
+      try {
+        const upload = await storagePutUrl(storageKey, "image/jpeg", { ownerId: ctx.user.id });
+        return { storageKey, uploadUrl: upload.uploadUrl };
+      } catch (error) {
+        if (error instanceof StorageError) throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });
+        throw error;
+      }
+    }),
+
+  commitOrderPhoto: adminProcedure.input(z.object({ orderId: z.uuid(), storageKey: z.string().min(1).max(500), fileName: z.string().trim().min(1).max(120), title: z.string().trim().min(1).max(160), locale: z.enum(["fr", "en", "tr", "ar", "ru", "uk"]).default("tr") }))
+    .mutation(async ({ ctx, input }) => {
+      if (!input.storageKey.startsWith(`orders/${input.orderId}/`)) throw new TRPCError({ code: "FORBIDDEN", message: "Fichier hors de cette commande." });
+      try {
+        const file = await storageCommit(input.storageKey, { ownerId: ctx.user.id, name: input.fileName });
+        if (!file.contentType?.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+          await storageDeleteOwned(ctx.user.id, input.storageKey);
+          throw new TRPCError({ code: "BAD_REQUEST", message: "La photo doit être une image de 8 Mo maximum." });
+        }
+        const document = await q.createOrderPhoto({ orderId: input.orderId, title: input.title, fileName: input.fileName,
+          storageKey: input.storageKey, size: file.size, contentType: file.contentType, locale: input.locale, uploadedBy: ctx.user.id });
+        if (!document) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+        await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "order.photo", entity: "order", entityId: input.orderId, after: { fileName: input.fileName } });
+        const customer = await q.getOrderCustomerEmail(input.orderId);
+        const path = `/app-storage/${document.storageKey}`;
+        const preferences = customer ? await q.getNotificationPreferences(customer.id) : null;
+        // Le détail dit la vérité au moment de l'envoi : null = parti, sinon
+        // la raison exacte (clé absente, adresse refusée…). Le type l'admet.
+        let email: { sent: boolean; detail: string | null } = { sent: false, detail: "Le client a désactivé les e-mails." };
+        let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: "WhatsApp non activé par le client." };
+        if (customer && preferences?.emailEnabled) {
+          const result = await sendOrderPhotoNotification({ to: customer.email, customerName: customer.name, reference: document.orderReference, title: input.title, photoPath: path, locale: input.locale });
+          email = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail ?? "Échec e-mail." : "Échec e-mail.") };
+        }
+        if (customer && preferences?.whatsappEnabled && preferences.whatsappPhone) {
+          const origin = process.env.SITE_URL || "https://semelsavunma.com.tr";
+          const result = await sendCustomerPhotoWhatsApp({ to: preferences.whatsappPhone, reference: document.orderReference, photoUrl: `${origin.replace(/\/$/, "")}${path}`, locale: input.locale });
+          whatsapp = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail : "Échec WhatsApp.") };
+        }
+        return { ...document, url: path, notificationEmail: email, notificationWhatsApp: whatsapp };
+      } catch (error) {
+        if (error instanceof StorageError) throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        throw error;
+      }
+    }),
+
   setOrderStatus: adminProcedure
     .input(
       z.object({
@@ -735,10 +808,12 @@ const adminRouter = router({
 
       // Notify the customer — and report honestly whether it went out.
       let email: { sent: boolean; detail: string | null } = { sent: false, detail: null };
+      let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: null };
       if (input.notify) {
         const customer = await q.getOrderCustomerEmail(input.orderId);
         if (customer) {
-          const outcome = await sendOrderStatusEmail({
+          const preferences = await q.getNotificationPreferences(customer.id);
+          const outcome = preferences.emailEnabled ? await sendOrderStatusEmail({
             to: customer.email,
             customerName: customer.name,
             reference: updated.reference,
@@ -747,11 +822,15 @@ const adminRouter = router({
             status: input.status,
             locale: customer.locale,
             note: input.note ?? null,
-          });
+          }) : { sent: false, detail: "Le client a désactivé les e-mails." };
           email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
+          if (preferences.whatsappEnabled && preferences.whatsappPhone) {
+            const result = await sendCustomerStatusWhatsApp({ to: preferences.whatsappPhone, reference: updated.reference, status: input.status, locale: customer.locale });
+            whatsapp = { sent: result.sent, detail: result.sent ? null : result.detail };
+          } else whatsapp.detail = "WhatsApp non activé par le client.";
         }
       }
-      return { order: updated, email };
+      return { order: updated, email, whatsapp };
     }),
 
   stats: adminProcedure.query(async () => ({
@@ -848,6 +927,37 @@ const newsletterRouter = router({
     .mutation(({ input }) => q.subscribeNewsletter(input.email, input.locale)),
 });
 
+const integrationsRouter = router({
+  status: adminProcedure.query(() => listIntegrationStatuses()),
+  save: adminProcedure.input(z.object({
+    provider: z.enum(["resend", "whatsapp"]),
+    secret: z.string().max(1000).optional(),
+    clearSecret: z.boolean().optional(),
+    settings: z.record(z.string().max(80), z.string().max(500)),
+  })).mutation(async ({ ctx, input }) => {
+    if (input.provider === "whatsapp") {
+      const id = input.settings.phoneNumberId?.trim();
+      if (id && !/^\d{5,30}$/.test(id)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le Phone Number ID Meta doit contenir uniquement des chiffres." });
+      const phone = input.settings.adminPhone?.trim();
+      if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le numéro de réception doit être au format international +..." });
+      const version = input.settings.graphApiVersion?.trim();
+      if (version && !/^v\d+\.0$/.test(version)) throw new TRPCError({ code: "BAD_REQUEST", message: "Utilisez une version Graph API de type v27.0." });
+    }
+    if (input.provider === "resend" && input.secret && !input.secret.startsWith("re_")) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "La clé Resend doit commencer par re_." });
+    }
+    return saveIntegration({ ...input, updatedBy: ctx.user.id });
+  }),
+  testEmail: adminProcedure.input(z.object({ to: z.email() })).mutation(async ({ input }) => {
+    const result = await sendIntegrationTestEmail(input.to);
+    return result.sent ? { sent: true, detail: null } : { sent: false, detail: result.detail };
+  }),
+  testWhatsApp: adminProcedure.input(z.object({ to: z.string().regex(/^\+[1-9]\d{7,14}$/) })).mutation(async ({ input }) => {
+    const result = await sendWhatsAppTest(input);
+    return result.sent ? { sent: true, detail: null } : { sent: false, detail: result.detail };
+  }),
+});
+
 export const appRouter = router({
   auth: authRouter,
   cms: cmsRouter,
@@ -858,6 +968,7 @@ export const appRouter = router({
   returns: returnsRouter,
   orders: ordersRouter,
   newsletter: newsletterRouter,
+  integrations: integrationsRouter,
   admin: adminRouter,
 });
 

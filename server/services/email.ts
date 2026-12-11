@@ -13,6 +13,7 @@
 import { outboundFetch } from "../_core/fetch";
 import { env } from "../_core/env";
 import * as cms from "../cms";
+import { readIntegration } from "./integration-settings";
 import {
   customerStatusBody,
   customerStatusFooter,
@@ -57,7 +58,11 @@ function enabled(value: string | undefined, fallback = true): boolean {
 
 async function mailPreferences() {
   const values = await cms.readStoredSettings([...MAIL_SETTING_KEYS]);
+  const integration = await readIntegration("resend");
+  let environmentKey: string | null = null;
+  try { environmentKey = env.secret("RESEND_API_KEY"); } catch { /* configured later from the admin integrations screen */ }
   return {
+    apiKey: integration.secret ?? environmentKey,
     recipient: values["email.recipient"] ?? env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com"),
     from: values["email.from"] ?? env.config("QUOTE_FROM_EMAIL", "Semel Savunma <onboarding@resend.dev>"),
     notifyQuotes: enabled(values["email.notify.quotes"]),
@@ -69,7 +74,8 @@ async function mailPreferences() {
 
 export async function emailDeliveryStatus() {
   const settings = await mailPreferences();
-  return { configured: emailConfigured(), ...settings };
+  const { apiKey: _neverExpose, ...safe } = settings;
+  return { configured: Boolean(settings.apiKey), ...safe };
 }
 
 function escapeHtml(s: string): string {
@@ -99,7 +105,8 @@ async function send(payload: {
   if (payload.enabled === false) {
     return { sent: false, reason: "disabled", detail: "Cette notification est désactivée dans les réglages e-mail." };
   }
-  if (!emailConfigured()) {
+  const settings = await mailPreferences();
+  if (!settings.apiKey) {
     return {
       sent: false,
       reason: "not_configured",
@@ -107,14 +114,13 @@ async function send(payload: {
     };
   }
   try {
-    const settings = await mailPreferences();
     if (!settings.from || /[\r\n]/.test(settings.from)) {
       return { sent: false, reason: "provider_error", detail: "L'adresse d'expédition configurée est invalide." };
     }
     const res = await outboundFetch(RESEND_ENDPOINT, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.secret("RESEND_API_KEY")}`,
+        Authorization: `Bearer ${settings.apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -144,6 +150,26 @@ async function send(payload: {
       detail: e instanceof Error ? e.message : "échec réseau inconnu",
     };
   }
+}
+
+export async function sendIntegrationTestEmail(to: string): Promise<EmailOutcome> {
+  return send({
+    to: [to], subject: "Semel Savunma — test de notification",
+    html: wrapHtml("fr", "<h1>Connexion e-mail vérifiée</h1><p>Ce message confirme que l’envoi depuis l’espace d’administration fonctionne.</p>"),
+  });
+}
+
+export async function sendOrderPhotoNotification(input: { to: string; customerName?: string | null; reference: string; title: string; photoPath: string; locale?: string | null }): Promise<EmailOutcome> {
+  const locale = toEmailLocale(input.locale);
+  const origin = env.config("SITE_URL", "https://semelsavunma.com.tr").replace(/\/$/, "");
+  const photoUrl = `${origin}${input.photoPath}`;
+  const labels = locale === "fr"
+    ? { hi: `Bonjour ${input.customerName || ""},`, intro: "Une nouvelle photo accompagne le suivi de votre commande.", open: "Voir la photo", title: "Mise à jour de commande" }
+    : locale === "tr"
+    ? { hi: `Merhaba ${input.customerName || ""},`, intro: "Sipariş takibinize yeni bir fotoğraf eklendi.", open: "Fotoğrafı görüntüle", title: "Sipariş güncellemesi" }
+    : { hi: `Hello ${input.customerName || ""},`, intro: "A new photo has been added to your order updates.", open: "View photo", title: "Order update" };
+  const html = wrapHtml(locale, `<h1 style="font-size:22px">${escapeHtml(labels.hi)}</h1><p>${escapeHtml(labels.intro)}</p><p><strong>${escapeHtml(input.reference)}</strong> · ${escapeHtml(input.title)}</p><p><a href="${escapeHtml(photoUrl)}" style="display:inline-block;padding:12px 18px;background:#2457a7;color:#fff;text-decoration:none">${escapeHtml(labels.open)}</a></p><p><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(input.title)}" style="display:block;width:100%;max-width:560px;height:auto;border-radius:8px" /></p>`);
+  return send({ to: [input.to], subject: `${labels.title} — ${input.reference}`, html });
 }
 
 export type QuoteEmailData = {

@@ -15,6 +15,7 @@ import {
   orderEvents,
   orderItems,
   orders,
+  orderDocuments,
   productCategories,
   productReviews,
   products,
@@ -23,6 +24,7 @@ import {
   returnRequests,
   passwordResets,
   transferNotices,
+  userNotificationPreferences,
   users,
 } from "../drizzle/schema";
 
@@ -746,7 +748,28 @@ export async function getOrderForUser(id: string, userId: string) {
     .from(orderEvents)
     .where(eq(orderEvents.orderId, id))
     .orderBy(asc(orderEvents.createdAt));
-  return { ...withItems, events };
+  const documents = await listOrderDocuments(id);
+  return { ...withItems, events, documents };
+}
+
+export async function listOrderDocuments(orderId: string) {
+  const rows = await db.select({ id: orderDocuments.id, orderId: orderDocuments.orderId, kind: orderDocuments.kind,
+    title: orderDocuments.title, fileName: orderDocuments.fileName, storageKey: orderDocuments.storageKey,
+    size: orderDocuments.size, contentType: orderDocuments.contentType, locale: orderDocuments.locale,
+    createdAt: orderDocuments.createdAt })
+    .from(orderDocuments).where(eq(orderDocuments.orderId, orderId)).orderBy(asc(orderDocuments.createdAt));
+  return rows.map(({ storageKey, ...document }) => ({ ...document, url: storageKey ? `/app-storage/${storageKey}` : null }));
+}
+
+export async function createOrderPhoto(input: { orderId: string; title: string; fileName: string; storageKey: string; size: number; contentType: string; locale: string; uploadedBy: string }) {
+  const [order] = await db.select({ id: orders.id, reference: orders.reference }).from(orders).where(eq(orders.id, input.orderId)).limit(1);
+  if (!order) return null;
+  const [row] = await db.insert(orderDocuments).values({ orderId: input.orderId, kind: "transport",
+    title: input.title, fileName: input.fileName, storageKey: input.storageKey, size: input.size,
+    contentType: input.contentType, locale: input.locale, uploadedBy: input.uploadedBy }).returning();
+  // `storageKey` est facultatif en base (un document généré n'en a pas) : la
+  // photo déposée, elle, en a toujours un, et son URL en découle.
+  return { ...row, storageKey: row.storageKey ?? input.storageKey, orderReference: order.reference };
 }
 
 export async function listAllOrders(status?: string) {
@@ -784,7 +807,7 @@ export async function getOrderById(id: string) {
     .from(orderEvents)
     .where(eq(orderEvents.orderId, id))
     .orderBy(asc(orderEvents.createdAt));
-  return { ...withItems, events };
+  return { ...withItems, events, documents: await listOrderDocuments(id) };
 }
 
 export async function updateOrderStatus(input: {
@@ -826,12 +849,30 @@ export async function orderStats() {
 /** Contact details of the customer who owns an order (for status e-mails). */
 export async function getOrderCustomerEmail(orderId: string) {
   const [row] = await db
-    .select({ email: users.email, name: users.name, locale: users.locale })
+    .select({ id: users.id, email: users.email, name: users.name, phone: users.phone, locale: users.locale })
     .from(orders)
     .innerJoin(users, eq(orders.userId, users.id))
     .where(eq(orders.id, orderId))
     .limit(1);
   return row ?? null;
+}
+
+export async function getNotificationPreferences(userId: string) {
+  const [row] = await db.select().from(userNotificationPreferences).where(eq(userNotificationPreferences.userId, userId)).limit(1);
+  return row ?? { userId, emailEnabled: true, whatsappEnabled: false, whatsappPhone: null, whatsappConsentAt: null, updatedAt: null };
+}
+
+export async function saveNotificationPreferences(input: { userId: string; emailEnabled: boolean; whatsappEnabled: boolean; whatsappPhone?: string | null }) {
+  const [row] = await db.insert(userNotificationPreferences).values({ userId: input.userId,
+    emailEnabled: input.emailEnabled, whatsappEnabled: input.whatsappEnabled,
+    whatsappPhone: input.whatsappEnabled ? input.whatsappPhone ?? null : null,
+    whatsappConsentAt: input.whatsappEnabled ? new Date() : null, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: userNotificationPreferences.userId, set: {
+      emailEnabled: input.emailEnabled, whatsappEnabled: input.whatsappEnabled,
+      whatsappPhone: input.whatsappEnabled ? input.whatsappPhone ?? null : null,
+      whatsappConsentAt: input.whatsappEnabled ? new Date() : null, updatedAt: new Date(),
+    } }).returning();
+  return row;
 }
 
 export async function countOrdersByUser(userId: string) {
@@ -1264,10 +1305,10 @@ export async function createProductPrice(input: { productCode: string; amount: s
     .limit(1);
   if (!product) return null;
 
-  // Le chevauchement est vérifié AVANT l'écriture, puis re-vérifié par la
-  // contrainte d'exclusion en base : `atomic` n'autorise pas à lire un résultat
-  // pour décider de la requête suivante, et deux admins peuvent saisir deux
-  // prix en même temps.
+  // Le chevauchement est vérifié AVANT l'écriture, puis la contrainte
+  // d'exclusion de la base tranche en cas de saisies simultanées : `atomic`
+  // n'autorise pas à lire un résultat pour décider de la requête suivante, et
+  // deux admins peuvent enregistrer deux prix au même instant.
   const overlap = await db.select({ id: productPrices.id }).from(productPrices).where(and(
     eq(productPrices.productId, product.id), eq(productPrices.currency, input.currency),
     or(isNull(productPrices.validUntil), gte(productPrices.validUntil, input.validFrom)),
@@ -1286,14 +1327,14 @@ export async function createProductPrice(input: { productCode: string; amount: s
     return { ...rows[0], productCode: product.code };
   } catch (e) {
     // Deux saisies simultanées : la seconde arrive après la première.
-    if (isExclusionViolation(e) || isUniqueViolation(e)) {
+    if (isExclusionViolation(e)) {
       throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
     }
     throw e;
   }
 }
 
-/** Une contrainte d'exclusion PostgreSQL (23P01) : période de prix en double. */
+/** Contrainte d'exclusion PostgreSQL (23P01) : période de prix en double. */
 function isExclusionViolation(e: unknown): boolean {
   return Boolean(e && typeof e === "object" && (e as { code?: string }).code === "23P01");
 }

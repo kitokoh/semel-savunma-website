@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -28,6 +29,46 @@ class StockApi {
     defaultValue: 'app_session_app',
   );
   final Dio _dio;
+
+  String get baseUrl => _dio.options.baseUrl;
+  String absoluteUrl(String path) =>
+      path.startsWith('http') ? path : '$baseUrl$path';
+
+  Future<void> uploadBinary(
+    String url,
+    Uint8List bytes, {
+    required String contentType,
+  }) async {
+    final response = await Dio().put<dynamic>(
+      url,
+      data: bytes,
+      options: Options(
+        headers: {'Content-Type': contentType},
+        responseType: ResponseType.plain,
+        validateStatus: (s) => s != null && s < 500,
+      ),
+    );
+    if (response.statusCode == null || response.statusCode! >= 400) {
+      throw ApiException(
+        'Le téléversement de la photo a échoué (${response.statusCode}).',
+      );
+    }
+  }
+
+  Future<Uint8List> getBinary(String path) async {
+    final options = Options(responseType: ResponseType.bytes);
+    await _attachCookie(options);
+    final response = await _dio.get<List<int>>(
+      path.startsWith('http') ? path : path,
+      options: options,
+    );
+    if (response.statusCode == null ||
+        response.statusCode! >= 400 ||
+        response.data == null) {
+      throw ApiException('La photo ne peut pas être chargée.');
+    }
+    return Uint8List.fromList(response.data!);
+  }
 
   Future<String?> localPreference(String key) =>
       _storage.read(key: 'semel_pref_$key');

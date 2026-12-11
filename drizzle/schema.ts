@@ -21,6 +21,27 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Provider credentials are encrypted with an application-derived AES-GCM key. */
+export const integrationSettings = pgTable("integration_settings", {
+  provider: text("provider").primaryKey(),
+  settings: jsonb("settings").$type<Record<string, string>>().notNull().default({}),
+  secretCiphertext: text("secret_ciphertext"),
+  secretIv: text("secret_iv"),
+  secretTag: text("secret_tag"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A customer must explicitly opt in before transactional WhatsApp notices. */
+export const userNotificationPreferences = pgTable("user_notification_preferences", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  emailEnabled: boolean("email_enabled").notNull().default(true),
+  whatsappEnabled: boolean("whatsapp_enabled").notNull().default(false),
+  whatsappPhone: text("whatsapp_phone"),
+  whatsappConsentAt: timestamp("whatsapp_consent_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // SYSTEM TABLE — managed by the scaffold, written by server/_core/storage.ts.
 export const files = pgTable(
   "files",
