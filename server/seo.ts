@@ -53,7 +53,20 @@ export const ROUTES: RouteDef[] = [
 ];
 
 /** Pages privées : jamais indexées. */
-const PRIVATE_PREFIXES = ["/admin", "/hesabim", "/giris", "/kayit", "/login", "/signup"];
+// Comptes et administration : servis en 200 + noindex (jamais 404, ce sont de
+// vraies pages), et dans la langue de l'URL. Les pages de mot de passe en font
+// partie : `/sifremi-unuttum` et `/sifre-sifirla` sont des routes du client,
+// sans elles le serveur répondait 404 sur un lien envoyé par e-mail.
+const PRIVATE_PREFIXES = [
+  "/admin",
+  "/hesabim",
+  "/giris",
+  "/kayit",
+  "/login",
+  "/signup",
+  "/sifremi-unuttum",
+  "/sifre-sifirla",
+];
 
 export function isPrivatePath(path: string): boolean {
   return PRIVATE_PREFIXES.some((p) => path === p || path.startsWith(p + "/"));
@@ -824,6 +837,21 @@ export async function renderPage(
   // Pages à contenu éditorial (institutionnel, légal) : titre, description,
   // canonical et hreflang viennent du contenu de la page, pas du shell.
   const clean = normalizePath(path);
+  // Formulaires autonomes (`/iletisim-formu`, `/iade-ve-iptal-formu`) : ce sont
+  // des pages publiques du client, pas des pages à contenu éditorial. Elles
+  // recevaient le shell brut, donc `<html lang="tr">` même sous `/ar/`.
+  // Seuls les DEUX formulaires autonomes sont concernés : les autres chemins
+  // de cette liste sont des routes normales (`/`, `/urunler`, `/iletisim`…),
+  // qui ont leur propre rendu et le perdraient ici — c'est ce qui servait le
+  // shell turc sur l'accueil.
+  const standalone = clean === "/iletisim-formu" || clean === "/iade-ve-iptal-formu";
+  if (standalone) {
+    return injectShellLocale(html, locale).replace(
+      /<head>/i,
+      `<head>\n    <meta name="robots" content="index, follow" />`,
+    );
+  }
+
   const institutional = segmentAfter(clean, "/kurumsal/");
   if (institutional) return renderInstitutionalPage(html, locale, institutional, overrides, identity);
   const legal = segmentAfter(clean, "/yasal/");
@@ -834,7 +862,11 @@ export async function renderPage(
   // Page inconnue ou privée : on renvoie le shell tel quel (noindex pour le privé).
   if (!route) {
     if (isPrivatePath(path)) {
-      return html.replace(
+      // Espace client et administration : le shell est servi tel quel, mais dans
+      // la langue de l'URL. Sans ça, `/ar/hesabim` arrivait avec
+      // `<html lang="tr" dir="ltr">` : mise en page non inversée et lecteur
+      // d'écran en turc pendant tout le chargement du JavaScript.
+      return injectShellLocale(html, locale).replace(
         /<head>/i,
         `<head>\n    <meta name="robots" content="noindex, nofollow" />`,
       );
@@ -957,12 +989,22 @@ function renderHead(h: HeadInput): string {
   ].join("\n    ");
 }
 
+/** Shell sans contenu pré-rendu : on ne corrige que `<html lang>` et `dir`. */
+function injectShellLocale(html: string, locale: Locale): string {
+  const meta = LOCALE_META[locale];
+  return html.replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`);
+}
+
 function injectPage(html: string, locale: Locale, head: string, body: string): string {
   const meta = LOCALE_META[locale];
   return html
     .replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`)
     .replace(/<title>[\s\S]*?<\/title>/i, "")
     .replace(/<head>/i, `<head>\n    ${head}`)
+    // Le shell contient maintenant un splash de marque avant le JS; le rendu
+    // serveur doit remplacer tout le contenu imbriqué de #root, pas uniquement
+    // l'ancien élément vide.
+    .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`)
     .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`);
 }
 
@@ -1014,7 +1056,7 @@ function renderInstitutionalPage(
 ): string {
   const found = findInstitutional(slug, locale);
   // Slug inconnu : le serveur répond déjà 404, on laisse le shell intact.
-  if (!found) return html;
+  if (!found) return injectShellLocale(html, locale);
   const { page, contentLocale } = found;
   const path = `/kurumsal/${page.slug}`;
   const canonical = localizedUrl(contentLocale, path);
@@ -1089,7 +1131,7 @@ function renderLegalPage(
   identity: Record<string, string>,
 ): string {
   const found = findLegal(slug, locale);
-  if (!found) return html;
+  if (!found) return injectShellLocale(html, locale);
   const { doc, contentLocale } = found;
 
   // Cinq langues rédigées (TR/FR/AR/EN/RU) : le repli reste le FR, comme le client.

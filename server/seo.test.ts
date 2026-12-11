@@ -286,8 +286,17 @@ describe("pages institutionnelles et légales", () => {
   });
 
   it("laisse le shell intact pour un slug inconnu (le serveur répond 404)", async () => {
-    expect(await seo.renderPageAsync({ pathname: "/tr/yasal/inconnu", html: SHELL })).toBe(SHELL);
-    expect(await seo.renderPageAsync({ pathname: "/tr/kurumsal/inconnu", html: SHELL })).toBe(SHELL);
+    // Le contenu du shell ne bouge pas ; seule `<html lang/dir>` suit la langue
+    // de l'URL, sinon `/ar/…` arrivait en turc, non inversé.
+    const legal = await seo.renderPageAsync({ pathname: "/tr/yasal/inconnu", html: SHELL });
+    const institutional = await seo.renderPageAsync({ pathname: "/tr/kurumsal/inconnu", html: SHELL });
+    expect(legal).toBe(SHELL.replace("<html>", '<html lang="tr" dir="ltr">'));
+    expect(institutional).toBe(SHELL.replace("<html>", '<html lang="tr" dir="ltr">'));
+  });
+
+  it("un slug inconnu sous /ar laisse le shell en arabe et inversé", async () => {
+    const html = await seo.renderPageAsync({ pathname: "/ar/yasal/inconnu", html: SHELL });
+    expect(html).toBe(SHELL.replace("<html>", '<html lang="ar" dir="rtl">'));
   });
 
   // Ce que l'éditeur saisit dans Admin → Pages prime sur le texte du code,

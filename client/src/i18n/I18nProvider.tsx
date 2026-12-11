@@ -205,7 +205,9 @@ export function pickLocalized<T extends Record<string, unknown>>(
   if (typeof value === "string" && value.trim()) return value;
   // Repli : anglais, turc (langue de référence du catalogue), puis arabe.
   // L'arabe en dernier évite qu'une fiche sans traduction affiche un blanc.
-  for (const key of [`${base}En`, `${base}Tr`, `${base}Ar`]) {
+  // Le russe est essayé avant l'arabe : une fiche traduite seulement en russe
+  // affichait de l'arabe à un visiteur russophone.
+  for (const key of [`${base}En`, `${base}Tr`, `${base}Ru`, `${base}Ar`]) {
     const v = row[key];
     if (typeof v === "string" && v.trim()) return v;
   }

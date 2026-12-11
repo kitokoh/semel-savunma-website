@@ -1,0 +1,39 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Recette multilingue — 5 langues</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f5f6f8;color:#16233a}
+main{max-width:62rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+h1{font-size:1.5rem;margin:0 0 .3rem}p.lead{color:#5a6b82;margin:0 0 2rem;line-height:1.6}
+h2{font-size:1rem;text-transform:uppercase;letter-spacing:.08em;color:#5a6b82;margin:2.5rem 0 .75rem}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:.6rem;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:.875rem}
+th{background:#16233a;color:#fff;text-align:left;padding:.6rem .8rem;font-weight:600;font-size:.78rem;letter-spacing:.03em}
+td{padding:.6rem .8rem;border-top:1px solid #e6eaf0;vertical-align:top;line-height:1.5}
+td:first-child{font-weight:600;width:11rem}
+.ok{color:#0d7a4a;font-weight:600;white-space:nowrap}
+.warn{color:#a15c00}
+code{background:#eef1f6;padding:.1rem .3rem;border-radius:.25rem;font-size:.82em}
+.note{background:#fff;border-left:3px solid #2588d8;padding:.9rem 1rem;border-radius:0 .5rem .5rem 0;margin-top:1.5rem;font-size:.875rem;line-height:1.6;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+</style></head><body><main>
+<h1>Recette multilingue — 5 langues</h1>
+<p class="lead">Vérification langue par langue du site compilé (<code>NODE_ENV=production</code>), page par page : langue servie, direction du texte, titre et description, canonical et hreflang, puis couverture réelle du catalogue.</p>
+<h2>Parcours</h2>
+<table><tr><th>Point</th><th>Règle attendue</th><th>Mesuré</th><th>État</th></tr>
+<tr><td>Langue du visiteur</td><td>URL → langue du navigateur → mémoire → turc</td><td>fr / ru / ar redirigés en 302 vers leur version ; de → /tr en 301</td><td class="ok">corrigé</td></tr>
+<tr><td>`<html lang>` / `dir`</td><td>chaque page dans la langue de l'URL</td><td>21 pages × 5 langues : lang correct, arabe en rtl</td><td class="ok">corrigé</td></tr>
+<tr><td>Titre, description, canonical</td><td>propres à chaque page et chaque langue</td><td>canonical = /<langue>/<page>, 6 hreflang sur chaque page</td><td class="ok">corrigé</td></tr>
+<tr><td>Espace client et admin</td><td>servi en 200 + noindex, dans la langue de l'URL</td><td>fr/en/ru/ar corrects ; arabe inversé</td><td class="ok">corrigé</td></tr>
+<tr><td>Mot de passe oublié</td><td>page cliente atteignable par lien e-mail</td><td>/<langue>/sifremi-unuttum répond 200 (404 avant)</td><td class="ok">corrigé</td></tr>
+<tr><td>Formulaires autonomes</td><td>contact et retour</td><td>langue correcte sur les 5 langues</td><td class="ok">corrigé</td></tr>
+<tr><td>Redirection d'accueil</td><td>301 turc mémorisé par le navigateur</td><td>302 vers la langue du visiteur, 301 turc seulement si langue non publiée</td><td class="ok">corrigé</td></tr>
+<tr><td>Noms de produits</td><td>colonne de la langue, repli en → tr → ru → ar</td><td>3 564 fiches, aucune sans nom dans les 5 langues</td><td class="ok">corrigé (repli russe)</td></tr>
+<tr><td>Fiches produits</td><td>titre SEO dans la langue de la page</td><td>en : nom anglais ; ru : cyrillique ; fr : repli turc (catalogue)</td><td class="ok">corrigé</td></tr>
+</table>
+<h2>Catalogue — 3 564 fiches</h2>
+<table><tr><th>Langue</th><th>Fiches</th><th>Nom vide</th><th>Observation</th></tr>
+<tr><td>tr</td><td>3 564</td><td class="ok">0</td><td class="">—</td></tr>
+<tr><td>fr</td><td>3 564</td><td class="ok">0</td><td class="warn">1 170 noms = turc (références techniques, ex. « FCA-325-6 MS27743-6 RÖLE »)</td></tr>
+<tr><td>en</td><td>3 564</td><td class="ok">0</td><td class="warn">105 noms = turc</td></tr>
+<tr><td>ar</td><td>3 564</td><td class="ok">0</td><td class="warn">1 170 = turc, 1 169 sans écriture arabe (références latines)</td></tr>
+<tr><td>ru</td><td>3 564</td><td class="ok">0</td><td class="warn">97 noms = turc</td></tr>
+</table>
+<div class="note"><strong>À trancher :</strong> environ un tiers des fiches portent un nom qui est une référence technique (« FCA-325-6 MS27743-6 RÖLE »). Ces libellés sont identiques dans les cinq langues, ce qui est normal pour une référence OTAN ; en revanche une fiche dont le nom est une vraie phrase turque (« Röle elektromanyetik ») devrait être traduite en français et en arabe. Cela demande de reprendre le catalogue, pas le code.</div>
+</main></body></html>

@@ -151,10 +151,19 @@ export function mountClient(app: Hono): void {
     return c.body(llmsTxt());
   });
 
-  // `/` sans langue : redirection permanente vers la langue par défaut, AVANT
-  // le middleware statique (sinon il sert index.html et le 301 ne part jamais).
-  // Un 301 évite que Google indexe deux URL pour la même page d'accueil.
-  app.get("/", (c) => c.redirect(`/${DEFAULT_LOCALE}`, 301));
+  // `/` sans langue : redirection AVANT le middleware statique (sinon il sert
+  // index.html et la redirection ne part jamais). Un 301 évite que Google
+  // indexe deux URL pour la même page d'accueil — mais un 301 est mémorisé par
+  // le navigateur : il ne doit partir que vers une langue qui ne changera pas
+  // pour ce visiteur. On redirige donc d'abord vers la langue du navigateur en
+  // 302, et vers la langue par défaut en 301 seulement quand aucune des langues
+  // publiées n'est demandée.
+  app.get("/", (c) => {
+    const wanted = localeFromAcceptLanguage(c.req.header("accept-language"));
+    c.header("Vary", "Accept-Language");
+    if (wanted && wanted !== DEFAULT_LOCALE) return c.redirect(`/${wanted}`, 302);
+    return c.redirect(`/${DEFAULT_LOCALE}`, 301);
+  });
 
   // serveStatic builds its Response before it calls onFound and returns that
   // object, so a c.header() inside onFound never reaches the client. onFound
