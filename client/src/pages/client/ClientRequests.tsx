@@ -1,6 +1,6 @@
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { Link } from "wouter";
@@ -14,7 +14,7 @@ import { Link } from "wouter";
  * demande ne soit prise pour une confirmation d'achat.
  */
 export default function ClientRequests() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
 
   // `quotes.adminList` est réservée aux administrateurs : un client ne peut pas
@@ -80,7 +80,7 @@ export default function ClientRequests() {
                     {r.reference}
                   </td>
                   <td className="whitespace-nowrap text-muted-foreground">
-                    {new Date(r.createdAt).toLocaleDateString()}
+                    {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                   </td>
                   <td className="font-mono text-[0.6875rem] text-ink" dir="ltr">
                     {r.productCode ?? "—"}

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { trpc } from "./trpc";
 import type { SessionUser } from "@shared/types";
 import { requestStorageAccessIfEmbedded } from "./storage-access";
+import { useI18n } from "../i18n/I18nProvider";
 
 // Frontend auth seam. Wraps the tRPC auth router so pages consume a single
 // `useAuth()` — they never see the session mechanism (cookie/JWT/SSO). Mirrors
@@ -18,6 +19,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const utils = trpc.useUtils();
+  // La langue du visiteur part avec l'inscription : les e-mails de suivi de
+  // commande lui seront écrits dans cette langue.
+  const { locale } = useI18n();
   const me = trpc.auth.me.useQuery();
   const loginM = trpc.auth.login.useMutation();
   const signupM = trpc.auth.signup.useMutation();
@@ -34,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signup: async (email, password, name) => {
         await requestStorageAccessIfEmbedded();
-        await signupM.mutateAsync({ email, password, name });
+        await signupM.mutateAsync({ email, password, name, locale });
         await utils.auth.me.invalidate();
       },
       logout: async () => {
@@ -43,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await utils.auth.me.invalidate();
       },
     }),
-    [me.data, me.isLoading, loginM, signupM, logoutM, utils],
+    [me.data, me.isLoading, loginM, signupM, logoutM, utils, locale],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

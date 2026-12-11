@@ -2,10 +2,10 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
 import { useAuth } from "./_core/useAuth";
-import { ContentProvider } from "./i18n/ContentProvider";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
+import WhatsAppBubble from "./components/WhatsAppBubble";
 
 // ── Public : chargé avec le bundle initial (c'est la page d'atterrissage). ──
 import Home from "./pages/Home";
@@ -39,6 +39,7 @@ const ClientFavorites = lazy(() => import("./pages/client/ClientFavorites"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
+const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
@@ -47,6 +48,8 @@ const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
 const AdminMedia = lazy(() => import("./pages/admin/cms/AdminMedia"));
 const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
 const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
+const AdminEmails = lazy(() => import("./pages/admin/AdminEmails"));
+const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
@@ -147,6 +150,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
       <SiteHeader />
       <div className="flex-1">{children}</div>
       <SiteFooter />
+      <WhatsAppBubble />
     </div>
   );
 }
@@ -326,6 +330,9 @@ function LocalizedRoutes() {
             <AdminQuotes />
           </AdminOnly>
         </Route>
+        <Route path="/admin/prix">
+          <AdminOnly><AdminPrices /></AdminOnly>
+        </Route>
         <Route path="/admin/siparisler">
           <AdminOnly>
             <AdminOrders />
@@ -380,6 +387,14 @@ function LocalizedRoutes() {
           <AdminOnly>
             <AdminHistory />
           </AdminOnly>
+        </Route>
+        <Route path="/admin/emails">
+          <AdminOnly>
+            <AdminEmails />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/integrations">
+          <AdminOnly><AdminIntegrations /></AdminOnly>
         </Route>
 
         {/* Anciennes adresses du site d'origine (/sayfa/…, /kategoriler…). */}
@@ -443,9 +458,9 @@ function LocalizedRoutes() {
 
 export default function App() {
   return (
-    <ContentProvider>
+    <>
       <PageTransition />
       <LocalizedRoutes />
-    </ContentProvider>
+    </>
   );
 }

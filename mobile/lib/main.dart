@@ -1,0 +1,3671 @@
+import 'dart:math';
+
+import 'package:image_picker/image_picker.dart';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:barcode/barcode.dart' as barcode;
+import 'package:pdf/pdf.dart' show PdfPageFormat;
+import 'package:pdf/widgets.dart' as pdf;
+import 'package:printing/printing.dart';
+import 'package:uuid/uuid.dart';
+
+import 'stock_api.dart';
+import 'app_strings.dart';
+
+const _navy = Color(0xFF14264B);
+const _blue = Color(0xFF2588D8);
+const _canvas = Color(0xFFF4F7FB);
+const _ink = Color(0xFF17253B);
+const _muted = Color(0xFF758197);
+const _uuid = Uuid();
+
+void main() => runApp(const SemelStockApp());
+
+class SemelStockApp extends StatefulWidget {
+  const SemelStockApp({super.key});
+  @override
+  State<SemelStockApp> createState() => _SemelStockAppState();
+}
+
+class _SemelStockAppState extends State<SemelStockApp> {
+  final api = StockApi();
+  bool loading = true;
+  bool signedIn = false;
+  Map<String, dynamic>? identity;
+  String role = 'viewer';
+  String localeCode = 'fr';
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    final savedLocale = await api.localPreference('locale');
+    if (savedLocale != null && const ['fr', 'en', 'tr'].contains(savedLocale)) {
+      localeCode = savedLocale;
+    }
+    identity = await _identify();
+    role = identity?['role']?.toString() ?? 'client';
+    signedIn = identity != null;
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _setLocale(String code) async {
+    if (!const ['fr', 'en', 'tr'].contains(code)) return;
+    setState(() => localeCode = code);
+    await api.setLocalPreference('locale', code);
+  }
+
+  Future<void> _login(String email, String password) async {
+    await api.login(email, password);
+    identity = await _identify();
+    if (identity == null) throw const ApiException('Compte introuvable.');
+    role = identity?['role']?.toString() ?? 'client';
+    if (mounted) setState(() => signedIn = true);
+  }
+
+  Future<Map<String, dynamic>?> _identify() async {
+    try {
+      final account = await api.call('auth.me');
+      if (account is! Map || account['id'] == null) return null;
+      try {
+        final stock = Map<String, dynamic>.from(
+          await api.call('inventory.me') as Map,
+        );
+        return {...stock, 'user': Map<String, dynamic>.from(account)};
+      } catch (_) {
+        return {'user': Map<String, dynamic>.from(account), 'role': 'client'};
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _logout() async {
+    await api.logout();
+    if (mounted) {
+      setState(() {
+        signedIn = false;
+        identity = null;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Semel Stock',
+    locale: Locale(localeCode),
+    supportedLocales: AppStrings.supportedLocales,
+    localizationsDelegates: const [
+      AppStringsDelegate(),
+      GlobalMaterialLocalizations.delegate,
+    ],
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: _canvas,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: _blue,
+        primary: _blue,
+        surface: Colors.white,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: _canvas,
+        foregroundColor: _ink,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE4EAF2)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFE4EAF2)),
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: Color(0xFFE8EDF4)),
+        ),
+      ),
+    ),
+    home: loading
+        ? const _Splash()
+        : signedIn
+        ? role == 'client'
+              ? ClientHome(
+                  api: api,
+                  user: Map<String, dynamic>.from(
+                    identity?['user'] as Map? ?? {},
+                  ),
+                  onLogout: _logout,
+                )
+              : StockHome(
+                  api: api,
+                  identity: identity ?? {},
+                  role: role,
+                  onLogout: _logout,
+                  localeCode: localeCode,
+                  onLocaleChanged: _setLocale,
+                )
+        : LoginScreen(
+            onLogin: _login,
+            localeCode: localeCode,
+            onLocaleChanged: _setLocale,
+          ),
+  );
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({
+    super.key,
+    required this.onLogin,
+    required this.localeCode,
+    required this.onLocaleChanged,
+  });
+  final Future<void> Function(String, String) onLogin;
+  final String localeCode;
+  final Future<void> Function(String) onLocaleChanged;
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool busy = false;
+  bool obscure = true;
+  String? error;
+
+  Future<void> submit() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.onLogin(email.text, password.text);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final languages = {
+      'fr': s['french'],
+      'en': s['english'],
+      'tr': s['turkish'],
+    };
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned(
+            top: -120,
+            right: -100,
+            child: Container(
+              width: 290,
+              height: 290,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xFFE4F0FC),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: widget.localeCode,
+                            icon: const Icon(Icons.language_rounded),
+                            borderRadius: BorderRadius.circular(14),
+                            items: languages.entries
+                                .map(
+                                  (e) => DropdownMenuItem(
+                                    value: e.key,
+                                    child: Text(e.value),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) widget.onLocaleChanged(v);
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [_navy, Color(0xFF294D85)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(28),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x20213D6B),
+                              blurRadius: 32,
+                              offset: Offset(0, 16),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 72,
+                              height: 72,
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(21),
+                              ),
+                              child: Image.asset(
+                                'assets/brand/mark.png',
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                            const SizedBox(height: 25),
+                            Text(
+                              s['brandEyebrow'],
+                              style: const TextStyle(
+                                color: Color(0xFFB8DDFB),
+                                letterSpacing: 1.5,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 10,
+                              ),
+                            ),
+                            const SizedBox(height: 9),
+                            Text(
+                              s['loginTitle'],
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 29,
+                                height: 1.12,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              s['loginDescription'],
+                              style: const TextStyle(
+                                color: Color(0xFFD8E3F2),
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 15),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.verified_user_outlined,
+                                  size: 16,
+                                  color: Color(0xFF9CCBF4),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'SEMEL SAVUNMA  ·  STOCK',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: .82),
+                                    fontSize: 10,
+                                    letterSpacing: 1.05,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                s['signIn'],
+                                style: const TextStyle(
+                                  color: _ink,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 19,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              TextField(
+                                controller: email,
+                                keyboardType: TextInputType.emailAddress,
+                                autocorrect: false,
+                                decoration: InputDecoration(
+                                  labelText: s['email'],
+                                  prefixIcon: const Icon(Icons.alternate_email),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: password,
+                                obscureText: obscure,
+                                onSubmitted: (_) => submit(),
+                                decoration: InputDecoration(
+                                  labelText: s['password'],
+                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  suffixIcon: IconButton(
+                                    onPressed: () =>
+                                        setState(() => obscure = !obscure),
+                                    icon: Icon(
+                                      obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (error != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    error!,
+                                    style: const TextStyle(color: Colors.red),
+                                  ),
+                                ),
+                              const SizedBox(height: 18),
+                              FilledButton(
+                                onPressed: busy ? null : submit,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: _navy,
+                                  minimumSize: const Size.fromHeight(54),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(15),
+                                  ),
+                                ),
+                                child: busy
+                                    ? const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            s['signIn'],
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 9),
+                                          const Icon(
+                                            Icons.arrow_forward_rounded,
+                                            size: 18,
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Center(
+                        child: Text(
+                          s['loginFooter'],
+                          style: const TextStyle(
+                            letterSpacing: 1,
+                            color: _muted,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StockHome extends StatefulWidget {
+  const StockHome({
+    super.key,
+    required this.api,
+    required this.identity,
+    required this.role,
+    required this.onLogout,
+    required this.localeCode,
+    required this.onLocaleChanged,
+  });
+  final StockApi api;
+  final Map<String, dynamic> identity;
+  final String role;
+  final Future<void> Function() onLogout;
+  final String localeCode;
+  final Future<void> Function(String) onLocaleChanged;
+  @override
+  State<StockHome> createState() => _StockHomeState();
+}
+
+class _StockHomeState extends State<StockHome> {
+  int tab = 0;
+  int queued = 0;
+  @override
+  void initState() {
+    super.initState();
+    refreshQueue();
+  }
+
+  Future<void> refreshQueue() async {
+    final n = (await widget.api.pendingOperations()).length;
+    if (mounted) setState(() => queued = n);
+  }
+
+  void openTab(int index) => setState(() => tab = index);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final pages = [
+      Dashboard(
+        api: widget.api,
+        role: widget.role,
+        isAdmin: (widget.identity['user'] as Map?)?['role'] == 'admin',
+        queued: queued,
+        onTab: openTab,
+        onQueueChanged: refreshQueue,
+      ),
+      ScannerScreen(
+        api: widget.api,
+        onFound: (code) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  BalancesScreen(api: widget.api, initialTerm: code),
+            ),
+          );
+          openTab(2);
+        },
+      ),
+      BalancesScreen(api: widget.api),
+      SettingsScreen(
+        api: widget.api,
+        role: widget.role,
+        identity: widget.identity,
+        onLogout: widget.onLogout,
+        localeCode: widget.localeCode,
+        onLocaleChanged: widget.onLocaleChanged,
+      ),
+    ];
+    return Scaffold(
+      body: pages[tab],
+      floatingActionButton: widget.role == 'viewer' || tab == 3
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () async {
+                final done = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => MovementScreen(api: widget.api),
+                  ),
+                );
+                if (done == true) {
+                  refreshQueue();
+                  setState(() {});
+                }
+              },
+              backgroundColor: _navy,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: Text(s['movement']),
+            ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: openTab,
+        backgroundColor: Colors.white,
+        destinations: [
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_rounded),
+            label: s['navHome'],
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.qr_code_scanner_rounded),
+            label: s['navScan'],
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            label: s['navStock'],
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.tune_rounded),
+            label: s['navSettings'],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class Dashboard extends StatefulWidget {
+  const Dashboard({
+    super.key,
+    required this.api,
+    required this.role,
+    required this.isAdmin,
+    required this.queued,
+    required this.onTab,
+    required this.onQueueChanged,
+  });
+  final StockApi api;
+  final String role;
+  final bool isAdmin;
+  final int queued;
+  final ValueChanged<int> onTab;
+  final Future<void> Function() onQueueChanged;
+  @override
+  State<Dashboard> createState() => _DashboardState();
+}
+
+class _DashboardState extends State<Dashboard> {
+  Map<String, dynamic>? summary;
+  List<dynamic> movements = [];
+  String? error;
+  bool syncing = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final values = await Future.wait([
+        widget.api.call('inventory.summary'),
+        widget.api.call('inventory.movements', input: {'limit': 6}),
+      ]);
+      if (mounted) {
+        setState(() {
+          summary = Map<String, dynamic>.from(values[0] as Map);
+          movements = values[1] as List;
+          error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> sync() async {
+    setState(() => syncing = true);
+    final left = await widget.api.syncOperations();
+    await widget.onQueueChanged();
+    await load();
+    if (mounted) {
+      setState(() => syncing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            left == 0
+                ? 'Toutes les opérations ont été synchronisées.'
+                : '$left opération(s) restent en attente.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: load,
+    child: CustomScrollView(
+      slivers: [
+        SliverAppBar(
+          pinned: true,
+          backgroundColor: _canvas,
+          title: Row(
+            children: [
+              Image.asset('assets/brand/mark.png', width: 36, height: 36),
+              const SizedBox(width: 11),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SEМEL STOCK',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  Text(
+                    'MAGASIN & TRAÇABILITÉ',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: _muted,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
+          ],
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 110),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_navy, Color(0xFF244477)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.of(context)['dashboardEyebrow'],
+                      style: TextStyle(
+                        color: Color(0xFFB8DDFB),
+                        letterSpacing: 1.2,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      AppStrings.of(context)['dashboardTitle'],
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 17),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _heroMetric(
+                            AppStrings.of(context)['unitsInStock'],
+                            _fmt(summary?['quantity']),
+                          ),
+                        ),
+                        Container(width: 1, height: 38, color: Colors.white24),
+                        Expanded(
+                          child: _heroMetric(
+                            AppStrings.of(context)['references'],
+                            _fmt(summary?['references']),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.isAdmin) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFEAF1FC),
+                      child: Icon(Icons.request_quote_outlined, color: _navy),
+                    ),
+                    title: Text(
+                      AppStrings.of(context)['commercial'],
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text(AppStrings.of(context)['quotes']),
+                    trailing: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 16,
+                    ),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AdminCommercialScreen(api: widget.api),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (error != null) _errorCard(error!, load),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _metric(
+                      AppStrings.of(context)['serialNumbers'],
+                      _fmt(summary?['serials']),
+                      Icons.tag,
+                      const Color(0xFF4A78D0),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _metric(
+                      AppStrings.of(context)['trackedLots'],
+                      _fmt(summary?['lots']),
+                      Icons.layers_outlined,
+                      const Color(0xFF1A9B83),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _metric(
+                      AppStrings.of(context)['locations'],
+                      _fmt(summary?['locations']),
+                      Icons.location_on_outlined,
+                      const Color(0xFFE09332),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _metric(
+                      AppStrings.of(context)['pending'],
+                      '${widget.queued}',
+                      Icons.cloud_upload_outlined,
+                      widget.queued > 0 ? Colors.deepOrange : _blue,
+                    ),
+                  ),
+                ],
+              ),
+              if (widget.queued > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: OutlinedButton.icon(
+                    onPressed: syncing ? null : sync,
+                    icon: syncing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync),
+                    label: Text(AppStrings.of(context)['syncOperations']),
+                  ),
+                ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    AppStrings.of(context)['lastMovements'],
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => widget.onTab(2),
+                    child: Text(AppStrings.of(context)['allStock']),
+                  ),
+                ],
+              ),
+              if (movements.isEmpty && error == null)
+                _Empty(
+                  icon: Icons.swap_horiz,
+                  text: AppStrings.of(context)['noMovements'],
+                ),
+              ...movements.map(
+                (m) =>
+                    _movementTile(context, Map<String, dynamic>.from(m as Map)),
+              ),
+            ]),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _heroMetric(String label, String value) => Padding(
+  padding: const EdgeInsets.only(right: 8),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        value,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 25,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 2),
+      Text(
+        label,
+        style: const TextStyle(
+          color: Color(0xFFC3D2E8),
+          fontSize: 9,
+          letterSpacing: .8,
+        ),
+      ),
+    ],
+  ),
+);
+Widget _metric(String label, String value, IconData icon, Color color) => Card(
+  child: Padding(
+    padding: const EdgeInsets.all(15),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(height: 12),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: _ink,
+          ),
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: _muted, fontSize: 11),
+        ),
+      ],
+    ),
+  ),
+);
+
+class BalancesScreen extends StatefulWidget {
+  const BalancesScreen({super.key, required this.api, this.initialTerm});
+  final StockApi api;
+  final String? initialTerm;
+  @override
+  State<BalancesScreen> createState() => _BalancesScreenState();
+}
+
+class _BalancesScreenState extends State<BalancesScreen> {
+  final search = TextEditingController();
+  List<dynamic> rows = [];
+  bool busy = true;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    search.text = widget.initialTerm ?? '';
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      rows = await widget.api.call(
+        'inventory.balances',
+        input: {
+          'term': search.text.trim().isEmpty ? null : search.text.trim(),
+          'limit': 200,
+        },
+      ) as List;
+    } catch (e) {
+      error = e.toString();
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        AppStrings.of(context)['stockTitle'],
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+      actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
+    ),
+    body: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+          child: TextField(
+            controller: search,
+            onSubmitted: (_) => load(),
+            decoration: InputDecoration(
+              hintText: AppStrings.of(context)['searchPlaceholder'],
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                onPressed: load,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: busy
+              ? const Center(child: CircularProgressIndicator())
+              : error != null
+              ? _errorCard(error!, load)
+              : rows.isEmpty
+              ? _Empty(
+                  icon: Icons.inventory_2_outlined,
+                  text: AppStrings.of(context)['noStock'],
+                )
+              : RefreshIndicator(
+                  onRefresh: load,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 7),
+                    itemBuilder: (_, i) => _balanceTile(
+                      context,
+                      Map<String, dynamic>.from(rows[i] as Map),
+                      widget.api,
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    ),
+  );
+}
+
+class MovementScreen extends StatefulWidget {
+  const MovementScreen({super.key, required this.api});
+  final StockApi api;
+  @override
+  State<MovementScreen> createState() => _MovementScreenState();
+}
+
+class _MovementScreenState extends State<MovementScreen> {
+  final qty = TextEditingController(text: '1');
+  final lot = TextEditingController();
+  final serials = TextEditingController();
+  final note = TextEditingController();
+  final reference = TextEditingController();
+  String action = 'receipt';
+  Map<String, dynamic>? product;
+  List<dynamic> locations = [];
+  String? from, to;
+  bool busy = false;
+  bool lotAvailable = true, serialAvailable = true, locationAvailable = true;
+  bool useLot = false, useSerials = false, useLocation = false;
+  bool get adds => [
+    'opening',
+    'receipt',
+    'production',
+    'return',
+    'adjustment_add',
+  ].contains(action);
+  @override
+  void initState() {
+    super.initState();
+    widget.api
+        .call('inventory.locations')
+        .then((v) {
+          if (mounted) setState(() => locations = v as List);
+        })
+        .catchError((_) {});
+    widget.api
+        .call('inventory.settings')
+        .then((v) {
+          final s = v as Map;
+          if (mounted) {
+            setState(() {
+              lotAvailable = s['lotsEnabled'] == true;
+              serialAvailable = s['serialsEnabled'] == true;
+              locationAvailable = s['locationsEnabled'] == true;
+            });
+          }
+        })
+        .catchError((_) {});
+  }
+
+  Future<void> chooseProduct() async {
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _ProductPicker(api: widget.api),
+    );
+    if (result != null) setState(() => product = result);
+  }
+
+  Future<void> generateSerials() async {
+    final n = max(1, min(100, int.tryParse(qty.text) ?? 1));
+    final prefix = product?['stockCode']?.toString().isNotEmpty == true
+        ? product!['stockCode'].toString()
+        : product?['code']?.toString() ?? 'SEM';
+    final codes = List.generate(
+      n,
+      (i) =>
+          '$prefix-${DateTime.now().year.toString().substring(2)}-${_uuid.v4().split('-').first.toUpperCase()}',
+    );
+    setState(() => serials.text = codes.join('\n'));
+  }
+
+  Future<void> save() async {
+    if (product == null) {
+      _toast(context, AppStrings.of(context)['errorProduct']);
+      return;
+    }
+    final amount = int.tryParse(qty.text);
+    if (amount == null || amount < 1) {
+      _toast(context, AppStrings.of(context)['errorQuantity']);
+      return;
+    }
+    final codes = useSerials
+        ? serials.text
+              .split(RegExp(r'[\s,;]+'))
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList()
+        : <String>[];
+    if (codes.isNotEmpty && codes.length != amount) {
+      _toast(context, AppStrings.of(context)['errorSerialCount']);
+      return;
+    }
+    final payload = <String, dynamic>{
+      'operationId': _uuid.v4(),
+      'productId': product!['id'],
+      'action': action,
+      'quantity': amount,
+      'lotCode': !useLot || lot.text.trim().isEmpty ? null : lot.text.trim(),
+      'serialCodes': codes,
+      'fromLocationId': !useLocation ? null : from,
+      'toLocationId': !useLocation ? null : to,
+      'reference': reference.text.trim().isEmpty ? null : reference.text.trim(),
+      'note': note.text.trim().isEmpty ? null : note.text.trim(),
+    };
+    setState(() => busy = true);
+    try {
+      await widget.api.call('inventory.record', input: payload, mutation: true);
+      if (mounted) {
+        _toast(context, AppStrings.of(context)['movementSaved']);
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (e is DioException ||
+          e.toString().contains('indisponible') ||
+          e.toString().contains('connection')) {
+        final n = await widget.api.queueOperation(payload);
+        if (mounted) {
+          _toast(
+            context,
+            AppStrings.of(context)['queuedCount'].replaceAll('{count}', '$n'),
+          );
+          Navigator.pop(context, true);
+        }
+      } else if (mounted) {
+        _toast(context, e.toString());
+      }
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        AppStrings.of(context)['operationTitle'],
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+    ),
+    body: ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+      children: [
+        _SectionTitle(AppStrings.of(context)['operation']),
+        DropdownButtonFormField<String>(
+          initialValue: action,
+          items: _localizedActionLabels(AppStrings.of(context)).entries
+              .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+              .toList(),
+          onChanged: (v) => setState(() => action = v ?? action),
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.swap_horiz)),
+        ),
+        _SectionTitle(AppStrings.of(context)['product']),
+        InkWell(
+          onTap: chooseProduct,
+          child: Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: const Color(0xFFE4EAF2)),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.precision_manufacturing_outlined,
+                  color: _blue,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    product == null
+                        ? AppStrings.of(context)['chooseProduct']
+                        : '${product!['code']} · ${_productName(product!, Localizations.localeOf(context).languageCode)}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+          ),
+        ),
+        _SectionTitle(AppStrings.of(context)['quantity']),
+        TextField(
+          controller: qty,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: AppStrings.of(context)['pieces'],
+            prefixIcon: Icon(Icons.numbers),
+          ),
+        ),
+        if (lotAvailable || serialAvailable)
+          _SectionTitle(AppStrings.of(context)['traceOptional']),
+        if (lotAvailable)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(AppStrings.of(context)['trackLot']),
+            subtitle: Text(AppStrings.of(context)['thisOperationOnly']),
+            value: useLot,
+            onChanged: (v) => setState(() => useLot = v),
+          ),
+        if (useLot)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: TextField(
+              controller: lot,
+              decoration: InputDecoration(
+                labelText: AppStrings.of(context)['lotNumber'],
+                prefixIcon: Icon(Icons.layers_outlined),
+              ),
+            ),
+          ),
+        if (serialAvailable)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(AppStrings.of(context)['identifyEach']),
+            subtitle: Text(AppStrings.of(context)['serialPerPiece']),
+            value: useSerials,
+            onChanged: (v) => setState(() => useSerials = v),
+          ),
+        if (useSerials)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: TextField(
+              controller: serials,
+              minLines: 1,
+              maxLines: 5,
+              decoration: InputDecoration(
+                labelText: AppStrings.of(context)['serialsPerLine'],
+                prefixIcon: const Icon(Icons.tag),
+                helperText: AppStrings.of(context)['serialHelp'],
+                suffixIcon: IconButton(
+                  tooltip: AppStrings.of(context)['generateSerials'],
+                  onPressed: generateSerials,
+                  icon: const Icon(Icons.auto_awesome),
+                ),
+              ),
+            ),
+          ),
+        if (locationAvailable && locations.isNotEmpty) ...[
+          _SectionTitle(AppStrings.of(context)['placeOptional']),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(AppStrings.of(context)['enterLocation']),
+            subtitle: Text(AppStrings.of(context)['thisOperationOnly']),
+            value: useLocation,
+            onChanged: (v) => setState(() => useLocation = v),
+          ),
+          if (useLocation) ...[
+            if (!adds)
+              _locationDropdown(
+                AppStrings.of(context)['sourceLocation'],
+                from,
+                (v) => setState(() => from = v),
+              ),
+            _locationDropdown(
+              AppStrings.of(context)['destinationLocation'],
+              to,
+              (v) => setState(() => to = v),
+            ),
+            if ((action == 'transfer' ||
+                    action == 'issue' ||
+                    action == 'adjustment_remove') &&
+                locations.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LocationManager(api: widget.api),
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  label: Text(AppStrings.of(context)['manageLocations']),
+                ),
+              ),
+          ],
+        ],
+        _SectionTitle(AppStrings.of(context)['documentComment']),
+        TextField(
+          controller: reference,
+          decoration: InputDecoration(
+            labelText: AppStrings.of(context)['referenceDoc'],
+            prefixIcon: Icon(Icons.description_outlined),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: note,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: AppStrings.of(context)['internalNote'],
+            prefixIcon: Icon(Icons.notes),
+          ),
+        ),
+        const SizedBox(height: 22),
+        FilledButton.icon(
+          onPressed: busy ? null : save,
+          style: FilledButton.styleFrom(
+            backgroundColor: _navy,
+            minimumSize: const Size.fromHeight(54),
+          ),
+          icon: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.check_circle_outline),
+          label: Text(AppStrings.of(context)['saveMovement']),
+        ),
+      ],
+    ),
+  );
+  Widget _locationDropdown(
+    String label,
+    String? value,
+    ValueChanged<String?> changed,
+  ) {
+    final items = <DropdownMenuItem<String?>>[
+      const DropdownMenuItem<String?>(
+        value: null,
+        child: Text('Non renseigné'),
+      ),
+      ...locations.map(
+        (l) => DropdownMenuItem<String?>(
+          value: l['id'].toString(),
+          child: Text('${l['code']} · ${l['name']}'),
+        ),
+      ),
+    ];
+    return DropdownButtonFormField<String?>(
+      initialValue: value,
+      items: items,
+      onChanged: changed,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.place_outlined),
+      ),
+    );
+  }
+}
+
+class _ProductPicker extends StatefulWidget {
+  const _ProductPicker({required this.api});
+  final StockApi api;
+  @override
+  State<_ProductPicker> createState() => _ProductPickerState();
+}
+
+class _ProductPickerState extends State<_ProductPicker> {
+  final term = TextEditingController();
+  List<dynamic> products = [];
+  bool busy = false;
+  Future<void> search() async {
+    setState(() => busy = true);
+    try {
+      products = await widget.api.call(
+        'inventory.products',
+        input: {'term': term.text, 'limit': 50, 'offset': 0},
+      ) as List;
+    } catch (_) {}
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    search();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(AppStrings.of(context)['chooseProductTitle']),
+    content: SizedBox(
+      width: 480,
+      height: 470,
+      child: Column(
+        children: [
+          TextField(
+            controller: term,
+            onSubmitted: (_) => search(),
+            decoration: InputDecoration(
+              hintText: AppStrings.of(context)['searchProducts'],
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                onPressed: search,
+                icon: const Icon(Icons.arrow_forward),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: busy
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    itemCount: products.length,
+                    itemBuilder: (_, index) {
+                      final p = Map<String, dynamic>.from(
+                        products[index] as Map,
+                      );
+                      return ListTile(
+                        dense: true,
+                        title: Text(p['code']?.toString() ?? ''),
+                        subtitle: Text(
+                          '${p['nameTr'] ?? p['nameFr'] ?? ''}\n${p['nsn'] ?? p['stockCode'] ?? ''}',
+                          maxLines: 2,
+                        ),
+                        onTap: () => Navigator.pop(context, p),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Fermer'),
+      ),
+    ],
+  );
+}
+
+class ScannerScreen extends StatefulWidget {
+  const ScannerScreen({super.key, required this.api, required this.onFound});
+  final StockApi api;
+  final ValueChanged<String> onFound;
+  @override
+  State<ScannerScreen> createState() => _ScannerScreenState();
+}
+
+class _ScannerScreenState extends State<ScannerScreen> {
+  bool handled = false;
+  late MobileScannerController controller;
+  List<BarcodeFormat> formats = [BarcodeFormat.qrCode];
+  @override
+  void initState() {
+    super.initState();
+    controller = MobileScannerController(
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      formats: formats,
+    );
+    widget.api
+        .call('inventory.settings')
+        .then((v) {
+          final enabled = (v as Map)['enabledCodeTypes'];
+          if (enabled is List) {
+            final parsed = <BarcodeFormat>[
+              if (enabled.contains('qrCode')) BarcodeFormat.qrCode,
+              if (enabled.contains('dataMatrix')) BarcodeFormat.dataMatrix,
+              if (enabled.contains('code128')) BarcodeFormat.code128,
+            ];
+            if (mounted && parsed.isNotEmpty) {
+              final previous = controller;
+              setState(() {
+                formats = parsed;
+                controller = MobileScannerController(
+                  detectionSpeed: DetectionSpeed.noDuplicates,
+                  formats: parsed,
+                );
+              });
+              previous.dispose();
+            }
+          }
+        })
+        .catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        AppStrings.of(context)['scannerTitle'],
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+    ),
+    body: Column(
+      children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+              color: _navy,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  MobileScanner(
+                    controller: controller,
+                    onDetect: (capture) {
+                      if (handled) return;
+                      final value = capture.barcodes.firstOrNull?.rawValue;
+                      if (value != null && value.isNotEmpty) {
+                        handled = true;
+                        HapticFeedback.selectionClick();
+                        widget.onFound(value);
+                      }
+                    },
+                  ),
+                  IgnorePointer(
+                    child: Container(
+                      width: 250,
+                      height: 170,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.white, width: 2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  ),
+                  const Positioned(
+                    left: 18,
+                    right: 18,
+                    bottom: 22,
+                    child: Text(
+                      'QR  •  DataMatrix  •  Code 128',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
+          child: Text(
+            AppStrings.of(context)['scannerHint'],
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _muted, height: 1.4),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({
+    super.key,
+    required this.api,
+    required this.role,
+    required this.identity,
+    required this.onLogout,
+    required this.localeCode,
+    required this.onLocaleChanged,
+  });
+  final StockApi api;
+  final String role;
+  final Map<String, dynamic> identity;
+  final Future<void> Function() onLogout;
+  final String localeCode;
+  final Future<void> Function(String) onLocaleChanged;
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool lots = true, serials = true, locations = true, busy = true;
+  Set<String> types = {'qrCode'};
+  Map<String, dynamic> settings = {};
+  bool get manager => widget.role == 'manager';
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      settings = Map<String, dynamic>.from(
+        await widget.api.call('inventory.settings') as Map,
+      );
+      lots = settings['lotsEnabled'] == true;
+      serials = settings['serialsEnabled'] == true;
+      locations = settings['locationsEnabled'] == true;
+      types = Set<String>.from(settings['enabledCodeTypes'] ?? ['qrCode']);
+    } catch (_) {}
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> save() async {
+    setState(() => busy = true);
+    try {
+      await widget.api.call(
+        'inventory.saveSettings',
+        mutation: true,
+        input: {
+          'lotsEnabled': lots,
+          'serialsEnabled': serials,
+          'locationsEnabled': locations,
+          'enabledCodeTypes': types.toList(),
+        },
+      );
+      if (!mounted) return;
+      _toast(context, AppStrings.of(context)['settingsSaved']);
+    } catch (e) {
+      if (mounted) _toast(context, e.toString());
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        AppStrings.of(context)['settingsTitle'],
+        style: TextStyle(fontWeight: FontWeight.w800),
+      ),
+    ),
+    body: busy
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+            children: [
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE8F2FF),
+                    child: Icon(Icons.translate_rounded, color: _blue),
+                  ),
+                  title: Text(
+                    AppStrings.of(context)['language'],
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  trailing: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: widget.localeCode,
+                      items: [
+                        DropdownMenuItem(
+                          value: 'fr',
+                          child: Text(AppStrings.of(context)['french']),
+                        ),
+                        DropdownMenuItem(
+                          value: 'en',
+                          child: Text(AppStrings.of(context)['english']),
+                        ),
+                        DropdownMenuItem(
+                          value: 'tr',
+                          child: Text(AppStrings.of(context)['turkish']),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) widget.onLocaleChanged(v);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: const Color(0xFFE8F2FF),
+                        child: const Icon(Icons.person_outline, color: _blue),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.identity['user']?['name']?.toString() ??
+                                  widget.identity['name']?.toString() ??
+                                  'Compte magasin',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              "${widget.identity['user']?['email'] ?? widget.identity['email'] ?? ''} • ${AppStrings.of(context)[widget.role == 'manager'
+                                  ? 'manager'
+                                  : widget.role == 'operator'
+                                  ? 'operator'
+                                  : 'readOnly']}",
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: widget.onLogout,
+                        icon: const Icon(Icons.logout, color: _muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              _SectionTitle(AppStrings.of(context)['traceSettings']),
+              Text(
+                AppStrings.of(context)['traceExplanation'],
+                style: TextStyle(color: _muted, height: 1.4),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    _switch(
+                      AppStrings.of(context)['lotSettings'],
+                      AppStrings.of(context)['lotDetail'],
+                      lots,
+                      manager ? (v) => setState(() => lots = v) : null,
+                    ),
+                    const Divider(height: 1),
+                    _switch(
+                      AppStrings.of(context)['serialSettings'],
+                      AppStrings.of(context)['serialDetail'],
+                      serials,
+                      manager ? (v) => setState(() => serials = v) : null,
+                    ),
+                    const Divider(height: 1),
+                    _switch(
+                      AppStrings.of(context)['locationSettings'],
+                      AppStrings.of(context)['locationDetail'],
+                      locations,
+                      manager ? (v) => setState(() => locations = v) : null,
+                    ),
+                  ],
+                ),
+              ),
+              _SectionTitle(AppStrings.of(context)['barcodeFormats']),
+              Card(
+                child: Column(
+                  children: [
+                    _check(
+                      AppStrings.of(context)['qr'],
+                      types.contains('qrCode'),
+                      manager
+                          ? (v) {
+                              if (types.length > 1 || v == true) {
+                                setState(
+                                  () => v == true
+                                      ? types.add('qrCode')
+                                      : types.remove('qrCode'),
+                                );
+                              }
+                            }
+                          : null,
+                    ),
+                    const Divider(height: 1),
+                    _check(
+                      AppStrings.of(context)['dataMatrix'],
+                      types.contains('dataMatrix'),
+                      manager
+                          ? (v) {
+                              if (types.length > 1 || v == true) {
+                                setState(
+                                  () => v == true
+                                      ? types.add('dataMatrix')
+                                      : types.remove('dataMatrix'),
+                                );
+                              }
+                            }
+                          : null,
+                    ),
+                    const Divider(height: 1),
+                    _check(
+                      AppStrings.of(context)['code128'],
+                      types.contains('code128'),
+                      manager
+                          ? (v) {
+                              if (types.length > 1 || v == true) {
+                                setState(
+                                  () => v == true
+                                      ? types.add('code128')
+                                      : types.remove('code128'),
+                                );
+                              }
+                            }
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+              if (manager)
+                FilledButton.icon(
+                  onPressed: save,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(AppStrings.of(context)['saveSettings']),
+                ),
+              _SectionTitle(AppStrings.of(context)['administration']),
+              if (manager) ...[
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LocationManager(api: widget.api),
+                    ),
+                  ),
+                  icon: const Icon(Icons.place_outlined),
+                  label: Text(AppStrings.of(context)['manageLocations']),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AccessManager(api: widget.api),
+                    ),
+                  ),
+                  icon: const Icon(Icons.manage_accounts_outlined),
+                  label: Text(AppStrings.of(context)['manageAccess']),
+                ),
+              ] else
+                Text(
+                  AppStrings.of(context)['settingsManaged'],
+                  style: TextStyle(color: _muted),
+                ),
+              const SizedBox(height: 26),
+              Center(
+                child: Text(
+                  AppStrings.of(context)['footerBrand'],
+                  style: TextStyle(
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                    color: _muted,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+  );
+  Widget _switch(
+    String title,
+    String detail,
+    bool value,
+    ValueChanged<bool>? onChanged,
+  ) => SwitchListTile(
+    value: value,
+    onChanged: onChanged,
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+    subtitle: Text(detail, style: const TextStyle(fontSize: 11)),
+  );
+  Widget _check(String title, bool value, ValueChanged<bool?>? onChanged) =>
+      CheckboxListTile(
+        value: value,
+        onChanged: onChanged,
+        title: Text(title),
+        controlAffinity: ListTileControlAffinity.leading,
+      );
+}
+
+class LocationManager extends StatefulWidget {
+  const LocationManager({super.key, required this.api});
+  final StockApi api;
+  @override
+  State<LocationManager> createState() => _LocationManagerState();
+}
+
+class _LocationManagerState extends State<LocationManager> {
+  List<dynamic> rows = [];
+  bool busy = true;
+  Future<void> load() async {
+    try {
+      rows = await widget.api.call('inventory.locations') as List;
+    } catch (_) {}
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> add() async {
+    final code = TextEditingController(), name = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(AppStrings.of(context)['locationTitle']),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: code,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: AppStrings.of(context)['locationCode'],
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: name,
+              decoration: InputDecoration(
+                labelText: AppStrings.of(context)['locationName'],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(AppStrings.of(context)['cancel']),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppStrings.of(context)['add']),
+          ),
+        ],
+      ),
+    );
+    if (result != true) return;
+    try {
+      await widget.api.call(
+        'inventory.createLocation',
+        mutation: true,
+        input: {'code': code.text, 'name': name.text},
+      );
+      await load();
+    } catch (e) {
+      if (mounted) _toast(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(AppStrings.of(context)['locationsTitle'])),
+    floatingActionButton: FloatingActionButton(
+      onPressed: add,
+      child: const Icon(Icons.add_location_alt_outlined),
+    ),
+    body: busy
+        ? const Center(child: CircularProgressIndicator())
+        : ListView.builder(
+            itemCount: rows.length,
+            itemBuilder: (_, i) {
+              final l = Map<String, dynamic>.from(rows[i] as Map);
+              return Card(
+                margin: const EdgeInsets.fromLTRB(16, 5, 16, 5),
+                child: ListTile(
+                  leading: const Icon(Icons.place_outlined, color: _blue),
+                  title: Text(l['code']?.toString() ?? ''),
+                  subtitle: Text(l['name']?.toString() ?? ''),
+                ),
+              );
+            },
+          ),
+  );
+}
+
+class AccessManager extends StatefulWidget {
+  const AccessManager({super.key, required this.api});
+  final StockApi api;
+  @override
+  State<AccessManager> createState() => _AccessManagerState();
+}
+
+class _AccessManagerState extends State<AccessManager> {
+  List<dynamic> rows = [];
+  bool busy = true;
+  Future<void> load() async {
+    try {
+      rows = await widget.api.call('inventory.access') as List;
+    } catch (_) {}
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> add() async {
+    final email = TextEditingController();
+    String role = 'operator';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, dialogSet) => AlertDialog(
+          title: Text(AppStrings.of(context)['grantAccess']),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: AppStrings.of(context)['existingAccount'],
+                ),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                items: [
+                  DropdownMenuItem(
+                    value: 'viewer',
+                    child: Text(AppStrings.of(context)['roleViewer']),
+                  ),
+                  DropdownMenuItem(
+                    value: 'operator',
+                    child: Text(AppStrings.of(context)['operator']),
+                  ),
+                  DropdownMenuItem(
+                    value: 'manager',
+                    child: Text(AppStrings.of(context)['manager']),
+                  ),
+                ],
+                onChanged: (v) => dialogSet(() => role = v ?? 'operator'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(AppStrings.of(context)['cancel']),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(AppStrings.of(context)['authorize']),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.api.call(
+        'inventory.grantAccess',
+        mutation: true,
+        input: {'email': email.text.trim(), 'role': role},
+      );
+      await load();
+    } catch (e) {
+      if (mounted) _toast(context, e.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(AppStrings.of(context)['accessTitle'])),
+    floatingActionButton: FloatingActionButton(
+      onPressed: add,
+      child: const Icon(Icons.person_add_alt_1),
+    ),
+    body: busy
+        ? const Center(child: CircularProgressIndicator())
+        : ListView.builder(
+            itemCount: rows.length,
+            itemBuilder: (_, index) {
+              final user = Map<String, dynamic>.from(rows[index] as Map);
+              return Card(
+                margin: const EdgeInsets.fromLTRB(16, 5, 16, 5),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.person_outline),
+                  ),
+                  title: Text(
+                    user['name']?.toString() ?? user['email']?.toString() ?? '',
+                  ),
+                  subtitle: Text(
+                    '${user['email']} · ${_roleLabel(user['role']?.toString() ?? '')}',
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed: () async {
+                      try {
+                        await widget.api.call(
+                          'inventory.revokeAccess',
+                          mutation: true,
+                          input: {'id': user['id']},
+                        );
+                        await load();
+                      } catch (e) {
+                        if (context.mounted) _toast(context, e.toString());
+                      }
+                    },
+                  ),
+                ),
+              );
+            },
+          ),
+  );
+}
+
+class LabelPrintDialog extends StatefulWidget {
+  const LabelPrintDialog({super.key, required this.api, required this.balance});
+  final StockApi api;
+  final Map<String, dynamic> balance;
+
+  @override
+  State<LabelPrintDialog> createState() => _LabelPrintDialogState();
+}
+
+class _LabelPrintDialogState extends State<LabelPrintDialog> {
+  List<String> formats = ['qrCode'];
+  String selected = 'qrCode';
+  bool loading = true;
+  bool printing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api
+        .call('inventory.settings')
+        .then((value) {
+          final enabled = (value as Map)['enabledCodeTypes'];
+          if (enabled is List && enabled.isNotEmpty && mounted) {
+            setState(() {
+              formats = enabled.map((e) => e.toString()).toList();
+              selected = formats.first;
+            });
+          }
+        })
+        .catchError((_) {})
+        .whenComplete(() {
+          if (mounted) setState(() => loading = false);
+        });
+  }
+
+  Future<void> printLabel() async {
+    setState(() => printing = true);
+    final item = widget.balance;
+    final code = item['serialCode']?.toString().isNotEmpty == true
+        ? item['serialCode'].toString()
+        : item['code']?.toString() ?? '';
+    final document = pdf.Document();
+    final format = switch (selected) {
+      'dataMatrix' => barcode.Barcode.dataMatrix(),
+      'code128' => barcode.Barcode.code128(),
+      _ => barcode.Barcode.qrCode(),
+    };
+    document.addPage(
+      pdf.Page(
+        pageFormat: const PdfPageFormat(
+          80 * PdfPageFormat.mm,
+          50 * PdfPageFormat.mm,
+          marginAll: 4 * PdfPageFormat.mm,
+        ),
+        build: (_) => pdf.Column(
+          crossAxisAlignment: pdf.CrossAxisAlignment.start,
+          children: [
+            pdf.Text(
+              'SEMEL SAVUNMA',
+              style: pdf.TextStyle(
+                fontSize: 9,
+                fontWeight: pdf.FontWeight.bold,
+              ),
+            ),
+            pdf.SizedBox(height: 2),
+            pdf.Text(
+              'REF: ${item['code'] ?? ''}',
+              maxLines: 1,
+              style: const pdf.TextStyle(fontSize: 8),
+            ),
+            pdf.SizedBox(height: 4),
+            pdf.Center(
+              child: pdf.BarcodeWidget(
+                barcode: format,
+                data: code,
+                width: 62 * PdfPageFormat.mm,
+                height: 22 * PdfPageFormat.mm,
+                drawText: false,
+              ),
+            ),
+            pdf.SizedBox(height: 3),
+            pdf.Text(
+              code,
+              style: pdf.TextStyle(
+                fontSize: 9,
+                fontWeight: pdf.FontWeight.bold,
+              ),
+            ),
+            if (item['lotCode'] != null)
+              pdf.Text(
+                'LOT: ${item['lotCode']}',
+                style: const pdf.TextStyle(fontSize: 7),
+              ),
+            if (item['locationCode'] != null)
+              pdf.Text(
+                'LOCATION: ${item['locationCode']}',
+                style: const pdf.TextStyle(fontSize: 7),
+              ),
+          ],
+        ),
+      ),
+    );
+    try {
+      await Printing.layoutPdf(
+        name: 'semel-label-${item['code'] ?? 'piece'}.pdf',
+        onLayout: (_) async => document.save(),
+      );
+    } catch (e) {
+      if (mounted) _toast(context, 'Impression impossible : $e');
+    }
+    if (mounted) setState(() => printing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final code = widget.balance['serialCode']?.toString().isNotEmpty == true
+        ? widget.balance['serialCode'].toString()
+        : widget.balance['code']?.toString() ?? '';
+    return AlertDialog(
+      title: const Text('Étiquette de la pièce'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${widget.balance['code'] ?? ''} · ${widget.balance['name'] ?? ''}',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 5),
+          Text(code, style: const TextStyle(color: _muted)),
+          const SizedBox(height: 17),
+          DropdownButtonFormField<String>(
+            initialValue: selected,
+            items: [
+              for (final f in formats)
+                DropdownMenuItem(value: f, child: Text(_formatLabel(f))),
+            ],
+            onChanged: (v) => setState(() => selected = v ?? selected),
+            decoration: const InputDecoration(
+              labelText: 'Format d’étiquette',
+              prefixIcon: Icon(Icons.qr_code_2),
+            ),
+          ),
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(),
+            ),
+          const SizedBox(height: 8),
+          const Text(
+            'L’impression ouvre les options disponibles sur votre téléphone ou imprimante.',
+            style: TextStyle(fontSize: 12, color: _muted, height: 1.35),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Fermer'),
+        ),
+        FilledButton.icon(
+          onPressed: printing ? null : printLabel,
+          icon: printing
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.print_outlined),
+          label: const Text('Imprimer'),
+        ),
+      ],
+    );
+  }
+}
+
+Widget _movementTile(BuildContext context, Map<String, dynamic> m) {
+  final action = m['action']?.toString() ?? '';
+  return Card(
+    child: ListTile(
+      leading: CircleAvatar(
+        backgroundColor: const Color(0xFFEAF2FC),
+        child: Icon(_actionIcon(action), color: _blue, size: 20),
+      ),
+      title: Text(
+        "${m['code'] ?? ''} · ${_productName({'nameFr': m['nameFr'], 'nameTr': m['name'], 'nameEn': m['nameEn']}, Localizations.localeOf(context).languageCode)}",
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        '${_localizedActionLabels(AppStrings.of(context))[action] ?? action} · ${m['quantity']} ${AppStrings.of(context)['pcs']}${m['lotCode'] == null ? '' : ' · Lot ${m['lotCode']}'}',
+        maxLines: 2,
+      ),
+      trailing: Text(
+        _date(m['createdAt']),
+        style: const TextStyle(color: _muted, fontSize: 10),
+      ),
+    ),
+  );
+}
+
+Widget _balanceTile(
+  BuildContext context,
+  Map<String, dynamic> b,
+  StockApi api,
+) => Card(
+  child: ListTile(
+    onTap: () => showDialog<void>(
+      context: context,
+      builder: (_) => LabelPrintDialog(api: api, balance: b),
+    ),
+    leading: Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF2FC),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Icon(Icons.precision_manufacturing_outlined, color: _blue),
+    ),
+    title: Text(
+      "${b['code'] ?? ''} · ${_productName({'nameFr': b['nameFr'], 'nameTr': b['name'], 'nameEn': b['nameEn']}, Localizations.localeOf(context).languageCode)}",
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontWeight: FontWeight.w700),
+    ),
+    subtitle: Text(
+      [
+            if (b['serialCode'] != null) 'Série ${b['serialCode']}',
+            if (b['lotCode'] != null) 'Lot ${b['lotCode']}',
+            if (b['locationCode'] != null)
+              '${b['locationCode']} · ${b['locationName']}',
+          ].join('  •  ').isEmpty
+          ? 'Traçabilité non renseignée'
+          : [
+              if (b['serialCode'] != null) 'Série ${b['serialCode']}',
+              if (b['lotCode'] != null) 'Lot ${b['lotCode']}',
+              if (b['locationCode'] != null)
+                '${b['locationCode']} · ${b['locationName']}',
+            ].join('  •  '),
+    ),
+    trailing: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          '${b['quantity']}',
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: _navy,
+          ),
+        ),
+        const Text('pcs', style: TextStyle(fontSize: 10, color: _muted)),
+      ],
+    ),
+  ),
+);
+Widget _errorCard(String error, VoidCallback retry) => Card(
+  color: const Color(0xFFFFF3F0),
+  child: Padding(
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      children: [
+        const Icon(Icons.cloud_off, color: Colors.deepOrange),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(error, style: const TextStyle(color: _ink, fontSize: 12)),
+        ),
+        IconButton(onPressed: retry, icon: const Icon(Icons.refresh)),
+      ],
+    ),
+  ),
+);
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(36),
+    child: Column(
+      children: [
+        Icon(icon, size: 36, color: const Color(0xFFBAC4D2)),
+        const SizedBox(height: 10),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: _muted),
+        ),
+      ],
+    ),
+  );
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 18, 2, 9),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 11,
+        letterSpacing: .9,
+        fontWeight: FontWeight.w800,
+        color: _muted,
+      ),
+    ),
+  );
+}
+
+void _toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
+    .showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+    );
+String _fmt(dynamic v) => v?.toString() ?? '—';
+String _date(dynamic v) {
+  if (v == null) return '';
+  try {
+    final d = DateTime.parse(v.toString()).toLocal();
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+  } catch (_) {
+    return '';
+  }
+}
+
+String _roleLabel(String role) => switch (role) {
+  'manager' => 'Responsable',
+  'operator' => 'Opérateur',
+  'viewer' => 'Lecture seule',
+  _ => role,
+};
+
+Map<String, String> _localizedActionLabels(AppStrings s) => {
+  'opening': s['actionOpening'],
+  'receipt': s['actionReceipt'],
+  'production': s['actionProduction'],
+  'return': s['actionReturn'],
+  'transfer': s['actionTransfer'],
+  'issue': s['actionIssue'],
+  'adjustment_add': s['actionAdjustmentAdd'],
+  'adjustment_remove': s['actionAdjustmentRemove'],
+};
+
+class AdminCommercialScreen extends StatefulWidget {
+  const AdminCommercialScreen({super.key, required this.api});
+  final StockApi api;
+  @override
+  State<AdminCommercialScreen> createState() => _AdminCommercialScreenState();
+}
+
+class _AdminCommercialScreenState extends State<AdminCommercialScreen>
+    with SingleTickerProviderStateMixin {
+  late final tabs = TabController(length: 3, vsync: this);
+  final code = TextEditingController();
+  final amount = TextEditingController();
+  final validFrom = TextEditingController(
+    text: DateTime.now().toIso8601String().substring(0, 10),
+  );
+  final validUntil = TextEditingController();
+  final note = TextEditingController();
+  final Set<String> selected = {};
+  final Map<String, TextEditingController> amounts = {};
+  List<dynamic> prices = [];
+  List<dynamic> requests = [];
+  List<dynamic> orders = [];
+  String currency = 'EUR';
+  String? feedback;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    code.dispose();
+    amount.dispose();
+    validFrom.dispose();
+    validUntil.dispose();
+    note.dispose();
+    for (final c in amounts.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    try {
+      final result = await Future.wait([
+        widget.api.call('commercialPrices.list', input: {}),
+        widget.api.call('quotes.adminList', input: {}),
+        widget.api.call('admin.orders', input: {'page': 1, 'pageSize': 50}),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        prices = result[0] as List;
+        requests = result[1] as List;
+        orders = (result[2] as Map)['items'] as List;
+        for (final item in requests) {
+          final q = item as Map;
+          final id = q['id'].toString();
+          amounts.putIfAbsent(id, () {
+            final price = prices
+                .where((p) => (p as Map)['code'] == q['productCode'])
+                .firstOrNull;
+            return TextEditingController(
+              text: price is Map ? price['amount'].toString() : '',
+            );
+          });
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => feedback = e.toString());
+    }
+  }
+
+  Future<void> savePrice() async {
+    setState(() {
+      busy = true;
+      feedback = null;
+    });
+    try {
+      await widget.api.call(
+        'commercialPrices.create',
+        input: {
+          'productCode': code.text.trim(),
+          'amount': amount.text.trim(),
+          'currency': currency,
+          'validFrom': validFrom.text,
+          'validUntil': validUntil.text.isEmpty ? null : validUntil.text,
+          'note': note.text.trim().isEmpty ? null : note.text.trim(),
+        },
+        mutation: true,
+      );
+      code.clear();
+      amount.clear();
+      note.clear();
+      validUntil.clear();
+      if (mounted)
+        setState(() => feedback = AppStrings.of(context)['settingsSaved']);
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => feedback = e.toString());
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> sendSelected() async {
+    final rows = requests
+        .where((r) => selected.contains((r as Map)['id'].toString()))
+        .map((r) => Map<String, dynamic>.from(r as Map))
+        .toList();
+    if (rows.isEmpty) return;
+    setState(() {
+      busy = true;
+      feedback = null;
+    });
+    try {
+      final result = await widget.api.call(
+        'quotes.sendQuotationBatch',
+        input: {
+          'items': rows
+              .map(
+                (q) => {
+                  'id': q['id'],
+                  'amount': amounts[q['id'].toString()]?.text.trim() ?? '',
+                  'currency': currency,
+                  'validUntil': validUntil.text.isEmpty
+                      ? DateTime.now()
+                            .add(const Duration(days: 30))
+                            .toIso8601String()
+                            .substring(0, 10)
+                      : validUntil.text,
+                  'note': note.text.trim().isEmpty ? null : note.text.trim(),
+                },
+              )
+              .toList(),
+        },
+        mutation: true,
+      );
+      if (mounted)
+        setState(() {
+          feedback =
+              '${result['sent']} ${AppStrings.of(context)['sent']} · ${result['failed']} ${AppStrings.of(context)['failed']}';
+          if (result['failed'] == 0) selected.clear();
+        });
+      await load();
+    } catch (e) {
+      if (mounted) setState(() => feedback = e.toString());
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> takeShipmentPhoto(Map<String, dynamic> order) async {
+    final picker = ImagePicker();
+    final image = await picker.pickImage(
+      source: ImageSource.camera,
+      imageQuality: 76,
+      maxWidth: 1920,
+    );
+    if (image == null || !mounted) return;
+    final bytes = await image.readAsBytes();
+    if (bytes.length > 8 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.of(context)['photoTooLarge'])),
+      );
+      return;
+    }
+    setState(() {
+      busy = true;
+      feedback = null;
+    });
+    try {
+      final prepared = Map<String, dynamic>.from(
+        await widget.api.call(
+          'admin.prepareOrderPhotoUpload',
+          input: {'orderId': order['id'], 'fileName': image.name},
+          mutation: true,
+        ) as Map,
+      );
+      await widget.api.uploadBinary(
+        prepared['uploadUrl'] as String,
+        bytes,
+        contentType: 'image/jpeg',
+      );
+      final result = Map<String, dynamic>.from(
+        await widget.api.call(
+          'admin.commitOrderPhoto',
+          input: {
+            'orderId': order['id'],
+            'storageKey': prepared['storageKey'],
+            'fileName': image.name,
+            'title': AppStrings.of(context)['shipmentPhotoTitle'],
+            'locale': Localizations.localeOf(context).languageCode,
+          },
+          mutation: true,
+        ) as Map,
+      );
+      final mail = (result['notificationEmail'] as Map?)?['sent'] == true;
+      final wa = (result['notificationWhatsApp'] as Map?)?['sent'] == true;
+      if (mounted)
+        setState(
+          () => feedback =
+              '${AppStrings.of(context)['photoSent']} · ${mail ? 'Email ✓' : 'Email —'} · ${wa ? 'WhatsApp ✓' : 'WhatsApp —'}',
+        );
+    } catch (e) {
+      if (mounted) setState(() => feedback = e.toString());
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s['commercial']),
+        bottom: TabBar(
+          controller: tabs,
+          tabs: [
+            Tab(text: s['priceHistory']),
+            Tab(text: s['quotes']),
+            Tab(text: s['shipmentPhotos']),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          if (feedback != null)
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Text(feedback!, style: const TextStyle(color: _muted)),
+            ),
+          Expanded(
+            child: TabBarView(
+              controller: tabs,
+              children: [
+                RefreshIndicator(
+                  onRefresh: load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      TextField(
+                        controller: code,
+                        decoration: InputDecoration(labelText: s['productRef']),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: amount,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                labelText: s['price'],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          DropdownButton<String>(
+                            value: currency,
+                            items: ['EUR', 'TRY', 'USD', 'GBP']
+                                .map(
+                                  (v) => DropdownMenuItem(
+                                    value: v,
+                                    child: Text(v),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setState(() => currency = v);
+                            },
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: validFrom,
+                              decoration: InputDecoration(
+                                labelText: s['validFrom'],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: validUntil,
+                              decoration: InputDecoration(
+                                labelText: s['validUntil'],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      TextField(
+                        controller: note,
+                        decoration: InputDecoration(
+                          labelText: s['internalNote'],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: busy ? null : savePrice,
+                        child: Text(s['savePrice']),
+                      ),
+                      const Divider(height: 26),
+                      ...prices.map((p) {
+                        final row = Map<String, dynamic>.from(p as Map);
+                        return Card(
+                          child: ListTile(
+                            title: Text(
+                              '${row['code']} · ${row['amount']} ${row['currency']}',
+                            ),
+                            subtitle: Text(
+                              '${row['validFrom']} → ${row['validUntil'] ?? '∞'} · ${row['name'] ?? ''}',
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+                RefreshIndicator(
+                  onRefresh: load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      ...requests.map((item) {
+                        final q = Map<String, dynamic>.from(item as Map);
+                        final id = q['id'].toString();
+                        return Card(
+                          child: CheckboxListTile(
+                            value: selected.contains(id),
+                            onChanged: (v) => setState(
+                              () => v == true
+                                  ? selected.add(id)
+                                  : selected.remove(id),
+                            ),
+                            title: Text(
+                              '${q['productCode'] ?? s['productRef']} · ${q['fullName']}',
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${q['email']} · ×${q['quantity'] ?? '—'}',
+                                ),
+                                TextField(
+                                  controller: amounts[id],
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: InputDecoration(
+                                    labelText: s['price'],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      TextField(
+                        controller: validUntil,
+                        decoration: InputDecoration(labelText: s['validUntil']),
+                      ),
+                      TextField(
+                        controller: note,
+                        decoration: InputDecoration(
+                          labelText: s['internalNote'],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        onPressed: busy || selected.isEmpty
+                            ? null
+                            : sendSelected,
+                        child: Text(
+                          '${s['sendQuotation']} (${selected.length})',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                RefreshIndicator(
+                  onRefresh: load,
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: orders.map((raw) {
+                      final order = Map<String, dynamic>.from(raw as Map);
+                      return Card(
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.local_shipping_outlined,
+                            color: _blue,
+                          ),
+                          title: Text(
+                            '${order['reference']} · ${order['customerName'] ?? order['customerEmail'] ?? ''}',
+                          ),
+                          subtitle: Text(
+                            '${order['status']} · ${order['customerEmail'] ?? ''}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: s['takeShipmentPhoto'],
+                            icon: const Icon(Icons.photo_camera_outlined),
+                            onPressed: busy
+                                ? null
+                                : () => takeShipmentPhoto(order),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: load,
+        child: const Icon(Icons.refresh),
+      ),
+    );
+  }
+}
+
+class ClientHome extends StatefulWidget {
+  const ClientHome({
+    super.key,
+    required this.api,
+    required this.user,
+    required this.onLogout,
+  });
+  final StockApi api;
+  final Map<String, dynamic> user;
+  final Future<void> Function() onLogout;
+  @override
+  State<ClientHome> createState() => _ClientHomeState();
+}
+
+class _ClientHomeState extends State<ClientHome> {
+  List<Map<String, dynamic>> orders = [];
+  List<Map<String, dynamic>> quotes = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final results = await Future.wait([
+        widget.api.call('orders.mine'),
+        widget.api.call(
+          'quotes.mineByEmail',
+          input: {'email': widget.user['email']},
+        ),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        orders = (results[0] as List)
+            .map((v) => Map<String, dynamic>.from(v as Map))
+            .toList();
+        quotes = (results[1] as List)
+            .map((v) => Map<String, dynamic>.from(v as Map))
+            .toList();
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted)
+        setState(() {
+          loading = false;
+          error = e.toString();
+        });
+    }
+  }
+
+  Future<void> _openOrder(Map<String, dynamic> order) async {
+    try {
+      final detail = Map<String, dynamic>.from(
+        await widget.api.call('orders.byId', input: {'id': order['id']}) as Map,
+      );
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) {
+          final s = AppStrings.of(context);
+          final events = (detail['events'] as List? ?? [])
+              .map((v) => Map<String, dynamic>.from(v as Map))
+              .toList();
+          final items = (detail['items'] as List? ?? [])
+              .map((v) => Map<String, dynamic>.from(v as Map))
+              .toList();
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  Text(
+                    '${detail['reference']}',
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: _navy,
+                    ),
+                  ),
+                  Text(
+                    '${s['orderStatus']}: ${detail['status']}',
+                    style: const TextStyle(color: _muted),
+                  ),
+                  const Divider(height: 28),
+                  ...items.map(
+                    (item) => ListTile(
+                      leading: const Icon(Icons.inventory_2_outlined),
+                      title: Text('${item['productCode']}'),
+                      subtitle: Text('${item['productName']}'),
+                      trailing: Text('× ${item['quantity']}'),
+                    ),
+                  ),
+                  ...(detail['documents'] as List? ?? []).map((raw) {
+                    final document = Map<String, dynamic>.from(raw as Map);
+                    final photoUrl = document['url']?.toString();
+                    if (photoUrl == null) return const SizedBox.shrink();
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FutureBuilder(
+                            future: widget.api.getBinary(photoUrl),
+                            builder: (context, snapshot) => snapshot.hasData
+                                ? Image.memory(
+                                    snapshot.data!,
+                                    width: double.infinity,
+                                    height: 210,
+                                    fit: BoxFit.cover,
+                                  )
+                                : SizedBox(
+                                    height: 110,
+                                    child: Center(
+                                      child: snapshot.hasError
+                                          ? const Icon(
+                                              Icons.broken_image_outlined,
+                                            )
+                                          : const CircularProgressIndicator(),
+                                    ),
+                                  ),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.photo_outlined),
+                            title: Text('${document['title']}'),
+                            subtitle: Text('${document['createdAt'] ?? ''}'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 8),
+                  Text(
+                    s['latestUpdates'],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: _navy,
+                    ),
+                  ),
+                  ...events.map(
+                    (event) => ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.check_circle_outline,
+                        color: _blue,
+                      ),
+                      title: Text('${event['status']}'),
+                      subtitle: Text(
+                        '${event['note'] ?? ''} · ${event['createdAt'] ?? ''}',
+                      ),
+                    ),
+                  ),
+                  if (events.isEmpty) Text('${detail['status']}'),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _push(Widget page) async {
+    final changed = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => page));
+    if (changed == true) load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Image.asset('assets/brand/mark.png', width: 34, height: 34),
+            const SizedBox(width: 10),
+            Text(
+              s['clientPortal'],
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: s['notificationSettings'],
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ClientNotificationSettings(api: widget.api),
+              ),
+            ),
+          ),
+          IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'logout') widget.onLogout();
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'logout', child: Text(s['signIn'])),
+            ],
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 32),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [_navy, Color(0xFF28518E)],
+                ),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${s['account']} · ${widget.user['name'] ?? widget.user['email']}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    s['myOrders'],
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _metric(
+                          s['myOrders'],
+                          '${orders.length}',
+                          Icons.local_shipping_outlined,
+                          Colors.lightBlueAccent,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _metric(
+                          s['quoteRequests'],
+                          '${quotes.length}',
+                          Icons.request_quote_outlined,
+                          Colors.amber,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        _push(_CustomerOrderComposer(api: widget.api)),
+                    icon: const Icon(Icons.add_shopping_cart),
+                    label: Text(s['newOrder']),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _push(
+                      _CustomerQuoteComposer(
+                        api: widget.api,
+                        user: widget.user,
+                      ),
+                    ),
+                    icon: const Icon(Icons.request_quote_outlined),
+                    label: Text(s['requestQuote']),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 15),
+              child: Text(
+                s['emailNotice'],
+                style: const TextStyle(fontSize: 11, color: _muted),
+              ),
+            ),
+            if (error != null) _errorCard(error!, load),
+            const SizedBox(height: 20),
+            Text(
+              s['myOrders'],
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
+            ),
+            if (loading) const LinearProgressIndicator(),
+            if (!loading && orders.isEmpty)
+              _Empty(icon: Icons.local_shipping_outlined, text: s['noOrders']),
+            ...orders.map(
+              (order) => Card(
+                child: ListTile(
+                  onTap: () => _openOrder(order),
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.local_shipping_outlined),
+                  ),
+                  title: Text(
+                    '${order['reference']}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    '${s['orderStatus']}: ${order['status']} · ${order['createdAt'] ?? ''}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              s['quoteRequests'],
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
+            ),
+            if (!loading && quotes.isEmpty)
+              _Empty(icon: Icons.request_quote_outlined, text: s['noQuotes']),
+            ...quotes.map(
+              (quote) => Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.description_outlined),
+                  ),
+                  title: Text(
+                    '${quote['reference']}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    '${quote['productCode'] ?? '—'} · ${quote['quantity'] ?? '—'} · ${quote['status']}\n${quote['quotationUnitPrice'] == null ? '' : '${quote['quotationUnitPrice']} ${quote['quotationCurrency']} · ${s['validUntil']} ${quote['quotationValidUntil']}'}',
+                  ),
+                  isThreeLine: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ClientNotificationSettings extends StatefulWidget {
+  const ClientNotificationSettings({super.key, required this.api});
+  final StockApi api;
+  @override
+  State<ClientNotificationSettings> createState() =>
+      _ClientNotificationSettingsState();
+}
+
+class _ClientNotificationSettingsState
+    extends State<ClientNotificationSettings> {
+  bool email = true;
+  bool whatsapp = false;
+  bool loading = true;
+  bool saving = false;
+  final phone = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final data = Map<String, dynamic>.from(
+        await widget.api.call('auth.notificationPreferences') as Map,
+      );
+      if (!mounted) return;
+      setState(() {
+        email = data['emailEnabled'] == true;
+        whatsapp = data['whatsappEnabled'] == true;
+        phone.text = data['whatsappPhone']?.toString() ?? '';
+        loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => saving = true);
+    try {
+      await widget.api.call(
+        'auth.updateNotificationPreferences',
+        input: {
+          'emailEnabled': email,
+          'whatsappEnabled': whatsapp,
+          'whatsappPhone': phone.text.trim().isEmpty ? null : phone.text.trim(),
+        },
+        mutation: true,
+      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context)['settingsSaved'])),
+        );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+    if (mounted) setState(() => saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s['notificationSettings'])),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                SwitchListTile(
+                  value: email,
+                  onChanged: (v) => setState(() => email = v),
+                  title: Text(s['emailNotifications']),
+                ),
+                SwitchListTile(
+                  value: whatsapp,
+                  onChanged: (v) => setState(() => whatsapp = v),
+                  title: Text(s['whatsappNotifications']),
+                ),
+                if (whatsapp)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      controller: phone,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: s['whatsappPhone'],
+                        helperText: '+905xxxxxxxxx',
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: saving ? null : _save,
+                  child: Text(s['settingsSaved']),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _CustomerQuoteComposer extends StatefulWidget {
+  const _CustomerQuoteComposer({required this.api, required this.user});
+  final StockApi api;
+  final Map<String, dynamic> user;
+  @override
+  State<_CustomerQuoteComposer> createState() => _CustomerQuoteComposerState();
+}
+
+class _CustomerQuoteComposerState extends State<_CustomerQuoteComposer> {
+  final code = TextEditingController();
+  final quantity = TextEditingController(text: '1');
+  final message = TextEditingController();
+  bool busy = false;
+  @override
+  void dispose() {
+    code.dispose();
+    quantity.dispose();
+    message.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    setState(() => busy = true);
+    try {
+      final result = await widget.api.call(
+        'quotes.submit',
+        input: {
+          'fullName': widget.user['name'] ?? widget.user['email'],
+          'company': widget.user['company'],
+          'email': widget.user['email'],
+          'phone': widget.user['phone'],
+          'productCode': code.text.trim(),
+          'quantity': quantity.text.trim(),
+          'message': message.text.trim(),
+          'locale': Localizations.localeOf(context).languageCode,
+        },
+        mutation: true,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${result['reference']} · ${result['emailSent'] == true ? AppStrings.of(context)['quoteSent'] : result['emailReason'] ?? AppStrings.of(context)['emailNotice']}',
+            ),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s['requestQuote'])),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(
+            '${widget.user['email']}',
+            style: const TextStyle(color: _muted),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: code,
+            decoration: InputDecoration(labelText: s['productRef']),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: quantity,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: s['quantity']),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: message,
+            minLines: 4,
+            maxLines: 8,
+            decoration: InputDecoration(labelText: s['customerNote']),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: busy || message.text.trim().length < 10 ? null : submit,
+            child: Text(s['sendRequest']),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerOrderComposer extends StatefulWidget {
+  const _CustomerOrderComposer({required this.api});
+  final StockApi api;
+  @override
+  State<_CustomerOrderComposer> createState() => _CustomerOrderComposerState();
+}
+
+class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
+  final search = TextEditingController();
+  final note = TextEditingController();
+  List<Map<String, dynamic>> found = [];
+  final Map<String, Map<String, dynamic>> cart = {};
+  final Map<String, TextEditingController> quantities = {};
+  bool searching = false;
+  bool sending = false;
+  @override
+  void dispose() {
+    search.dispose();
+    note.dispose();
+    for (final c in quantities.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> find() async {
+    setState(() => searching = true);
+    try {
+      final result = await widget.api.call(
+        'products.search',
+        input: {'term': search.text.trim()},
+      );
+      if (mounted)
+        setState(
+          () => found = (result as List)
+              .map((v) => Map<String, dynamic>.from(v as Map))
+              .toList(),
+        );
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+    if (mounted) setState(() => searching = false);
+  }
+
+  void toggle(Map<String, dynamic> p) {
+    final id = p['id'].toString();
+    setState(() {
+      if (cart.remove(id) == null) {
+        cart[id] = p;
+        quantities[id] = TextEditingController(text: '1');
+      } else {
+        quantities.remove(id)?.dispose();
+      }
+    });
+  }
+
+  Future<void> submit() async {
+    setState(() => sending = true);
+    try {
+      final items = cart.entries
+          .map(
+            (e) => {
+              'productId': e.key,
+              'quantity': int.tryParse(quantities[e.key]?.text ?? '') ?? 0,
+            },
+          )
+          .toList();
+      final res = await widget.api.call(
+        'orders.create',
+        input: {'items': items, 'customerNote': note.text.trim()},
+        mutation: true,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${res['reference']} · ${AppStrings.of(context)['sendRequest']}',
+            ),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+    if (mounted) setState(() => sending = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s['newOrder'])),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: search,
+                  onSubmitted: (_) => find(),
+                  decoration: InputDecoration(labelText: s['searchCatalog']),
+                ),
+              ),
+              IconButton(
+                onPressed: searching ? null : find,
+                icon: const Icon(Icons.search),
+              ),
+            ],
+          ),
+          if (searching) const LinearProgressIndicator(),
+          ...found.map((p) {
+            final id = p['id'].toString();
+            final selected = cart.containsKey(id);
+            return Card(
+              child: ListTile(
+                onTap: () => toggle(p),
+                leading: Icon(
+                  selected ? Icons.check_circle : Icons.add_circle_outline,
+                  color: _blue,
+                ),
+                title: Text(
+                  '${p['code']} · ${_productName(p, Localizations.localeOf(context).languageCode)}',
+                ),
+                subtitle: Text('${p['platform'] ?? ''}'),
+                trailing: selected
+                    ? SizedBox(
+                        width: 60,
+                        child: TextField(
+                          controller: quantities[id],
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: s['quantity']),
+                        ),
+                      )
+                    : null,
+              ),
+            );
+          }),
+          const Divider(height: 28),
+          ...cart.entries.map(
+            (e) => ListTile(
+              title: Text('${e.value['code']}'),
+              trailing: SizedBox(
+                width: 72,
+                child: TextField(
+                  controller: quantities[e.key],
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: s['quantity']),
+                ),
+              ),
+            ),
+          ),
+          TextField(
+            controller: note,
+            minLines: 2,
+            maxLines: 4,
+            decoration: InputDecoration(labelText: s['customerNote']),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: cart.isEmpty || sending ? null : submit,
+            child: Text(sending ? s['syncOperations'] : s['sendRequest']),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _productName(Map<dynamic, dynamic> product, String language) {
+  final field = switch (language) {
+    'en' => 'nameEn',
+    'tr' => 'nameTr',
+    _ => 'nameFr',
+  };
+  final value = product[field]?.toString().trim();
+  return value == null || value.isEmpty
+      ? (product['nameFr'] ?? product['nameTr'] ?? product['nameEn'] ?? '')
+            .toString()
+      : value;
+}
+
+String _formatLabel(String format) => switch (format) {
+  'dataMatrix' => 'DataMatrix',
+  'code128' => 'Code 128',
+  _ => 'QR Code',
+};
+IconData _actionIcon(String action) => switch (action) {
+  'transfer' => Icons.swap_horiz,
+  'issue' || 'adjustment_remove' => Icons.south_west,
+  'production' => Icons.precision_manufacturing_outlined,
+  _ => Icons.north_east,
+};

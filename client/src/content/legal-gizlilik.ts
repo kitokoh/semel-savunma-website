@@ -1,5 +1,6 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-gizlilik.en";
+import { titleRu, introRu, bodyRu } from "./legal-gizlilik.ru";
 
 /**
  * Gizlilik ve Güvenlik — confidentialité et sécurité.
@@ -21,6 +22,9 @@ export const gizlilik: LegalDoc = {
   titleEn: "Privacy and security",
   introEn:
     "Information-sharing, account-security and audience-measurement rules applied on this site.",
+
+  titleRu,
+  introRu,
 
   bodyTr: [
     { kind: "h", text: "İletişim ve teklif talepleri" },
@@ -68,41 +72,41 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Demandes de contact et de devis" },
     {
       kind: "p",
-      text: "Lorsque vous envoyez une demande de devis, de produit, de commande ou d'assistance, communiquez les informations de contact et de produit nécessaires à l'opération. N'ajoutez pas au formulaire de contact de copie de pièce d'identité, de mot de passe bancaire, de code de sécurité de carte ou de données personnelles sans rapport avec la demande.",
+      text: "Lorsque vous demandez un devis ou envoyez des informations sur un produit, une commande ou une demande d'assistance, indiquez les coordonnées et les informations produit nécessaires à cette opération. N'ajoutez pas au formulaire de contact de copie de pièce d'identité, de mot de passe bancaire, de code de sécurité de carte ni de données personnelles sans rapport avec votre demande.",
     },
 
     { kind: "h", text: "Partage de fichiers techniques" },
     {
       kind: "p",
-      text: "Dans les fichiers partagés pour l'évaluation d'une fabrication, indiquez le produit, le numéro de pièce et les informations de révision. Contactez-nous avant d'envoyer des documents que vous n'êtes pas autorisé à partager ou soumis à des conditions d'accès particulières. Des conditions de confidentialité propres au projet peuvent être fixées séparément par écrit.",
+      text: "Dans les fichiers que vous nous transmettez pour évaluer la faisabilité d'une fabrication, indiquez le produit, le numéro de pièce et la révision. Si vous n'êtes pas autorisé à partager un document, ou s'il est soumis à des conditions d'accès particulières, contactez-nous avant de l'envoyer. Le cas échéant, des conditions de confidentialité propres au projet sont fixées séparément par écrit.",
     },
 
     { kind: "h", text: "Sécurité du compte et des paiements" },
     {
       kind: "p",
-      text: "Ne partagez pas votre mot de passe avec des tiers. Vérifiez les informations de paiement sur le devis ou la facture proforma de la commande. En cas de changement de compte bancaire ou de demande de paiement suspecte, vérifiez par téléphone au numéro publié sur le site. N'envoyez jamais de numéro de carte, de CVV, de mot de passe bancaire en ligne ou de code de validation à usage unique par e-mail ou WhatsApp.",
+      text: "Ne communiquez pas le mot de passe de votre compte à des tiers. Vérifiez les informations de paiement sur le devis ou la facture proforma de la commande. Si le compte bancaire change ou si une demande de paiement paraît suspecte, vérifiez par téléphone au numéro publié sur le site. N'envoyez jamais de numéro de carte, de CVV, de mot de passe de banque en ligne ni de code de validation à usage unique par e-mail ou WhatsApp.",
     },
     {
       kind: "p",
-      text: "Aucun service internet ne peut garantir une sécurité absolue. En cas de doute ou d'opération inhabituelle sur votre compte, contactez-nous.",
+      text: "Aucun service en ligne ne peut garantir une sécurité absolue. En cas de doute ou d'opération inhabituelle sur votre compte, contactez-nous.",
     },
 
     { kind: "h", text: "Données personnelles" },
     {
       kind: "p",
-      text: "Les explications et modalités de demande relatives aux données personnelles figurent sur la page Politique de données personnelles. Nous contacter ne vaut pas autorisation d'utiliser vos données à toutes fins ni de les partager sans limite. Les communications marketing et les échanges de devis et de commande poursuivent des finalités distinctes.",
+      text: "Les explications relatives aux données personnelles et les modalités de demande figurent sur la page « Politique de données personnelles ». Nous contacter ne nous autorise pas à utiliser vos données à toutes fins ni à les partager sans limite. Les communications marketing et les échanges de devis et de commande poursuivent des finalités distinctes.",
     },
 
     { kind: "h", text: "Liens vers des services externes" },
     {
       kind: "p",
-      text: "Les liens de langue ouvrent la version correspondante de ce site. Les liens WhatsApp, cartes et réseaux sociaux ouvrent les services correspondants. Lorsque vous y effectuez des opérations, les conditions de traitement des données de ces services peuvent s'appliquer ; consultez leurs explications avant de partager des informations.",
+      text: "Les liens de langue ouvrent ce site dans la langue correspondante. Les liens WhatsApp, cartes et réseaux sociaux ouvrent des services externes. Lorsque vous utilisez ces sites, leurs propres conditions de traitement des données peuvent s'appliquer : consultez leurs explications avant de partager la moindre information.",
     },
 
     { kind: "h", text: "Cookies et mesure d'audience" },
     {
       kind: "p",
-      text: "Outre les technologies utilisées pour la session et la fonctionnalité du site, un code Google Analytics assure la mesure des visites. Vous pouvez gérer les cookies depuis les réglages de votre navigateur ; le blocage de certains cookies peut affecter le fonctionnement du site. La préférence du navigateur ne remplace pas les mécanismes d'information et de consentement distincts exigés par la réglementation.",
+      text: "Outre les technologies nécessaires à la session et à certaines fonctions du site, un code Google Analytics mesure les visites. Vous pouvez gérer les cookies dans les réglages de votre navigateur, mais le blocage de certains d'entre eux peut perturber le fonctionnement du site. Les réglages du navigateur ne remplacent pas les mécanismes d'information et de consentement distincts exigés par la réglementation.",
     },
   ],
 
@@ -110,43 +114,45 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "طلبات الاتصال وعروض الأسعار" },
     {
       kind: "p",
-      text: "عند إرسال طلب عرض سعر أو منتج أو طلب شراء أو دعم، شاركوا معلومات الاتصال والمنتج اللازمة للعملية. لا تُضيفوا إلى نموذج الاتصال نسخة من بطاقة الهوية أو كلمة مرور مصرفية أو رمز أمان البطاقة أو بيانات شخصية لا علاقة لها بالطلب.",
+      text: "عند إرسال طلب عرض سعر أو بيانات منتج أو طلب شراء أو طلب دعم، اذكروا بيانات الاتصال ومعلومات المنتج اللازمة لهذه العملية. ولا تُرفقوا بنموذج الاتصال صورة من بطاقة الهوية أو كلمة مرور مصرفية أو رمز أمان البطاقة أو أي بيانات شخصية لا علاقة لها بالطلب.",
     },
 
     { kind: "h", text: "مشاركة الملفات الفنية" },
     {
       kind: "p",
-      text: "في الملفات التي تشاركونها لتقييم التصنيع، حددوا المنتج ورقم القطعة ومعلومات المراجعة. تواصلوا معنا قبل إرسال مستندات لا تملكون صلاحية مشاركتها أو تخضع لشروط وصول خاصة. ويمكن تحديد شروط سرية خاصة بالمشروع كتابيًا بشكل منفصل عند الحاجة.",
+      text: "في الملفات التي تشاركونها لتقييم إمكانية التصنيع، حددوا المنتج ورقم القطعة والمراجعة. وإذا لم تكن لديكم صلاحية مشاركة مستندات ما، أو كانت تخضع لشروط وصول خاصة، فتواصلوا معنا قبل إرسالها. وعند الحاجة تُحدَّد شروط سرية خاصة بالمشروع كتابيًا بشكل منفصل.",
     },
 
     { kind: "h", text: "أمان الحساب والدفع" },
     {
       kind: "p",
-      text: "لا تشاركوا كلمة مرور حسابكم مع أطراف ثالثة. تحققوا من معلومات الدفع من خلال عرض السعر أو الفاتورة الأولية الخاصة بالطلب. وعند تلقّي تغيير في الحساب البنكي أو طلب دفع مشبوه، تحققوا عبر الهاتف المنشور على الموقع. لا ترسلوا رقم البطاقة أو CVV أو كلمة مرور الخدمات المصرفية أو رموز التحقق لمرة واحدة عبر البريد الإلكتروني أو واتساب.",
+      text: "لا تشاركوا كلمة مرور حسابكم مع أي طرف ثالث. وطابِقوا بيانات الدفع مع عرض السعر أو الفاتورة الأولية الخاصة بالطلب. وإذا تغيّر الحساب البنكي أو بدا طلب الدفع مريبًا، فتحققوا عبر الهاتف المنشور على الموقع. ولا ترسلوا أبدًا رقم البطاقة أو رمز CVV أو كلمة مرور الخدمات المصرفية أو رموز التحقق لمرة واحدة عبر البريد الإلكتروني أو واتساب.",
     },
     {
       kind: "p",
-      text: "لا يمكن ضمان أمان مطلق لأي خدمة إنترنت. وعند الشك في الأمان أو ملاحظة عملية غير معتادة على حسابكم، تواصلوا معنا.",
+      text: "لا يمكن لأي خدمة إنترنت أن تضمن أمانًا مطلقًا. وإذا ساورتكم شكوك أو لاحظتم عملية غير معتادة في حسابكم، فتواصلوا معنا.",
     },
 
     { kind: "h", text: "البيانات الشخصية" },
     {
       kind: "p",
-      text: "التوضيحات ومعلومات تقديم الطلبات المتعلقة بالبيانات الشخصية موجودة في صفحة سياسة البيانات الشخصية. ولا يعني التواصل معنا الإذن باستخدام بياناتكم لأي غرض أو مشاركتها دون حدود. والرسائل التسويقية ومراسلات عروض الأسعار والطلبات غرضان مختلفان.",
+      text: "التوضيحات الخاصة بالبيانات الشخصية وإجراءات تقديم الطلبات موجودة في صفحة «سياسة البيانات الشخصية». ولا يعني التواصل معنا الإذن باستخدام بياناتكم لأي غرض أو مشاركتها دون قيود. والرسائل التسويقية ومراسلات عروض الأسعار والطلبات غرضان مختلفان.",
     },
 
     { kind: "h", text: "روابط الخدمات الخارجية" },
     {
       kind: "p",
-      text: "روابط اللغات تفتح النسخة المناسبة من هذا الموقع. وروابط واتساب والخرائط وشبكات التواصل تفتح الخدمات المعنية. وعند إجراء عمليات على تلك المواقع قد تسري شروط معالجة البيانات الخاصة بتلك الخدمات؛ راجعوا توضيحاتها قبل مشاركة المعلومات.",
+      text: "روابط اللغات تفتح نسخة الموقع باللغة المقابلة. وروابط واتساب والخرائط وشبكات التواصل الاجتماعي تفتح خدمات خارجية. وعند استخدام تلك المواقع قد تسري شروط معالجة البيانات الخاصة بها؛ فاطّلعوا على توضيحاتها قبل مشاركة أي معلومات.",
     },
 
     { kind: "h", text: "ملفات تعريف الارتباط والقياس" },
     {
       kind: "p",
-      text: "إلى جانب التقنيات المستخدمة للجلسة ووظائف الموقع، يوجد رمز Google Analytics لقياس الزيارات. يمكنكم إدارة ملفات تعريف الارتباط من إعدادات المتصفح؛ وقد يؤثر حجب بعضها على وظائف الموقع. ولا يُغني تفضيل المتصفح عن آليات الإشعار والموافقة المنفصلة التي يفرضها التشريع.",
+      text: "إلى جانب التقنيات اللازمة لإدارة الجلسة وبعض وظائف الموقع، يوجد رمز Google Analytics لقياس الزيارات. ويمكنكم إدارة ملفات تعريف الارتباط من إعدادات المتصفح، لكن حجب بعضها قد يخلّ بعمل الموقع. ولا تُغني إعدادات المتصفح عن آليات الإشعار والموافقة المنفصلة التي يفرضها التشريع.",
     },
   ],
 
   bodyEn,
+
+  bodyRu,
 };

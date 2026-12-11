@@ -1,5 +1,6 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-mesafeli.en";
+import { titleRu, introRu, bodyRu } from "./legal-mesafeli.ru";
 
 /**
  * Mesafeli Satış Sözleşmesi — contrat de vente à distance.
@@ -21,6 +22,9 @@ export const mesafeliSatis: LegalDoc = {
   titleEn: "Distance sales contract",
   introEn:
     "General terms applicable to orders placed at a distance. The information specific to each order is presented to the buyer and accepted before payment.",
+
+  titleRu,
+  introRu,
 
   bodyTr: [
     { kind: "h", text: "1. Taraflar ve kapsam" },
@@ -98,11 +102,11 @@ export const mesafeliSatis: LegalDoc = {
     },
     {
       kind: "p",
-      text: "Acheteur : la personne dont le nom, les coordonnées, les informations de facturation et de livraison sont indiqués dans l'information préalable et l'enregistrement de la commande. Cette page expose les conditions générales ; les informations propres à la commande s'apprécient avec les documents de commande présentés et acceptés avant paiement.",
+      text: "Acheteur : la personne dont le nom, les coordonnées, les informations de facturation et de livraison figurent dans l'information préalable et dans l'enregistrement de la commande. Cette page expose les conditions générales ; les informations propres à chaque commande sont régies par les documents de commande remis à l'acheteur et acceptés par lui avant paiement.",
     },
     {
       kind: "p",
-      text: "Les opérations de consommation sans but commercial sont soumises aux dispositions impératives de la loi n° 6502 et du règlement sur les contrats à distance. Pour les achats commerciaux, l'accord écrit des parties et la réglementation applicable prévalent ; les droits reconnus au consommateur ne peuvent être réduits par les conditions commerciales.",
+      text: "Les opérations conclues hors activité commerciale ou professionnelle relèvent des dispositions impératives de la loi n° 6502 et du règlement sur les contrats à distance. Pour les achats commerciaux, l'accord écrit des parties et la réglementation applicable prévalent ; les conditions commerciales ne peuvent réduire les droits reconnus au consommateur.",
     },
 
     { kind: "h", text: "2. Offre et formation de la commande" },
@@ -114,7 +118,7 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "3. Produit et prix" },
     {
       kind: "p",
-      text: "Les documents de commande précisent la désignation, le NSN/P/N, la quantité, le prix unitaire, la devise, les taxes, le montant total ainsi que, le cas échéant, le transport et les autres frais. Pour les fabrications sur plan, révision ou échantillon, le périmètre accepté est fixé séparément par écrit. Aucun frais supplémentaire non communiqué à l'acheteur ne peut être mis à sa charge.",
+      text: "Les documents de commande précisent la désignation, le NSN/P/N, la quantité, le prix unitaire, la devise, les taxes et le montant total ainsi que, le cas échéant, le transport et les autres frais. Pour les fabrications sur plan, révision ou échantillon, le périmètre convenu est fixé séparément par écrit. Aucun frais supplémentaire dont l'acheteur n'a pas été informé ne peut être mis à sa charge.",
     },
 
     { kind: "h", text: "4. Paiement et livraison" },
@@ -124,37 +128,37 @@ export const mesafeliSatis: LegalDoc = {
     },
     {
       kind: "p",
-      text: "Pour les ventes aux consommateurs, les délais de livraison impératifs et les recours légaux en cas de retard sont réservés. Le délai convenu pour une fabrication spéciale n'écarte pas les règles impératives de livraison applicables aux produits standard. Le vendeur est tenu de livrer le produit conforme et complet.",
+      text: "Pour les ventes aux consommateurs, les délais de livraison impératifs et les recours légaux en cas de retard demeurent applicables. Un délai convenu pour une fabrication spéciale n'écarte pas les règles impératives de livraison propres à la vente de produits standard. Le vendeur est tenu de livrer le produit complet et conforme aux caractéristiques convenues.",
     },
 
     { kind: "h", text: "5. Contrôle à la livraison et non-conformité" },
     {
       kind: "p",
-      text: "En cas de produit manquant, erroné ou endommagé, communiquer le numéro de commande, la pièce concernée et des photos facilite l'examen. La réception ne vaut ni acceptation d'un produit défectueux ni renonciation aux droits légaux. Toute réclamation de non-conformité peut être adressée à info@semelsavunma.com.",
+      text: "Si vous signalez un produit manquant, erroné ou endommagé, indiquez le numéro de commande et la pièce concernée et joignez des photos : l'examen en sera accéléré. La réception ne vaut ni acceptation d'un produit défectueux ni renonciation aux droits légaux. Toute réclamation pour non-conformité peut être adressée à info@semelsavunma.com.",
     },
 
     { kind: "h", text: "6. Rétractation, annulation et retour" },
     {
       kind: "p",
-      text: "Le droit de rétractation du consommateur, les délais, la notification, le renvoi, le remboursement et l'exception pour fabrication spéciale sont exposés sur la page Annulation, retour et droit de rétractation. Ces informations doivent être présentées avant la commande et conservées avec l'information préalable. Une mise à jour ultérieure de la page ne modifie pas unilatéralement les contrats déjà conclus.",
+      text: "Le droit de rétractation du consommateur, les délais, la notification, le renvoi, le remboursement et l'exception pour fabrication spéciale sont exposés sur la page « Annulation, retour et droit de rétractation ». Ces informations sont remises avant la commande et conservées avec l'information préalable. Une mise à jour ultérieure de la page ne modifie pas unilatéralement les contrats déjà conclus.",
     },
 
     { kind: "h", text: "7. Données personnelles et communication" },
     {
       kind: "p",
-      text: "Les échanges nécessaires à l'exécution de la commande et les messages marketing poursuivent des finalités distinctes. L'acceptation du contrat ne vaut ni consentement à un traitement illimité des données ni autorisation de prospection sans limite. Les détails figurent dans la Politique de données personnelles et sur la page Confidentialité et sécurité.",
+      text: "Les échanges nécessaires à l'exécution de la commande et les messages marketing poursuivent des finalités distinctes. La conclusion du contrat ne vaut ni consentement à un traitement illimité des données ni autorisation de prospection sans limite. Les détails figurent dans la Politique de données personnelles et sur la page « Confidentialité et sécurité ».",
     },
 
     { kind: "h", text: "8. Litiges et recours" },
     {
       kind: "p",
-      text: "Pour les litiges de consommation, les commissions et tribunaux de consommation peuvent être saisis dans les limites de compétence et de montant en vigueur. La médiation préalable obligatoire s'applique dans la mesure prévue. Pour les commandes commerciales, l'accord conclu et la réglementation applicable s'appliquent.",
+      text: "En cas de litige de consommation, les commissions et tribunaux de consommation peuvent être saisis dans les limites de compétence et de montant en vigueur. La médiation préalable obligatoire s'applique dans la mesure prévue par la loi. Les commandes commerciales relèvent de l'accord conclu et de la réglementation applicable.",
     },
 
     { kind: "h", text: "9. Mentions propres à la commande" },
     {
       kind: "p",
-      text: "L'identité de l'acheteur, l'adresse de facturation et de livraison, la date, les produits et montants ainsi que les conditions de paiement et de livraison sont indiqués pour chaque commande, en complément du présent texte général. La lecture de cette page ne vaut pas information préalable obligatoire ni complétion des données manquantes de la commande.",
+      text: "Pour chaque commande, en complément du présent texte général, sont indiqués l'identité de l'acheteur, l'adresse de facturation et de livraison, la date, les produits et les montants ainsi que les conditions de paiement et de livraison. La lecture de cette page ne complète pas les données manquantes d'une commande et ne dispense pas de l'information préalable obligatoire.",
     },
   ],
 
@@ -162,11 +166,11 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "١. الأطراف والنطاق" },
     {
       kind: "p",
-      text: "البائع: SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. رقم دائرة الضرائب: سلجوق (قونية). الرقم الضريبي: 6191302258. العنوان وبيانات الاتصال مدرجة أدناه.",
+      text: "البائع: SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ. مكتب الضرائب: سلجوق (قونية). الرقم الضريبي: 6191302258. العنوان وبيانات الاتصال مبيّنة أدناه.",
     },
     {
       kind: "p",
-      text: "المشتري: الشخص المذكور اسمه وبيانات اتصاله وفوترته وتسليمه في الإشعار المسبق وسجل الطلب. توضح هذه الصفحة الشروط العامة؛ وتُقرأ المعلومات الخاصة بالطلب مع مستندات الطلب المقدمة والمقبولة قبل الدفع.",
+      text: "المشتري: الشخص المذكور اسمه وبيانات الاتصال به وبيانات فوترته وتسليمه في الإشعار المسبق وسجل الطلب. وتتضمن هذه الصفحة الشروط العامة؛ وتُقرأ المعلومات الخاصة بكل طلب مع مستندات الطلب التي تُقدَّم وتُقبل قبل الدفع.",
     },
     {
       kind: "p",
@@ -176,55 +180,57 @@ export const mesafeliSatis: LegalDoc = {
     { kind: "h", text: "٢. العرض وتكوّن الطلب" },
     {
       kind: "p",
-      text: "لا يُعد تصفح منتج أو إرسال طلب عرض سعر بحد ذاته طلبًا أو قبولًا للعقد أو التزامًا بالدفع. وفي المشتريات المرتبطة بعرض يُحدَّد نطاق المنتج والسعر كتابيًا. ويوافق المشتري على طلبه بعد مراجعة المنتج والشروط التجارية المعروضة عليه.",
+      text: "لا يُعدّ تصفح منتج أو إرسال طلب عرض سعر بحد ذاته إنشاءً لطلب، ولا قبولًا للعقد، ولا التزامًا بالدفع. وفي المشتريات المرتبطة بعرض سعر يُحدَّد نطاق المنتج والسعر كتابيًا. ويؤكد المشتري طلبه بعد مراجعة المنتج والشروط التجارية المعروضة عليه.",
     },
 
     { kind: "h", text: "٣. بيانات المنتج والسعر" },
     {
       kind: "p",
-      text: "تُبيَّن في مستندات الطلب تسمية المنتج ورقم NSN/P/N والكمية وسعر الوحدة والعملة والضريبة والإجمالي، وكذلك أجور النقل والمصاريف الأخرى إن وجدت. وفي التصنيع وفق رسم أو مراجعة أو عيّنة يُحدَّد النطاق المقبول كتابيًا بشكل منفصل. ولا يجوز تحميل المشتري أي تكاليف إضافية لم تُعلَن له.",
+      text: "تُبيَّن في مستندات الطلب تسمية المنتج ورقم NSN/P/N والكمية وسعر الوحدة والعملة والضريبة والإجمالي، وكذلك أجور النقل والمصاريف الأخرى إن وُجدت. وفي التصنيع وفق رسم أو مراجعة أو عيّنة يُحدَّد النطاق المتفق عليه كتابيًا بشكل منفصل. ولا يجوز تحميل المشتري أي تكاليف إضافية لم يُبلَّغ بها.",
     },
 
     { kind: "h", text: "٤. الدفع والتسليم" },
     {
       kind: "p",
-      text: "تُعلَن طريقة الدفع ومراحله إن وجدت قبل الطلب. ويجب التحقق من بيانات الحساب البنكي من خلال عرض السعر أو الفاتورة الأولية الخاصة بالطلب. ويُبيَّن مكان التسليم وطريقة الشحن والمدة وتوزيع تكاليف النقل كتابيًا. ولا يُعد كتالوج الموقع ضمانًا لتوفر مخزون فوري.",
+      text: "تُبيَّن طريقة الدفع ومراحله، إن وُجدت، قبل إنشاء الطلب. وتُطابَق بيانات الحساب البنكي مع عرض السعر أو الفاتورة الأولية الخاصة بالطلب. ويُحدَّد مكان التسليم وطريقة الشحن والمدة وتوزيع تكاليف النقل كتابيًا. ولا يُعدّ كتالوج الموقع ضمانًا لتوفر المنتج في المخزون للتسليم الفوري.",
     },
     {
       kind: "p",
-      text: "في مبيعات المستهلكين تُحفظ مدد التسليم الإلزامية وحقوق اللجوء القانوني عند التأخير. ولا تُلغي المدة المتفق عليها للتصنيع الخاص أحكام التسليم الإلزامية لمبيعات المنتجات القياسية. ويلتزم البائع بتسليم المنتج مطابقًا وكاملًا للخصائص المتفق عليها.",
+      text: "في مبيعات المستهلكين تظل مدد التسليم الإلزامية وسبل الانتصاف القانونية عند التأخير سارية. ولا تُلغي المدة المتفق عليها للتصنيع الخاص الأحكام الإلزامية للتسليم التي تسري على بيع المنتجات القياسية. ويلتزم البائع بتسليم المنتج كاملًا ومطابقًا للخصائص المتفق عليها.",
     },
 
     { kind: "h", text: "٥. فحص التسليم وعدم المطابقة" },
     {
       kind: "p",
-      text: "عند الإبلاغ عن منتج ناقص أو خاطئ أو تالف، يسهّل تقديم رقم الطلب والقطعة المعنية والصور عملية الفحص. ولا يُعد الاستلام قبولًا لمنتج معيب أو تنازلًا عن الحقوق القانونية. ويمكن إرسال الطلبات المتعلقة بعدم المطابقة إلى info@semelsavunma.com.",
+      text: "عند الإبلاغ عن نقص في المنتج أو خطأ فيه أو تلفه، يُسرّع ذكر رقم الطلب والقطعة المعنية وإرفاق الصور عملية الفحص. ولا يُعدّ استلام المنتج قبولًا بالمنتج المعيب ولا تنازلًا عن الحقوق القانونية. ويمكن إرسال طلبات عدم المطابقة إلى info@semelsavunma.com.",
     },
 
     { kind: "h", text: "٦. الإلغاء والإرجاع وحق العدول" },
     {
       kind: "p",
-      text: "يُبيَّن حق المستهلك في العدول والمدد والإشعار والإعادة واسترداد الثمن واستثناء التصنيع الخاص في صفحة الإلغاء والإرجاع وحق العدول. ويجب تقديم هذه المعلومات قبل الطلب وحفظها مع الإشعار المسبق. ولا تُعدّل التحديثات اللاحقة للصفحة شروط العقود المبرمة من طرف واحد.",
+      text: "يُبيَّن حق المستهلك في العدول ومدده وإجراءات الإشعار والإعادة واسترداد الثمن واستثناء التصنيع الخاص في صفحة «الإلغاء والإرجاع وحق العدول». وتُقدَّم هذه المعلومات قبل الطلب وتُحفظ مع الإشعار المسبق. ولا تُعدّل التحديثات اللاحقة للصفحة، من جانب واحد، شروط العقود المبرمة.",
     },
 
     { kind: "h", text: "٧. البيانات الشخصية والاتصال" },
     {
       kind: "p",
-      text: "الاتصال الخاص بتنفيذ الطلب والرسائل التسويقية غرضان مختلفان. ولا يُعد قبول العقد موافقة على معالجة غير محددة للبيانات أو إذنًا غير محدود بالتسويق. وتفاصيل ذلك في سياسة البيانات الشخصية وصفحة الخصوصية والأمان.",
+      text: "المراسلات اللازمة لتنفيذ الطلب والرسائل التسويقية غرضان مختلفان. ولا يُعدّ إبرام العقد موافقة على معالجة غير محدودة للبيانات ولا إذنًا غير محدود بإرسال الرسائل التسويقية. والتفاصيل في سياسة البيانات الشخصية وصفحة «الخصوصية والأمان».",
     },
 
     { kind: "h", text: "٨. المنازعات واللجوء" },
     {
       kind: "p",
-      text: "في منازعات المستهلك يمكن اللجوء إلى هيئات التحكيم الاستهلاكي ومحاكم المستهلك في حدود الاختصاص والحدود المالية المعمول بها. ويُراعى شرط الوساطة المسبقة بالقدر الذي ينطبق. وفي الطلبات التجارية يُطبَّق الاتفاق والتشريع المعنيان.",
+      text: "في منازعات المستهلك يمكن اللجوء إلى هيئات التحكيم الاستهلاكي ومحاكم المستهلك في حدود اختصاصها وحدودها المالية النافذة. ويُراعى شرط الوساطة المسبقة بالقدر الذي ينطبق. وفي الطلبات التجارية يُطبَّق الاتفاق المعني والتشريع المعمول به.",
     },
 
     { kind: "h", text: "٩. سجل خاص بالطلب" },
     {
       kind: "p",
-      text: "تُبيَّن هوية المشتري وعنوان الفاتورة والتسليم وتاريخ الطلب والمنتجات والأسعار وشروط الدفع والتسليم لكل طلب، إضافة إلى النص العام. ولا تعني قراءة هذه الصفحة استكمال بيانات الطلب أو القيام بالإشعار المسبق الإلزامي.",
+      text: "تُبيَّن لكل طلب، إضافة إلى هذا النص العام، هوية المشتري وعنوان الفاتورة والتسليم وتاريخ الطلب والمنتجات والأسعار وشروط الدفع والتسليم. ولا تعني قراءة هذه الصفحة استكمال بيانات الطلب الناقصة ولا الوفاء بالتزام تقديم الإشعار المسبق.",
     },
   ],
 
   bodyEn,
+
+  bodyRu,
 };

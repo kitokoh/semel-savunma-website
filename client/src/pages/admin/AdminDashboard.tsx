@@ -29,6 +29,7 @@ const NAV_GROUPS: { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "
     key: "adm.navCatalog",
     items: [
       { href: "/admin/urunler", key: "adm.products" },
+      { href: "/admin/prix", key: "adm.prices" },
       { href: "/admin/medias", key: "adm.media" },
     ],
   },
@@ -47,6 +48,8 @@ const NAV_GROUPS: { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "
       { href: "/admin/denetim", key: "adm.audit" },
       { href: "/admin/reglages", key: "adm.settings" },
       { href: "/admin/historique", key: "adm.history" },
+      { href: "/admin/emails", key: "adm.emails" },
+      { href: "/admin/integrations", key: "adm.emails" },
     ],
   },
 ];
@@ -319,6 +322,16 @@ export default function AdminDashboard() {
 
       {/* Rappel : une demande n'est pas une commande. */}
       <p className="mt-3 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
+
+      <section className="mt-5 flex flex-col gap-4 border border-paper/15 bg-steel p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-brand">{t("adm.mobileAppTitle")}</p>
+          <p className="mt-1 text-sm text-paper">{t("adm.mobileAppHint")}</p>
+        </div>
+        <a href="/api/admin/mobile/latest.apk" download className="btn btn--primary btn--sm shrink-0">
+          {t("adm.mobileAppDownload")} <span aria-hidden="true">↓</span>
+        </a>
+      </section>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {/* dernières demandes */}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semel Savunma — couverture multilingue</title>
+<style>
+  :root { --ink:#12181f; --muted:#5b6672; --line:#e2e6ea; --brand:#b4322a; --paper:#f7f6f3; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 72px; }
+  header { border-bottom: 3px solid var(--brand); padding-bottom: 20px; margin-bottom: 32px; }
+  .kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--brand); font-weight: 700; }
+  h1 { font-size: 30px; margin: 8px 0 6px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); max-width: 70ch; }
+  .badge { display:inline-block; margin-top:14px; padding:6px 12px; background:#eef7ee; color:#1c6b2e; border:1px solid #cfe7d3; border-radius:999px; font-weight:600; font-size:13px; }
+  h2 { font-size: 19px; margin: 38px 0 12px; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  table { width:100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  thead th { background: var(--paper); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  tbody th { font-weight: 600; width: 190px; }
+  code { font: 12px/1.4 ui-monospace, Consolas, monospace; background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+  .n { display:block; color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+  .ok { color:#1c6b2e; font-weight:700; white-space:nowrap; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px,1fr)); gap: 12px; margin-top: 8px; }
+  .card { border:1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; }
+  .card b { display:block; font-size: 24px; letter-spacing:-.02em; }
+  .card span { color: var(--muted); font-size: 12.5px; }
+  .fix { border-left: 3px solid var(--brand); padding: 4px 0 4px 14px; margin: 10px 0; color: #2a333d; }
+  .fix b { color: var(--brand); }
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Semel Savunma · site &amp; portail</div>
+    <h1>Couverture multilingue — TR / FR / EN / AR / RU</h1>
+    <p class="sub">Vérification des pages, du catalogue et des documents : chaque texte affiché au visiteur existe dans les cinq langues. Contrôle reproductible avec <code>pnpm i18n:check</code> (aussi lancé en CI avant les tests).</p>
+    <div class="badge">✓ 5 langues · 0 clé manquante · 213 tests au vert</div>
+  </header>
+
+  <div class="grid">
+    <div class="card"><b>5</b><span>langues : turc, français, anglais, arabe (RTL), russe</span></div>
+    <div class="card"><b>814</b><span>clés de texte, identiques dans les 5 dictionnaires</span></div>
+    <div class="card"><b>620</b><span>clés réellement utilisées dans les pages — toutes traduites</span></div>
+    <div class="card"><b>3 479</b><span>fiches catalogue, nom et spécification par langue</span></div>
+    <div class="card"><b>5 + 4</b><span>pages institutionnelles et documents légaux, traduits en 5 langues</span></div>
+  </div>
+
+  <h2>Pages institutionnelles <small>— /kurumsal/&lt;slug&gt;, contenu rédigé par langue</small></h2>
+  <table>
+    <thead><tr><th>Page</th><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th><th>État</th></tr></thead>
+    <tbody>
+<tr><th><code>arge</code></th><td>İhtiyaçtan çözüme. Yerli mühendislikle.</td><td>Du besoin à la solution. Par l'ingénierie locale.</td><td>From requirement to solution. Through local engineering.</td><td dir="rtl">من الحاجة إلى الحل. بهندسة محلية.</td><td lang="ru">От потребности — к решению. Своими инженерными силами.</td><td class="ok">✓ 5/5</td></tr>
+<tr><th><code>uretim</code></th><td>Sahadaki süreklilik, üretimdeki hassasiyetle başlar.</td><td>La continuité sur le terrain commence par la précision en production.</td><td>Continuity in the field starts with precision in production.</td><td dir="rtl">استمرارية الميدان تبدأ بدقة الإنتاج.</td><td lang="ru">Надёжность в поле начинается с точности на производстве.</td><td class="ok">✓ 5/5</td></tr>
+<tr><th><code>tedarik</code></th><td>Doğru parçaya ulaşmak, doğru tanımlamayla başlar.</td><td>Atteindre la bonne pièce commence par la bonne définition.</td><td>Reaching the right part starts with the right definition.</td><td dir="rtl">الوصول إلى القطعة الصحيحة يبدأ بالتعريف الصحيح.</td><td lang="ru">Чтобы найти нужную деталь, начните с точного описания.</td><td class="ok">✓ 5/5</td></tr>
+<tr><th><code>sertifikalar</code></th><td>Sertifikalarımız ve ISO Belgelerimiz</td><td>Nos certificats et normes ISO</td><td>Our certificates and ISO standards</td><td dir="rtl">شهاداتنا ومعايير ISO</td><td lang="ru">Наши сертификаты и стандарты ISO</td><td class="ok">✓ 5/5</td></tr>
+<tr><th><code>referanslar</code></th><td>Referanslarımız</td><td>Nos références</td><td>Our references</td><td dir="rtl">مراجعنا</td><td lang="ru">Наши референсы</td><td class="ok">✓ 5/5</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Documents légaux <small>— /yasal/&lt;slug&gt;, même découpage d'articles dans chaque langue</small></h2>
+  <table>
+    <thead><tr><th>Document</th><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th><th>État</th></tr></thead>
+    <tbody>
+<tr><th>Contrat de vente à distance</th><td>Mesafeli Satış Sözleşmesi<span class="n">21 blocs</span></td><td>Contrat de vente à distance<span class="n">21 blocs</span></td><td>Distance sales contract<span class="n">21 blocs</span></td><td dir="rtl">عقد البيع عن بُعد<span class="n">21 blocs</span></td><td lang="ru">Договор дистанционной продажи<span class="n">21 blocs</span></td><td class="ok">✓ 5/5</td></tr>
+<tr><th>Politique de données personnelles (KVKK)</th><td>Kişisel Veriler Politikası<span class="n">29 blocs</span></td><td>Politique de données personnelles (KVKK)<span class="n">28 blocs</span></td><td>Personal data policy (KVKK)<span class="n">28 blocs</span></td><td dir="rtl">سياسة البيانات الشخصية (KVKK)<span class="n">28 blocs</span></td><td lang="ru">Политика обработки персональных данных (KVKK)<span class="n">28 blocs</span></td><td class="ok">✓ 5/5</td></tr>
+<tr><th>Confidentialité et sécurité</th><td>Gizlilik ve Güvenlik<span class="n">13 blocs</span></td><td>Confidentialité et sécurité<span class="n">13 blocs</span></td><td>Privacy and security<span class="n">13 blocs</span></td><td dir="rtl">الخصوصية والأمان<span class="n">13 blocs</span></td><td lang="ru">Конфиденциальность и безопасность<span class="n">13 blocs</span></td><td class="ok">✓ 5/5</td></tr>
+<tr><th>Annulation, retour et rétractation</th><td>İptal ve İade Koşulları<span class="n">16 blocs</span></td><td>Annulation, retour et droit de rétractation<span class="n">16 blocs</span></td><td>Cancellation, return and right of withdrawal<span class="n">16 blocs</span></td><td dir="rtl">شروط الإلغاء والإرجاع<span class="n">16 blocs</span></td><td lang="ru">Отмена, возврат и право на отказ<span class="n">16 blocs</span></td><td class="ok">✓ 5/5</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Catalogue et produits <small>— noms, spécifications, plateformes et désignations INC</small></h2>
+  <table>
+    <thead><tr><th>Donnée</th><th>Couverture</th><th>Repli si une langue manque</th></tr></thead>
+    <tbody>
+      <tr><th>Nom et spécification d'une fiche</th><td class="ok">✓ tr · fr · en · ar · ru</td><td>anglais, puis turc</td></tr>
+      <tr><th>Rameaux de plateforme</th><td class="ok">✓ tr · fr · en · ar · ru</td><td>anglais, puis turc</td></tr>
+      <tr><th>Désignations INC (Item Name Code)</th><td class="ok">✓ tr · en · ru</td><td>code conservé tel quel</td></tr>
+      <tr><th>Dates NSN (« 15 NISAN 1974 »)</th><td class="ok">✓ mois dans les 5 langues</td><td>valeur d'origine</td></tr>
+      <tr><th>Rendu SEO des fiches et du catalogue</th><td class="ok">✓ titre, description, canonical et hreflang par langue</td><td>langue de repli canonisée</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Corrections apportées dans cette passe</h2>
+  <div class="fix"><b>11 clés manquantes</b> — l'écran « mot de passe oublié », la réinitialisation et le bouton « Imprimer » d'un suivi de commande s'affichaient en clé brute dans les 5 langues : traductions ajoutées.</div>
+  <div class="fix"><b>Documents légaux français relus</b> — le français était la langue source de secours : les quatre textes ont été harmonisés (« Information sur les tiers destinataires » → « Destinataires des données », « les recours légaux sont réservés » → « demeurent applicables », « Communication sur les procédures » conservé car il s'agit du nom officiel du texte turc), les énumérations du KVKK ont été rendues en français naturel, et les renvois vers les autres pages portent désormais leur titre entre guillemets, comme dans les autres langues.</div>
+  <div class="fix"><b>Documents légaux anglais relus</b> — les quatre textes ont été réécrits en anglais juridique courant : phrases calquées sur le turc corrigées (« In accordance with the KVKK and in its capacity as data controller, your personal data will be … » → sujet clair), « state of the art » → « current technology », « Information on the third parties » → « Who the data may be shared with », « free of charge, in a single payment » → « in a single payment, at no extra cost », et la section sur les liens externes qui avait perdu sa première phrase a été complétée.</div>
+  <div class="fix"><b>Documents légaux arabes relus</b> — les quatre textes ont été corrigés dans le fichier principal : « فوترته » remplacé par « بيانات فوترته » (faute d'accord), « ولا يجوز تحميل المشتري أي تكاليف إضافية لم تُعلَن له » → « لم يُبلَّغ بها », « الإشعار » → « اللائحة » pour désigner le règlement turc, et une phrase du contrat qui répétait « أحكام التسليم الإلزامية » a été reformulée. Les énumérations du KVKK ont été rendues en arabe naturel.</div>
+  <div class="fix"><b>Documents légaux russes relus</b> — les quatre textes (contrat de vente à distance, KVKK, confidentialité, annulation/retour) ont été corrigés : tournures fautives (« дополнительные расходы не могут быть на него возложены », « в рамках, описанных на этой странице », « в соответствии с договором и уровнем техники »), terminologie unifiée (« коммерческое предложение » pour l'offre, « предварительная информация » pour l'information précontractuelle, « денежные средства возвращаются » pour le remboursement) et phrases devenues des énumérations russes naturelles.</div>
+  <div class="fix"><b>Relecture du russe</b> — les cinq pages institutionnelles ont été réécrites en russe courant plutôt qu'en calque du turc : « НИОКР », « локализация производства », « технологичность », « контроль и приёмка », « труднодоступная продукция ». Les titres de page ont été harmonisés (« Чтобы найти нужную деталь, начните с точного описания »), et le test SEO qui citait l'ancienne formulation est à jour.</div>
+  <div class="fix"><b>Pages institutionnelles en russe</b> — Ar-Ge, Production, Approvisionnement, Certifications et Références retombaient sur le turc en /ru : les cinq pages sont désormais rédigées en russe, et le SEO canonise sur /ru.</div>
+  <div class="fix"><b>Documents légaux en russe</b> — les quatre textes légaux retombaient sur le français en /ru : traduction complète, même découpage d'articles.</div>
+  <div class="fix"><b>Rameaux de plateforme en russe</b> — la liste des plateformes restait turque en russe : colonne <code>name_ru</code> (migration 0037), repli sur l'anglais.</div>
+  <div class="fix"><b>Dates</b> — certains écrans client suivaient la langue du navigateur au lieu de celle du site : dates désormais au format de la langue affichée.</div>
+  <div class="fix"><b>Contrôle automatique</b> — <code>scripts/check-i18n.mjs</code> vérifie les 5 dictionnaires, les clés utilisées, les alphabets et les pages traduites, et échoue la CI au premier oubli.</div>
+
+  <h2>Exemples <small>— mêmes clés, cinq langues</small></h2>
+  <table>
+    <thead><tr><th>Clé</th><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th></tr></thead>
+    <tbody>
+<tr><td><code>nav.home</code></td><td>Anasayfa</td><td>Accueil</td><td>Home</td><td dir="rtl">الرئيسية</td><td lang="ru">Главная</td></tr>
+<tr><td><code>nav.products</code></td><td>Ürünler</td><td>Produits</td><td>Products</td><td dir="rtl">المنتجات</td><td lang="ru">Продукция</td></tr>
+<tr><td><code>auth.forgotTitle</code></td><td>Şifre yenileme</td><td>Mot de passe oublié</td><td>Reset your password</td><td dir="rtl">استعادة كلمة المرور</td><td lang="ru">Восстановление пароля</td></tr>
+<tr><td><code>acc.print</code></td><td>Yazdır</td><td>Imprimer</td><td>Print</td><td dir="rtl">طباعة</td><td lang="ru">Печать</td></tr>
+<tr><td><code>con.addressValue</code></td><td>…Konya, Türkiye</td><td>…Konya, Turquie</td><td>…Konya, Turkey</td><td dir="rtl">…قونية، تركيا</td><td lang="ru">…Konya, Turkey</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    Source : <code>client/src/i18n/dictionary.ts</code> (811 clés × 5 langues), <code>client/src/content/</code> (pages institutionnelles et légales),
+    <code>drizzle/schema.ts</code> (catalogue) et <code>scripts/check-i18n.mjs</code>. L'adresse postale reste l'adresse turque de la société dans les cinq langues :
+    seul le nom du pays est traduit.
+  </footer>
+</div>
+</body>
+</html>

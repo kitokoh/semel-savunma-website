@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 
@@ -12,7 +12,7 @@ import { AccountShell } from "./ClientDashboard";
  * l'administration retrouve la notification dans /admin/messages.
  */
 export default function TransferNotice() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const orders = trpc.orders.mine.useQuery();
 
@@ -85,7 +85,7 @@ export default function TransferNotice() {
               >
                 {rows.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {o.reference} · {new Date(o.createdAt).toLocaleDateString()}
+                    {o.reference} · {new Date(o.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                   </option>
                 ))}
               </select>

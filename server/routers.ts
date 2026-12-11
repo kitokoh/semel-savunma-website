@@ -13,17 +13,33 @@ import { users } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { invalidateSitemapCache } from "./seo";
+import { listIntegrationStatuses, saveIntegration } from "./services/integration-settings";
+import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
+import { sendWhatsAppTest, sendAdminNewOrderWhatsApp, sendCustomerStatusWhatsApp, sendCustomerPhotoWhatsApp } from "./services/whatsapp";
+import { StorageError, storageCommit, storagePutUrl, storageDeleteOwned } from "./_core/storage";
 import {
   emailDeliveryStatus,
   sendNewOrderNotification,
   sendOrderStatusEmail,
   sendQuoteNotification,
+  sendCustomerQuotation,
   sendReturnNotification,
 } from "./services/email";
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
+
+  notificationPreferences: protectedProcedure.query(({ ctx }) => q.getNotificationPreferences(ctx.user.id)),
+
+  updateNotificationPreferences: protectedProcedure.input(z.object({
+    emailEnabled: z.boolean(), whatsappEnabled: z.boolean(), whatsappPhone: z.string().trim().max(30).nullish(),
+  })).mutation(async ({ ctx, input }) => {
+    if (input.whatsappEnabled && !/^\+[1-9]\d{7,14}$/.test(input.whatsappPhone ?? "")) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Pour WhatsApp, indiquez un numéro au format international +..." });
+    }
+    return q.saveNotificationPreferences({ ...input, userId: ctx.user.id });
+  }),
 
   updateProfile: protectedProcedure
     .input(
@@ -93,11 +109,13 @@ const authRouter = router({
         email: z.email(),
         password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères."),
         name: z.string().min(1).max(120).optional(),
+        /** Langue de l'interface : sert aux e-mails de suivi de commande. */
+        locale: z.enum(["tr", "fr", "en", "ar", "ru"]).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        const user = await registerLocalUser(input.email, input.password, input.name);
+        const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
         return user;
       } catch (e: unknown) {
@@ -303,6 +321,107 @@ const productsRouter = router({
     }),
 });
 
+// ── Stock mobile ───────────────────────────────────────────────────────────
+const inventoryProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const role = ctx.user.role === "admin" ? "manager" : await q.inventoryRoleForUser(ctx.user.id);
+  if (role !== "manager" && role !== "operator" && role !== "viewer") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Ce compte n’a pas accès au magasin." });
+  }
+  return next({ ctx: { ...ctx, inventoryRole: role } });
+});
+
+const inventoryOperatorProcedure = inventoryProcedure.use(({ ctx, next }) => {
+  if (ctx.inventoryRole !== "operator" && ctx.inventoryRole !== "manager") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Le rôle magasin en lecture seule ne peut pas modifier le stock." });
+  }
+  return next({ ctx });
+});
+
+const inventoryManagerProcedure = inventoryProcedure.use(({ ctx, next }) => {
+  if (ctx.inventoryRole !== "manager") throw new TRPCError({ code: "FORBIDDEN", message: "Réservé au responsable magasin." });
+  return next({ ctx });
+});
+
+const inventoryRouter = router({
+  me: inventoryProcedure.query(({ ctx }) => ({ user: ctx.user, role: ctx.inventoryRole })),
+  settings: inventoryProcedure.query(() => q.getInventorySettings()),
+  saveSettings: inventoryManagerProcedure
+    .input(z.object({
+      lotsEnabled: z.boolean(),
+      serialsEnabled: z.boolean(),
+      locationsEnabled: z.boolean(),
+      enabledCodeTypes: z.array(z.enum(["qrCode", "dataMatrix", "code128"])).min(1).max(3),
+    }))
+    .mutation(({ ctx, input }) => q.saveInventorySettings({ ...input, updatedBy: ctx.user.id })),
+  products: inventoryProcedure
+    .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(50), offset: z.number().int().min(0).max(100000).default(0) }))
+    .query(({ input }) => q.listInventoryProducts(input.term, input.limit, input.offset)),
+  balances: inventoryProcedure
+    .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(200).default(150) }))
+    .query(({ input }) => q.listInventoryBalances(input.term, input.limit)),
+  summary: inventoryProcedure.query(() => q.getInventorySummary()),
+  movements: inventoryProcedure.input(z.object({ limit: z.number().int().min(1).max(100).default(50) }))
+    .query(({ input }) => q.listInventoryMovements(input.limit)),
+  locations: inventoryProcedure.query(() => q.listInventoryLocations()),
+  createLocation: inventoryManagerProcedure
+    .input(z.object({ code: z.string().trim().min(1).max(60), name: z.string().trim().min(1).max(120) }))
+    .mutation(async ({ ctx, input }) => {
+      try { return await q.createInventoryLocation({ ...input, createdBy: ctx.user.id }); }
+      catch (error) {
+        if (error instanceof q.DuplicateInventoryLocationError) throw new TRPCError({ code: "CONFLICT", message: "Ce code d’emplacement existe déjà." });
+        throw error;
+      }
+    }),
+  setLocationActive: inventoryManagerProcedure.input(z.object({ id: z.uuid(), active: z.boolean() }))
+    .mutation(async ({ input }) => {
+      const row = await q.setInventoryLocationActive(input.id, input.active);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Emplacement introuvable." });
+      return row;
+    }),
+  record: inventoryOperatorProcedure
+    .input(z.object({
+      operationId: z.uuid(),
+      productId: z.uuid(),
+      action: z.enum(["opening", "receipt", "production", "transfer", "issue", "adjustment_add", "adjustment_remove", "return"]),
+      quantity: z.number().int().min(1).max(100000),
+      lotCode: z.string().trim().max(100).refine((v) => !v.includes("|"), "Le caractère | n’est pas accepté dans un lot.").nullish(),
+      serialCodes: z.array(z.string().trim().min(1).max(80).refine((v) => !v.includes("|"), "Le caractère | n’est pas accepté dans un numéro de série.")).max(500).optional(),
+      fromLocationId: z.uuid().nullish(),
+      toLocationId: z.uuid().nullish(),
+      reference: z.string().trim().max(120).nullish(),
+      note: z.string().trim().max(1000).nullish(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await q.applyInventoryOperation({ ...input, serialCodes: input.serialCodes ?? [] }, ctx.user.id);
+      const message = typeof result.error === "string" ? result.error : null;
+      if (message) {
+        const messages: Record<string, string> = {
+          QUANTITY_INVALID: "La quantité doit être supérieure à zéro.",
+          ACTION_INVALID: "Type de mouvement invalide.",
+          SERIAL_COUNT_MISMATCH: "Le nombre de numéros de série doit correspondre à la quantité.",
+          SERIAL_DUPLICATE_IN_REQUEST: "Un numéro de série est répété dans cette saisie.",
+          SERIAL_EMPTY: "Un numéro de série est vide.",
+          SERIAL_NOT_FOUND: "Une pièce de cette série est introuvable dans le stock sélectionné.",
+          STOCK_INSUFFICIENT: "La quantité disponible est insuffisante.",
+          SERIAL_ALREADY_EXISTS: "Un de ces numéros de série existe déjà dans le stock.",
+          REFERENCE_NOT_FOUND: "La référence ou l’emplacement est introuvable.",
+        };
+        throw new TRPCError({ code: "BAD_REQUEST", message: messages[message] ?? "Le mouvement n’a pas pu être enregistré." });
+      }
+      return result;
+    }),
+  access: inventoryManagerProcedure.query(() => q.listInventoryAccess()),
+  grantAccess: inventoryManagerProcedure.input(z.object({ email: z.email(), role: z.enum(["viewer", "operator", "manager"]) }))
+    .mutation(async ({ ctx, input }) => {
+      try { return await q.grantInventoryAccess({ ...input, grantedBy: ctx.user.id }); }
+      catch (error) {
+        if (error instanceof q.InventoryUserNotFoundError) throw new TRPCError({ code: "NOT_FOUND", message: "Ce compte doit d’abord être créé sur le site." });
+        throw error;
+      }
+    }),
+  revokeAccess: inventoryManagerProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => ({ removed: await q.revokeInventoryAccess(input.id) })),
+});
+
 // ── Demandes de devis ───────────────────────────────────────────────────────
 const quoteInput = z.object({
   fullName: z.string().min(2, "Indiquez votre nom.").max(160),
@@ -314,6 +433,55 @@ const quoteInput = z.object({
   quantity: z.string().max(40).nullish(),
   message: z.string().min(10, "Décrivez votre besoin en quelques mots.").max(4000),
   locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("fr"),
+});
+
+const quotationLineInput = z.object({
+  id: z.uuid(),
+  amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/, "Saisissez un prix positif avec deux décimales au maximum."),
+  currency: z.enum(["EUR", "TRY", "USD", "GBP"]).default("EUR"),
+  validUntil: z.iso.date(),
+  note: z.string().trim().max(1500).optional(),
+});
+
+async function deliverQuotation(input: z.infer<typeof quotationLineInput>, adminId: string) {
+  const row = await q.getQuoteById(input.id);
+  if (!row) return { id: input.id, sent: false, detail: "Demande introuvable." };
+  if (!row.productCode?.trim()) return { id: input.id, sent: false, detail: "La demande ne contient pas de référence produit." };
+  if (Number(input.amount) <= 0) return { id: input.id, sent: false, detail: "Le prix doit être supérieur à zéro." };
+  if (input.validUntil < new Date().toISOString().slice(0, 10)) return { id: input.id, sent: false, detail: "La date de validité est déjà passée." };
+  const result = await sendCustomerQuotation({ to: row.email, customerName: row.fullName, productCode: row.productCode,
+    quantity: row.quantity, reference: row.id, unitPrice: input.amount, currency: input.currency,
+    validUntil: input.validUntil, adminNote: input.note, locale: row.locale });
+  if (!result.sent) return { id: input.id, sent: false, detail: result.detail };
+  await q.saveQuoteResponse({ id: row.id, amount: input.amount, currency: input.currency,
+    validUntil: input.validUntil, note: input.note, emailId: result.id });
+  await q.writeAudit({ actorId: adminId, action: "quote.send", entity: "quote", entityId: row.id,
+    after: { amount: input.amount, currency: input.currency, validUntil: input.validUntil } });
+  return { id: input.id, sent: true, detail: null };
+}
+
+const commercialPricesRouter = router({
+  list: adminProcedure.input(z.object({ term: z.string().max(100).optional() }).optional())
+    .query(({ input }) => q.listProductPriceHistory(input?.term)),
+  create: adminProcedure.input(z.object({
+    productCode: z.string().trim().min(1).max(80),
+    amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/),
+    currency: z.enum(["EUR", "TRY", "USD", "GBP"]),
+    validFrom: z.iso.date(), validUntil: z.iso.date().nullish(), note: z.string().trim().max(1000).nullish(),
+  }).refine((v) => !v.validUntil || v.validUntil >= v.validFrom, { message: "La fin de validité doit être postérieure au début." }))
+    .mutation(async ({ ctx, input }) => {
+      if (Number(input.amount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix doit être supérieur à zéro." });
+      try {
+        const row = await q.createProductPrice({ ...input, createdBy: ctx.user.id });
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence catalogue introuvable." });
+        await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "price.create", entity: "product_price", entityId: row.id,
+          after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil } });
+        return row;
+      } catch (error) {
+        if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
+        throw error;
+      }
+    }),
 });
 
 const quotesRouter = router({
@@ -366,6 +534,10 @@ const quotesRouter = router({
         productCode: r.productCode,
         quantity: r.quantity,
         status: r.status,
+        quotationUnitPrice: r.quotationUnitPrice,
+        quotationCurrency: r.quotationCurrency,
+        quotationValidUntil: r.quotationValidUntil,
+        quotationSentAt: r.quotationSentAt,
       }));
     }),
 
@@ -392,6 +564,15 @@ const quotesRouter = router({
       const row = await q.setQuoteStatus(input.id, input.status);
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Demande introuvable." });
       return row;
+    }),
+
+  sendQuotation: adminProcedure.input(quotationLineInput).mutation(({ ctx, input }) => deliverQuotation(input, ctx.user.id)),
+
+  sendQuotationBatch: adminProcedure.input(z.object({ items: z.array(quotationLineInput).min(1).max(50) }))
+    .mutation(async ({ ctx, input }) => {
+      const results = [];
+      for (const item of input.items) results.push(await deliverQuotation(item, ctx.user.id));
+      return { sent: results.filter((r) => r.sent).length, failed: results.filter((r) => !r.sent).length, results };
     }),
 
   stats: adminProcedure.query(() => q.quoteStats()),
@@ -510,13 +691,21 @@ const ordersRouter = router({
             reference: order.reference,
             customerName: ctx.user.name,
             customerEmail: ctx.user.email,
+            locale: ctx.user.locale,
             note: input.customerNote ?? null,
           });
           email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
         } catch (e) {
           email = { sent: false, detail: e instanceof Error ? e.message : "Échec de notification." };
         }
-        return { ...order, notificationEmail: email };
+        let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: null };
+        try {
+          const outcome = await sendAdminNewOrderWhatsApp({ reference: order.reference, customerName: ctx.user.name ?? ctx.user.email });
+          whatsapp = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
+        } catch (e) {
+          whatsapp = { sent: false, detail: e instanceof Error ? e.message : "Échec de notification WhatsApp." };
+        }
+        return { ...order, notificationEmail: email, notificationWhatsApp: whatsapp };
       } catch (e) {
         if (e instanceof q.EmptyOrderError || e instanceof q.UnknownProductError) {
           throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
@@ -547,6 +736,57 @@ const adminRouter = router({
     return order;
   }),
 
+  prepareOrderPhotoUpload: adminProcedure.input(z.object({ orderId: z.uuid(), fileName: z.string().trim().min(1).max(120) }))
+    .mutation(async ({ ctx, input }) => {
+      const order = await q.getOrderById(input.orderId);
+      if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+      const suffix = randomBytes(18).toString("hex");
+      const storageKey = `orders/${input.orderId}/${suffix}.jpg`;
+      try {
+        const upload = await storagePutUrl(storageKey, "image/jpeg", { ownerId: ctx.user.id });
+        return { storageKey, uploadUrl: upload.uploadUrl };
+      } catch (error) {
+        if (error instanceof StorageError) throw new TRPCError({ code: "PRECONDITION_FAILED", message: error.message });
+        throw error;
+      }
+    }),
+
+  commitOrderPhoto: adminProcedure.input(z.object({ orderId: z.uuid(), storageKey: z.string().min(1).max(500), fileName: z.string().trim().min(1).max(120), title: z.string().trim().min(1).max(160), locale: z.enum(["fr", "en", "tr", "ar", "ru", "uk"]).default("tr") }))
+    .mutation(async ({ ctx, input }) => {
+      if (!input.storageKey.startsWith(`orders/${input.orderId}/`)) throw new TRPCError({ code: "FORBIDDEN", message: "Fichier hors de cette commande." });
+      try {
+        const file = await storageCommit(input.storageKey, { ownerId: ctx.user.id, name: input.fileName });
+        if (!file.contentType?.startsWith("image/") || file.size > 8 * 1024 * 1024) {
+          await storageDeleteOwned(ctx.user.id, input.storageKey);
+          throw new TRPCError({ code: "BAD_REQUEST", message: "La photo doit être une image de 8 Mo maximum." });
+        }
+        const document = await q.createOrderPhoto({ orderId: input.orderId, title: input.title, fileName: input.fileName,
+          storageKey: input.storageKey, size: file.size, contentType: file.contentType, locale: input.locale, uploadedBy: ctx.user.id });
+        if (!document) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
+        await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "order.photo", entity: "order", entityId: input.orderId, after: { fileName: input.fileName } });
+        const customer = await q.getOrderCustomerEmail(input.orderId);
+        const path = `/app-storage/${document.storageKey}`;
+        const preferences = customer ? await q.getNotificationPreferences(customer.id) : null;
+        // Le détail dit la vérité au moment de l'envoi : null = parti, sinon
+        // la raison exacte (clé absente, adresse refusée…). Le type l'admet.
+        let email: { sent: boolean; detail: string | null } = { sent: false, detail: "Le client a désactivé les e-mails." };
+        let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: "WhatsApp non activé par le client." };
+        if (customer && preferences?.emailEnabled) {
+          const result = await sendOrderPhotoNotification({ to: customer.email, customerName: customer.name, reference: document.orderReference, title: input.title, photoPath: path, locale: input.locale });
+          email = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail ?? "Échec e-mail." : "Échec e-mail.") };
+        }
+        if (customer && preferences?.whatsappEnabled && preferences.whatsappPhone) {
+          const origin = process.env.SITE_URL || "https://semelsavunma.com.tr";
+          const result = await sendCustomerPhotoWhatsApp({ to: preferences.whatsappPhone, reference: document.orderReference, photoUrl: `${origin.replace(/\/$/, "")}${path}`, locale: input.locale });
+          whatsapp = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail : "Échec WhatsApp.") };
+        }
+        return { ...document, url: path, notificationEmail: email, notificationWhatsApp: whatsapp };
+      } catch (error) {
+        if (error instanceof StorageError) throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        throw error;
+      }
+    }),
+
   setOrderStatus: adminProcedure
     .input(
       z.object({
@@ -568,28 +808,45 @@ const adminRouter = router({
 
       // Notify the customer — and report honestly whether it went out.
       let email: { sent: boolean; detail: string | null } = { sent: false, detail: null };
+      let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: null };
       if (input.notify) {
-        const full = await q.getOrderById(input.orderId);
         const customer = await q.getOrderCustomerEmail(input.orderId);
         if (customer) {
-          const outcome = await sendOrderStatusEmail({
+          const preferences = await q.getNotificationPreferences(customer.id);
+          const outcome = preferences.emailEnabled ? await sendOrderStatusEmail({
             to: customer.email,
             customerName: customer.name,
             reference: updated.reference,
-            statusLabel: input.status,
+            // Le code du statut part tel quel : le service e-mail le traduit
+            // dans la langue du client au lieu de lui écrire « shipped ».
+            status: input.status,
+            locale: customer.locale,
             note: input.note ?? null,
-          });
+          }) : { sent: false, detail: "Le client a désactivé les e-mails." };
           email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
+          if (preferences.whatsappEnabled && preferences.whatsappPhone) {
+            const result = await sendCustomerStatusWhatsApp({ to: preferences.whatsappPhone, reference: updated.reference, status: input.status, locale: customer.locale });
+            whatsapp = { sent: result.sent, detail: result.sent ? null : result.detail };
+          } else whatsapp.detail = "WhatsApp non activé par le client.";
         }
-        void full;
       }
-      return { order: updated, email };
+      return { order: updated, email, whatsapp };
     }),
 
   stats: adminProcedure.query(async () => ({
     quotes: await q.quoteStats(),
     orders: await q.orderStats(),
   })),
+
+  /**
+   * Aperçu des e-mails sortants dans les cinq langues. Sert au contrôle
+   * demandé : on voit, sans envoyer, ce que reçoit un client russe, arabe,
+   * anglais, turc ou français.
+   */
+  emailPreview: adminProcedure.query(async () => {
+    const { buildEmailPreview } = await import("./services/email-preview");
+    return buildEmailPreview();
+  }),
 
   // ── Parité : avis, virements, newsletter ──
   reviews: adminProcedure
@@ -670,14 +927,48 @@ const newsletterRouter = router({
     .mutation(({ input }) => q.subscribeNewsletter(input.email, input.locale)),
 });
 
+const integrationsRouter = router({
+  status: adminProcedure.query(() => listIntegrationStatuses()),
+  save: adminProcedure.input(z.object({
+    provider: z.enum(["resend", "whatsapp"]),
+    secret: z.string().max(1000).optional(),
+    clearSecret: z.boolean().optional(),
+    settings: z.record(z.string().max(80), z.string().max(500)),
+  })).mutation(async ({ ctx, input }) => {
+    if (input.provider === "whatsapp") {
+      const id = input.settings.phoneNumberId?.trim();
+      if (id && !/^\d{5,30}$/.test(id)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le Phone Number ID Meta doit contenir uniquement des chiffres." });
+      const phone = input.settings.adminPhone?.trim();
+      if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le numéro de réception doit être au format international +..." });
+      const version = input.settings.graphApiVersion?.trim();
+      if (version && !/^v\d+\.0$/.test(version)) throw new TRPCError({ code: "BAD_REQUEST", message: "Utilisez une version Graph API de type v27.0." });
+    }
+    if (input.provider === "resend" && input.secret && !input.secret.startsWith("re_")) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "La clé Resend doit commencer par re_." });
+    }
+    return saveIntegration({ ...input, updatedBy: ctx.user.id });
+  }),
+  testEmail: adminProcedure.input(z.object({ to: z.email() })).mutation(async ({ input }) => {
+    const result = await sendIntegrationTestEmail(input.to);
+    return result.sent ? { sent: true, detail: null } : { sent: false, detail: result.detail };
+  }),
+  testWhatsApp: adminProcedure.input(z.object({ to: z.string().regex(/^\+[1-9]\d{7,14}$/) })).mutation(async ({ input }) => {
+    const result = await sendWhatsAppTest(input);
+    return result.sent ? { sent: true, detail: null } : { sent: false, detail: result.detail };
+  }),
+});
+
 export const appRouter = router({
   auth: authRouter,
   cms: cmsRouter,
   products: productsRouter,
+  inventory: inventoryRouter,
   quotes: quotesRouter,
+  commercialPrices: commercialPricesRouter,
   returns: returnsRouter,
   orders: ordersRouter,
   newsletter: newsletterRouter,
+  integrations: integrationsRouter,
   admin: adminRouter,
 });
 

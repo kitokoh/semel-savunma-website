@@ -42,16 +42,40 @@ function localeFromPath(): Locale | null {
   return (LOCALES as readonly string[]).includes(seg) ? (seg as Locale) : null;
 }
 
+/** Langue du navigateur, restreinte aux langues publiées. */
+function browserLocale(): Locale | null {
+  if (typeof navigator === "undefined") return null;
+  // `navigator.languages` donne l'ordre de préférence complet : un visiteur
+  // dont le navigateur est en russe avec l'anglais en second obtient le russe.
+  const list = [navigator.language, ...(navigator.languages ?? [])];
+  for (const raw of list) {
+    const short = raw?.slice(0, 2).toLowerCase();
+    if (short && (LOCALES as readonly string[]).includes(short)) return short as Locale;
+  }
+  return null;
+}
+
+/**
+ * Langue de départ du visiteur.
+ *
+ * Règle : un visiteur n'entre JAMAIS dans une langue qui n'est pas la sienne.
+ * - Une URL préfixée (`/fr/...`) fait foi : c'est elle qui porte le canonical.
+ * - Sinon, la langue du navigateur : un francophone qui tape l'adresse du site
+ *   sans préfixe voit le français, un russophone voit le russe.
+ * - Le choix mémorisé ne sert que si le navigateur n'impose rien : il ne doit
+ *   pas ramener en turc un visiteur dont la langue n'est pas proposée.
+ * - Repli : le turc, langue d'origine du site (et sa version la plus complète).
+ */
 function detectInitial(): Locale {
   if (typeof window === "undefined") return "tr";
-  // 1. L'URL fait foi : c'est elle qui porte le canonical et le hreflang.
   const fromPath = localeFromPath();
   if (fromPath) return fromPath;
-  // 2. Choix mémorisé, puis langue du navigateur.
+
+  const nav = browserLocale();
+  if (nav) return nav;
+
   const stored = window.localStorage.getItem(STORAGE_KEY);
   if (stored && (LOCALES as readonly string[]).includes(stored)) return stored as Locale;
-  const nav = window.navigator.language?.slice(0, 2).toLowerCase();
-  if (nav && (LOCALES as readonly string[]).includes(nav)) return nav as Locale;
   return "tr";
 }
 
@@ -142,6 +166,15 @@ export function useI18n(): I18nValue {
   const ctx = useContext(I18nContext);
   if (!ctx) throw new Error("useI18n must be used within <I18nProvider>");
   return ctx;
+}
+
+/**
+ * Étiquette de langue pour `toLocaleDateString` / `toLocaleString` : une date
+ * s'affiche dans la langue du visiteur, pas dans celle du navigateur (un
+ * visiteur arabophone voyait ses dates en anglais).
+ */
+export function localeTagOf(locale: Locale): string {
+  return locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
 }
 
 /**

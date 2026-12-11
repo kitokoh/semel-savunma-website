@@ -102,8 +102,8 @@ vi.mock("./cms", async () => {
   return { ...actual, ...mocks };
 });
 
-const ADMIN = { id: "11111111-1111-4111-8111-111111111111", email: "admin@semelsavunma.com", name: "Admin", role: "admin" as const };
-const USER = { id: "22222222-2222-4222-8222-222222222222", email: "client@example.com", name: "Client", role: "user" as const };
+const ADMIN = { id: "11111111-1111-4111-8111-111111111111", email: "admin@semelsavunma.com", name: "Admin", locale: "fr", role: "admin" as const };
+const USER = { id: "22222222-2222-4222-8222-222222222222", email: "client@example.com", name: "Client", locale: "fr", role: "user" as const };
 
 describe("cms router — lecture publique", () => {
   beforeEach(() => vi.clearAllMocks());

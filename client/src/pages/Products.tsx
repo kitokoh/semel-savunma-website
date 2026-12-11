@@ -89,7 +89,7 @@ export default function Products() {
     const byName = new Map<string, string>();
     for (const c of categories.data ?? []) {
       const label = pickLocalized(c, "name", locale);
-      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr]) {
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr, c.nameRu]) {
         if (raw && !byName.has(raw)) byName.set(raw, label);
       }
     }

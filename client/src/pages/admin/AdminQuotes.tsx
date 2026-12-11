@@ -17,8 +17,16 @@ export default function AdminQuotes() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [currency, setCurrency] = useState<"EUR" | "TRY" | "USD" | "GBP">("EUR");
+  const [validUntil, setValidUntil] = useState(() => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
+  const [quotationNote, setQuotationNote] = useState("");
+  const [quotationFeedback, setQuotationFeedback] = useState<string | null>(null);
 
   const quotes = trpc.quotes.adminList.useQuery({ status: filter === "all" ? undefined : filter, term: search || undefined });
+  const priceHistory = trpc.commercialPrices.list.useQuery({});
   const utils = trpc.useUtils();
   const setStatus = trpc.quotes.setStatus.useMutation({
     onSuccess: () => {
@@ -27,9 +35,39 @@ export default function AdminQuotes() {
       void utils.admin.stats.invalidate();
     },
   });
+  const sendBatch = trpc.quotes.sendQuotationBatch.useMutation({
+    onSuccess: (result) => {
+      const errors = result.results.filter((r) => !r.sent).map((r) => r.detail).filter(Boolean).join(" · ");
+      setQuotationFeedback(`${result.sent} ${t("adm.quoteBatchDone")} ${result.failed}${errors ? ` — ${errors}` : ""}`);
+      if (!result.failed) { setBatchOpen(false); setSelected([]); }
+      void quotes.refetch();
+    },
+    onError: (error) => setQuotationFeedback(error.message),
+  });
 
   const rows = quotes.data ?? [];
   const open = rows.find((r) => r.id === openId) ?? null;
+  const selectedRows = rows.filter((r) => selected.includes(r.id));
+  const today = new Date().toISOString().slice(0, 10);
+  function suggestedAmount(code: string | null) {
+    const price = (priceHistory.data ?? []).find((p) => p.code === code && p.validFrom <= today && (!p.validUntil || p.validUntil >= today));
+    return price?.amount ?? "";
+  }
+  function prepareBatch() {
+    setQuotationFeedback(null);
+    const firstPrice = priceHistory.data?.find((p) => selectedRows.some((r) => r.productCode === p.code) && p.validFrom <= today && (!p.validUntil || p.validUntil >= today));
+    if (firstPrice) setCurrency(firstPrice.currency as typeof currency);
+    setAmounts((old) => Object.fromEntries(selectedRows.map((row) => [row.id, old[row.id] ?? suggestedAmount(row.productCode)])));
+    setBatchOpen(true);
+  }
+  function sendSelected() {
+    setQuotationFeedback(null);
+    if (selectedRows.some((row) => !/^\d{1,12}(?:\.\d{1,2})?$/.test(amounts[row.id] ?? "") || Number(amounts[row.id]) <= 0)) {
+      setQuotationFeedback(t("adm.priceMissing"));
+      return;
+    }
+    sendBatch.mutate({ items: selectedRows.map((row) => ({ id: row.id, amount: amounts[row.id] ?? "", currency, validUntil, note: quotationNote || undefined })) });
+  }
 
   return (
     <AdminShell>
@@ -65,6 +103,14 @@ export default function AdminQuotes() {
         </div>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <span className="text-xs text-paper/55">{selected.length} {t("adm.selectedCount")}</span>
+        <button type="button" disabled={!selected.length || sendBatch.isPending} onClick={prepareBatch} className="btn btn--primary btn--sm">
+          {t("adm.sendSelected")}
+        </button>
+        {quotationFeedback && <span role="status" className="text-xs text-brand-soft">{quotationFeedback}</span>}
+      </div>
+
       <p className="mb-4 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
 
       {quotes.isLoading && <Spinner label={t("adm.loading")} />}
@@ -91,6 +137,7 @@ export default function AdminQuotes() {
             <thead>
               <tr className="[&>th]:border-paper/15 [&>th]:text-paper/45">
                 <th>{t("adm.received")}</th>
+                <th><span className="sr-only">{t("adm.selectQuotes")}</span></th>
                 <th>{t("adm.contact")}</th>
                 <th>{t("adm.request")}</th>
                 <th>{t("adm.mail")}</th>
@@ -104,6 +151,7 @@ export default function AdminQuotes() {
                   <td className="whitespace-nowrap font-mono text-[0.6875rem] text-paper/50">
                     {new Date(r.createdAt).toLocaleDateString()}
                   </td>
+                  <td><input type="checkbox" aria-label={`${t("adm.selectQuotes")} ${r.fullName}`} checked={selected.includes(r.id)} onChange={(e) => setSelected((v) => e.target.checked ? [...v, r.id] : v.filter((id) => id !== r.id))} /></td>
                   <td>
                     <p className="text-sm font-medium text-paper">{r.fullName}</p>
                     <p className="font-mono text-[0.625rem] text-paper/45" dir="ltr">
@@ -197,6 +245,17 @@ export default function AdminQuotes() {
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-paper/85">{open.message}</p>
             </div>
 
+            <form className="mt-5 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2" onSubmit={(event) => {
+              event.preventDefault();
+              sendBatch.mutate({ items: [{ id: open.id, amount: amounts[open.id] || suggestedAmount(open.productCode), currency, validUntil, note: quotationNote || undefined }] });
+            }}>
+              <label className="text-xs text-paper/55">{t("adm.quotePrice")}<input required type="number" min="0.01" step="0.01" value={amounts[open.id] ?? suggestedAmount(open.productCode)} onChange={(e) => setAmounts((v) => ({ ...v, [open.id]: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
+              <label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label>
+              <label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input required type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
+              <label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
+              <div className="sm:col-span-2"><button type="submit" disabled={sendBatch.isPending || !open.productCode} className="btn btn--primary btn--sm">{sendBatch.isPending ? t("adm.saving") : t("adm.sendQuotation")}</button>{!open.productCode && <p className="mt-2 text-xs text-brand-soft">{t("adm.priceMissing")}</p>}</div>
+            </form>
+
             {!open.emailSent && open.emailError && (
               <p className="mt-4 border border-brand/40 bg-brand/10 px-3 py-2 text-xs leading-relaxed text-brand-soft">
                 {open.emailError}
@@ -243,6 +302,8 @@ export default function AdminQuotes() {
           </div>
         </div>
       )}
+
+      {batchOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="batch-quote-title"><div className="absolute inset-0 bg-ink/80" onClick={() => setBatchOpen(false)} aria-hidden="true" /><div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-5 text-paper"><div className="mb-4 flex justify-between gap-4"><div><p className="eyebrow">{t("adm.selectedCount")}: {selectedRows.length}</p><h3 id="batch-quote-title" className="font-display text-xl">{t("adm.sendSelected")}</h3></div><button type="button" onClick={() => setBatchOpen(false)} aria-label={t("adm.close")} className="text-2xl">×</button></div><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label><label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label></div><div className="my-4 divide-y divide-paper/10">{selectedRows.map((row) => <label key={row.id} className="grid items-center gap-2 py-3 sm:grid-cols-[1fr_10rem]"><span className="text-sm">{row.productCode || t("adm.priceMissing")}<span className="block text-xs text-paper/45">{row.fullName} · {row.quantity || "—"}</span></span><input required type="number" min="0.01" step="0.01" value={amounts[row.id] ?? suggestedAmount(row.productCode)} onChange={(e) => setAmounts((v) => ({ ...v, [row.id]: e.target.value }))} aria-label={`${t("adm.quotePrice")} ${row.productCode ?? ""}`} className="input w-full border-paper/20 bg-ink text-paper" /></label>)}</div><label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>{quotationFeedback && <p role="status" className="mt-3 text-sm text-brand-soft">{quotationFeedback}</p>}<div className="mt-5 flex justify-end"><button type="button" disabled={sendBatch.isPending} onClick={sendSelected} className="btn btn--primary">{sendBatch.isPending ? t("adm.saving") : t("adm.sendSelected")}</button></div></div></div>}
     </AdminShell>
   );
 }

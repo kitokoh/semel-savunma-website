@@ -1,0 +1,1967 @@
+[
+ {
+  "raw": "22602 ( GÖRME, SONSUZLUK )",
+  "en": "22602 ( SIGHTING, INFINITY )",
+  "ru": "22602 ( Прицел, бесконечность )"
+ },
+ {
+  "raw": "45605 ( PERISKOP, ZIRHLI ARAÇ )",
+  "en": "45605 ( PERISCOPE, ARMORED VEHICLE )",
+  "ru": "45605 ( Перископ, бронетранспортёр )"
+ },
+ {
+  "raw": "22110 ( BAŞLIK, OPTİK CİHAZ )",
+  "en": "22110 ( HEAD, OPTICAL INSTRUMENT )",
+  "ru": "22110 ( Головка, оптический прибор )"
+ },
+ {
+  "raw": "10908 ( PENCERE, OPTİK ALET )",
+  "en": "10908 ( WINDOW, OPTICAL INSTRUMENT )",
+  "ru": "10908 ( Окно, оптический прибор )"
+ },
+ {
+  "raw": "22148 ( ÇEYREK, ATIŞ KONTROL )",
+  "en": "22148 ( QUADRANT, FIRE CONTROL )",
+  "ru": "22148 ( Квадрант, управление огнём )"
+ },
+ {
+  "raw": "61026 (KABUK, ELEKTRİK KONNEKTÖRÜ)",
+  "en": "61026 (SHELL, ELECTRICAL CONNECTOR)",
+  "ru": "61026 (Корпус, электрический соединитель)"
+ },
+ {
+  "raw": "22700 ( PİSTONLU, TABANCA GAZ SİLİNDİR )",
+  "en": "22700 ( PISTON, HAND GAS CYLINDER )",
+  "ru": "22700 ( Поршень, газовый цилиндр пистолета )"
+ },
+ {
+  "raw": "00049 ( RULMAN, KÜRESEL, ROTA UCU )",
+  "en": "00049 ( BEARING, SPHERICAL, ROD END )",
+  "ru": "00049 ( Подшипник, сферический, наконечник тяги )"
+ },
+ {
+  "raw": "04451 ( IŞIK, KUBBE )",
+  "en": "04451 ( LIGHT, DOME )",
+  "ru": "04451 ( Светильник, купольный )"
+ },
+ {
+  "raw": "08410 ( FLAŞÖR, TERMAL )",
+  "en": "08410 ( FLASHER, THERMAL )",
+  "ru": "08410 ( Проблесковый маяк, тепловой )"
+ },
+ {
+  "raw": "26968 ( VANA, YANGIN SÖNDÜRÜCÜ )",
+  "en": "26968 ( VALVE, FIRE EXTINGUISHER )",
+  "ru": "26968 ( Клапан, огнетушитель )"
+ },
+ {
+  "raw": "03770 ( DİRSEK, BORUDAN BORUYA )",
+  "en": "03770 ( ELBOW, PIPE TO PIPE )",
+  "ru": "03770 ( Угольник, труба к трубе )"
+ },
+ {
+  "raw": "32622 ( FİLTRE, SIVI )",
+  "en": "32622 ( FILTER, FLUID )",
+  "ru": "32622 ( Фильтр, жидкостный )"
+ },
+ {
+  "raw": "30410 ( POMPA, DÖNER )",
+  "en": "30410 ( PUMP, ROTARY )",
+  "ru": "30410 ( Насос, роторный )"
+ },
+ {
+  "raw": "22670 (HORTUM, METALİK OLMAYAN)",
+  "en": "22670 (HOSE, NONMETALLIC)",
+  "ru": "22670 (Шланг, неметаллический)"
+ },
+ {
+  "raw": "21827 ( BURULMA ÇUBUĞU, SÜSPANSIYON )",
+  "en": "21827 ( TORSION BAR, SUSPENSION )",
+  "ru": "21827 ( Торсион, подвеска )"
+ },
+ {
+  "raw": "18434 ( AMORTİSÖR, DİREKT ETKİ )",
+  "en": "18434 ( SHOCK ABSORBER, DIRECT ACTION )",
+  "ru": "18434 ( Амортизатор, прямого действия )"
+ },
+ {
+  "raw": "36507 ( BAR, STABILIZATÖR )",
+  "en": "36507 ( BAR, STABILIZER )",
+  "ru": "36507 ( Штанга, стабилизатор )"
+ },
+ {
+  "raw": "34924 (PARÇA KITI, MEKANIK ŞANZIMAN)",
+  "en": "34924 (PARTS KIT, MECHANICAL TRANSMISSION)",
+  "ru": "34924 (Комплект деталей, механическая трансмиссия)"
+ },
+ {
+  "raw": "52087 ( PERVANE ŞAFTI, ARAÇ DIŞI )",
+  "en": "52087 ( PROPELLER SHAFT, NONVEHICULAR )",
+  "ru": "52087 ( Карданный вал, неавтомобильный )"
+ },
+ {
+  "raw": "17126 (PARÇA KİTİ, ÜNİVERSAL BAĞLANTI)",
+  "en": "17126 (PARTS KIT, UNIVERSAL JOINT)",
+  "ru": "17126 (Комплект деталей, универсальный шарнир)"
+ },
+ {
+  "raw": "52060 ( DİSK, DEBRİYAJ, ARAÇ )",
+  "en": "52060 ( DISK, CLUTCH, VEHICULAR )",
+  "ru": "52060 ( Диск, сцепление, автомобильный )"
+ },
+ {
+  "raw": "17126 (PARÇA KITI, ÜNIVERSAL MAFSAL)",
+  "en": "17126 (PARTS KIT, UNIVERSAL JOINT)",
+  "ru": "17126 (Комплект деталей, универсальный шарнир)"
+ },
+ {
+  "raw": "52051 ( VITES ÇATALI, ARAÇ )",
+  "en": "52051 ( SHIFT FORK, VEHICULAR )",
+  "ru": "52051 ( Вилка переключения передач, автомобильная )"
+ },
+ {
+  "raw": "39855 ( MANŞON, ŞANZIMAN )",
+  "en": "39855 ( SLEEVE, TRANSMISSION )",
+  "ru": "39855 ( Втулка, коробка передач )"
+ },
+ {
+  "raw": "52120 ( BOYUNDURUK, ÜNIVERSAL MAFSAL, ARAÇ )",
+  "en": "52120 ( YOKE, UNIVERSAL JOINT, VEHICULAR )",
+  "ru": "52120 ( Вилка, универсальный шарнир, автомобильная )"
+ },
+ {
+  "raw": "28477 (PARÇA KITI, HIDROLIK ŞANZIMAN)",
+  "en": "28477 (PARTS KIT, HYDRAULIC TRANSMISSION)",
+  "ru": "28477 (Комплект деталей, гидравлическая трансмиссия)"
+ },
+ {
+  "raw": "52278 ( DEBRİYAJ, POZİTİF, ARAÇ )",
+  "en": "52278 ( CLUTCH, POSITIVE, VEHICULAR )",
+  "ru": "52278 ( Сцепление, кулачковое, автомобильное )"
+ },
+ {
+  "raw": "10852 ( MİL, DİNGİL, OTOMOTİV )",
+  "en": "10852 ( SHAFT, AXLE, AUTOMOTIVE )",
+  "ru": "10852 ( Вал, ось, автомобильный )"
+ },
+ {
+  "raw": "52079 ( ÜNIVERSAL MAFSAL, ARAÇ )",
+  "en": "52079 ( UNIVERSAL JOINT, VEHICULAR )",
+  "ru": "52079 ( Универсальный шарнир, автомобильный )"
+ },
+ {
+  "raw": "21073 (PARÇA KITI, HAVA-HIDROLIK FREN KÖLE SILINDIRI)",
+  "en": "21073 (PARTS KIT, AIR-HYDRAULIC BRAKE SLAVE CYLINDER)",
+  "ru": "21073 (Комплект деталей, пневмогидравлический рабочий цилиндр тормоза)"
+ },
+ {
+  "raw": "31310 ( SİLİNDİR MONTAJI, ÇALIŞTIRMA, LİNEER )",
+  "en": "31310 ( CYLINDER ASSEMBLY, ACTUATING, LINEAR )",
+  "ru": "31310 ( Цилиндр в сборе, приводной, линейный )"
+ },
+ {
+  "raw": "61478 (KOL MONTAJI, PIVOT, PALET SÜSPANSIYONU)",
+  "en": "61478 (ARM ASSEMBLY, PIVOT, TRACK SUSPENSION)",
+  "ru": "61478 (Рычаг в сборе, поворотный, подвеска гусеницы)"
+ },
+ {
+  "raw": "39162 ( BAĞLANTI, FREN PABUCU, AYAR KOLI0 )",
+  "en": "39162 ( LINK, BRAKE SHOE, ADJUSTING )",
+  "ru": "39162 ( Тяга, тормозная колодка, регулировочная )"
+ },
+ {
+  "raw": "36415 ( GÖBEK, TEKERLEK, ARAÇ )",
+  "en": "36415 ( HUB, WHEEL, VEHICULAR )",
+  "ru": "36415 ( Ступица, колесо, автомобильная )"
+ },
+ {
+  "raw": "36422 ( GÖVDE, VANA )",
+  "en": "36422 ( BODY, VALVE )",
+  "ru": "36422 ( Корпус, клапан )"
+ },
+ {
+  "raw": "11007 ( SİLİNDİR MONTAJI, HİDROLİK FRENJİ, MASTER )",
+  "en": "11007 ( CYLINDER ASSEMBLY, HYDRAULIC BRAKE, MASTER )",
+  "ru": "11007 ( Цилиндр в сборе, гидравлический тормозной, главный )"
+ },
+ {
+  "raw": "17961 ( TEKERLEK, KATI KAUÇUK LASTIK )",
+  "en": "17961 ( WHEEL, SOLID RUBBER TIRE )",
+  "ru": "17961 ( Колесо, массивная резиновая шина )"
+ },
+ {
+  "raw": "34906 (PARÇA KİTİ, HİDROLİK AKÜMÜLATÖR)",
+  "en": "34906 (PARTS KIT, HYDRAULIC ACCUMULATOR)",
+  "ru": "34906 (Комплект деталей, гидроаккумулятор)"
+ },
+ {
+  "raw": "17121 (PARÇA KITI, HIDROLIK FREN ANA SILINDIRI ASSEMBLY0)",
+  "en": "17121 (PARTS KIT, HYDRAULIC BRAKE MASTER CYLINDER ASSEMBLY)",
+  "ru": "17121 (Комплект деталей, главный тормозной цилиндр в сборе)"
+ },
+ {
+  "raw": "17940 ( JANT, TEKERLEK, PNÖMATİK LASTİK )",
+  "en": "17940 ( RIM, WHEEL, PNEUMATIC TIRE )",
+  "ru": "17940 ( Обод, колесо, пневматическая шина )"
+ },
+ {
+  "raw": "15952 ( ROT BAŞI, DIREKSIYON )",
+  "en": "15952 ( TIE ROD END, STEERING )",
+  "ru": "15952 ( Наконечник рулевой тяги, рулевое управление )"
+ },
+ {
+  "raw": "19164 ( ROT, DİREKSİYON )",
+  "en": "19164 ( TIE ROD, STEERING )",
+  "ru": "19164 ( Рулевая тяга, рулевое управление )"
+ },
+ {
+  "raw": "36505 ( AVARA KOLU, DIREKSIYON, ARAÇ )",
+  "en": "36505 ( IDLER ARM, STEERING, VEHICULAR )",
+  "ru": "36505 ( Промежуточный рычаг, рулевое управление, автомобильный )"
+ },
+ {
+  "raw": "10854 ( KOL, DİREKSİYON DİŞLİSİ )",
+  "en": "10854 ( ARM, STEERING GEAR )",
+  "ru": "10854 ( Рычаг, рулевой механизм )"
+ },
+ {
+  "raw": "19163 ( SÜRÜKLEME BAĞLANTISI, DIREKSIYON )",
+  "en": "19163 ( DRAG LINK, STEERING )",
+  "ru": "19163 ( Продольная рулевая тяга )"
+ },
+ {
+  "raw": "37476 ( ROTOR, DİSK FREN )",
+  "en": "37476 ( ROTOR, DISC BRAKE )",
+  "ru": "37476 ( Ротор, дисковый тормоз )"
+ },
+ {
+  "raw": "19540 ( DİREKSİYON DİŞLİSİ )",
+  "en": "19540 ( STEERING GEAR )",
+  "ru": "19540 ( Рулевой механизм )"
+ },
+ {
+  "raw": "41171 (PARÇA KITI, KALIPER, DISK FREN)",
+  "en": "41171 (PARTS KIT, CALIPER, DISC BRAKE)",
+  "ru": "41171 (Комплект деталей, суппорт, дисковый тормоз)"
+ },
+ {
+  "raw": "41125 ( FREN PABUCU SETİ )",
+  "en": "41125 ( BRAKE SHOE SET )",
+  "ru": "41125 ( Комплект тормозных колодок )"
+ },
+ {
+  "raw": "11405 ( BALATA, SÜRTÜNME )",
+  "en": "11405 ( LINING, FRICTION )",
+  "ru": "11405 ( Накладка, фрикционная )"
+ },
+ {
+  "raw": "33848 (PARÇA KİTİ, ROTİL)",
+  "en": "33848 (PARTS KIT, BALL JOINT)",
+  "ru": "33848 (Комплект деталей, шаровой шарнир)"
+ },
+ {
+  "raw": "35903 ( KİLİT, KOLTUK, SIRT )",
+  "en": "35903 ( LOCK, SEAT, BACK )",
+  "ru": "35903 ( Замок, сиденье, спинка )"
+ },
+ {
+  "raw": "33801 ( KOLTUK, ARAÇ )",
+  "en": "33801 ( SEAT, VEHICULAR )",
+  "ru": "33801 ( Сиденье, автомобильное )"
+ },
+ {
+  "raw": "36301 ( MANDAL, KAPI, ARAÇ )",
+  "en": "36301 ( LATCH, DOOR, VEHICULAR )",
+  "ru": "36301 ( Защёлка, дверь, автомобильная )"
+ },
+ {
+  "raw": "18468 ( MINDER, KOLTUK, ARAÇ )",
+  "en": "18468 ( CUSHION, SEAT, VEHICULAR )",
+  "ru": "18468 ( Подушка, сиденье, автомобильная )"
+ },
+ {
+  "raw": "23549 ( MINDER, KOLTUK ARKALIĞI, ARAÇ )",
+  "en": "23549 ( CUSHION, SEAT BACK, VEHICULAR )",
+  "ru": "23549 ( Подушка, спинка сиденья, автомобильная )"
+ },
+ {
+  "raw": "05039 ( BIÇAK, ÖN CAM SILECEĞI )",
+  "en": "05039 ( BLADE, WINDSHIELD WIPER )",
+  "ru": "05039 ( Щётка, стеклоочиститель )"
+ },
+ {
+  "raw": "36252 ( AYNA BAŞLIĞI, ARAÇ )",
+  "en": "36252 ( MIRROR HEAD, VEHICULAR )",
+  "ru": "36252 ( Головка зеркала, автомобильная )"
+ },
+ {
+  "raw": "36281 ( ŞALTER, STOP LAMBASI, OTOMOTİV )",
+  "en": "36281 ( SWITCH, STOP LIGHT, AUTOMOTIVE )",
+  "ru": "36281 ( Выключатель, стоп-сигнал, автомобильный )"
+ },
+ {
+  "raw": "30128 ( KAPAK, DOLGU AÇMA )",
+  "en": "30128 ( COVER, FILLER OPENING )",
+  "ru": "30128 ( Крышка, заливная горловина )"
+ },
+ {
+  "raw": "04581 ( KURŞUN, ELEKTRİKLİ )",
+  "en": "04581 ( LEAD, ELECTRICAL )",
+  "ru": "04581 ( Провод, электрический )"
+ },
+ {
+  "raw": "31310 ( SİLİNDİR MONTAJI, ÇALIŞTIRMA, DOĞRUSAL )",
+  "en": "31310 ( CYLINDER ASSEMBLY, ACTUATING, LINEAR )",
+  "ru": "31310 ( Цилиндр в сборе, приводной, линейный )"
+ },
+ {
+  "raw": "22249 ( ANAHTAR, IŞIN SEÇME, FAR )",
+  "en": "22249 ( SWITCH, BEAM SELECTING, HEADLIGHT )",
+  "ru": "22249 ( Переключатель, выбор света, фара )"
+ },
+ {
+  "raw": "39732 ( MODİFİKASYON KİTİ, ARAÇ EKİPMAN BİLEŞENLERİ )",
+  "en": "39732 ( MODIFICATION KIT, VEHICULAR EQUIPMENT COMPONENTS )",
+  "ru": "39732 ( Комплект доработки, компоненты автомобильного оборудования )"
+ },
+ {
+  "raw": "07414 ( VALF, PNÖMATİK LASTİK )",
+  "en": "07414 ( VALVE, PNEUMATIC TIRE )",
+  "ru": "07414 ( Клапан, пневматическая шина )"
+ },
+ {
+  "raw": "50472 (BÖLME, HAVA AKIŞI, UÇAKSIZ PISTONLU MOTOR)",
+  "en": "50472 (BAFFLE, AIR FLOW, NONAIRCRAFT PISTON ENGINE)",
+  "ru": "50472 (Дефлектор, воздушный поток, неавиационный поршневой двигатель)"
+ },
+ {
+  "raw": "24328 ( KOLTUK, HELİSEL BASTIRMA YAYI )",
+  "en": "24328 ( SPRING, HELICAL, COMPRESSION )",
+  "ru": "24328 ( Пружина, винтовая, сжатия )"
+ },
+ {
+  "raw": "15883 ( KİLİT, VALF YAYI TUTUCU )",
+  "en": "15883 ( LOCK, VALVE SPRING RETAINER )",
+  "ru": "15883 ( Замок, тарелка пружины клапана )"
+ },
+ {
+  "raw": "11459 ( HALKA, PİSTON )",
+  "en": "11459 ( RING, PISTON )",
+  "ru": "11459 ( Кольцо, поршневое )"
+ },
+ {
+  "raw": "60172 ( EKSANTRIK MİLİ, MOTOR )",
+  "en": "60172 ( CAMSHAFT, ENGINE )",
+  "ru": "60172 ( Распределительный вал, двигатель )"
+ },
+ {
+  "raw": "60370 ( SİLİNDİR KAPAĞI, DİZEL MOTOR )",
+  "en": "60370 ( CYLINDER HEAD, DIESEL ENGINE )",
+  "ru": "60370 ( Головка цилиндра, дизельный двигатель )"
+ },
+ {
+  "raw": "28610 (PARÇA KITI, PISTON GRUBU, MOTOR)",
+  "en": "28610 (PARTS KIT, PISTON ASSEMBLY, ENGINE)",
+  "ru": "28610 (Комплект деталей, поршневой узел, двигатель)"
+ },
+ {
+  "raw": "16754 ( MOTOR BLOĞU MONTAJI, DIESEL0 )",
+  "en": "16754 ( ENGINE BLOCK ASSEMBLY, DIESEL )",
+  "ru": "16754 ( Блок цилиндров в сборе, дизельный )"
+ },
+ {
+  "raw": "22102 ( İTME ÇUBUĞU, MOTOR POPET VALFI )",
+  "en": "22102 ( PUSH ROD, ENGINE POPPET VALVE )",
+  "ru": "22102 ( Штанга толкателя, клапан двигателя )"
+ },
+ {
+  "raw": "60266 ( BIYEL KOLU, PİSTON )",
+  "en": "60266 ( CONNECTING ROD, PISTON )",
+  "ru": "60266 ( Шатун, поршень )"
+ },
+ {
+  "raw": "60627 ( GÖVDE, MEKANİK TAHRİK )",
+  "en": "60627 ( HOUSING, MECHANICAL DRIVE )",
+  "ru": "60627 ( Корпус, механический привод )"
+ },
+ {
+  "raw": "16509 ( PİSTONLU, İÇTEN YANMALI MOTOR )",
+  "en": "16509 ( PISTON, INTERNAL COMBUSTION ENGINE )",
+  "ru": "16509 ( Поршень, двигатель внутреннего сгорания )"
+ },
+ {
+  "raw": "32764 ( MANIFOLD, EMİŞ )",
+  "en": "32764 ( MANIFOLD, INTAKE )",
+  "ru": "32764 ( Коллектор, впускной )"
+ },
+ {
+  "raw": "16116 ( HALKA SETİ, PİSTON )",
+  "en": "16116 ( RING SET, PISTON )",
+  "ru": "16116 ( Комплект колец, поршневой )"
+ },
+ {
+  "raw": "60983 (KÜLBÜTÖR KOLU, MOTOR POPET VALFI)",
+  "en": "60983 (ROCKER ARM, ENGINE POPPET VALVE)",
+  "ru": "60983 (Коромысло, клапан двигателя)"
+ },
+ {
+  "raw": "32562 ( KILAVUZ, VALF GÖVDESI )",
+  "en": "32562 ( GUIDE, VALVE STEM )",
+  "ru": "32562 ( Втулка, стержень клапана )"
+ },
+ {
+  "raw": "04226 ( YAY, SARMAL, SIKIŞTIRMA )",
+  "en": "04226 ( SPRING, HELICAL, COMPRESSION )",
+  "ru": "04226 ( Пружина, винтовая, сжатия )"
+ },
+ {
+  "raw": "22914 ( ŞAFT, OMUZLU )",
+  "en": "22914 ( SHAFT, SHOULDERED )",
+  "ru": "22914 ( Вал, ступенчатый )"
+ },
+ {
+  "raw": "05464 ( DİŞLİ, HELİS )",
+  "en": "05464 ( GEAR, HELICAL )",
+  "ru": "05464 ( Шестерня, косозубая )"
+ },
+ {
+  "raw": "34942 (PARÇA KITI, KÜLBÜTÖR KOLU KAPAĞI)",
+  "en": "34942 (PARTS KIT, ROCKER ARM COVER)",
+  "ru": "34942 (Комплект деталей, крышка коромысел)"
+ },
+ {
+  "raw": "16756 ( SİLİNDİR KOVANI )",
+  "en": "16756 ( SLEEVE, CYLINDER )",
+  "ru": "16756 ( Гильза, цилиндровая )"
+ },
+ {
+  "raw": "36330 ( YAĞ POMPASI KOMPLESI, MOTOR )",
+  "en": "36330 ( OIL PUMP ASSEMBLY, ENGINE )",
+  "ru": "36330 ( Масляный насос в сборе, двигатель )"
+ },
+ {
+  "raw": "60355 ( KRANK MİLİ, MOTOR )",
+  "en": "60355 ( CRANKSHAFT, ENGINE )",
+  "ru": "60355 ( Коленчатый вал, двигатель )"
+ },
+ {
+  "raw": "16414 ( PİM, PİSTON )",
+  "en": "16414 ( PIN, PISTON )",
+  "ru": "16414 ( Палец, поршневой )"
+ },
+ {
+  "raw": "22199 ( İTİCİ, MOTOR POPPET VALF )",
+  "en": "22199 ( TAPPET, ENGINE POPPET VALVE )",
+  "ru": "22199 ( Толкатель, клапан двигателя )"
+ },
+ {
+  "raw": "35376 ( YAĞ TAVASI )",
+  "en": "35376 ( PAN, OIL )",
+  "ru": "35376 ( Поддон, масляный )"
+ },
+ {
+  "raw": "32624 ( FİLTRE ELEMANI, SIVI )",
+  "en": "32624 ( FILTER ELEMENT, FLUID )",
+  "ru": "32624 ( Фильтроэлемент, жидкостный )"
+ },
+ {
+  "raw": "33893 (PARÇA KITI, YAKIT ENJEKSIYON MEMESI)",
+  "en": "33893 (PARTS KIT, FUEL INJECTION NOZZLE)",
+  "ru": "33893 (Комплект деталей, форсунка впрыска топлива)"
+ },
+ {
+  "raw": "51578 ( DOLGU BOYNU, ARAÇ BILEŞENLERI )",
+  "en": "51578 ( FILLER NECK, VEHICULAR COMPONENTS )",
+  "ru": "51578 ( Заливная горловина, автомобильные компоненты )"
+ },
+ {
+  "raw": "60779 ( NOZUL, YAKIT ENJEKSİYONU )",
+  "en": "60779 ( NOZZLE, FUEL INJECTION )",
+  "ru": "60779 ( Форсунка, впрыск топлива )"
+ },
+ {
+  "raw": "21090 (PARÇA KITI, YAKIT POMPASININ ÖLÇÜLMESI VE DAĞITILMASI)",
+  "en": "21090 (PARTS KIT, FUEL PUMP METERING AND DISTRIBUTING)",
+  "ru": "21090 (Комплект деталей, топливный насос дозирования и распределения)"
+ },
+ {
+  "raw": "30128 ( KAPAK, DOLUM AÇMA )",
+  "en": "30128 ( CAP, FILLER OPENING )",
+  "ru": "30128 ( Пробка, заливная горловина )"
+ },
+ {
+  "raw": "28595 (PARÇA KITI, YAKIT ENJEKTÖRÜ, DIZEL MOTOR)",
+  "en": "28595 (PARTS KIT, FUEL INJECTOR, DIESEL ENGINE)",
+  "ru": "28595 (Комплект деталей, топливная форсунка, дизельный двигатель)"
+ },
+ {
+  "raw": "21079 (PARÇA KITI, MOTOR YAKIT POMPASI)",
+  "en": "21079 (PARTS KIT, ENGINE FUEL PUMP)",
+  "ru": "21079 (Комплект деталей, топливный насос двигателя)"
+ },
+ {
+  "raw": "21076 (PARÇA KİTİ, KARBÜRATÖR)",
+  "en": "21076 (PARTS KIT, CARBURETOR)",
+  "ru": "21076 (Комплект деталей, карбюратор)"
+ },
+ {
+  "raw": "45642 ( EKSANTRIK MILI, ÖLÇÜM VE DAĞITIM, YAKIT POMPASI )",
+  "en": "45642 ( CAMSHAFT, METERING AND DISTRIBUTING, FUEL PUMP )",
+  "ru": "45642 ( Кулачковый вал, дозирование и распределение, топливный насос )"
+ },
+ {
+  "raw": "01026 ( KARBÜRATÖR, ŞAMANDIRA )",
+  "en": "01026 ( CARBURETOR, FLOAT )",
+  "ru": "01026 ( Карбюратор, поплавковый )"
+ },
+ {
+  "raw": "51418 ( PÜSKÜRTME UCU, NOZUL, UÇAK DIŞI YAKIT ENJEKTÖRÜ )",
+  "en": "51418 ( SPRAY TIP, NOZZLE, NONAIRCRAFT FUEL INJECTOR )",
+  "ru": "51418 ( Распылитель, форсунка, неавиационная топливная форсунка )"
+ },
+ {
+  "raw": "60879 ( POMPA, YAKIT, ÖLÇÜM VE DAĞITIM )",
+  "en": "60879 ( PUMP, FUEL, METERING AND DISTRIBUTING )",
+  "ru": "60879 ( Насос, топливный, дозирования и распределения )"
+ },
+ {
+  "raw": "61780 ( MANŞON, SOĞUTMA, YAKIT ENJEKSIYON NOZULU )",
+  "en": "61780 ( SLEEVE, COOLING, FUEL INJECTION NOZZLE )",
+  "ru": "61780 ( Втулка, охлаждающая, форсунка впрыска топлива )"
+ },
+ {
+  "raw": "22184 ( POMPA, YAKIT, KAM AKTÜATÖRLÜ )",
+  "en": "22184 ( PUMP, FUEL, CAM ACTUATED )",
+  "ru": "22184 ( Насос, топливный, кулачковый )"
+ },
+ {
+  "raw": "36605 ( ENJEKTÖR TERTIBATI, YAKIT )",
+  "en": "36605 ( INJECTOR ASSEMBLY, FUEL )",
+  "ru": "36605 ( Форсунка в сборе, топливная )"
+ },
+ {
+  "raw": "21078 (PARÇA KITI, ELEKTRIK MOTORU MARŞ MOTORU)",
+  "en": "21078 (PARTS KIT, ELECTRIC MOTOR STARTER)",
+  "ru": "21078 (Комплект деталей, электрический стартер)"
+ },
+ {
+  "raw": "03577 ( MARŞ MOTORU, MOTOR, ELEKTRİKLİ )",
+  "en": "03577 ( STARTER, MOTOR, ELECTRIC )",
+  "ru": "03577 ( Стартер, двигатель, электрический )"
+ },
+ {
+  "raw": "17169 ( REGÜLATÖR, MOTOR JENERATÖRÜ )",
+  "en": "17169 ( REGULATOR, ENGINE GENERATOR )",
+  "ru": "17169 ( Регулятор, генератор двигателя )"
+ },
+ {
+  "raw": "17311 ( JENERATÖR, MOTOR AKSESUARI )",
+  "en": "17311 ( GENERATOR, ENGINE ACCESSORY )",
+  "ru": "17311 ( Генератор, принадлежность двигателя )"
+ },
+ {
+  "raw": "32512 ( RÖLE, ELEKTROMANYETİK )",
+  "en": "32512 ( RELAY, ELECTROMAGNETIC )",
+  "ru": "32512 ( Реле, электромагнитное )"
+ },
+ {
+  "raw": "00462 ( ROTOR, JENERATÖR )",
+  "en": "00462 ( ROTOR, GENERATOR )",
+  "ru": "00462 ( Ротор, генератор )"
+ },
+ {
+  "raw": "17084 ( RÖLE-SOLENOID, MOTOR YOL VERICI, ELEKTRIKLI )",
+  "en": "17084 ( RELAY-SOLENOID, ENGINE STARTER, ELECTRIC )",
+  "ru": "17084 ( Реле-соленоид, стартер двигателя, электрический )"
+ },
+ {
+  "raw": "21080 (PARÇA KITI, MOTOR JENERATÖRÜ)",
+  "en": "21080 (PARTS KIT, ENGINE GENERATOR)",
+  "ru": "21080 (Комплект деталей, генератор двигателя)"
+ },
+ {
+  "raw": "60422 ( SÜRÜCÜ, MOTOR, ELEKTRIKLI MARŞ MOTORU )",
+  "en": "60422 ( DRIVE, ENGINE, ELECTRIC STARTER )",
+  "ru": "60422 ( Привод, двигатель, электрический стартер )"
+ },
+ {
+  "raw": "34961 (PARÇA KİTİ, BAŞLANGIÇ TAHRIKI)",
+  "en": "34961 (PARTS KIT, STARTER DRIVE)",
+  "ru": "34961 (Комплект деталей, привод стартера)"
+ },
+ {
+  "raw": "35327 ( KOL, AYARLAMA, KAYIŞ GERGINLIĞI )",
+  "en": "35327 ( ARM, ADJUSTING, BELT TENSION )",
+  "ru": "35327 ( Рычаг, регулировочный, натяжение ремня )"
+ },
+ {
+  "raw": "10087 ( ÇARK, FAN, EKSENEL )",
+  "en": "10087 ( IMPELLER, FAN, AXIAL )",
+  "ru": "10087 ( Рабочее колесо, вентилятор, осевое )"
+ },
+ {
+  "raw": "36109 ( ÖRTÜ, FAN, RADYATÖR )",
+  "en": "36109 ( SHROUD, FAN, RADIATOR )",
+  "ru": "36109 ( Кожух, вентилятор, радиатор )"
+ },
+ {
+  "raw": "21083 (PARÇA KITI, MOTOR SU POMPASI)",
+  "en": "21083 (PARTS KIT, ENGINE WATER PUMP)",
+  "ru": "21083 (Комплект деталей, водяной насос двигателя)"
+ },
+ {
+  "raw": "00485 ( KABLO MONTAJI, GÜÇ, ELEKTRIK )",
+  "en": "00485 ( CABLE ASSEMBLY, POWER, ELECTRICAL )",
+  "ru": "00485 ( Кабельный узел, силовой, электрический )"
+ },
+ {
+  "raw": "35988 ( POMPA, SOĞUTMA SISTEMI, MOTOR )",
+  "en": "35988 ( PUMP, COOLING SYSTEM, ENGINE )",
+  "ru": "35988 ( Насос, система охлаждения, двигатель )"
+ },
+ {
+  "raw": "36982 ( ÇEKIRDEK MONTAJI, SIVI SOĞUTUCU )",
+  "en": "36982 ( CORE ASSEMBLY, FLUID COOLER )",
+  "ru": "36982 ( Сердцевина в сборе, жидкостный охладитель )"
+ },
+ {
+  "raw": "60475 ( FİLTRE ELEMANI, EMİŞ HAVASI TEMİZLEYİCİ )",
+  "en": "60475 ( FILTER ELEMENT, INTAKE AIR CLEANER )",
+  "ru": "60475 ( Фильтроэлемент, воздухоочиститель впуска )"
+ },
+ {
+  "raw": "11517 ( ISITICI, SOĞUTMA SIVISI, MOTOR )",
+  "en": "11517 ( HEATER, ENGINE COOLANT )",
+  "ru": "11517 ( Подогреватель, охлаждающая жидкость, двигатель )"
+ },
+ {
+  "raw": "60555 ( REGÜLATÖR, DİZEL MOTOR )",
+  "en": "60555 ( REGULATOR, DIESEL ENGINE )",
+  "ru": "60555 ( Регулятор, дизельный двигатель )"
+ },
+ {
+  "raw": "32807 ( FLANŞ, EGZOZ BORUSU )",
+  "en": "32807 ( FLANGE, EXHAUST PIPE )",
+  "ru": "32807 ( Фланец, выхлопная труба )"
+ },
+ {
+  "raw": "51270 (GÖVDE, YAĞ POMPASI TERTIBATI, UÇAKSIZ MOTOR)",
+  "en": "51270 (HOUSING, OIL PUMP ASSEMBLY, NONAIRCRAFT ENGINE)",
+  "ru": "51270 (Корпус, масляный насос в сборе, неавиационный двигатель)"
+ },
+ {
+  "raw": "49950 ( SENSÖR, EGR VALFI, EMISYON KONTROLÜ )",
+  "en": "49950 ( SENSOR, EGR VALVE, EMISSION CONTROL )",
+  "ru": "49950 ( Датчик, клапан EGR, контроль выбросов )"
+ },
+ {
+  "raw": "05466 ( DİŞLİ, DİŞLİ )",
+  "en": "05466 ( GEAR, GEAR )",
+  "ru": "05466 ( Шестерня, зубчатая )"
+ },
+ {
+  "raw": "21969 ( DİŞLİ TAKIMI, KONİK, EŞLEŞMİŞ )",
+  "en": "21969 ( GEAR SET, BEVEL, MATCHED )",
+  "ru": "21969 ( Комплект шестерён, конический, подобранный )"
+ },
+ {
+  "raw": "62392 ( TAHRİK ÜNİTESİ, AÇI )",
+  "en": "62392 ( DRIVE UNIT, ANGULAR )",
+  "ru": "62392 ( Приводной блок, угловой )"
+ },
+ {
+  "raw": "04459 ( KAPLİN, MİL, ESNEK )",
+  "en": "04459 ( COUPLING, SHAFT, FLEXIBLE )",
+  "ru": "04459 ( Муфта, вал, гибкая )"
+ },
+ {
+  "raw": "52065 ( FLANŞ, EŞLIKÇI, ARAÇ DIŞI ÜNIVERSAL BAĞLANTI )",
+  "en": "52065 ( FLANGE, COMPANION, NONVEHICULAR UNIVERSAL JOINT )",
+  "ru": "52065 ( Фланец, ответный, неавтомобильный универсальный шарнир )"
+ },
+ {
+  "raw": "34924 (PARÇA KİTİ, MEKANİK ŞANZIMAN)",
+  "en": "34924 (PARTS KIT, MECHANICAL TRANSMISSION)",
+  "ru": "34924 (Комплект деталей, механическая трансмиссия)"
+ },
+ {
+  "raw": "05466 ( DİŞLİ, SPUR )",
+  "en": "05466 ( GEAR, SPUR )",
+  "ru": "05466 ( Шестерня, прямозубая )"
+ },
+ {
+  "raw": "28187 ( VITES KAYMALI DEBRIYAJ, DÜZ )",
+  "en": "28187 ( CLUTCH, SLIDING, STRAIGHT )",
+  "ru": "28187 ( Сцепление, скользящее, прямое )"
+ },
+ {
+  "raw": "36636 ( DİŞLİ KÜMESİ )",
+  "en": "36636 ( GEAR CLUSTER )",
+  "ru": "36636 ( Блок шестерён )"
+ },
+ {
+  "raw": "21969 ( DİŞLİ TAKIMI ( EĞİL, EŞLEŞTİRİLMİŞ )",
+  "en": "21969 ( GEAR SET, BEVEL, MATCHED )",
+  "ru": "21969 ( Комплект шестерён, конический, подобранный )"
+ },
+ {
+  "raw": "45506 ( VANA, AKIŞ KONTROLÜ )",
+  "en": "45506 ( VALVE, FLOW CONTROL )",
+  "ru": "45506 ( Клапан, регулирование потока )"
+ },
+ {
+  "raw": "05463 ( DİŞLİ, EĞİK )",
+  "en": "05463 ( GEAR, HELICAL )",
+  "ru": "05463 ( Шестерня, косозубая )"
+ },
+ {
+  "raw": "22109 ( ŞAFT, DÜZ )",
+  "en": "22109 ( SHAFT, STRAIGHT )",
+  "ru": "22109 ( Вал, прямой )"
+ },
+ {
+  "raw": "22017 ( SİLİNDİR, ÇALIŞTIRMA, DOĞRUSAL )",
+  "en": "22017 ( CYLINDER, ACTUATING, LINEAR )",
+  "ru": "22017 ( Цилиндр, приводной, линейный )"
+ },
+ {
+  "raw": "22089 ( BRAKET, GÖZ, DÖNER ŞAFT )",
+  "en": "22089 ( BRACKET, EYE, ROTATING SHAFT )",
+  "ru": "22089 ( Кронштейн, проушина, вращающийся вал )"
+ },
+ {
+  "raw": "60541 ( DİŞLİ MİLİ, SPUR )",
+  "en": "60541 ( GEAR SHAFT, SPUR )",
+  "ru": "60541 ( Вал-шестерня, прямозубый )"
+ },
+ {
+  "raw": "27782 ( GÖBEK, GÖVDE )",
+  "en": "27782 ( HUB, BODY )",
+  "ru": "27782 ( Ступица, корпус )"
+ },
+ {
+  "raw": "20362 ( PLAKA, TUTUCU, ŞAFT )",
+  "en": "20362 ( PLATE, RETAINER, SHAFT )",
+  "ru": "20362 ( Пластина, фиксатор, вал )"
+ },
+ {
+  "raw": "61765 ( KAFA, HİDROLİK MOTOR-POMPA )",
+  "en": "61765 ( HEAD, HYDRAULIC MOTOR-PUMP )",
+  "ru": "61765 ( Головка, гидромотор-насос )"
+ },
+ {
+  "raw": "21988 ( BAĞLANTI BAĞLANTISI, RIJIT )",
+  "en": "21988 ( COUPLING, RIGID )",
+  "ru": "21988 ( Соединение, жёсткое )"
+ },
+ {
+  "raw": "03771 ( DİRSEK, TÜP )",
+  "en": "03771 ( ELBOW, TUBE )",
+  "ru": "03771 ( Угольник, трубка )"
+ },
+ {
+  "raw": "00049 (RULMAN, BILYA, ROT BAŞI)",
+  "en": "00049 (BEARING, BALL, ROD END)",
+  "ru": "00049 (Подшипник, шариковый, наконечник тяги)"
+ },
+ {
+  "raw": "13206 ( BURÇ, KOVAN )",
+  "en": "13206 ( BUSHING, SLEEVE )",
+  "ru": "13206 ( Втулка, гильза )"
+ },
+ {
+  "raw": "21964 ( RULMAN SETİ, KOVAN )",
+  "en": "21964 ( BEARING SET, SLEEVE )",
+  "ru": "21964 ( Комплект подшипников, втулка )"
+ },
+ {
+  "raw": "13211 ( RULMAN, YIKAYICI, İTME )",
+  "en": "13211 ( BEARING, WASHER, THRUST )",
+  "ru": "13211 ( Подшипник, шайба, упорный )"
+ },
+ {
+  "raw": "13209 (RULMAN, DÜZ, ÇUBUK BAŞI)",
+  "en": "13209 (BEARING, PLAIN, ROD END)",
+  "ru": "13209 (Подшипник, скольжения, наконечник тяги)"
+ },
+ {
+  "raw": "21963 ( RULMAN YARIM SET, MANŞON )",
+  "en": "21963 ( BEARING HALF SET, SLEEVE )",
+  "ru": "21963 ( Полукомплект подшипников, втулка )"
+ },
+ {
+  "raw": "30559 ( GÖVDE, RULMAN ÜNİTESİ )",
+  "en": "30559 ( HOUSING, BEARING UNIT )",
+  "ru": "30559 ( Корпус, подшипниковый узел )"
+ },
+ {
+  "raw": "18257 ( VİDA, KAPAK, ALTIGEN BAŞLI )",
+  "en": "18257 ( SCREW, CAP, HEXAGON HEAD )",
+  "ru": "18257 ( Винт, с шестигранной головкой )"
+ },
+ {
+  "raw": "21078 (PARÇA KİTİ, ELEKTRİK MOTORU BAŞLATICI)",
+  "en": "21078 (PARTS KIT, ELECTRIC MOTOR STARTER)",
+  "ru": "21078 (Комплект деталей, электрический стартер)"
+ },
+ {
+  "raw": "36434 ( FİLTRE KURUTUCU, SOĞUTUCU )",
+  "en": "36434 ( FILTER-DRIER, COOLER )",
+  "ru": "36434 ( Фильтр-осушитель, охладитель )"
+ },
+ {
+  "raw": "30260 ( FAN, SIRKÜLASYON )",
+  "en": "30260 ( FAN, CIRCULATING )",
+  "ru": "30260 ( Вентилятор, циркуляционный )"
+ },
+ {
+  "raw": "29301 ( KOMPRESÖR ÜNİTESİ, PISTONLU )",
+  "en": "29301 ( COMPRESSOR UNIT, PISTON )",
+  "ru": "29301 ( Компрессорный блок, поршневой )"
+ },
+ {
+  "raw": "33860 (PARÇA KITI, KOMPRESÖR)",
+  "en": "33860 (PARTS KIT, COMPRESSOR)",
+  "ru": "33860 (Комплект деталей, компрессор)"
+ },
+ {
+  "raw": "17989 ( POMPA, HİDROLİK ŞAHMERDAN, ELLE TAHRIKLI )",
+  "en": "17989 ( PUMP, HYDRAULIC RAM, HAND DRIVEN )",
+  "ru": "17989 ( Насос, гидравлический, с ручным приводом )"
+ },
+ {
+  "raw": "14791 ( POMPA, EKSENEL PİSTONLAR )",
+  "en": "14791 ( PUMP, AXIAL PISTONS )",
+  "ru": "14791 ( Насос, аксиально-поршневой )"
+ },
+ {
+  "raw": "61763 ( KONNEKTÖR, SIVI, POMPA )",
+  "en": "61763 ( CONNECTOR, FLUID, PUMP )",
+  "ru": "61763 ( Соединитель, жидкостный, насос )"
+ },
+ {
+  "raw": "40307 ( BRAKET, FİLTRE MONTAJI )",
+  "en": "40307 ( BRACKET, FILTER MOUNTING )",
+  "ru": "40307 ( Кронштейн, крепление фильтра )"
+ },
+ {
+  "raw": "17964 ( SEPARATÖR , SU, SIVI YAKIT )",
+  "en": "17964 ( SEPARATOR, WATER, LIQUID FUEL )",
+  "ru": "17964 ( Сепаратор, вода, жидкое топливо )"
+ },
+ {
+  "raw": "25679 (PARÇA KITI, SIVI BASINÇ FILTRESI)",
+  "en": "25679 (PARTS KIT, FLUID PRESSURE FILTER)",
+  "ru": "25679 (Комплект деталей, фильтр давления жидкости)"
+ },
+ {
+  "raw": "37946 ( PARÇA KITI, HAVA KURUTUCU0 )",
+  "en": "37946 ( PARTS KIT, AIR DRYER )",
+  "ru": "37946 ( Комплект деталей, осушитель воздуха )"
+ },
+ {
+  "raw": "32507 ( TÜP, BÜKÜLMÜŞ, METALİK )",
+  "en": "32507 ( TUBE, BENT, METALLIC )",
+  "ru": "32507 ( Трубка, гнутая, металлическая )"
+ },
+ {
+  "raw": "17271 ( HORTUM, ÖNCEDEN ŞEKILLENDIRILMIŞ )",
+  "en": "17271 ( HOSE, PREFORMED )",
+  "ru": "17271 ( Шланг, предварительно отформованный )"
+ },
+ {
+  "raw": "22675 (ADAPTÖR, DÜZ, TÜPTEN PATRONA)",
+  "en": "22675 (ADAPTER, STRAIGHT, TUBE TO BOSS)",
+  "ru": "22675 (Переходник, прямой, трубка к бобышке)"
+ },
+ {
+  "raw": "03776 ( ADAPTÖR, DÜZ, BORUDAN BORUYA )",
+  "en": "03776 ( ADAPTER, STRAIGHT, PIPE TO PIPE )",
+  "ru": "03776 ( Переходник, прямой, труба к трубе )"
+ },
+ {
+  "raw": "22340 ( FIŞ, BORU, MANYETIK )",
+  "en": "22340 ( PLUG, TUBE, MAGNETIC )",
+  "ru": "22340 ( Пробка, трубка, магнитная )"
+ },
+ {
+  "raw": "40087 ( MANŞON, HORTUM BAĞLANTISI )",
+  "en": "40087 ( SLEEVE, HOSE CONNECTION )",
+  "ru": "40087 ( Втулка, соединение шланга )"
+ },
+ {
+  "raw": "20671 ( KAPLIN MONTAJI, HIZLI BAĞLANTI KESME )",
+  "en": "20671 ( COUPLING ASSEMBLY, QUICK DISCONNECT )",
+  "ru": "20671 ( Муфта в сборе, быстроразъёмная )"
+ },
+ {
+  "raw": "29655 (ADAPTÖR, DÜZ, FLANŞTAN HORTUMA)",
+  "en": "29655 (ADAPTER, STRAIGHT, FLANGE TO HOSE)",
+  "ru": "29655 (Переходник, прямой, фланец к шлангу)"
+ },
+ {
+  "raw": "03779 ( BURÇ, BORU )",
+  "en": "03779 ( BUSHING, PIPE )",
+  "ru": "03779 ( Втулка, труба )"
+ },
+ {
+  "raw": "18683 ( CİVATA, SIVI GEÇİŞİ )",
+  "en": "18683 ( BOLT, FLUID PASSAGE )",
+  "ru": "18683 ( Болт, с каналом для жидкости )"
+ },
+ {
+  "raw": "06077 ( FİŞ, BORU )",
+  "en": "06077 ( PLUG, TUBE )",
+  "ru": "06077 ( Пробка, трубка )"
+ },
+ {
+  "raw": "29666 ( DİRSEK, FLANŞTAN HORTUMA )",
+  "en": "29666 ( ELBOW, FLANGE TO HOSE )",
+  "ru": "29666 ( Угольник, фланец к шлангу )"
+ },
+ {
+  "raw": "03768 ( DİRSEK, BORU )",
+  "en": "03768 ( ELBOW, PIPE )",
+  "ru": "03768 ( Угольник, труба )"
+ },
+ {
+  "raw": "06076 ( KAPLİN, BORU )",
+  "en": "06076 ( COUPLING, PIPE )",
+  "ru": "06076 ( Муфта, труба )"
+ },
+ {
+  "raw": "29674 ( TEE, FLANŞTAN BORUYA)",
+  "en": "29674 ( TEE, FLANGE TO PIPE )",
+  "ru": "29674 ( Тройник, фланец к трубе )"
+ },
+ {
+  "raw": "03809 ( TEE, TÜP )",
+  "en": "03809 ( TEE, TUBE )",
+  "ru": "03809 ( Тройник, трубка )"
+ },
+ {
+  "raw": "03798 ( FLANŞ, BORU )",
+  "en": "03798 ( FLANGE, PIPE )",
+  "ru": "03798 ( Фланец, труба )"
+ },
+ {
+  "raw": "23541 ( REDÜKTÖR, PATRON )",
+  "en": "23541 ( REDUCER, BOSS )",
+  "ru": "23541 ( Переход, бобышка )"
+ },
+ {
+  "raw": "18018 ( ADAPTÖR BURCU )",
+  "en": "18018 ( ADAPTER BUSHING )",
+  "ru": "18018 ( Переходная втулка )"
+ },
+ {
+  "raw": "03783 ( MEME UCU, TÜP )",
+  "en": "03783 ( NIPPLE, TUBE )",
+  "ru": "03783 ( Ниппель, трубка )"
+ },
+ {
+  "raw": "13566 ( KELEPÇE, HORTUM )",
+  "en": "13566 ( CLAMP, HOSE )",
+  "ru": "13566 ( Хомут, шланг )"
+ },
+ {
+  "raw": "29657 (ADAPTÖR, DÜZ, FLANŞTAN BORUYA)",
+  "en": "29657 (ADAPTER, STRAIGHT, FLANGE TO PIPE)",
+  "ru": "29657 (Переходник, прямой, фланец к трубе)"
+ },
+ {
+  "raw": "18681 ( KAPLIN YARISI, HIZLI BAĞLANTI KESME )",
+  "en": "18681 ( COUPLING HALF, QUICK DISCONNECT )",
+  "ru": "18681 ( Полумуфта, быстроразъёмная )"
+ },
+ {
+  "raw": "03771 ( DİRSEĞİ, TÜP )",
+  "en": "03771 ( ELBOW, TUBE )",
+  "ru": "03771 ( Угольник, трубка )"
+ },
+ {
+  "raw": "22674 (ADAPTÖR, DÜZ, BORUDAN PATRONA)",
+  "en": "22674 (ADAPTER, STRAIGHT, PIPE TO BOSS)",
+  "ru": "22674 (Переходник, прямой, труба к бобышке)"
+ },
+ {
+  "raw": "61748 ( SERVO VALF, HİDROLİK )",
+  "en": "61748 ( SERVO VALVE, HYDRAULIC )",
+  "ru": "61748 ( Сервоклапан, гидравлический )"
+ },
+ {
+  "raw": "61929 ( VALF, LINEER, YÖN KONTROLÜ )",
+  "en": "61929 ( VALVE, LINEAR, DIRECTIONAL CONTROL )",
+  "ru": "61929 ( Клапан, линейный, направляющий )"
+ },
+ {
+  "raw": "27565 ( VALF, AYAR, AKIŞKAN BASINCI )",
+  "en": "27565 ( VALVE, REGULATING, FLUID PRESSURE )",
+  "ru": "27565 ( Клапан, регулирующий, давление жидкости )"
+ },
+ {
+  "raw": "16990 ( MUSLUK, KAPATMA, VIDA GÖVDESI )",
+  "en": "16990 ( COCK, SHUTOFF, SCREW STEM )",
+  "ru": "16990 ( Кран, запорный, с винтовым штоком )"
+ },
+ {
+  "raw": "61927 ( SÜRGÜLÜ, YÖN KONTROLLÜ LINEER VALF )",
+  "en": "61927 ( VALVE, LINEAR, DIRECTIONAL CONTROL, SPOOL )",
+  "ru": "61927 ( Клапан, линейный, направляющий, золотниковый )"
+ },
+ {
+  "raw": "04456 ( DİŞLİ TEKERLEK)",
+  "en": "04456 ( GEAR WHEEL )",
+  "ru": "04456 ( Зубчатое колесо )"
+ },
+ {
+  "raw": "16516 ( TERMOSTAT, AKIŞ KONTROL )",
+  "en": "16516 ( THERMOSTAT, FLOW CONTROL )",
+  "ru": "16516 ( Термостат, регулирование потока )"
+ },
+ {
+  "raw": "15896 ( VİDA, SÜRÜCÜ )",
+  "en": "15896 ( SCREW, DRIVE )",
+  "ru": "15896 ( Винт, приводной )"
+ },
+ {
+  "raw": "16282 ( VİDA, KAPAK, SOKET BAŞI )",
+  "en": "16282 ( SCREW, CAP, SOCKET HEAD )",
+  "ru": "16282 ( Винт, с внутренним шестигранником )"
+ },
+ {
+  "raw": "06672 ( AYAR VİDASI )",
+  "en": "06672 ( SETSCREW )",
+  "ru": "06672 ( Установочный винт )"
+ },
+ {
+  "raw": "06657 ( VİDA, MAKİNE )",
+  "en": "06657 ( SCREW, MACHINE )",
+  "ru": "06657 ( Винт, машинный )"
+ },
+ {
+  "raw": "01847 ( CIVATA, MAKİNE )",
+  "en": "01847 ( BOLT, MACHINE )",
+  "ru": "01847 ( Болт, машинный )"
+ },
+ {
+  "raw": "05277 ( SOMUN, KENDİNDEN KİLİTLİ, ALTIGEN )",
+  "en": "05277 ( NUT, SELF-LOCKING, HEXAGON )",
+  "ru": "05277 ( Гайка, самоконтрящаяся, шестигранная )"
+ },
+ {
+  "raw": "15948 ( SAPLAMA, DÜZ )",
+  "en": "15948 ( STUD, STRAIGHT )",
+  "ru": "15948 ( Шпилька, прямая )"
+ },
+ {
+  "raw": "15946 ( ÇIVILI, OMUZLU )",
+  "en": "15946 ( STUD, SHOULDERED )",
+  "ru": "15946 ( Шпилька, ступенчатая )"
+ },
+ {
+  "raw": "13393 ( YIKAMACI, DÜZ )",
+  "en": "13393 ( WASHER, FLAT )",
+  "ru": "13393 ( Шайба, плоская )"
+ },
+ {
+  "raw": "01869 ( ÇAMAŞIR MAKİNESİ, ANAHTAR )",
+  "en": "01869 ( WASHER, KEY )",
+  "ru": "01869 ( Шайба, стопорная )"
+ },
+ {
+  "raw": "04888 ( SOMUN, DÜZ, UZATILMIŞ PUL, ÇİFT ALTIGEN )",
+  "en": "04888 ( NUT, PLAIN, EXTENDED WASHER, DOUBLE HEXAGON )",
+  "ru": "04888 ( Гайка, простая, с увеличенной шайбой, двойной шестигранник )"
+ },
+ {
+  "raw": "15887 ( SOMUN, DÜZ, YUVARLAK )",
+  "en": "15887 ( NUT, PLAIN, ROUND )",
+  "ru": "15887 ( Гайка, простая, круглая )"
+ },
+ {
+  "raw": "14218 ( YIKAMACI, KİLİT )",
+  "en": "14218 ( WASHER, LOCK )",
+  "ru": "14218 ( Шайба, стопорная )"
+ },
+ {
+  "raw": "15892 ( SOMUN, KENDİNDEN KİLİTLİ, PERÇİN )",
+  "en": "15892 ( NUT, SELF-LOCKING, RIVET )",
+  "ru": "15892 ( Гайка, самоконтрящаяся, заклёпочная )"
+ },
+ {
+  "raw": "01857 ( SOMUN, DÜZ, ALTIGEN )",
+  "en": "01857 ( NUT, PLAIN, HEXAGON )",
+  "ru": "01857 ( Гайка, простая, шестигранная )"
+ },
+ {
+  "raw": "15935 ( PUL, OMUZLU VE GÖMME )",
+  "en": "15935 ( WASHER, SHOULDERED AND COUNTERSUNK )",
+  "ru": "15935 ( Шайба, ступенчатая и потайная )"
+ },
+ {
+  "raw": "15938 ( YIKAYICI, YAY GERGINLIĞI )",
+  "en": "15938 ( WASHER, SPRING TENSION )",
+  "ru": "15938 ( Шайба, пружинная )"
+ },
+ {
+  "raw": "01855 ( SOMUN, DÜZ, KAPAKLI )",
+  "en": "01855 ( NUT, PLAIN, CAP )",
+  "ru": "01855 ( Гайка, простая, колпачковая )"
+ },
+ {
+  "raw": "01859 ( SOMUN, DÜZ, OLUKLU, ALTIGEN )",
+  "en": "01859 ( NUT, PLAIN, SLOTTED, HEXAGON )",
+  "ru": "01859 ( Гайка, простая, прорезная, шестигранная )"
+ },
+ {
+  "raw": "15933 ( ÇAMAŞIR MAKİNESİ, GÖMME )",
+  "en": "15933 ( WASHER, COUNTERSUNK )",
+  "ru": "15933 ( Шайба, потайная )"
+ },
+ {
+  "raw": "04889 ( SOMUN, DÜZ, UZATILMIŞ PUL, ALTIGEN )",
+  "en": "04889 ( NUT, PLAIN, EXTENDED WASHER, HEXAGON )",
+  "ru": "04889 ( Гайка, простая, с увеличенной шайбой, шестигранная )"
+ },
+ {
+  "raw": "02389 ( PİM, YAY )",
+  "en": "02389 ( PIN, SPRING )",
+  "ru": "02389 ( Штифт, пружинный )"
+ },
+ {
+  "raw": "02381 ( TOPLU İĞNE, ÇATAL )",
+  "en": "02381 ( PIN, COTTER )",
+  "ru": "02381 ( Шплинт, вилка )"
+ },
+ {
+  "raw": "02390 ( PIM, DÜZ, BAŞSIZ )",
+  "en": "02390 ( PIN, STRAIGHT, HEADLESS )",
+  "ru": "02390 ( Штифт, прямой, без головки )"
+ },
+ {
+  "raw": "16563 ( PİM, OMUZ, BAŞLI )",
+  "en": "16563 ( PIN, SHOULDER, HEADED )",
+  "ru": "16563 ( Штифт, ступенчатый, с головкой )"
+ },
+ {
+  "raw": "07623 ( HALKA, İSTINAT )",
+  "en": "07623 ( RING, RETAINING )",
+  "ru": "07623 ( Кольцо, стопорное )"
+ },
+ {
+  "raw": "11444 ( INSERT, VİDA DİŞ )",
+  "en": "11444 ( INSERT, SCREW THREAD )",
+  "ru": "11444 ( Вставка, резьбовая )"
+ },
+ {
+  "raw": "04214 ( MÜHÜR, DÜZ KAPALI )",
+  "en": "04214 ( SEAL, PLAIN ENCASED )",
+  "ru": "04214 ( Уплотнение, простое закрытое )"
+ },
+ {
+  "raw": "20827 ( CONTA SETİ )",
+  "en": "20827 ( GASKET SET )",
+  "ru": "20827 ( Комплект прокладок )"
+ },
+ {
+  "raw": "50336 ( TUTUCU, MÜHÜR )",
+  "en": "50336 ( RETAINER, SEAL )",
+  "ru": "50336 ( Фиксатор, уплотнение )"
+ },
+ {
+  "raw": "04250 ( MÜHÜR, DÜZ )",
+  "en": "04250 ( SEAL, PLAIN )",
+  "ru": "04250 ( Уплотнение, простое )"
+ },
+ {
+  "raw": "32556 ( KEÇE MONTAJI, ŞAFT, YAYLI )",
+  "en": "32556 ( SEAL ASSEMBLY, SHAFT, SPRING LOADED )",
+  "ru": "32556 ( Уплотнение в сборе, вал, пружинное )"
+ },
+ {
+  "raw": "04521 ( AMBALAJ, ÖNCEDEN ŞEKILLENDIRILMIŞ )",
+  "en": "04521 ( PACKING, PREFORMED )",
+  "ru": "04521 ( Уплотнение, предварительно отформованное )"
+ },
+ {
+  "raw": "36874 ( CONTA, METALİK OLMAYAN ŞERİT )",
+  "en": "36874 ( GASKET, NONMETALLIC STRIP )",
+  "ru": "36874 ( Прокладка, неметаллическая полоса )"
+ },
+ {
+  "raw": "36873 ( CONTA, METALİK OLMAYAN YUVARLAK KESİM )",
+  "en": "36873 ( GASKET, NONMETALLIC ROUND CUT )",
+  "ru": "36873 ( Прокладка, неметаллическая круглая )"
+ },
+ {
+  "raw": "34944 (PARÇA KITI, CONTA DEĞIŞIMI, MEKANIK EKIPMAN)",
+  "en": "34944 (PARTS KIT, GASKET REPLACEMENT, MECHANICAL EQUIPMENT)",
+  "ru": "34944 (Комплект деталей, замена прокладок, механическое оборудование)"
+ },
+ {
+  "raw": "29785 ( KAPAK, ERİŞİM )",
+  "en": "29785 ( COVER, ACCESS )",
+  "ru": "29785 ( Крышка, доступ )"
+ },
+ {
+  "raw": "16900 ( BRAKET, AÇI )",
+  "en": "16900 ( BRACKET, ANGLE )",
+  "ru": "16900 ( Кронштейн, угловой )"
+ },
+ {
+  "raw": "36133 ( PLAKA, TUTUCU, MÜHÜR )",
+  "en": "36133 ( PLATE, RETAINER, SEAL )",
+  "ru": "36133 ( Пластина, фиксатор, уплотнение )"
+ },
+ {
+  "raw": "17532 ( KELEPÇE, DÖNGÜ )",
+  "en": "17532 ( CLAMP, LOOP )",
+  "ru": "17532 ( Хомут, петлевой )"
+ },
+ {
+  "raw": "05072 ( KAYIŞ, İSTINAT )",
+  "en": "05072 ( STRAP, RETAINING )",
+  "ru": "05072 ( Лента, фиксирующая )"
+ },
+ {
+  "raw": "20318 ( BANT, İSTİNAT )",
+  "en": "20318 ( STRAP, RETAINING )",
+  "ru": "20318 ( Лента, фиксирующая )"
+ },
+ {
+  "raw": "61534 ( GÖVDE, SANTRİFÜJ FAN )",
+  "en": "61534 ( HOUSING, CENTRIFUGAL FAN )",
+  "ru": "61534 ( Корпус, центробежный вентилятор )"
+ },
+ {
+  "raw": "24327 ( TUTUCU, HELİSEL SIKIŞTIRMA YAYI )",
+  "en": "24327 ( RETAINER, HELICAL COMPRESSION SPRING )",
+  "ru": "24327 ( Фиксатор, винтовая пружина сжатия )"
+ },
+ {
+  "raw": "20815 ( KLİP, YAY GERİLİMİ )",
+  "en": "20815 ( CLIP, SPRING TENSION )",
+  "ru": "20815 ( Зажим, пружинный )"
+ },
+ {
+  "raw": "03796 ( CLEVIS, ÇUBUK UCU )",
+  "en": "03796 ( CLEVIS, ROD END )",
+  "ru": "03796 ( Вилка, наконечник тяги )"
+ },
+ {
+  "raw": "20354 ( BRAKET, ÇİFT AÇILI )",
+  "en": "20354 ( BRACKET, DOUBLE ANGLE )",
+  "ru": "20354 ( Кронштейн, двойной угловой )"
+ },
+ {
+  "raw": "13432 ( KAPAK, KORUYUCU, TOZ VE NEM SIZDIRMAZLIĞI )",
+  "en": "13432 ( COVER, PROTECTIVE, DUST AND MOISTURE SEAL )",
+  "ru": "13432 ( Крышка, защитная, от пыли и влаги )"
+ },
+ {
+  "raw": "19458 ( FAIRLEAD YARISI, BORU ŞEKLINDE)",
+  "en": "19458 ( FAIRLEAD HALF, TUBULAR )",
+  "ru": "19458 ( Полунаправляющая, трубчатая )"
+ },
+ {
+  "raw": "20319 ( KAPLIN, KELEPÇE, YIVLI )",
+  "en": "20319 ( COUPLING, CLAMP, GROOVED )",
+  "ru": "20319 ( Муфта, хомутовая, с канавкой )"
+ },
+ {
+  "raw": "24307 ( ARA PARÇA, HALKA )",
+  "en": "24307 ( SPACER, RING )",
+  "ru": "24307 ( Проставка, кольцо )"
+ },
+ {
+  "raw": "01853 ( CIVATA, GÖZ )",
+  "en": "01853 ( BOLT, EYE )",
+  "ru": "01853 ( Болт, рым )"
+ },
+ {
+  "raw": "13207 ( ARA PARÇA, KOL )",
+  "en": "13207 ( SPACER, ARM )",
+  "ru": "13207 ( Проставка, рычаг )"
+ },
+ {
+  "raw": "03801 ( FİŞİ, MAKİNE İPLİĞİ )",
+  "en": "03801 ( PLUG, MACHINE THREAD )",
+  "ru": "03801 ( Пробка, машинная резьба )"
+ },
+ {
+  "raw": "22784 ( ŞIM SETİ )",
+  "en": "22784 ( SHIM SET )",
+  "ru": "22784 ( Комплект прокладок-регуляторов )"
+ },
+ {
+  "raw": "26979 ( ARA PARÇA, PLAKA )",
+  "en": "26979 ( SPACER, PLATE )",
+  "ru": "26979 ( Проставка, пластина )"
+ },
+ {
+  "raw": "20349 ( ŞIM )",
+  "en": "20349 ( SHIM )",
+  "ru": "20349 ( Прокладка-регулятор )"
+ },
+ {
+  "raw": "04226 ( YAY, HELİSLİ, BASINÇLI )",
+  "en": "04226 ( SPRING, HELICAL, COMPRESSION )",
+  "ru": "04226 ( Пружина, винтовая, сжатия )"
+ },
+ {
+  "raw": "13289 ( İZOLASYON MANŞONU, TERMAL )",
+  "en": "13289 ( INSULATION SLEEVE, THERMAL )",
+  "ru": "13289 ( Изоляционная втулка, термическая )"
+ },
+ {
+  "raw": "15120 ( İZOLASYON ÖRTÜSÜ, TERMAL )",
+  "en": "15120 ( INSULATION COVER, THERMAL )",
+  "ru": "15120 ( Изоляционный чехол, термический )"
+ },
+ {
+  "raw": "16116 ( SEGMAN TAKIMI, PİSTON)",
+  "en": "16116 ( RING SET, PISTON )",
+  "ru": "16116 ( Комплект колец, поршневой )"
+ },
+ {
+  "raw": "00014 ( RULMAN, KÜRESEL, DAİRE )",
+  "en": "00014 ( BEARING, SPHERICAL, CIRCULAR )",
+  "ru": "00014 ( Подшипник, сферический, круговой )"
+ },
+ {
+  "raw": "67376 ( GÖRÜNTÜ YOĞUNLAŞTIRICI TÜP, GECE GÖRÜŞÜ )",
+  "en": "67376 ( IMAGE INTENSIFIER TUBE, NIGHT VISION )",
+  "ru": "67376 ( Трубка электронно-оптического преобразователя, ночное видение )"
+ },
+ {
+  "raw": "61957 ( GÖRÜNTÜ YOĞUNLAŞTIRICI, GECE GÖRÜŞÜ )",
+  "en": "61957 ( IMAGE INTENSIFIER, NIGHT VISION )",
+  "ru": "61957 ( Электронно-оптический преобразователь, ночное видение )"
+ },
+ {
+  "raw": "38094 ( MONTAJ, GÖRÜNTÜLEYICI )",
+  "en": "38094 ( MOUNT, VIEWER )",
+  "ru": "38094 ( Крепление, видоискатель )"
+ },
+ {
+  "raw": "19601 ( KONTROL, GÖSTERGE )",
+  "en": "19601 ( CONTROL, INDICATOR )",
+  "ru": "19601 ( Блок управления, индикатор )"
+ },
+ {
+  "raw": "19441 ( KONTROL, FREKANS SEÇICI )",
+  "en": "19441 ( CONTROL, FREQUENCY SELECTOR )",
+  "ru": "19441 ( Блок управления, селектор частоты )"
+ },
+ {
+  "raw": "37406 ( DİRENÇ, DEĞİŞKEN, TEL SARGILI, HASSASİYET DIŞI )",
+  "en": "37406 ( RESISTOR, VARIABLE, WIRE WOUND, NONPRECISION )",
+  "ru": "37406 ( Резистор, переменный, проволочный, невысокой точности )"
+ },
+ {
+  "raw": "37407 ( DİRENÇ, DEĞİŞKEN, TELSİZ SARGI, HASSASİYET )",
+  "en": "37407 ( RESISTOR, VARIABLE, WIRE WOUND, PRECISION )",
+  "ru": "37407 ( Резистор, переменный, проволочный, прецизионный )"
+ },
+ {
+  "raw": "21899 ( EMICI, AŞIRI GERILIM )",
+  "en": "21899 ( ABSORBER, OVERVOLTAGE )",
+  "ru": "21899 ( Ограничитель перенапряжений )"
+ },
+ {
+  "raw": "00184 ( ANAHTAR, GEÇIŞ )",
+  "en": "00184 ( SWITCH, TOGGLE )",
+  "ru": "00184 ( Переключатель, тумблерный )"
+ },
+ {
+  "raw": "00206 ( ANAHTAR, BASINÇ )",
+  "en": "00206 ( SWITCH, PRESSURE )",
+  "ru": "00206 ( Выключатель, давления )"
+ },
+ {
+  "raw": "00405 ( ANAHTAR, ÇEKME )",
+  "en": "00405 ( SWITCH, PULL )",
+  "ru": "00405 ( Выключатель, тяговый )"
+ },
+ {
+  "raw": "02134 ( ANAHTAR, DÖNER )",
+  "en": "02134 ( SWITCH, ROTARY )",
+  "ru": "02134 ( Переключатель, поворотный )"
+ },
+ {
+  "raw": "00711 ( ANAHTAR DÜZENEĞİ )",
+  "en": "00711 ( SWITCH ASSEMBLY )",
+  "ru": "00711 ( Выключатель в сборе )"
+ },
+ {
+  "raw": "00451 ( ANAHTAR, TERMOSTATİK )",
+  "en": "00451 ( SWITCH, THERMOSTATIC )",
+  "ru": "00451 ( Выключатель, термостатический )"
+ },
+ {
+  "raw": "01938 ( KONNEKTÖR, FİŞ, ELEKTRİK )",
+  "en": "01938 ( CONNECTOR, PLUG, ELECTRICAL )",
+  "ru": "01938 ( Соединитель, вилка, электрический )"
+ },
+ {
+  "raw": "60134 ( BRAKET, ELEKTRİK KONNEKTÖRÜ )",
+  "en": "60134 ( BRACKET, ELECTRICAL CONNECTOR )",
+  "ru": "60134 ( Кронштейн, электрический соединитель )"
+ },
+ {
+  "raw": "01938 ( KONNEKTÖR, FİŞ, ELEKTRİKLİ )",
+  "en": "01938 ( CONNECTOR, PLUG, ELECTRICAL )",
+  "ru": "01938 ( Соединитель, вилка, электрический )"
+ },
+ {
+  "raw": "15093 ( KONNEKTÖR, PRIZ, ELEKTRIK )",
+  "en": "15093 ( CONNECTOR, RECEPTACLE, ELECTRICAL )",
+  "ru": "15093 ( Соединитель, розетка, электрическая )"
+ },
+ {
+  "raw": "61026 ( KABUK, ELEKTRİK KONNEKTÖRÜ )",
+  "en": "61026 ( SHELL, ELECTRICAL CONNECTOR )",
+  "ru": "61026 ( Корпус, электрический соединитель )"
+ },
+ {
+  "raw": "00746 ( TERMİNAL, LUG )",
+  "en": "00746 ( TERMINAL, LUG )",
+  "ru": "00746 ( Клемма, наконечник )"
+ },
+ {
+  "raw": "61181 ( TERMINAL SETI, HIZLI BAĞLANTI KESME )",
+  "en": "61181 ( TERMINAL SET, QUICK DISCONNECT )",
+  "ru": "61181 ( Комплект клемм, быстроразъёмный )"
+ },
+ {
+  "raw": "00147 ( ADAPTÖR, AKÜ TERMINALI )",
+  "en": "00147 ( ADAPTER, BATTERY TERMINAL )",
+  "ru": "00147 ( Переходник, клемма аккумулятора )"
+ },
+ {
+  "raw": "00310 ( SOLENOID, ELEKTRİKLİ )",
+  "en": "00310 ( SOLENOID, ELECTRICAL )",
+  "ru": "00310 ( Соленоид, электрический )"
+ },
+ {
+  "raw": "15353 ( KÖŞELI AYRAÇ, SOLENOID0 )",
+  "en": "15353 ( SPACER, ANGULAR, SOLENOID )",
+  "ru": "15353 ( Проставка, угловая, соленоид )"
+ },
+ {
+  "raw": "00447 ( RÖLE DÜZENEĞİ )",
+  "en": "00447 ( RELAY ASSEMBLY )",
+  "ru": "00447 ( Реле в сборе )"
+ },
+ {
+  "raw": "32496 ( TRAFO, GÜÇ )",
+  "en": "32496 ( TRANSFORMER, POWER )",
+  "ru": "32496 ( Трансформатор, силовой )"
+ },
+ {
+  "raw": "35565 ( YARI İLETKEN CİHAZ MONTAJI )",
+  "en": "35565 ( SEMICONDUCTOR DEVICE ASSEMBLY )",
+  "ru": "35565 ( Сборка полупроводникового прибора )"
+ },
+ {
+  "raw": "18296 ( İZOLATÖR, PLAKA )",
+  "en": "18296 ( INSULATOR, PLATE )",
+  "ru": "18296 ( Изолятор, пластина )"
+ },
+ {
+  "raw": "18300 ( İZOLATÖR, KASE )",
+  "en": "18300 ( INSULATOR, BOWL )",
+  "ru": "18300 ( Изолятор, чашечный )"
+ },
+ {
+  "raw": "15251 ( FIRÇA SETİ, ELEKTRİK KONTAĞI )",
+  "en": "15251 ( BRUSH SET, ELECTRICAL CONTACT )",
+  "ru": "15251 ( Комплект щёток, электрический контакт )"
+ },
+ {
+  "raw": "00782 ( KABLO MONTAJI, ÖZEL AMAÇLI, ELEKTRİKLİ )",
+  "en": "00782 ( CABLE ASSEMBLY, SPECIAL PURPOSE, ELECTRICAL )",
+  "ru": "00782 ( Кабельный узел, специального назначения, электрический )"
+ },
+ {
+  "raw": "60148 ( KABLO MONTAJI, ÖZEL AMAÇLI, ELEKTRİKLİ, DALLI )",
+  "en": "60148 ( CABLE ASSEMBLY, SPECIAL PURPOSE, ELECTRICAL, BRANCHED )",
+  "ru": "60148 ( Кабельный узел, специального назначения, электрический, разветвлённый )"
+ },
+ {
+  "raw": "10117 ( KURŞUN MONTAJI, ELEKTRİKLİ )",
+  "en": "10117 ( LEAD ASSEMBLY, ELECTRICAL )",
+  "ru": "10117 ( Провод в сборе, электрический )"
+ },
+ {
+  "raw": "26088 ( ELEKTRONİK BİLEŞENLER MONTAJI )",
+  "en": "26088 ( ELECTRONIC COMPONENTS ASSEMBLY )",
+  "ru": "26088 ( Сборка электронных компонентов )"
+ },
+ {
+  "raw": "21026 ( KONNEKTÖR-ANAHTAR MONTAJI )",
+  "en": "21026 ( CONNECTOR-SWITCH ASSEMBLY )",
+  "ru": "21026 ( Сборка соединитель-выключатель )"
+ },
+ {
+  "raw": "00096 ( AMPLİFİKATÖRÜ, ELEKTRONİK KONTROL )",
+  "en": "00096 ( AMPLIFIER, ELECTRONIC CONTROL )",
+  "ru": "00096 ( Усилитель, электронное управление )"
+ },
+ {
+  "raw": "00160 ( IŞIK, GÖSTERGE )",
+  "en": "00160 ( LIGHT, INDICATOR )",
+  "ru": "00160 ( Лампа, индикаторная )"
+ },
+ {
+  "raw": "17690 ( STOP LAMBASI-ARKA LAMBASI, ARAÇ )",
+  "en": "17690 ( STOP LIGHT-TAILLIGHT, VEHICULAR )",
+  "ru": "17690 ( Стоп-сигнал-задний фонарь, автомобильный )"
+ },
+ {
+  "raw": "04451 ( HAFİF, KUBBE )",
+  "en": "04451 ( LIGHT, DOME )",
+  "ru": "04451 ( Светильник, купольный )"
+ },
+ {
+  "raw": "38340 ( GÖVDE, IŞIK )",
+  "en": "38340 ( HOUSING, LIGHT )",
+  "ru": "38340 ( Корпус, светильник )"
+ },
+ {
+  "raw": "17702 ( IŞIK, OTOPARK )",
+  "en": "17702 ( LIGHT, PARKING )",
+  "ru": "17702 ( Фонарь, стояночный )"
+ },
+ {
+  "raw": "29939 ( LENS, IŞIK )",
+  "en": "29939 ( LENS, LIGHT )",
+  "ru": "29939 ( Линза, светильник )"
+ },
+ {
+  "raw": "17701 ( IŞIK, İŞARETLEYICI, AÇIKLIK )",
+  "en": "17701 ( LIGHT, INDICATOR, PANEL )",
+  "ru": "17701 ( Лампа, индикаторная, панельная )"
+ },
+ {
+  "raw": "06106 ( KONTROL, YÖN SİNYAL LAMBASI, OTOMOTİV )",
+  "en": "06106 ( CONTROL, DIRECTIONAL SIGNAL LIGHT, AUTOMOTIVE )",
+  "ru": "06106 ( Блок управления, указатель поворота, автомобильный )"
+ },
+ {
+  "raw": "03378 ( GÖSTERGE, BASINÇ )",
+  "en": "03378 ( INDICATOR, PRESSURE )",
+  "ru": "03378 ( Индикатор, давления )"
+ },
+ {
+  "raw": "03375 ( VERICI, BASINÇ )",
+  "en": "03375 ( TRANSMITTER, PRESSURE )",
+  "ru": "03375 ( Датчик-передатчик, давления )"
+ },
+ {
+  "raw": "23400 ( PRİZMA, OPTİK CİHAZ, MONTE EDİLMİŞ )",
+  "en": "23400 ( PRISM, OPTICAL INSTRUMENT, MOUNTED )",
+  "ru": "23400 ( Призма, оптический прибор, в оправе )"
+ },
+ {
+  "raw": "20315 ( ŞAFT MONTAJI, ESNEK )",
+  "en": "20315 ( SHAFT ASSEMBLY, FLEXIBLE )",
+  "ru": "20315 ( Вал в сборе, гибкий )"
+ },
+ {
+  "raw": "61798 ( ADAPTÖR, HIZ GÖSTERGESI-TAKOMETRE SÜRÜCÜ )",
+  "en": "61798 ( ADAPTER, SPEEDOMETER-TACHOMETER DRIVE )",
+  "ru": "61798 ( Переходник, привод спидометра-тахометра )"
+ },
+ {
+  "raw": "16516 ( TERMOSTAT, AKIŞ KONTROLÜ )",
+  "en": "16516 ( THERMOSTAT, FLOW CONTROL )",
+  "ru": "16516 ( Термостат, регулирование потока )"
+ },
+ {
+  "raw": "61282 ( DÖNÜŞTÜRÜCÜ, HAREKETLI ALICI )",
+  "en": "61282 ( CONVERTER, MOVING RECEIVER )",
+  "ru": "61282 ( Преобразователь, подвижный приёмник )"
+ },
+ {
+  "raw": "61282 ( DÖNÜŞTÜRÜCÜ, HAREKETLİ ALMA )",
+  "en": "61282 ( CONVERTER, MOVING RECEIVER )",
+  "ru": "61282 ( Преобразователь, подвижный приёмник )"
+ },
+ {
+  "raw": "30559 ( YATAK, RULMAN ÜNİTESİ )",
+  "en": "30559 ( SEAT, BEARING UNIT )",
+  "ru": "30559 ( Гнездо, подшипниковый узел )"
+ },
+ {
+  "raw": "22679 (DİRSEK, BORUDAN BAŞA)",
+  "en": "22679 (ELBOW, PIPE TO HEAD)",
+  "ru": "22679 (Угольник, труба к головке)"
+ },
+ {
+  "raw": "03577 ( MARŞ, MOTOR, ELEKTRİKLİ )",
+  "en": "03577 ( STARTER, MOTOR, ELECTRIC )",
+  "ru": "03577 ( Стартер, двигатель, электрический )"
+ },
+ {
+  "raw": "03194 ( ÇIKARTMA )",
+  "en": "03194 ( EXTRACTOR )",
+  "ru": "03194 ( Съёмник )"
+ },
+ {
+  "raw": "00036 (KÜRESEL, RULMAN)",
+  "en": "00036 (BEARING, BALL)",
+  "ru": "00036 (Подшипник, шариковый)"
+ },
+ {
+  "raw": "21080 (PARÇA KİTİ, MOTOR JENERATÖR)",
+  "en": "21080 (PARTS KIT, ENGINE GENERATOR)",
+  "ru": "21080 (Комплект деталей, генератор двигателя)"
+ },
+ {
+  "raw": "00015 ( RULMAN, MAKARALI, SİLİNDİRİK )",
+  "en": "00015 ( BEARING, ROLLER, CYLINDRICAL )",
+  "ru": "00015 ( Подшипник, роликовый, цилиндрический )"
+ },
+ {
+  "raw": "16900 (BRAKET, AÇI)",
+  "en": "16900 (BRACKET, ANGLE)",
+  "ru": "16900 (Кронштейн, угловой)"
+ },
+ {
+  "raw": "03859 ( SOMUN, BORU KAPLİN )",
+  "en": "03859 ( NUT, TUBE COUPLING )",
+  "ru": "03859 ( Гайка, муфтовая )"
+ },
+ {
+  "raw": "00942 ( KONTROL, ARAMA IŞIĞI )",
+  "en": "00942 ( CONTROL, SEARCHLIGHT )",
+  "ru": "00942 ( Блок управления, прожектор )"
+ },
+ {
+  "raw": "51293 ( KORUMA, DİZEL MOTOR )",
+  "en": "51293 ( GUARD, DIESEL ENGINE )",
+  "ru": "51293 ( Защитный кожух, дизельный двигатель )"
+ },
+ {
+  "raw": "07120 ( FİTİL )",
+  "en": "07120 ( WICK )",
+  "ru": "07120 ( Фитиль )"
+ },
+ {
+  "raw": "61975 ( DEFLEKTÖR, HAVA AKIŞI )",
+  "en": "61975 ( DEFLECTOR, AIR FLOW )",
+  "ru": "61975 ( Дефлектор, воздушный поток )"
+ },
+ {
+  "raw": "00457 ( ARMATÜR, MOTOR )",
+  "en": "00457 ( ARMATURE, MOTOR )",
+  "ru": "00457 ( Якорь, электродвигатель )"
+ },
+ {
+  "raw": "36873 (CONTA, METALİK OLMAYAN YUVARLAK KESİT)",
+  "en": "36873 (GASKET, NONMETALLIC ROUND CUT)",
+  "ru": "36873 (Прокладка, неметаллическая круглая)"
+ },
+ {
+  "raw": "04254 ( FANLI, SANTRİFÜJLÜ )",
+  "en": "04254 ( FAN, CENTRIFUGAL )",
+  "ru": "04254 ( Вентилятор, центробежный )"
+ },
+ {
+  "raw": "31979 ( BORU, METALİK )",
+  "en": "31979 ( PIPE, METALLIC )",
+  "ru": "31979 ( Труба, металлическая )"
+ },
+ {
+  "raw": "28595 (PARÇA KİTİ, YAKIT ENJEKTÖRÜ, DİZEL MOTOR)",
+  "en": "28595 (PARTS KIT, FUEL INJECTOR, DIESEL ENGINE)",
+  "ru": "28595 (Комплект деталей, топливная форсунка, дизельный двигатель)"
+ },
+ {
+  "raw": "21827 ( TORSİYON ÇUBUĞU, SÜSPANSİYON )",
+  "en": "21827 ( TORSION BAR, SUSPENSION )",
+  "ru": "21827 ( Торсион, подвеска )"
+ },
+ {
+  "raw": "00176 ( REGÜLATÖR, GERİLİM)",
+  "en": "00176 ( REGULATOR, VOLTAGE )",
+  "ru": "00176 ( Регулятор, напряжения )"
+ },
+ {
+  "raw": "36982 (ÇEKİRDEK MONTAJI, SIVI SOĞUTUCU)",
+  "en": "36982 (CORE ASSEMBLY, FLUID COOLER)",
+  "ru": "36982 (Сердцевина в сборе, жидкостный охладитель)"
+ },
+ {
+  "raw": "15093 (KONEKTÖR, PRİZ, ELEKTRİK)",
+  "en": "15093 (CONNECTOR, RECEPTACLE, ELECTRICAL)",
+  "ru": "15093 (Соединитель, розетка, электрическая)"
+ },
+ {
+  "raw": "03801 ( FİŞ, MAKİNE DİŞİ )",
+  "en": "03801 ( PLUG, MACHINE THREAD )",
+  "ru": "03801 ( Пробка, машинная резьба )"
+ },
+ {
+  "raw": "04250 ( CONTA, DÜZ )",
+  "en": "04250 ( GASKET, PLAIN )",
+  "ru": "04250 ( Прокладка, простая )"
+ },
+ {
+  "raw": "32507 ( BORU, BÜKÜLMÜŞ, METALİK )",
+  "en": "32507 ( PIPE, BENT, METALLIC )",
+  "ru": "32507 ( Труба, гнутая, металлическая )"
+ },
+ {
+  "raw": "33871 (PARÇA KİTİ, ELEKTRİK MOTORU0)",
+  "en": "33871 (PARTS KIT, ELECTRIC MOTOR)",
+  "ru": "33871 (Комплект деталей, электродвигатель)"
+ },
+ {
+  "raw": "19634 ( GÖSTERGE, AZİMUT )",
+  "en": "19634 ( INDICATOR, AZIMUTH )",
+  "ru": "19634 ( Индикатор, азимут )"
+ },
+ {
+  "raw": "20671 ( KAPLİN MONTAJI, HIZLI BAĞLANTI AYIRMA )",
+  "en": "20671 ( COUPLING ASSEMBLY, QUICK DISCONNECT )",
+  "ru": "20671 ( Муфта в сборе, быстроразъёмная )"
+ },
+ {
+  "raw": "45605 (PERİSKOP, ZIRHLI ARAÇ)",
+  "en": "45605 (PERISCOPE, ARMORED VEHICLE)",
+  "ru": "45605 (Перископ, бронетранспортёр)"
+ },
+ {
+  "raw": "61763 (KONEKTÖR, SIVI, POMPA)",
+  "en": "61763 (CONNECTOR, FLUID, PUMP)",
+  "ru": "61763 (Соединитель, жидкостный, насос)"
+ },
+ {
+  "raw": "22323 ( KURŞUN VE BORU MONTAJI, ELEKTRİKLİ )",
+  "en": "22323 ( LEAD AND PIPE ASSEMBLY, ELECTRICAL )",
+  "ru": "22323 ( Провод и трубка в сборе, электрические )"
+ },
+ {
+  "raw": "25679 ( PARÇA KİTİ, SIVI BASINÇ FİLTRESİ )",
+  "en": "25679 ( PARTS KIT, FLUID PRESSURE FILTER )",
+  "ru": "25679 ( Комплект деталей, фильтр давления жидкости )"
+ },
+ {
+  "raw": "18257 (VİDA, KAPAK, ALTIGEN BAŞLI)",
+  "en": "18257 (SCREW, CAP, HEXAGON HEAD)",
+  "ru": "18257 (Винт, с шестигранной головкой)"
+ },
+ {
+  "raw": "17128 (KIŞA HAZIRLAMA KİTİ, ARAÇ)",
+  "en": "17128 (WINTERIZATION KIT, VEHICULAR)",
+  "ru": "17128 (Комплект зимней подготовки, автомобильный)"
+ },
+ {
+  "raw": "20311 (HORTUM MONTAJI, METALİK OLMAYAN)",
+  "en": "20311 (HOSE ASSEMBLY, NONMETALLIC)",
+  "ru": "20311 (Шланг в сборе, неметаллический)"
+ },
+ {
+  "raw": "60148 ( KABLO MONTAJI, ÖZEL AMAÇLI, ELEKTRİKLİ, BRANŞLI )",
+  "en": "60148 ( CABLE ASSEMBLY, SPECIAL PURPOSE, ELECTRICAL, BRANCHED )",
+  "ru": "60148 ( Кабельный узел, специального назначения, электрический, разветвлённый )"
+ },
+ {
+  "raw": "21146 ( PİSTON, SOLENOID )",
+  "en": "21146 ( PISTON, SOLENOID )",
+  "ru": "21146 ( Поршень, соленоид )"
+ },
+ {
+  "raw": "17084 ( RÖLE-SOLENOİD, MOTOR BAŞLATICI, ELEKTRİKLİ )",
+  "en": "17084 ( RELAY-SOLENOID, ENGINE STARTER, ELECTRIC )",
+  "ru": "17084 ( Реле-соленоид, стартер двигателя, электрический )"
+ },
+ {
+  "raw": "61782 ( YAYLI, DÜZ )",
+  "en": "61782 ( SPRING, FLAT )",
+  "ru": "61782 ( Пружина, плоская )"
+ },
+ {
+  "raw": "20191 ( SOMUN, BURÇ TUTUCU, ELEKTRİK KONNEKTÖRÜ)",
+  "en": "20191 ( NUT, BUSHING RETAINER, ELECTRICAL CONNECTOR )",
+  "ru": "20191 ( Гайка, фиксатор втулки, электрический соединитель )"
+ },
+ {
+  "raw": "20349 (ŞİM)",
+  "en": "20349 (SHIM)",
+  "ru": "20349 (Прокладка-регулятор)"
+ },
+ {
+  "raw": "22400 (KONEKTÖR MONTAJI, ELEKTRİKLİ)",
+  "en": "22400 (CONNECTOR ASSEMBLY, ELECTRICAL)",
+  "ru": "22400 (Соединитель в сборе, электрический)"
+ },
+ {
+  "raw": "50683 (BOOT, ARAÇ BİLEŞENLERİ)",
+  "en": "50683 (BOOT, VEHICULAR COMPONENTS)",
+  "ru": "50683 (Чехол, автомобильные компоненты)"
+ },
+ {
+  "raw": "22089 ( BRAKET, GÖZLÜ, DÖNER MİL )",
+  "en": "22089 ( BRACKET, EYE, ROTATING SHAFT )",
+  "ru": "22089 ( Кронштейн, проушина, вращающийся вал )"
+ },
+ {
+  "raw": "45732 (DİŞLİ MİLİ, ÇOKLU DİŞLİ)",
+  "en": "45732 (GEAR SHAFT, MULTIPLE GEARS)",
+  "ru": "45732 (Вал-шестерня, многозубый)"
+ },
+ {
+  "raw": "00051 ( RULMAN, MAKARALI, İĞNE )",
+  "en": "00051 ( BEARING, ROLLER, NEEDLE )",
+  "ru": "00051 ( Подшипник, роликовый, игольчатый )"
+ },
+ {
+  "raw": "61341 ( KABLO DEMETI, DALLANMIŞ )",
+  "en": "61341 ( CABLE ASSEMBLY, BRANCHED )",
+  "ru": "61341 ( Кабельный жгут, разветвлённый )"
+ },
+ {
+  "raw": "11007 ( SİLİNDİR KOMPLESİ, HİDROLİK FRENJİ, MASTER )",
+  "en": "11007 ( CYLINDER ASSEMBLY, HYDRAULIC BRAKE, MASTER )",
+  "ru": "11007 ( Цилиндр в сборе, гидравлический тормозной, главный )"
+ },
+ {
+  "raw": "29666 (DİRSEK, FLANŞTAN HORTUMA)",
+  "en": "29666 (ELBOW, FLANGE TO HOSE)",
+  "ru": "29666 (Угольник, фланец к шлангу)"
+ },
+ {
+  "raw": "04214 ( CONTA, DÜZ KAPLAMALI )",
+  "en": "04214 ( GASKET, PLAIN ENCASED )",
+  "ru": "04214 ( Прокладка, простая закрытая )"
+ },
+ {
+  "raw": "29901 ( VAKUM POMPASI, PİSTONLU )",
+  "en": "29901 ( VACUUM PUMP, PISTON )",
+  "ru": "29901 ( Вакуумный насос, поршневой )"
+ },
+ {
+  "raw": "14791 (POMPA, EKSENEL PİSTONLAR)",
+  "en": "14791 (PUMP, AXIAL PISTONS)",
+  "ru": "14791 (Насос, аксиально-поршневой)"
+ },
+ {
+  "raw": "23549 ( MİNDER, KOLTUK ARKA, ARAÇ )",
+  "en": "23549 ( CUSHION, SEAT BACK, VEHICULAR )",
+  "ru": "23549 ( Подушка, спинка сиденья, автомобильная )"
+ },
+ {
+  "raw": "03372 ( VERİCİ, SIVI MİKTARI )",
+  "en": "03372 ( TRANSMITTER, LIQUID QUANTITY )",
+  "ru": "03372 ( Датчик-передатчик, количество жидкости )"
+ },
+ {
+  "raw": "39929 (BURÇ, METALİK OLMAYAN)",
+  "en": "39929 (BUSHING, NONMETALLIC)",
+  "ru": "39929 (Втулка, неметаллическая)"
+ },
+ {
+  "raw": "20824 ( CONTA VE ÖNCEDEN ŞEKİLLENDİRİLMİŞ SALMASTRA SETİ )",
+  "en": "20824 ( GASKET AND PREFORMED PACKING SET )",
+  "ru": "20824 ( Комплект прокладок и предварительно отформованных уплотнений )"
+ },
+ {
+  "raw": "00302 ( FIRÇA, ELEKTRİK KONTAKLI )",
+  "en": "00302 ( BRUSH, ELECTRICAL CONTACT )",
+  "ru": "00302 ( Щётка, электрический контакт )"
+ },
+ {
+  "raw": "24328 ( KOLTUK, HELİS BASMA YAYI )",
+  "en": "24328 ( SPRING, HELICAL, COMPRESSION )",
+  "ru": "24328 ( Пружина, винтовая, сжатия )"
+ },
+ {
+  "raw": "36330 ( YAĞ POMPASI GRUBU, MOTOR )",
+  "en": "36330 ( OIL PUMP ASSEMBLY, ENGINE )",
+  "ru": "36330 ( Масляный насос в сборе, двигатель )"
+ },
+ {
+  "raw": "60474 ( FİLTRE MONTAJI, ELEKTRİKLİ )",
+  "en": "60474 ( FILTER ASSEMBLY, ELECTRICAL )",
+  "ru": "60474 ( Фильтр в сборе, электрический )"
+ },
+ {
+  "raw": "31988 ( VALF, TİŞÖR)",
+  "en": "31988 ( VALVE, TISSUE )",
+  "ru": "31988 ( Клапан, тканевый )"
+ },
+ {
+  "raw": "13206 ( BURÇ, MANŞON )",
+  "en": "13206 ( BUSHING, SLEEVE )",
+  "ru": "13206 ( Втулка, гильза )"
+ },
+ {
+  "raw": "17701 ( IŞIK, İŞARETLEYİCİ, AÇIKLIK )",
+  "en": "17701 ( LIGHT, INDICATOR, PANEL )",
+  "ru": "17701 ( Лампа, индикаторная, панельная )"
+ },
+ {
+  "raw": "22914 ( MİL, OMUZLU )",
+  "en": "22914 ( SHAFT, SHOULDERED )",
+  "ru": "22914 ( Вал, ступенчатый )"
+ },
+ {
+  "raw": "22148 ( ÇEYREK, YANGIN KONTROL )",
+  "en": "22148 ( QUADRANT, FIRE CONTROL )",
+  "ru": "22148 ( Квадрант, управление огнём )"
+ },
+ {
+  "raw": "13393 ( RONDELA, DÜZ )",
+  "en": "13393 ( WASHER, FLAT )",
+  "ru": "13393 ( Шайба, плоская )"
+ },
+ {
+  "raw": "18683 ( CIVATA, SIVI GEÇİŞİ )",
+  "en": "18683 ( BOLT, FLUID PASSAGE )",
+  "ru": "18683 ( Болт, с каналом для жидкости )"
+ },
+ {
+  "raw": "51578 (DOLGU BOYU, ARAÇ BİLEŞENLERİ)",
+  "en": "51578 (FILLER NECK, VEHICULAR COMPONENTS)",
+  "ru": "51578 (Заливная горловина, автомобильные компоненты)"
+ },
+ {
+  "raw": "17271 (HORTUM, ÖNCEDEN ŞEKİLLENDİRİLMİŞ)",
+  "en": "17271 (HOSE, PREFORMED)",
+  "ru": "17271 (Шланг, предварительно отформованный)"
+ },
+ {
+  "raw": "05072 ( KAYIŞ, TUTUCU )",
+  "en": "05072 ( STRAP, RETAINING )",
+  "ru": "05072 ( Лента, фиксирующая )"
+ },
+ {
+  "raw": "03771 ( DİRSEK, BORU )",
+  "en": "03771 ( ELBOW, PIPE )",
+  "ru": "03771 ( Угольник, труба )"
+ },
+ {
+  "raw": "13208 ( RULMANLI, DÜZ, KENDİNDEN HİZALANAN )",
+  "en": "13208 ( BEARING, PLAIN, SELF-ALIGNING )",
+  "ru": "13208 ( Подшипник, скольжения, самоустанавливающийся )"
+ },
+ {
+  "raw": "20856 ( KAUÇUK YUVARLAK KESİT )",
+  "en": "20856 ( RUBBER ROUND SECTION )",
+  "ru": "20856 ( Резиновое круглое сечение )"
+ },
+ {
+  "raw": "08395 (SOĞUTUCU, SIVI, ŞANZIMAN)",
+  "en": "08395 (COOLER, FLUID, TRANSMISSION)",
+  "ru": "08395 (Охладитель, жидкостный, коробка передач)"
+ },
+ {
+  "raw": "21988 ( BAĞLANTI BAĞLANTISI, SERT )",
+  "en": "21988 ( COUPLING, RIGID )",
+  "ru": "21988 ( Соединение, жёсткое )"
+ }
+]

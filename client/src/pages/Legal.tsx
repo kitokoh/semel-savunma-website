@@ -12,13 +12,15 @@ export const LEGAL_DOCS: LegalDoc[] = [mesafeliSatis, kisiselVeriler, gizlilik, 
 
 /**
  * Titre ou chapeau dans la langue demandée. Les quatre documents sont rédigés
- * en TR / FR / AR / EN (issue #10) ; le russe, non traduit, retombe sur le
- * français — comme le rendu serveur, pour que les deux textes concordent.
+ * dans les cinq langues du site (TR / FR / AR / EN / RU) ; une langue inconnue
+ * retombe sur le français, comme le rendu serveur, pour que les deux textes
+ * concordent.
  */
 function pick(doc: LegalDoc, field: "title" | "intro", locale: string) {
   if (locale === "tr") return field === "title" ? doc.titleTr : doc.introTr;
   if (locale === "ar") return field === "title" ? doc.titleAr : doc.introAr;
   if (locale === "en") return field === "title" ? doc.titleEn : doc.introEn;
+  if (locale === "ru") return field === "title" ? doc.titleRu : doc.introRu;
   return field === "title" ? doc.titleFr : doc.introFr;
 }
 
@@ -26,12 +28,13 @@ function body(doc: LegalDoc, locale: string): LegalBlock[] {
   if (locale === "tr") return doc.bodyTr;
   if (locale === "ar") return doc.bodyAr;
   if (locale === "en") return doc.bodyEn;
+  if (locale === "ru") return doc.bodyRu;
   return doc.bodyFr;
 }
 
 /**
  * Ancre stable d'un titre : les titres des quatre documents sont rédigés dans
- * quatre langues, leur texte ne peut donc pas servir d'identifiant. Le rang du
+ * cinq langues, leur texte ne peut donc pas servir d'identifiant. Le rang du
  * titre dans le document, lui, ne change pas d'une langue à l'autre.
  */
 function headingId(index: number) {

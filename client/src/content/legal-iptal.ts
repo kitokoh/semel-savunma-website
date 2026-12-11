@@ -1,5 +1,6 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-iptal.en";
+import { titleRu, introRu, bodyRu } from "./legal-iptal.ru";
 
 /**
  * İptal ve İade Koşulları — annulation, retour et droit de rétractation.
@@ -21,6 +22,9 @@ export const iptalIade: LegalDoc = {
   titleEn: "Cancellation, return and right of withdrawal",
   introEn:
     "Modification, cancellation and return requests concerning your manufacturing and sourcing orders.",
+
+  titleRu,
+  introRu,
 
   bodyTr: [
     { kind: "h", text: "01 — Ticari siparişler" },
@@ -80,53 +84,53 @@ export const iptalIade: LegalDoc = {
     { kind: "h", text: "01 — Commandes commerciales" },
     {
       kind: "p",
-      text: "Pour les achats à but commercial ou professionnel, les caractéristiques du produit, la quantité, le prix, les conditions de paiement et de livraison sont fixés dans le devis et les documents de commande écrits acceptés par les parties. Envoyer une demande de devis depuis le site ne constitue pas en soi une commande.",
+      text: "Pour les achats à but commercial ou professionnel, les caractéristiques du produit, la quantité, le prix ainsi que les conditions de paiement et de livraison sont fixés dans le devis écrit et les documents de commande acceptés par les deux parties. Envoyer une demande de devis depuis le site ne constitue pas en soi une commande.",
     },
 
     { kind: "h", text: "02 — Modification et annulation de commande" },
     {
       kind: "p",
-      text: "Transmettez votre demande de modification ou d'annulation par écrit, avec votre numéro de commande. La demande est évaluée au regard des conditions de commande acceptées, du stade de fabrication ou d'approvisionnement et de la réglementation applicable. Le résultat et, le cas échéant, les conséquences financières sont notifiés par écrit.",
+      text: "Transmettez votre demande de modification ou d'annulation par écrit, en indiquant le numéro de commande. La demande est examinée au regard des conditions acceptées de la commande, du stade atteint par la fabrication ou l'approvisionnement et de la réglementation applicable. La réponse, et les conséquences financières qu'elle entraîne le cas échéant, sont notifiées par écrit.",
     },
     {
       kind: "p",
-      text: "Pour les travaux exécutés sur plan, échantillon ou cahier des charges propre au client, le stade atteint par la fabrication est également pris en compte. Aucun frais d'annulation automatique ni engagement de retour inconditionnel ne s'applique à toutes les commandes.",
+      text: "Pour les travaux exécutés sur plan, sur échantillon ou selon un cahier des charges propre au client, le stade atteint par la fabrication est également pris en compte. Les frais d'annulation automatiques et l'engagement de retour inconditionnel ne s'appliquent pas à toutes les commandes.",
     },
 
     { kind: "h", text: "03 — Produit manquant, endommagé ou non conforme" },
     {
       kind: "p",
-      text: "Si vous avez reçu un produit non conforme, manquant ou endommagé, contactez-nous. Le numéro de commande ou de facture, le numéro de pièce / NSN, la quantité et des photos montrant le problème facilitent l'examen. La solution appliquée à l'issue de l'examen est déterminée selon les conditions de commande et vos droits légaux.",
+      text: "Si le produit reçu n'est pas conforme, qu'il manque ou qu'il est endommagé, contactez-nous. Indiquer le numéro de commande ou de facture, le numéro de pièce / NSN et la quantité, et joindre des photos du problème, accélère l'examen. La solution retenue à l'issue de l'examen est arrêtée selon les conditions de commande et vos droits légaux.",
     },
 
     { kind: "h", text: "04 — Renvoi et remboursement" },
     {
       kind: "p",
-      text: "Contactez-nous avant l'expédition pour préciser l'adresse de retour et les modalités de transport. Emballez le produit de manière à éviter tout dommage pendant le transport et joignez les accessoires et documents concernés. Pour les commandes commerciales, les frais de retour et les conditions de remboursement sont déterminés selon les conditions de commande acceptées et la réglementation applicable.",
+      text: "Contactez-nous avant l'expédition afin de convenir de l'adresse de retour et des modalités de transport. Emballez le produit de manière à éviter tout dommage en transit et joignez les accessoires et documents concernés, s'il y en a. Pour les commandes commerciales, les frais de retour et les conditions de remboursement sont régis par les conditions acceptées de la commande et la réglementation applicable.",
     },
 
     { kind: "h", text: "05 — Formulaire de retour et d'annulation" },
     {
       kind: "p",
-      text: "Vos demandes de retour, d'annulation ou de panne peuvent être transmises via le formulaire d'annulation et de retour du site. Il reprend le numéro de commande, l'e-mail de contact, le type de demande et, si besoin, une description. La demande est enregistrée et transmise à l'équipe commerciale ; la réponse à la demande est communiquée par écrit.",
+      text: "Les demandes de retour, d'annulation ou de signalement de panne peuvent être transmises via le formulaire d'annulation et de retour du site. Le formulaire demande le numéro de commande, un e-mail de contact, le type de demande et, si besoin, une description. La demande est enregistrée et transmise au service commercial ; la réponse est communiquée par écrit.",
     },
     {
       kind: "p",
-      text: "L'usage du formulaire ne remplace pas la notification légale de rétractation décrite ci-dessous ; les deux moyens restent ouverts. Indiquer le numéro de commande, le numéro de pièce / NSN, la quantité et la date de livraison accélère l'examen.",
+      text: "L'usage du formulaire ne remplace pas la notification légale de rétractation décrite ci-dessous ; l'un ou l'autre de ces moyens peut être utilisé. Indiquer le numéro de commande, le numéro de pièce / NSN, la quantité et la date de livraison accélère l'examen.",
     },
 
     { kind: "h", text: "Opérations de consommation — droit de rétractation de 14 jours" },
     {
       kind: "p",
-      text: "Pour les achats à distance sans but commercial ou professionnel relevant de la réglementation consumériste, hors exceptions légales, il existe un droit de rétractation sans motif dans les 14 jours suivant la livraison. La notification peut être faite avant la livraison. Le produit est renvoyé dans les 14 jours suivant la notification de rétractation.",
+      text: "Pour les achats à distance conclus hors activité commerciale ou professionnelle et relevant du droit de la consommation, et sous réserve des exceptions légales, vous disposez d'un droit de rétractation sans motif dans les 14 jours suivant la livraison. La notification peut aussi être envoyée avant la livraison. Le produit doit être renvoyé dans les 14 jours suivant la notification de rétractation.",
     },
     {
       kind: "p",
-      text: "Le remboursement intervient dans les 14 jours suivant la remise au transporteur désigné ou, si un autre transporteur est utilisé, suivant la réception du produit par nos soins. En cas de rétractation avant livraison, le délai court à compter de la notification. Pour un retour effectué avec le transporteur désigné, ou si aucun transporteur n'a été indiqué, les frais de retour ne sont pas à la charge du consommateur. Le remboursement est effectué sans frais, en une seule fois, au moyen adapté au moyen de paiement utilisé.",
+      text: "Le remboursement intervient dans les 14 jours suivant la remise du produit au transporteur désigné ou, si un autre transporteur est utilisé, suivant la réception du produit par nos soins. En cas de rétractation avant livraison, le délai court à compter de la notification. Si le retour est effectué avec le transporteur désigné, ou si aucun transporteur n'a été indiqué, les frais de retour ne sont pas à la charge du consommateur. Le remboursement est effectué en une seule fois, sans frais supplémentaires, par le même moyen de paiement que celui utilisé.",
     },
     {
       kind: "p",
-      text: "Les produits préparés selon la demande spécifique ou le besoin personnel du client peuvent relever de l'exception légale au droit de rétractation. L'approvisionnement d'un produit standard sur commande ne crée pas à lui seul cette exception. Les droits relatifs aux produits défectueux sont réservés. La coordination du retour n'est pas une condition d'accord préalable à la notification de rétractation.",
+      text: "Les produits fabriqués selon la demande spécifique du client ou pour répondre à ses besoins personnels peuvent relever de l'exception légale au droit de rétractation. Fournir un produit standard sur commande ne crée pas à soi seul cette exception. Vos droits relatifs aux produits défectueux restent intacts. L'organisation du retour n'est pas une condition préalable à l'envoi de la notification de rétractation.",
     },
   ],
 
@@ -134,55 +138,57 @@ export const iptalIade: LegalDoc = {
     { kind: "h", text: "٠١ — الطلبات التجارية" },
     {
       kind: "p",
-      text: "في المشتريات ذات الغرض التجاري أو المهني تُحدَّد خصائص المنتج والكمية والسعر وشروط الدفع والتسليم في عرض السعر ومستندات الطلب المكتوبة المقبولة من الأطراف. ولا يُعد إرسال طلب عرض سعر من الموقع بحد ذاته طلبًا.",
+      text: "في المشتريات ذات الغرض التجاري أو المهني تُحدَّد خصائص المنتج والكمية والسعر وشروط الدفع والتسليم في عرض السعر ومستندات الطلب المكتوبة التي يقبلها الطرفان. ولا يُعدّ إرسال طلب عرض سعر عبر الموقع بحد ذاته إنشاءً لطلب.",
     },
 
     { kind: "h", text: "٠٢ — تعديل الطلب وإلغاؤه" },
     {
       kind: "p",
-      text: "أرسلوا طلب التعديل أو الإلغاء كتابيًا مع رقم الطلب. ويُقيَّم الطلب في ضوء شروط الطلب المقبولة ومرحلة التصنيع أو التوريد والتشريع المعمول به. وتُبلَّغ النتيجة والآثار المالية إن وجدت كتابيًا.",
+      text: "أرسلوا طلب التعديل أو الإلغاء كتابيًا مع ذكر رقم الطلب. ويُدرَس الطلب في ضوء الشروط المقبولة للطلب ومرحلة التصنيع أو التوريد والتشريع المعمول به. ويُبلَّغ القرار، والآثار المالية إن ترتبت عليه، كتابيًا.",
     },
     {
       kind: "p",
-      text: "في الأعمال المنفذة وفق رسم أو عيّنة أو مواصفات خاصة بالعميل، تُراعى أيضًا المرحلة التي بلغها التصنيع. ولا تُطبَّق رسوم إلغاء تلقائية أو التزام بإرجاع غير مشروط على جميع الطلبات.",
+      text: "في الأعمال المنفّذة وفق رسم أو عيّنة أو مواصفات خاصة بالعميل، تُراعى كذلك المرحلة التي بلغها التصنيع. ولا تسري رسوم الإلغاء التلقائية ولا الالتزام بالإرجاع غير المشروط على جميع الطلبات.",
     },
 
     { kind: "h", text: "٠٣ — منتج ناقص أو تالف أو غير مطابق" },
     {
       kind: "p",
-      text: "إذا استلمتم منتجًا غير مطابق أو ناقصًا أو تالفًا، تواصلوا معنا. رقم الطلب أو الفاتورة ورقم القطعة / NSN والكمية وصور توضح المشكلة تسهّل الفحص. ويُحدَّد الحل المطبق بعد الفحص وفق شروط الطلب وحقوقكم القانونية.",
+      text: "إذا استلمتم منتجًا غير مطابق أو ناقصًا أو تالفًا، فتواصلوا معنا. وذكر رقم الطلب أو الفاتورة ورقم القطعة / NSN والكمية وإرفاق صور تُظهر المشكلة يُسهّل الفحص. ويُتَّخذ القرار بعد الفحص وفق شروط الطلب وحقوقكم القانونية.",
     },
 
     { kind: "h", text: "٠٤ — إعادة الإرسال واسترداد الثمن" },
     {
       kind: "p",
-      text: "تواصلوا معنا قبل الشحن لتحديد عنوان الإرجاع وترتيبات النقل. غلّفوا المنتج بما يمنع تلفه أثناء النقل، وأرفقوا الملحقات والمستندات ذات الصلة إن وجدت. وفي الطلبات التجارية تُحدَّد تكاليف الإرجاع وشروط الاسترداد وفق شروط الطلب المقبولة والتشريع المعمول به.",
+      text: "تواصلوا معنا قبل الشحن لتحديد عنوان الإرجاع وترتيبات النقل. وغلّفوا المنتج بما يمنع تلفه أثناء النقل، وأرفقوا الملحقات والمستندات ذات الصلة إن وُجدت. وفي الطلبات التجارية تُحدَّد تكاليف الإرجاع وشروط الاسترداد وفق الشروط المقبولة للطلب والتشريع المعمول به.",
     },
 
     { kind: "h", text: "٠٥ — نموذج الإبلاغ عن الإرجاع والإلغاء" },
     {
       kind: "p",
-      text: "يمكن إرسال طلبات الإرجاع أو الإلغاء أو العطل عبر نموذج الإلغاء والإرجاع في الموقع. ويتضمن النموذج رقم الطلب وبريد التواصل ونوع الطلب ووصفًا اختياريًا. ويُسجَّل الإبلاغ ويُحال إلى الفريق التجاري، ويُبلَّغ الرد على الطلب كتابيًا.",
+      text: "يمكن إرسال طلبات الإرجاع أو الإلغاء أو الإبلاغ عن عطل عبر نموذج الإلغاء والإرجاع في الموقع. ويتضمن النموذج رقم الطلب وبريد الاتصال ونوع الطلب ووصفًا اختياريًا. ويُسجَّل الإشعار ويُحال إلى القسم التجاري، ويُبلَّغ الرد كتابيًا.",
     },
     {
       kind: "p",
-      text: "لا يحل استخدام النموذج محل الإشعار القانوني بحق العدول الموصوف أدناه، ويمكن استخدام الطريقتين. ويسرّع ذكر رقم الطلب ورقم القطعة / NSN والكمية وتاريخ التسليم عملية الفحص.",
+      text: "لا يحلّ استخدام النموذج محل الإشعار القانوني بحق العدول الموصوف أدناه، ويمكن استخدام الطريقتين. ويُسرّع ذكر رقم الطلب ورقم القطعة / NSN والكمية وتاريخ التسليم عملية الفحص.",
     },
 
     { kind: "h", text: "معاملات المستهلك — حق العدول خلال ١٤ يومًا" },
     {
       kind: "p",
-      text: "في المشتريات عن بُعد غير التجارية أو المهنية الخاضعة لتشريع حماية المستهلك، وخلافًا للاستثناءات القانونية، يوجد حق عدول دون إبداء سبب خلال ١٤ يومًا من التسليم. ويمكن الإشعار قبل التسليم. ويُعاد المنتج خلال ١٤ يومًا من الإشعار بالعدول.",
+      text: "في المشتريات عن بُعد التي لا تُجرى لأغراض تجارية أو مهنية وتخضع لتشريع حماية المستهلك، ومع مراعاة الاستثناءات القانونية، للمستهلك حق العدول دون إبداء سبب خلال ١٤ يومًا من التسليم. ويمكن توجيه الإشعار قبل التسليم أيضًا. ويُعاد المنتج خلال ١٤ يومًا من الإشعار بالعدول.",
     },
     {
       kind: "p",
-      text: "يُجرى الاسترداد خلال ١٤ يومًا من التسليم إلى الناقل المعلن، أو من وصول المنتج إلينا إذا استُخدم ناقل آخر. وفي العدول قبل التسليم تبدأ المدة من الإشعار. وفي الإرجاع عبر الناقل المعلن، أو إذا لم يُعلن ناقل، لا تُحمَّل تكاليف الإرجاع على المستهلك. ويُجرى الاسترداد دون رسوم ودفعة واحدة وبالوسيلة المناسبة لوسيلة الدفع المستخدمة.",
+      text: "تُردّ المبالغ خلال ١٤ يومًا من تسليم المنتج إلى الناقل المعلن، أو من وصول المنتج إلينا إذا استُخدم ناقل آخر. وفي العدول قبل التسليم تبدأ المدة من تاريخ الإشعار. وإذا تم الإرجاع عبر الناقل المعلن، أو لم يُعلن ناقل، فلا تُحمَّل تكاليف الإرجاع على المستهلك. ويُجرى الاسترداد دفعة واحدة، دون رسوم إضافية، وبالوسيلة نفسها التي تم بها الدفع.",
     },
     {
       kind: "p",
-      text: "قد تخضع المنتجات المُعدّة وفق طلب خاص أو حاجة شخصية للعميل للاستثناء القانوني من حق العدول. ولا يُنشئ توريد منتج قياسي بناءً على طلب هذا الاستثناء بحد ذاته. وتُحفظ الحقوق المتعلقة بالمنتج المعيب. ولا يُعد تنسيق الإرجاع شرط موافقة مسبقة للإشعار بالعدول.",
+      text: "قد تخضع المنتجات المُعدّة وفق طلب خاص أو لتلبية حاجة شخصية للعميل للاستثناء القانوني من حق العدول. ولا يُنشئ توريد منتج قياسي بناءً على طلب هذا الاستثناء بحد ذاته. وتظل الحقوق المتعلقة بالمنتج المعيب قائمة. ولا يُعدّ تنسيق الإرجاع شرطًا مسبقًا لتوجيه الإشعار بالعدول.",
     },
   ],
 
   bodyEn,
+
+  bodyRu,
 };

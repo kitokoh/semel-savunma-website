@@ -1,9 +1,17 @@
 node_modules/
+.pnpm-store/
 dist/
 .env
 .env.*
 !.env.example
+!.env.production.example
+*.apk
+*.jks
+*.keystore
 .webapp-logs/
 *.log
 .DS_Store
 package-lock.json
+
+# Outils et sauvegardes locaux du bot
+.abacusai-bot/

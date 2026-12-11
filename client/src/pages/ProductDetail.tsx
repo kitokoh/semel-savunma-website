@@ -3,7 +3,7 @@ import { Link, useRoute } from "wouter";
 import { ZoomIn } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n, pickLocalized, useCompany } from "@/i18n/I18nProvider";
+import { useI18n, pickLocalized, useCompany, localeTagOf } from "@/i18n/I18nProvider";
 import { INC_TRANSLATIONS, translateTrDate } from "@/content/inc-translations";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { ImageLightbox } from "@/components/ImageLightbox";
@@ -72,7 +72,7 @@ export default function ProductDetail() {
     const byName = new Map<string, string>();
     for (const c of categories.data ?? []) {
       const label = pickLocalized(c, "name", locale);
-      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr]) {
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr, c.nameRu]) {
         if (raw && !byName.has(raw)) byName.set(raw, label);
       }
     }
@@ -422,8 +422,6 @@ export default function ProductDetail() {
  */
 function ProductReviews({ productId }: { productId: string }) {
   const { t, locale } = useI18n();
-  const localeTag =
-    locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
   const { user } = useAuth();
   const utils = trpc.useUtils();
   const reviews = trpc.products.reviews.useQuery({ productId });
@@ -468,7 +466,7 @@ function ProductReviews({ productId }: { productId: string }) {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-medium text-ink">{r.authorName}</p>
                     <p className="font-mono text-[0.625rem] text-muted-foreground">
-                      {new Date(r.createdAt).toLocaleDateString(localeTag, { dateStyle: "medium" })}
+                      {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                     </p>
                   </div>
                   <p className="mt-1 text-[0.75rem] text-brand" aria-label={`${r.rating} / 5`}>

@@ -243,21 +243,21 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/kurumsal/arge"');
     expect(html).toContain('hreflang="ar" href="https://semelsavunma.com.tr/ar/kurumsal/arge"');
     expect(html).toContain('hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"');
-    // Pas de variante RU : ce contenu n'existe pas en russe.
+    // Les cinq langues sont rédigées : le russe a sa variante.
     expect(html).toContain('hreflang="en" href="https://semelsavunma.com.tr/en/kurumsal/arge"');
-    expect(html).not.toContain('hreflang="ru"');
+    expect(html).toContain('hreflang="ru" href="https://semelsavunma.com.tr/ru/kurumsal/arge"');
     expect(html).toContain('<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>');
     expect(html).toContain('"@type":"WebPage"');
     expect(html).not.toContain("<title>app</title>");
   });
 
-  it("institutionnel : le russe, non rédigé, est canonisé sur le turc", async () => {
+  it("institutionnel : le russe sert sa propre page, canonisée sur /ru", async () => {
     const html = await seo.renderPageAsync({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
 
-    expect(html).toContain('<html lang="tr" dir="ltr">');
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/tr/kurumsal/tedarik"');
-    // Page TR de repli, pas la page 1 du tableau (ar-ge).
-    expect(html).toContain("<h1>Doğru parçaya ulaşmak, doğru tanımlamayla başlar.</h1>");
+    expect(html).toContain('<html lang="ru" dir="ltr">');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/ru/kurumsal/tedarik"');
+    // Page RU « tedarik », pas la page 1 du tableau (ar-ge).
+    expect(html).toContain("<h1>Чтобы найти нужную деталь, начните с точного описания.</h1>");
   });
 
   it("légal : titre, description, canonical et corps complet depuis le contenu", async () => {
@@ -273,13 +273,13 @@ describe("pages institutionnelles et légales", () => {
     expect(html).not.toContain("<title>app</title>");
   });
 
-  it("légal : EN et RU reprennent le texte français et le canonisent", async () => {
+  it("légal : le russe sert le texte russe et le canonise sur /ru", async () => {
     const html = await seo.renderPageAsync({ pathname: "/ru/yasal/gizlilik-ve-guvenlik", html: SHELL });
 
-    expect(html).toContain('<html lang="fr" dir="ltr">');
-    expect(html).toContain("<title>Confidentialité et sécurité — Semel Savunma</title>");
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"');
-    // x-default = la langue servie ici (FR), pas le TR des pages institutionnelles.
+    expect(html).toContain('<html lang="ru" dir="ltr">');
+    expect(html).toContain("<title>Конфиденциальность и безопасность — Semel Savunma</title>");
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/ru/yasal/gizlilik-ve-guvenlik"');
+    // x-default = la langue de repli des pages légales (FR).
     expect(html).toContain(
       'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
     );
@@ -304,14 +304,14 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain('"name":"TITRE ADMIN"');
   });
 
-  it("institutionnel : le russe lit l'override de sa langue de repli", async () => {
+  it("institutionnel : le russe lit l'override de sa propre langue", async () => {
     const html = await seo.renderPage(
       { pathname: "/ru/kurumsal/tedarik", html: SHELL },
-      override("/kurumsal/tedarik", "tr", { title: "TITRE TURC ADMIN" }),
+      override("/kurumsal/tedarik", "ru", { title: "ЗАГОЛОВОК АДМИН" }),
     );
 
-    // La page RU sert le texte TR : c'est donc l'override TR qui s'applique.
-    expect(html).toContain("<title>TITRE TURC ADMIN</title>");
+    // La page RU sert le texte RU : c'est donc l'override RU qui s'applique.
+    expect(html).toContain("<title>ЗАГОЛОВОК АДМИН</title>");
   });
 
   it("légal : le titre de l'admin s'applique, une description vide retombe sur l'intro", async () => {

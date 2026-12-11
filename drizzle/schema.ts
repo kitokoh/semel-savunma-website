@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb, primaryKey, numeric, date } from "drizzle-orm/pg-core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SYSTEM TABLE — managed by the scaffold. The Agent MUST NOT redefine or drop
@@ -12,8 +12,34 @@ export const users = pgTable("users", {
   name: text("name"),
   phone: text("phone"),
   company: text("company"),
+  /**
+   * Langue de l'interface du client (tr | fr | en | ar | ru). Sert notamment à
+   * écrire les e-mails de suivi de commande dans la langue qu'il lit.
+   */
+  locale: text("locale").notNull().default("tr"),
   role: text("role").notNull().default("user"), // 'user' | 'admin'
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Provider credentials are encrypted with an application-derived AES-GCM key. */
+export const integrationSettings = pgTable("integration_settings", {
+  provider: text("provider").primaryKey(),
+  settings: jsonb("settings").$type<Record<string, string>>().notNull().default({}),
+  secretCiphertext: text("secret_ciphertext"),
+  secretIv: text("secret_iv"),
+  secretTag: text("secret_tag"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A customer must explicitly opt in before transactional WhatsApp notices. */
+export const userNotificationPreferences = pgTable("user_notification_preferences", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  emailEnabled: boolean("email_enabled").notNull().default(true),
+  whatsappEnabled: boolean("whatsapp_enabled").notNull().default(false),
+  whatsappPhone: text("whatsapp_phone"),
+  whatsappConsentAt: timestamp("whatsapp_consent_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // SYSTEM TABLE — managed by the scaffold, written by server/_core/storage.ts.
@@ -49,6 +75,8 @@ export const productCategories = pgTable(
     nameFr: text("name_fr").notNull(),
     nameEn: text("name_en").notNull(),
     nameAr: text("name_ar").notNull(),
+    /** Nom russe (migration 0037) : absent = repli sur l'anglais. */
+    nameRu: text("name_ru"),
     /** Bandeau visuel de la catégorie. */
     imageKey: text("image_key"),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -113,6 +141,109 @@ export const products = pgTable(
   ],
 );
 
+/** Prix internes par référence, planifiés sur une période et invisibles au catalogue public. */
+export const productPrices = pgTable(
+  "product_prices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    currency: text("currency").notNull().default("EUR"),
+    validFrom: date("valid_from").notNull(),
+    validUntil: date("valid_until"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("product_prices_product_period_idx").on(t.productId, t.validFrom, t.validUntil)],
+);
+
+/** Accès séparé au magasin : seuls les comptes explicitement autorisés opèrent. */
+export const inventoryAccess = pgTable(
+  "inventory_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("operator"), // viewer | operator | manager
+    grantedBy: uuid("granted_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inventory_access_user_uq").on(t.userId), index("inventory_access_role_idx").on(t.role)],
+);
+
+/** Réglages du magasin. Les fonctions sont proposées aux opérateurs, jamais imposées à chaque mouvement. */
+export const inventorySettings = pgTable("inventory_settings", {
+  id: integer("id").primaryKey().default(1),
+  lotsEnabled: boolean("lots_enabled").notNull().default(true),
+  serialsEnabled: boolean("serials_enabled").notNull().default(true),
+  locationsEnabled: boolean("locations_enabled").notNull().default(true),
+  enabledCodeTypes: text("enabled_code_types").array().notNull().default(sql`ARRAY['qrCode']::text[]`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const inventoryLocations = pgTable(
+  "inventory_locations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull(), // ex. MAG-A / R02-B04
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inventory_locations_code_uq").on(t.code), index("inventory_locations_active_idx").on(t.active)],
+);
+
+/** Stock en vrac par référence/lot/emplacement, ou une ligne par numéro de série. */
+export const inventoryBalances = pgTable(
+  "inventory_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    stockKey: text("stock_key").notNull(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+    lotCode: text("lot_code"),
+    serialCode: text("serial_code"),
+    locationId: uuid("location_id").references(() => inventoryLocations.id, { onDelete: "set null" }),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("inventory_balances_stock_key_uq").on(t.stockKey),
+    uniqueIndex("inventory_balances_serial_uq").on(t.serialCode).where(sql`${t.serialCode} IS NOT NULL`),
+    index("inventory_balances_product_idx").on(t.productId),
+    index("inventory_balances_location_idx").on(t.locationId),
+  ],
+);
+
+/** Journal immuable : une opération mobile est idempotente par identifiant client. */
+export const inventoryMovements = pgTable(
+  "inventory_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+    action: text("action").notNull(),
+    quantity: integer("quantity").notNull(),
+    lotCode: text("lot_code"),
+    lotCodes: text("lot_codes").array().notNull().default(sql`ARRAY[]::text[]`),
+    serialCodes: text("serial_codes").array().notNull().default(sql`ARRAY[]::text[]`),
+    fromLocationId: uuid("from_location_id").references(() => inventoryLocations.id, { onDelete: "set null" }),
+    toLocationId: uuid("to_location_id").references(() => inventoryLocations.id, { onDelete: "set null" }),
+    reference: text("reference"),
+    note: text("note"),
+    actorId: uuid("actor_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("inventory_movements_operation_uq").on(t.clientOperationId),
+    index("inventory_movements_created_idx").on(t.createdAt),
+    index("inventory_movements_product_idx").on(t.productId),
+  ],
+);
+
 /** Demandes de devis envoyées depuis le formulaire public. */
 export const quoteRequests = pgTable(
   "quote_requests",
@@ -130,6 +261,12 @@ export const quoteRequests = pgTable(
     status: text("status").notNull().default("new"), // new | read | quoted | closed
     emailSent: boolean("email_sent").notNull().default(false),
     emailError: text("email_error"),
+    quotationUnitPrice: numeric("quotation_unit_price", { precision: 14, scale: 2 }),
+    quotationCurrency: text("quotation_currency"),
+    quotationValidUntil: date("quotation_valid_until"),
+    quotationAdminNote: text("quotation_admin_note"),
+    quotationSentAt: timestamp("quotation_sent_at", { withTimezone: true }),
+    quotationEmailId: text("quotation_email_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -203,6 +340,40 @@ export const orderItems = pgTable(
     quantity: integer("quantity").notNull().default(1),
   },
   (t) => [index("order_items_order_idx").on(t.orderId)],
+);
+
+/**
+ * Documents d'une commande, notamment pour un acheteur à l'étranger :
+ * le devis d'abord, puis la facture proforma, puis la facture, puis les
+ * documents de transport. L'admin en dépose, le client les télécharge ; les
+ * documents générés (récapitulatif PDF) sont marqués `generated`.
+ */
+export const orderDocuments = pgTable(
+  "order_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** quote | proforma | invoice | packing | transport | custom */
+    kind: text("kind").notNull().default("invoice"),
+    /** Nom lisible par le client, dans sa langue. */
+    title: text("title").notNull(),
+    fileName: text("file_name").notNull(),
+    /** Le fichier vit dans le stockage de l'application, pas en base. */
+    storageKey: text("storage_key"),
+    size: bigint("size", { mode: "number" }),
+    contentType: text("content_type"),
+    /** true = produit par le site (récapitulatif PDF), false = déposé par l'admin. */
+    generated: boolean("generated").notNull().default(false),
+    locale: text("locale").notNull().default("tr"),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("order_documents_order_idx").on(t.orderId),
+    index("order_documents_created_idx").on(t.createdAt),
+  ],
 );
 
 /** Chronologie de suivi : un événement par changement de statut. */
