@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { trpc, makeTrpcClient } from "./_core/trpc";
 import { AuthProvider } from "./_core/useAuth";
 import { ErrorBoundary } from "./_core/ErrorBoundary";
+import { ContentProvider } from "./i18n/ContentProvider";
 import App from "./App";
 import "./index.css";
 
@@ -13,9 +14,11 @@ function Root() {
   return (
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <ContentProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ContentProvider>
       </QueryClientProvider>
     </trpc.Provider>
   );

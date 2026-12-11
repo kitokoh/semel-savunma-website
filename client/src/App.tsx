@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
 import { useAuth } from "./_core/useAuth";
-import { ContentProvider } from "./i18n/ContentProvider";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
@@ -449,9 +448,9 @@ function LocalizedRoutes() {
 
 export default function App() {
   return (
-    <ContentProvider>
+    <>
       <PageTransition />
       <LocalizedRoutes />
-    </ContentProvider>
+    </>
   );
 }
