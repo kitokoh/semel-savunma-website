@@ -5,6 +5,17 @@
 export type ContentMeta = { page: string; section: string; label: string };
 
 export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
+  "auth.forgotTitle": { page: "admin", section: "auth", label: "Mot de passe oublié" },
+  "auth.forgotHint": { page: "admin", section: "auth", label: "Saisissez l'e-mail de votre compte : un lien de réinitialisation vous …" },
+  "auth.sendLink": { page: "admin", section: "auth", label: "Envoyer le lien" },
+  "auth.forgotDone": { page: "admin", section: "auth", label: "Si cette adresse est enregistrée, un lien de réinitialisation a été en…" },
+  "auth.devToken": { page: "admin", section: "auth", label: "Code de développement" },
+  "auth.resetNow": { page: "admin", section: "auth", label: "Réinitialiser" },
+  "auth.resetTitle": { page: "admin", section: "auth", label: "Nouveau mot de passe" },
+  "auth.token": { page: "admin", section: "auth", label: "Code de réinitialisation" },
+  "auth.reset": { page: "admin", section: "auth", label: "Enregistrer le mot de passe" },
+  "auth.resetDone": { page: "admin", section: "auth", label: "Votre mot de passe est mis à jour. Vous pouvez vous connecter." },
+  "acc.print": { page: "admin", section: "acc", label: "Imprimer" },
   "nav.home": { page: "global", section: "nav", label: "Accueil" },
   "nav.company": { page: "corporate", section: "nav", label: "Entreprise" },
   "nav.capabilities": { page: "corporate", section: "nav", label: "Activités" },
@@ -549,6 +560,9 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "adm.notAdmin": { page: "admin", section: "adm", label: "Cette page est réservée aux administrateurs." },
   "adm.notAdminHint": { page: "admin", section: "adm", label: "Votre compte n'a pas le rôle administrateur." },
   "adm.backToSite": { page: "admin", section: "adm", label: "Retour au site" },
+  "adm.mobileAppTitle": { page: "admin", section: "adm", label: "Application mobile Semel Stock" },
+  "adm.mobileAppHint": { page: "admin", section: "adm", label: "Téléchargez le paquet Android de test compilé par le dernier CI/CD." },
+  "adm.mobileAppDownload": { page: "admin", section: "adm", label: "Télécharger l’APK de test" },
   "adm.orderDetail": { page: "admin", section: "adm", label: "Détail de la commande" },
   "adm.items": { page: "admin", section: "adm", label: "Lignes de commande" },
   "adm.customerNote": { page: "admin", section: "adm", label: "Note du client" },

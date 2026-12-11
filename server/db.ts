@@ -6,6 +6,11 @@ import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
   favorites,
+  inventoryAccess,
+  inventoryBalances,
+  inventoryLocations,
+  inventoryMovements,
+  inventorySettings,
   newsletterSubscribers,
   orderEvents,
   orderItems,
@@ -25,6 +30,129 @@ export class DuplicateCodeError extends Error {}
 export class EmptyOrderError extends Error {}
 export class UnknownProductError extends Error {}
 export class OrderNotFoundError extends Error {}
+export class InventoryUserNotFoundError extends Error {}
+export class DuplicateInventoryLocationError extends Error {}
+
+// ── Stock mobile ──────────────────────────────────────────────────────────
+export async function getInventorySettings() {
+  const [current] = await db.select().from(inventorySettings).where(eq(inventorySettings.id, 1)).limit(1);
+  if (current) return current;
+  const [created] = await db.insert(inventorySettings).values({ id: 1 }).onConflictDoNothing().returning();
+  if (created) return created;
+  const [raced] = await db.select().from(inventorySettings).where(eq(inventorySettings.id, 1)).limit(1);
+  return raced!;
+}
+
+export async function saveInventorySettings(input: {
+  lotsEnabled: boolean; serialsEnabled: boolean; locationsEnabled: boolean; enabledCodeTypes: string[]; updatedBy: string;
+}) {
+  const [row] = await db.insert(inventorySettings).values({ id: 1, ...input })
+    .onConflictDoUpdate({
+      target: inventorySettings.id,
+      set: { lotsEnabled: input.lotsEnabled, serialsEnabled: input.serialsEnabled, locationsEnabled: input.locationsEnabled,
+        enabledCodeTypes: input.enabledCodeTypes, updatedBy: input.updatedBy, updatedAt: new Date() },
+    }).returning();
+  return row;
+}
+
+export async function listInventoryProducts(term?: string, limit = 50, offset = 0) {
+  const filters = [eq(products.active, true)];
+  const normalized = term?.trim();
+  if (normalized) {
+    const like = `%${normalized}%`;
+    filters.push(or(ilike(products.code, like), ilike(products.stockCode, like), ilike(products.nsn, like),
+      ilike(products.nameTr, like), ilike(products.nameFr, like), ilike(products.nameEn, like))!);
+  }
+  return db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
+    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, imageKey: products.imageKey })
+    .from(products).where(and(...filters)).orderBy(asc(products.code)).limit(limit).offset(offset);
+}
+
+export async function listInventoryBalances(term?: string, limit = 150) {
+  const normalized = term?.trim();
+  const filters = normalized ? or(ilike(products.code, `%${normalized}%`), ilike(products.nameTr, `%${normalized}%`),
+    ilike(inventoryBalances.lotCode, `%${normalized}%`), ilike(inventoryBalances.serialCode, `%${normalized}%`),
+    ilike(inventoryLocations.code, `%${normalized}%`)) : undefined;
+  return db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
+    name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryBalances.lotCode, serialCode: inventoryBalances.serialCode,
+    locationId: inventoryBalances.locationId, locationCode: inventoryLocations.code, locationName: inventoryLocations.name,
+    quantity: inventoryBalances.quantity, updatedAt: inventoryBalances.updatedAt })
+    .from(inventoryBalances).innerJoin(products, eq(products.id, inventoryBalances.productId))
+    .leftJoin(inventoryLocations, eq(inventoryLocations.id, inventoryBalances.locationId))
+    .where(filters).orderBy(desc(inventoryBalances.updatedAt)).limit(limit);
+}
+
+export async function getInventorySummary() {
+  const [totals] = await db.select({
+    quantity: sql<number>`coalesce(sum(${inventoryBalances.quantity}), 0)::int`,
+    references: sql<number>`count(distinct ${inventoryBalances.productId})::int`,
+    serials: sql<number>`count(*) filter (where ${inventoryBalances.serialCode} is not null)::int`,
+    lots: sql<number>`count(distinct ${inventoryBalances.lotCode}) filter (where ${inventoryBalances.lotCode} is not null)::int`,
+  }).from(inventoryBalances);
+  const [locationCount] = await db.select({ count: sql<number>`count(*)::int` }).from(inventoryLocations).where(eq(inventoryLocations.active, true));
+  return { ...totals, locations: locationCount?.count ?? 0 };
+}
+
+export async function listInventoryMovements(limit = 50) {
+  return db.select({ id: inventoryMovements.id, action: inventoryMovements.action, quantity: inventoryMovements.quantity,
+    code: products.code, name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryMovements.lotCode, lotCodes: inventoryMovements.lotCodes,
+    serialCodes: inventoryMovements.serialCodes, reference: inventoryMovements.reference, note: inventoryMovements.note,
+    fromLocationId: inventoryMovements.fromLocationId, toLocationId: inventoryMovements.toLocationId,
+    actor: users.name, actorEmail: users.email, createdAt: inventoryMovements.createdAt })
+    .from(inventoryMovements).innerJoin(products, eq(products.id, inventoryMovements.productId))
+    .innerJoin(users, eq(users.id, inventoryMovements.actorId)).orderBy(desc(inventoryMovements.createdAt)).limit(limit);
+}
+
+export async function listInventoryLocations(includeInactive = false) {
+  return db.select().from(inventoryLocations)
+    .where(includeInactive ? undefined : eq(inventoryLocations.active, true)).orderBy(asc(inventoryLocations.code));
+}
+
+export async function createInventoryLocation(input: { code: string; name: string; createdBy: string }) {
+  try {
+    const [row] = await db.insert(inventoryLocations).values({ code: input.code.trim().toUpperCase(), name: input.name.trim(), createdBy: input.createdBy }).returning();
+    return row;
+  } catch (error) {
+    if (isUniqueViolation(error, "inventory_locations_code_uq")) throw new DuplicateInventoryLocationError();
+    throw error;
+  }
+}
+
+export async function setInventoryLocationActive(id: string, active: boolean) {
+  const [row] = await db.update(inventoryLocations).set({ active, updatedAt: new Date() }).where(eq(inventoryLocations.id, id)).returning();
+  return row ?? null;
+}
+
+export async function inventoryRoleForUser(userId: string) {
+  const [row] = await db.select({ role: inventoryAccess.role }).from(inventoryAccess).where(eq(inventoryAccess.userId, userId)).limit(1);
+  return row?.role ?? null;
+}
+
+export async function listInventoryAccess() {
+  return db.select({ id: inventoryAccess.id, userId: inventoryAccess.userId, email: users.email, name: users.name,
+    role: inventoryAccess.role, createdAt: inventoryAccess.createdAt })
+    .from(inventoryAccess).innerJoin(users, eq(users.id, inventoryAccess.userId)).orderBy(asc(users.email));
+}
+
+export async function grantInventoryAccess(input: { email: string; role: "viewer" | "operator" | "manager"; grantedBy: string }) {
+  const [account] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email.trim().toLowerCase())).limit(1);
+  if (!account) throw new InventoryUserNotFoundError();
+  const [row] = await db.insert(inventoryAccess).values({ userId: account.id, role: input.role, grantedBy: input.grantedBy })
+    .onConflictDoUpdate({ target: inventoryAccess.userId, set: { role: input.role, grantedBy: input.grantedBy } }).returning();
+  return row;
+}
+
+export async function revokeInventoryAccess(id: string) {
+  const rows = await db.delete(inventoryAccess).where(eq(inventoryAccess.id, id)).returning({ id: inventoryAccess.id });
+  return rows.length > 0;
+}
+
+export async function applyInventoryOperation(payload: Record<string, unknown>, actorId: string) {
+  const result = await db.execute(sql`select apply_inventory_operation(${JSON.stringify(payload)}::jsonb, ${actorId}::uuid) as result`);
+  const rows = (result as { rows?: { result?: unknown }[] }).rows ?? [];
+  const value = rows[0]?.result;
+  return typeof value === "string" ? JSON.parse(value) as Record<string, unknown> : (value ?? {}) as Record<string, unknown>;
+}
 
 // ── Products ────────────────────────────────────────────────────────────────
 export type ProductInput = {
@@ -696,7 +824,7 @@ export async function orderStats() {
 /** Contact details of the customer who owns an order (for status e-mails). */
 export async function getOrderCustomerEmail(orderId: string) {
   const [row] = await db
-    .select({ email: users.email, name: users.name })
+    .select({ email: users.email, name: users.name, locale: users.locale })
     .from(orders)
     .innerJoin(users, eq(orders.userId, users.id))
     .where(eq(orders.id, orderId))

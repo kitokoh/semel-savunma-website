@@ -47,6 +47,7 @@ const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
 const AdminMedia = lazy(() => import("./pages/admin/cms/AdminMedia"));
 const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
 const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
+const AdminEmails = lazy(() => import("./pages/admin/AdminEmails"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
@@ -379,6 +380,11 @@ function LocalizedRoutes() {
         <Route path="/admin/historique">
           <AdminOnly>
             <AdminHistory />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/emails">
+          <AdminOnly>
+            <AdminEmails />
           </AdminOnly>
         </Route>
 

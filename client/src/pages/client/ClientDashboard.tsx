@@ -1,7 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
 }
 
 export default function ClientDashboard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const orders = trpc.orders.mine.useQuery();
 
   const rows = orders.data ?? [];
@@ -204,7 +204,7 @@ export default function ClientDashboard() {
                       {o.reference}
                     </td>
                     <td className="whitespace-nowrap text-muted-foreground">
-                      {new Date(o.createdAt).toLocaleDateString()}
+                      {new Date(o.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                     </td>
                     <td className="text-muted-foreground">{o.items.length}</td>
                     <td>

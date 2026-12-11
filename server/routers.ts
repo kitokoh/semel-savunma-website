@@ -93,11 +93,13 @@ const authRouter = router({
         email: z.email(),
         password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères."),
         name: z.string().min(1).max(120).optional(),
+        /** Langue de l'interface : sert aux e-mails de suivi de commande. */
+        locale: z.enum(["tr", "fr", "en", "ar", "ru"]).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        const user = await registerLocalUser(input.email, input.password, input.name);
+        const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
         return user;
       } catch (e: unknown) {
@@ -301,6 +303,107 @@ const productsRouter = router({
         throw e;
       }
     }),
+});
+
+// ── Stock mobile ───────────────────────────────────────────────────────────
+const inventoryProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const role = ctx.user.role === "admin" ? "manager" : await q.inventoryRoleForUser(ctx.user.id);
+  if (role !== "manager" && role !== "operator" && role !== "viewer") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Ce compte n’a pas accès au magasin." });
+  }
+  return next({ ctx: { ...ctx, inventoryRole: role } });
+});
+
+const inventoryOperatorProcedure = inventoryProcedure.use(({ ctx, next }) => {
+  if (ctx.inventoryRole !== "operator" && ctx.inventoryRole !== "manager") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Le rôle magasin en lecture seule ne peut pas modifier le stock." });
+  }
+  return next({ ctx });
+});
+
+const inventoryManagerProcedure = inventoryProcedure.use(({ ctx, next }) => {
+  if (ctx.inventoryRole !== "manager") throw new TRPCError({ code: "FORBIDDEN", message: "Réservé au responsable magasin." });
+  return next({ ctx });
+});
+
+const inventoryRouter = router({
+  me: inventoryProcedure.query(({ ctx }) => ({ user: ctx.user, role: ctx.inventoryRole })),
+  settings: inventoryProcedure.query(() => q.getInventorySettings()),
+  saveSettings: inventoryManagerProcedure
+    .input(z.object({
+      lotsEnabled: z.boolean(),
+      serialsEnabled: z.boolean(),
+      locationsEnabled: z.boolean(),
+      enabledCodeTypes: z.array(z.enum(["qrCode", "dataMatrix", "code128"])).min(1).max(3),
+    }))
+    .mutation(({ ctx, input }) => q.saveInventorySettings({ ...input, updatedBy: ctx.user.id })),
+  products: inventoryProcedure
+    .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(50), offset: z.number().int().min(0).max(100000).default(0) }))
+    .query(({ input }) => q.listInventoryProducts(input.term, input.limit, input.offset)),
+  balances: inventoryProcedure
+    .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(200).default(150) }))
+    .query(({ input }) => q.listInventoryBalances(input.term, input.limit)),
+  summary: inventoryProcedure.query(() => q.getInventorySummary()),
+  movements: inventoryProcedure.input(z.object({ limit: z.number().int().min(1).max(100).default(50) }))
+    .query(({ input }) => q.listInventoryMovements(input.limit)),
+  locations: inventoryProcedure.query(() => q.listInventoryLocations()),
+  createLocation: inventoryManagerProcedure
+    .input(z.object({ code: z.string().trim().min(1).max(60), name: z.string().trim().min(1).max(120) }))
+    .mutation(async ({ ctx, input }) => {
+      try { return await q.createInventoryLocation({ ...input, createdBy: ctx.user.id }); }
+      catch (error) {
+        if (error instanceof q.DuplicateInventoryLocationError) throw new TRPCError({ code: "CONFLICT", message: "Ce code d’emplacement existe déjà." });
+        throw error;
+      }
+    }),
+  setLocationActive: inventoryManagerProcedure.input(z.object({ id: z.uuid(), active: z.boolean() }))
+    .mutation(async ({ input }) => {
+      const row = await q.setInventoryLocationActive(input.id, input.active);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Emplacement introuvable." });
+      return row;
+    }),
+  record: inventoryOperatorProcedure
+    .input(z.object({
+      operationId: z.uuid(),
+      productId: z.uuid(),
+      action: z.enum(["opening", "receipt", "production", "transfer", "issue", "adjustment_add", "adjustment_remove", "return"]),
+      quantity: z.number().int().min(1).max(100000),
+      lotCode: z.string().trim().max(100).refine((v) => !v.includes("|"), "Le caractère | n’est pas accepté dans un lot.").nullish(),
+      serialCodes: z.array(z.string().trim().min(1).max(80).refine((v) => !v.includes("|"), "Le caractère | n’est pas accepté dans un numéro de série.")).max(500).optional(),
+      fromLocationId: z.uuid().nullish(),
+      toLocationId: z.uuid().nullish(),
+      reference: z.string().trim().max(120).nullish(),
+      note: z.string().trim().max(1000).nullish(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await q.applyInventoryOperation({ ...input, serialCodes: input.serialCodes ?? [] }, ctx.user.id);
+      const message = typeof result.error === "string" ? result.error : null;
+      if (message) {
+        const messages: Record<string, string> = {
+          QUANTITY_INVALID: "La quantité doit être supérieure à zéro.",
+          ACTION_INVALID: "Type de mouvement invalide.",
+          SERIAL_COUNT_MISMATCH: "Le nombre de numéros de série doit correspondre à la quantité.",
+          SERIAL_DUPLICATE_IN_REQUEST: "Un numéro de série est répété dans cette saisie.",
+          SERIAL_EMPTY: "Un numéro de série est vide.",
+          SERIAL_NOT_FOUND: "Une pièce de cette série est introuvable dans le stock sélectionné.",
+          STOCK_INSUFFICIENT: "La quantité disponible est insuffisante.",
+          SERIAL_ALREADY_EXISTS: "Un de ces numéros de série existe déjà dans le stock.",
+          REFERENCE_NOT_FOUND: "La référence ou l’emplacement est introuvable.",
+        };
+        throw new TRPCError({ code: "BAD_REQUEST", message: messages[message] ?? "Le mouvement n’a pas pu être enregistré." });
+      }
+      return result;
+    }),
+  access: inventoryManagerProcedure.query(() => q.listInventoryAccess()),
+  grantAccess: inventoryManagerProcedure.input(z.object({ email: z.email(), role: z.enum(["viewer", "operator", "manager"]) }))
+    .mutation(async ({ ctx, input }) => {
+      try { return await q.grantInventoryAccess({ ...input, grantedBy: ctx.user.id }); }
+      catch (error) {
+        if (error instanceof q.InventoryUserNotFoundError) throw new TRPCError({ code: "NOT_FOUND", message: "Ce compte doit d’abord être créé sur le site." });
+        throw error;
+      }
+    }),
+  revokeAccess: inventoryManagerProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => ({ removed: await q.revokeInventoryAccess(input.id) })),
 });
 
 // ── Demandes de devis ───────────────────────────────────────────────────────
@@ -510,6 +613,7 @@ const ordersRouter = router({
             reference: order.reference,
             customerName: ctx.user.name,
             customerEmail: ctx.user.email,
+            locale: ctx.user.locale,
             note: input.customerNote ?? null,
           });
           email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
@@ -569,19 +673,20 @@ const adminRouter = router({
       // Notify the customer — and report honestly whether it went out.
       let email: { sent: boolean; detail: string | null } = { sent: false, detail: null };
       if (input.notify) {
-        const full = await q.getOrderById(input.orderId);
         const customer = await q.getOrderCustomerEmail(input.orderId);
         if (customer) {
           const outcome = await sendOrderStatusEmail({
             to: customer.email,
             customerName: customer.name,
             reference: updated.reference,
-            statusLabel: input.status,
+            // Le code du statut part tel quel : le service e-mail le traduit
+            // dans la langue du client au lieu de lui écrire « shipped ».
+            status: input.status,
+            locale: customer.locale,
             note: input.note ?? null,
           });
           email = { sent: outcome.sent, detail: outcome.sent ? null : outcome.detail };
         }
-        void full;
       }
       return { order: updated, email };
     }),
@@ -590,6 +695,16 @@ const adminRouter = router({
     quotes: await q.quoteStats(),
     orders: await q.orderStats(),
   })),
+
+  /**
+   * Aperçu des e-mails sortants dans les cinq langues. Sert au contrôle
+   * demandé : on voit, sans envoyer, ce que reçoit un client russe, arabe,
+   * anglais, turc ou français.
+   */
+  emailPreview: adminProcedure.query(async () => {
+    const { buildEmailPreview } = await import("./services/email-preview");
+    return buildEmailPreview();
+  }),
 
   // ── Parité : avis, virements, newsletter ──
   reviews: adminProcedure
@@ -674,6 +789,7 @@ export const appRouter = router({
   auth: authRouter,
   cms: cmsRouter,
   products: productsRouter,
+  inventory: inventoryRouter,
   quotes: quotesRouter,
   returns: returnsRouter,
   orders: ordersRouter,

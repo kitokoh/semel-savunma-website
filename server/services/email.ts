@@ -13,6 +13,19 @@
 import { outboundFetch } from "../_core/fetch";
 import { env } from "../_core/env";
 import * as cms from "../cms";
+import {
+  customerStatusBody,
+  customerStatusFooter,
+  customerStatusGreeting,
+  customerStatusHeading,
+  customerStatusSubject,
+  dirOf,
+  emailLabel,
+  orderStatusLabel,
+  returnKindLabel,
+  toEmailLocale,
+  type EmailLocale,
+} from "./email-i18n";
 
 export type EmailOutcome =
   | { sent: true; id: string | null }
@@ -66,6 +79,14 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/**
+ * Enveloppe commune : la direction d'écriture suit la langue du message, sans
+ * quoi un e-mail arabe s'affiche de gauche à droite chez son destinataire.
+ */
+function wrapHtml(locale: EmailLocale, inner: string): string {
+  return `<div dir="${dirOf(locale)}" style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px;text-align:start">${inner}</div>`;
 }
 
 async function send(payload: {
@@ -141,21 +162,23 @@ export type QuoteEmailData = {
 /** Notifies the sales desk that a new quote request arrived. */
 export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOutcome> {
   const settings = await mailPreferences();
+  const locale = toEmailLocale(q.locale);
   const rows: [string, string | null | undefined][] = [
-    ["Nom", q.fullName],
-    ["Société", q.company],
-    ["E-mail", q.email],
-    ["Téléphone", q.phone],
-    ["Pays", q.country],
-    ["Référence demandée", q.productCode],
-    ["Quantité", q.quantity],
-    ["Langue du formulaire", q.locale],
-    ["Dossier", q.reference],
+    [emailLabel(locale, "fullName"), q.fullName],
+    [emailLabel(locale, "company"), q.company],
+    [emailLabel(locale, "email"), q.email],
+    [emailLabel(locale, "phone"), q.phone],
+    [emailLabel(locale, "country"), q.country],
+    [emailLabel(locale, "productCode"), q.productCode],
+    [emailLabel(locale, "quantity"), q.quantity],
+    [emailLabel(locale, "formLocale"), locale],
+    [emailLabel(locale, "file"), q.reference],
   ];
-  const html = `
-    <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
+  const html = wrapHtml(
+    locale,
+    `
       <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
-        Semel Savunma — nouvelle demande de devis
+        ${escapeHtml(emailLabel(locale, "quoteTitle"))}
       </p>
       <h1 style="font-size:22px;margin:0 0 18px">${escapeHtml(q.fullName)}${
         q.company ? ` — ${escapeHtml(q.company)}` : ""
@@ -165,19 +188,21 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
           .filter(([, v]) => v)
           .map(
             ([k, v]) =>
-              `<tr><td style="padding:6px 12px 6px 0;color:#5b6672;white-space:nowrap">${k}</td>
+              `<tr><td style="padding:6px 12px 6px 0;color:#5b6672;white-space:nowrap">${escapeHtml(k)}</td>
                    <td style="padding:6px 0;border-bottom:1px solid #e6e2d9">${escapeHtml(String(v))}</td></tr>`,
           )
           .join("")}
       </table>
-      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5b6672;margin:22px 0 6px">Message</p>
+      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5b6672;margin:22px 0 6px">${escapeHtml(
+        emailLabel(locale, "message"),
+      )}</p>
       <div style="white-space:pre-wrap;font-size:14px;line-height:1.6;background:#f4f1eb;padding:14px 16px;border-left:3px solid #b8873c">
         ${escapeHtml(q.message)}
       </div>
       <p style="font-size:12px;color:#5b6672;margin-top:22px">
-        Répondez directement à cet e-mail pour joindre le demandeur.
-      </p>
-    </div>`;
+        ${escapeHtml(emailLabel(locale, "replyHint"))}
+      </p>`,
+  );
 
   return send({
     to: [settings.recipient],
@@ -190,24 +215,31 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
   });
 }
 
-/** Tells the customer their order status changed. */
+/** Tells the customer their order status changed — in the customer's language. */
 export async function sendOrderStatusEmail(input: {
   to: string;
   customerName: string | null;
   reference: string;
-  statusLabel: string;
+  /** Code du statut (`shipped`…) : le libellé est traduit ici. */
+  status: string;
+  /** Libellé déjà traduit, si l'appelant en fournit un. */
+  statusLabel?: string | null;
+  locale?: string | null;
   note?: string | null;
 }): Promise<EmailOutcome> {
   const settings = await mailPreferences();
-  const html = `
-    <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:600px">
+  const locale = toEmailLocale(input.locale);
+  const statusLabel = (input.statusLabel ?? "").trim() || orderStatusLabel(locale, input.status);
+  const html = wrapHtml(
+    locale,
+    `
       <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
-        Semel Savunma — suivi de commande
+        ${escapeHtml(emailLabel(locale, "statusTitle"))}
       </p>
-      <h1 style="font-size:22px;margin:0 0 14px">Commande ${escapeHtml(input.reference)}</h1>
+      <h1 style="font-size:22px;margin:0 0 14px">${escapeHtml(customerStatusHeading(locale, input.reference))}</h1>
       <p style="font-size:15px;line-height:1.6">
-        Bonjour ${escapeHtml(input.customerName ?? "")},<br>
-        le statut de votre commande est désormais : <strong>${escapeHtml(input.statusLabel)}</strong>.
+        ${escapeHtml(customerStatusGreeting(locale, input.customerName))}<br>
+        ${customerStatusBody(locale, escapeHtml(statusLabel))}
       </p>
       ${
         input.note
@@ -217,13 +249,13 @@ export async function sendOrderStatusEmail(input: {
           : ""
       }
       <p style="font-size:13px;color:#5b6672;margin-top:22px">
-        Vous pouvez suivre l'avancement à tout moment depuis votre espace client.
-      </p>
-    </div>`;
+        ${escapeHtml(customerStatusFooter(locale))}
+      </p>`,
+  );
 
   return send({
     to: [input.to],
-    subject: `Commande ${input.reference} — ${input.statusLabel}`,
+    subject: customerStatusSubject(locale, input.reference, statusLabel),
     html,
     enabled: settings.notifyOrderStatus,
   });
@@ -234,17 +266,24 @@ export async function sendNewOrderNotification(input: {
   reference: string;
   customerName: string | null;
   customerEmail: string | null;
+  locale?: string | null;
   note?: string | null;
 }): Promise<EmailOutcome> {
   const settings = await mailPreferences();
-  const html = `
-    <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
-      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#0047ba;margin:0 0 6px">Semel Savunma — nouvelle commande</p>
+  const locale = toEmailLocale(input.locale);
+  const html = wrapHtml(
+    locale,
+    `
+      <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#0047ba;margin:0 0 6px">${escapeHtml(
+        emailLabel(locale, "newOrderTitle"),
+      )}</p>
       <h1 style="font-size:22px;margin:0 0 18px">${escapeHtml(input.reference)}</h1>
-      <p><strong>Client :</strong> ${escapeHtml(input.customerName || "Client")}</p>
-      <p><strong>E-mail :</strong> ${escapeHtml(input.customerEmail || "—")}</p>
-      ${input.note ? `<p style="white-space:pre-wrap;background:#f4f1eb;padding:14px">${escapeHtml(input.note)}</p>` : ""}
-    </div>`;
+      <p><strong>${escapeHtml(emailLabel(locale, "customer"))} :</strong> ${escapeHtml(
+        input.customerName || emailLabel(locale, "customer"),
+      )}</p>
+      <p><strong>${escapeHtml(emailLabel(locale, "email"))} :</strong> ${escapeHtml(input.customerEmail || "—")}</p>
+      ${input.note ? `<p style="white-space:pre-wrap;background:#f4f1eb;padding:14px">${escapeHtml(input.note)}</p>` : ""}`,
+  );
   return send({
     to: [settings.recipient],
     subject: `[Commande] ${input.reference} — ${input.customerName || input.customerEmail || "Nouveau client"}`,
@@ -263,26 +302,23 @@ export type ReturnEmailData = {
   reference: string;
 };
 
-const RETURN_KIND_LABEL: Record<string, string> = {
-  panne: "Arıza / panne",
-  iade: "İade / retour",
-  iptal: "İptal / annulation",
-};
-
 /** Notifies the sales desk that a return / cancellation request arrived. */
 export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailOutcome> {
   const settings = await mailPreferences();
+  const locale = toEmailLocale(r.locale);
+  const kindLabel = returnKindLabel(locale, r.kind);
   const rows: [string, string | null | undefined][] = [
-    ["E-mail", r.email],
-    ["Numéro de commande", r.orderReference],
-    ["Type de demande", RETURN_KIND_LABEL[r.kind] ?? r.kind],
-    ["Langue du formulaire", r.locale],
-    ["Dossier", r.reference],
+    [emailLabel(locale, "email"), r.email],
+    [emailLabel(locale, "orderNumber"), r.orderReference],
+    [emailLabel(locale, "requestKind"), kindLabel],
+    [emailLabel(locale, "formLocale"), locale],
+    [emailLabel(locale, "file"), r.reference],
   ];
-  const html = `
-    <div style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
+  const html = wrapHtml(
+    locale,
+    `
       <p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#b8873c;margin:0 0 6px">
-        Semel Savunma — nouvelle demande de retour / annulation
+        ${escapeHtml(emailLabel(locale, "returnTitle"))}
       </p>
       <h1 style="font-size:22px;margin:0 0 18px">${escapeHtml(r.orderReference)}</h1>
       <table style="border-collapse:collapse;width:100%;font-size:14px">
@@ -290,27 +326,29 @@ export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailO
           .filter(([, v]) => v)
           .map(
             ([k, v]) =>
-              `<tr><td style="padding:6px 12px 6px 0;color:#5b6672;white-space:nowrap">${k}</td>
+              `<tr><td style="padding:6px 12px 6px 0;color:#5b6672;white-space:nowrap">${escapeHtml(k)}</td>
                    <td style="padding:6px 0;border-bottom:1px solid #e6e2d9">${escapeHtml(String(v))}</td></tr>`,
           )
           .join("")}
       </table>
       ${
         r.message
-          ? `<p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5b6672;margin:22px 0 6px">Message</p>
+          ? `<p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5b6672;margin:22px 0 6px">${escapeHtml(
+              emailLabel(locale, "message"),
+            )}</p>
              <div style="white-space:pre-wrap;font-size:14px;line-height:1.6;background:#f4f1eb;padding:14px 16px;border-left:3px solid #b8873c">${escapeHtml(
                r.message,
              )}</div>`
           : ""
       }
       <p style="font-size:12px;color:#5b6672;margin-top:22px">
-        Répondez directement à cet e-mail pour joindre le demandeur.
-      </p>
-    </div>`;
+        ${escapeHtml(emailLabel(locale, "replyHint"))}
+      </p>`,
+  );
 
   return send({
     to: [settings.recipient],
-    subject: `[Retour] ${r.orderReference} — ${RETURN_KIND_LABEL[r.kind] ?? r.kind}`,
+    subject: `[Retour] ${r.orderReference} — ${kindLabel}`,
     html,
     replyTo: r.email,
     enabled: settings.notifyReturns,

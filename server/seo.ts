@@ -79,11 +79,11 @@ const LEGAL_SLUGS = LEGAL_DOCS.map((d) => d.slug);
 
 /**
  * Langues réellement rédigées pour les pages institutionnelles et légales :
- * TR, FR, AR et EN (issue #10, #12). Le russe n'est pas traduit ; le client
- * retombe sur le TR (institutionnel) ou le FR (légal), et le rendu SEO fait de
- * même en canonisant vers cette langue de repli.
+ * les cinq langues du site (TR, FR, AR, EN, RU). Une langue inconnue retombe
+ * sur le TR (institutionnel) ou le FR (légal), côté client comme côté SEO, en
+ * canonisant vers cette langue de repli.
  */
-const CONTENT_LOCALES = ["tr", "fr", "ar", "en"] as const;
+const CONTENT_LOCALES = ["tr", "fr", "ar", "en", "ru"] as const;
 type ContentLocale = (typeof CONTENT_LOCALES)[number];
 
 /** Chemin normalisé : barre finale retirée (`/fr/urunler/` → `/fr/urunler`). */
@@ -130,10 +130,24 @@ async function loadCatalogue(): Promise<void> {
   }
 }
 
-/** Nom du rameau : langue demandée, sinon le TR (langue de référence du catalogue). */
+/**
+ * Nom du rameau : langue demandée, sinon l'anglais, puis le TR (langue de
+ * référence du catalogue). Le russe retombe sur l'anglais tant que la colonne
+ * `name_ru` est vide — même repli que `pickLocalized` côté client.
+ */
 function categoryName(category: CategoryRow, locale: Locale): string {
-  const name = locale === "fr" ? category.nameFr : locale === "ar" ? category.nameAr : category.nameTr;
-  return name.trim() || category.nameTr;
+  const byLocale: Record<Locale, string | null | undefined> = {
+    tr: category.nameTr,
+    fr: category.nameFr,
+    en: category.nameEn,
+    ar: category.nameAr,
+    ru: category.nameRu,
+  };
+  for (const candidate of [byLocale[locale], category.nameEn, category.nameTr]) {
+    const value = typeof candidate === "string" ? candidate.trim() : "";
+    if (value) return value;
+  }
+  return category.nameTr;
 }
 
 const PRODUCT_TTL_MS = 60_000;
@@ -1078,13 +1092,13 @@ function renderLegalPage(
   if (!found) return html;
   const { doc, contentLocale } = found;
 
-  // Quatre langues rédigées (TR/FR/AR/EN) : le russe retombe sur le FR, comme le client.
+  // Cinq langues rédigées (TR/FR/AR/EN/RU) : le repli reste le FR, comme le client.
   const docTitle =
-    contentLocale === "tr" ? doc.titleTr : contentLocale === "ar" ? doc.titleAr : contentLocale === "en" ? doc.titleEn : doc.titleFr;
+    contentLocale === "tr" ? doc.titleTr : contentLocale === "ar" ? doc.titleAr : contentLocale === "en" ? doc.titleEn : contentLocale === "ru" ? doc.titleRu : doc.titleFr;
   const intro =
-    contentLocale === "tr" ? doc.introTr : contentLocale === "ar" ? doc.introAr : contentLocale === "en" ? doc.introEn : doc.introFr;
+    contentLocale === "tr" ? doc.introTr : contentLocale === "ar" ? doc.introAr : contentLocale === "en" ? doc.introEn : contentLocale === "ru" ? doc.introRu : doc.introFr;
   const blocks: LegalBlock[] =
-    contentLocale === "tr" ? doc.bodyTr : contentLocale === "ar" ? doc.bodyAr : contentLocale === "en" ? doc.bodyEn : doc.bodyFr;
+    contentLocale === "tr" ? doc.bodyTr : contentLocale === "ar" ? doc.bodyAr : contentLocale === "en" ? doc.bodyEn : contentLocale === "ru" ? doc.bodyRu : doc.bodyFr;
 
   const path = `/yasal/${doc.slug}`;
   const canonical = localizedUrl(contentLocale, path);

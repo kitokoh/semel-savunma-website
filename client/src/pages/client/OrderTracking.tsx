@@ -1,6 +1,6 @@
 import { Link, useParams } from "wouter";
 import { trpc } from "@/_core/trpc";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { ErrorNote, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
@@ -9,8 +9,6 @@ const FLOW = ["submitted", "review", "production", "shipped", "delivered"] as co
 
 export default function OrderTracking() {
   const { t, locale } = useI18n();
-  const localeTag =
-    locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
   const params = useParams<{ id: string }>();
   const order = trpc.orders.byId.useQuery({ id: params.id ?? "" }, { enabled: Boolean(params.id) });
 
@@ -37,7 +35,7 @@ export default function OrderTracking() {
                 {order.data.reference}
               </h2>
               <p className="mt-1 font-mono text-[0.6875rem] text-muted-foreground">
-                {new Date(order.data.createdAt).toLocaleString(localeTag, { dateStyle: "medium", timeStyle: "short" })}
+                {new Date(order.data.createdAt).toLocaleString(localeTagOf(locale), { dateStyle: "medium", timeStyle: "short" })}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -142,7 +140,7 @@ export default function OrderTracking() {
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusPill status={e.status} />
                       <span className="font-mono text-[0.625rem] text-muted-foreground">
-                        {new Date(e.createdAt).toLocaleString(localeTag, { dateStyle: "medium", timeStyle: "short" })}
+                        {new Date(e.createdAt).toLocaleString(localeTagOf(locale), { dateStyle: "medium", timeStyle: "short" })}
                       </span>
                     </div>
                     {e.note && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{e.note}</p>}

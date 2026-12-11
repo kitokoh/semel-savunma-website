@@ -29,13 +29,13 @@ export default function Home() {
     return (match.length > 0 ? match : all).slice(0, 3);
   }, [products.data, platform]);
   // Le catalogue porte le nom de plateforme en turc ; les rameaux le portent
-  // dans les quatre langues. On rapproche les deux pour afficher le nom traduit.
+  // dans les cinq langues. On rapproche les deux pour afficher le nom traduit.
   const categories = trpc.products.categories.useQuery();
   const platformLabels = useMemo(() => {
     const byName = new Map<string, string>();
     for (const c of categories.data ?? []) {
       const label = pickLocalized(c, "name", locale);
-      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr]) {
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr, c.nameRu]) {
         if (raw && !byName.has(raw)) byName.set(raw, label);
       }
     }

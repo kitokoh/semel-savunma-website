@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
-import { useI18n } from "@/i18n/I18nProvider";
+import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 
 const STATUSES = ["all", "submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
 
 export default function ClientOrders() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [filter, setFilter] = useState<(typeof STATUSES)[number]>("all");
   const [search, setSearch] = useState("");
   const orders = trpc.orders.minePaged.useQuery({ status: filter, term: search || undefined, pageSize: 20 });
@@ -76,7 +76,7 @@ export default function ClientOrders() {
                     {o.reference}
                   </td>
                   <td className="whitespace-nowrap text-muted-foreground">
-                    {new Date(o.createdAt).toLocaleDateString()}
+                    {new Date(o.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                   </td>
                   <td className="text-muted-foreground">
                     {o.items.length} · {o.items.reduce((n, i) => n + i.quantity, 0)} {t("acc.qty")}

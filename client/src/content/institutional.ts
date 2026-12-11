@@ -1,13 +1,15 @@
 import type { InstPage } from "@/pages/Institutional";
 import { CERTIFICATES, REFERENCES } from "./legacy-media";
 import { INSTITUTIONAL_EN } from "./institutional.en";
+import { INSTITUTIONAL_RU } from "./institutional.ru";
 
 /**
  * Contenu des pages institutionnelles, repris du site d'origine
  * (relevé le 2026-12-05). Une entrée par langue : TR, FR et AR sont le texte
- * d'origine, EN la traduction anglaise (issue #12, `institutional.en.ts`).
+ * d'origine, EN la traduction anglaise (issue #12, `institutional.en.ts`) et RU
+ * la traduction russe (`institutional.ru.ts`).
  */
-export const INSTITUTIONAL: Record<"tr" | "fr" | "ar" | "en", InstPage[]> = {
+export const INSTITUTIONAL: Record<"tr" | "fr" | "ar" | "en" | "ru", InstPage[]> = {
   tr: [
     {
       slug: "arge",
@@ -658,4 +660,5 @@ export const INSTITUTIONAL: Record<"tr" | "fr" | "ar" | "en", InstPage[]> = {
   ],
 
   en: INSTITUTIONAL_EN,
+  ru: INSTITUTIONAL_RU,
 };

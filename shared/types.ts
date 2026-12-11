@@ -8,5 +8,7 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string | null;
+  /** Langue de l'interface du client (tr | fr | en | ar | ru). */
+  locale: string;
   role: UserRole;
 }

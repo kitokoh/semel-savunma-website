@@ -267,6 +267,34 @@
       "when": 1799700000000,
       "tag": "0035_identite_editable",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1799800000000,
+      "tag": "0036_stock_mobile",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1799900000000,
+      "tag": "0037_categories_nom_russe",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1800000000000,
+      "tag": "0038_users_locale",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1800100000000,
+      "tag": "0039_order_documents",
+      "breakpoints": true
     }
   ]
 }

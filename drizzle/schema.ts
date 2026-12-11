@@ -12,6 +12,11 @@ export const users = pgTable("users", {
   name: text("name"),
   phone: text("phone"),
   company: text("company"),
+  /**
+   * Langue de l'interface du client (tr | fr | en | ar | ru). Sert notamment à
+   * écrire les e-mails de suivi de commande dans la langue qu'il lit.
+   */
+  locale: text("locale").notNull().default("tr"),
   role: text("role").notNull().default("user"), // 'user' | 'admin'
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -49,6 +54,8 @@ export const productCategories = pgTable(
     nameFr: text("name_fr").notNull(),
     nameEn: text("name_en").notNull(),
     nameAr: text("name_ar").notNull(),
+    /** Nom russe (migration 0037) : absent = repli sur l'anglais. */
+    nameRu: text("name_ru"),
     /** Bandeau visuel de la catégorie. */
     imageKey: text("image_key"),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -110,6 +117,92 @@ export const products = pgTable(
     index("products_category_idx").on(t.category),
     index("products_active_idx").on(t.active),
     index("products_nsn_idx").on(t.nsn),
+  ],
+);
+
+/** Accès séparé au magasin : seuls les comptes explicitement autorisés opèrent. */
+export const inventoryAccess = pgTable(
+  "inventory_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("operator"), // viewer | operator | manager
+    grantedBy: uuid("granted_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inventory_access_user_uq").on(t.userId), index("inventory_access_role_idx").on(t.role)],
+);
+
+/** Réglages du magasin. Les fonctions sont proposées aux opérateurs, jamais imposées à chaque mouvement. */
+export const inventorySettings = pgTable("inventory_settings", {
+  id: integer("id").primaryKey().default(1),
+  lotsEnabled: boolean("lots_enabled").notNull().default(true),
+  serialsEnabled: boolean("serials_enabled").notNull().default(true),
+  locationsEnabled: boolean("locations_enabled").notNull().default(true),
+  enabledCodeTypes: text("enabled_code_types").array().notNull().default(sql`ARRAY['qrCode']::text[]`),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const inventoryLocations = pgTable(
+  "inventory_locations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull(), // ex. MAG-A / R02-B04
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("inventory_locations_code_uq").on(t.code), index("inventory_locations_active_idx").on(t.active)],
+);
+
+/** Stock en vrac par référence/lot/emplacement, ou une ligne par numéro de série. */
+export const inventoryBalances = pgTable(
+  "inventory_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    stockKey: text("stock_key").notNull(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+    lotCode: text("lot_code"),
+    serialCode: text("serial_code"),
+    locationId: uuid("location_id").references(() => inventoryLocations.id, { onDelete: "set null" }),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("inventory_balances_stock_key_uq").on(t.stockKey),
+    uniqueIndex("inventory_balances_serial_uq").on(t.serialCode).where(sql`${t.serialCode} IS NOT NULL`),
+    index("inventory_balances_product_idx").on(t.productId),
+    index("inventory_balances_location_idx").on(t.locationId),
+  ],
+);
+
+/** Journal immuable : une opération mobile est idempotente par identifiant client. */
+export const inventoryMovements = pgTable(
+  "inventory_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientOperationId: uuid("client_operation_id").notNull(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "restrict" }),
+    action: text("action").notNull(),
+    quantity: integer("quantity").notNull(),
+    lotCode: text("lot_code"),
+    lotCodes: text("lot_codes").array().notNull().default(sql`ARRAY[]::text[]`),
+    serialCodes: text("serial_codes").array().notNull().default(sql`ARRAY[]::text[]`),
+    fromLocationId: uuid("from_location_id").references(() => inventoryLocations.id, { onDelete: "set null" }),
+    toLocationId: uuid("to_location_id").references(() => inventoryLocations.id, { onDelete: "set null" }),
+    reference: text("reference"),
+    note: text("note"),
+    actorId: uuid("actor_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("inventory_movements_operation_uq").on(t.clientOperationId),
+    index("inventory_movements_created_idx").on(t.createdAt),
+    index("inventory_movements_product_idx").on(t.productId),
   ],
 );
 
@@ -203,6 +296,40 @@ export const orderItems = pgTable(
     quantity: integer("quantity").notNull().default(1),
   },
   (t) => [index("order_items_order_idx").on(t.orderId)],
+);
+
+/**
+ * Documents d'une commande, notamment pour un acheteur à l'étranger :
+ * le devis d'abord, puis la facture proforma, puis la facture, puis les
+ * documents de transport. L'admin en dépose, le client les télécharge ; les
+ * documents générés (récapitulatif PDF) sont marqués `generated`.
+ */
+export const orderDocuments = pgTable(
+  "order_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** quote | proforma | invoice | packing | transport | custom */
+    kind: text("kind").notNull().default("invoice"),
+    /** Nom lisible par le client, dans sa langue. */
+    title: text("title").notNull(),
+    fileName: text("file_name").notNull(),
+    /** Le fichier vit dans le stockage de l'application, pas en base. */
+    storageKey: text("storage_key"),
+    size: bigint("size", { mode: "number" }),
+    contentType: text("content_type"),
+    /** true = produit par le site (récapitulatif PDF), false = déposé par l'admin. */
+    generated: boolean("generated").notNull().default(false),
+    locale: text("locale").notNull().default("tr"),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("order_documents_order_idx").on(t.orderId),
+    index("order_documents_created_idx").on(t.createdAt),
+  ],
 );
 
 /** Chronologie de suivi : un événement par changement de statut. */

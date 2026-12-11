@@ -1,0 +1,15 @@
+{
+  # Browsers omit SNI when the URL uses a literal IP. Use the matching
+  # Let's Encrypt IP certificate for those TLS handshakes.
+  default_sni 193.111.76.178
+}
+
+193.111.76.178 {
+  tls {
+    issuer acme {
+      profile shortlived
+    }
+  }
+  encode zstd gzip
+  reverse_proxy app:3000
+}

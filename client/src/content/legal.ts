@@ -24,14 +24,18 @@ export type LegalDoc = {
   titleAr: string;
   /** Version anglaise : rédigée à la reprise du site d'origine (issue #10). */
   titleEn: string;
+  /** Version russe : traduction du texte turc (`legal-*.ru.ts`). */
+  titleRu: string;
   introFr: string;
   introTr: string;
   introAr: string;
   introEn: string;
+  introRu: string;
   bodyFr: LegalBlock[];
   bodyTr: LegalBlock[];
   bodyAr: LegalBlock[];
   bodyEn: LegalBlock[];
+  bodyRu: LegalBlock[];
 };
 
 /** Données d'entreprise reprises telles quelles du site d'origine. */

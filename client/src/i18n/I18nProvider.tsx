@@ -145,6 +145,15 @@ export function useI18n(): I18nValue {
 }
 
 /**
+ * Étiquette de langue pour `toLocaleDateString` / `toLocaleString` : une date
+ * s'affiche dans la langue du visiteur, pas dans celle du navigateur (un
+ * visiteur arabophone voyait ses dates en anglais).
+ */
+export function localeTagOf(locale: Locale): string {
+  return locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
+}
+
+/**
  * Réglages de société éditables depuis Admin → Réglages.
  *
  * `useCompany()` renvoie les valeurs saisies en base et, pour chaque champ non

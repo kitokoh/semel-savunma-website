@@ -36,7 +36,7 @@ const secretKey = new TextEncoder().encode(env.jwtSecret);
 
 function toSessionUser(row: typeof users.$inferSelect): SessionUser {
   // password_hash is intentionally dropped here — never leaves the auth layer.
-  return { id: row.id, email: row.email, name: row.name, role: row.role as UserRole };
+  return { id: row.id, email: row.email, name: row.name, locale: row.locale, role: row.role as UserRole };
 }
 
 class LocalAuthProvider implements AuthProvider {
@@ -144,15 +144,22 @@ export function accountsEnabled(): boolean {
 
 // Local-only helper for the signup flow (registration is inherently
 // provider-specific; SSO signup happens at the IdP). Kept out of the interface.
-export async function registerLocalUser(email: string, password: string, name?: string): Promise<SessionUser> {
+export async function registerLocalUser(
+  email: string,
+  password: string,
+  name?: string,
+  locale?: string,
+): Promise<SessionUser> {
   if (env.authProvider === "none") throw noAccountsError();
   const passwordHash = await bcryptHash(password, 10);
   try {
     const [row] = await db
       .insert(users)
-      .values({ email: email.toLowerCase(), passwordHash, name: name ?? null })
+      // La langue choisie au moment de l'inscription sert ensuite aux e-mails
+      // de suivi de commande.
+      .values({ email: email.toLowerCase(), passwordHash, name: name ?? null, ...(locale ? { locale } : {}) })
       .returning();
-    return { id: row.id, email: row.email, name: row.name, role: row.role as UserRole };
+    return { id: row.id, email: row.email, name: row.name, locale: row.locale, role: row.role as UserRole };
   } catch (e) {
     // `users` carries exactly one UNIQUE index (email) — `id` is generated — so
     // a 23505 on this INSERT can only mean the address is taken. Translating it

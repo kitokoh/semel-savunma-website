@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semel Savunma — e-mails sortants en 5 langues</title>
+<style>
+  :root { --ink:#12181f; --muted:#5b6672; --line:#e2e6ea; --brand:#b4322a; --paper:#f7f6f3; --ok:#1c6b2e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 72px; }
+  header { border-bottom: 3px solid var(--brand); padding-bottom: 20px; margin-bottom: 28px; }
+  .kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--brand); font-weight: 700; }
+  h1 { font-size: 30px; margin: 8px 0 6px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); max-width: 72ch; }
+  .badge { display:inline-block; margin-top:14px; padding:6px 12px; background:#eef7ee; color:var(--ok); border:1px solid #cfe7d3; border-radius:999px; font-weight:600; font-size:13px; }
+  h2 { font-size: 19px; margin: 38px 0 12px; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  table { width:100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  thead th { background: var(--paper); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  tbody th { font-weight: 600; width: 200px; }
+  code { font: 12px/1.4 ui-monospace, Consolas, monospace; background: var(--paper); padding: 1px 5px; border-radius: 4px; }
+  .ok { color: var(--ok); font-weight: 700; white-space: nowrap; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 12px; margin-top: 8px; }
+  .card { border:1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card b { display:block; font-size: 24px; letter-spacing:-.02em; }
+  .card span { color: var(--muted); font-size: 12.5px; }
+  .mails { display:grid; grid-template-columns: repeat(auto-fit, minmax(320px,1fr)); gap: 14px; }
+  .mail { border:1px solid var(--line); border-radius: 10px; padding: 16px 18px; background:#fff; }
+  .mail .who { margin:0 0 8px; font-size: 10.5px; letter-spacing:.14em; text-transform: uppercase; color: var(--brand); font-weight: 700; }
+  .mail .subject { margin:0 0 10px; font-size: 12.5px; color: var(--muted); }
+  .mail .h1 { margin:0 0 10px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .mail p { margin: 0 0 8px; }
+  .mail .foot { color: var(--muted); font-size: 12.5px; }
+  .fix { border-left: 3px solid var(--brand); padding: 4px 0 4px 14px; margin: 10px 0; color:#2a333d; }
+  .fix b { color: var(--brand); }
+  .warn { border-left: 3px solid #b8860b; padding: 10px 0 10px 14px; margin: 14px 0; background: #fffbf0; }
+  footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Semel Savunma · e-mails sortants</div>
+    <h1>Les e-mails sont-ils dans les cinq langues ?</h1>
+    <p class="sub">Contrôle des quatre e-mails que le site envoie réellement : deux notifications internes au service commercial et un e-mail au client, plus l'e-mail de nouvelle commande. Les textes ci-dessous sont produits par les gabarits d'envoi (<code>server/services/email-i18n.ts</code>), pas recopiés : ce que vous lisez est ce que reçoit le destinataire.</p>
+    <div class="badge">✓ 4 e-mails · 5 langues · aucun texte français restant dans une version étrangère</div>
+  </header>
+
+  <div class="grid">
+    <div class="card"><b>4</b><span>e-mails sortants : devis, retour/annulation, nouvelle commande, statut de commande</span></div>
+    <div class="card"><b>5</b><span>langues par e-mail : turc, français, anglais, arabe (droite → gauche), russe</span></div>
+    <div class="card"><b>18</b><span>libellés traduits (titres, champs, mentions de réponse)</span></div>
+    <div class="card"><b>6 + 3</b><span>statuts de commande et types de demande traduits</span></div>
+    <div class="card"><b>0</b><span>PDF client : le site n'en produit aucun — voir la note plus bas</span></div>
+  </div>
+
+  <h2>Ce qui était envoyé, ce qui part désormais <small>— par e-mail</small></h2>
+  <table>
+    <thead><tr><th>E-mail</th><th>Destinataire</th><th>Langue</th><th>Avant</th><th>Maintenant</th></tr></thead>
+    <tbody>
+<tr>
+    <th>Notification interne — demande de devis</th>
+    <td>service commercial</td>
+    <td>langue du formulaire (tr, fr, en, ar, ru)</td>
+    <td>entièrement en français</td>
+    <td class="ok">titres, libellés du tableau et mention de réponse traduits</td>
+  </tr>
+<tr>
+    <th>Notification interne — retour / annulation</th>
+    <td>service commercial</td>
+    <td>langue du formulaire</td>
+    <td>en français, types de demande en turc (« Arıza / panne »)</td>
+    <td class="ok">libellés et types traduits (panne, retour, annulation)</td>
+  </tr>
+<tr>
+    <th>Notification interne — nouvelle commande</th>
+    <td>service commercial</td>
+    <td>langue du compte client</td>
+    <td>en français</td>
+    <td class="ok">titre, libellés client / e-mail traduits</td>
+  </tr>
+<tr>
+    <th>E-mail au client — changement de statut</th>
+    <td>le client</td>
+    <td>langue du compte client</td>
+    <td>toujours en français, statut brut en anglais (« shipped »)</td>
+    <td class="ok">objet, formule d'appel, corps et pied de page dans la langue du client, statut traduit</td>
+  </tr>
+    </tbody>
+  </table>
+
+  <h2>L'e-mail au client, dans les cinq langues <small>— exemple : commande SS-2026-0001 expédiée</small></h2>
+  <div class="mails">
+<section class="mail" dir="ltr">
+    <p class="who">Turc</p>
+    <p class="subject">Sipariş SS-2026-0001 — Kargoda</p>
+    <p class="h1">Sipariş SS-2026-0001</p>
+    <p>Sayın Mehmet Yılmaz,</p>
+    <p>Siparişinizin durumu artık: Kargoda.</p>
+    <p class="foot">Siparişinizin durumunu müşteri panelinizden her zaman takip edebilirsiniz.</p>
+  </section>
+<section class="mail" dir="ltr">
+    <p class="who">Français</p>
+    <p class="subject">Commande SS-2026-0001 — Expédiée</p>
+    <p class="h1">Commande SS-2026-0001</p>
+    <p>Bonjour Mehmet Yılmaz,</p>
+    <p>Le statut de votre commande est désormais : Expédiée.</p>
+    <p class="foot">Vous pouvez suivre l'avancement à tout moment depuis votre espace client.</p>
+  </section>
+<section class="mail" dir="ltr">
+    <p class="who">Anglais</p>
+    <p class="subject">Order SS-2026-0001 — Shipped</p>
+    <p class="h1">Order SS-2026-0001</p>
+    <p>Dear Mehmet Yılmaz,</p>
+    <p>The status of your order is now: Shipped.</p>
+    <p class="foot">You can follow its progress at any time from your customer account.</p>
+  </section>
+<section class="mail" dir="rtl">
+    <p class="who">Arabe · sens de lecture droite → gauche</p>
+    <p class="subject">الطلب SS-2026-0001 — تم الشحن</p>
+    <p class="h1">الطلب SS-2026-0001</p>
+    <p>تحية طيبة Mehmet Yılmaz،</p>
+    <p>أصبحت حالة طلبكم الآن: تم الشحن.</p>
+    <p class="foot">يمكنكم متابعة سير الطلب في أي وقت من حساب العميل.</p>
+  </section>
+<section class="mail" dir="ltr">
+    <p class="who">Russe</p>
+    <p class="subject">Заказ SS-2026-0001 — Отправлен</p>
+    <p class="h1">Заказ SS-2026-0001</p>
+    <p>Здравствуйте, Mehmet Yılmaz!</p>
+    <p>Статус вашего заказа теперь: Отправлен.</p>
+    <p class="foot">Вы можете в любой момент отследить ход заказа в личном кабинете.</p>
+  </section>
+  </div>
+
+  <h2>Statuts de commande <small>— dits au client dans sa langue, plus de « shipped » en anglais</small></h2>
+  <table>
+    <thead><tr><th>Code</th><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th><th>État</th></tr></thead>
+    <tbody>
+<tr><th><code>submitted</code></th><td>Alındı</td><td>Enregistrée</td><td>Received</td><td dir="rtl">تم الاستلام</td><td lang="ru">Принят</td><td class="ok">✓</td></tr>
+<tr><th><code>review</code></th><td>İnceleniyor</td><td>En cours d'examen</td><td>Under review</td><td dir="rtl">قيد المراجعة</td><td lang="ru">На рассмотрении</td><td class="ok">✓</td></tr>
+<tr><th><code>production</code></th><td>Üretimde</td><td>En production</td><td>In production</td><td dir="rtl">قيد الإنتاج</td><td lang="ru">В производстве</td><td class="ok">✓</td></tr>
+<tr><th><code>shipped</code></th><td>Kargoda</td><td>Expédiée</td><td>Shipped</td><td dir="rtl">تم الشحن</td><td lang="ru">Отправлен</td><td class="ok">✓</td></tr>
+<tr><th><code>delivered</code></th><td>Teslim edildi</td><td>Livrée</td><td>Delivered</td><td dir="rtl">تم التسليم</td><td lang="ru">Доставлен</td><td class="ok">✓</td></tr>
+<tr><th><code>cancelled</code></th><td>İptal edildi</td><td>Annulée</td><td>Cancelled</td><td dir="rtl">ملغاة</td><td lang="ru">Отменён</td><td class="ok">✓</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Types de demande de retour <small>— le tableau du service commercial n'est plus moitié turc, moitié français</small></h2>
+  <table>
+    <thead><tr><th>Code</th><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th><th>État</th></tr></thead>
+    <tbody>
+<tr><th><code>panne</code></th><td>Arıza</td><td>Panne</td><td>Fault</td><td dir="rtl">عطل</td><td lang="ru">Неисправность</td><td class="ok">✓</td></tr>
+<tr><th><code>iade</code></th><td>İade</td><td>Retour</td><td>Return</td><td dir="rtl">إرجاع</td><td lang="ru">Возврат</td><td class="ok">✓</td></tr>
+<tr><th><code>iptal</code></th><td>İptal</td><td>Annulation</td><td>Cancellation</td><td dir="rtl">إلغاء</td><td lang="ru">Отмена</td><td class="ok">✓</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Tous les libellés <small>— titres, champs du tableau, mention de réponse</small></h2>
+  <table>
+    <thead><tr><th>Clé</th><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th><th>État</th></tr></thead>
+    <tbody>
+<tr><th><code>quoteTitle</code></th><td>Semel Savunma — yeni teklif talebi</td><td>Semel Savunma — nouvelle demande de devis</td><td>Semel Savunma — new quote request</td><td dir="rtl">Semel Savunma — طلب عرض سعر جديد</td><td lang="ru">Semel Savunma — новый запрос коммерческого предложения</td><td class="ok">✓</td></tr>
+<tr><th><code>returnTitle</code></th><td>Semel Savunma — yeni iade / iptal talebi</td><td>Semel Savunma — nouvelle demande de retour / annulation</td><td>Semel Savunma — new return / cancellation request</td><td dir="rtl">Semel Savunma — طلب إرجاع / إلغاء جديد</td><td lang="ru">Semel Savunma — новый запрос на возврат / отмену</td><td class="ok">✓</td></tr>
+<tr><th><code>newOrderTitle</code></th><td>Semel Savunma — yeni sipariş</td><td>Semel Savunma — nouvelle commande</td><td>Semel Savunma — new order</td><td dir="rtl">Semel Savunma — طلب جديد</td><td lang="ru">Semel Savunma — новый заказ</td><td class="ok">✓</td></tr>
+<tr><th><code>statusTitle</code></th><td>Semel Savunma — sipariş takibi</td><td>Semel Savunma — suivi de commande</td><td>Semel Savunma — order tracking</td><td dir="rtl">Semel Savunma — متابعة الطلب</td><td lang="ru">Semel Savunma — отслеживание заказа</td><td class="ok">✓</td></tr>
+<tr><th><code>replyHint</code></th><td>Talepte bulunan kişiye ulaşmak için bu e-postayı yanıtlayın.</td><td>Répondez directement à cet e-mail pour joindre le demandeur.</td><td>Reply to this e-mail to reach the person who sent the request.</td><td dir="rtl">يمكنك الرد مباشرة على هذا البريد للتواصل مع مقدّم الطلب.</td><td lang="ru">Ответьте на это письмо, чтобы связаться с заявителем.</td><td class="ok">✓</td></tr>
+<tr><th><code>message</code></th><td>Mesaj</td><td>Message</td><td>Message</td><td dir="rtl">الرسالة</td><td lang="ru">Сообщение</td><td class="ok">✓</td></tr>
+<tr><th><code>fullName</code></th><td>Ad soyad</td><td>Nom</td><td>Name</td><td dir="rtl">الاسم الكامل</td><td lang="ru">Имя и фамилия</td><td class="ok">✓</td></tr>
+<tr><th><code>company</code></th><td>Firma</td><td>Société</td><td>Company</td><td dir="rtl">الشركة</td><td lang="ru">Компания</td><td class="ok">✓</td></tr>
+<tr><th><code>email</code></th><td>E-posta</td><td>E-mail</td><td>E-mail</td><td dir="rtl">البريد الإلكتروني</td><td lang="ru">Эл. почта</td><td class="ok">✓</td></tr>
+<tr><th><code>phone</code></th><td>Telefon</td><td>Téléphone</td><td>Phone</td><td dir="rtl">الهاتف</td><td lang="ru">Телефон</td><td class="ok">✓</td></tr>
+<tr><th><code>country</code></th><td>Ülke</td><td>Pays</td><td>Country</td><td dir="rtl">الدولة</td><td lang="ru">Страна</td><td class="ok">✓</td></tr>
+<tr><th><code>productCode</code></th><td>İstenen parça numarası</td><td>Référence demandée</td><td>Requested part number</td><td dir="rtl">رقم القطعة المطلوب</td><td lang="ru">Запрошенный номер детали</td><td class="ok">✓</td></tr>
+<tr><th><code>quantity</code></th><td>Adet</td><td>Quantité</td><td>Quantity</td><td dir="rtl">الكمية</td><td lang="ru">Количество</td><td class="ok">✓</td></tr>
+<tr><th><code>formLocale</code></th><td>Form dili</td><td>Langue du formulaire</td><td>Form language</td><td dir="rtl">لغة النموذج</td><td lang="ru">Язык формы</td><td class="ok">✓</td></tr>
+<tr><th><code>file</code></th><td>Dosya</td><td>Dossier</td><td>Reference</td><td dir="rtl">الملف</td><td lang="ru">Дело</td><td class="ok">✓</td></tr>
+<tr><th><code>orderNumber</code></th><td>Sipariş numarası</td><td>Numéro de commande</td><td>Order number</td><td dir="rtl">رقم الطلب</td><td lang="ru">Номер заказа</td><td class="ok">✓</td></tr>
+<tr><th><code>requestKind</code></th><td>Talep türü</td><td>Type de demande</td><td>Request type</td><td dir="rtl">نوع الطلب</td><td lang="ru">Тип запроса</td><td class="ok">✓</td></tr>
+<tr><th><code>customer</code></th><td>Müşteri</td><td>Client</td><td>Customer</td><td dir="rtl">العميل</td><td lang="ru">Клиент</td><td class="ok">✓</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Corrections apportées</h2>
+  <div class="fix"><b>Langue du client mémorisée</b> — l'e-mail de suivi de commande partait toujours en français : la langue choisie à l'inscription est enregistrée sur le compte (migration <code>0038_users_locale</code>) et pilote la rédaction.</div>
+  <div class="fix"><b>Statut traduit</b> — le client lisait le code brut (« shipped ») : le statut est désormais traduit dans sa langue, objet et corps compris.</div>
+  <div class="fix"><b>Sens de lecture</b> — l'arabe s'affiche de droite à gauche (<code>dir="rtl"</code>) ; les autres langues de gauche à droite.</div>
+  <div class="fix"><b>Formule d'appel</b> — un client sans nom enregistré recevait « Bonjour , » : formule sans nom dans chaque langue.</div>
+  <div class="fix"><b>Notifications internes</b> — devis, retour et nouvelle commande étaient rédigés en français quel que soit le formulaire : ils suivent maintenant la langue de la demande.</div>
+  <div class="fix"><b>Écran d'aperçu</b> — Admin → E-mails montre les quatre e-mails dans les cinq langues, sans rien envoyer.</div>
+  <div class="fix"><b>Contrôle automatique</b> — <code>server/services/email-i18n.test.ts</code> vérifie les cinq langues, les alphabets, la traduction de chaque statut et l'absence de phrase française dans une version étrangère.</div>
+
+  <div class="warn">
+    <b>PDF :</b> le site ne génère aucun PDF envoyé au client. Le suivi de commande s'imprime depuis le navigateur (bouton « Imprimer »), donc dans la langue affichée à l'écran — rien à traduire côté serveur. Si vous voulez une facture ou un bon de livraison PDF joint à l'e-mail, c'est un ajout à faire : dites-le et je le construis dans les cinq langues.
+  </div>
+
+  <div class="warn">
+    <b>Envoi :</b> la rédaction est prête dans les cinq langues, mais l'expédition dépend toujours de la clé <code>RESEND_API_KEY</code> (Web Admin → Secrets). Sans elle, la demande est enregistrée et l'écran d'administration affiche « clé non configurée » plutôt que de prétendre avoir envoyé.
+  </div>
+
+  <footer>
+    Source : <code>server/services/email-i18n.ts</code> (libellés, statuts, types de demande, corps de l'e-mail client),
+    <code>server/services/email.ts</code> (gabarits HTML), <code>server/services/email-preview.ts</code> (aperçu), <code>drizzle/migrations/0038_users_locale.sql</code>.
+    Les noms de société, références et adresses restent identiques dans toutes les langues.
+  </footer>
+</div>
+</body>
+</html>

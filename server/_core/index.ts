@@ -3,6 +3,10 @@ import "./load-env"; // charge .env dans process.env avant que env.ts ne lise.
 // variables et `override` y est désactivé. MUST stay the first import.
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
+import { Readable } from "node:stream";
 import { compress } from "hono/compress";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "../routers";
@@ -13,6 +17,7 @@ import { getJob } from "./jobs";
 import { mountClient } from "./serve";
 import { env } from "./env";
 import { databaseHealth } from "./health";
+import { authProvider } from "./auth";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
@@ -33,6 +38,35 @@ app.get("/api/health", async (c) => {
     ok: true,
     uptime: Math.round(process.uptime()),
     db: await databaseHealth(),
+  });
+});
+
+// L’APK interne est stockée hors des assets publics et téléchargeable seulement
+// par un administrateur connecté.
+app.get("/api/admin/mobile/latest.apk", async (c) => {
+  const user = await authProvider().getSession(c);
+  if (!user) return c.json({ message: "Authentification requise." }, 401);
+  if (user.role !== "admin") return c.json({ message: "Accès refusé." }, 403);
+
+  const apkPath = process.env.MOBILE_APK_PATH ?? "/opt/semel/downloads/mobile/latest.apk";
+  let file;
+  let resolvedApkPath;
+  try {
+    resolvedApkPath = await realpath(apkPath);
+    file = await stat(resolvedApkPath);
+  } catch {
+    return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
+  }
+  if (!file.isFile()) return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
+
+  return new Response(Readable.toWeb(createReadStream(resolvedApkPath)) as ReadableStream<Uint8Array>, {
+    headers: {
+      "Content-Type": "application/vnd.android.package-archive",
+      "Content-Disposition": 'attachment; filename="semel-stock-test.apk"',
+      "Content-Length": String(file.size),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
 });
 

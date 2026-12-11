@@ -3,45 +3,51 @@ import type { LegalBlock } from "./legal";
 /**
  * Version anglaise de la page Confidentialité et sécurité (issue #10).
  * Traduction du texte publié par la société, section par section.
+ *
+ * Relecture du 2026-12-10 : tournures calquées réécrites (« In files shared
+ * for the evaluation of a production » → « In files you share so that we can
+ * assess whether a part can be manufactured »), vocabulaire juridique anglais
+ * (« audience measurement » conservé, « does not authorise the use … or its
+ * unlimited sharing » → « … nor to share it without restriction »).
  */
 export const bodyEn: LegalBlock[] = [
   { kind: "h", text: "Contact and quotation requests" },
   {
     kind: "p",
-    text: "When you send a quotation, product, order or support request, provide the contact and product information needed for the operation. Do not add to the contact form any copy of an identity document, bank password, card security code or personal data unrelated to the request.",
+    text: "When you request a quotation or send product information, an order or a support request, provide the contact and product details needed for that transaction. Please do not attach to the contact form a copy of an identity document, a bank password, a card security code or any personal data unrelated to your request.",
   },
 
   { kind: "h", text: "Sharing technical files" },
   {
     kind: "p",
-    text: "In files shared for the evaluation of a production, state the product, the part number and the revision information. Contact us before sending documents you are not authorised to share or that are subject to special access conditions. Project-specific confidentiality conditions may be agreed separately in writing.",
+    text: "In files you share so that we can assess whether a part can be manufactured, state the product, the part number and the revision. If you are not authorised to share a document, or if it is subject to special access conditions, contact us before sending it. Where required, project-specific confidentiality terms are agreed separately in writing.",
   },
 
   { kind: "h", text: "Account and payment security" },
   {
     kind: "p",
-    text: "Do not share your password with third parties. Verify payment details against the quotation or proforma invoice of the order. If you receive a change of bank account or a suspicious payment request, verify it by telephone at the number published on the site. Never send a card number, CVV, online banking password or one-time validation code by e-mail or WhatsApp.",
+    text: "Do not share your account password with anyone. Check the payment details against the quotation or proforma invoice for the order. If the bank account changes or a payment request looks suspicious, confirm it by telephone on the number published on this site. Never send a card number, a CVV, an online banking password or a one-time verification code by e-mail or WhatsApp.",
   },
   {
     kind: "p",
-    text: "No internet service can guarantee absolute security. If you have doubts or notice an unusual transaction on your account, contact us.",
+    text: "No internet service can guarantee absolute security. If you have any doubts, or notice an unusual transaction on your account, contact us.",
   },
 
   { kind: "h", text: "Personal data" },
   {
     kind: "p",
-    text: "The explanations and request procedures concerning personal data are set out on the Personal Data Policy page. Contacting us does not authorise the use of your data for any purpose or its unlimited sharing. Marketing communications and quotation and order exchanges serve distinct purposes.",
+    text: "Information about personal data and how to make a request are set out on the Personal Data Policy page. Contacting us does not authorise us to use your data for any purpose, nor to share it without restriction. Marketing messages and correspondence about quotations and orders serve different purposes.",
   },
 
   { kind: "h", text: "Links to external services" },
   {
     kind: "p",
-    text: "The links to WhatsApp, map and social media services open the corresponding services. When you carry out operations there, those services' data processing terms may apply; read their explanations before sharing information.",
+    text: "The language links open this site in the corresponding language. The links to WhatsApp, maps and social media open external services. When you use those sites, their own data processing terms may apply; read their notices before sharing any information.",
   },
 
   { kind: "h", text: "Cookies and audience measurement" },
   {
     kind: "p",
-    text: "In addition to the technologies used for the session and the functionality of the site, Google Analytics code provides visit measurement. You can manage cookies from your browser settings; blocking certain cookies may affect how the site works. The browser preference does not replace the separate information and consent mechanisms required by the legislation.",
+    text: "In addition to the technologies needed to manage your session and run certain features of the site, a Google Analytics tag measures visits. You can manage cookies in your browser settings, but blocking some of them may affect how the site works. Browser settings do not replace the separate information and consent mechanisms required by law.",
   },
 ];
