@@ -215,6 +215,32 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
   });
 }
 
+/** Sends a reviewed, request-specific quotation. Prices are never published publicly. */
+export async function sendCustomerQuotation(input: {
+  to: string; customerName: string; productCode: string; quantity?: string | null;
+  reference: string; unitPrice: string; currency: string; validUntil: string;
+  adminNote?: string | null; locale?: string | null;
+}): Promise<EmailOutcome> {
+  const locale = toEmailLocale(input.locale);
+  const labels = locale === "tr"
+    ? { title: "Fiyat teklifiniz", greeting: `Merhaba ${input.customerName},`, intro: "Talebiniz için hazırlanan teklif aşağıdadır.", reference: "Teklif referansı", product: "Ürün referansı", quantity: "Miktar", price: "Birim fiyat", valid: "Son geçerlilik tarihi", note: "Not", footer: "Bu teklif, siparişin yazılı olarak onaylanmasına tabidir." }
+    : locale === "fr"
+    ? { title: "Votre offre de prix", greeting: `Bonjour ${input.customerName},`, intro: "Voici l’offre préparée pour votre demande.", reference: "Référence du devis", product: "Référence produit", quantity: "Quantité", price: "Prix unitaire", valid: "Valable jusqu’au", note: "Note", footer: "Cette offre doit être confirmée par écrit avant toute commande." }
+    : { title: "Your quotation", greeting: `Hello ${input.customerName},`, intro: "Please find our quotation for your request below.", reference: "Quotation reference", product: "Product reference", quantity: "Quantity", price: "Unit price", valid: "Valid until", note: "Note", footer: "Please confirm the quotation in writing before placing an order." };
+  const ref = `DEV-${new Date().getFullYear()}-${input.reference.slice(0, 6).toUpperCase()}`;
+  const rows: [string, string][] = [
+    [labels.reference, ref], [labels.product, input.productCode],
+    ...(input.quantity ? [[labels.quantity, input.quantity] as [string, string]] : []),
+    [labels.price, `${input.unitPrice} ${input.currency}`], [labels.valid, input.validUntil],
+  ];
+  const html = wrapHtml(locale, `<p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#2457a7">${escapeHtml(labels.title)}</p>
+    <h1 style="font-size:22px">${escapeHtml(labels.greeting)}</h1><p>${escapeHtml(labels.intro)}</p>
+    <table style="border-collapse:collapse;width:100%;font-size:14px">${rows.map(([k,v]) => `<tr><td style="padding:8px 12px 8px 0;color:#526174">${escapeHtml(k)}</td><td style="padding:8px 0;border-bottom:1px solid #e6eaf0"><b>${escapeHtml(v)}</b></td></tr>`).join("")}</table>
+    ${input.adminNote ? `<h2 style="font-size:15px;margin-top:22px">${escapeHtml(labels.note)}</h2><p style="white-space:pre-wrap">${escapeHtml(input.adminNote)}</p>` : ""}
+    <p style="font-size:12px;color:#526174;margin-top:24px">${escapeHtml(labels.footer)}</p>`);
+  return send({ to: [input.to], subject: `${labels.title} — ${ref}`, html });
+}
+
 /** Tells the customer their order status changed — in the customer's language. */
 export async function sendOrderStatusEmail(input: {
   to: string;

@@ -18,6 +18,7 @@ import {
   sendNewOrderNotification,
   sendOrderStatusEmail,
   sendQuoteNotification,
+  sendCustomerQuotation,
   sendReturnNotification,
 } from "./services/email";
 
@@ -419,6 +420,55 @@ const quoteInput = z.object({
   locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("fr"),
 });
 
+const quotationLineInput = z.object({
+  id: z.uuid(),
+  amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/, "Saisissez un prix positif avec deux décimales au maximum."),
+  currency: z.enum(["EUR", "TRY", "USD", "GBP"]).default("EUR"),
+  validUntil: z.iso.date(),
+  note: z.string().trim().max(1500).optional(),
+});
+
+async function deliverQuotation(input: z.infer<typeof quotationLineInput>, adminId: string) {
+  const row = await q.getQuoteById(input.id);
+  if (!row) return { id: input.id, sent: false, detail: "Demande introuvable." };
+  if (!row.productCode?.trim()) return { id: input.id, sent: false, detail: "La demande ne contient pas de référence produit." };
+  if (Number(input.amount) <= 0) return { id: input.id, sent: false, detail: "Le prix doit être supérieur à zéro." };
+  if (input.validUntil < new Date().toISOString().slice(0, 10)) return { id: input.id, sent: false, detail: "La date de validité est déjà passée." };
+  const result = await sendCustomerQuotation({ to: row.email, customerName: row.fullName, productCode: row.productCode,
+    quantity: row.quantity, reference: row.id, unitPrice: input.amount, currency: input.currency,
+    validUntil: input.validUntil, adminNote: input.note, locale: row.locale });
+  if (!result.sent) return { id: input.id, sent: false, detail: result.detail };
+  await q.saveQuoteResponse({ id: row.id, amount: input.amount, currency: input.currency,
+    validUntil: input.validUntil, note: input.note, emailId: result.id });
+  await q.writeAudit({ actorId: adminId, action: "quote.send", entity: "quote", entityId: row.id,
+    after: { amount: input.amount, currency: input.currency, validUntil: input.validUntil } });
+  return { id: input.id, sent: true, detail: null };
+}
+
+const commercialPricesRouter = router({
+  list: adminProcedure.input(z.object({ term: z.string().max(100).optional() }).optional())
+    .query(({ input }) => q.listProductPriceHistory(input?.term)),
+  create: adminProcedure.input(z.object({
+    productCode: z.string().trim().min(1).max(80),
+    amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/),
+    currency: z.enum(["EUR", "TRY", "USD", "GBP"]),
+    validFrom: z.iso.date(), validUntil: z.iso.date().nullish(), note: z.string().trim().max(1000).nullish(),
+  }).refine((v) => !v.validUntil || v.validUntil >= v.validFrom, { message: "La fin de validité doit être postérieure au début." }))
+    .mutation(async ({ ctx, input }) => {
+      if (Number(input.amount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix doit être supérieur à zéro." });
+      try {
+        const row = await q.createProductPrice({ ...input, createdBy: ctx.user.id });
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence catalogue introuvable." });
+        await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "price.create", entity: "product_price", entityId: row.id,
+          after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil } });
+        return row;
+      } catch (error) {
+        if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
+        throw error;
+      }
+    }),
+});
+
 const quotesRouter = router({
   /** Public: stores the request, then really tries to e-mail the sales desk. */
   submit: publicProcedure.input(quoteInput).mutation(async ({ input }) => {
@@ -469,6 +519,10 @@ const quotesRouter = router({
         productCode: r.productCode,
         quantity: r.quantity,
         status: r.status,
+        quotationUnitPrice: r.quotationUnitPrice,
+        quotationCurrency: r.quotationCurrency,
+        quotationValidUntil: r.quotationValidUntil,
+        quotationSentAt: r.quotationSentAt,
       }));
     }),
 
@@ -495,6 +549,15 @@ const quotesRouter = router({
       const row = await q.setQuoteStatus(input.id, input.status);
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Demande introuvable." });
       return row;
+    }),
+
+  sendQuotation: adminProcedure.input(quotationLineInput).mutation(({ ctx, input }) => deliverQuotation(input, ctx.user.id)),
+
+  sendQuotationBatch: adminProcedure.input(z.object({ items: z.array(quotationLineInput).min(1).max(50) }))
+    .mutation(async ({ ctx, input }) => {
+      const results = [];
+      for (const item of input.items) results.push(await deliverQuotation(item, ctx.user.id));
+      return { sent: results.filter((r) => r.sent).length, failed: results.filter((r) => !r.sent).length, results };
     }),
 
   stats: adminProcedure.query(() => q.quoteStats()),
@@ -791,6 +854,7 @@ export const appRouter = router({
   products: productsRouter,
   inventory: inventoryRouter,
   quotes: quotesRouter,
+  commercialPrices: commercialPricesRouter,
   returns: returnsRouter,
   orders: ordersRouter,
   newsletter: newsletterRouter,

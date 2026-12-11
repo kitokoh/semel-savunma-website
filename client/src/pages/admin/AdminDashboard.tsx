@@ -29,6 +29,7 @@ const NAV_GROUPS: { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "
     key: "adm.navCatalog",
     items: [
       { href: "/admin/urunler", key: "adm.products" },
+      { href: "/admin/prix", key: "adm.prices" },
       { href: "/admin/medias", key: "adm.media" },
     ],
   },

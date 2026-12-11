@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb, primaryKey, numeric, date } from "drizzle-orm/pg-core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SYSTEM TABLE — managed by the scaffold. The Agent MUST NOT redefine or drop
@@ -120,6 +120,23 @@ export const products = pgTable(
   ],
 );
 
+/** Prix internes par référence, planifiés sur une période et invisibles au catalogue public. */
+export const productPrices = pgTable(
+  "product_prices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    currency: text("currency").notNull().default("EUR"),
+    validFrom: date("valid_from").notNull(),
+    validUntil: date("valid_until"),
+    note: text("note"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("product_prices_product_period_idx").on(t.productId, t.validFrom, t.validUntil)],
+);
+
 /** Accès séparé au magasin : seuls les comptes explicitement autorisés opèrent. */
 export const inventoryAccess = pgTable(
   "inventory_access",
@@ -223,6 +240,12 @@ export const quoteRequests = pgTable(
     status: text("status").notNull().default("new"), // new | read | quoted | closed
     emailSent: boolean("email_sent").notNull().default(false),
     emailError: text("email_error"),
+    quotationUnitPrice: numeric("quotation_unit_price", { precision: 14, scale: 2 }),
+    quotationCurrency: text("quotation_currency"),
+    quotationValidUntil: date("quotation_valid_until"),
+    quotationAdminNote: text("quotation_admin_note"),
+    quotationSentAt: timestamp("quotation_sent_at", { withTimezone: true }),
+    quotationEmailId: text("quotation_email_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

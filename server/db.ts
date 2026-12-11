@@ -1,7 +1,7 @@
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
-import { and, asc, desc, eq, gte, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
@@ -18,6 +18,7 @@ import {
   productCategories,
   productReviews,
   products,
+  productPrices,
   quoteRequests,
   returnRequests,
   passwordResets,
@@ -32,6 +33,7 @@ export class UnknownProductError extends Error {}
 export class OrderNotFoundError extends Error {}
 export class InventoryUserNotFoundError extends Error {}
 export class DuplicateInventoryLocationError extends Error {}
+export class ProductPriceOverlapError extends Error {}
 
 // ── Stock mobile ──────────────────────────────────────────────────────────
 export async function getInventorySettings() {
@@ -1240,6 +1242,83 @@ export async function listQuotesFiltered(query: { status?: string; term?: string
   }
   const where = filters.length ? and(...filters) : undefined;
   return db.select().from(quoteRequests).where(where).orderBy(desc(quoteRequests.createdAt)).limit(query.limit ?? 200);
+}
+
+export async function listProductPriceHistory(term?: string) {
+  const search = term?.trim();
+  const where = search
+    ? or(ilike(products.code, `%${search}%`), ilike(products.stockCode, `%${search}%`), ilike(products.nsn, `%${search}%`), ilike(products.nameFr, `%${search}%`))
+    : undefined;
+  return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
+    name: products.nameFr, amount: productPrices.amount, currency: productPrices.currency,
+    validFrom: productPrices.validFrom, validUntil: productPrices.validUntil, note: productPrices.note,
+    createdAt: productPrices.createdAt })
+    .from(productPrices).innerJoin(products, eq(products.id, productPrices.productId))
+    .where(where).orderBy(desc(productPrices.validFrom), asc(products.code)).limit(300);
+}
+
+export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; createdBy: string }) {
+  const code = input.productCode.trim();
+  const [product] = await db.select({ id: products.id, code: products.code }).from(products)
+    .where(or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code), eq(products.partNumber, code)))
+    .limit(1);
+  if (!product) return null;
+
+  // Le chevauchement est vérifié AVANT l'écriture, puis re-vérifié par la
+  // contrainte d'exclusion en base : `atomic` n'autorise pas à lire un résultat
+  // pour décider de la requête suivante, et deux admins peuvent saisir deux
+  // prix en même temps.
+  const overlap = await db.select({ id: productPrices.id }).from(productPrices).where(and(
+    eq(productPrices.productId, product.id), eq(productPrices.currency, input.currency),
+    or(isNull(productPrices.validUntil), gte(productPrices.validUntil, input.validFrom)),
+    ...(input.validUntil ? [lte(productPrices.validFrom, input.validUntil)] : []),
+  )).limit(1);
+  if (overlap.length) {
+    throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
+  }
+
+  try {
+    const [rows] = await atomic((d) => [
+      d.insert(productPrices).values({ productId: product.id, amount: input.amount,
+        currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil || null,
+        note: input.note || null, createdBy: input.createdBy }).returning(),
+    ]);
+    return { ...rows[0], productCode: product.code };
+  } catch (e) {
+    // Deux saisies simultanées : la seconde arrive après la première.
+    if (isExclusionViolation(e) || isUniqueViolation(e)) {
+      throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
+    }
+    throw e;
+  }
+}
+
+/** Une contrainte d'exclusion PostgreSQL (23P01) : période de prix en double. */
+function isExclusionViolation(e: unknown): boolean {
+  return Boolean(e && typeof e === "object" && (e as { code?: string }).code === "23P01");
+}
+
+export async function getActivePriceForCode(code: string, onDate = new Date().toISOString().slice(0, 10)) {
+  const normalized = code.trim();
+  const [row] = await db.select({ amount: productPrices.amount, currency: productPrices.currency,
+    productCode: products.code }).from(products).innerJoin(productPrices, eq(productPrices.productId, products.id))
+    .where(and(or(eq(products.code, normalized), eq(products.stockCode, normalized), eq(products.nsn, normalized), eq(products.partNumber, normalized)),
+      lte(productPrices.validFrom, onDate), or(isNull(productPrices.validUntil), gte(productPrices.validUntil, onDate))))
+    .orderBy(desc(productPrices.validFrom)).limit(1);
+  return row ?? null;
+}
+
+export async function getQuoteById(id: string) {
+  const [row] = await db.select().from(quoteRequests).where(eq(quoteRequests.id, id)).limit(1);
+  return row ?? null;
+}
+
+export async function saveQuoteResponse(input: { id: string; amount: string; currency: string; validUntil: string; note?: string | null; emailId?: string | null }) {
+  const [row] = await db.update(quoteRequests).set({ quotationUnitPrice: input.amount,
+    quotationCurrency: input.currency, quotationValidUntil: input.validUntil,
+    quotationAdminNote: input.note || null, quotationSentAt: new Date(), quotationEmailId: input.emailId || null,
+    status: "quoted" }).where(eq(quoteRequests.id, input.id)).returning();
+  return row ?? null;
 }
 
 export async function listReviewsFiltered(query: { status?: string; term?: string; limit?: number }) {

@@ -38,6 +38,7 @@ const ClientFavorites = lazy(() => import("./pages/client/ClientFavorites"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
+const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
@@ -325,6 +326,9 @@ function LocalizedRoutes() {
           <AdminOnly>
             <AdminQuotes />
           </AdminOnly>
+        </Route>
+        <Route path="/admin/prix">
+          <AdminOnly><AdminPrices /></AdminOnly>
         </Route>
         <Route path="/admin/siparisler">
           <AdminOnly>

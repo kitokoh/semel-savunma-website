@@ -47,15 +47,9 @@ class _SemelStockAppState extends State<SemelStockApp> {
     if (savedLocale != null && const ['fr', 'en', 'tr'].contains(savedLocale)) {
       localeCode = savedLocale;
     }
-    try {
-      identity = Map<String, dynamic>.from(
-        await api.call('inventory.me') as Map,
-      );
-      role = identity?['role']?.toString() ?? 'viewer';
-      signedIn = true;
-    } catch (_) {
-      signedIn = false;
-    }
+    identity = await _identify();
+    role = identity?['role']?.toString() ?? 'client';
+    signedIn = identity != null;
     if (mounted) setState(() => loading = false);
   }
 
@@ -67,9 +61,25 @@ class _SemelStockAppState extends State<SemelStockApp> {
 
   Future<void> _login(String email, String password) async {
     await api.login(email, password);
-    identity = Map<String, dynamic>.from(await api.call('inventory.me') as Map);
-    role = identity?['role']?.toString() ?? 'viewer';
+    identity = await _identify();
+    if (identity == null) throw const ApiException('Compte introuvable.');
+    role = identity?['role']?.toString() ?? 'client';
     if (mounted) setState(() => signedIn = true);
+  }
+
+  Future<Map<String, dynamic>?> _identify() async {
+    try {
+      final account = await api.call('auth.me');
+      if (account is! Map || account['id'] == null) return null;
+      try {
+        final stock = Map<String, dynamic>.from(await api.call('inventory.me') as Map);
+        return {...stock, 'user': Map<String, dynamic>.from(account)};
+      } catch (_) {
+        return {'user': Map<String, dynamic>.from(account), 'role': 'client'};
+      }
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _logout() async {
@@ -134,7 +144,9 @@ class _SemelStockAppState extends State<SemelStockApp> {
     home: loading
         ? const _Splash()
         : signedIn
-        ? StockHome(
+        ? role == 'client'
+        ? ClientHome(api: api, user: Map<String, dynamic>.from(identity?['user'] as Map? ?? {}), onLogout: _logout)
+        : StockHome(
             api: api,
             identity: identity ?? {},
             role: role,
