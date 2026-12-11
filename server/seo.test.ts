@@ -406,6 +406,13 @@ describe("données structurées", () => {
     }
   });
 
+  it("garde le splash de marque au-dessus du HTML rendu jusqu'au montage React", async () => {
+    const shell = '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
+    const html = await seo.renderPageAsync({ pathname: "/fr", html: shell });
+    expect(html.indexOf('id="semel-boot"')).toBeLessThan(html.indexOf("<h1"));
+    expect(html).toContain('id="semel-boot-label">Yükleniyor…</span>');
+  });
+
   it("le catalogue est déclaré comme une collection de la bonne langue", async () => {
     const html = await seo.renderPageAsync({ pathname: "/tr/urunler", html: SHELL });
     const page = graphOf(html)["@graph"].find((n) => n["@type"] === "CollectionPage") as

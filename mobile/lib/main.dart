@@ -103,7 +103,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
     supportedLocales: AppStrings.supportedLocales,
     localizationsDelegates: const [
       AppStringsDelegate(),
-      GlobalMaterialLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
     ],
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
@@ -2614,6 +2614,8 @@ class _AdminCommercialScreenState extends State<AdminCommercialScreen>
   }
 
   Future<void> takeShipmentPhoto(Map<String, dynamic> order) async {
+    final strings = AppStrings.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
     final picker = ImagePicker();
     final image = await picker.pickImage(
       source: ImageSource.camera,
@@ -2622,10 +2624,10 @@ class _AdminCommercialScreenState extends State<AdminCommercialScreen>
     );
     if (image == null || !mounted) return;
     final bytes = await image.readAsBytes();
+    if (!mounted) return;
     if (bytes.length > 8 * 1024 * 1024) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppStrings.of(context)['photoTooLarge'])),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(strings['photoTooLarge'])));
       return;
     }
     setState(() {
@@ -2652,19 +2654,20 @@ class _AdminCommercialScreenState extends State<AdminCommercialScreen>
             'orderId': order['id'],
             'storageKey': prepared['storageKey'],
             'fileName': image.name,
-            'title': AppStrings.of(context)['shipmentPhotoTitle'],
-            'locale': Localizations.localeOf(context).languageCode,
+            'title': strings['shipmentPhotoTitle'],
+            'locale': locale,
           },
           mutation: true,
         ) as Map,
       );
       final mail = (result['notificationEmail'] as Map?)?['sent'] == true;
       final wa = (result['notificationWhatsApp'] as Map?)?['sent'] == true;
-      if (mounted)
+      if (mounted) {
         setState(
           () => feedback =
-              '${AppStrings.of(context)['photoSent']} · ${mail ? 'Email ✓' : 'Email —'} · ${wa ? 'WhatsApp ✓' : 'WhatsApp —'}',
+              '${strings['photoSent']} · ${mail ? 'Email ✓' : 'Email —'} · ${wa ? 'WhatsApp ✓' : 'WhatsApp —'}',
         );
+      }
     } catch (e) {
       if (mounted) setState(() => feedback = e.toString());
     }

@@ -18,6 +18,21 @@
     <link rel="icon" href="/images/logo-semel-icon-192.png" type="image/png" sizes="192x192" />
     <link rel="alternate icon" href="/images/logo-semel-icon-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/images/logo-semel-apple-180.png" />
+    <link rel="preload" as="image" href="/images/logo-semel-mark.png" fetchpriority="high" />
+    <!-- Premier rendu immédiat avant le chargement du JavaScript et des styles. -->
+    <style>
+      html, body { min-height: 100%; margin: 0; background: #f4f7fb; }
+      #root { min-height: 100vh; }
+      #semel-boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #f4f7fb; color: #14264b; font-family: Arial, sans-serif; }
+      #semel-boot-inner { display: flex; flex-direction: column; align-items: center; gap: 17px; }
+      #semel-boot-mark { width: 74px; height: 74px; object-fit: contain; animation: semel-boot-breathe 1.6s ease-in-out infinite; }
+      #semel-boot-ring { position: absolute; width: 96px; height: 96px; border: 1px solid rgba(37,136,216,.18); border-top-color: #2588d8; border-radius: 50%; animation: semel-boot-spin 1.1s linear infinite; }
+      #semel-boot-name { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+      #semel-boot-label { color: #758197; font-size: 11px; letter-spacing: .08em; }
+      @keyframes semel-boot-spin { to { transform: rotate(360deg); } }
+      @keyframes semel-boot-breathe { 50% { transform: translateY(-2px) scale(1.03); opacity: .86; } }
+      @media (prefers-reduced-motion: reduce) { #semel-boot-mark, #semel-boot-ring { animation: none; } }
+    </style>
 
     <!-- Polices : preconnect tôt, chargement non bloquant (display=swap). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -39,7 +54,7 @@
     <link rel="preload" as="image" href="/images/slider.jpg" fetchpriority="high" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="semel-boot" role="status" aria-live="polite"><div id="semel-boot-inner"><span style="position:relative;display:grid;place-items:center;width:96px;height:96px"><span id="semel-boot-ring" aria-hidden="true"></span><img id="semel-boot-mark" src="/images/logo-semel-mark.png" alt="" /></span><span id="semel-boot-name">Semel Savunma</span><span id="semel-boot-label">Yükleniyor…</span></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

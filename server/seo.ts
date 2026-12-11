@@ -997,6 +997,9 @@ function injectShellLocale(html: string, locale: Locale): string {
 
 function injectPage(html: string, locale: Locale, head: string, body: string): string {
   const meta = LOCALE_META[locale];
+  const bootScreen = html.includes('id="semel-boot"')
+    ? '<div id="semel-boot" role="status" aria-live="polite"><div id="semel-boot-inner"><span style="position:relative;display:grid;place-items:center;width:96px;height:96px"><span id="semel-boot-ring" aria-hidden="true"></span><img id="semel-boot-mark" src="/images/logo-semel-mark.png" alt="" /></span><span id="semel-boot-name">Semel Savunma</span><span id="semel-boot-label">Yükleniyor…</span></div></div>'
+    : "";
   return html
     .replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`)
     .replace(/<title>[\s\S]*?<\/title>/i, "")
@@ -1004,8 +1007,8 @@ function injectPage(html: string, locale: Locale, head: string, body: string): s
     // Le shell contient maintenant un splash de marque avant le JS; le rendu
     // serveur doit remplacer tout le contenu imbriqué de #root, pas uniquement
     // l'ancien élément vide.
-    .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`)
-    .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`);
+    .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${bootScreen}${body}</div>`)
+    .replace(/<div id="root"><\/div>/i, `<div id="root">${bootScreen}${body}</div>`);
 }
 
 // ── Pages institutionnelles et légales ──────────────────────────────────────
