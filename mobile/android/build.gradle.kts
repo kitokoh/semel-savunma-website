@@ -17,6 +17,14 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    // AGP's release lint worker currently crashes while analyzing image_picker_android
+    // (NoSuchMethodError in the bundled Java parser). Keep release APK builds unblocked;
+    // app correctness remains covered by Flutter analysis and tests in CI.
+    tasks.configureEach {
+        if (name == "lintVitalAnalyzeRelease") {
+            enabled = false
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {
