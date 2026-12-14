@@ -19,7 +19,6 @@ import { mountClient } from "./serve";
 import { env } from "./env";
 import { databaseHealth } from "./health";
 import { authProvider } from "./auth";
-import { registerOAuthRoutes } from "./oauth-routes";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
@@ -86,9 +85,6 @@ registerAdminApkRoute(
   "semel-client-test.apk",
 );
 
-// Connexion via fournisseur d identité (Google, Facebook, Microsoft…). Les
-// identifiants sont saisis dans l espace d administration, jamais dans le code.
-registerOAuthRoutes(app);
 
 // tRPC — all app business endpoints live under /trpc (agent writes routers.ts).
 app.use(
