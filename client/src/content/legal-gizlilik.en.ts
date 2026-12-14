@@ -48,6 +48,6 @@ export const bodyEn: LegalBlock[] = [
   { kind: "h", text: "Cookies and audience measurement" },
   {
     kind: "p",
-    text: "In addition to the technologies needed to manage your session and run certain features of the site, a Google Analytics tag measures visits. You can manage cookies in your browser settings, but blocking some of them may affect how the site works. Browser settings do not replace the separate information and consent mechanisms required by law.",
+    text: "This version does not run analytics or marketing trackers beyond technologies needed for sessions, security and core site functions. If an optional tracker is added, it will not start until enabled in your consent preferences. You can change your choice at any time using the Cookie preferences link at the bottom of the site.",
   },
 ];

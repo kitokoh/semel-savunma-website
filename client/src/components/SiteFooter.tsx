@@ -4,7 +4,7 @@ import { Brand } from "./SiteHeader";
 import { COMPANY } from "@/content/legal";
 
 export default function SiteFooter() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // Valeurs saisies dans Admin → Réglages, repli sur les constantes du site.
   const { read } = useCompany();
   const ncage = read("company.ncage", COMPANY.ncage);
@@ -86,7 +86,6 @@ export default function SiteFooter() {
                 </Link>
               </li>
             </ul>
-
             <h2 className="footer-head mt-7">{t("footer.legal")}</h2>
             <ul className="space-y-2.5 text-sm">
               <li>
@@ -110,6 +109,10 @@ export default function SiteFooter() {
                 </Link>
               </li>
             </ul>
+            <button type="button" onClick={() => window.dispatchEvent(new Event("semel:cookie-preferences"))}
+              className="mt-4 text-left text-sm text-paper/60 underline decoration-paper/25 underline-offset-4 transition hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+              {{ tr:"Çerez tercihleri", fr:"Préférences cookies", en:"Cookie preferences", ar:"تفضيلات ملفات تعريف الارتباط", ru:"Настройки cookie", uk:"Налаштування файлів cookie" }[locale]}
+            </button>
           </div>
 
           <div>

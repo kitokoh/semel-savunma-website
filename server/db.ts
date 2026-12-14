@@ -33,6 +33,7 @@ export class DuplicateCodeError extends Error {}
 export class EmptyOrderError extends Error {}
 export class UnknownProductError extends Error {}
 export class OrderNotFoundError extends Error {}
+export class OrderStatusTransitionError extends Error {}
 export class InventoryUserNotFoundError extends Error {}
 export class DuplicateInventoryLocationError extends Error {}
 export class ProductPriceOverlapError extends Error {}
@@ -816,23 +817,46 @@ export async function updateOrderStatus(input: {
   note?: string | null;
   adminNote?: string | null;
 }) {
-  const [updated] = await atomic((d) => [
-    d
-      .update(orders)
-      .set({
-        status: input.status,
-        updatedAt: new Date(),
-        ...(input.adminNote !== undefined ? { adminNote: input.adminNote } : {}),
-      })
-      .where(eq(orders.id, input.orderId))
-      .returning(),
-    d
-      .insert(orderEvents)
-      .values({ orderId: input.orderId, status: input.status, note: input.note ?? null })
-      .returning(),
-  ]);
-  if (!updated[0]) throw new OrderNotFoundError("Commande introuvable.");
-  return updated[0];
+  const previousAllowed: Record<OrderStatus, OrderStatus[]> = {
+    submitted: [],
+    review: ["submitted"],
+    production: ["review"],
+    shipped: ["production"],
+    delivered: ["shipped"],
+    cancelled: ["submitted", "review", "production"],
+  };
+  const changedAt = new Date();
+  const result = await db.execute(sql`
+    WITH before AS MATERIALIZED (
+      SELECT id, status FROM orders WHERE id = ${input.orderId}::uuid FOR UPDATE
+    ),
+    updated AS (
+      UPDATE orders
+      SET status = ${input.status}, updated_at = ${changedAt},
+          admin_note = CASE WHEN ${input.adminNote !== undefined} THEN ${input.adminNote ?? null} ELSE admin_note END
+      WHERE id = ${input.orderId}::uuid AND status = ANY(${previousAllowed[input.status]}::text[])
+      RETURNING *
+    ),
+    recorded AS (
+      INSERT INTO order_events (order_id, status, note)
+      SELECT id, ${input.status}, ${input.note ?? null} FROM updated
+      RETURNING order_id
+    )
+    SELECT updated.*, before.status AS previous_status, true AS transitioned
+      FROM updated JOIN before ON before.id = updated.id JOIN recorded ON recorded.order_id = updated.id
+    UNION ALL
+    SELECT current_order.*, before.status AS previous_status, false AS transitioned
+      FROM before JOIN orders AS current_order ON current_order.id = before.id
+      WHERE NOT EXISTS (SELECT 1 FROM updated)
+  `);
+  const rows = (result as { rows?: Array<Record<string, unknown>> }).rows ?? [];
+  const row = rows[0];
+  if (!row) throw new OrderNotFoundError("Commande introuvable.");
+  if (row.transitioned !== true) {
+    throw new OrderStatusTransitionError("Étape invalide : passez d’abord à l’étape suivante du parcours de commande.");
+  }
+  const { previous_status: _previousStatus, transitioned: _transitioned, ...updated } = row;
+  return updated as typeof orders.$inferSelect;
 }
 
 export async function orderStats() {

@@ -64,7 +64,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Çerezler ve ölçüm" },
     {
       kind: "p",
-      text: "Sitede oturum ve işlevsellik için kullanılan teknolojilerin yanı sıra ziyaret ölçümü sağlayan Google Analytics kodu bulunmaktadır. Çerezleri tarayıcı ayarlarınızdan yönetebilirsiniz; bazı çerezlerin engellenmesi site işlevlerini etkileyebilir. Tarayıcı tercihi, mevzuatın gerektirdiği ayrı bilgilendirme ve izin mekanizmalarının yerine geçmez.",
+      text: "Bu sürümde oturum, güvenlik ve temel işlevler için gerekli teknolojiler dışında analitik veya pazarlama izleyicisi çalıştırılmamaktadır. İsteğe bağlı bir izleyici eklenirse, izin tercih ekranında etkinleştirilmeden önce başlatılmaz. Tercihinizi sitenin altındaki Çerez tercihleri bağlantısından istediğiniz zaman değiştirebilirsiniz.",
     },
   ],
 
@@ -106,7 +106,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Cookies et mesure d'audience" },
     {
       kind: "p",
-      text: "Outre les technologies nécessaires à la session et à certaines fonctions du site, un code Google Analytics mesure les visites. Vous pouvez gérer les cookies dans les réglages de votre navigateur, mais le blocage de certains d'entre eux peut perturber le fonctionnement du site. Les réglages du navigateur ne remplacent pas les mécanismes d'information et de consentement distincts exigés par la réglementation.",
+      text: "Cette version n’exécute aucun outil de mesure d’audience ni de marketing en dehors des technologies nécessaires à la session, à la sécurité et aux fonctions essentielles. Si un outil facultatif est ajouté, il ne démarrera pas avant son activation dans vos préférences. Vous pouvez modifier votre choix à tout moment avec le lien « Préférences cookies » en bas du site.",
     },
   ],
 
@@ -148,7 +148,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "ملفات تعريف الارتباط والقياس" },
     {
       kind: "p",
-      text: "إلى جانب التقنيات اللازمة لإدارة الجلسة وبعض وظائف الموقع، يوجد رمز Google Analytics لقياس الزيارات. ويمكنكم إدارة ملفات تعريف الارتباط من إعدادات المتصفح، لكن حجب بعضها قد يخلّ بعمل الموقع. ولا تُغني إعدادات المتصفح عن آليات الإشعار والموافقة المنفصلة التي يفرضها التشريع.",
+      text: "لا تُشغّل هذه النسخة أي أدوات اختيارية للتحليلات أو التسويق، باستثناء التقنيات الضرورية للجلسة والأمان والوظائف الأساسية. وإذا أُضيفت أداة اختيارية، فلن تبدأ قبل تفعيلها من تفضيلات الموافقة. ويمكنكم تغيير اختياركم في أي وقت عبر رابط تفضيلات ملفات تعريف الارتباط أسفل الموقع.",
     },
   ],
 

@@ -6,6 +6,14 @@ import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 
 const STATUSES = ["submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
+const NEXT_STATUSES: Record<string, readonly string[]> = {
+  submitted: ["review", "cancelled"],
+  review: ["production", "cancelled"],
+  production: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: [],
+  cancelled: [],
+};
 
 export default function AdminOrders() {
   const { t } = useI18n();
@@ -215,17 +223,15 @@ export default function AdminOrders() {
                 <div className="mt-5 border-t border-paper/15 pt-4">
                   <p className="mb-2 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">{t("adm.changeStatus")}</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {STATUSES.map((s) => (
+                    {STATUSES.filter((s) => NEXT_STATUSES[detail.data!.status]?.includes(s)).map((s) => (
                       <button
                         key={s}
                         type="button"
-                        disabled={setStatus.isPending || detail.data!.status === s}
+                        disabled={setStatus.isPending}
                         onClick={() => setStatus.mutate({ orderId: openId, status: s, note: note.trim() || null, notify })}
                         className={cn(
                           "border px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors disabled:opacity-40",
-                          detail.data!.status === s
-                            ? "border-brand bg-brand text-white"
-                            : "border-paper/25 text-paper/70 hover:border-paper/60 hover:text-paper",
+                          "border-paper/25 text-paper/70 hover:border-paper/60 hover:text-paper",
                         )}
                       >
                         {t(`st.${s}` as "st.submitted")}

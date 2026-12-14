@@ -822,6 +822,7 @@ const adminRouter = router({
         updated = await q.updateOrderStatus(input);
       } catch (e) {
         if (e instanceof q.OrderNotFoundError) throw new TRPCError({ code: "NOT_FOUND", message: e.message });
+        if (e instanceof q.OrderStatusTransitionError) throw new TRPCError({ code: "PRECONDITION_FAILED", message: e.message });
         throw e;
       }
 

@@ -6,6 +6,7 @@ import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import WhatsAppBubble from "./components/WhatsAppBubble";
+import CookieConsent from "./components/CookieConsent";
 
 // ── Public : chargé avec le bundle initial (c'est la page d'atterrissage). ──
 import Home from "./pages/Home";
@@ -461,6 +462,7 @@ export default function App() {
     <>
       <PageTransition />
       <LocalizedRoutes />
+      <CookieConsent />
     </>
   );
 }
