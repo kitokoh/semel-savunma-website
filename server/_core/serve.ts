@@ -103,7 +103,7 @@ export function cacheControlFor(file: string, hashed: Set<string> | null): strin
 const CANONICAL_HOST = new URL(SITE_URL).host.toLowerCase();
 
 /**
- * Le site n'a qu'une adresse canonique (`www.semelsavunma.com`). Quand il répond
+ * Le site n'a qu'une adresse canonique (`semelsavunma.com.tr`). Quand il répond
  * aussi sur une autre — URL de préversion, IP, proxy interne — cette copie est
  * un doublon complet du site, et Google peut la choisir à la place de l'original
  * : deux jeux d'URL pour le même contenu, des signaux divisés, des canonical qui

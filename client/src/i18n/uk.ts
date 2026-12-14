@@ -416,6 +416,7 @@ export const ukStrings = {
   "adm.navContent": "Вміст",
   "adm.navSystem": "Система",
   "adm.integrations": "Інтеграції",
+  "adm.mobileClientDownload": "APK клієнтського застосунку",
   "adm.menu": "Меню",
   "adm.closeMenu": "Закрити меню",
   "adm.nextAction": "Наступна дія",

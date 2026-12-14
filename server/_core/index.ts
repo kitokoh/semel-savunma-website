@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { realpath } from "node:fs/promises";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { Readable } from "node:stream";
 import { compress } from "hono/compress";
 import { trpcServer } from "@hono/trpc-server";
@@ -18,6 +19,7 @@ import { mountClient } from "./serve";
 import { env } from "./env";
 import { databaseHealth } from "./health";
 import { authProvider } from "./auth";
+import { registerOAuthRoutes } from "./oauth-routes";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
@@ -41,34 +43,52 @@ app.get("/api/health", async (c) => {
   });
 });
 
-// L’APK interne est stockée hors des assets publics et téléchargeable seulement
-// par un administrateur connecté.
-app.get("/api/admin/mobile/latest.apk", async (c) => {
-  const user = await authProvider().getSession(c);
-  if (!user) return c.json({ message: "Authentification requise." }, 401);
-  if (user.role !== "admin") return c.json({ message: "Accès refusé." }, 403);
+// Les APK mobiles restent hors des assets publics et sont réservés aux admins.
+function registerAdminApkRoute(path: string, envKey: string, fallback: string, filename: string) {
+  app.get(path, async (c) => {
+    const user = await authProvider().getSession(c);
+    if (!user) return c.json({ message: "Authentification requise." }, 401);
+    if (user.role !== "admin") return c.json({ message: "Accès refusé." }, 403);
 
-  const apkPath = process.env.MOBILE_APK_PATH ?? "/opt/semel/downloads/mobile/latest.apk";
-  let file;
-  let resolvedApkPath;
-  try {
-    resolvedApkPath = await realpath(apkPath);
-    file = await stat(resolvedApkPath);
-  } catch {
-    return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
-  }
-  if (!file.isFile()) return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
+    const apkPath = process.env[envKey] ?? fallback;
+    let file;
+    let resolvedApkPath;
+    try {
+      resolvedApkPath = await realpath(apkPath);
+      file = await stat(resolvedApkPath);
+    } catch {
+      return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
+    }
+    if (!file.isFile()) return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
 
-  return new Response(Readable.toWeb(createReadStream(resolvedApkPath)) as ReadableStream<Uint8Array>, {
-    headers: {
-      "Content-Type": "application/vnd.android.package-archive",
-      "Content-Disposition": 'attachment; filename="semel-stock-test.apk"',
-      "Content-Length": String(file.size),
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
+    return new Response(Readable.toWeb(createReadStream(resolvedApkPath)) as ReadableStream<Uint8Array>, {
+      headers: {
+        "Content-Type": "application/vnd.android.package-archive",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Length": String(file.size),
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   });
-});
+}
+
+registerAdminApkRoute(
+  "/api/admin/mobile/latest.apk",
+  "MOBILE_APK_PATH",
+  "/opt/semel/downloads/mobile/latest.apk",
+  "semel-stock-test.apk",
+);
+registerAdminApkRoute(
+  "/api/admin/mobile/client/latest.apk",
+  "MOBILE_CLIENT_APK_PATH",
+  "/opt/semel/downloads/mobile/latest-client.apk",
+  "semel-client-test.apk",
+);
+
+// Connexion via fournisseur d identité (Google, Facebook, Microsoft…). Les
+// identifiants sont saisis dans l espace d administration, jamais dans le code.
+registerOAuthRoutes(app);
 
 // tRPC — all app business endpoints live under /trpc (agent writes routers.ts).
 app.use(
@@ -85,24 +105,56 @@ app.get("/media/:id", (c) => serveMedia(c));
 // Scoped per-app file storage (DESIGN §5.6): 307 → short-lived signed S3 URL.
 app.all("/app-storage/*", (c) => serveAppStorage(c));
 
-// Platform-signed scheduled-job callback (DESIGN §8.4). The body runs in THIS
-// app's runtime; the platform only triggers on schedule. Until the platform
-// signature scheme exists we REQUIRE (and, later, verify) a signature header,
-// so a registered job can never be triggered by an anonymous caller.
-// TODO(§8.4): replace the presence check with real HMAC verification.
+// Signed scheduled-job callback (DESIGN §8.4). The platform sends a Unix
+// timestamp and HMAC-SHA256 over `${timestamp}.${jobName}.${body}` using the
+// shared JOB_CALLBACK_SECRET. Reject stale signatures to limit replay attacks.
+function hasValidJobSignature(input: {
+  jobName: string;
+  body: string;
+  timestamp: string | undefined;
+  signature: string | undefined;
+  secret: string | undefined;
+}): boolean {
+  const { jobName, body, timestamp, signature, secret } = input;
+  if (!secret || Buffer.byteLength(secret, "utf8") < 32) return false;
+  if (!timestamp || !/^\d{10}$/.test(timestamp) || !signature) return false;
+
+  const timestampSeconds = Number(timestamp);
+  if (!Number.isSafeInteger(timestampSeconds)) return false;
+  if (Math.abs(Math.floor(Date.now() / 1000) - timestampSeconds) > 300) return false;
+
+  const suppliedHex = signature.startsWith("sha256=") ? signature.slice(7) : signature;
+  if (!/^[a-f0-9]{64}$/i.test(suppliedHex)) return false;
+
+  const expected = createHmac("sha256", secret)
+    .update(`${timestamp}.${jobName}.${body}`, "utf8")
+    .digest();
+  const supplied = Buffer.from(suppliedHex, "hex");
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
 app.post("/api/_jobs/:name", async (c) => {
+  const jobName = c.req.param("name");
+  const body = await c.req.text();
   const signature = c.req.header("x-platform-signature");
-  if (!signature /* || !verifyPlatformSignature(c, signature) */) {
+  const timestamp = c.req.header("x-platform-timestamp");
+  if (!hasValidJobSignature({
+    jobName,
+    body,
+    timestamp,
+    signature,
+    secret: process.env.JOB_CALLBACK_SECRET,
+  })) {
     return c.text("unauthorized (job callback signature required — DESIGN §8.4)", 401);
   }
-  const handler = getJob(c.req.param("name"));
+  const handler = getJob(jobName);
   if (!handler) return c.text("no such job", 404);
   try {
     await handler();
     return c.json({ ok: true });
   } catch (err) {
     // eslint-disable-next-line no-console
-    console.error(`[jobs] "${c.req.param("name")}" failed`, err);
+    console.error(`[jobs] "${jobName}" failed`, err);
     return c.text("job failed", 500);
   }
 });

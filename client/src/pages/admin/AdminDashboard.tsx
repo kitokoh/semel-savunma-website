@@ -1,127 +1,120 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
+import {
+  Activity,
+  BarChart3,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  History,
+  Image,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Menu,
+  MessageSquare,
+  Package,
+  Plug,
+  Settings,
+  ShieldCheck,
+  ShoppingCart,
+  Tag,
+  Users,
+  X,
+  PanelsTopLeft,
+  type LucideIcon,
+} from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
-import { Brand } from "@/components/SiteHeader";
+import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
 import type { TranslationKey } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 
-/**
- * Navigation de l'admin, groupée par métier.
- *
- * Treize entrées à plat débordaient sur trois lignes en mobile. Les groupes
- * (opérations, catalogue, contenu, système) tiennent sur une ligne de pastilles
- * défilante au petit écran, et restent en colonnes à partir de `lg`. Le groupe
- * qui contient la page courante est mis en avant.
- */
-const NAV_GROUPS: { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "adm.navSystem"; items: { href: string; key: TranslationKey }[] }[] = [
+type NavItem = { href: string; key: TranslationKey; icon: LucideIcon };
+type NavGroup = { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "adm.navSystem"; items: NavItem[] };
+
+const NAV_GROUPS: NavGroup[] = [
   {
     key: "adm.navMain",
     items: [
-      { href: "/admin", key: "adm.dashboard" },
-      { href: "/admin/talepler", key: "adm.quotes" },
-      { href: "/admin/siparisler", key: "adm.orders" },
-      { href: "/admin/messages", key: "adm.messages" },
+      { href: "/admin", key: "adm.dashboard", icon: LayoutDashboard },
+      { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
+      { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
+      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
     key: "adm.navCatalog",
     items: [
-      { href: "/admin/urunler", key: "adm.products" },
-      { href: "/admin/prix", key: "adm.prices" },
-      { href: "/admin/medias", key: "adm.media" },
+      { href: "/admin/urunler", key: "adm.products", icon: Package },
+      { href: "/admin/prix", key: "adm.prices", icon: Tag },
+      { href: "/admin/medias", key: "adm.media", icon: Image },
     ],
   },
   {
     key: "adm.navContent",
     items: [
-      { href: "/admin/contenu", key: "adm.content" },
-      { href: "/admin/pages", key: "adm.pages" },
+      { href: "/admin/contenu", key: "adm.content", icon: FileText },
+      { href: "/admin/pages", key: "adm.pages", icon: PanelsTopLeft },
     ],
   },
   {
     key: "adm.navSystem",
     items: [
-      { href: "/admin/kullanicilar", key: "adm.users" },
-      { href: "/admin/analiz", key: "adm.analytics" },
-      { href: "/admin/denetim", key: "adm.audit" },
-      { href: "/admin/reglages", key: "adm.settings" },
-      { href: "/admin/historique", key: "adm.history" },
-      { href: "/admin/emails", key: "adm.emails" },
-      { href: "/admin/integrations", key: "adm.emails" },
+      { href: "/admin/kullanicilar", key: "adm.users", icon: Users },
+      { href: "/admin/analiz", key: "adm.analytics", icon: BarChart3 },
+      { href: "/admin/denetim", key: "adm.audit", icon: ShieldCheck },
+      { href: "/admin/reglages", key: "adm.settings", icon: Settings },
+      { href: "/admin/historique", key: "adm.history", icon: History },
+      { href: "/admin/emails", key: "adm.emails", icon: Mail },
+      { href: "/admin/integrations", key: "adm.integrations", icon: Plug },
     ],
   },
 ];
 
 const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 
-export function AdminNav() {
+export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const [location] = useLocation();
   const isActive = (href: string) => (href === "/admin" ? location === "/admin" : location.startsWith(href));
-  const current = ALL_NAV.find((i) => isActive(i.href)) ?? ALL_NAV[0];
-  const currentGroup = NAV_GROUPS.find((g) => g.items.some((i) => i.href === current.href)) ?? NAV_GROUPS[0];
 
   return (
-    <nav className="border-b border-paper/15" aria-label={t("adm.title")}>
-      {/* Petit écran : le groupe courant et ses entrées, sur une seule ligne défilante. */}
-      <div className="lg:hidden">
-        <div className="flex flex-wrap gap-1 pb-2">
-          {NAV_GROUPS.map((g) => (
-            <span
-              key={g.key}
-              className={cn(
-                "px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.1em]",
-                g.key === currentGroup.key ? "bg-brand/15 text-brand-soft" : "text-paper/30",
-              )}
-            >
-              {t(g.key)}
-            </span>
-          ))}
-        </div>
-        <div className="-mx-1 flex gap-1 overflow-x-auto pb-1">
-          {currentGroup.items.map((i) => (
-            <Link
-              key={i.href}
-              href={i.href}
-              aria-current={isActive(i.href) ? "page" : undefined}
-              className={cn(
-                "shrink-0 border px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.06em] transition-colors",
-                isActive(i.href)
-                  ? "border-brand bg-brand text-white"
-                  : "border-paper/20 text-paper/60 hover:border-paper/40 hover:text-paper",
-              )}
-            >
-              {t(i.key)}
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* Grand écran : une ligne par groupe. */}
-      <div className="hidden gap-6 lg:flex">
-        {NAV_GROUPS.map((g) => (
-          <div key={g.key} className="flex flex-col">
-            <span className="px-1 pb-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper/30">
-              {t(g.key)}
-            </span>
-            <div className="flex gap-1">
-              {g.items.map((i) => (
-                <Link
-                  key={i.href}
-                  href={i.href}
-                  aria-current={isActive(i.href) ? "page" : undefined}
-                  className={cn(
-                    "-mb-px border-b-2 px-2.5 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.06em] transition-colors",
-                    isActive(i.href) ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper",
-                  )}
-                >
-                  {t(i.key)}
-                </Link>
-              ))}
+    <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-5" aria-label={t("adm.title")}>
+      <div className="space-y-6">
+        {NAV_GROUPS.map((group) => (
+          <section key={group.key}>
+            <h2 className="mb-2 px-3 font-mono text-[0.58rem] font-semibold uppercase tracking-[0.16em] text-white/35">
+              {t(group.key)}
+            </h2>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    onClick={onNavigate}
+                    className={cn(
+                      "group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[0.8rem] font-medium transition-all duration-200",
+                      active
+                        ? "bg-white/[0.11] text-white shadow-inner shadow-white/[0.03]"
+                        : "text-white/60 hover:bg-white/[0.06] hover:text-white",
+                    )}
+                  >
+                    {active && <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-brand-soft" aria-hidden="true" />}
+                    <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "text-brand-soft" : "text-white/40 group-hover:text-white/75")} strokeWidth={1.8} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{t(item.key)}</span>
+                    {active && <ChevronRight className="h-3.5 w-3.5 text-white/45" aria-hidden="true" />}
+                  </Link>
+                );
+              })}
             </div>
-          </div>
+          </section>
         ))}
       </div>
     </nav>
@@ -133,7 +126,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
   const [location, navigate] = useLocation();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const activePage = ALL_NAV.find((item) => item.href === "/admin" ? location === "/admin" : location.startsWith(item.href));
+  const activeGroup = NAV_GROUPS.find((group) => group.items.some((item) => item.href === activePage?.href)) ?? NAV_GROUPS[0];
 
   async function onLogout() {
     await logout();
@@ -142,32 +137,89 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <main className="min-h-[60vh] bg-ink py-10 text-paper md:py-14">
-      <div className="wrap">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-paper/10 pb-4">
+    <main className="min-h-screen bg-[#eef1f6] text-ink">
+      <aside className="fixed inset-y-0 start-0 z-30 hidden w-[264px] flex-col border-e border-white/5 bg-[#101b33] text-paper shadow-2xl shadow-ink/20 lg:flex">
+        <div className="flex h-[88px] items-center border-b border-white/[0.08] px-5">
           <Brand light />
-          <div className="flex gap-2">
-            <Link href="/" className="btn btn--ghost btn--sm text-paper">
-              {t("adm.backToSite")}
+        </div>
+        <div className="px-6 pb-1 pt-6">
+          <p className="font-mono text-[0.58rem] uppercase tracking-[0.17em] text-white/35">{t("adm.title")}</p>
+        </div>
+        <AdminNav />
+        <div className="mt-auto border-t border-white/[0.08] p-4">
+          <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] p-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand/25 text-xs font-bold text-white" aria-hidden="true">
+              {(user?.name || user?.email || "S").slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">{user?.name || user?.email}</p>
+              <p className="mt-0.5 truncate font-mono text-[0.58rem] uppercase tracking-wider text-white/40">{user?.role}</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-h-screen lg:ps-[264px]">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 shadow-sm shadow-slate-900/[0.025] backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label={t("adm.menu")}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <div className="min-w-0">
+              <p className="hidden truncate text-[0.65rem] font-semibold uppercase tracking-[0.13em] text-slate-400 sm:block">{t(activeGroup.key)}</p>
+              <p className="truncate text-sm font-semibold text-slate-800 sm:mt-0.5">{t(activePage?.key ?? "adm.dashboard")}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <LanguageSwitcher />
+            <Link href="/" className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 sm:flex">
+              <span>{t("adm.backToSite")}</span><Activity className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-            <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-paper">
-              {t("nav.logout")}
+            <button type="button" onClick={onLogout} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172747] px-3 text-xs font-semibold text-white transition hover:bg-[#20375f]">
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{t("nav.logout")}</span>
             </button>
           </div>
-        </div>
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow mb-1.5">{t("adm.title")}</p>
-            <h1 className="display text-paper">{t(activePage?.key ?? "adm.dashboard")}</h1>
-            <p className="mt-1 font-mono text-[0.6875rem] text-paper/45" dir="ltr">
-              {t("adm.signedAs")} {user?.email} · {t("adm.role")}: {user?.role}
-            </p>
+        </header>
+
+        <div className="mx-auto max-w-[1700px] px-3 py-5 sm:px-5 lg:px-8 lg:py-8">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4 px-1 sm:mb-6 sm:px-2">
+            <div>
+              <p className="mb-1 text-[0.65rem] font-bold uppercase tracking-[0.15em] text-brand">{t("adm.title")} <span className="mx-1 text-slate-300">/</span> {t(activeGroup.key)}</p>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-[#152541] sm:text-3xl">{t(activePage?.key ?? "adm.dashboard")}</h1>
+            </div>
+            <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-[0.68rem] text-slate-500 shadow-sm md:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,.12)]" aria-hidden="true" />
+              <span dir="ltr">{user?.email}</span><span className="text-slate-300">·</span><span>{user?.role}</span>
+            </div>
+          </div>
+
+          <div className="min-h-[65vh] rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] sm:p-5 lg:rounded-[1.35rem] lg:p-7">
+            {children}
           </div>
         </div>
-
-        <AdminNav />
-        <div className="pt-6">{children}</div>
       </div>
+
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("adm.menu")}>
+          <button type="button" className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setMobileNavOpen(false)} aria-label={t("adm.closeMenu")} />
+          <aside className="absolute inset-y-0 start-0 flex w-[min(86vw,320px)] flex-col bg-[#101b33] text-paper shadow-2xl">
+            <div className="flex h-[78px] items-center justify-between border-b border-white/[0.08] px-5">
+              <Brand light />
+              <button type="button" onClick={() => setMobileNavOpen(false)} aria-label={t("adm.closeMenu")} className="grid h-9 w-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+            <AdminNav onNavigate={() => setMobileNavOpen(false)} />
+            <div className="border-t border-white/[0.08] p-4 text-xs text-white/60" dir="ltr">{user?.email}</div>
+          </aside>
+        </div>
+      )}
     </main>
   );
 }
@@ -298,12 +350,12 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="grid gap-px border border-paper/15 bg-paper/15 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((s) => (
           <Link
             key={s.l}
             href={s.href}
-            className={cn("group relative bg-ink px-5 py-5 transition-colors hover:bg-steel", s.accent && "bg-brand/10")}
+            className={cn("group relative overflow-hidden rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07]", s.accent && "border-brand/30 bg-brand/10")}
           >
             {s.accent && <span className="absolute inset-y-0 start-0 w-0.5 bg-brand" aria-hidden="true" />}
             <b className="block font-display text-3xl font-semibold text-paper">
@@ -323,19 +375,24 @@ export default function AdminDashboard() {
       {/* Rappel : une demande n'est pas une commande. */}
       <p className="mt-3 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
 
-      <section className="mt-5 flex flex-col gap-4 border border-paper/15 bg-steel p-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="mt-5 flex flex-col gap-4 rounded-xl border border-paper/15 bg-steel p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-brand">{t("adm.mobileAppTitle")}</p>
           <p className="mt-1 text-sm text-paper">{t("adm.mobileAppHint")}</p>
         </div>
-        <a href="/api/admin/mobile/latest.apk" download className="btn btn--primary btn--sm shrink-0">
-          {t("adm.mobileAppDownload")} <span aria-hidden="true">↓</span>
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <a href="/api/admin/mobile/latest.apk" download className="btn btn--primary btn--sm shrink-0">
+            {t("adm.mobileAppDownload")} <span aria-hidden="true">↓</span>
+          </a>
+          <a href="/api/admin/mobile/client/latest.apk" download className="btn btn--ghost btn--sm shrink-0 text-paper">
+            {t("adm.mobileClientDownload")} <span aria-hidden="true">↓</span>
+          </a>
+        </div>
       </section>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {/* dernières demandes */}
-        <div className="border border-paper/15 bg-steel">
+        <div className="overflow-hidden rounded-xl border border-paper/15 bg-steel">
           <div className="flex items-center justify-between border-b border-paper/15 px-4 py-3">
             <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("adm.latestQuotes")}</h2>
             <Link href="/admin/talepler" className="font-mono text-[0.625rem] uppercase text-paper/50 hover:text-paper">
@@ -370,7 +427,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* dernières commandes */}
-        <div className="border border-paper/15 bg-steel">
+        <div className="overflow-hidden rounded-xl border border-paper/15 bg-steel">
           <div className="flex items-center justify-between border-b border-paper/15 px-4 py-3">
             <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("adm.latestOrders")}</h2>
             <Link href="/admin/siparisler" className="font-mono text-[0.625rem] uppercase text-paper/50 hover:text-paper">
@@ -407,7 +464,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* commandes par statut */}
-      <div className="mt-5 border border-paper/15 bg-steel p-4">
+      <div className="mt-5 rounded-xl border border-paper/15 bg-steel p-4">
         <h2 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("adm.byStatus")}</h2>
         {stats.isError && <p className="text-sm text-red-300">{t("adm.statsError")}</p>}
         {!stats.isError && (
