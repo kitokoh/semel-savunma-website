@@ -309,6 +309,27 @@
       "when": 1800300000000,
       "tag": "0041_notification_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797234491602,
+      "tag": "0042_traductions_catalogue_restantes",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1800400000000,
+      "tag": "0043_traductions_catalogue_fin",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1800500000000,
+      "tag": "0044_traductions_catalogue_anglais",
+      "breakpoints": true
     }
   ]
 }

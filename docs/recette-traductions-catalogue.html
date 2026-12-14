@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traductions du catalogue — état de la recette</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#161b22; --panel2:#1c232c; --line:#2a3441;
+    --txt:#e6edf3; --muted:#93a1b1; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --accent:#58a6ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:15px/1.55 ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 64px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 28px}
+  h2{font-size:17px;margin:36px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card .n{font-size:26px;font-weight:650;letter-spacing:-.02em}
+  .card .l{color:var(--muted);font-size:13px;margin-top:2px}
+  .card.ok .n{color:var(--ok)}
+  .card.warn .n{color:var(--warn)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);
+    border-radius:10px;overflow:hidden;font-size:14px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--panel2);font-weight:600;font-size:12.5px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:0}
+  td.tr{color:var(--muted);white-space:nowrap}
+  code{background:#0b0f14;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted)}
+  .tag.ok{color:var(--ok);border-color:#1f4025;background:#0f2415}
+  ul{margin:8px 0 0;padding-left:20px;color:var(--muted)}
+  li{margin:3px 0}
+  .note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:8px;padding:14px 16px;color:var(--muted);font-size:14px}
+  .note b{color:var(--txt)}
+  .ar{direction:rtl;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Traductions du catalogue — état de la recette</h1>
+  <p class="sub">Noms de produits encore en turc → français, anglais, arabe, russe. Migrations <code>0042</code>, <code>0043</code> et <code>0044</code>, déjà appliquées.</p>
+
+  <div class="cards">
+    <div class="card"><div class="n">3 564</div><div class="l">fiches au catalogue</div></div>
+    <div class="card warn"><div class="n">2 246</div><div class="l">avaient un nom encore en turc / anglais</div></div>
+    <div class="card ok"><div class="n">2 235</div><div class="l">traduites en 4 langues</div></div>
+    <div class="card ok"><div class="n">0</div><div class="l">nom turc restant (1 fiche, référence seule)</div></div>
+  </div>
+
+  <h2>Comment les noms sont traduits</h2>
+  <div class="note">
+    <b>Aucun texte inventé.</b> Trois sources, dans cet ordre : une table de terminologie
+    relue (<code>drizzle/data/terminologie-catalogue.ts</code>, 800+ entrées) ; les paires
+    turc → russe déjà présentes dans le catalogue ; la traduction mot à mot pour les noms
+    composés, où les références techniques (NSN, P/N, codes constructeur) sont recopiées
+    telles quelles et les gloses grecques entre parenthèses retirées.
+  </div>
+
+  <h2>Exemples réels</h2>
+  <table>
+    <thead><tr><th>Turc</th><th>Français</th><th>Anglais</th><th>Arabe</th><th>Russe</th></tr></thead>
+    <tbody>
+      <tr><td class="tr">CONTA</td><td>Joint</td><td>Gasket</td><td class="ar">حشية</td><td>Прокладка</td></tr>
+      <tr><td class="tr">RULMAN</td><td>Roulement</td><td>Bearing</td><td class="ar">محمل</td><td>Подшипник</td></tr>
+      <tr><td class="tr">SOMUN, DÜZ, OLUKLU, ALTIGEN</td><td>Écrou, Plat, Rainuré, Hexagonal</td><td>Nut, Flat, Grooved, Hexagonal</td><td class="ar">صامولة، مسطح، مجرّد، سداسي</td><td>Гайка, Плоский, Рифлёный, Шестигранный</td></tr>
+      <tr><td class="tr">FREN PABUCU SETI</td><td>Jeu de mâchoires de frein</td><td>Brake shoe set</td><td class="ar">طقم أحذية فرامل</td><td>Комплект тормозных колодок</td></tr>
+      <tr><td class="tr">YAĞ KARTERI</td><td>Carter d'huile</td><td>Oil sump</td><td class="ar">حوض زيت</td><td>Масляный картер</td></tr>
+      <tr><td class="tr">MMS205 W7PCX-5 5945-01-478-2482 RÖLE ELEKTROMANYETİK</td>
+          <td>MMS205 W7PCX-5 5945-01-478-2482 Relais Électromagnétique</td>
+          <td>MMS205 W7PCX-5 5945-01-478-2482 Relay Electromagnetic</td>
+          <td class="ar">MMS205 W7PCX-5 5945-01-478-2482 مرحل كهرومغناطيسي</td>
+          <td>MMS205 W7PCX-5 5945-01-478-2482 Реле Электромагнитный</td></tr>
+      <tr><td class="tr">TABAN YATAĞI (ΕΔΡΑΝΟ)</td><td>Palier de base</td><td>Base bearing</td><td class="ar">قاعدة محمل</td><td>Опорный подшипник</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Ce que la migration fait — et ne fait pas</h2>
+  <ul>
+    <li>Elle ne remplit que les colonnes <b>encore vides ou restées identiques au turc</b> :
+        une traduction saisie depuis Admin → Catalogue n'est jamais écrasée.</li>
+    <li>Elle peut être rejouée sans effet de bord.</li>
+    <li>Les références (NSN, P/N, codes) restent identiques dans les cinq langues : elles ne se traduisent pas.</li>
+    <li>Les noms capitalisés restent capitalisés ; seule la langue du mot change.</li>
+  </ul>
+
+  <h2>Fichiers</h2>
+  <table>
+    <thead><tr><th>Fichier</th><th>Rôle</th></tr></thead>
+    <tbody>
+      <tr><td><code>drizzle/migrations/0042_traductions_catalogue_restantes.sql</code></td>
+          <td>1 377 fiches turques × 4 langues. <span class="tag ok">appliquée</span></td></tr>
+      <tr><td><code>drizzle/migrations/0043_traductions_catalogue_fin.sql</code></td>
+          <td>121 fiches turques oubliées par la 0042 (noms à voyelles turques). <span class="tag ok">appliquée</span></td></tr>
+      <tr><td><code>drizzle/migrations/0044_traductions_catalogue_anglais.sql</code></td>
+          <td>737 fiches dont le nom était déjà en anglais, non traduit en français. <span class="tag ok">appliquée</span></td></tr>
+      <tr><td><code>drizzle/data/terminologie-catalogue.ts</code></td>
+          <td>La table de terminologie turc → fr/en/ar/ru (source relue, à faire évoluer).</td></tr>
+      <tr><td><code>scripts/traduire-catalogue.mjs</code></td>
+          <td>Génère la migration depuis la table : <code>--rapport</code> pour la couverture, <code>--sql</code> pour régénérer.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Reste à faire</h2>
+  <ul>
+    <li>1 316 fiches portent encore un nom français identique au turc : ce sont des références (NSN, P/N) ou des noms déjà anglais, qui ne se traduisent pas.</li>
+    <li>Relire les noms les plus techniques : l'ordre des mots est mécanique, la nuance se corrige dans la table et se régénère.</li>
+  </ul>
+
+</div>
+</body>
+</html>
