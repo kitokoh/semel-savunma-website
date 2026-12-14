@@ -22,6 +22,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     environment: &application_environment
+      SUPER_ADMIN_ID: ${SUPER_ADMIN_ID:-}
       NODE_ENV: production
       PORT: "3000"
       DB_DRIVER: tcp

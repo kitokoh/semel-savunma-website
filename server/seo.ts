@@ -154,6 +154,7 @@ function categoryName(category: CategoryRow, locale: Locale): string {
     fr: category.nameFr,
     en: category.nameEn,
     ar: category.nameAr,
+    uk: category.nameEn,
     ru: category.nameRu,
   };
   for (const candidate of [byLocale[locale], category.nameEn, category.nameTr]) {
@@ -293,6 +294,7 @@ type SeoCopy = { title: string; description: string };
 
 const SEO: Record<string, Record<Locale, SeoCopy>> = {
   home: {
+    uk: {title:"Головна | Semel Savunma",description:"Головна компанії Semel Savunma, Конья, Туреччина."},
     tr: {
       title: "Semel Savunma — Askeri Araç Yedek Parça Üretimi ve Tedariki | Konya",
       description:
@@ -320,6 +322,7 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   corporate: {
+    uk: {title:"Про компанію | Semel Savunma",description:"Про компанію компанії Semel Savunma, Конья, Туреччина."},
     tr: {
       title: "Kurumsal — Semel Savunma | Konya, Türkiye",
       description:
@@ -347,6 +350,7 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   capabilities: {
+    uk: {title:"Виробничі можливості | Semel Savunma",description:"Виробничі можливості компанії Semel Savunma, Конья, Туреччина."},
     tr: {
       title: "Üretim ve Tedarik Kabiliyetleri — Semel Savunma",
       description:
@@ -374,6 +378,7 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   products: {
+    uk: {title:"Каталог продукції | Semel Savunma",description:"Каталог продукції компанії Semel Savunma, Конья, Туреччина."},
     tr: {
       title: "NSN Kataloğu — Askeri Araç Yedek Parçaları | Semel Savunma",
       description:
@@ -401,6 +406,7 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   contact: {
+    uk: {title:"Контакти | Semel Savunma",description:"Контакти компанії Semel Savunma, Конья, Туреччина."},
     tr: {
       title: "İletişim ve Teklif Talebi — Semel Savunma | Konya",
       description:
@@ -776,6 +782,7 @@ function refreshCache(): void {
           fr: { title: p.seoTitleFr, description: p.seoDescFr },
           en: { title: p.seoTitleEn, description: p.seoDescEn },
           ar: { title: p.seoTitleAr, description: p.seoDescAr },
+          uk: {title:p.seoTitleEn, description:p.seoDescEn},
           ru: { title: p.seoTitleRu, description: p.seoDescRu },
         };
       }
@@ -1206,8 +1213,8 @@ function renderLegalPage(
 
 /** Colonnes traduites du catalogue, dans l'ordre de repli du client. */
 const PRODUCT_TEXT: Record<"name" | "spec", Record<Locale, keyof ProductRow>> = {
-  name: { fr: "nameFr", tr: "nameTr", en: "nameEn", ar: "nameAr", ru: "nameRu" },
-  spec: { fr: "specFr", tr: "specTr", en: "specEn", ar: "specAr", ru: "specRu" },
+  name: { fr: "nameFr", tr: "nameTr", en: "nameEn", ar: "nameAr", ru: "nameRu", uk:"nameEn" },
+  spec: { fr: "specFr", tr: "specTr", en: "specEn", ar: "specAr", ru: "specRu", uk:"specEn" },
 };
 
 /** Code d'URL d'une fiche : le code stock quand il existe (liens, sitemap, canonical). */
@@ -1369,6 +1376,7 @@ function renderProductPage(
 type NotFoundCopy = { heading: string; title: string; text: string };
 
 const NOT_FOUND_COPY: Record<Locale, NotFoundCopy> = {
+  uk:{heading:"Сторінку не знайдено",title:"Сторінку не знайдено (404)",text:"Перейдіть до каталогу або зв’яжіться з нами."},
   tr: {
     heading: "Sayfa bulunamadı",
     title: "Sayfa bulunamadı (404) — Semel Savunma",

@@ -11,7 +11,7 @@ export default function InstitutionalRoute() {
   const { locale } = useI18n();
   const [, params] = useRoute("/kurumsal/:slug");
   // Cinq langues rédigées (TR/FR/AR/EN/RU) ; une langue inconnue retombe sur le TR.
-  const pages = INSTITUTIONAL[locale] ?? INSTITUTIONAL.tr;
+  const pages = INSTITUTIONAL[locale==="uk"?"en":locale] ?? INSTITUTIONAL.tr;
   const page = pages.find((p) => p.slug === params?.slug) ?? pages[0];
   return <Institutional page={page} />;
 }

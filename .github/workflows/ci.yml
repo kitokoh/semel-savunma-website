@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [ main, feat/parite-site-origine ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -20,7 +23,7 @@ jobs:
           node-version: 22
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v2
+        uses: pnpm/action-setup@v4
         with:
           version: 11.15.1
           run_install: false
@@ -69,13 +72,21 @@ jobs:
         env:
           ANDROID_BUILD_NUMBER: ${{ github.run_number }}
         run: >-
-          flutter build apk --release
+          flutter build apk --release --flavor stock
           --build-number="$ANDROID_BUILD_NUMBER"
           --dart-define=API_BASE_URL=https://193.111.76.178
           --dart-define=SESSION_COOKIE_NAME=app_session_app
 
+      - name: Build Client APK
+        working-directory: mobile
+        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=API_BASE_URL=https://193.111.76.178 --dart-define=SESSION_COOKIE_NAME=app_session_app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: semel-client-test-apk
+          path: mobile/build/app/outputs/flutter-apk/app-client-release.apk
+          if-no-files-found: error
       - name: Prepare APK artifact
-        run: cp mobile/build/app/outputs/flutter-apk/app-release.apk semel-stock-test.apk
+        run: cp mobile/build/app/outputs/flutter-apk/app-stock-release.apk semel-stock-test.apk
 
       - name: Store APK for deployment job
         uses: actions/upload-artifact@v4
@@ -90,7 +101,7 @@ jobs:
     needs: [build-and-test, build-android]
     if: >-
       github.event_name == 'push' &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/parite-site-origine')
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
       group: semel-production
@@ -130,10 +141,8 @@ jobs:
           release="/opt/semel/releases/$GITHUB_SHA"
           ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p '$release'"
           git archive "$GITHUB_SHA" | gzip -1 | ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "tar -xzf - -C '$release'"
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "ln -sfn '$release' /opt/semel/current"
           ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p /opt/semel/downloads/mobile/releases"
           scp -i ~/.ssh/semel_vps -P "$VPS_SSH_PORT" mobile-artifact/semel-stock-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA.apk"
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "ln -sfn 'releases/$GITHUB_SHA.apk' '/opt/semel/downloads/mobile/latest.apk.$GITHUB_RUN_ID' && mv -Tf '/opt/semel/downloads/mobile/latest.apk.$GITHUB_RUN_ID' /opt/semel/downloads/mobile/latest.apk"
 
       - name: Back up, migrate, deploy and verify
         env:
@@ -144,22 +153,17 @@ jobs:
           ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
           set -euo pipefail
           release_sha="$1"
-          cd /opt/semel/current
+          cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           mkdir -p /opt/semel/backups
           "${compose[@]}" up -d db
           "${compose[@]}" --profile tools build app migrate
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
           "${compose[@]}" --profile tools run --rm migrate
-          "${compose[@]}" up -d --build app caddy
-          for attempt in $(seq 1 30); do
-            if "${compose[@]}" exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(async r => { const h = await r.json(); if (!r.ok || !h.ok || h.db?.status !== 'ok') { console.error(JSON.stringify(h)); process.exit(1); } }).catch(e => { console.error(e); process.exit(1); })"; then
-              exit 0
-            fi
-            sleep 2
-          done
-          "${compose[@]}" logs --tail=100 app caddy
-          exit 1
+          bash scripts/rollout.sh "$release_sha"
+          cd /opt/semel/downloads/mobile
+          ln -sfn "releases/$release_sha.apk" latest.apk.next
+          mv -Tf latest.apk.next latest.apk
           REMOTE
       - name: Verify public HTTPS and protected APK download
         env:

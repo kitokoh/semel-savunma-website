@@ -1,3 +1,4 @@
+import { validMp4, byteRange } from "./video";
 // ── AGENT-OWNED: médiathèque ─────────────────────────────────────────────────
 // Les images sont stockées en base (voir `media_blobs` dans le schéma) et
 // servies par `/media/:id` avec un ETag fort : le navigateur les met en cache
@@ -8,7 +9,7 @@ import * as cms from "./cms";
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 Mo
 
-const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "image/svg+xml", "image/avif"]);
+const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "image/avif"]);
 
 export class UploadError extends Error {
   constructor(
@@ -82,17 +83,19 @@ export type UploadInput = {
 export async function uploadImage(input: UploadInput, actor: { id: string; email: string | null }) {
   const contentType = (input.contentType || "").toLowerCase().split(";")[0].trim();
   if (!ALLOWED.has(contentType)) {
-    throw new UploadError("Format non pris en charge. Utilisez JPEG, PNG, WebP, GIF, AVIF ou SVG.", "bad_type");
+    throw new UploadError("Format non pris en charge. Utilisez JPEG, PNG, WebP, GIF, AVIF ou MP4.", "bad_type");
   }
   const base64 = input.dataBase64.replace(/^data:[^;]+;base64,/, "");
   if (!base64) throw new UploadError("Fichier vide.", "empty");
 
+  if (base64.length > 4*Math.ceil(MAX_UPLOAD_BYTES/3)) throw new UploadError("8 Mo maximum","too_large");
   const buf = Buffer.from(base64, "base64");
   if (buf.length === 0) throw new UploadError("Fichier vide.", "empty");
   if (buf.length > MAX_UPLOAD_BYTES) {
     throw new UploadError("Image trop lourde (8 Mo maximum).", "too_large");
   }
 
+  if (contentType === "video/mp4" && !validMp4(buf)) throw new UploadError("MP4 invalide", "bad_type");
   const hash = createHash("sha256").update(buf).digest("hex").slice(0, 16);
   const safeName = (input.filename || "image")
     .toLowerCase()
@@ -138,19 +141,25 @@ export async function serveMedia(c: Context): Promise<Response> {
   const blob = await cms.getMediaBlob(id);
   if (!blob) return c.text("Not found", 404);
 
-  const etag = `"${createHash("sha1").update(blob.dataBase64.slice(0, 512) + blob.dataBase64.length).digest("hex")}"`;
-  if (c.req.header("if-none-match") === etag) {
-    return new Response(null, { status: 304, headers: { ETag: etag } });
-  }
-
   const bytes = Buffer.from(blob.dataBase64, "base64");
-  return new Response(bytes, {
-    status: 200,
-    headers: {
-      "Content-Type": blob.contentType || row.contentType || "application/octet-stream",
-      "Content-Length": String(bytes.length),
-      "Cache-Control": "public, max-age=31536000, immutable",
-      ETag: etag,
-    },
+  const etag = '"' + createHash("sha256").update(bytes).digest("hex") + '"';
+  const headers = new Headers({
+    "Content-Type": blob.contentType || "application/octet-stream",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Accept-Ranges": "bytes", ETag: etag,
   });
+  if (c.req.header("if-none-match") === etag) return new Response(null,{status:304,headers});
+  const range = c.req.header("range");
+  const validator = c.req.header("if-range");
+  if (range && (!validator || validator === etag)) {
+    const part = byteRange(range,bytes.length);
+    if (!part) return new Response(null,{status:416,headers:{"Content-Range":"bytes */"+bytes.length}});
+    headers.set("Content-Range","bytes "+part.start+"-"+part.end+"/"+bytes.length);
+    headers.set("Content-Length",String(part.end-part.start+1));
+    return new Response(bytes.subarray(part.start,part.end+1),{status:206,headers});
+  }
+  headers.set("Content-Length",String(bytes.length));
+  return new Response(bytes,{headers});
 }

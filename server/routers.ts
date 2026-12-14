@@ -1,3 +1,5 @@
+import {uploadImage,UploadError} from "./media-service";
+import {superAdminProcedure,isSuperAdmin} from "./permissions";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -110,7 +112,7 @@ const authRouter = router({
         password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères."),
         name: z.string().min(1).max(120).optional(),
         /** Langue de l'interface : sert aux e-mails de suivi de commande. */
-        locale: z.enum(["tr", "fr", "en", "ar", "ru"]).optional(),
+        locale: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -343,6 +345,23 @@ const inventoryManagerProcedure = inventoryProcedure.use(({ ctx, next }) => {
 });
 
 const inventoryRouter = router({
+  catalog: inventoryOperatorProcedure.input(z.object({term:z.string().max(80),page:z.number().int().positive()}))
+    .query(({input})=>q.listProductsAdminPaged({...input,pageSize:24})),
+  saveProduct: inventoryOperatorProcedure.input(z.object({id:z.uuid().optional(),product:productInput}))
+    .mutation(async ({ctx,input})=>{
+      const row=input.id?await q.updateProduct(input.id,input.product):await q.createProduct(input.product);
+      if(!row) throw new TRPCError({code:"NOT_FOUND"});
+      invalidateSitemapCache();
+      await q.writeAudit({actorId:ctx.user.id,actorEmail:ctx.user.email,action:input.id?"product.update":"product.create",entity:"product",entityId:row.id,after:{code:row.code}});
+      return row;
+    }),
+  attachMedia: inventoryOperatorProcedure.input(z.object({id:z.uuid(),filename:z.string().min(1).max(200),contentType:z.enum(["image/jpeg","image/png","image/webp","video/mp4"]),dataBase64:z.string().min(1).max(11184812)}))
+    .mutation(async ({ctx,input})=>{
+      const row=await q.getProductById(input.id);
+      if(!row) throw new TRPCError({code:"NOT_FOUND"});
+      try{return await uploadImage({...input,folder:"produit-"+(row.stockCode??row.code)},ctx.user)}
+      catch(e){if(e instanceof UploadError) throw new TRPCError({code:"BAD_REQUEST",message:e.message});throw e}
+    }),
   me: inventoryProcedure.query(({ ctx }) => ({ user: ctx.user, role: ctx.inventoryRole })),
   settings: inventoryProcedure.query(() => q.getInventorySettings()),
   saveSettings: inventoryManagerProcedure
@@ -880,9 +899,11 @@ const adminRouter = router({
   // ── Utilisateurs & rôles (ADM-02) ──
   users: adminProcedure.query(() => q.listUsersAdmin()),
 
-  setUserRole: adminProcedure
+  privileges: adminProcedure.query(({ctx}) => ({superAdmin:isSuperAdmin(ctx.user.id)})),
+  setUserRole: superAdminProcedure
     .input(z.object({ id: z.uuid(), role: z.enum(["user", "admin"]) }))
     .mutation(async ({ ctx, input }) => {
+      if (isSuperAdmin(input.id)) throw new TRPCError({code:"FORBIDDEN"});
       if (input.role === "user") {
         const n = await q.countAdmins();
         // Empêcher de se retirer soi-même le dernier admin.
@@ -897,7 +918,7 @@ const adminRouter = router({
       return row;
     }),
 
-  resetUserPassword: adminProcedure
+  resetUserPassword: superAdminProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       const token = randomBytes(32).toString("hex");
@@ -921,7 +942,7 @@ const newsletterRouter = router({
     .input(
       z.object({
         email: z.email("Adresse e-mail invalide."),
-        locale: z.enum(["tr", "fr", "en", "ar", "ru"]).default("tr"),
+        locale: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).default("tr"),
       }),
     )
     .mutation(({ input }) => q.subscribeNewsletter(input.email, input.locale)),
@@ -929,7 +950,7 @@ const newsletterRouter = router({
 
 const integrationsRouter = router({
   status: adminProcedure.query(() => listIntegrationStatuses()),
-  save: adminProcedure.input(z.object({
+  save: superAdminProcedure.input(z.object({
     provider: z.enum(["resend", "whatsapp"]),
     secret: z.string().max(1000).optional(),
     clearSecret: z.boolean().optional(),

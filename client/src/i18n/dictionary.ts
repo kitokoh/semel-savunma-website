@@ -7,7 +7,7 @@
 // Ces dictionnaires sont le contenu PAR DÉFAUT. Le contenu réellement affiché
 // vient de la base (table `content_entries`), éditable depuis /admin/contenu :
 // une valeur enregistrée en base prime, une clé absente retombe ici.
-export const LOCALES = ["tr", "fr", "en", "ar", "ru"] as const;
+export const LOCALES = ["tr", "fr", "en", "ar", "ru", "uk"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const LOCALE_META: Record<
@@ -18,6 +18,7 @@ export const LOCALE_META: Record<
   fr: { label: "Français", short: "FR", dir: "ltr", htmlLang: "fr", flag: "🇫🇷" },
   en: { label: "English", short: "EN", dir: "ltr", htmlLang: "en", flag: "🇬🇧" },
   ar: { label: "العربية", short: "AR", dir: "rtl", htmlLang: "ar", flag: "🇸🇦" },
+  uk: { label: "Українська", short: "UK", dir: "ltr", htmlLang: "uk", flag: "🇺🇦" },
   ru: { label: "Русский", short: "RU", dir: "ltr", htmlLang: "ru", flag: "🇷🇺" },
 };
 
@@ -4258,4 +4259,6 @@ const ru: Record<TranslationKey, string> = {
   "wa.intro": "Напишите вопрос — отдел продаж ответит в рабочие часы.", "wa.close": "Закрыть сообщение",
 };
 
-export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { tr, fr, en, ar, ru };
+import {ukStrings} from "./uk";
+const uk = ukStrings;
+export const DICTIONARIES: Record<Locale, Record<TranslationKey, string>> = { tr, fr, en, ar, ru, uk };

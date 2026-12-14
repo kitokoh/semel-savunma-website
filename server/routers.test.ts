@@ -160,3 +160,16 @@ describe("products", () => {
     expect((err as TRPCError).code).toBe("FORBIDDEN");
   });
 });
+
+describe("Dedicated administrator",()=>{
+  it("requires both the admin role and the configured id",async()=>{
+    vi.stubEnv("SUPER_ADMIN_ID","admin-1");
+    try{
+      await expect(makeCaller(client).admin.privileges()).rejects.toMatchObject({code:"FORBIDDEN"});
+      expect(await makeCaller(admin).admin.privileges()).toEqual({superAdmin:true});
+      vi.stubEnv("SUPER_ADMIN_ID","");
+      expect(await makeCaller(admin).admin.privileges()).toEqual({superAdmin:false});
+      await expect(makeCaller(admin).admin.setUserRole({id:"11111111-1111-4111-8111-111111111111",role:"admin"})).rejects.toMatchObject({code:"FORBIDDEN"});
+    }finally{vi.unstubAllEnvs()}
+  });
+});

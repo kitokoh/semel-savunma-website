@@ -16,7 +16,7 @@ type Draft = { secret: string; clearSecret: boolean; to: string; settings: Recor
 const EMPTY: Record<Provider, Draft> = { resend:{secret:"",clearSecret:false,to:"",settings:{}}, whatsapp:{secret:"",clearSecret:false,to:"",settings:{graphApiVersion:"v27.0"}} };
 
 export default function AdminIntegrations() {
-  const { t, locale } = useI18n(); const copy = COPY[locale] ?? COPY.fr;
+  const { t, locale } = useI18n(); const copy = COPY[locale==="uk"?"en":locale] ?? COPY.fr;
   const status = trpc.integrations.status.useQuery(); const utils = trpc.useUtils();
   const mailSettings = trpc.cms.adminSettings.useQuery();
   const [mailDraft, setMailDraft] = useState<Record<string,string>>({});

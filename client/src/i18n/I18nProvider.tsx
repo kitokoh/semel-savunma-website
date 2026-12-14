@@ -174,7 +174,7 @@ export function useI18n(): I18nValue {
  * visiteur arabophone voyait ses dates en anglais).
  */
 export function localeTagOf(locale: Locale): string {
-  return locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
+  return locale === "uk" ? "uk-UA" : locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
 }
 
 /**
@@ -200,7 +200,7 @@ export function pickLocalized<T extends Record<string, unknown>>(
   base: string,
   locale: Locale,
 ): string {
-  const suffix = locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : locale === "en" ? "En" : locale === "ru" ? "Ru" : "Tr";
+  const suffix = locale === "uk" ? "Uk" : locale === "fr" ? "Fr" : locale === "ar" ? "Ar" : locale === "en" ? "En" : locale === "ru" ? "Ru" : "Tr";
   const value = row[`${base}${suffix}`];
   if (typeof value === "string" && value.trim()) return value;
   // Repli : anglais, turc (langue de référence du catalogue), puis arabe.

@@ -47,7 +47,7 @@ export function MediaPicker({
   const list = trpc.cms.adminMedia.useQuery(undefined, { enabled: open });
   const upload = trpc.cms.uploadMedia.useMutation();
 
-  const rows: MediaRow[] = (list.data ?? []) as MediaRow[];
+  const rows: MediaRow[] = (list.data ?? []).filter(m=>!m.contentType?.startsWith("video/")) as MediaRow[];
 
   async function onFiles(files: FileList | null) {
     if (!files || files.length === 0) return;

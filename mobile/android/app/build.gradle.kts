@@ -29,6 +29,19 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "audience"
+    productFlavors {
+        create("stock") {
+            dimension = "audience"
+            resValue("string","app_name","Semel Stock")
+        }
+        create("client") {
+            dimension = "audience"
+            applicationId = "com.semelsavunma.client"
+            resValue("string","app_name","Semel Client")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

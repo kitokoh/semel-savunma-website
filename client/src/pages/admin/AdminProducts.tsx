@@ -1,3 +1,4 @@
+import {GalleryFiles,useGalleryUpload} from "@/components/GalleryFiles";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
@@ -64,7 +65,7 @@ export default function AdminProducts() {
   const list = trpc.products.adminPaged.useQuery({
     term: search || undefined,
     status,
-    missing: missing || undefined,
+    missing: missing==="uk"?undefined:missing || undefined,
     page,
     pageSize: 25,
   });
@@ -76,36 +77,20 @@ export default function AdminProducts() {
   // description sont saisis par langue plutôt qu'en une seule grille.
   const [tab, setTab] = useState<Locale>("fr");
 
-  const create = trpc.products.create.useMutation({
-    onSuccess: () => {
-      setMsg({ ok: true, text: t("adm.saved") });
-      setEditing(null);
-      setDraft(EMPTY);
-      list.refetch();
-      stats.refetch();
-    },
-    onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
-  });
-
-  const update = trpc.products.update.useMutation({
-    onSuccess: () => {
-      setMsg({ ok: true, text: t("adm.saved") });
-      setEditing(null);
-      list.refetch();
-      stats.refetch();
-    },
-    onError: (e) => setMsg({ ok: false, text: e.message || t("adm.saveError") }),
-  });
-
+  const [files,setFiles]=useState<File[]>([]);
+  const [saving,setSaving]=useState(false);
+  const upload=useGalleryUpload();
+  const create=trpc.products.create.useMutation();
+  const update=trpc.products.update.useMutation({onError:e=>setMsg({ok:false,text:e.message})});
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / 25));
-  const busy = create.isPending || update.isPending;
+  const busy = saving || create.isPending || update.isPending;
 
   function startEdit(id: string) {
     const p = rows.find((r) => r.id === id);
     if (!p) return;
-    setEditing(id);
+    setFiles([]);setEditing(id);
     setMsg(null);
     setDraft({
       code: p.code,
@@ -129,7 +114,7 @@ export default function AdminProducts() {
     });
   }
 
-  function save() {
+  async function save() {
     const payload = {
       code: draft.code.trim(),
       nsn: draft.nsn.trim() || null,
@@ -150,12 +135,19 @@ export default function AdminProducts() {
       sortOrder: Number(draft.sortOrder) || 0,
       active: draft.active,
     };
-    if (editing) update.mutate({ id: editing, patch: payload });
-    else create.mutate(payload);
+    if(!editing || busy)return;
+    setSaving(true);setMsg(null);
+    try{
+      const row=editing==="new"?await create.mutateAsync(payload):await update.mutateAsync({id:editing,patch:payload});
+      setEditing(row.id);
+      await upload(files,row.stockCode??row.code,()=>setFiles(f=>f.slice(1)));
+      setEditing(null);setDraft(EMPTY);setMsg({ok:true,text:t("adm.saved")});
+    }catch(e){setMsg({ok:false,text:e instanceof Error?e.message:t("adm.saveError")})}
+    finally{setSaving(false);list.refetch();stats.refetch()}
   }
 
   function toggleActive(id: string, active: boolean) {
-    update.mutate({ id, patch: { active } });
+    update.mutate({ id, patch: { active } },{onSuccess:()=>{list.refetch();stats.refetch()}});
   }
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
@@ -170,7 +162,7 @@ export default function AdminProducts() {
             {t("adm.translationsCoverage")} ·{" "}
             {stats.data
               ? (["tr", "fr", "en", "ar", "ru"] as Locale[])
-                  .map((l) => `${LOCALE_META[l].short} ${stats.data[l]}/${stats.data.total}`)
+                  .map((l) => `${LOCALE_META[l].short} ${stats.data[l as Exclude<Locale,"uk">]}/${stats.data.total}`)
                   .join(" · ")
               : "…"}
           </p>
@@ -178,7 +170,7 @@ export default function AdminProducts() {
         <button
           type="button"
           onClick={() => {
-            setEditing("new");
+            setFiles([]);setEditing("new");
             setDraft(EMPTY);
             setMsg(null);
           }}
@@ -325,7 +317,7 @@ export default function AdminProducts() {
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
-          <div className="absolute inset-0 bg-ink/70" onClick={() => setEditing(null)} aria-hidden="true" />
+          <div className="absolute inset-0 bg-ink/70" onClick={() => !busy && setEditing(null)} aria-hidden="true" />
           <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-6 text-paper">
             <div className="mb-4 flex items-start justify-between gap-4">
               <h3 className="font-display text-xl font-semibold text-paper">
@@ -333,7 +325,7 @@ export default function AdminProducts() {
               </h3>
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={() => !busy && setEditing(null)}
                 aria-label={t("adm.close")}
                 className="text-2xl leading-none text-paper/50 hover:text-paper"
               >
@@ -432,6 +424,7 @@ export default function AdminProducts() {
               <p className="mb-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/45">
                 {t("adm.image")}
               </p>
+              <GalleryFiles files={files} change={setFiles}/>
               <MediaPicker
                 value={draft.imageKey}
                 onChange={(url) => set("imageKey", url)}
@@ -485,9 +478,10 @@ export default function AdminProducts() {
             </label>
 
             <div className="mt-5 flex justify-end gap-2 border-t border-paper/15 pt-4">
-              <button type="button" onClick={() => setEditing(null)} className="btn btn--ghost btn--sm text-paper">
+              <button type="button" onClick={() => !busy && setEditing(null)} className="btn btn--ghost btn--sm text-paper">
                 {t("adm.cancel")}
               </button>
+              {msg && !msg.ok && <p role="alert">{msg.text}</p>}
               <button type="button" onClick={save} disabled={busy} className="btn btn--primary btn--sm">
                 {busy ? t("adm.saving") : t("adm.save")}
               </button>

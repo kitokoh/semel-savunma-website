@@ -6,7 +6,7 @@ import { COMPANY } from "@/content/legal";
 
 /** Contenu éditorial localisé : une entrée par langue. */
 type Tri = Record<Locale, string>;
-const T = (tr: string, fr: string, ar: string, en: string, ru: string): Tri => ({ tr, fr, ar, en, ru });
+const T = (tr: string, fr: string, ar: string, en: string, ru: string): Tri => ({ tr, fr, ar, en, ru, uk:en });
 
 const TIMELINE: { year: string; text: Tri }[] = [
   {

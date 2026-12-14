@@ -20,6 +20,7 @@ export default function AdminUsers() {
   const [token, setToken] = useState<{ email: string; token: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const privileges = trpc.admin.privileges.useQuery();
   const setRole = trpc.admin.setUserRole.useMutation({
     onSuccess: () => {
       setFeedback({ ok: true, text: t("adm.roleChanged") });
@@ -149,7 +150,7 @@ export default function AdminUsers() {
                       <select
                         value={u.role}
                         onChange={(e) => setRole.mutate({ id: u.id, role: e.target.value as "user" | "admin" })}
-                        disabled={lastAdmin || setRole.isPending}
+                        disabled={!privileges.data?.superAdmin || lastAdmin || setRole.isPending}
                         title={lastAdmin ? t("adm.roleLastAdmin") : undefined}
                         aria-label={`${t("adm.role")} · ${u.email}`}
                         className={cn(
@@ -172,7 +173,7 @@ export default function AdminUsers() {
                     <td className="whitespace-nowrap text-end">
                       <button
                         type="button"
-                        disabled={reset.isPending}
+                        disabled={!privileges.data?.superAdmin || reset.isPending}
                         onClick={async () => {
                           setFeedback(null);
                           const r = await reset.mutateAsync({ id: u.id });

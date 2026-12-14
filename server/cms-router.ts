@@ -1,3 +1,4 @@
+import {superAdminProcedure} from "./permissions";
 // ── AGENT-OWNED: tRPC surface du CMS ─────────────────────────────────────────
 // Lecture publique (le site a besoin du contenu pour s'afficher) et écriture
 // réservée au rôle admin. Toute écriture journalise une révision.
@@ -129,7 +130,7 @@ export const cmsRouter = router({
     return rows.map((m) => ({
       id: m.id,
       url: m.url,
-      filename: m.filename,
+      filename: m.filename, contentType: m.contentType,
       folder: m.folder,
       alt: { fr: m.altFr, en: m.altEn, ar: m.altAr, tr: m.altTr, ru: m.altRu, uk: m.altUk },
     }));
@@ -226,7 +227,7 @@ export const cmsRouter = router({
 
   sendTestEmail: adminProcedure.mutation(() => sendTestEmail()),
 
-  saveSettings: adminProcedure
+  saveSettings: superAdminProcedure
     .input(z.object({ items: z.array(settingInput).min(1).max(200) }))
     .mutation(({ ctx, input }) => cms.saveSettings(input.items, actor(ctx))),
 
@@ -246,7 +247,7 @@ export const cmsRouter = router({
       z.object({
         filename: z.string().min(1).max(200),
         contentType: z.string().min(1).max(120),
-        dataBase64: z.string().min(1),
+        dataBase64: z.string().min(1).max(11184900),
         folder: z.string().max(60).optional(),
         altFr: z.string().max(300).nullish(),
         altEn: z.string().max(300).nullish(),

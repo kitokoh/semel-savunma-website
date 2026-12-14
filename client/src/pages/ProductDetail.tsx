@@ -165,6 +165,7 @@ export default function ProductDetail() {
   ];
   const shown = photo ?? gallery[0]?.url ?? null;
 
+  const video = (url: string|null) => media.data?.some(m=>m.url===url && m.contentType==="video/mp4");
   const rows: { k: string; v: string }[] = [
     ...(product.nsn ? [{ k: "NSN", v: product.nsn }] : []),
     ...(product.partNumber ? [{ k: "P/N", v: product.partNumber }] : []),
@@ -186,6 +187,7 @@ export default function ProductDetail() {
         <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <div>
             <figure className="group relative mb-4 aspect-[4/3] overflow-hidden border border-hairline bg-white">
+              {shown && video(shown) ? <video key={shown} src={shown} controls playsInline preload="metadata" className="h-full w-full object-contain"/> : <>
               <button
                 type="button"
                 onClick={() => { if (shown) { setZoomLevel(1); setZoomOpen(true); } }}
@@ -218,7 +220,7 @@ export default function ProductDetail() {
                   <ZoomIn aria-hidden="true" className="h-5 w-5" />
                 </button>
               )}
-            </figure>
+            </>}</figure>
 
             {gallery.length > 1 && (
               <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
@@ -234,7 +236,7 @@ export default function ProductDetail() {
                       shown === g.url ? "border-brand" : "border-hairline hover:border-ink/40",
                     )}
                   >
-                    <img src={g.url} alt="" className="h-full w-full object-contain" loading="lazy" />
+                    {video(g.url) ? <span>▶ MP4</span> : <img src={g.url} alt="" className="h-full w-full object-contain" loading="lazy" />}
                   </button>
                 ))}
               </div>

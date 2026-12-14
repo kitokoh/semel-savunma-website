@@ -1,3 +1,5 @@
+import "catalog.dart";
+
 import 'dart:math';
 
 import 'package:image_picker/image_picker.dart';
@@ -22,6 +24,7 @@ const _ink = Color(0xFF17253B);
 const _muted = Color(0xFF758197);
 const _uuid = Uuid();
 
+const clientBuild = String.fromEnvironment('FLUTTER_APP_FLAVOR') == 'client';
 void main() => runApp(const SemelStockApp());
 
 class SemelStockApp extends StatefulWidget {
@@ -46,7 +49,8 @@ class _SemelStockAppState extends State<SemelStockApp> {
 
   Future<void> _restore() async {
     final savedLocale = await api.localPreference('locale');
-    if (savedLocale != null && const ['fr', 'en', 'tr'].contains(savedLocale)) {
+    if (savedLocale != null &&
+        const ['fr', 'en', 'tr', 'uk'].contains(savedLocale)) {
       localeCode = savedLocale;
     }
     identity = await _identify();
@@ -56,7 +60,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
   }
 
   Future<void> _setLocale(String code) async {
-    if (!const ['fr', 'en', 'tr'].contains(code)) return;
+    if (!const ['fr', 'en', 'tr', 'uk'].contains(code)) return;
     setState(() => localeCode = code);
     await api.setLocalPreference('locale', code);
   }
@@ -73,13 +77,15 @@ class _SemelStockAppState extends State<SemelStockApp> {
     try {
       final account = await api.call('auth.me');
       if (account is! Map || account['id'] == null) return null;
+      if (clientBuild)
+        return {'user': Map<String, dynamic>.from(account), 'role': 'client'};
       try {
         final stock = Map<String, dynamic>.from(
           await api.call('inventory.me') as Map,
         );
         return {...stock, 'user': Map<String, dynamic>.from(account)};
       } catch (_) {
-        return {'user': Map<String, dynamic>.from(account), 'role': 'client'};
+        return null;
       }
     } catch (_) {
       return null;
@@ -98,7 +104,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Semel Stock',
+    title: clientBuild ? 'Semel Client' : 'Semel Stock',
     locale: Locale(localeCode),
     supportedLocales: AppStrings.supportedLocales,
     localizationsDelegates: const [
@@ -148,7 +154,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
     home: loading
         ? const _Splash()
         : signedIn
-        ? role == 'client'
+        ? clientBuild
               ? ClientHome(
                   api: api,
                   user: Map<String, dynamic>.from(
@@ -220,6 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
       'fr': s['french'],
       'en': s['english'],
       'tr': s['turkish'],
+      'uk': 'Українська',
     };
     return Scaffold(
       body: Stack(
@@ -690,6 +697,8 @@ class _DashboardState extends State<Dashboard> {
             ],
           ),
           actions: [
+            if (widget.role != 'viewer')
+              CatalogButton(api: widget.api, edit: true),
             IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
           ],
         ),
@@ -1673,6 +1682,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         DropdownMenuItem(
                           value: 'tr',
                           child: Text(AppStrings.of(context)['turkish']),
+                        ),
+                        const DropdownMenuItem(
+                          value: 'uk',
+                          child: Text('Українська'),
                         ),
                       ],
                       onChanged: (v) {
@@ -3093,6 +3106,7 @@ class _ClientHomeState extends State<ClientHome> {
           ],
         ),
         actions: [
+          CatalogButton(api: widget.api),
           IconButton(
             tooltip: s['notificationSettings'],
             icon: const Icon(Icons.notifications_outlined),

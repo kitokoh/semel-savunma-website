@@ -5,7 +5,7 @@ import { PageHero, Reveal, SectionHead } from "@/components/ui-kit";
 
 /** Contenu éditorial localisé : une entrée par langue, sans repli silencieux. */
 type Tri = Record<Locale, string>;
-const T = (tr: string, fr: string, ar: string, en: string, ru: string): Tri => ({ tr, fr, ar, en, ru });
+const T = (tr: string, fr: string, ar: string, en: string, ru: string): Tri => ({ tr, fr, ar, en, ru, uk:en });
 
 const PRODUCTION: { n: string; title: Tri; body: Tri; tags: Tri }[] = [
   {

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const MAX_BYTES = 8 * 1024 * 1024;
 
 type MediaRow = {
+  contentType?: string | null;
   id: string;
   url: string;
   filename: string;
@@ -236,7 +237,7 @@ export default function AdminMedia() {
         {visible.map((m) => (
           <figure key={m.id} className="border border-paper/15 bg-steel">
             <div className="aspect-[4/3] overflow-hidden bg-ink">
-              <img src={m.url} alt={m.altFr ?? m.filename} className="h-full w-full object-cover" loading="lazy" />
+              {m.contentType==="video/mp4"?<video muted preload="metadata" src={m.url} className="h-full w-full object-contain"/>:<img src={m.url} alt={m.altFr ?? m.filename} className="h-full w-full object-cover" loading="lazy" />}
             </div>
             <figcaption className="p-3">
               <p className="truncate font-mono text-[0.6875rem] text-paper/70" dir="ltr">
@@ -300,7 +301,7 @@ export default function AdminMedia() {
               </button>
             </div>
 
-            <img src={editing.url} alt="" className="mb-4 max-h-48 w-full object-contain" />
+            {editing.contentType==="video/mp4"?<video controls preload="metadata" src={editing.url} className="w-full max-h-48"/>:<img src={editing.url} alt="" className="mb-4 max-h-48 w-full object-contain" />}
 
             <div className="mb-3 flex flex-wrap gap-1 border-b border-paper/15">
               {LOCALES.map((l) => (

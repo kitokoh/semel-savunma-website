@@ -14,6 +14,7 @@ import { LOCALE_META, type Locale } from "@/i18n/dictionary";
 
 /** Accueil + premier message, par langue. Le ton reste sobre : c'est un site B2B. */
 const GREETING: Record<Locale, { hello: string; cta: string; message: string }> = {
+  uk: {hello:"Вітаємо",cta:"Написати у WhatsApp",message:"Вітаю! Хочу дізнатися більше про продукцію Semel Savunma."},
   tr: {
     hello: "Hoş geldiniz",
     cta: "WhatsApp'tan yazın",
