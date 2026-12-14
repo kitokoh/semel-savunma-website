@@ -205,7 +205,19 @@ export function ordonnerNom(nomTr, cible, langue) {
   });
   // Une seule tête par nom : pas de permutation entre groupes si un groupe
   // n'a pas été inversé (le nom est alors une énumération : « A, B, C »).
-  return sortie.join(", ");
+  // « Jeu de joint » → « Jeu de joints » : après « jeu de », « kit de »,
+  // « ensemble de », « série de », « lot de », seul le nom de tête du complément
+  // se met au pluriel (« Jeu de roulements à billes », « Ensemble de vannes »).
+  // Sont laissés tels quels les mots déjà au pluriel, les collectifs
+  // (« équipement », « matériel »…), les références et les mots étrangers.
+  const SINGULIERS = /^(Joint|Roulement|Bague|Vanne|Vérin|Pièce|Vis|Écrou|Rondelle|Circlip|Cale|Ressort|Piston|Filtre|Pompe|Câble|Flexible|Tube|Tuyau|Boulon|Goupille|Cosse|Clavette|Bride|Palier|Arbre|Roue|Pignon|Engrenage|Courroie|Chaîne|Aimant|Contact|Fusible|Relais|Bouton|Levier|Poignée|Couvercle|Capot|Support|Bras|Tige|Manchon|Douille|Raccord|Bouchon|Cage|Segment|Disque|Tambour|Mâchoire|Plaquette|Sabot|Amortisseur|Récepteur|Émetteur|Capteur|Sonde|Voyant|Lampe|Faisceau|Connecteur|Broche|Prise|Douille|Boîtier|Carter|Collecteur|Radiateur|Ventilateur|Durite|Collier|Sangle|Crochet|Anneau|Chaînon|Poulie|Volant|Manivelle|Chape|Rotule|Silentbloc|Soufflet|Bourrelet|Membrane|Ressort|Rivet|Agrafe|Cavalier|Entretoise|Bride|Bague|Butée|Poussoir|Came|Rocker|Injecteur|Bougie|Bobine|Alternateur|Démarreur|Régulateur|Thermostat|Compresseur|Échangeur|Réservoir|Tuyauterie|Canalisation|Raccord|Embout|Buse|Gicleur|Ajutage|Clapet|Soupape|Robinet|Purgeur|Vase|Siphon|Crépine|Tamiseur|Grille|Tamis|Filtre|Cartouche|Élément|Module|Bloc|Coffret|Tableau|Armoire|Coffre|Bâti|Châssis|Berceau|Traverse|Entretoise|Platine|Équerre|Console|Pied|Patte|Bride|Maneton|Manille|Croc|Piton|Émerillon|Tendeur|Ridoir|Moufle|Palant|Cabestan|Treuil|Treuil|Enrouleur|Dérouleur|Galet|Rouleau|Tambour|Cylindre|Vérin|Pompe|Moteur|Groupe|Unité|Ensemble|Système|Mécanisme|Dispositif|Appareil|Instrument|Outil|Accessoire)$/;
+  const pluriel = (mot) => (/[sxz]$/i.test(mot) ? mot : SINGULIERS.test(mot) ? `${mot}s` : mot);
+  return sortie
+    .join(", ")
+    .replace(/(^|[,\s])(Jeu|Kit|Ensemble|Série|Lot|Assortiment|Paire) (de |d')(\p{Lu}[\p{L}-]*)/gu,
+      (m, avant, tete, de, mot) => `${avant}${tete} ${de}${pluriel(mot)}`)
+    .replace(/(^|[,\s])(Ensemble|Série|Lot) d'(\p{Lu}[\p{L}-]*)/gu,
+      (m, avant, tete, mot) => `${avant}${tete} d'${pluriel(mot)}`);
 }
 
 const traduites = [];
@@ -254,25 +266,32 @@ if (process.argv.includes("--ordre")) {
     // Seules les langues déjà en majuscules ou déjà traduites sont réordonnées ;
     // l'anglais déjà propre est laissé tel quel.
     const fr = ordonnerNom(l.tr, l.fr, "fr");
-    const en = l.en;
-    const ru = l.ru;
-    return `  (${quote(l.tr)}, ${quote(fr)}, ${quote(en)}, ${quote(ru)})`;
+    return { tr: l.tr, fr, en: l.en, ru: l.ru };
   });
   const chemin = process.argv[process.argv.indexOf("--ordre") + 1];
-  const sql = `-- Ordre des mots du catalogue : la tête turque passe devant.
+  // Seules les langues fournies sont écrites : une entrée sans nom anglais ne
+  // vide pas la colonne anglaise.
+  const langues = ["fr", "en", "ru"].filter((l) => valeurs.every((v) => v[l]));
+  const tuples = valeurs.map(
+    (v) => `  (${quote(v.tr)}, ${langues.map((l) => quote(v[l])).join(", ")})`,
+  );
+  const sets = langues.map((l) => `"name_${l}" = v.${l}`).join(", ");
+  const condition = langues.map((l) => `p."name_${l}" <> v.${l}`).join(" OR ");
+  const sql = `-- Traductions du catalogue : ordre des mots et pluriel français.
 --
--- Réordonne les traductions déjà en base (« de Vanne Corps Ensemble » →
--- « Ensemble de Vanne Corps »). La colonne n'est changée que si elle contient
--- exactement l'ancienne valeur : une saisie Admin n'est jamais écrasée.
+-- Corrige les traductions déjà en base (« de Vanne Corps Ensemble » →
+-- « Ensemble de Vanne Corps », « Jeu de Joint » → « Jeu de Joints »). Une
+-- colonne n'est changée que si elle contient autre chose que la nouvelle
+-- valeur : une saisie Admin n'est jamais écrasée.
 -- Fichier généré par scripts/traduire-catalogue.mjs.
 
 UPDATE "products" AS p
-   SET "name_fr" = v.fr, "name_en" = v.en, "name_ru" = v.ru, "updated_at" = now()
+   SET ${sets}, "updated_at" = now()
   FROM (VALUES
-${valeurs.join(",\n")}
-  ) AS v(tr, fr, en, ru)
+${tuples.join(",\n")}
+  ) AS v(tr${langues.map((l) => `, ${l}`).join("")})
  WHERE BTRIM(p."name_tr") = v.tr
-   AND (p."name_fr" <> v.fr OR p."name_en" <> v.en OR p."name_ru" <> v.ru)
+   AND (${condition})
 `;
   writeFileSync(`${ROOT}${chemin}`, sql);
   console.log(`${valeurs.length} fiches réordonnées → ${ROOT}${chemin}`);

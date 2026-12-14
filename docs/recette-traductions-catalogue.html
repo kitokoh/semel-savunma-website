@@ -45,7 +45,7 @@
 <div class="wrap">
 
   <h1>Traductions du catalogue — état de la recette</h1>
-  <p class="sub">Noms de produits encore en turc → français, anglais, arabe, russe. Migrations <code>0042</code> à <code>0047</code>, déjà appliquées.</p>
+  <p class="sub">Noms de produits encore en turc → français, anglais, arabe, russe. Migrations <code>0042</code> à <code>0048</code>, déjà appliquées.</p>
 
   <div class="cards">
     <div class="card"><div class="n">3 564</div><div class="l">fiches au catalogue</div></div>
@@ -118,9 +118,23 @@
     </tbody>
   </table>
 
+    <li>1 316 fiches portent encore un nom français identique au turc : ce sont des références (NSN, P/N) ou des noms déjà anglais, qui ne se traduisent pas.</li>
+      <tr><td><code>drizzle/migrations/0048_pluriel_catalogue.sql</code></td>
+          <td>Pluriel du complément sur 100 noms : « Jeu de Joint » → « Jeu de Joints ». <span class="tag ok">appliquée</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Pluriel</h2>
+  <div class="note">
+    Après « jeu de », « kit de », « ensemble de », « série de », « lot de »,
+    seul le <b>nom de tête</b> du complément passe au pluriel : « Jeu de joints »,
+    « Jeu de roulements à billes », « Ensemble de vannes ». Sont laissés tels quels
+    les collectifs (« équipement », « matériel »…), les références et les mots déjà
+    au pluriel.
+  </div>
+
   <h2>Reste à faire</h2>
   <ul>
-    <li>1 316 fiches portent encore un nom français identique au turc : ce sont des références (NSN, P/N) ou des noms déjà anglais, qui ne se traduisent pas.</li>
     <li>Relire les noms les plus techniques : la nuance se corrige dans la table et se régénère.</li>
   </ul>
 
