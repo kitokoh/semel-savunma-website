@@ -1,11 +1,11 @@
-// ── Contrôle de couverture multilingue (TR / FR / EN / AR / RU) ──────────────
+// ── Contrôle de couverture multilingue (TR / FR / EN / AR / RU / UK) ─────────
 // Vérifie, sans base de données, que tout ce qui s'affiche au visiteur existe
 // dans les cinq langues :
-//   1. les 5 dictionnaires ont exactement les mêmes clés (aucun trou) ;
+//   1. les 6 dictionnaires ont exactement les mêmes clés (aucun trou) ;
 //   2. chaque clé utilisée dans le code existe dans le dictionnaire ;
 //   3. aucune valeur n'est vide, laissée en turc ou écrite dans le mauvais
 //      alphabet (russe en cyrillique, arabe en arabe…) ;
-//   4. les pages institutionnelles et légales sont rédigées dans les 5 langues,
+//   4. les pages institutionnelles et légales sont rédigées dans les 6 langues,
 //      avec les mêmes sections et le même nombre de blocs.
 //
 //   node scripts/check-i18n.mjs
@@ -17,18 +17,25 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, relative } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const LOCALES = ["tr", "fr", "en", "ar", "ru"];
+const LOCALES = ["tr", "fr", "en", "ar", "ru", "uk"];
 const problems = [];
 const fail = (msg) => problems.push(msg);
 
 // ── 1. Dictionnaire ─────────────────────────────────────────────────────────
 const dictSrc = readFileSync(join(root, "client/src/i18n/dictionary.ts"), "utf8");
 
+// `uk` vit dans son propre module (`client/src/i18n/uk.ts`), importé par le
+// dictionnaire : on le lit directement là, avec la même méthode.
+// Le fichier ukrainien est en fins de ligne Windows : on les retire, sinon le
+// dernier motif d objet ne se referme pas.
+const ukSrc = readFileSync(join(root, "client/src/i18n/uk.ts"), "utf8").replace(/\r\n/g, "\n");
+
 function loadDict(name) {
-  const start = dictSrc.indexOf(`const ${name}`);
-  const brace = dictSrc.indexOf("{", start);
-  const end = dictSrc.indexOf("\n};", brace);
-  return eval("({" + dictSrc.slice(brace + 1, end) + "})");
+  const src = name === "uk" ? ukSrc : dictSrc;
+  const start = src.indexOf(name === "uk" ? "ukStrings" : `const ${name}`);
+  const brace = src.indexOf("{", start);
+  const end = src.indexOf("\n}", brace);
+  return eval("({" + src.slice(brace + 1, end) + "})");
 }
 
 const dict = Object.fromEntries(LOCALES.map((l) => [l, loadDict(l)]));
@@ -158,6 +165,7 @@ for (const slug of uniqueSlugs) {
 for (const [locale, file] of [
   ["en", "institutional.en.ts"],
   ["ru", "institutional.ru.ts"],
+  ["uk", "institutional.uk.ts"],
 ]) {
   const path = join(root, `client/src/content/${file}`);
   if (!existsSync(path)) {
@@ -178,11 +186,14 @@ for (const base of LEGAL) {
   const tr = readFileSync(join(root, `client/src/content/${base}.ts`), "utf8");
   const ruPath = join(root, `client/src/content/${base}.ru.ts`);
   const enPath = join(root, `client/src/content/${base}.en.ts`);
+  const ukPath = join(root, `client/src/content/${base}.uk.ts`);
   if (!existsSync(ruPath)) fail(`${base} : version russe absente`);
   if (!existsSync(enPath)) fail(`${base} : version anglaise absente`);
-  if (!existsSync(ruPath) || !existsSync(enPath)) continue;
+  if (!existsSync(ukPath)) fail(`${base} : version ukrainienne absente`);
+  if (!existsSync(ruPath) || !existsSync(enPath) || !existsSync(ukPath)) continue;
   const ru = readFileSync(ruPath, "utf8");
   const en = readFileSync(enPath, "utf8");
+  const uk = readFileSync(ukPath, "utf8");
   // Le turc est la version publiée de référence : les autres langues doivent
   // avoir exactement le même nombre d'articles.
   const trBodyStart = tr.indexOf("bodyTr: [");
@@ -200,6 +211,8 @@ for (const base of LEGAL) {
     const enHeads = countHeads(en);
     if (heads !== ruHeads) fail(`${base} : ${label} a ${heads} titres, le russe ${ruHeads}`);
     if (heads !== enHeads) fail(`${base} : ${label} a ${heads} titres, l'anglais ${enHeads}`);
+    if (heads !== countHeads(uk)) fail(`${base} : ${label} a ${heads} titres, l'ukrainien ${countHeads(uk)}`);
+    if (!tr.includes(`titleUk`) || !tr.includes(`introUk`)) fail(`${base} : titleUk/introUk non branchés`);
     if (!tr.includes(`titleRu`) || !tr.includes(`introRu`)) fail(`${base} : titleRu/introRu non branchés`);
     if (heads !== trHeads) fail(`${base} : ${label} a ${heads} titres, le turc ${trHeads}`);
   }
@@ -217,4 +230,4 @@ if (problems.length) {
   for (const p of problems) console.log(`  ✗ ${p}`);
   process.exit(1);
 }
-console.log("\n✓ Multilingue complet : 5 langues, aucune clé manquante, pages institutionnelles et légales traduites.");
+console.log("\n✓ Multilingue complet : 6 langues, aucune clé manquante, pages institutionnelles et légales traduites.");

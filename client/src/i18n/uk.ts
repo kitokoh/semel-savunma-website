@@ -415,6 +415,7 @@ export const ukStrings = {
   "adm.navCatalog": "Каталог",
   "adm.navContent": "Вміст",
   "adm.navSystem": "Система",
+  "adm.integrations": "Інтеграції",
   "adm.menu": "Меню",
   "adm.closeMenu": "Закрити меню",
   "adm.nextAction": "Наступна дія",

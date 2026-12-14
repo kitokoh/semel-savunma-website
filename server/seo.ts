@@ -92,11 +92,11 @@ const LEGAL_SLUGS = LEGAL_DOCS.map((d) => d.slug);
 
 /**
  * Langues réellement rédigées pour les pages institutionnelles et légales :
- * les cinq langues du site (TR, FR, AR, EN, RU). Une langue inconnue retombe
+ * les six langues du site (TR, FR, AR, EN, RU, UK). Une langue inconnue retombe
  * sur le TR (institutionnel) ou le FR (légal), côté client comme côté SEO, en
  * canonisant vers cette langue de repli.
  */
-const CONTENT_LOCALES = ["tr", "fr", "ar", "en", "ru"] as const;
+const CONTENT_LOCALES = ["tr", "fr", "ar", "en", "ru", "uk"] as const;
 type ContentLocale = (typeof CONTENT_LOCALES)[number];
 
 /** Chemin normalisé : barre finale retirée (`/fr/urunler/` → `/fr/urunler`). */
@@ -1038,6 +1038,34 @@ function contentLocaleFor(locale: Locale, fallback: ContentLocale): ContentLocal
   return (CONTENT_LOCALES as readonly string[]).includes(locale) ? (locale as ContentLocale) : fallback;
 }
 
+/** Texte d un document légal dans la langue demandée (repli FR, comme le client). */
+function legalText(
+  locale: ContentLocale,
+  tr: string,
+  fr: string,
+  ar: string,
+  en: string,
+  ru: string,
+  uk: string,
+): string {
+  if (locale === "tr") return tr;
+  if (locale === "ar") return ar;
+  if (locale === "en") return en;
+  if (locale === "ru") return ru;
+  if (locale === "uk") return uk;
+  return fr;
+}
+
+/** Corps d un document légal dans la langue demandée (repli FR, comme le client). */
+function legalBody(locale: ContentLocale, doc: (typeof LEGAL_DOCS)[number]): LegalBlock[] {
+  if (locale === "tr") return doc.bodyTr;
+  if (locale === "ar") return doc.bodyAr;
+  if (locale === "en") return doc.bodyEn;
+  if (locale === "ru") return doc.bodyRu;
+  if (locale === "uk") return doc.bodyUk;
+  return doc.bodyFr;
+}
+
 /** Page institutionnelle dans la langue demandée, ou son repli TR (comme le client). */
 function findInstitutional(
   slug: string,
@@ -1144,13 +1172,10 @@ function renderLegalPage(
   if (!found) return injectShellLocale(html, locale);
   const { doc, contentLocale } = found;
 
-  // Cinq langues rédigées (TR/FR/AR/EN/RU) : le repli reste le FR, comme le client.
-  const docTitle =
-    contentLocale === "tr" ? doc.titleTr : contentLocale === "ar" ? doc.titleAr : contentLocale === "en" ? doc.titleEn : contentLocale === "ru" ? doc.titleRu : doc.titleFr;
-  const intro =
-    contentLocale === "tr" ? doc.introTr : contentLocale === "ar" ? doc.introAr : contentLocale === "en" ? doc.introEn : contentLocale === "ru" ? doc.introRu : doc.introFr;
-  const blocks: LegalBlock[] =
-    contentLocale === "tr" ? doc.bodyTr : contentLocale === "ar" ? doc.bodyAr : contentLocale === "en" ? doc.bodyEn : contentLocale === "ru" ? doc.bodyRu : doc.bodyFr;
+  // Six langues rédigées (TR/FR/AR/EN/RU/UK) : le repli reste le FR, comme le client.
+  const docTitle = legalText(contentLocale, doc.titleTr, doc.titleFr, doc.titleAr, doc.titleEn, doc.titleRu, doc.titleUk);
+  const intro = legalText(contentLocale, doc.introTr, doc.introFr, doc.introAr, doc.introEn, doc.introRu, doc.introUk);
+  const blocks: LegalBlock[] = legalBody(contentLocale, doc);
 
   const path = `/yasal/${doc.slug}`;
   const canonical = localizedUrl(contentLocale, path);

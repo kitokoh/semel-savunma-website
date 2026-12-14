@@ -1,6 +1,7 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-iptal.en";
 import { titleRu, introRu, bodyRu } from "./legal-iptal.ru";
+import { titleUk, introUk, bodyUk } from "./legal-iptal.uk";
 
 /**
  * İptal ve İade Koşulları — annulation, retour et droit de rétractation.
@@ -24,7 +25,9 @@ export const iptalIade: LegalDoc = {
     "Modification, cancellation and return requests concerning your manufacturing and sourcing orders.",
 
   titleRu,
+  titleUk,
   introRu,
+  introUk,
 
   bodyTr: [
     { kind: "h", text: "01 — Ticari siparişler" },
@@ -188,7 +191,6 @@ export const iptalIade: LegalDoc = {
     },
   ],
 
-  bodyEn,
-
-  bodyRu,
+  bodyEn,  bodyRu,
+  bodyUk,
 };

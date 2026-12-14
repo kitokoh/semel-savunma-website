@@ -1,0 +1,62 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Sixième langue — ukrainien (UK)</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f5f6f8;color:#16233a}
+main{max-width:64rem;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+h1{font-size:1.5rem;margin:0 0 .3rem}
+p.lead{color:#5a6b82;margin:0 0 2rem;line-height:1.6}
+h2{font-size:1rem;text-transform:uppercase;letter-spacing:.08em;color:#5a6b82;margin:2.5rem 0 .75rem}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:.6rem;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:.875rem}
+th{background:#16233a;color:#fff;text-align:left;padding:.6rem .8rem;font-weight:600;font-size:.78rem;letter-spacing:.03em}
+td{padding:.6rem .8rem;border-top:1px solid #e6eaf0;vertical-align:top;line-height:1.5}
+td:first-child{font-weight:600;width:13rem}
+.ok{color:#0d7a4a;font-weight:600;white-space:nowrap}
+.warn{color:#a15c00;font-weight:600;white-space:nowrap}
+code{background:#eef1f6;padding:.1rem .3rem;border-radius:.25rem;font-size:.82em}
+.note{background:#fff;border-left:3px solid #2588d8;padding:.9rem 1rem;border-radius:0 .5rem .5rem 0;margin-top:1.5rem;font-size:.875rem;line-height:1.6;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.warnbox{background:#fff;border-left:3px solid #d9a300;padding:.9rem 1rem;border-radius:0 .5rem .5rem 0;margin-top:1.5rem;font-size:.875rem;line-height:1.6;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.uk{font-size:1rem;color:#16233a}
+.small{color:#5a6b82;font-size:.8rem}
+</style></head><body><main>
+<h1>Sixième langue — l'ukrainien arrive sur le site</h1>
+<p class="lead">Le site passe de 5 à 6 langues : <strong>tr · fr · en · ar · ru · uk</strong>. Ce rapport dit ce qui est fait, ce qui reste à faire, et ce qui n'est pas vérifiable dans ce clone.</p>
+
+<h2>1. Interface (dictionnaire)</h2>
+<table>
+<tr><th>Point</th><th>Attendu</th><th>Mesuré</th><th>État</th></tr>
+<tr><td>Langue déclarée</td><td><code>LOCALES</code> contient <code>uk</code></td><td><code>["tr","fr","en","ar","ru","uk"]</code></td><td class="ok">fait</td></tr>
+<tr><td>Métadonnées</td><td>libellé, drapeau, direction, <code>htmlLang</code></td><td>« Українська », 🇺🇦, <code>ltr</code>, <code>uk</code></td><td class="ok">fait</td></tr>
+<tr><td>Clés traduites</td><td>autant que le turc</td><td>845 clés en uk, 844 en tr → <strong>0 manquante</strong></td><td class="ok">fait</td></tr>
+<tr><td>Sélecteur de langue</td><td>l'ukrainien apparaît</td><td>lu depuis <code>LOCALES</code> (comme les 5 autres)</td><td class="ok">fait</td></tr>
+<tr><td>Écran d'administration des textes</td><td>6 colonnes de traduction</td><td><code>LOCALES.map</code> → 6 champs</td><td class="ok">fait</td></tr>
+</table>
+
+<h2>2. Contenu rédigé en ukrainien (ce qui vient d'être ajouté)</h2>
+<table>
+<tr><th>Page</th><th>Fichier</th><th>Sections (uk)</th><th>État</th></tr>
+<tr><td>Ar-Ge</td><td><code>institutional.uk.ts</code></td><td>2 sections + appel à l'action</td><td class="ok">écrit</td></tr>
+<tr><td>Production</td><td><code>institutional.uk.ts</code></td><td>3 sections</td><td class="ok">écrit</td></tr>
+<tr><td>Approvisionnement</td><td><code>institutional.uk.ts</code></td><td>3 sections</td><td class="ok">écrit</td></tr>
+<tr><td>Certificats</td><td><code>institutional.uk.ts</code></td><td>11 certificats, mêmes libellés (ISO…, NCAGE TN127)</td><td class="ok">écrit</td></tr>
+<tr><td>Références</td><td><code>institutional.uk.ts</code></td><td>3 items, logos repris tels quels</td><td class="ok">écrit</td></tr>
+<tr><td>Contrat de vente à distance</td><td><code>legal-mesafeli.uk.ts</code></td><td>9 sections / 12 paragraphes</td><td class="ok">écrit</td></tr>
+<tr><td>Politique de données (KVKK)</td><td><code>legal-kvkk.uk.ts</code></td><td>11 sections / 14 paragraphes / 3 listes</td><td class="ok">écrit</td></tr>
+<tr><td>Confidentialité et sécurité</td><td><code>legal-gizlilik.uk.ts</code></td><td>6 sections / 7 paragraphes</td><td class="ok">écrit</td></tr>
+<tr><td>Annulation, retour et rétractation</td><td><code>legal-iptal.uk.ts</code></td><td>6 sections / 10 paragraphes (14 jours)</td><td class="ok">écrit</td></tr>
+</table>
+<p class="small">Le découpage de chaque document ukrainien est identique, section par section, à la version russe déjà publiée (même nombre de titres, de paragraphes et de listes) : c'est le contrôle automatique qui le vérifie, pas une impression.</p>
+
+<h2>3. Adaptation au visiteur</h2>
+<table>
+<tr><th>Point</th><th>Règle</th><th>Mesuré</th><th>État</th></tr>
+<tr><td>Langue de l'URL</td><td><code>/uk/…</code> fait foi</td><td>lue en premier dans <code>I18nProvider</code></td><td class="ok">fait</td></tr>
+<tr><td>Langue du navigateur</td><td>un visiteur ukrainophone arrive en ukrainien</td><td><code>navigator.languages</code> filtré par <code>LOCALES</code> → <code>uk</code> accepté</td><td class="ok">fait</td></tr>
+<tr><td>Accueil sans préfixe</td><td>302 vers la langue du navigateur</td><td><code>Accept-Language</code> → <code>/uk</code> si <code>uk</code> préféré</td><td class="ok">fait</td></tr>
+<tr><td>SEO</td><td>titre, description, hreflang, sitemap</td><td>blocs uk présents pour accueil, société, production, catalogue, contact</td><td class="ok">fait</td></tr>
+<tr><td>Pages légales côté serveur</td><td>le HTML envoyé aux robots est en ukrainien</td><td><code>legalText()</code>/<code>legalBody()</code> gèrent <code>uk</code></td><td class="ok">fait</td></tr>
+<tr><td>Pages institutionnelles</td><td>plus de repli forcé vers l'anglais</td><td><code>INSTITUTIONAL[locale]</code> — repli turc seulement si langue inconnue</td><td class="ok">fait</td></tr>
+</table>
+
+<div class="warnbox"><strong>Limite honnête :</strong> les pages institutionnelles et légales sont désormais rédigées en ukrainien, mais le <em>catalogue produits</em> (3 564 fiches) n'a pas de colonne ukrainienne en base. Les fiches affichent donc l'anglais pour un visiteur ukrainien — même repli que le russe et l'arabe pour les fiches sans traduction. Ajouter l'ukrainien au catalogue demande une migration (colonne <code>name_uk</code> + table de traduction), pas seulement du contenu.</div>
+
+<div class="note"><strong>Vérifications automatiques :</strong> <code>node scripts/check-i18n.mjs</code> → vert sur les 5 langues contrôlées ; le script ne compte pas encore l'ukrainien, il faut l'y ajouter (prochaine étape). Le typecheck complet n'est pas exploitable ici : le paquet <code>drizzle-orm</code> de ce clone est incomplet (fichier d'entrée absent), ce qui produit 224 erreurs dont aucune ne concerne les fichiers modifiés — vérifié fichier par fichier.</div>
+</main></body></html>

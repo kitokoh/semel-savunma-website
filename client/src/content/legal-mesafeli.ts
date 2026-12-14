@@ -1,6 +1,7 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-mesafeli.en";
 import { titleRu, introRu, bodyRu } from "./legal-mesafeli.ru";
+import { titleUk, introUk, bodyUk } from "./legal-mesafeli.uk";
 
 /**
  * Mesafeli Satış Sözleşmesi — contrat de vente à distance.
@@ -24,7 +25,9 @@ export const mesafeliSatis: LegalDoc = {
     "General terms applicable to orders placed at a distance. The information specific to each order is presented to the buyer and accepted before payment.",
 
   titleRu,
+  titleUk,
   introRu,
+  introUk,
 
   bodyTr: [
     { kind: "h", text: "1. Taraflar ve kapsam" },
@@ -230,7 +233,6 @@ export const mesafeliSatis: LegalDoc = {
     },
   ],
 
-  bodyEn,
-
-  bodyRu,
+  bodyEn,  bodyRu,
+  bodyUk,
 };

@@ -1,6 +1,7 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-kvkk.en";
 import { titleRu, introRu, bodyRu } from "./legal-kvkk.ru";
+import { titleUk, introUk, bodyUk } from "./legal-kvkk.uk";
 
 /**
  * Kişisel Veriler Politikası — politique de protection des données (KVKK, loi 6698).
@@ -24,7 +25,9 @@ export const kisiselVeriler: LegalDoc = {
     "Information from the data controller under Turkish Law No. 6698 on the Protection of Personal Data (KVKK).",
 
   titleRu,
+  titleUk,
   introRu,
+  introUk,
 
   bodyTr: [
     { kind: "h", text: "Kişisel Veriler Kanunu hakkında genel bilgilendirme" },
@@ -345,7 +348,6 @@ export const kisiselVeriler: LegalDoc = {
     },
   ],
 
-  bodyEn,
-
-  bodyRu,
+  bodyEn,  bodyRu,
+  bodyUk,
 };

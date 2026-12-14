@@ -11,18 +11,18 @@ import {
   toEmailLocale,
 } from "./email-i18n";
 
-// The site publishes in five languages; an e-mail that reaches a customer in
+// The site publishes in six languages; an e-mail that reaches a customer in
 // another one is the gap these tests lock shut.
 const SAMPLE = /[\u0600-\u06FF]/; // arabe
 const CYRILLIC = /[\u0400-\u04FF]/; // russe
 
 describe("toEmailLocale", () => {
-  it("keeps each of the five languages", () => {
+  it("keeps each of the six languages", () => {
     for (const l of EMAIL_LOCALES) expect(toEmailLocale(l)).toBe(l);
   });
 
   it("falls back to French for an unknown or empty language", () => {
-    expect(toEmailLocale("uk")).toBe("fr");
+    expect(toEmailLocale("de")).toBe("fr");
     expect(toEmailLocale(null)).toBe("fr");
     expect(toEmailLocale(undefined)).toBe("fr");
     expect(toEmailLocale("")).toBe("fr");
@@ -79,11 +79,11 @@ describe("emailLabel", () => {
 });
 
 describe("returnKindLabel / orderStatusLabel", () => {
-  it("translates the three request kinds in the five languages", () => {
+  it("translates the three request kinds in the six languages", () => {
     for (const kind of ["panne", "iade", "iptal"]) {
       const values = EMAIL_LOCALES.map((l) => returnKindLabel(l, kind));
       for (const v of values) expect(v.trim().length).toBeGreaterThan(0);
-      expect(new Set(values).size).toBe(5);
+      expect(new Set(values).size).toBe(EMAIL_LOCALES.length);
     }
   });
 
@@ -126,7 +126,7 @@ describe("customer status e-mail", () => {
 });
 
 describe("aperçu des e-mails sortants", () => {
-  it("produit les quatre e-mails dans les cinq langues", async () => {
+  it("produit les quatre e-mails dans les six langues", async () => {
     const { buildEmailPreview, EMAIL_KINDS } = await import("./email-preview");
     const previews = buildEmailPreview();
     expect(previews).toHaveLength(EMAIL_KINDS.length * EMAIL_LOCALES.length);

@@ -10,7 +10,7 @@
 // Aucune de ces fonctions ne devine : une langue inconnue retombe sur le
 // français, qui est la langue de référence du site.
 
-export const EMAIL_LOCALES = ["tr", "fr", "en", "ar", "ru"] as const;
+export const EMAIL_LOCALES = ["tr", "fr", "en", "ar", "ru", "uk"] as const;
 export type EmailLocale = (typeof EMAIL_LOCALES)[number];
 
 export function toEmailLocale(value: string | null | undefined): EmailLocale {
@@ -33,6 +33,7 @@ const LABELS = {
     en: "Semel Savunma — new quote request",
     ar: "Semel Savunma — طلب عرض سعر جديد",
     ru: "Semel Savunma — новый запрос коммерческого предложения",
+    uk: "Semel Savunma — новий запит комерційної пропозиції",
   },
   returnTitle: {
     tr: "Semel Savunma — yeni iade / iptal talebi",
@@ -40,6 +41,7 @@ const LABELS = {
     en: "Semel Savunma — new return / cancellation request",
     ar: "Semel Savunma — طلب إرجاع / إلغاء جديد",
     ru: "Semel Savunma — новый запрос на возврат / отмену",
+    uk: "Semel Savunma — новий запит на повернення / скасування",
   },
   newOrderTitle: {
     tr: "Semel Savunma — yeni sipariş",
@@ -47,6 +49,7 @@ const LABELS = {
     en: "Semel Savunma — new order",
     ar: "Semel Savunma — طلب جديد",
     ru: "Semel Savunma — новый заказ",
+    uk: "Semel Savunma — нове замовлення",
   },
   statusTitle: {
     tr: "Semel Savunma — sipariş takibi",
@@ -54,6 +57,7 @@ const LABELS = {
     en: "Semel Savunma — order tracking",
     ar: "Semel Savunma — متابعة الطلب",
     ru: "Semel Savunma — отслеживание заказа",
+    uk: "Semel Savunma — відстеження замовлення",
   },
   replyHint: {
     tr: "Talepte bulunan kişiye ulaşmak için bu e-postayı yanıtlayın.",
@@ -61,38 +65,42 @@ const LABELS = {
     en: "Reply to this e-mail to reach the person who sent the request.",
     ar: "يمكنك الرد مباشرة على هذا البريد للتواصل مع مقدّم الطلب.",
     ru: "Ответьте на это письмо, чтобы связаться с заявителем.",
+    uk: "Дайте відповідь на цей лист, щоб зв'язатися із заявником.",
   },
-  message: { tr: "Mesaj", fr: "Message", en: "Message", ar: "الرسالة", ru: "Сообщение" },
-  fullName: { tr: "Ad soyad", fr: "Nom", en: "Name", ar: "الاسم الكامل", ru: "Имя и фамилия" },
-  company: { tr: "Firma", fr: "Société", en: "Company", ar: "الشركة", ru: "Компания" },
-  email: { tr: "E-posta", fr: "E-mail", en: "E-mail", ar: "البريد الإلكتروني", ru: "Эл. почта" },
-  phone: { tr: "Telefon", fr: "Téléphone", en: "Phone", ar: "الهاتف", ru: "Телефон" },
-  country: { tr: "Ülke", fr: "Pays", en: "Country", ar: "الدولة", ru: "Страна" },
+  message: { tr: "Mesaj", fr: "Message", en: "Message", ar: "الرسالة", ru: "Сообщение", uk: "Повідомлення" },
+  fullName: { tr: "Ad soyad", fr: "Nom", en: "Name", ar: "الاسم الكامل", ru: "Имя и фамилия", uk: "Ім'я та прізвище" },
+  company: { tr: "Firma", fr: "Société", en: "Company", ar: "الشركة", ru: "Компания", uk: "Компанія" },
+  email: { tr: "E-posta", fr: "E-mail", en: "E-mail", ar: "البريد الإلكتروني", ru: "Эл. почта", uk: "Ел. пошта" },
+  phone: { tr: "Telefon", fr: "Téléphone", en: "Phone", ar: "الهاتف", ru: "Телефон", uk: "Телефон" },
+  country: { tr: "Ülke", fr: "Pays", en: "Country", ar: "الدولة", ru: "Страна", uk: "Країна" },
   productCode: {
     tr: "İstenen parça numarası",
     fr: "Référence demandée",
     en: "Requested part number",
     ar: "رقم القطعة المطلوب",
     ru: "Запрошенный номер детали",
+    uk: "Запитуваний номер деталі",
   },
-  quantity: { tr: "Adet", fr: "Quantité", en: "Quantity", ar: "الكمية", ru: "Количество" },
+  quantity: { tr: "Adet", fr: "Quantité", en: "Quantity", ar: "الكمية", ru: "Количество", uk: "Кількість" },
   formLocale: {
     tr: "Form dili",
     fr: "Langue du formulaire",
     en: "Form language",
     ar: "لغة النموذج",
     ru: "Язык формы",
+    uk: "Мова форми",
   },
-  file: { tr: "Dosya", fr: "Dossier", en: "Reference", ar: "الملف", ru: "Дело" },
+  file: { tr: "Dosya", fr: "Dossier", en: "Reference", ar: "الملف", ru: "Дело", uk: "Справа" },
   orderNumber: {
     tr: "Sipariş numarası",
     fr: "Numéro de commande",
     en: "Order number",
     ar: "رقم الطلب",
     ru: "Номер заказа",
+    uk: "Номер замовлення",
   },
-  requestKind: { tr: "Talep türü", fr: "Type de demande", en: "Request type", ar: "نوع الطلب", ru: "Тип запроса" },
-  customer: { tr: "Müşteri", fr: "Client", en: "Customer", ar: "العميل", ru: "Клиент" },
+  requestKind: { tr: "Talep türü", fr: "Type de demande", en: "Request type", ar: "نوع الطلب", ru: "Тип запроса", uk: "Тип запиту" },
+  customer: { tr: "Müşteri", fr: "Client", en: "Customer", ar: "العميل", ru: "Клиент", uk: "Клієнт" },
 } satisfies Record<string, Dict>;
 
 export type EmailLabelKey = keyof typeof LABELS;
@@ -109,23 +117,25 @@ const INVOICE = {
     en: "Order summary",
     ar: "ملخص الطلب",
     ru: "Сводка заказа",
+    uk: "Сводка замовлення",
   },
-  reference: { tr: "Sipariş no", fr: "N° de commande", en: "Order no.", ar: "رقم الطلب", ru: "Номер заказа" },
-  date: { tr: "Tarih", fr: "Date", en: "Date", ar: "التاريخ", ru: "Дата" },
-  status: { tr: "Durum", fr: "Statut", en: "Status", ar: "الحالة", ru: "Статус" },
-  customer: { tr: "Müşteri", fr: "Client", en: "Customer", ar: "العميل", ru: "Клиент" },
-  code: { tr: "Parça no", fr: "Référence", en: "Part no.", ar: "رقم القطعة", ru: "Артикул" },
-  designation: { tr: "Açıklama", fr: "Désignation", en: "Description", ar: "البيان", ru: "Наименование" },
-  quantity: { tr: "Adet", fr: "Quantité", en: "Quantity", ar: "الكمية", ru: "Количество" },
-  totalItems: { tr: "Toplam kalem", fr: "Total des articles", en: "Total items", ar: "إجمالي القطع", ru: "Всего позиций" },
-  currency: { tr: "Para birimi", fr: "Devise", en: "Currency", ar: "العملة", ru: "Валюта" },
-  note: { tr: "Notunuz", fr: "Votre note", en: "Your note", ar: "ملاحظاتكم", ru: "Ваше примечание" },
+  reference: { tr: "Sipariş no", fr: "N° de commande", en: "Order no.", ar: "رقم الطلب", ru: "Номер заказа", uk: "Номер замовлення" },
+  date: { tr: "Tarih", fr: "Date", en: "Date", ar: "التاريخ", ru: "Дата", uk: "Дата" },
+  status: { tr: "Durum", fr: "Statut", en: "Status", ar: "الحالة", ru: "Статус", uk: "Статус" },
+  customer: { tr: "Müşteri", fr: "Client", en: "Customer", ar: "العميل", ru: "Клиент", uk: "Клієнт" },
+  code: { tr: "Parça no", fr: "Référence", en: "Part no.", ar: "رقم القطعة", ru: "Артикул", uk: "Артикул" },
+  designation: { tr: "Açıklama", fr: "Désignation", en: "Description", ar: "البيان", ru: "Наименование", uk: "Найменування" },
+  quantity: { tr: "Adet", fr: "Quantité", en: "Quantity", ar: "الكمية", ru: "Количество", uk: "Кількість" },
+  totalItems: { tr: "Toplam kalem", fr: "Total des articles", en: "Total items", ar: "إجمالي القطع", ru: "Всего позиций", uk: "Усього позицій" },
+  currency: { tr: "Para birimi", fr: "Devise", en: "Currency", ar: "العملة", ru: "Валюта", uk: "Валюта" },
+  note: { tr: "Notunuz", fr: "Votre note", en: "Your note", ar: "ملاحظاتكم", ru: "Ваше примечание", uk: "Ваше примітка" },
   priceNote: {
     tr: "Fiyatlar teklif ve faturanızda belirtilmiştir; bu özet yalnızca sipariş içeriğini gösterir.",
     fr: "Les prix figurent sur le devis et la facture ; ce récapitulatif ne présente que le contenu de la commande.",
     en: "Prices appear on your quote and invoice; this summary shows the order content only.",
     ar: "الأسعار مذكورة في عرض السعر والفاتورة؛ هذا الملخص يعرض محتوى الطلب فقط.",
     ru: "Цены указаны в коммерческом предложении и счёте; эта сводка показывает только состав заказа.",
+    uk: "Ціни зазначені в комерційній пропозиції та рахунку; ця сводка показує лише склад замовлення.",
   },
   taxLine: {
     tr: "Vergi dairesi: Selçuk (Konya) · Vergi no: 6191302258 · NCAGE: TN127",
@@ -133,6 +143,7 @@ const INVOICE = {
     en: "Tax office: Selçuk (Konya) · Tax no.: 6191302258 · NCAGE: TN127",
     ar: "مكتب الضرائب: سلجوق (قونية) · الرقم الضريبي: 6191302258 · NCAGE: TN127",
     ru: "Налоговая инспекция: Сельчук (Конья) · ИНН: 6191302258 · NCAGE: TN127",
+    uk: "Податкова інспекція: Сельчук (Конья) · ІПН: 6191302258 · NCAGE: TN127",
   },
   footer: {
     tr: "Bu belge bir ön bilgilendirme özetidir; mali fatura yerine geçmez.",
@@ -140,6 +151,7 @@ const INVOICE = {
     en: "This document is an information summary; it is not a fiscal invoice.",
     ar: "هذا المستند ملخص إعلامي ولا يُعد فاتورة ضريبية.",
     ru: "Этот документ является информационной сводкой и не заменяет налоговый счёт-фактуру.",
+    uk: "Цей документ є інформаційною сводкою і не замінює податковий рахунок-фактуру.",
   },
 } satisfies Record<string, Dict>;
 
@@ -157,6 +169,7 @@ const RETURN_KIND: Record<string, Dict> = {
     en: "Fault",
     ar: "عطل",
     ru: "Неисправность",
+    uk: "Несправність",
   },
   iade: {
     tr: "İade",
@@ -164,6 +177,7 @@ const RETURN_KIND: Record<string, Dict> = {
     en: "Return",
     ar: "إرجاع",
     ru: "Возврат",
+    uk: "Повернення",
   },
   iptal: {
     tr: "İptal",
@@ -171,6 +185,7 @@ const RETURN_KIND: Record<string, Dict> = {
     en: "Cancellation",
     ar: "إلغاء",
     ru: "Отмена",
+    uk: "Скасування",
   },
 };
 
@@ -186,6 +201,7 @@ const ORDER_STATUS: Record<string, Dict> = {
     en: "Received",
     ar: "تم الاستلام",
     ru: "Принят",
+    uk: "Прийнято",
   },
   review: {
     tr: "İnceleniyor",
@@ -193,6 +209,7 @@ const ORDER_STATUS: Record<string, Dict> = {
     en: "Under review",
     ar: "قيد المراجعة",
     ru: "На рассмотрении",
+    uk: "На розгляді",
   },
   production: {
     tr: "Üretimde",
@@ -200,6 +217,7 @@ const ORDER_STATUS: Record<string, Dict> = {
     en: "In production",
     ar: "قيد الإنتاج",
     ru: "В производстве",
+    uk: "У виробництві",
   },
   shipped: {
     tr: "Kargoda",
@@ -207,6 +225,7 @@ const ORDER_STATUS: Record<string, Dict> = {
     en: "Shipped",
     ar: "تم الشحن",
     ru: "Отправлен",
+    uk: "Відправлено",
   },
   delivered: {
     tr: "Teslim edildi",
@@ -214,6 +233,7 @@ const ORDER_STATUS: Record<string, Dict> = {
     en: "Delivered",
     ar: "تم التسليم",
     ru: "Доставлен",
+    uk: "Доставлено",
   },
   cancelled: {
     tr: "İptal edildi",
@@ -221,6 +241,7 @@ const ORDER_STATUS: Record<string, Dict> = {
     en: "Cancelled",
     ar: "ملغاة",
     ru: "Отменён",
+    uk: "Скасовано",
   },
 };
 
@@ -236,6 +257,7 @@ const CUSTOMER_STATUS = {
     en: "Order {reference} — {status}",
     ar: "الطلب {reference} — {status}",
     ru: "Заказ {reference} — {status}",
+    uk: "Замовлення {reference} — {status}",
   },
   heading: {
     tr: "Sipariş {reference}",
@@ -243,6 +265,7 @@ const CUSTOMER_STATUS = {
     en: "Order {reference}",
     ar: "الطلب {reference}",
     ru: "Заказ {reference}",
+    uk: "Замовлення {reference}",
   },
   greeting: {
     tr: "Sayın {name},",
@@ -250,6 +273,7 @@ const CUSTOMER_STATUS = {
     en: "Dear {name},",
     ar: "تحية طيبة {name}،",
     ru: "Здравствуйте, {name}!",
+    uk: "Вітаємо, {name}!",
   },
   greetingAnonymous: {
     tr: "Sayın müşterimiz,",
@@ -257,6 +281,7 @@ const CUSTOMER_STATUS = {
     en: "Dear customer,",
     ar: "تحية طيبة،",
     ru: "Здравствуйте!",
+    uk: "Вітаємо!",
   },
   body: {
     tr: "Siparişinizin durumu artık: <strong>{status}</strong>.",
@@ -264,6 +289,7 @@ const CUSTOMER_STATUS = {
     en: "The status of your order is now: <strong>{status}</strong>.",
     ar: "أصبحت حالة طلبكم الآن: <strong>{status}</strong>.",
     ru: "Статус вашего заказа теперь: <strong>{status}</strong>.",
+    uk: "Статус вашого замовлення тепер: <strong>{status}</strong>.",
   },
   footer: {
     tr: "Siparişinizin durumunu müşteri panelinizden her zaman takip edebilirsiniz.",
@@ -271,6 +297,7 @@ const CUSTOMER_STATUS = {
     en: "You can follow its progress at any time from your customer account.",
     ar: "يمكنكم متابعة سير الطلب في أي وقت من حساب العميل.",
     ru: "Вы можете в любой момент отследить ход заказа в личном кабинете.",
+    uk: "Ви можете будь-коли відстежити хід замовлення в особистому кабінеті.",
   },
 } satisfies Record<string, Dict>;
 

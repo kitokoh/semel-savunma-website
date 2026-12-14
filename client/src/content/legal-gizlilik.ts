@@ -1,6 +1,7 @@
 import type { LegalDoc } from "./legal";
 import { bodyEn } from "./legal-gizlilik.en";
 import { titleRu, introRu, bodyRu } from "./legal-gizlilik.ru";
+import { titleUk, introUk, bodyUk } from "./legal-gizlilik.uk";
 
 /**
  * Gizlilik ve Güvenlik — confidentialité et sécurité.
@@ -24,7 +25,9 @@ export const gizlilik: LegalDoc = {
     "Information-sharing, account-security and audience-measurement rules applied on this site.",
 
   titleRu,
+  titleUk,
   introRu,
+  introUk,
 
   bodyTr: [
     { kind: "h", text: "İletişim ve teklif talepleri" },
@@ -152,7 +155,6 @@ export const gizlilik: LegalDoc = {
     },
   ],
 
-  bodyEn,
-
-  bodyRu,
+  bodyEn,  bodyRu,
+  bodyUk,
 };
