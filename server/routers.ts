@@ -16,7 +16,7 @@ import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { invalidateSitemapCache } from "./seo";
 import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
-import { isProviderId, readProviders } from "./_core/oauth";
+import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
 import { sendWhatsAppTest, sendAdminNewOrderWhatsApp, sendCustomerStatusWhatsApp, sendCustomerPhotoWhatsApp } from "./services/whatsapp";
 import { StorageError, storageCommit, storagePutUrl, storageDeleteOwned } from "./_core/storage";
@@ -136,6 +136,45 @@ const authRouter = router({
         if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
         throw e;
       }
+    }),
+
+  /** Fournisseurs liés au compte connecté (aucun secret renvoyé). */
+  myIdentities: protectedProcedure.query(async ({ ctx }) => {
+    const rows = await db
+      .select({ provider: userIdentities.provider, email: userIdentities.email, createdAt: userIdentities.createdAt })
+      .from(userIdentities)
+      .where(eq(userIdentities.userId, ctx.user.id));
+    return rows;
+  }),
+
+  /** Fournisseurs proposés sur le site (pour savoir lesquels peuvent être liés). */
+  availableProviders: publicProcedure.query(async () => {
+    try {
+      return await publicProviders();
+    } catch {
+      return [];
+    }
+  }),
+
+  /** Détache un fournisseur du compte connecté. Refusé s il ne reste aucun
+   *  moyen de se connecter : sans mot de passe et sans fournisseur, le compte
+   *  deviendrait inaccessible. */
+  unlinkIdentity: protectedProcedure
+    .input(z.object({ provider: z.string().min(1).max(40) }))
+    .mutation(async ({ ctx, input }) => {
+      const [row] = await db.select().from(users).where(eq(users.id, ctx.user.id)).limit(1);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Compte introuvable." });
+      const links = await db.select().from(userIdentities).where(eq(userIdentities.userId, ctx.user.id));
+      const remaining = links.filter((l) => l.provider !== input.provider).length;
+      if (!row.passwordHash && remaining === 0) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Définissez d abord un mot de passe : sans lui et sans fournisseur, vous ne pourriez plus vous connecter.",
+        });
+      }
+      await db.delete(userIdentities).where(and(eq(userIdentities.userId, ctx.user.id), eq(userIdentities.provider, input.provider)));
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "oauth.unlink", entity: "user", entityId: ctx.user.id });
+      return { ok: true };
     }),
 
   logout: publicProcedure.mutation(async ({ ctx }) => {
