@@ -152,24 +152,25 @@ const INVERSER = new Set([
  * passe devant (« CONTA SETI » → « Jeu de joints »). La conjonction reste
  * devant le dernier terme.
  */
-function inverserGroupe(texteTr, texteCible) {
-  // Parenthèses (« CONTA SETI (ALT) ») : mises de côté, réordonnées à part.
+export function inverserGroupe(texteTr, texteCible) {
+  // Parenthèses (« CONTA SETI (ALT) ») : mises de côté, rendues en fin de nom.
   const paren = texteCible.match(/\([^)]*\)/g) ?? [];
   const tr = texteTr.replace(/\([^)]*\)/g, "").trim().split(/\s+/);
   const cible = texteCible.replace(/\([^)]*\)/g, "").trim().split(/\s+/);
   if (tr.length < 2 || cible.length < 2) return texteCible;
-  // Tête composée (« Jeu de », « Kit de ») : la particule est collée au mot de
-  // tête, elle se déplace avec lui et la conjonction n'est pas répétée.
-  const composee = TETES.has(plier(tr[tr.length - 1])) && /\s(de|of|для)$/i.test(cible[cible.length - 1] ?? "");
-  // « Jeu de joints » : le complément se met au pluriel en français.
-  const pluriel = (mots) => mots;
-  const n = composee ? 2 : 1;
-  const tete = cible.splice(cible.length - n, n).join(" ");
-  const dernier = cible[cible.length - 1] ?? "";
-  const conjonction = /^(et|and|и)$/i.test(dernier) ? (cible.pop() ?? "") : "";
-  const texte = composee
-    ? [tete, ...cible].join(" ")
-    : (conjonction ? [conjonction, tete, ...cible] : [tete, ...cible]).join(" ");
+  // « Arbre de entraînement » : le « de » s'élide en « d' ».
+  const elider = (s) => s.replace(/\bde ([aeiouéèêh])/gi, "d'$1");
+  // Le turc met la tête en dernier. Elle passe devant, avec sa particule
+  // (« Jeu de ») si elle en a une : « Joint Jeu de » → « Jeu de Joint ».
+  // Seuls les mots de tête connus sont déplacés ; un nom simple (« FREN SEVRO »)
+  // garde l'ordre turc, qui reste lisible.
+  const dernierTr = plier(tr[tr.length - 1]);
+  if (!TETES.has(dernierTr)) return texteCible;
+  const particule = /^(de|of|для)$/i.test(cible[cible.length - 1] ?? "") ? (cible.pop() ?? "") : "";
+  const tete = cible.pop() ?? "";
+  const conjonction = /^(et|and|и)$/i.test(cible[cible.length - 1] ?? "") ? (cible.pop() ?? "") : "";
+  const teteFinale = [tete, particule].filter(Boolean).join(" ");
+  const texte = elider([conjonction, teteFinale, ...cible].filter(Boolean).join(" "));
   return [texte, ...paren].join(" ").trim();
 }
 
@@ -179,14 +180,26 @@ function inverserGroupe(texteTr, texteCible) {
  *    son dernier mot turc est un nom de tête (« CONTA SETI » → « Jeu de joints ») ;
  * 2. les groupes d'un même nom sont pris de droite à gauche, comme en turc.
  */
-function ordonnerNom(nomTr, cible, langue) {
+export function ordonnerNom(nomTr, cible, langue) {
   const groupesTr = nomTr.split(/,\s*/).map((g) => g.trim());
   const groupesCible = cible.split(/,\s*/).map((g) => g.trim());
   if (groupesTr.length !== groupesCible.length) return cible;
+  // Tête d'un groupe = premier mot de sa traduction (« Jeu de Joint » → Jeu).
+  const teteDe = (groupe) => groupe.trim().split(/\s+/)[0] ?? "";
+  // Tête turque attendue pour ce groupe : le dernier mot du groupe turc, ou sa
+  // traduction (« seti » → « Jeu de »), sans la particule.
+  const teteTurque = (i) => {
+    const tr = groupesTr[i] ?? "";
+    const dernier = plier(tr.replace(/\([^)]*\)/g, "").trim().split(/\s+/).pop() ?? "");
+    const t = plies.get(dernier) ?? outils.get(dernier);
+    return t ? t[langue].replace(/\s+(de|of|для)$/i, "") : "";
+  };
   const sortie = groupesCible.map((groupe, i) => {
     const tr = groupesTr[i] ?? "";
     const dernierTr = plier(tr.replace(/\([^)]*\)/g, "").trim().split(/\s+/).pop() ?? "");
-    // « CONTA SETI (ALT) » : le dernier mot turc est un mot de tête (« seti »).
+    // Déjà dans le bon ordre (« Jeu de Joint ») : on n'y touche pas.
+    const tete = teteTurque(i);
+    if (tete && teteDe(groupe).toLowerCase() === tete.toLowerCase()) return groupe;
     const teteComposee = TETES.has(dernierTr);
     return teteComposee || INVERSER.has(dernierTr) ? inverserGroupe(tr, groupe) : groupe;
   });
@@ -230,6 +243,39 @@ if (process.argv.includes("--rapport")) {
   );
   writeFileSync(`${ROOT}.abacusai-bot/scratch/restantes.json`, JSON.stringify(restantes, null, 1));
   writeFileSync(`${ROOT}.abacusai-bot/scratch/traduites.json`, JSON.stringify(traduites, null, 1));
+  process.exit(0);
+}
+
+if (process.argv.includes("--ordre")) {
+  // Réordonne les traductions déjà en base (tête turque en dernier) sans les
+  // retraduire : noms turcs, traductions par langue, codes.
+  const quote = (v) => `'${String(v).replace(/'/g, "''")}'`;
+  const valeurs = lignes.map((l) => {
+    // Seules les langues déjà en majuscules ou déjà traduites sont réordonnées ;
+    // l'anglais déjà propre est laissé tel quel.
+    const fr = ordonnerNom(l.tr, l.fr, "fr");
+    const en = l.en;
+    const ru = l.ru;
+    return `  (${quote(l.tr)}, ${quote(fr)}, ${quote(en)}, ${quote(ru)})`;
+  });
+  const chemin = process.argv[process.argv.indexOf("--ordre") + 1];
+  const sql = `-- Ordre des mots du catalogue : la tête turque passe devant.
+--
+-- Réordonne les traductions déjà en base (« de Vanne Corps Ensemble » →
+-- « Ensemble de Vanne Corps »). La colonne n'est changée que si elle contient
+-- exactement l'ancienne valeur : une saisie Admin n'est jamais écrasée.
+-- Fichier généré par scripts/traduire-catalogue.mjs.
+
+UPDATE "products" AS p
+   SET "name_fr" = v.fr, "name_en" = v.en, "name_ru" = v.ru, "updated_at" = now()
+  FROM (VALUES
+${valeurs.join(",\n")}
+  ) AS v(tr, fr, en, ru)
+ WHERE BTRIM(p."name_tr") = v.tr
+   AND (p."name_fr" <> v.fr OR p."name_en" <> v.en OR p."name_ru" <> v.ru)
+`;
+  writeFileSync(`${ROOT}${chemin}`, sql);
+  console.log(`${valeurs.length} fiches réordonnées → ${ROOT}${chemin}`);
   process.exit(0);
 }
 

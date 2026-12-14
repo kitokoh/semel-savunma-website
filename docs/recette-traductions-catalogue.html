@@ -45,7 +45,7 @@
 <div class="wrap">
 
   <h1>Traductions du catalogue — état de la recette</h1>
-  <p class="sub">Noms de produits encore en turc → français, anglais, arabe, russe. Migrations <code>0042</code>, <code>0043</code> et <code>0044</code>, déjà appliquées.</p>
+  <p class="sub">Noms de produits encore en turc → français, anglais, arabe, russe. Migrations <code>0042</code> à <code>0047</code>, déjà appliquées.</p>
 
   <div class="cards">
     <div class="card"><div class="n">3 564</div><div class="l">fiches au catalogue</div></div>
@@ -61,6 +61,15 @@
     turc → russe déjà présentes dans le catalogue ; la traduction mot à mot pour les noms
     composés, où les références techniques (NSN, P/N, codes constructeur) sont recopiées
     telles quelles et les gloses grecques entre parenthèses retirées.
+  </div>
+
+  <h2>Ordre des mots</h2>
+  <div class="note">
+    Le turc met la tête du nom en dernier (« CONTA SETI » = joint + jeu). En français,
+    en anglais et en russe elle passe devant, <b>avec sa particule</b> :
+    « Jeu de joint », « Set of gaskets ». Un nom sans tête connue garde l'ordre turc
+    (« FREN SEVRO » → « Frein Servofrein »), plus lisible qu'une inversion devinée.
+    L'arabe garde l'ordre turc, qui est son état construit.
   </div>
 
   <h2>Exemples réels</h2>
@@ -100,6 +109,8 @@
           <td>121 fiches turques oubliées par la 0042 (noms à voyelles turques). <span class="tag ok">appliquée</span></td></tr>
       <tr><td><code>drizzle/migrations/0044_traductions_catalogue_anglais.sql</code></td>
           <td>737 fiches dont le nom était déjà en anglais, non traduit en français. <span class="tag ok">appliquée</span></td></tr>
+      <tr><td><code>drizzle/migrations/0047_ordre_mots_catalogue.sql</code></td>
+          <td>Ordre des mots corrigé sur 1 390 noms : la tête turque passe devant, avec sa particule (« de Vanne Corps Ensemble » → « Ensemble de Vanne Corps »). <span class="tag ok">appliquée</span></td></tr>
       <tr><td><code>drizzle/data/terminologie-catalogue.ts</code></td>
           <td>La table de terminologie turc → fr/en/ar/ru (source relue, à faire évoluer).</td></tr>
       <tr><td><code>scripts/traduire-catalogue.mjs</code></td>
@@ -110,7 +121,7 @@
   <h2>Reste à faire</h2>
   <ul>
     <li>1 316 fiches portent encore un nom français identique au turc : ce sont des références (NSN, P/N) ou des noms déjà anglais, qui ne se traduisent pas.</li>
-    <li>Relire les noms les plus techniques : l'ordre des mots est mécanique, la nuance se corrige dans la table et se régénère.</li>
+    <li>Relire les noms les plus techniques : la nuance se corrige dans la table et se régénère.</li>
   </ul>
 
 </div>
