@@ -32,6 +32,33 @@ export const integrationSettings = pgTable("integration_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Comptes liés à un fournisseur d identité (Google, Facebook, Microsoft…).
+ * Un même client peut lier plusieurs fournisseurs ; (provider, subject) est
+ * l identifiant stable que le fournisseur renvoie pour ce compte.
+ */
+export const userIdentities = pgTable("user_identities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  provider: text("provider").notNull(),
+  providerUserId: text("provider_user_id").notNull(),
+  email: text("email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("user_identities_provider_subject_uq").on(t.provider, t.providerUserId),
+  index("user_identities_user_idx").on(t.userId),
+]);
+
+/** États à usage unique du flux OAuth (anti-CSRF + PKCE). */
+export const oauthStates = pgTable("oauth_states", {
+  state: text("state").primaryKey(),
+  provider: text("provider").notNull(),
+  codeVerifier: text("code_verifier"),
+  redirectTo: text("redirect_to"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** A customer must explicitly opt in before transactional WhatsApp notices. */
 export const userNotificationPreferences = pgTable("user_notification_preferences", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),

@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Package,
   Plug,
+  KeyRound,
   Settings,
   ShieldCheck,
   ShoppingCart,
@@ -70,6 +71,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/historique", key: "adm.history", icon: History },
       { href: "/admin/emails", key: "adm.emails", icon: Mail },
       { href: "/admin/integrations", key: "adm.integrations", icon: Plug },
+      { href: "/admin/connexions", key: "adm.loginProviders", icon: KeyRound },
     ],
   },
 ];

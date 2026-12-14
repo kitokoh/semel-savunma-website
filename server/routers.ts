@@ -11,11 +11,12 @@ import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
 import { db } from "./_core/db";
-import { users } from "../drizzle/schema";
-import { eq } from "drizzle-orm";
+import { users, userIdentities } from "../drizzle/schema";
+import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { invalidateSitemapCache } from "./seo";
-import { listIntegrationStatuses, saveIntegration } from "./services/integration-settings";
+import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
+import { isProviderId, readProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
 import { sendWhatsAppTest, sendAdminNewOrderWhatsApp, sendCustomerStatusWhatsApp, sendCustomerPhotoWhatsApp } from "./services/whatsapp";
 import { StorageError, storageCommit, storagePutUrl, storageDeleteOwned } from "./_core/storage";
@@ -980,6 +981,93 @@ const integrationsRouter = router({
   }),
 });
 
+// ── Connexion via fournisseur d identité (administration) ───────────────────
+const oauthAdminRouter = router({
+  /** Fournisseurs, leurs identifiants (sans le secret) et l adresse de retour. */
+  providers: adminProcedure.query(async ({ ctx }) => {
+    const all = await readProviders();
+    const origin = ctx.origin ?? "";
+    return all.map((p) => ({
+      provider: p.provider,
+      label: p.label,
+      configured: Boolean(p.clientId && p.clientSecret),
+      enabled: p.enabled,
+      clientId: p.clientId,
+      hasSecret: Boolean(p.clientSecret),
+      scope: p.scope ?? "",
+      authorizeUrl: p.authorizeUrl ?? "",
+      tokenUrl: p.tokenUrl ?? "",
+      userInfoUrl: p.userInfoUrl ?? "",
+      redirectUri: p.redirectUri ?? (origin ? `${origin}/api/auth/${p.provider}/callback` : `/api/auth/${p.provider}/callback`),
+    }));
+  }),
+
+  save: superAdminProcedure
+    .input(
+      z.object({
+        provider: z.string().min(1).max(40),
+        label: z.string().max(60).optional(),
+        clientId: z.string().max(300).optional(),
+        secret: z.string().max(2000).optional(),
+        clearSecret: z.boolean().optional(),
+        enabled: z.boolean().optional(),
+        scope: z.string().max(200).optional(),
+        authorizeUrl: z.string().max(500).optional(),
+        tokenUrl: z.string().max(500).optional(),
+        userInfoUrl: z.string().max(500).optional(),
+        redirectUri: z.string().max(500).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (!isProviderId(input.provider)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Fournisseur de connexion inconnu." });
+      }
+      for (const [name, value] of [
+        ["authorizeUrl", input.authorizeUrl],
+        ["tokenUrl", input.tokenUrl],
+        ["userInfoUrl", input.userInfoUrl],
+        ["redirectUri", input.redirectUri],
+      ] as const) {
+        if (value && !/^https?:\/\//.test(value)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: `${name} doit être une adresse http(s) complète.` });
+        }
+      }
+      const settings: Record<string, string> = {};
+      if (input.label !== undefined) settings.label = input.label.trim();
+      if (input.clientId !== undefined) settings.clientId = input.clientId.trim();
+      if (input.scope !== undefined) settings.scope = input.scope.trim();
+      if (input.authorizeUrl !== undefined) settings.authorizeUrl = input.authorizeUrl.trim();
+      if (input.tokenUrl !== undefined) settings.tokenUrl = input.tokenUrl.trim();
+      if (input.userInfoUrl !== undefined) settings.userInfoUrl = input.userInfoUrl.trim();
+      if (input.redirectUri !== undefined) settings.redirectUri = input.redirectUri.trim();
+      if (input.enabled !== undefined) settings.enabled = input.enabled ? "true" : "false";
+      const saved = await saveIntegration({
+        provider: `oauth.${input.provider}` as IntegrationProvider,
+        settings,
+        secret: input.secret,
+        clearSecret: input.clearSecret,
+        updatedBy: ctx.user.id,
+      });
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "oauth.configure",
+        entity: "integration",
+        entityId: `oauth.${input.provider}`,
+      });
+      return { provider: input.provider, configured: saved.configured, updatedAt: saved.updatedAt };
+    }),
+
+  /** Retire le lien entre le compte du site et un fournisseur. */
+  unlink: superAdminProcedure
+    .input(z.object({ userId: z.string().uuid(), provider: z.string().max(40) }))
+    .mutation(async ({ ctx, input }) => {
+      await db.delete(userIdentities).where(and(eq(userIdentities.userId, input.userId), eq(userIdentities.provider, input.provider)));
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "oauth.unlink", entity: "user", entityId: input.userId });
+      return { ok: true };
+    }),
+});
+
 export const appRouter = router({
   auth: authRouter,
   cms: cmsRouter,
@@ -991,6 +1079,7 @@ export const appRouter = router({
   orders: ordersRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
+  oauth: oauthAdminRouter,
   admin: adminRouter,
 });
 

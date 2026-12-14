@@ -51,6 +51,7 @@ const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
 const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
 const AdminEmails = lazy(() => import("./pages/admin/AdminEmails"));
 const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
+const AdminLoginProviders = lazy(() => import("./pages/admin/AdminLoginProviders"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
@@ -396,6 +397,9 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/integrations">
           <AdminOnly><AdminIntegrations /></AdminOnly>
+        </Route>
+        <Route path="/admin/connexions">
+          <AdminOnly><AdminLoginProviders /></AdminOnly>
         </Route>
 
         {/* Anciennes adresses du site d'origine (/sayfa/…, /kategoriler…). */}

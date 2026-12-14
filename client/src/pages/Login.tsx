@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Redirect } from "wouter";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -12,6 +12,25 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Fournisseurs réellement configurés dans l espace d administration. Tant que
+  // la liste est vide, aucun bouton n apparaît : on n affiche jamais un bouton
+  // qui mènerait à une erreur.
+  const [providers, setProviders] = useState<{ provider: string; label: string }[]>([]);
+  const [refused, setRefused] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const error = params.get("erreur");
+    if (error) setRefused(error);
+    let alive = true;
+    fetch("/api/auth/providers", { headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : { providers: [] }))
+      .then((data: { providers?: { provider: string; label: string }[] }) => {
+        if (alive) setProviders(Array.isArray(data.providers) ? data.providers : []);
+      })
+      .catch(() => { if (alive) setProviders([]); });
+    return () => { alive = false; };
+  }, []);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -93,12 +112,34 @@ export default function Login() {
                 />
               </div>
 
-              {error && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
+              {(error || refused) && (
+                <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error ?? refused}</p>
+              )}
 
               <button type="submit" disabled={busy} className="btn btn--primary w-full">
                 {busy ? t("auth.loggingIn") : t("auth.login")} <span className="arw">→</span>
               </button>
             </form>
+
+            {providers.length > 0 && (
+              <div className="mt-6 border-t border-hairline pt-5">
+                <p className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{t("auth.orProvider")}</p>
+                <div className="space-y-2">
+                  {providers.map((p) => (
+                    <a
+                      key={p.provider}
+                      href={`/api/auth/${p.provider}/start?retour=${encodeURIComponent(getBasket().length > 0 ? "/hesabim/yeni-siparis" : "/hesabim")}`}
+                      className="flex w-full items-center justify-center gap-2 border border-hairline bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-ink/30 hover:bg-paper"
+                    >
+                      <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-ink text-[0.625rem] font-bold text-paper">
+                        {p.label.slice(0, 1).toUpperCase()}
+                      </span>
+                      {t("auth.continueWith")} {p.label}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <p className="mt-6 border-t border-hairline pt-4 text-sm text-muted-foreground">
               {t("auth.noAccount")}{" "}

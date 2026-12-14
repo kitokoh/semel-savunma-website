@@ -4,7 +4,12 @@ import { integrationSettings } from "../../drizzle/schema";
 import { db } from "../_core/db";
 import { env } from "../_core/env";
 
-export type IntegrationProvider = "resend" | "whatsapp";
+/**
+ * Un fournisseur de messagerie (Resend, WhatsApp) — ou un fournisseur
+ * d identité, préfixé par « oauth. » (oauth.google, oauth.facebook…).
+ */
+export type MessagingProvider = "resend" | "whatsapp";
+export type IntegrationProvider = MessagingProvider | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {

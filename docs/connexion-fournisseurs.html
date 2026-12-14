@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion des clients — mode d'emploi</title>
+<style>
+  :root { --ink:#101b33; --brand:#c8102e; --paper:#f7f5f0; --line:#dcd8cf; --muted:#5b6474; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; padding:48px 24px 72px; }
+  h1 { font-size:2rem; line-height:1.2; margin:0 0 8px; letter-spacing:-.02em; }
+  .sub { color:var(--muted); margin:0 0 32px; }
+  h2 { font-size:1.15rem; margin:36px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--ink); }
+  h3 { font-size:1rem; margin:22px 0 6px; }
+  code, .mono { font-family:ui-monospace,Consolas,monospace; font-size:.85em; background:#efece4; padding:2px 6px; border-radius:4px; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 4px; font-size:.92rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+  ol, ul { padding-left:22px; }
+  li { margin:6px 0; }
+  .note { border-left:3px solid var(--brand); background:#fff; padding:12px 16px; margin:18px 0; font-size:.94rem; }
+  .ok { border-left-color:#0f9d58; }
+  .warn { border-left-color:#d99b00; }
+  .path { font-size:.85rem; color:var(--muted); }
+  footer { margin-top:48px; border-top:1px solid var(--line); padding-top:14px; font-size:.82rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Connexion des clients</h1>
+  <p class="sub">Google, Facebook, Microsoft, Apple, GitHub, LinkedIn, X, Yandex — ou tout autre fournisseur OpenID Connect.
+  Les identifiants se saisissent depuis l'espace d'administration, sans redéploiement.</p>
+
+  <div class="note ok">
+    <strong>Ce qui est en place.</strong> La page de connexion affiche un bouton par fournisseur
+    <em>réellement configuré</em> — jamais un bouton qui mènerait à une erreur. Le compte du site est créé
+    automatiquement au premier passage si l'adresse e-mail n'existe pas encore, et rattaché au compte
+    existant si elle existe déjà.
+  </div>
+
+  <h2>1. Où se règle la connexion</h2>
+  <p>Espace d'administration → <strong>Système → Modes de connexion</strong>
+  <span class="path">(<code>/admin/connexions</code>)</span>.</p>
+  <p>Pour chaque fournisseur, trois champs suffisent :</p>
+  <table>
+    <tr><th>Champ</th><th>Ce qu'on y met</th></tr>
+    <tr><td>Identifiant client</td><td>le « client id » fourni par le fournisseur</td></tr>
+    <tr><td>Secret client</td><td>le « client secret » — chiffré en base, jamais réaffiché</td></tr>
+    <tr><td>Adresse de retour</td><td>l'adresse à déclarer chez le fournisseur (pré-remplie)</td></tr>
+  </table>
+  <p>Le fournisseur n'apparaît sur la page de connexion qu'une fois l'identifiant <em>et</em> le secret
+  enregistrés. Le bouton « Désactiver » le retire du site sans effacer les identifiants.</p>
+
+  <h2>2. Adresse de retour à déclarer</h2>
+  <p>Chaque fournisseur exige une adresse de retour autorisée, exactement celle que l'administration affiche :</p>
+  <p><code>https://votre-domaine.com/api/auth/google/callback</code></p>
+  <p>En remplaçant <code>google</code> par le fournisseur. En local, l'adresse est
+  <code>http://localhost:3000/api/auth/google/callback</code> — les fournisseurs exigent souvent deux
+  adresses distinctes, une pour la production et une pour le développement.</p>
+
+  <h2>3. Où trouver les identifiants</h2>
+  <table>
+    <tr><th>Fournisseur</th><th>Console</th></tr>
+    <tr><td>Google</td><td>console.cloud.google.com → Identifiants OAuth 2.0</td></tr>
+    <tr><td>Facebook</td><td>developers.facebook.com → Connexion Facebook</td></tr>
+    <tr><td>Microsoft</td><td>entra.microsoft.com → Inscriptions d'applications</td></tr>
+    <tr><td>Apple</td><td>developer.apple.com → Identifiers → Services ID</td></tr>
+    <tr><td>GitHub</td><td>github.com/settings/developers → OAuth Apps</td></tr>
+    <tr><td>LinkedIn</td><td>linkedin.com/developers → Auth</td></tr>
+    <tr><td>X</td><td>developer.x.com → Apps → OAuth 2.0</td></tr>
+    <tr><td>Yandex</td><td>oauth.yandex.com → Créer une application</td></tr>
+  </table>
+
+  <h2>4. Ce qui se passe côté client</h2>
+  <ol>
+    <li>Le client clique « Continuer avec Google » sur <code>/giris</code>.</li>
+    <li>Il choisit son compte chez le fournisseur, autorise l'accès à son nom et son e-mail.</li>
+    <li>Il revient sur le site, connecté, sur son espace client (ou sur le panier s'il avait commencé une commande).</li>
+  </ol>
+  <p>Aucun mot de passe à retenir, et son adresse e-mail sert ensuite aux e-mails de suivi de commande —
+  dans la langue du site.</p>
+
+  <h2>5. Points d'attention</h2>
+  <div class="note warn">
+    <strong>Un fournisseur sans adresse e-mail ne peut pas créer de compte.</strong> X (Twitter) et certains
+    comptes Facebook ne la communiquent pas. Le site le dit clairement au client et l'invite à créer un compte
+    avec son adresse — il ne fabrique jamais une adresse à sa place, sinon les e-mails de commande se perdent.
+  </div>
+  <div class="note">
+    <strong>Les secrets ne sont jamais affichés.</strong> Ils sont chiffrés (AES-256-GCM) avec une clé dérivée
+    du secret de l'application, comme les clés Resend et WhatsApp. Le champ se vide après enregistrement ;
+    pour remplacer un secret, on en saisit un nouveau.
+  </div>
+  <div class="note">
+    <strong>Un compte par fournisseur et par personne.</strong> Un client peut lier Google puis Microsoft :
+    les deux mènent au même compte du site tant que l'adresse e-mail est la même.
+  </div>
+
+  <h2>6. Ce qu'il reste à faire de votre côté</h2>
+  <ul>
+    <li>Créer l'application chez chaque fournisseur et y déclarer l'adresse de retour.</li>
+    <li>Coller l'identifiant et le secret dans <em>Système → Modes de connexion</em>.</li>
+    <li>Faire un essai réel : se déconnecter, puis se reconnecter avec le fournisseur.</li>
+  </ul>
+
+  <footer>
+    Semel Savunma · documentation interne · <code>docs/connexion-fournisseurs.html</code>
+  </footer>
+</div>
+</body>
+</html>

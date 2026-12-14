@@ -19,6 +19,7 @@ import { mountClient } from "./serve";
 import { env } from "./env";
 import { databaseHealth } from "./health";
 import { authProvider } from "./auth";
+import { registerOAuthRoutes } from "./oauth-routes";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
@@ -85,71 +86,9 @@ registerAdminApkRoute(
   "semel-client-test.apk",
 );
 
-
-// Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
-const app = new Hono();
-
-// Compression gzip/brotli de toutes les réponses texte (HTML, JS, CSS, JSON).
-// C'est le gain de chargement le plus direct : le HTML pré-rendu et les bundles
-// perdent 70–85 % de leur poids sur le réseau. `compress` négocie l'encodage
-// avec l'Accept-Encoding du client et ignore les réponses déjà compressées.
-app.use("*", compress());
-
-// Le processus peut répondre alors que la base manque : `ok` décrit le
-// processus, `db.status` décrit les données (ok | unconfigured | unreachable |
-// migrations_pending). Les deux sont nécessaires — un 503 ici ferait redémarrer
-// un serveur dont les pages publiques fonctionnent très bien.
-app.get("/api/health", async (c) => {
-  c.header("Cache-Control", "no-store");
-  return c.json({
-    ok: true,
-    uptime: Math.round(process.uptime()),
-    db: await databaseHealth(),
-  });
-});
-
-// Les APK mobiles restent hors des assets publics et sont réservés aux admins.
-function registerAdminApkRoute(path: string, envKey: string, fallback: string, filename: string) {
-  app.get(path, async (c) => {
-    const user = await authProvider().getSession(c);
-    if (!user) return c.json({ message: "Authentification requise." }, 401);
-    if (user.role !== "admin") return c.json({ message: "Accès refusé." }, 403);
-
-    const apkPath = process.env[envKey] ?? fallback;
-    let file;
-    let resolvedApkPath;
-    try {
-      resolvedApkPath = await realpath(apkPath);
-      file = await stat(resolvedApkPath);
-    } catch {
-      return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
-    }
-    if (!file.isFile()) return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
-
-    return new Response(Readable.toWeb(createReadStream(resolvedApkPath)) as ReadableStream<Uint8Array>, {
-      headers: {
-        "Content-Type": "application/vnd.android.package-archive",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Content-Length": String(file.size),
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  });
-}
-
-registerAdminApkRoute(
-  "/api/admin/mobile/latest.apk",
-  "MOBILE_APK_PATH",
-  "/opt/semel/downloads/mobile/latest.apk",
-  "semel-stock-test.apk",
-);
-registerAdminApkRoute(
-  "/api/admin/mobile/client/latest.apk",
-  "MOBILE_CLIENT_APK_PATH",
-  "/opt/semel/downloads/mobile/latest-client.apk",
-  "semel-client-test.apk",
-);
+// Connexion via fournisseur d identité (Google, Facebook, Microsoft…). Les
+// identifiants sont saisis dans l espace d administration, jamais dans le code.
+registerOAuthRoutes(app);
 
 // tRPC — all app business endpoints live under /trpc (agent writes routers.ts).
 app.use(
