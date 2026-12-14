@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tetes composees du catalogue - ordre naturel</title>
+<style>
+:root{--ink:#14181f;--muted:#5d6673;--line:#e3e6ec;--bg:#fbfcfd;--accent:#0f5c4a}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+main{max-width:1080px;margin:0 auto;padding:40px 24px 72px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px}
+p.sub{color:var(--muted);margin:0 0 28px}
+h2{font-size:19px;margin:36px 0 10px}
+p,li{color:#2b3240}
+.chiffres{display:flex;gap:14px;flex-wrap:wrap;margin:24px 0 8px}
+.chiffre{flex:1 1 150px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:14px 16px}
+.chiffre b{display:block;font-size:26px;color:var(--accent)}
+.chiffre span{color:var(--muted);font-size:13px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14.5px}
+th{text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:#f5f7f9;padding:10px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid #eef1f4;vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.n{color:var(--muted);text-align:right;width:56px}
+td.tr{color:#43505f;width:26%}
+td.ok{font-weight:600}
+.badge{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);background:#e7f4f0;border-radius:20px;padding:2px 8px}
+code{background:#eef1f4;border-radius:4px;padding:1px 5px;font-size:13px}
+.note{border-left:3px solid var(--accent);background:#fff;padding:12px 16px;border-radius:0 8px 8px 0;margin:18px 0}
+small{color:var(--muted)}
+</style></head><body><main>
+<h1>Les 40 têtes composées les plus fréquentes</h1>
+<p class="sub">Catalogue SEMEL — ordre naturel des noms français. Migration <code>0049_tetes_composees.sql</code>, appliquée en base.</p>
+
+<div class="chiffres">
+  <div class="chiffre"><b>230</b><span>fiches retouchées par la migration</span></div>
+  <div class="chiffre"><b>207</b><span>noms français corrigés</span></div>
+  <div class="chiffre"><b>40</b><span>têtes composées ci-dessous</span></div>
+  <div class="chiffre"><b>0</b><span>nom commençant par « de » / « d' »</span></div>
+</div>
+
+<div class="note"><strong>Règle appliquée.</strong> En turc la tête est le dernier mot (« DEVRE KARTI <em>MONTAJI</em> »). En français elle passe devant, <em>avec sa particule</em> : « Montage <strong>de</strong> circuit carte ». Têtes composées ajoutées à la table de terminologie : <code>montaji</code>, <code>montaj</code>, <code>govdesi</code>, <code>tertibati</code>, <code>seti</code>, <code>kolu</code>, <code>mili</code>, <code>pompasi</code>…
+Une particule ne reste jamais seule devant une virgule (« Montage de, Durable » → « Montage, Durable ») et un nom traduit comme un tout (« YAKIT POMPASI » → « Pompe à carburant ») n'est pas redécoupé.</div>
+
+<h2>Les 40 noms les plus fréquents</h2>
+<table>
+<thead><tr><th class="n">Fiches</th><th>Nom turc</th><th>Avant</th><th>Après</th><th></th></tr></thead>
+<tbody>
+      <tr><td class="n">25</td><td class="tr">DEVRE KARTI MONTAJI</td><td>Circuit Carte Montage</td><td class="ok">Montage de Circuit Carte</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">18</td><td class="tr">BRAKET, MONTAJ</td><td>Support, Montage</td><td class="ok">Support, Montage de</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">17</td><td class="tr">HORTUM TERTIBATI, METALIK OLMAYAN</td><td>Ensemble de Flexibles, Métallique Non</td><td class="ok">Ensemble de Flexibles, Métallique Non</td><td>—</td></tr>
+      <tr><td class="n">14</td><td class="tr">BORU MONTAJI, METAL</td><td>Tube Montage, Métal</td><td class="ok">Montage de Tube, Métal</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">7</td><td class="tr">HORTUM MONTAJI, METALIK OLMAYAN</td><td>Flexible Montage, Métallique Non</td><td class="ok">Montage de Flexible, Métallique Non</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">6</td><td class="tr">MONTAJ, DAYANIKLI, SILAH SISTEMI</td><td>Montage, Durable, Système d'Arme</td><td class="ok">Montage, Durable, Système d'Arme</td><td>—</td></tr>
+      <tr><td class="n">5</td><td class="tr">HALKA SETI, PISTON</td><td>Jeu de Bagues, Piston</td><td class="ok">Jeu de Bagues, Piston</td><td>—</td></tr>
+      <tr><td class="n">5</td><td class="tr">EKSANTRIK MILI, MOTOR</td><td>Arbre d'Excentrique, Moteur</td><td class="ok">Arbre d'Excentrique, Moteur</td><td>—</td></tr>
+      <tr><td class="n">4</td><td class="tr">CONTA SETI</td><td>Jeu de Joints</td><td class="ok">Jeu de Joints</td><td>—</td></tr>
+      <tr><td class="n">4</td><td class="tr">KOL MONTAJI, PIVOT, PALET SÜSPANSIYONLARI</td><td>Bras Montage, Pivot, Palette Suspensions</td><td class="ok">Montage de Bras, Pivot, Palette Suspensions</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">4</td><td class="tr">PARÇA KITI, ELEKTRIK MOTORU YILDIZI</td><td>Kit de Pièces, Électrique Moteur Étoile</td><td class="ok">Kit de Pièces, Électrique Moteur Étoile</td><td>—</td></tr>
+      <tr><td class="n">4</td><td class="tr">HORTUM MONTAJI,METALİK OLMAYAN</td><td>Flexible Montage, Métallique Non</td><td class="ok">Montage de Flexible, Métallique Non</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">4</td><td class="tr">RULMAN SETI, KOVAN</td><td>Jeu de Roulements, Cage</td><td class="ok">Jeu de Roulements, Cage</td><td>—</td></tr>
+      <tr><td class="n">4</td><td class="tr">BORU MONTAJI,METAL</td><td>Tube Montage, Métal</td><td class="ok">Montage de Tube, Métal</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">4</td><td class="tr">PARÇA KITI, SIVI BASINÇ FILTRESI</td><td>Kit de Pièces, Liquide Pression Filtre</td><td class="ok">Kit de Pièces, Liquide Pression Filtre</td><td>—</td></tr>
+      <tr><td class="n">3</td><td class="tr">SİLİNDİR MONTAJI, ÇALIŞTIRMA, HAT</td><td>Vérin Montage, Démarrage, Ligne</td><td class="ok">Montage de Vérin, Démarrage, Ligne</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">3</td><td class="tr">PLAKA, MONTAJ</td><td>Plaque, Montage</td><td class="ok">Plaque, Montage de</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">3</td><td class="tr">KABLO MONTAJI,ÖZEL AMAÇLI,E</td><td>Câble Montage, Spécial Destiné à, E</td><td class="ok">Montage de Câble, Spécial Destiné à, E</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">3</td><td class="tr">BRAKET, FILTRE MONTAJI</td><td>Support, Filtre Montage</td><td class="ok">Support, Montage de Filtre</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">3</td><td class="tr">PARÇA KITI, ÜNIVERSAL ORTAK</td><td>Kit de Pièces, Universel Joint</td><td class="ok">Kit de Pièces, Universel Joint</td><td>—</td></tr>
+      <tr><td class="n">3</td><td class="tr">KABLO MONTAJI</td><td>Câble Montage</td><td class="ok">Montage de Câble</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">2</td><td class="tr">SİLİNDİR MONTAJI, HİDROLİK FREN</td><td>Vérin Montage, Hydraulique Frein</td><td class="ok">Montage de Vérin, Hydraulique Frein</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">2</td><td class="tr">VITES MILI, ÇOKLU DIŞLI</td><td>Arbre de Vitesse, Multiple Engrenage</td><td class="ok">Arbre de Vitesse, Multiple Engrenage</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">KOLU, KAPI, ARAÇ</td><td>Bras de, Porte, Véhicule</td><td class="ok">Bras, Porte, Véhicule</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">2</td><td class="tr">KAFA, SIVI FILTRESI</td><td>Tête, Liquide Filtre</td><td class="ok">Tête, Liquide Filtre</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">PARÇA KITI, ROTIL</td><td>Kit de Pièces, Rotule</td><td class="ok">Kit de Pièces, Rotule</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">KRANK MILI, MOTOR</td><td>Arbre de Vilebrequin, Moteur</td><td class="ok">Arbre de Vilebrequin, Moteur</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">YAĞ FILTRESI</td><td>Huile Filtre</td><td class="ok">Huile Filtre</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">YAKIT POMPASI</td><td>Pompe à carburant</td><td class="ok">Pompe à carburant</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">YÜZÜK SETI</td><td>Jeu de Bagues</td><td class="ok">Jeu de Bagues</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">PARÇA KITI</td><td>Kit de pièces</td><td class="ok">Kit de pièces</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">ŞAFT MONTAJI, ESNEK</td><td>Arbre Montage, Souple</td><td class="ok">Montage d'Arbre, Souple</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">2</td><td class="tr">PARÇA KITI, MEKANIK ILETIM</td><td>Kit de Pièces, Mécanique Transmission</td><td class="ok">Kit de Pièces, Mécanique Transmission</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">KAPAK MONTAJI, KORUYUCU, SUSTURUCU</td><td>Couvercle Montage, Protecteur, Silencieux</td><td class="ok">Montage de Couvercle, Protecteur, Silencieux</td><td><span class='badge'>corrigé</span></td></tr>
+      <tr><td class="n">2</td><td class="tr">FREN PABUCU SETI</td><td>Jeu de mâchoires de frein</td><td class="ok">Jeu de mâchoires de frein</td><td>—</td></tr>
+      <tr><td class="n">2</td><td class="tr">KÜLBÜTÖR KOLU, MOTOR POPPET VALF</td><td>Bras de Culbuteur, Moteur Champignon Vanne</td><td class="ok">Bras de Culbuteur, Moteur Champignon Vanne</td><td>—</td></tr>
+      <tr><td class="n">1</td><td class="tr">BAĞLANTI KOLU</td><td>Bras de Fixation</td><td class="ok">Bras de Fixation</td><td>—</td></tr>
+      <tr><td class="n">1</td><td class="tr">PARÇA KITI. MARŞ SOLENOIDI</td><td>Pièce KITI. Démarreur Solénoïde</td><td class="ok">Pièce KITI. Démarreur Solénoïde</td><td>—</td></tr>
+      <tr><td class="n">1</td><td class="tr">Dört yollu kontrol valfi</td><td>Vanne de commande à quatre voies</td><td class="ok">Vanne de commande à quatre voies</td><td>—</td></tr>
+      <tr><td class="n">1</td><td class="tr">OPTİK ENSTRÜMAN GÖZ PARÇASI MONTAJI</td><td>Optique Instrument Œil Pièce Montage</td><td class="ok">Pièce Montage Instrument d'Optique Œil</td><td><span class='badge'>corrigé</span></td></tr>
+</tbody></table>
+
+<h2>Contrôles</h2>
+<ul>
+  <li><code>tsc --noEmit</code> : propre.</li>
+  <li><code>check-i18n.mjs</code> : 5 langues, aucune clé manquante.</li>
+  <li><code>vitest run</code> : 232 tests / 19 fichiers verts.</li>
+  <li>En base : <strong>0</strong> nom français commençant par une particule ; migration enregistrée dans <code>__drizzle_migrations</code>.</li>
+</ul>
+<p><small>Migration : <code>drizzle/migrations/0049_tetes_composees.sql</code> — générée par <code>scripts/traduire-catalogue.mjs</code>.</small></p>
+</main></body></html>

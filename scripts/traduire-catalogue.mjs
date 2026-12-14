@@ -43,7 +43,7 @@ const TETES = new Set([
   "seti", "kiti", "tertibati", "takimi", "sistemi", "unitesi", "grubu", "duzenegi",
   "parcasi", "elemani", "kablosu", "valfi", "pompasi", "kutusu", "kapagi", "mili",
   "kolu", "yayi", "contasi", "vanasi", "hortumu", "lambasi", "plakasi", "halkasi",
-  "govdesi",
+  "govdesi", "montaji", "montaj",
 ]);
 
 // Un mot défini deux fois garde la dernière définition : les têtes composées
@@ -156,6 +156,7 @@ export function inverserGroupe(texteTr, texteCible) {
   // Parenthèses (« CONTA SETI (ALT) ») : mises de côté, rendues en fin de nom.
   const paren = texteCible.match(/\([^)]*\)/g) ?? [];
   const tr = texteTr.replace(/\([^)]*\)/g, "").trim().split(/\s+/);
+  // « de Induit » / « d'Induit » : un seul mot dans les deux cas.
   const cible = texteCible.replace(/\([^)]*\)/g, "").trim().split(/\s+/);
   if (tr.length < 2 || cible.length < 2) return texteCible;
   // « Arbre de entraînement » : le « de » s'élide en « d' ».
@@ -166,11 +167,27 @@ export function inverserGroupe(texteTr, texteCible) {
   // garde l'ordre turc, qui reste lisible.
   const dernierTr = plier(tr[tr.length - 1]);
   if (!TETES.has(dernierTr)) return texteCible;
-  const particule = /^(de|of|для)$/i.test(cible[cible.length - 1] ?? "") ? (cible.pop() ?? "") : "";
+  // « YAKIT POMPASI » est déjà dans la table comme un nom entier (« Pompe à
+  // carburant ») : on ne le découpe pas en mots, il garde son ordre.
+  if (TERMES[plier(tr.join(" "))]) return texteCible;
+  // La particule peut être collée à la tête (« Ensemble de ») ou suivie de son
+  // complément (« de Induit ») : on la sort avec son complément.
+  const estParticule = (m) => /^(de|of|для)$/i.test(m ?? "");
+  // « à » et « de » font partie du nom turc traduit (« Pompe à carburant ») :
+  // ce n'est pas la tête, le nom garde son ordre.
+  if (/^(à|au|aux|de|du|des)$/i.test(cible[cible.length - 1] ?? "") && /^(à|au|aux)$/i.test(cible[cible.length - 1] ?? "")) return texteCible;
+  const particule = estParticule(cible[cible.length - 1]) ? (cible.pop() ?? "") : "";
   const tete = cible.pop() ?? "";
-  const conjonction = /^(et|and|и)$/i.test(cible[cible.length - 1] ?? "") ? (cible.pop() ?? "") : "";
-  const teteFinale = [tete, particule].filter(Boolean).join(" ");
-  const texte = elider([conjonction, teteFinale, ...cible].filter(Boolean).join(" "));
+  // La conjonction turque (« VE ») sépare deux termes : côté cible elle reste
+  // entre la tête et le reste — « Ensemble de Induit et Frein ».
+  const iConj = cible.findIndex((m) => /^(et|and|и)$/i.test(m));
+  const conjonction = iConj >= 0 ? (cible.splice(iConj, 1)[0] ?? "") : "";
+  // La conjonction ne se colle jamais à la particule (« Ensemble d'et » est
+  // fautif) : elle suit le premier terme du complément.
+  const apres = particule ? Math.min(3, 2 + cible.length) : 1;
+  const mots = [tete, particule, ...cible];
+  if (conjonction) mots.splice(apres, 0, conjonction);
+  const texte = elider(mots.filter(Boolean).join(" "));
   return [texte, ...paren].join(" ").trim();
 }
 
@@ -186,22 +203,55 @@ export function ordonnerNom(nomTr, cible, langue) {
   if (groupesTr.length !== groupesCible.length) return cible;
   // Tête d'un groupe = premier mot de sa traduction (« Jeu de Joint » → Jeu).
   const teteDe = (groupe) => groupe.trim().split(/\s+/)[0] ?? "";
+  // « Montage de » attend « Montage de … » ; « Jeu » attend « Jeu de … ».
+  const particule = (m) => /\s(de|of|для)$/i.test(m ?? "");
   // Tête turque attendue pour ce groupe : le dernier mot du groupe turc, ou sa
   // traduction (« seti » → « Jeu de »), sans la particule.
   const teteTurque = (i) => {
     const tr = groupesTr[i] ?? "";
     const dernier = plier(tr.replace(/\([^)]*\)/g, "").trim().split(/\s+/).pop() ?? "");
-    const t = plies.get(dernier) ?? outils.get(dernier);
-    return t ? t[langue].replace(/\s+(de|of|для)$/i, "") : "";
+    // La tête porte sa particule (« Montage de ») : on la garde pour comparer.
+    const t = plies.get(dernier) ?? outils.get(dernier) ?? teteSeule.get(dernier);
+    return t ? t[langue] : "";
   };
   const sortie = groupesCible.map((groupe, i) => {
     const tr = groupesTr[i] ?? "";
     const dernierTr = plier(tr.replace(/\([^)]*\)/g, "").trim().split(/\s+/).pop() ?? "");
-    // Déjà dans le bon ordre (« Jeu de Joint ») : on n'y touche pas.
+    // Déjà dans le bon ordre (« Jeu de Joint ») : on n'y touche pas. On ne
+    // réordonne que si la tête attendue porte une particule (« Montage de ») et
+    // que la traduction ne l'a pas encore (« Montage Circuit Carte »), ou si la
+    // conjonction turque n'est pas à sa place (« Frein et Ensemble d'Induit »).
     const tete = teteTurque(i);
-    if (tete && teteDe(groupe).toLowerCase() === tete.toLowerCase()) return groupe;
-    const teteComposee = TETES.has(dernierTr);
-    return teteComposee || INVERSER.has(dernierTr) ? inverserGroupe(tr, groupe) : groupe;
+    const teteComposeeIci = TETES.has(dernierTr);
+    if (!teteComposeeIci) return groupe;
+    const memeMot = tete && teteDe(groupe).toLowerCase() === tete.replace(/\s+(de|of|для)$/i, "").toLowerCase();
+    const memeParticule = /^(de|of|для)$/i.test(groupe.trim().split(/\s+/)[1] ?? "");
+    const conjonctionAvant = /(^|\s)(et|and|и)(\s|$)/i.test(groupe.trim()) && !/^(et|and|и)(\s|$)/i.test(groupe.trim());
+    // « Induit et Frein Ensemble de » : la tête est en fin, c'est l'ordre turc
+    // d'une entrée brute — on la réordonne. Seul un nom dont la tête ouvre et
+    // dont la particule suit déjà est laissé tel quel.
+    if (memeMot && (!particule(tete) || memeParticule) && !conjonctionAvant) return groupe;
+    // Conjonction déjà déplacée (« Frein et Ensemble d'Induit ») : la tête est
+    // devant et sa particule est restée à sa place turque. On remet la tête et sa
+    // particule en fin de groupe pour repartir de l'ordre turc, sinon le nom
+    // ressort inversé une deuxième fois.
+    let entree = groupe;
+    if (conjonctionAvant) {
+      const mots = groupe.trim().split(/\s+/);
+      const cibleTete = tete.replace(/\s+(de|of|для)$/i, "").toLowerCase();
+      const estPart = (m) => /^(de|of|для|d['’])/i.test(m);
+      const iTete = mots.findIndex((m) => m.toLowerCase() === cibleTete);
+      if (iTete >= 0) {
+        const suiv = mots[iTete + 1] ?? "";
+        // « Ensemble d'Induit » : la particule élidée est écrite « de Induit »
+        // pour que l'inversion la reconnaisse, puis l'élision est refaite à la fin.
+        const part = /^d['’]./i.test(suiv) ? `de ${suiv.slice(2)}` : estPart(suiv) ? suiv : "";
+        if (part) mots.splice(iTete + 1, 1);
+        const motTete = mots.splice(iTete, 1)[0];
+        entree = [...mots, motTete, part].filter(Boolean).join(" ");
+      }
+    }
+    return teteComposeeIci || INVERSER.has(dernierTr) ? inverserGroupe(tr, entree) : groupe;
   });
   // Une seule tête par nom : pas de permutation entre groupes si un groupe
   // n'a pas été inversé (le nom est alors une énumération : « A, B, C »).
@@ -265,7 +315,19 @@ if (process.argv.includes("--ordre")) {
   const valeurs = lignes.map((l) => {
     // Seules les langues déjà en majuscules ou déjà traduites sont réordonnées ;
     // l'anglais déjà propre est laissé tel quel.
-    const fr = ordonnerNom(l.tr, l.fr, "fr");
+    // L'entrée peut être une traduction brute (turc) : on l'ordonne ; une entrée
+    // déjà réordonnée n'est pas retouchée deux fois (ordonnerNom est idempotent).
+    // Un nom déjà traduit comme un tout dans la table (« Pompe à carburant »)
+    // n'est pas redécoupé : son ordre est déjà le bon.
+    const nomEntier = TERMES[plier(l.tr.trim())];
+    let fr = nomEntier ? nomEntier.fr : ordonnerNom(l.tr, l.fr, "fr");
+    // Une particule ne reste jamais seule devant une virgule, ni en tête de nom.
+    fr = fr
+      .replace(/\s+(de|d['’]|of|для)\s*,/gi, ",")
+      .replace(/^(de|d['’]|of|для)\s+/i, "")
+      // « d'Arme Système » : la particule élidée se recolle au mot qui la suit
+      // dans l'ordre turc, pas à la tête.
+      .replace(/\b(d['’])(\p{Lu}\p{Ll}+)\s+(\p{Lu}\p{L}*)/gu, "$3 $1$2");
     return { tr: l.tr, fr, en: l.en, ru: l.ru };
   });
   const chemin = process.argv[process.argv.indexOf("--ordre") + 1];

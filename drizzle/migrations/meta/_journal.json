@@ -358,6 +358,20 @@
       "when": 1800900000000,
       "tag": "0048_pluriel_catalogue",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1801100000000,
+      "tag": "0049_tetes_composees",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1801200000000,
+      "tag": "0050_video_produit",
+      "breakpoints": true
     }
   ]
 }
