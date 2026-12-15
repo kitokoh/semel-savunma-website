@@ -32,6 +32,7 @@ const GROUP_LABELS: Record<string, string> = {
   company: "Entreprise",
   email: "E-mails et notifications",
   general: "Général",
+  seo: "Référencement et vérification du domaine",
 };
 
 export default function AdminSettings() {

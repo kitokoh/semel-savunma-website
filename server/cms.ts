@@ -28,6 +28,8 @@ const ADMIN_EMAIL_SETTING_DEFAULTS: Omit<SettingRow, "id" | "updatedAt">[] = [
   { key: "email.notify.returns", value: "true", label: "Notifier les demandes de retour / annulation", group: "email", kind: "toggle" },
   { key: "email.notify.newOrders", value: "true", label: "Notifier les nouvelles commandes", group: "email", kind: "toggle" },
   { key: "email.notify.orderStatus", value: "true", label: "Notifier les changements de statut au client", group: "email", kind: "toggle" },
+  { key: "seo.googleVerification", value: "", label: "Code de validation Google Search Console", group: "seo", kind: "text" },
+  { key: "seo.bingVerification", value: "", label: "Code de validation Bing Webmaster Tools", group: "seo", kind: "text" },
 ];
 
 // ── Contenu ──────────────────────────────────────────────────────────────────
