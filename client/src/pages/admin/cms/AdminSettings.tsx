@@ -54,6 +54,15 @@ export default function AdminSettings() {
     },
     onError: (e) => setMsg({ ok: false, text: e.message || t("cms.saveError") }),
   });
+  const savePublicSearch = trpc.cms.savePublicSearchSettings.useMutation({
+    onSuccess: (r) => {
+      setMsg({ ok: true, text: `${t("cms.settingsSaved")} (${r.changed})` });
+      setDraft({});
+      utils.cms.adminSettings.invalidate();
+      utils.cms.publicSettings.invalidate();
+    },
+    onError: (e) => setMsg({ ok: false, text: e.message || t("cms.saveError") }),
+  });
   const testEmail = trpc.cms.sendTestEmail.useMutation({
     onSuccess: (r) => setMsg({ ok: r.sent, text: r.sent ? "E-mail de test envoyé." : r.detail }),
     onError: (e) => setMsg({ ok: false, text: e.message || "Impossible d'envoyer l'e-mail de test." }),
@@ -134,21 +143,25 @@ export default function AdminSettings() {
           )}
           <button
           type="button"
-          onClick={() =>
-            save.mutate({
-              items: dirty.map((r) => ({
+          onClick={() => {
+            const publicKeys = new Set(["seo.googleVerification", "seo.bingVerification", "reviews.googleUrl"]);
+            const publicOnly = dirty.length > 0 && dirty.every((row) => publicKeys.has(row.key));
+            const items = dirty.map((r) => ({
                 key: r.key,
                 value: draft[r.key] ?? r.value,
                 label: r.label,
                 group: r.group,
                 kind: r.kind as "text" | "textarea" | "email" | "tel" | "url" | "toggle",
-              })),
-            })
-          }
-          disabled={dirty.length === 0 || save.isPending}
+              }));
+            if (publicOnly) savePublicSearch.mutate({
+              items: items.map((item) => ({ ...item, key: item.key as "seo.googleVerification" | "seo.bingVerification" | "reviews.googleUrl" })),
+            });
+            else save.mutate({ items });
+          }}
+          disabled={dirty.length === 0 || save.isPending || savePublicSearch.isPending}
           className="btn btn--primary btn--sm disabled:opacity-40"
         >
-          {save.isPending ? t("cms.saving") : t("cms.save")}
+          {save.isPending || savePublicSearch.isPending ? t("cms.saving") : t("cms.save")}
           {dirty.length > 0 && <span className="ms-2 font-mono text-[0.625rem]">({dirty.length})</span>}
           </button>
         </div>
