@@ -797,6 +797,7 @@ export const ukStrings = {
   "footer.reverse": "Розробки й локалізація",
   "footer.quality": "Сертифікати якості",
   "footer.legal": "Правова інформація",
+  "footer.cookies": "Налаштування файлів cookie",
   "footer.taxLine": "ПДВ",
   "footer.registryLine": "Торговий реєстр",
   "footer.arge": "Дослідження",
