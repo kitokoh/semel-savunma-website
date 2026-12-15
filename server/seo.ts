@@ -577,6 +577,8 @@ export async function siteIdentity(): Promise<Record<string, string>> {
       "contact.email",
       "contact.phone",
       "contact.address",
+      "seo.googleVerification",
+      "seo.bingVerification",
     ]);
   } catch {
     // Base indisponible : le HTML garde les constantes compilées, jamais vide.
@@ -596,6 +598,8 @@ export async function siteIdentity(): Promise<Record<string, string>> {
     email: pick("contact.email", COMPANY.email),
     phone: pick("contact.phone", COMPANY.phone),
     address: pick("contact.address", COMPANY.address),
+    googleVerification: stored["seo.googleVerification"]?.trim() ?? "",
+    bingVerification: stored["seo.bingVerification"]?.trim() ?? "",
   };
   identityCache = { at: Date.now(), value };
   return value;
@@ -930,6 +934,7 @@ export async function renderPage(
       canonical,
       alternates,
       ogImage,
+      verificationMeta: verificationMeta(identity),
       jsonLd,
     }),
     prerenderBody(locale, route, content),
@@ -965,8 +970,20 @@ type HeadInput = {
   ogType?: string;
   /** Alternative textuelle de l'image d'aperçu (produit, atelier…). */
   ogImageAlt?: string;
+  verificationMeta: string;
   jsonLd: string;
 };
+
+function verificationMeta(identity: Record<string, string>): string {
+  const values: [string, string | undefined][] = [
+    ["google-site-verification", identity.googleVerification],
+    ["msvalidate.01", identity.bingVerification],
+  ];
+  return values
+    .filter((entry): entry is [string, string] => Boolean(entry[1] && /^[A-Za-z0-9_-]{8,200}$/.test(entry[1])))
+    .map(([name, value]) => `<meta name="${name}" content="${esc(value)}" />`)
+    .join("\n    ");
+}
 
 function renderHead(h: HeadInput): string {
   const meta = LOCALE_META[h.locale];
@@ -975,6 +992,7 @@ function renderHead(h: HeadInput): string {
     `<meta name="description" content="${esc(h.description)}" />`,
     `<link rel="canonical" href="${h.canonical}" />`,
     h.alternates,
+    h.verificationMeta,
     `<meta property="og:type" content="${h.ogType ?? "website"}" />`,
     `<meta property="og:site_name" content="Semel Savunma" />`,
     `<meta property="og:locale" content="${meta.htmlLang}" />`,
@@ -1136,6 +1154,7 @@ function renderInstitutionalPage(
     canonical,
     alternates: alternatesFor(path, CONTENT_LOCALES, "tr"),
     ogImage: `${SITE_URL}/images/components.jpg`,
+    verificationMeta: verificationMeta(identity),
     jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
   });
 
@@ -1213,6 +1232,7 @@ function renderLegalPage(
     // Repli FR : c'est le texte que sert une URL EN / RU, donc le x-default.
     alternates: alternatesFor(path, CONTENT_LOCALES, "fr"),
     ogImage: `${SITE_URL}/images/components.jpg`,
+    verificationMeta: verificationMeta(identity),
     jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
   });
 
@@ -1360,6 +1380,7 @@ function renderProductPage(
     ogImage,
     ogImageAlt: name,
     ogType: "product",
+    verificationMeta: verificationMeta(identity),
     jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
   });
 

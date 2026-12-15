@@ -231,6 +231,26 @@ export const cmsRouter = router({
     .input(z.object({ items: z.array(settingInput).min(1).max(200) }))
     .mutation(({ ctx, input }) => cms.saveSettings(input.items, actor(ctx))),
 
+  savePublicSearchSettings: adminProcedure
+    .input(z.object({ items: z.array(settingInput.safeExtend({
+      key: z.enum(["seo.googleVerification", "seo.bingVerification", "reviews.googleUrl"]),
+    })).min(1).max(3) }))
+    .mutation(({ ctx, input }) => {
+      for (const item of input.items) {
+        if (item.key === "reviews.googleUrl" && item.value) {
+          let url: URL;
+          try { url = new URL(item.value); } catch { throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien Google doit être une URL valide." }); }
+          if (url.protocol !== "https:" || !["google.com", "www.google.com", "g.page", "maps.app.goo.gl"].includes(url.hostname)) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps." });
+          }
+        }
+        if (item.key !== "reviews.googleUrl" && item.value && !/^[A-Za-z0-9_-]{8,200}$/.test(item.value.trim())) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Le code de validation doit contenir 8 à 200 lettres, chiffres, tirets ou tirets bas." });
+        }
+      }
+      return cms.saveSettings(input.items.map((item) => ({ ...item, value: item.value.trim() })), actor(ctx));
+    }),
+
   revisions: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(300).optional() }).optional())
     .query(({ input }) => cms.listRevisions(input?.limit ?? 100)),

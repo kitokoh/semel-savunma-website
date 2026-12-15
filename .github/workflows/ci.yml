@@ -7,6 +7,13 @@ on:
     branches: [ main ]
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      deploy_production:
+        description: "Déployer sur le VDS (exécuter depuis un tag de release uniquement)"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,6 +25,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -41,6 +50,11 @@ jobs:
       - name: Check translations (TR/FR/EN/AR/RU/UK)
         run: pnpm i18n:check
 
+      - name: Validate migration journal and data safety
+        env:
+          MIGRATION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/check-migrations.mjs
+
       - name: Run tests
         run: pnpm test
 
@@ -59,10 +73,14 @@ jobs:
       - name: Detect app, API, database or front-end changes
         id: detect
         env:
-          BEFORE: ${{ github.event.before }}
-          CURRENT: ${{ github.sha }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CURRENT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ || "$BEFORE" =~ ^0+$ ]]; then
+            echo "apk=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "${GITHUB_EVENT_NAME}" == "release" || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             echo "apk=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -143,8 +161,10 @@ jobs:
     needs: [build-and-test, build-android, detect-apk-changes]
     if: >-
       always() &&
-      github.event_name == 'release' &&
+      ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref_type == 'tag')) &&
       needs.build-and-test.result == 'success' &&
+      needs.build-android.result == 'success' &&
       needs.detect-apk-changes.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
@@ -244,6 +264,10 @@ jobs:
             "set -e; tar -xzf '$remote_archive' -C '$release'; test -s '$release/docker-compose.production.yml'; test -s '$release/scripts/rollout.sh'; rm -f '$remote_archive'"
 
           if [[ "$APK_CHANGED" == "true" ]]; then
+            for apk in mobile-artifact/semel-stock-test.apk mobile-artifact/semel-client-test.apk; do
+              test -s "$apk"
+              unzip -t "$apk" >/dev/null
+            done
             scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA.apk"
             scp "${scp_options[@]}" mobile-artifact/semel-client-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA-client.apk"
           else
@@ -269,6 +293,27 @@ jobs:
           cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           mkdir -p /opt/semel/backups
+          mkdir -p /opt/semel/downloads/mobile/releases
+          if [[ "$apk_changed" == "true" ]]; then
+            stock="/opt/semel/downloads/mobile/releases/$release_sha.apk"
+            client="/opt/semel/downloads/mobile/releases/$release_sha-client.apk"
+            test -s "$stock" && test -s "$client"
+            python3 -c 'import sys,zipfile; [zipfile.ZipFile(p).testzip() is None or sys.exit(1) for p in sys.argv[1:]]' "$stock" "$client"
+            cd /opt/semel/downloads/mobile
+            old_stock="$(readlink latest.apk 2>/dev/null || true)"
+            old_client="$(readlink latest-client.apk 2>/dev/null || true)"
+            restore_apks() {
+              if [[ -n "$old_stock" ]]; then ln -sfn "$old_stock" latest.apk.restore && mv -Tf latest.apk.restore latest.apk; else rm -f latest.apk; fi
+              if [[ -n "$old_client" ]]; then ln -sfn "$old_client" latest-client.apk.restore && mv -Tf latest-client.apk.restore latest-client.apk; else rm -f latest-client.apk; fi
+            }
+            trap 'status=$?; if [[ $status -ne 0 ]]; then restore_apks; fi; exit "$status"' EXIT
+            ln -sfn "releases/$release_sha.apk" latest.apk.next && mv -Tf latest.apk.next latest.apk
+            ln -sfn "releases/$release_sha-client.apk" latest-client.apk.next && mv -Tf latest-client.apk.next latest-client.apk
+          else
+            test -s /opt/semel/downloads/mobile/latest.apk
+            test -s /opt/semel/downloads/mobile/latest-client.apk
+          fi
+          cd "/opt/semel/releases/$release_sha"
           "${compose[@]}" up -d db
           "${compose[@]}" --profile tools build app migrate
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
@@ -280,13 +325,7 @@ jobs:
           echo "App port health: $(curl --silent --show-error http://127.0.0.1:3000/api/health)"
           echo "IP HTTPS health: $(curl --silent --insecure --show-error https://193.111.76.178/api/health)"
           echo "Domain HTTPS health: $(curl --silent --insecure --show-error --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/health)"
-          if [[ "$apk_changed" == "true" ]]; then
-            cd /opt/semel/downloads/mobile
-            ln -sfn "releases/$release_sha.apk" latest.apk.next
-            mv -Tf latest.apk.next latest.apk
-            ln -sfn "releases/$release_sha-client.apk" latest-client.apk.next
-            mv -Tf latest-client.apk.next latest-client.apk
-          fi
+          if [[ "$apk_changed" == "true" ]]; then trap - EXIT; fi
           REMOTE
       - name: Apply and confirm database migrations
         env:
@@ -373,9 +412,10 @@ jobs:
             sleep 10
           done
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$VPS_HOST/api/admin/mobile/latest.apk")
-          # Les routes APK répondent 401 sans session (404 si aucun APK n'a
-          # encore été publié). Elles sont rapportées, pas exigées : un souci
-          # d'APK ne doit pas faire échouer la mise en ligne du site.
           echo "Stock APK endpoint: HTTP $status"
           client_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$VPS_HOST/api/admin/mobile/client/latest.apk")
           echo "Client APK endpoint: HTTP $client_status"
+          [[ "$status" == "401" && "$client_status" == "401" ]] || {
+            echo "Échec : les deux téléchargements APK doivent exister et rester protégés par session (HTTP 401 sans connexion)."
+            exit 1
+          }

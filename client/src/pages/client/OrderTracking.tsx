@@ -1,15 +1,18 @@
+import { useState } from "react";
 import { Link, useParams } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { ErrorNote, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
+import { ProductQuickView } from "@/components/ProductQuickView";
 
 const FLOW = ["submitted", "review", "production", "shipped", "delivered"] as const;
 
 export default function OrderTracking() {
   const { t, locale } = useI18n();
   const params = useParams<{ id: string }>();
+  const [productCode, setProductCode] = useState<string | null>(null);
   const order = trpc.orders.byId.useQuery({ id: params.id ?? "" }, { enabled: Boolean(params.id) });
 
   return (
@@ -92,9 +95,9 @@ export default function OrderTracking() {
                 {order.data.items.map((it) => (
                   <tr key={it.id}>
                     <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
-                      {it.productCode}
+                      <button type="button" onClick={() => setProductCode(it.productCode)} className="hover:underline">{it.productCode}</button>
                     </td>
-                    <td className="text-ink">{it.productName}</td>
+                    <td className="text-ink"><button type="button" onClick={() => setProductCode(it.productCode)} className="text-start hover:text-brand hover:underline">{it.productName}</button></td>
                     <td className="text-end font-mono text-[0.75rem] text-ink">{it.quantity}</td>
                   </tr>
                 ))}
@@ -151,6 +154,7 @@ export default function OrderTracking() {
           </div>
         </div>
       )}
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AccountShell>
   );
 }

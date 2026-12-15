@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
+import { ProductQuickView } from "@/components/ProductQuickView";
 
 const STATUSES = ["submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
 const NEXT_STATUSES: Record<string, readonly string[]> = {
@@ -20,6 +21,7 @@ export default function AdminOrders() {
   const [filter, setFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [productCode, setProductCode] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [notify, setNotify] = useState(true);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -204,9 +206,9 @@ export default function AdminOrders() {
                     {detail.data.items.map((it) => (
                       <tr key={it.id}>
                         <td className="font-mono text-[0.75rem] text-brand" dir="ltr">
-                          {it.productCode}
+                          <button type="button" onClick={() => setProductCode(it.productCode)} className="hover:underline focus-visible:outline-2 focus-visible:outline-brand">{it.productCode}</button>
                         </td>
-                        <td className="text-paper/85">{it.productName}</td>
+                        <td className="text-paper/85"><button type="button" onClick={() => setProductCode(it.productCode)} className="text-start hover:text-brand hover:underline">{it.productName}</button></td>
                         <td className="text-end font-mono text-paper/85">{it.quantity}</td>
                       </tr>
                     ))}
@@ -291,6 +293,7 @@ export default function AdminOrders() {
           </div>
         </div>
       )}
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AdminShell>
   );
 }

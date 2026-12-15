@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -92,7 +93,50 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         <AccountNav />
         <div className="pt-6">{children}</div>
       </div>
+      {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>
+  );
+}
+
+function GoogleReviewPrompt({ userId }: { userId: string }) {
+  const { t } = useI18n();
+  const orders = trpc.orders.mine.useQuery();
+  const settings = trpc.cms.publicSettings.useQuery();
+  const [open, setOpen] = useState(false);
+  const storageKey = `semel-review-prompt:${userId}`;
+  const delivered = orders.data?.some((order) => order.status === "delivered") ?? false;
+  const reviewUrl = settings.data?.["reviews.googleUrl"];
+  const safeReviewUrl = (() => {
+    if (!reviewUrl) return null;
+    try {
+      const url = new URL(reviewUrl);
+      return url.protocol === "https:" && ["google.com", "www.google.com", "g.page", "maps.app.goo.gl"].includes(url.hostname) ? url.toString() : null;
+    } catch { return null; }
+  })();
+
+  useEffect(() => {
+    if (!delivered || !safeReviewUrl) return;
+    try { setOpen(localStorage.getItem(storageKey) !== "done"); } catch { setOpen(false); }
+  }, [delivered, safeReviewUrl, storageKey]);
+
+  function dismiss() {
+    try { localStorage.setItem(storageKey, "done"); } catch { /* storage may be unavailable in private mode */ }
+    setOpen(false);
+  }
+
+  if (!open || !safeReviewUrl) return null;
+  return (
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/65 p-3 sm:items-center" role="presentation" onClick={dismiss}>
+      <section role="dialog" aria-modal="true" aria-labelledby="review-prompt-title" className="w-full max-w-lg border border-hairline bg-white p-6 text-ink shadow-2xl sm:p-8" onClick={(event) => event.stopPropagation()}>
+        <p className="eyebrow">{t("rev.eyebrow")}</p>
+        <h2 id="review-prompt-title" className="mt-2 font-display text-2xl font-semibold">{t("rev.promptTitle")}</h2>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("rev.promptBody")}</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <a className="btn btn--primary btn--sm" href={safeReviewUrl} target="_blank" rel="noopener noreferrer" onClick={dismiss}>{t("rev.promptOpen")}</a>
+          <button className="btn btn--ghost btn--sm" type="button" onClick={dismiss}>{t("rev.promptLater")}</button>
+        </div>
+      </section>
+    </div>
   );
 }
 
