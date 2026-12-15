@@ -272,6 +272,12 @@ jobs:
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
           "${compose[@]}" --profile tools run --rm migrate
           bash scripts/rollout.sh "$release_sha"
+          echo "Deployment target host: $(hostname -f)"
+          echo "Deployment target addresses: $(hostname -I)"
+          echo "Active release: $(readlink -f /opt/semel/current)"
+          echo "App port health: $(curl --silent --show-error http://127.0.0.1:3000/api/health)"
+          echo "IP HTTPS health: $(curl --silent --insecure --show-error https://193.111.76.178/api/health)"
+          echo "Domain HTTPS health: $(curl --silent --insecure --show-error --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/health)"
           if [[ "$apk_changed" == "true" ]]; then
             cd /opt/semel/downloads/mobile
             ln -sfn "releases/$release_sha.apk" latest.apk.next
