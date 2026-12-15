@@ -33,6 +33,7 @@ const GROUP_LABELS: Record<string, string> = {
   email: "E-mails et notifications",
   general: "Général",
   seo: "Référencement et vérification du domaine",
+  reviews: "Avis clients",
 };
 
 export default function AdminSettings() {
