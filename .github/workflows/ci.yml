@@ -43,8 +43,36 @@ jobs:
       - name: Build project
         run: pnpm build
 
+  detect-apk-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      apk: ${{ steps.detect.outputs.apk }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect app, API, database or front-end changes
+        id: detect
+        env:
+          BEFORE: ${{ github.event.before }}
+          CURRENT: ${{ github.sha }}
+        run: |
+          if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ || "$BEFORE" =~ ^0+$ ]]; then
+            echo "apk=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed_paths="$(git diff --name-only "$BEFORE" "$CURRENT")"
+          if grep -Eq '^(mobile/|client/|server/|shared/|drizzle/|package\.json$|pnpm-lock\.yaml$)' <<< "$changed_paths"; then
+            echo "apk=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "apk=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-android:
     name: Compiler l’APK Android
+    needs: [detect-apk-changes]
+    if: needs.detect-apk-changes.outputs.apk == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -108,10 +136,14 @@ jobs:
 
   deploy-vps:
     name: Déployer sur le VDS Verinox
-    needs: [build-and-test, build-android]
+    needs: [build-and-test, build-android, detect-apk-changes]
     if: >-
+      always() &&
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      needs.build-and-test.result == 'success' &&
+      (needs.build-android.result == 'success' || needs.build-android.result == 'skipped') &&
+      needs.detect-apk-changes.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
       group: semel-production
@@ -121,12 +153,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download the compiled Android APK
+        if: needs.detect-apk-changes.outputs.apk == 'true'
         uses: actions/download-artifact@v4
         with:
           name: semel-stock-test-apk
           path: mobile-artifact
 
       - name: Download the compiled client APK
+        if: needs.detect-apk-changes.outputs.apk == 'true'
         uses: actions/download-artifact@v4
         with:
           name: semel-client-test-apk-for-deploy
@@ -158,6 +192,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          APK_CHANGED: ${{ needs.detect-apk-changes.outputs.apk }}
         run: |
           set -euo pipefail
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
@@ -206,18 +241,24 @@ jobs:
           ssh "${ssh_options[@]}" "$VPS_USER@$VPS_HOST" \
             "set -e; tar -xzf '$remote_archive' -C '$release'; test -s '$release/docker-compose.production.yml'; test -s '$release/scripts/rollout.sh'; rm -f '$remote_archive'"
 
-          scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA.apk"
-          scp "${scp_options[@]}" mobile-artifact/semel-client-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA-client.apk"
+          if [[ "$APK_CHANGED" == "true" ]]; then
+            scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA.apk"
+            scp "${scp_options[@]}" mobile-artifact/semel-client-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA-client.apk"
+          else
+            echo "Aucun changement app/API/base/front : les APK actuellement publiés sont conservés."
+          fi
 
       - name: Back up, migrate, deploy and verify
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          APK_CHANGED: ${{ needs.detect-apk-changes.outputs.apk }}
         run: |
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA' '$APK_CHANGED'" <<'REMOTE'
           set -euo pipefail
           release_sha="$1"
+          apk_changed="$2"
           if grep -q '^SITE_URL=' /opt/semel/.env; then
             sed -i 's|^SITE_URL=.*|SITE_URL=https://semelsavunma.com.tr|' /opt/semel/.env
           else
@@ -231,11 +272,13 @@ jobs:
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
           "${compose[@]}" --profile tools run --rm migrate
           bash scripts/rollout.sh "$release_sha"
-          cd /opt/semel/downloads/mobile
-          ln -sfn "releases/$release_sha.apk" latest.apk.next
-          mv -Tf latest.apk.next latest.apk
-          ln -sfn "releases/$release_sha-client.apk" latest-client.apk.next
-          mv -Tf latest-client.apk.next latest-client.apk
+          if [[ "$apk_changed" == "true" ]]; then
+            cd /opt/semel/downloads/mobile
+            ln -sfn "releases/$release_sha.apk" latest.apk.next
+            mv -Tf latest.apk.next latest.apk
+            ln -sfn "releases/$release_sha-client.apk" latest-client.apk.next
+            mv -Tf latest-client.apk.next latest-client.apk
+          fi
           REMOTE
       - name: Verify public HTTPS and protected APK download
         env:
@@ -253,6 +296,8 @@ jobs:
             sleep 10
           done
           status=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$VPS_HOST/api/admin/mobile/latest.apk")
+          echo "Stock APK endpoint: HTTP $status"
           [[ "$status" == "401" ]]
           client_status=$(curl --silent --output /dev/null --write-out '%{http_code}' "https://$VPS_HOST/api/admin/mobile/client/latest.apk")
+          echo "Client APK endpoint: HTTP $client_status"
           [[ "$client_status" == "401" ]]
