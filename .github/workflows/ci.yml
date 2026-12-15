@@ -5,6 +5,8 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -141,8 +143,7 @@ jobs:
     needs: [build-and-test, build-android, detect-apk-changes]
     if: >-
       always() &&
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
+      github.event_name == 'release' &&
       needs.build-and-test.result == 'success' &&
       needs.detect-apk-changes.result == 'success'
     runs-on: ubuntu-latest
