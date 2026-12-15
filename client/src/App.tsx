@@ -154,6 +154,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
       <div className="flex-1">{children}</div>
       <SiteFooter />
       <WhatsAppBubble />
+      <CookieConsent />
     </div>
   );
 }
