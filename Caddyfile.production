@@ -5,12 +5,12 @@
 }
 
 semelsavunma.com, www.semelsavunma.com {
-  redir https://semelsavunma.com.tr{uri} 301
+  encode zstd gzip
+  reverse_proxy app:3000
 }
 
 www.semelsavunma.com.tr, semelsavunma.com.tr {
-  encode zstd gzip
-  reverse_proxy app:3000
+  redir https://semelsavunma.com{uri} 301
 }
 
 193.111.76.178 {
