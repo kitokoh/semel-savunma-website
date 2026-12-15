@@ -73,8 +73,8 @@ jobs:
       - name: Detect app, API, database or front-end changes
         id: detect
         env:
-          BEFORE: ${{ github.event.before }}
-          CURRENT: ${{ github.sha }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CURRENT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ || "$BEFORE" =~ ^0+$ ]]; then
             echo "apk=true" >> "$GITHUB_OUTPUT"
