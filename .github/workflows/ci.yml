@@ -287,6 +287,22 @@ jobs:
             mv -Tf latest-client.apk.next latest-client.apk
           fi
           REMOTE
+      - name: Apply and confirm database migrations
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
+          set -euo pipefail
+          cd "/opt/semel/releases/$1"
+          compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
+          echo "Applying ordered PostgreSQL migrations from $(pwd)"
+          "${compose[@]}" --profile tools run --rm migrate
+          echo "Migration ledger after run:"
+          "${compose[@]}" exec -T db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM drizzle.__drizzle_migrations"'
+          REMOTE
+
       - name: Ensure the delivered release is the active app
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
