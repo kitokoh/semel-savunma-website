@@ -288,6 +288,36 @@ jobs:
             mv -Tf latest-client.apk.next latest-client.apk
           fi
           REMOTE
+      - name: Ensure the delivered release is the active app
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
+          set -euo pipefail
+          release_sha="$1"
+          cd "/opt/semel/releases/$release_sha"
+          compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
+          "${compose[@]}" up -d --no-deps --force-recreate app
+          ready=false
+          for attempt in $(seq 1 45); do
+            health_status=$(curl --silent --output /tmp/semel-health.json --write-out '%{http_code}' http://127.0.0.1:3000/api/health || true)
+            client_status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/api/admin/mobile/client/latest.apk || true)
+            if [[ "$health_status" == "200" ]] && grep -q '"status":"ok"' /tmp/semel-health.json && [[ "$client_status" == "401" ]]; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          [[ "$ready" == "true" ]] || { cat /tmp/semel-health.json || true; echo "New app release failed local health or client APK route."; exit 1; }
+          ln -sfn "$PWD" /opt/semel/current.next
+          mv -Tf /opt/semel/current.next /opt/semel/current
+          echo "Active release: $(readlink -f /opt/semel/current)"
+          echo "Local app health: $(cat /tmp/semel-health.json)"
+          echo "Local client APK route: HTTP $client_status"
+          REMOTE
+
       - name: Inspect deployed VDS and local routes
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -304,11 +334,11 @@ jobs:
             echo "App health:"
             curl --silent --show-error http://127.0.0.1:3000/api/health
             echo
-            echo "Local HTTPS health:"
-            curl --silent --insecure --show-error --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/health
+            echo "Public IP health:"
+            curl --silent --insecure --show-error https://193.111.76.178/api/health
             echo
-            echo "Local client APK route:"
-            curl --silent --insecure --output /dev/null --write-out "HTTP %{http_code}\\n" --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/admin/mobile/client/latest.apk
+            echo "Public IP client APK route:"
+            curl --silent --insecure --output /dev/null --write-out "HTTP %{http_code}\\n" https://193.111.76.178/api/admin/mobile/client/latest.apk
           '
 
       - name: Verify public HTTPS and protected APK download
