@@ -286,6 +286,29 @@ jobs:
             mv -Tf latest-client.apk.next latest-client.apk
           fi
           REMOTE
+      - name: Inspect deployed VDS and local routes
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" '
+            set -e
+            echo "VDS host: $(hostname -f)"
+            echo "VDS addresses: $(hostname -I)"
+            echo "Active release: $(readlink -f /opt/semel/current)"
+            echo "Containers:"
+            docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
+            echo "App health:"
+            curl --silent --show-error http://127.0.0.1:3000/api/health
+            echo
+            echo "Local HTTPS health:"
+            curl --silent --insecure --show-error --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/health
+            echo
+            echo "Local client APK route:"
+            curl --silent --insecure --output /dev/null --write-out "HTTP %{http_code}\\n" --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/admin/mobile/client/latest.apk
+          '
+
       - name: Verify public HTTPS and protected APK download
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
