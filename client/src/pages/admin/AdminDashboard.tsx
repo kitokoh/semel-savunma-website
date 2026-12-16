@@ -254,6 +254,13 @@ export default function AdminDashboard() {
   const quotes = trpc.quotes.adminList.useQuery({});
   const orders = trpc.admin.orders.useQuery({});
   const delivery = trpc.quotes.deliveryStatus.useQuery();
+  const latestRelease = trpc.admin.releaseStatus.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const updateAvailable = Boolean(
+    latestRelease.data && latestRelease.data.tag !== deployedVersion,
+  );
 
   const q = stats.data?.quotes;
   const o = stats.data?.orders;
@@ -400,8 +407,13 @@ export default function AdminDashboard() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[0.65rem] text-paper/40">
         <span>{t("adm.deployedVersion")}: <strong className="font-mono text-paper/65">{deployedVersion}</strong></span>
         <span className="font-mono">{t("adm.commit")}: {deployedCommit.slice(0, 12)}</span>
+        <span className={cn("font-mono", updateAvailable ? "text-amber-200" : "text-paper/45")}>
+          {latestRelease.data
+            ? `${t("adm.latestRelease")}: ${latestRelease.data.tag} · ${t(updateAvailable ? "adm.updateAvailable" : "adm.upToDate")}`
+            : t("adm.releaseCheckUnavailable")}
+        </span>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/releases" target="_blank" rel="noreferrer">
+          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href={latestRelease.data?.url ?? "https://github.com/kitokoh/semel-savunma-website/releases"} target="_blank" rel="noreferrer">
             {t("adm.viewReleases")}
           </a>
           <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/actions/workflows/ci.yml" target="_blank" rel="noreferrer">

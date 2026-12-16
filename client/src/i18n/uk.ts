@@ -1014,4 +1014,8 @@ export const ukStrings = {
   "adm.commit": "Код",
   "adm.viewReleases": "Переглянути випуски",
   "adm.deployRelease": "Розгорнути випуск",
+  "adm.latestRelease": "Останній випуск GitHub",
+  "adm.updateAvailable": "Доступне оновлення",
+  "adm.upToDate": "Встановлено останню версію",
+  "adm.releaseCheckUnavailable": "Не вдалося перевірити випуск GitHub",
 } satisfies Record<TranslationKey,string>;

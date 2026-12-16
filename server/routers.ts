@@ -16,6 +16,7 @@ import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
+import { getLatestRelease } from "./services/github-release";
 import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
@@ -777,6 +778,8 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  releaseStatus: adminProcedure.query(() => getLatestRelease()),
+
   orders: adminProcedure
     .input(
       z

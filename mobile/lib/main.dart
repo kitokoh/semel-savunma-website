@@ -23,6 +23,14 @@ const _blue = Color(0xFF2588D8);
 const _canvas = Color(0xFFF4F7FB);
 const _ink = Color(0xFF17253B);
 const _muted = Color(0xFF758197);
+const _appVersion = String.fromEnvironment(
+  'APP_VERSION',
+  defaultValue: 'local',
+);
+const _appBuildNumber = String.fromEnvironment(
+  'APP_BUILD_NUMBER',
+  defaultValue: 'dev',
+);
 const _uuid = Uuid();
 
 const clientBuild = String.fromEnvironment('FLUTTER_APP_FLAVOR') == 'client';
@@ -98,8 +106,19 @@ class _SemelStockAppState extends State<SemelStockApp> {
           await api.call('inventory.me') as Map,
         );
         return {...stock, 'user': Map<String, dynamic>.from(account)};
-      } catch (_) {
-        return null;
+      } catch (e) {
+        final detail = e.toString();
+        final lowerDetail = detail.toLowerCase();
+        return {
+          'user': Map<String, dynamic>.from(account),
+          'role': 'viewer',
+          'inventoryError': detail,
+          'inventoryDenied':
+              lowerDetail.contains('403') ||
+              lowerDetail.contains('forbidden') ||
+              lowerDetail.contains('accès') ||
+              lowerDetail.contains('permission'),
+        };
       }
     } catch (_) {
       return null;
@@ -167,6 +186,12 @@ class _SemelStockAppState extends State<SemelStockApp> {
     ),
     home: loading
         ? const _Splash()
+        : signedIn && !clientBuild && identity?['inventoryError'] != null
+        ? WarehouseAccessNotice(
+            identity: identity ?? const {},
+            error: identity?['inventoryError'].toString() ?? '',
+            onLogout: _logout,
+          )
         : signedIn
         ? clientBuild
               ? ClientHome(
@@ -190,6 +215,90 @@ class _SemelStockAppState extends State<SemelStockApp> {
             onLocaleChanged: _setLocale,
           ),
   );
+}
+
+class WarehouseAccessNotice extends StatelessWidget {
+  const WarehouseAccessNotice({
+    super.key,
+    required this.identity,
+    required this.error,
+    required this.onLogout,
+  });
+
+  final Map<String, dynamic> identity;
+  final String error;
+  final Future<void> Function() onLogout;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final user = identity['user'] as Map?;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.inventory_2_outlined,
+                        color: _blue,
+                        size: 46,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        s[identity['inventoryDenied'] == true
+                            ? 'warehouseAccessNeeded'
+                            : 'serverUnavailable'],
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: _ink,
+                          fontWeight: FontWeight.w700,
+                          height: 1.4,
+                        ),
+                      ),
+                      if (user?['email'] != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          user!['email'].toString(),
+                          style: const TextStyle(color: _muted),
+                        ),
+                      ],
+                      if (error.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          error,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _muted, fontSize: 11),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      Text(
+                        '$_appVersion · ${s['buildNumber']} $_appBuildNumber',
+                        style: const TextStyle(color: _muted, fontSize: 11),
+                      ),
+                      const SizedBox(height: 18),
+                      OutlinedButton.icon(
+                        onPressed: onLogout,
+                        icon: const Icon(Icons.logout),
+                        label: Text(s['logout']),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Splash extends StatelessWidget {
@@ -359,7 +468,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'SEMEL SAVUNMA  ·  STOCK',
+                                  'SEMEL SAVUNMA  ·  ${clientBuild ? s['clientPortal'].toUpperCase() : s['navStock'].toUpperCase()}',
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: .82),
                                     fontSize: 10,
@@ -467,14 +576,26 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 18),
                       Center(
-                        child: Text(
-                          s['loginFooter'],
-                          style: const TextStyle(
-                            letterSpacing: 1,
-                            color: _muted,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Column(
+                          children: [
+                            Text(
+                              s['loginFooter'],
+                              style: const TextStyle(
+                                letterSpacing: 1,
+                                color: _muted,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              '$_appVersion · ${s['buildNumber']} $_appBuildNumber',
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -1871,6 +1992,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   AppStrings.of(context)['settingsManaged'],
                   style: TextStyle(color: _muted),
                 ),
+              const SizedBox(height: 20),
+              Card(
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(
+                    Icons.info_outline_rounded,
+                    color: _muted,
+                  ),
+                  title: Text(AppStrings.of(context)['appVersion']),
+                  subtitle: Text(
+                    '$_appVersion · ${AppStrings.of(context)['buildNumber']} $_appBuildNumber',
+                  ),
+                ),
+              ),
               const SizedBox(height: 26),
               Center(
                 child: Text(
@@ -3233,11 +3368,21 @@ class _ClientHomeState extends State<ClientHome> {
                   ),
                   const Divider(height: 28),
                   ...items.map(
-                    (item) => ListTile(
-                      leading: const Icon(Icons.inventory_2_outlined),
-                      title: Text('${item['productCode']}'),
-                      subtitle: Text('${item['productName']}'),
-                      trailing: Text('× ${item['quantity']}'),
+                    (item) => Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.inventory_2_outlined),
+                        title: Text('${item['productCode']}'),
+                        subtitle: Text('${item['productName']}'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('× ${item['quantity']}'),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.open_in_new, size: 16),
+                          ],
+                        ),
+                        onTap: () => _openOrderedProduct(item),
+                      ),
                     ),
                   ),
                   ...(detail['documents'] as List? ?? []).map((raw) {
@@ -3314,6 +3459,51 @@ class _ClientHomeState extends State<ClientHome> {
     }
   }
 
+  Future<void> _openOrderedProduct(Map<String, dynamic> item) async {
+    var loadingDialogOpen = false;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    loadingDialogOpen = true;
+    try {
+      final result = await widget.api.call(
+        'products.detail',
+        input: {'code': item['productCode']},
+      ) as Map?;
+      final product = result?['product'];
+      if (!mounted) return;
+      if (loadingDialogOpen) {
+        Navigator.of(context, rootNavigator: true).pop();
+        loadingDialogOpen = false;
+      }
+      if (product is! Map) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context)['productUnavailable'])),
+        );
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductPage(
+            widget.api,
+            false,
+            Map<String, dynamic>.from(product),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        if (loadingDialogOpen) {
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
   Future<void> _push(Widget page) async {
     final changed = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => page));
@@ -3350,9 +3540,20 @@ class _ClientHomeState extends State<ClientHome> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'logout') widget.onLogout();
+              if (v == 'version') {
+                final s = AppStrings.of(context);
+                showAboutDialog(
+                  context: context,
+                  applicationName: 'Semel Client',
+                  applicationVersion:
+                      '$_appVersion · ${s['buildNumber']} $_appBuildNumber',
+                  applicationLegalese: 'Semel Savunma',
+                );
+              }
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'logout', child: Text(s['signIn'])),
+              PopupMenuItem(value: 'version', child: Text(s['appVersion'])),
+              PopupMenuItem(value: 'logout', child: Text(s['logout'])),
             ],
           ),
         ],

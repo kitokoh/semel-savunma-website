@@ -291,13 +291,52 @@ class _ProductPage extends State<ProductPage> {
           padding: const EdgeInsets.all(18),
           children: [
             if (!widget.edit) ...[
-              Text(
-                p['nameEn'] ?? p['nameFr'] ?? '',
-                style: Theme.of(context).textTheme.titleLarge,
+              Builder(
+                builder: (context) {
+                  final lang = Localizations.localeOf(context).languageCode;
+                  final suffix = lang[0].toUpperCase() + lang.substring(1);
+                  final name =
+                      p['name$suffix'] ??
+                      p['nameEn'] ??
+                      p['nameTr'] ??
+                      p['nameFr'] ??
+                      p['code'];
+                  final spec =
+                      p['spec$suffix'] ??
+                      p['specEn'] ??
+                      p['specTr'] ??
+                      p['specFr'];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.toString(),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 5),
+                      Text('${s['productCode']}: ${p['code'] ?? '—'}'),
+                      if (p['stockCode'] != null)
+                        Text('${s['stockCode']}: ${p['stockCode']}'),
+                      if (p['nsn'] != null) Text('NSN: ${p['nsn']}'),
+                      if (p['partNumber'] != null)
+                        Text('P/N: ${p['partNumber']}'),
+                      if (p['platform'] != null)
+                        Text('${s['platform']}: ${p['platform']}'),
+                      if (spec != null &&
+                          spec.toString().trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(spec.toString()),
+                      ],
+                      const SizedBox(height: 14),
+                      _ProductPhoto(
+                        url: p['imageKey']?.toString(),
+                        api: widget.api,
+                        height: 260,
+                      ),
+                    ],
+                  );
+                },
               ),
-              Text(p['specEn'] ?? p['specFr'] ?? ''),
-              if (p['imageKey'] != null)
-                Image.network(widget.api.absoluteUrl(p['imageKey'])),
               FutureBuilder(
                 future: media,
                 builder: (context, snapshot) {
@@ -311,7 +350,14 @@ class _ProductPage extends State<ProductPage> {
                             m['url'] != p['imageKey'])
                           m['contentType'] == 'video/mp4'
                               ? ClipPlayer(widget.api.absoluteUrl(m['url']))
-                              : Image.network(widget.api.absoluteUrl(m['url'])),
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: _ProductPhoto(
+                                    url: m['url']?.toString(),
+                                    api: widget.api,
+                                    height: 220,
+                                  ),
+                                ),
                     ],
                   );
                 },
@@ -364,6 +410,101 @@ class _ProductPage extends State<ProductPage> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProductPhoto extends StatelessWidget {
+  const _ProductPhoto({
+    required this.url,
+    required this.api,
+    required this.height,
+  });
+
+  final String? url;
+  final StockApi api;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl = url == null || url!.isEmpty ? null : api.absoluteUrl(url!);
+    return GestureDetector(
+      onTap: imageUrl == null
+          ? null
+          : () => showDialog<void>(
+              context: context,
+              builder: (context) => Dialog.fullscreen(
+                child: Scaffold(
+                  backgroundColor: const Color(0xFF10141B),
+                  appBar: AppBar(
+                    backgroundColor: const Color(0xFF10141B),
+                    foregroundColor: Colors.white,
+                    leading: IconButton(
+                      tooltip: AppStrings.of(context)['close'],
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                  body: Center(
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 8,
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white54,
+                          size: 60,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      child: Container(
+        height: height,
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF2FC),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: imageUrl == null
+            ? const Icon(
+                Icons.precision_manufacturing_outlined,
+                color: Color(0xFF2588D8),
+                size: 54,
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.broken_image_outlined,
+                      color: Color(0xFF758197),
+                      size: 48,
+                    ),
+                  ),
+                  const Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: Color(0xCC14264B),
+                      child: Icon(
+                        Icons.zoom_in_rounded,
+                        color: Colors.white,
+                        size: 19,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
