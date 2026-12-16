@@ -294,6 +294,10 @@ jobs:
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           mkdir -p /opt/semel/backups
           mkdir -p /opt/semel/downloads/mobile/releases
+          # The app runs as an unprivileged user and only needs to traverse
+          # these directories to resolve the two fixed APK symlinks. Do not
+          # grant directory listing access to other local users on the VDS.
+          chmod 711 /opt/semel/downloads/mobile /opt/semel/downloads/mobile/releases
           if [[ "$apk_changed" == "true" ]]; then
             stock="/opt/semel/downloads/mobile/releases/$release_sha.apk"
             client="/opt/semel/downloads/mobile/releases/$release_sha-client.apk"
@@ -355,6 +359,15 @@ jobs:
           cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           "${compose[@]}" up -d --no-deps --force-recreate app
+          # Check as the actual application user, not as root on the host.
+          # This catches missing APKs and host/container permission drift.
+          "${compose[@]}" exec -T app sh -lc '
+            set -eu
+            for apk in /opt/semel/downloads/mobile/latest.apk /opt/semel/downloads/mobile/latest-client.apk; do
+              test -r "$apk" && test -s "$apk" || { echo "APK missing or unreadable by app: $apk" >&2; exit 1; }
+              echo "Readable APK: $apk -> $(readlink -f "$apk")"
+            done
+          '
           ready=false
           for attempt in $(seq 1 45); do
             health_status=$(curl --silent --output /tmp/semel-health.json --write-out '%{http_code}' http://127.0.0.1:3000/api/health || true)
