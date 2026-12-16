@@ -77,6 +77,26 @@ describe("which files the build hashed", () => {
 
 // serveStatic builds its Response before onFound runs, so a header set there
 // never reached the client. These read the response a browser gets.
+describe("informational sitemap", () => {
+  it("serves only canonical privacy and data-protection pages", async () => {
+    const res = await appNow().request("/sitemap-informations.xml", {
+      headers: { host: "semelsavunma.com.tr" },
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toMatch(/^application\/xml/);
+    const xml = await res.text();
+    const urls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(([, url]) => url);
+    expect(urls).toHaveLength(12);
+    for (const locale of ["ar", "en", "fr", "ru", "tr", "uk"]) {
+      for (const slug of ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"]) {
+        expect(urls).toContain("https://semelsavunma.com.tr/" + locale + "/yasal/" + slug);
+      }
+    }
+    expect(xml).toContain('hreflang="x-default"');
+    expect(xml).not.toMatch(/\/(?:urunler|urun|admin|hesabim)\b/);
+  });
+});
+
 describe("responses the browser gets", () => {
   it("/ redirects permanently to the default locale", async () => {
     const res = await appNow().request("/");

@@ -444,6 +444,18 @@ describe("robots.txt et llms.txt", () => {
     expect(txt).toMatch(/Sitemap: https?:\/\/.*\/sitemap\.xml/);
   });
 
+  it.each(["OAI-SearchBot", "Claude-SearchBot"])("limits %s to informational policy URLs", (bot) => {
+    const robots = seo.robotsTxt();
+    const groups = robots.split(/\r?\n\r?\n/);
+    const selected = groups.filter((group) => group.startsWith("User-agent: " + bot + "\n"));
+    expect(selected).toHaveLength(1);
+    const listed = [...seo.informationalSitemapXml().matchAll(/<loc>(.*?)<\/loc>/g)];
+    const rules = selected[0].split("\n").slice(1);
+    expect(rules.sort()).toEqual(["Disallow: /", ...listed.map(([, url]) => "Allow: " + new URL(url).pathname + "$")].sort());
+    expect(groups).toContain("User-agent: GPTBot\nAllow: /");
+    expect(groups).toContain("User-agent: ClaudeBot\nAllow: /");
+  });
+
   it("llms.txt donne le contact, le catalogue et la règle de prix", () => {
     const txt = seo.llmsTxt();
     expect(txt.startsWith("# Semel Savunma")).toBe(true);
@@ -473,4 +485,25 @@ describe("corps pré-rendu", () => {
 
     expect(html).toContain("Accueil CMS");
   });
+});
+
+describe("informational page metadata", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+  const languages = ["ar", "en", "fr", "ru", "tr", "uk"];
+  const slugs = ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"];
+  it.each(languages.flatMap((locale) => slugs.map((slug) => [locale, slug])))(
+    "renders a title, description and canonical URL for %s/%s",
+    async (locale, slug) => {
+      const pathname = "/" + locale + "/yasal/" + slug;
+      const html = await seo.renderPageAsync({ pathname, html: SHELL });
+      const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+      const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+      expect(title?.trim().length).toBeGreaterThan(12);
+      expect(description?.trim().length).toBeGreaterThan(24);
+      expect(html).toContain('rel="canonical" href="' + seo.SITE_URL + pathname + '"');
+      for (const alternate of languages) {
+        expect(html).toContain(seo.SITE_URL + "/" + alternate + "/yasal/" + slug);
+      }
+    },
+  );
 });

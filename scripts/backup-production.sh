@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+config=/opt/semel/backup/config.sh
+[[ -f "$config" && ! -L "$config" && -O "$config" ]]
+[[ "$(stat -c '%a' "$config")" =~ ^(400|600)$ ]]
+# shellcheck source=/dev/null
+source "$config"
+set +x
+export RCLONE_CONFIG=/opt/semel/backup/rclone.conf
+[[ -f "$RCLONE_CONFIG" && ! -L "$RCLONE_CONFIG" && -O "$RCLONE_CONFIG" ]]
+[[ "$(stat -c '%a' "$RCLONE_CONFIG")" =~ ^(400|600)$ ]]
+export RESTIC_PASSWORD_FILE=/opt/semel/backup/restic-password
+[[ -s "$RESTIC_PASSWORD_FILE" && ! -L "$RESTIC_PASSWORD_FILE" && -O "$RESTIC_PASSWORD_FILE" ]]
+[[ "$(stat -c '%a' "$RESTIC_PASSWORD_FILE")" =~ ^(400|600)$ ]]
+unset RESTIC_PASSWORD RESTIC_PASSWORD_COMMAND RESTIC_REPOSITORY RESTIC_REPOSITORY_FILE
+: "${B2_BACKUP_BUCKET:?Configure the private B2 bucket}"
+R2_BACKUP_BUCKET="${R2_BACKUP_BUCKET:-}"
+MEDIA_SOURCE="${MEDIA_SOURCE:-}"
+MAX_B2_BYTES="${MAX_B2_BYTES:-8500000000}"
+[[ "$MAX_B2_BYTES" =~ ^[1-9][0-9]{0,9}$ && "$MAX_B2_BYTES" -le 9000000000 ]]
+providers=("semel-b2:$B2_BACKUP_BUCKET")
+if [[ -n "$R2_BACKUP_BUCKET" ]]; then providers+=("semel-r2:$R2_BACKUP_BUCKET"); fi
+for provider in "${providers[@]}"; do
+  bucket="${provider#*:}"
+  [[ "$bucket" =~ ^[A-Za-z0-9][A-Za-z0-9-]{1,61}[A-Za-z0-9]$ ]]
+  [[ "$MEDIA_SOURCE" != "semel-source:$bucket" && "$MEDIA_SOURCE" != "semel-source:$bucket/"* ]]
+done
+[[ -z "$MEDIA_SOURCE" || ( "$MEDIA_SOURCE" == semel-source:* && "$MEDIA_SOURCE" != semel-source: ) ]]
+for program in docker flock python3 rclone restic; do
+  command -v "$program" >/dev/null
+done
+exec 9>/opt/semel/backup/backup.lock
+flock -n 9 || { echo "Une sauvegarde est déjà en cours." >&2; exit 1; }
+
+release="$(realpath -e /opt/semel/current)"
+[[ "$release" =~ ^/opt/semel/releases/[a-f0-9]{40}$ ]]
+compose=(docker compose --project-name semel --env-file /opt/semel/.env -f "$release/docker-compose.production.yml")
+work="$(mktemp -d /opt/semel/backup/run.XXXXXXXX)"
+cleanup() {
+  if [[ -n "${snap_pid:-}" ]]; then
+    kill "$snap_pid" 2>/dev/null || true
+    wait "$snap_pid" 2>/dev/null || true
+  fi
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+mkdir -- "$work/database" "$work/media"
+printf 'Export de PostgreSQL et de la médiathèque au même instant.\n'
+
+# Keep the transaction open until both pg_dump sessions have consumed the same snapshot.
+coproc SNAP { "${compose[@]}" exec -T db sh -ec 'exec psql -X -qAt -v ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"'; }
+snap_pid="$SNAP_PID"
+exec {snap_in}>&"${SNAP[1]}" {snap_out}<&"${SNAP[0]}"
+printf '%s\n' 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' 'SELECT pg_export_snapshot();' 'SELECT EXISTS (SELECT 1 FROM public.files);' >&"$snap_in"
+IFS= read -r -t 45 -u "$snap_out" snapshot
+[[ "$snapshot" =~ ^[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9]+$ ]]
+IFS= read -r -t 45 -u "$snap_out" external_files
+[[ "$external_files" == t || "$external_files" == f ]]
+if [[ "$external_files" == t && -z "$MEDIA_SOURCE" ]]; then
+  echo "Le registre contient des fichiers externes : configurez et vérifiez leur source." >&2
+  exit 1
+fi
+
+dump() {
+  "${compose[@]}" exec -T db sh -ec 'exec pg_dump --format=custom --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" "$@"' sh --snapshot="$snapshot" "$@"
+}
+dump --strict-names --exclude-table-data=public.media_blobs > "$work/database/postgresql.dump"
+dump --strict-names --data-only --table=public.media_blobs > "$work/media/media-blobs.dump"
+printf '%s\n' 'ROLLBACK;' '\q' >&"$snap_in"
+exec {snap_in}>&- {snap_out}<&-
+wait "$snap_pid"
+snap_pid=
+for file in "$work/database/postgresql.dump" "$work/media/media-blobs.dump"; do
+  test -s "$file"
+  "${compose[@]}" exec -T db pg_restore --list < "$file" > "$file.toc"
+done
+if grep -Eq ' TABLE DATA public media_blobs ' "$work/database/postgresql.dump.toc"; then
+  echo "L'archive principale contient les octets de la médiathèque." >&2
+  exit 1
+fi
+grep -Eq ' TABLE DATA public media_blobs ' "$work/media/media-blobs.dump.toc"
+rm -- "$work/database/postgresql.dump.toc" "$work/media/media-blobs.dump.toc"
+
+if [[ -n "$MEDIA_SOURCE" ]]; then
+  printf 'Copie du stockage externe de production.\n'
+  external_dir="$work/media/external"
+  mkdir -- "$external_dir"
+  rclone copy "$MEDIA_SOURCE" "$external_dir" --retries 3 --stats 0 --log-level ERROR
+  if [[ "$external_files" == t && -z "$(find "$external_dir" -type f -print -quit)" ]]; then
+    echo "Le stockage externe est vide alors que le registre référence des fichiers." >&2
+    exit 1
+  fi
+  rclone check "$MEDIA_SOURCE" "$external_dir" --download --retries 2 --stats 0 --log-level ERROR
+fi
+[[ "$(realpath -e /opt/semel/current)" == "$release" ]] || { echo "La version active a changé pendant la copie." >&2; exit 1; }
+
+# Guardrail on visible bytes of this bucket; provider caps remain necessary.
+# Allow room for a new full staging volume and for repository maintenance.
+b2_used="$(rclone size "semel-b2:$B2_BACKUP_BUCKET" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["bytes"])')"
+staged="$(du -sb -- "$work" | cut -f1)"
+[[ "$b2_used" =~ ^[0-9]{1,12}$ && "$staged" =~ ^[0-9]{1,12}$ ]]
+if (( b2_used + 2 * staged > MAX_B2_BYTES )); then
+  echo "Marge insuffisante sous le plafond de sauvegarde : aucun transfert lancé." >&2
+  exit 1
+fi
+
+run_tag="semel-$(date -u +%Y%m%dT%H%M%SZ)"
+datasets=(database media)
+for provider in "${providers[@]}"; do
+  for dataset in "${datasets[@]}"; do
+    repo="rclone:$provider/$dataset"
+    printf 'Sauvegarde %s / %s.\n' "${provider%%:*}" "$dataset"
+    (cd "$work"; restic -r "$repo" backup --host semel-production --tag "$run_tag" --quiet -- "$dataset")
+  done
+done
+
+# Never retire old snapshots if any upload failed.
+for provider in "${providers[@]}"; do
+  for dataset in "${datasets[@]}"; do
+    restic -r "rclone:$provider/$dataset" forget --group-by host --keep-within 30d --keep-last 1 --prune --quiet
+  done
+done
+printf 'Toutes les sauvegardes configurées ont été enregistrées.\n'

@@ -8,6 +8,7 @@ import {
   renderPageAsync,
   renderNotFoundPage,
   robotsTxt,
+  informationalSitemapXml,
   sitemapXml,
   llmsTxt,
   DEFAULT_LOCALE,
@@ -144,6 +145,11 @@ export function mountClient(app: Hono): void {
     // écriture n'est pas retenu une heure par un intermédiaire.
     c.header("Cache-Control", "public, max-age=600");
     return c.body(await sitemapXml());
+  });
+  app.get("/sitemap-informations.xml", (c) => {
+    c.header("Content-Type", "application/xml; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=600");
+    return c.body(informationalSitemapXml());
   });
   app.get("/llms.txt", (c) => {
     c.header("Content-Type", "text/plain; charset=utf-8");

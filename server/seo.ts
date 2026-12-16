@@ -1806,6 +1806,19 @@ export async function sitemapXml(): Promise<string> {
   return xml;
 }
 
+/** Informational policies only. Keep this list explicit and independent of the catalog. */
+const INFORMATIONAL_POLICY_PATHS = [kisiselVeriler.slug, gizlilik.slug].map((slug) => "/yasal/" + slug);
+
+export function informationalSitemapXml(): string {
+  const urls = INFORMATIONAL_POLICY_PATHS.flatMap((path) =>
+    sitemapEntry(path, CONTENT_LOCALES, { fallback: "fr" }),
+  );
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
+    'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+    urls.join("\n") + '\n</urlset>\n';
+}
+
 export function robotsTxt(): string {
   // Les moteurs de réponse sont explicitement autorisés : c'est ce qui permet
   // à ChatGPT, Perplexity et les AI Overviews de lire et citer le site.
@@ -1815,13 +1828,13 @@ export function robotsTxt(): string {
   // autorisé : le site publie un `llms.txt` et veut être cité.
   const aiBots = [
     "GPTBot",
-    "OAI-SearchBot",
+
     "ChatGPT-User",
     "PerplexityBot",
     "Perplexity-User",
     "ClaudeBot",
     "Claude-Web",
-    "Claude-SearchBot",
+
     "Google-Extended",
     "Applebot-Extended",
     "CCBot",
@@ -1842,6 +1855,14 @@ export function robotsTxt(): string {
     "Disallow: /api/",
     "",
     ...aiBots.flatMap((b) => [`User-agent: ${b}`, "Allow: /", ""]),
+    ...["OAI-SearchBot", "Claude-SearchBot"].flatMap((bot) => [
+      "User-agent: " + bot,
+      "Disallow: /",
+      ...CONTENT_LOCALES.flatMap((locale) =>
+        INFORMATIONAL_POLICY_PATHS.map((path) => "Allow: /" + locale + path + "$"),
+      ),
+      "",
+    ]),
     `Sitemap: ${SITE_URL}/sitemap.xml`,
     "",
   ].join("\n");
