@@ -89,6 +89,10 @@ gère l’application, PostgreSQL et Caddy ; Caddy termine HTTPS et transmet les
 requêtes à Hono. L’application écoute localement sur `127.0.0.1:3000`. PostgreSQL
 utilise le volume Docker persistant `semel_postgres_data` et n’est pas exposé
 directement à Internet. Les octets de la médiathèque CMS résident en base.
+Le domaine canonique en service est actuellement `semelsavunma.com.tr` ; le
+transfert de `semelsavunma.com` est encore en cours. Les liens canoniques, les
+APK et `SITE_URL` doivent continuer à utiliser `.com.tr` jusqu’à la fin du
+transfert et la bascule DNS.
 
 Lors d’une connexion administrative le 16 décembre 2026, la console a affiché
 `psql (17.12)`. Cela établit la version du client `psql` utilisé pour cette
