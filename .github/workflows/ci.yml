@@ -59,6 +59,9 @@ jobs:
         run: pnpm test
 
       - name: Build project
+        env:
+          VITE_APP_VERSION: ${{ github.ref_name }}
+          VITE_COMMIT_SHA: ${{ github.sha }}
         run: pnpm build
 
   detect-apk-changes:
@@ -318,6 +321,7 @@ jobs:
             test -s /opt/semel/downloads/mobile/latest-client.apk
           fi
           cd "/opt/semel/releases/$release_sha"
+          export APP_VERSION="$GITHUB_REF_NAME" COMMIT_SHA="$GITHUB_SHA"
           "${compose[@]}" up -d db
           "${compose[@]}" --profile tools build app migrate
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"

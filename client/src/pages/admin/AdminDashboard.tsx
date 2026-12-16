@@ -23,6 +23,7 @@ import {
   Users,
   X,
   PanelsTopLeft,
+  Languages,
   type LucideIcon,
 } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -51,6 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/urunler", key: "adm.products", icon: Package },
       { href: "/admin/prix", key: "adm.prices", icon: Tag },
+      { href: "/admin/terminoloji", key: "adm.quality", icon: Languages },
       { href: "/admin/medias", key: "adm.media", icon: Image },
     ],
   },
@@ -246,6 +248,8 @@ export function NotAdmin() {
 
 export default function AdminDashboard() {
   const { t } = useI18n();
+  const deployedVersion = import.meta.env.VITE_APP_VERSION || "dev";
+  const deployedCommit = import.meta.env.VITE_COMMIT_SHA || "local";
   const stats = trpc.admin.stats.useQuery();
   const quotes = trpc.quotes.adminList.useQuery({});
   const orders = trpc.admin.orders.useQuery({});
@@ -392,6 +396,19 @@ export default function AdminDashboard() {
           </a>
         </div>
       </section>
+
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[0.65rem] text-paper/40">
+        <span>{t("adm.deployedVersion")}: <strong className="font-mono text-paper/65">{deployedVersion}</strong></span>
+        <span className="font-mono">{t("adm.commit")}: {deployedCommit.slice(0, 12)}</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/releases" target="_blank" rel="noreferrer">
+            {t("adm.viewReleases")}
+          </a>
+          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/actions/workflows/ci.yml" target="_blank" rel="noreferrer">
+            {t("adm.deployRelease")}
+          </a>
+        </div>
+      </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {/* dernières demandes */}

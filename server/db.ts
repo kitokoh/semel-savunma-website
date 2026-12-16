@@ -76,9 +76,15 @@ export async function listInventoryProducts(term?: string, limit = 50, offset = 
 export async function listInventoryBalances(term?: string, limit = 150) {
   const normalized = term?.trim();
   const filters = normalized ? or(ilike(products.code, `%${normalized}%`), ilike(products.nameTr, `%${normalized}%`),
+    ilike(products.stockCode, `%${normalized}%`), ilike(products.nsn, `%${normalized}%`),
+    ilike(products.nameFr, `%${normalized}%`), ilike(products.nameEn, `%${normalized}%`),
     ilike(inventoryBalances.lotCode, `%${normalized}%`), ilike(inventoryBalances.serialCode, `%${normalized}%`),
     ilike(inventoryLocations.code, `%${normalized}%`)) : undefined;
   return db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
+    stockCode: products.stockCode, nsn: products.nsn, partNumber: products.partNumber, imageKey: products.imageKey,
+    category: products.category, platform: products.platform, material: products.material,
+    specFr: products.specFr, specEn: products.specEn, specTr: products.specTr,
+    alternates: products.alternates, attributes: products.attributes,
     name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryBalances.lotCode, serialCode: inventoryBalances.serialCode,
     locationId: inventoryBalances.locationId, locationCode: inventoryLocations.code, locationName: inventoryLocations.name,
     quantity: inventoryBalances.quantity, updatedAt: inventoryBalances.updatedAt })

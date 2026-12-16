@@ -2334,19 +2334,8 @@ Widget _balanceTile(
   StockApi api,
 ) => Card(
   child: ListTile(
-    onTap: () => showDialog<void>(
-      context: context,
-      builder: (_) => LabelPrintDialog(api: api, balance: b),
-    ),
-    leading: Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF2FC),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: const Icon(Icons.precision_manufacturing_outlined, color: _blue),
-    ),
+    onTap: () => _showBalanceDetails(context, b, api),
+    leading: _InventoryThumbnail(api: api, imageKey: b['imageKey']?.toString()),
     title: Text(
       "${b['code'] ?? ''} · ${_productName({'nameFr': b['nameFr'], 'nameTr': b['name'], 'nameEn': b['nameEn']}, Localizations.localeOf(context).languageCode)}",
       maxLines: 2,
@@ -2380,10 +2369,237 @@ Widget _balanceTile(
           ),
         ),
         const Text('pcs', style: TextStyle(fontSize: 10, color: _muted)),
+        IconButton(
+          tooltip: AppStrings.of(context)['printLabel'],
+          visualDensity: VisualDensity.compact,
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => LabelPrintDialog(api: api, balance: b),
+          ),
+          icon: const Icon(Icons.qr_code_2, size: 18),
+        ),
       ],
     ),
   ),
 );
+
+void _showBalanceDetails(
+  BuildContext context,
+  Map<String, dynamic> b,
+  StockApi api,
+) {
+  final s = AppStrings.of(context);
+  final locale = Localizations.localeOf(context).languageCode;
+  final name = _productName({
+    'nameFr': b['nameFr'],
+    'nameTr': b['name'],
+    'nameEn': b['nameEn'],
+  }, locale);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              name,
+              style: Theme.of(sheetContext).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 14),
+            _InventoryProductImage(
+              api: api,
+              imageKey: b['imageKey']?.toString(),
+              height: 240,
+            ),
+            const SizedBox(height: 14),
+            _detailLine(s['productCode'], b['code']),
+            _detailLine(s['stockCode'], b['stockCode']),
+            _detailLine('NSN', b['nsn']),
+            _detailLine('P/N', b['partNumber']),
+            _detailLine(s['platform'], b['platform']),
+            _detailLine(s['family'], b['category']),
+            _detailLine(s['material'], b['material']),
+            _detailLine(s['quantity'], '${b['quantity']} ${s['pieces']}'),
+            _detailLine(s['lotNumber'], b['lotCode']),
+            _detailLine(s['serialNumber'], b['serialCode']),
+            _detailLine(
+              s['location'],
+              [
+                b['locationCode'],
+                b['locationName'],
+              ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
+            ),
+            _detailLine(
+              s['lastUpdated'],
+              b['updatedAt'] == null ? null : _date(b['updatedAt']),
+            ),
+            if (_localizedProductText(b, locale).isNotEmpty) ...[
+              const Divider(height: 22),
+              Text(
+                s['productDescription'],
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                _localizedProductText(b, locale),
+                style: const TextStyle(color: _muted, height: 1.45),
+              ),
+            ],
+            if (b['attributes'] is List &&
+                (b['attributes'] as List).isNotEmpty) ...[
+              const Divider(height: 22),
+              Text(
+                s['technicalData'],
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 4),
+              for (final attribute in b['attributes'] as List)
+                if (attribute is Map)
+                  _detailLine(
+                    attribute['label']?.toString() ?? '',
+                    attribute['value'],
+                  ),
+            ],
+            if (b['alternates'] is List && (b['alternates'] as List).isNotEmpty)
+              _detailLine(
+                s['alternateCodes'],
+                (b['alternates'] as List).join(' · '),
+              ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => LabelPrintDialog(api: api, balance: b),
+              ),
+              icon: const Icon(Icons.qr_code_2),
+              label: Text(s['printLabel']),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+String _localizedProductText(Map<String, dynamic> product, String locale) =>
+    (product['spec${locale[0].toUpperCase()}${locale.substring(1)}'] ??
+            product['specEn'] ??
+            product['specTr'] ??
+            product['specFr'] ??
+            '')
+        .toString();
+
+Widget _detailLine(String label, Object? value) {
+  final text = value?.toString().trim() ?? '';
+  if (text.isEmpty) return const SizedBox.shrink();
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 7),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 116,
+          child: Text(
+            label,
+            style: const TextStyle(color: _muted, fontSize: 12),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _InventoryThumbnail extends StatelessWidget {
+  const _InventoryThumbnail({required this.api, this.imageKey});
+  final StockApi api;
+  final String? imageKey;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 54,
+    height: 54,
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: imageKey == null || imageKey!.isEmpty
+          ? const _InventoryImageFallback()
+          : Image.network(
+              api.absoluteUrl(imageKey!),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const _InventoryImageFallback(),
+            ),
+    ),
+  );
+}
+
+class _InventoryProductImage extends StatelessWidget {
+  const _InventoryProductImage({
+    required this.api,
+    required this.imageKey,
+    required this.height,
+  });
+  final StockApi api;
+  final String? imageKey;
+  final double height;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(18),
+    child: Container(
+      height: height,
+      color: const Color(0xFFEAF2FC),
+      alignment: Alignment.center,
+      child: imageKey == null || imageKey!.isEmpty
+          ? const _InventoryImageFallback(iconSize: 44)
+          : InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: Image.network(
+                api.absoluteUrl(imageKey!),
+                fit: BoxFit.contain,
+                width: double.infinity,
+                height: height,
+                errorBuilder: (_, _, _) =>
+                    const _InventoryImageFallback(iconSize: 44),
+              ),
+            ),
+    ),
+  );
+}
+
+class _InventoryImageFallback extends StatelessWidget {
+  const _InventoryImageFallback({this.iconSize = 25});
+  final double iconSize;
+  @override
+  Widget build(BuildContext context) => Container(
+    color: const Color(0xFFEAF2FC),
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.precision_manufacturing_outlined,
+      color: _blue,
+      size: iconSize,
+    ),
+  );
+}
+
 Widget _errorCard(String error, VoidCallback retry) => Card(
   color: const Color(0xFFFFF3F0),
   child: Padding(
