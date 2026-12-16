@@ -321,11 +321,12 @@ jobs:
             test -s /opt/semel/downloads/mobile/latest-client.apk
           fi
           cd "/opt/semel/releases/$release_sha"
+          export APP_VERSION="$GITHUB_REF_NAME" COMMIT_SHA="$GITHUB_SHA"
           "${compose[@]}" up -d db
           "${compose[@]}" --profile tools build app migrate
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
           "${compose[@]}" --profile tools run --rm migrate
-          APP_VERSION="$GITHUB_REF_NAME" COMMIT_SHA="$GITHUB_SHA" bash scripts/rollout.sh "$release_sha"
+          bash scripts/rollout.sh "$release_sha"
           echo "Deployment target host: $(hostname -f)"
           echo "Deployment target addresses: $(hostname -I)"
           echo "Active release: $(readlink -f /opt/semel/current)"
