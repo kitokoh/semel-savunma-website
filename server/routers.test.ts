@@ -182,3 +182,30 @@ describe("Blog permissions", () => {
     await expect(makeCaller(client).blog.adminList()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
+
+
+
+vi.mock("./services/production-backups", () => ({
+  productionBackupStatus: vi.fn(async (canManage: boolean) => ({ canManage })),
+  setProductionBackupEnabled: vi.fn(async (enabled: boolean) => ({ enabled })),
+}));
+
+describe("Production backup integration permissions", () => {
+  it("does not expose history to anonymous users or customers", async () => {
+    await expect(makeCaller(anonymous).integrations.productionBackupStatus()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(makeCaller(client).integrations.productionBackupStatus()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("lets admins view status and restricts changes to the designated super administrator", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID", "");
+    try {
+      expect(await makeCaller(admin).integrations.productionBackupStatus()).toMatchObject({ canManage: false });
+      await expect(makeCaller(admin).integrations.setProductionBackupEnabled({ enabled: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+      expect(await makeCaller(admin).integrations.productionBackupStatus()).toMatchObject({ canManage: true });
+      expect(await makeCaller(admin).integrations.setProductionBackupEnabled({ enabled: true })).toEqual({ enabled: true });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

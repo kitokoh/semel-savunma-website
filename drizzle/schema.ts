@@ -21,6 +21,21 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const productionBackupControl = pgTable("production_backup_control", {
+  id: integer("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  ready: boolean("ready").notNull().default(false),
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+});
+
+export const productionBackupActivity = pgTable("production_backup_activity", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  status: text("status").$type<"running" | "success" | "failed" | "skipped" | "enabled" | "disabled">().notNull(),
+  reason: text("reason").$type<"setup" | "paused" | "external_media" | "budget" | "run_failed">(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => [index("production_backup_activity_started_idx").on(table.startedAt.desc())]);
+
 /** Provider credentials are encrypted with an application-derived AES-GCM key. */
 export const integrationSettings = pgTable("integration_settings", {
   provider: text("provider").primaryKey(),
