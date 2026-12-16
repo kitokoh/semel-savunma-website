@@ -20,6 +20,7 @@ import { INC_TRANSLATIONS, translateTrDate } from "../client/src/content/inc-tra
 import { COMPANY } from "../client/src/content/legal";
 import type { LegalBlock } from "../client/src/content/legal";
 import { listAllContent, listPageUpdatedAt, listPublishedPages, readStoredSettings } from "./cms";
+import { getPostBySlug, listPublishedPosts, localizePost, markdownToHtml, markdownToText } from "./blog";
 import {
   getProductByCode,
   listProductCategories,
@@ -50,6 +51,7 @@ export const ROUTES: RouteDef[] = [
   { slug: "capabilities", path: "/kabiliyetler", page: "capabilities", ogImage: "/images/cnc-lathe.jpg" },
   { slug: "products", path: "/urunler", page: "products", ogImage: "/images/components.jpg" },
   { slug: "contact", path: "/iletisim", page: "contact", ogImage: "/images/warehouse.jpg" },
+  { slug: "blog", path: "/blog", page: "blog", ogImage: "/images/components.jpg" },
 ];
 
 /** Pages privées : jamais indexées. */
@@ -203,6 +205,17 @@ export async function isKnownPublicPath(rawPath: string): Promise<boolean> {
 
   const legal = segmentAfter(path, "/yasal/");
   if (legal) return LEGAL_SLUGS.includes(legal);
+
+  // Article de blog : seule une fiche PUBLIÉE répond 200, un brouillon 404.
+  const post = segmentAfter(path, "/blog/");
+  if (post) {
+    try {
+      const row = await getPostBySlug(decodeSafe(post));
+      return row !== null && row.status === "published";
+    } catch {
+      return true; // base indisponible : page dégradée plutôt qu'un faux 404
+    }
+  }
 
   const product = segmentAfter(path, "/urun/");
   if (product) {
@@ -832,6 +845,25 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
     }
   }
 
+  // Article de blog : HTML complet (titre, texte, JSON-LD BlogPosting) rendu
+  // depuis la base, sinon le crawler ne verrait que la coquille de la SPA.
+  const blogSlug = segmentAfter(clean, "/blog/");
+  if (blogSlug) {
+    try {
+      const row = await getPostBySlug(decodeSafe(blogSlug));
+      if (row && row.status === "published") return renderBlogPost(html, locale, row, await siteIdentity());
+    } catch {
+      // Base indisponible : le shell reste servi, le client fera son appel.
+    }
+  }
+  if (clean === "/blog") {
+    try {
+      return await renderBlogIndex(html, locale, await siteIdentity());
+    } catch {
+      // idem : coquille + client
+    }
+  }
+
   const { seo, content } = currentCache();
   return await renderPage({ pathname, html }, seo, content);
 }
@@ -939,6 +971,166 @@ export async function renderPage(
     }),
     prerenderBody(locale, route, content),
   );
+}
+
+// ── Blog : liste et article ─────────────────────────────────────────────────
+// Les articles vivent en base : le HTML servi est construit ici à chaque
+// requête (mise en cache courte côté proxy), pour que Google, Bing et les
+// moteurs de réponse lisent le texte sans exécuter React.
+
+/** Résumé d'un article pour les cartes et les meta descriptions. */
+function blogExcerpt(text: string, max = 180): string {
+  return clip(markdownToText(text), max);
+}
+
+function renderBlogIndex(html: string, locale: Locale, identity: Record<string, string>): Promise<string> | string {
+  return listPublishedPosts(200).then((rows) => {
+    const posts = rows.map((r) => localizePost(r, locale));
+    const canonical = localizedUrl(locale, "/blog");
+    const title = `${t(locale, "blog.title")} — Semel Savunma`;
+    const description = clip(t(locale, "blog.sub"), 160);
+
+    const graph: object[] = [
+      orgJsonLd(identity),
+      {
+        "@type": "Blog",
+        "@id": `${canonical}#blog`,
+        url: canonical,
+        name: t(locale, "blog.title"),
+        description,
+        inLanguage: LOCALE_META[locale].htmlLang,
+        publisher: { "@id": `${SITE_URL}/#organization` },
+        blogPost: posts.slice(0, 20).map((p) => ({
+          "@type": "BlogPosting",
+          headline: p.title,
+          url: localizedUrl(locale, `/blog/${p.slug}`),
+          datePublished: p.publishedAt,
+          dateModified: p.updatedAt,
+          author: { "@type": "Organization", name: p.authorName },
+        })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: t(locale, "nav.home"), item: localizedUrl(locale, "/") },
+          { "@type": "ListItem", position: 2, name: t(locale, "blog.title"), item: canonical },
+        ],
+      },
+    ];
+
+    const head = renderHead({
+      locale,
+      verificationMeta: verificationMeta(identity),
+      title,
+      description,
+      canonical,
+      alternates: alternatesFor("/blog", LOCALES, DEFAULT_LOCALE),
+      ogImage: `${SITE_URL}/images/components.jpg`,
+      jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+    });
+
+    const items = posts
+      .map(
+        (p) =>
+          `<article><h2><a href="/${locale}/blog/${esc(p.slug)}">${esc(p.title)}</a></h2>` +
+          `<p>${esc(blogExcerpt(p.excerpt || p.body))}</p>` +
+          (p.publishedAt ? `<p><time datetime="${esc(p.publishedAt)}">${esc(p.publishedAt.slice(0, 10))}</time></p>` : "") +
+          `</article>`,
+      )
+      .join("");
+
+    const body =
+      `<main><h1>${esc(t(locale, "blog.title"))}</h1><p>${esc(t(locale, "blog.sub"))}</p>` +
+      (items || `<p>${esc(t(locale, "blog.empty"))}</p>`) +
+      `<p><a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
+
+    return html
+      .replace(/<html[^>]*>/i, `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`)
+      .replace(/<title>[\s\S]*?<\/title>/i, "")
+      .replace(/<head>/i, `<head>\n    ${head}`)
+      .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`)
+      .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`);
+  });
+}
+
+function renderBlogPost(
+  html: string,
+  locale: Locale,
+  row: NonNullable<Awaited<ReturnType<typeof getPostBySlug>>>,
+  identity: Record<string, string>,
+): string {
+  const p = localizePost(row, locale);
+  const path = `/blog/${p.slug}`;
+  const canonical = localizedUrl(locale, path);
+  const description = clip(markdownToText(p.seoDesc || p.excerpt || p.body), 160);
+  const ogImage = p.coverUrl
+    ? /^https?:\/\//i.test(p.coverUrl)
+      ? p.coverUrl
+      : `${SITE_URL}${p.coverUrl.startsWith("/") ? "" : "/"}${p.coverUrl}`
+    : `${SITE_URL}/images/components.jpg`;
+
+  const graph: object[] = [
+    orgJsonLd(identity),
+    {
+      "@type": "BlogPosting",
+      "@id": `${canonical}#article`,
+      headline: p.seoTitle || p.title,
+      description,
+      image: ogImage,
+      url: canonical,
+      mainEntityOfPage: canonical,
+      datePublished: p.publishedAt,
+      dateModified: p.updatedAt,
+      inLanguage: LOCALE_META[locale].htmlLang,
+      wordCount: markdownToText(p.body).split(/\s+/).filter(Boolean).length,
+      articleSection: p.category?.name,
+      keywords: p.tags.join(", "),
+      author: { "@type": "Organization", name: p.authorName, "@id": `${SITE_URL}/#organization` },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: t(locale, "nav.home"), item: localizedUrl(locale, "/") },
+        { "@type": "ListItem", position: 2, name: t(locale, "blog.title"), item: localizedUrl(locale, "/blog") },
+        { "@type": "ListItem", position: 3, name: p.title, item: canonical },
+      ],
+    },
+  ];
+
+  const head = renderHead({
+    locale,
+    verificationMeta: verificationMeta(identity),
+    // Le titre SEO saisi dans l'admin peut déjà se terminer par « | Semel
+    // Savunma » : on ne l'ajoute qu'une fois.
+    title: /\|\s*Semel Savunma\s*$/i.test(p.seoTitle || p.title)
+      ? (p.seoTitle || p.title)
+      : `${p.seoTitle || p.title} | Semel Savunma`,
+    description,
+    canonical,
+    alternates: alternatesFor(path, LOCALES, DEFAULT_LOCALE),
+    ogImage,
+    ogType: "article",
+    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+  });
+
+  const body =
+    `<main><article>` +
+    `<p><a href="/${locale}/blog">${esc(t(locale, "blog.title"))}</a></p>` +
+    `<h1>${esc(p.title)}</h1>` +
+    (p.excerpt ? `<p><strong>${esc(p.excerpt)}</strong></p>` : "") +
+    `<p>${esc(p.authorName)}${p.publishedAt ? ` · <time datetime="${esc(p.publishedAt)}">${esc(p.publishedAt.slice(0, 10))}</time>` : ""}</p>` +
+    markdownToHtml(p.body) +
+    `</article>` +
+    `<p><a href="/${locale}/blog">${esc(t(locale, "blog.backToList"))}</a> · ` +
+    `<a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
+
+  return html
+    .replace(/<html[^>]*>/i, `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`)
+    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace(/<head>/i, `<head>\n    ${head}`)
+    .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`)
+    .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`);
 }
 
 // ── En-tête et injection dans le shell ───────────────────────────────────────
@@ -1569,6 +1761,29 @@ export async function sitemapXml(): Promise<string> {
   }
   for (const slug of LEGAL_SLUGS) {
     urls.push(...sitemapEntry(`/yasal/${slug}`, CONTENT_LOCALES, { fallback: "fr" }));
+  }
+
+  // Articles de blog publiés : chaque langue a sa propre URL, mais une langue
+  // non rédigée sert le repli — on ne la déclare donc pas comme une page
+  // distincte (pas de contenu dupliqué), et `x-default` reste le turc.
+  try {
+    const posts = await listPublishedPosts(200);
+    for (const post of posts) {
+      const translated = LOCALES.filter((l) => {
+        const body = (post as unknown as Record<string, unknown>)[`body${l.charAt(0).toUpperCase()}${l.slice(1)}`];
+        return typeof body === "string" && body.trim();
+      });
+      urls.push(
+        ...sitemapEntry(`/blog/${post.slug}`, translated.length ? translated : (["tr"] as Locale[]), {
+          fallback: "tr",
+          changefreq: "monthly",
+          priority: "0.7",
+          lastmod: post.updatedAt,
+        }),
+      );
+    }
+  } catch {
+    // Base indisponible : le blog manque au sitemap plutôt qu'une 500.
   }
 
   let complete = true;

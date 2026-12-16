@@ -696,3 +696,93 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_created_idx").on(t.createdAt), index("audit_entity_idx").on(t.entity)],
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BLOG — articles publiés depuis Admin → Blog.
+//
+// Un article existe en SIX langues dans une seule ligne : une colonne par
+// langue pour chaque champ traduisible (titre, résumé, corps, SEO). Ce choix
+// évite une table de traductions à joindre pour afficher une liste, et il rend
+// impossible un article publié dont une langue manquerait de corps : l'admin
+// affiche la couverture langue par langue (voir `blog_posts_*_coverage`).
+//
+// `body_*` contient un Markdown restreint (titres ##/###, paragraphes, listes,
+// citations, gras/italique, liens). Il est rendu par le serveur et par le
+// client avec le même convertisseur : aucun HTML saisi n'est injecté tel quel.
+// ─────────────────────────────────────────────────────────────────────────────
+export const blogCategories = pgTable(
+  "blog_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    nameFr: text("name_fr").notNull(),
+    nameTr: text("name_tr"),
+    nameEn: text("name_en"),
+    nameAr: text("name_ar"),
+    nameRu: text("name_ru"),
+    nameUk: text("name_uk"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("blog_categories_slug_uq").on(t.slug), index("blog_categories_order_idx").on(t.sortOrder)],
+);
+
+export const blogPosts = pgTable(
+  "blog_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    categoryId: uuid("category_id").references(() => blogCategories.id, { onDelete: "set null" }),
+    coverUrl: text("cover_url"),
+    authorName: text("author_name").notNull().default("Semel Savunma"),
+    status: text("status").notNull().default("draft"), // draft | published
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    featured: boolean("featured").notNull().default(false),
+    readingMinutes: integer("reading_minutes").notNull().default(4),
+    tags: text("tags").notNull().default(""),
+
+    titleTr: text("title_tr").notNull(),
+    titleFr: text("title_fr"),
+    titleEn: text("title_en"),
+    titleAr: text("title_ar"),
+    titleRu: text("title_ru"),
+    titleUk: text("title_uk"),
+
+    excerptTr: text("excerpt_tr").notNull().default(""),
+    excerptFr: text("excerpt_fr"),
+    excerptEn: text("excerpt_en"),
+    excerptAr: text("excerpt_ar"),
+    excerptRu: text("excerpt_ru"),
+    excerptUk: text("excerpt_uk"),
+
+    bodyTr: text("body_tr").notNull().default(""),
+    bodyFr: text("body_fr"),
+    bodyEn: text("body_en"),
+    bodyAr: text("body_ar"),
+    bodyRu: text("body_ru"),
+    bodyUk: text("body_uk"),
+
+    seoTitleTr: text("seo_title_tr"),
+    seoTitleFr: text("seo_title_fr"),
+    seoTitleEn: text("seo_title_en"),
+    seoTitleAr: text("seo_title_ar"),
+    seoTitleRu: text("seo_title_ru"),
+    seoTitleUk: text("seo_title_uk"),
+    seoDescTr: text("seo_desc_tr"),
+    seoDescFr: text("seo_desc_fr"),
+    seoDescEn: text("seo_desc_en"),
+    seoDescAr: text("seo_desc_ar"),
+    seoDescRu: text("seo_desc_ru"),
+    seoDescUk: text("seo_desc_uk"),
+
+    views: integer("views").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    uniqueIndex("blog_posts_slug_uq").on(t.slug),
+    index("blog_posts_status_idx").on(t.status, t.publishedAt),
+    index("blog_posts_category_idx").on(t.categoryId),
+  ],
+);

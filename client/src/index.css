@@ -373,6 +373,134 @@
     letter-spacing: 0.06em;
   }
 
+  /* ── article (blog) ──
+     Typographie de lecture : colonne étroite, interligne large, titres
+     nettement détachés. Le même bloc sert au site et à l'aperçu de l'admin. */
+  .prose-semel {
+    max-width: 68ch;
+    color: hsl(210 9% 22%);
+    font-size: 1.0625rem;
+    line-height: 1.78;
+  }
+  .prose-semel > * + * {
+    margin-top: 1.15em;
+  }
+  .prose-semel h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 2.2em;
+    padding-top: 0.2em;
+  }
+  .prose-semel h2::before {
+    content: "";
+    display: block;
+    width: 2.5rem;
+    height: 2px;
+    background: var(--brand);
+    margin-bottom: 0.9rem;
+  }
+  .prose-semel h3 {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 1.8em;
+  }
+  .prose-semel strong {
+    color: var(--ink);
+    font-weight: 650;
+  }
+  .prose-semel a {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .prose-semel a:hover {
+    color: var(--brand-navy);
+  }
+  .prose-semel ul,
+  .prose-semel ol {
+    padding-inline-start: 1.35rem;
+  }
+  .prose-semel ul {
+    list-style: none;
+  }
+  .prose-semel ul > li {
+    position: relative;
+  }
+  .prose-semel ul > li::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1rem;
+    top: 0.72em;
+    width: 5px;
+    height: 5px;
+    background: var(--brand);
+  }
+  .prose-semel ol {
+    list-style: decimal;
+  }
+  .prose-semel li + li {
+    margin-top: 0.45em;
+  }
+  .prose-semel blockquote {
+    border-inline-start: 3px solid var(--brand);
+    background: var(--paper-2);
+    padding: 0.9rem 1.2rem;
+    font-size: 1rem;
+    color: hsl(210 9% 30%);
+  }
+  .prose-semel code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    background: var(--paper-2);
+    padding: 0.1em 0.35em;
+  }
+  .prose-semel pre {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+    font-size: 0.8125rem;
+  }
+  .prose-semel pre code {
+    background: none;
+    padding: 0;
+    color: inherit;
+  }
+  .prose-semel img {
+    width: 100%;
+    height: auto;
+  }
+  .prose-semel hr {
+    border: 0;
+    border-top: 1px solid var(--hairline);
+    margin-block: 2.2em;
+  }
+  .prose-semel table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+  }
+  .prose-semel th,
+  .prose-semel td {
+    border: 1px solid var(--hairline);
+    padding: 0.5rem 0.7rem;
+    text-align: start;
+  }
+  .prose-semel th {
+    background: var(--paper-2);
+    font-weight: 600;
+  }
+  html[dir="rtl"] .prose-semel {
+    font-size: 1.05rem;
+    line-height: 1.95;
+  }
+
   /* ── buttons ── */
   .btn {
     display: inline-flex;

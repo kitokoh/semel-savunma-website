@@ -1,7 +1,54 @@
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { Brand } from "./SiteHeader";
 import { COMPANY } from "@/content/legal";
+import { onSoundChange, play, setSoundEnabled, soundEnabled } from "@/lib/sound";
+
+/**
+ * Interrupteur des retours sonores.
+ *
+ * Placé dans le pied de page, à côté des préférences cookies : c'est un réglage
+ * de confort, pas une fonction du site. Désactivé par défaut, il ne joue rien
+ * tant que le visiteur ne l'active pas lui-même.
+ */
+function SoundToggle() {
+  const { t } = useI18n();
+  const [on, setOn] = useState(soundEnabled);
+
+  useEffect(() => onSoundChange(setOn), []);
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={t("sound.label")}
+      onClick={() => {
+        setSoundEnabled(!on);
+        if (!on) play("toggle");
+      }}
+      className="group inline-flex items-center gap-2 rounded-full border border-paper/20 px-3 py-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-paper/60 transition hover:border-brand/60 hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+      title={on ? t("sound.onHint") : t("sound.offHint")}
+    >
+      <span aria-hidden="true" className="relative flex h-3.5 w-3.5 items-center justify-center">
+        {on ? (
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" />
+            <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" />
+            <path d="M17 9l4 6M21 9l-4 6" />
+          </svg>
+        )}
+      </span>
+      <span>{t("sound.toggle")}</span>
+      <span className={on ? "text-brand" : "text-paper/40"}>{on ? t("sound.on") : t("sound.off")}</span>
+    </button>
+  );
+}
 
 export default function SiteFooter() {
   const { t, locale } = useI18n();
@@ -54,6 +101,7 @@ export default function SiteFooter() {
                 { href: "/kurumsal/sertifikalar", key: "footer.quality" as const },
                 { href: "/kurumsal/referanslar", key: "footer.references" as const },
                 { href: "/urunler", key: "nav.products" as const },
+                { href: "/blog", key: "blog.title" as const },
                 { href: "/iletisim", key: "nav.contact" as const },
               ].map((l) => (
                 <li key={l.href}>
@@ -113,6 +161,9 @@ export default function SiteFooter() {
               className="mt-4 text-left text-sm text-paper/60 underline decoration-paper/25 underline-offset-4 transition hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
               {{ tr:"Çerez tercihleri", fr:"Préférences cookies", en:"Cookie preferences", ar:"تفضيلات ملفات تعريف الارتباط", ru:"Настройки cookie", uk:"Налаштування файлів cookie" }[locale]}
             </button>
+            <div className="mt-4">
+              <SoundToggle />
+            </div>
           </div>
 
           <div>

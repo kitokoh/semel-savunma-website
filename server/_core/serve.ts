@@ -182,6 +182,27 @@ export function mountClient(app: Hono): void {
     return res;
   });
 
+  /**
+   * Langue choisie par le visiteur, lue dans le cookie `mes_locale`.
+   *
+   * Le client l'écrit quand on clique une langue dans l'en-tête. Le serveur ne
+   * peut pas lire `localStorage` : sans ce cookie, il renvoyait un francophone
+   * qui avait choisi le turc vers `/fr/...`, et l'écran se contredisait.
+   */
+  // Nom partagé avec le client (`client/src/i18n/I18nProvider.tsx`).
+  const COOKIE_NAME = "mes_locale";
+
+  function cookieLocale(header: string | undefined): Locale | null {
+    if (!header) return null;
+    for (const part of header.split(";")) {
+      const [name, ...rest] = part.trim().split("=");
+      if (name !== COOKIE_NAME) continue;
+      const value = decodeURIComponent(rest.join("=")).trim();
+      return (LOCALES as readonly string[]).includes(value) ? (value as Locale) : null;
+    }
+    return null;
+  }
+
   // SPA fallback : le HTML est enrichi par requête (titre, description,
   // canonical, hreflang, OG, JSON-LD, corps pré-rendu) selon la langue de l'URL.
   app.get("*", async (c) => {
@@ -193,7 +214,11 @@ export function mountClient(app: Hono): void {
     // et l'URL préfixée reste la seule adresse indexable.
     const barePath = c.req.path;
     if (splitLocale(barePath).prefixed === false && !isAssetPath(barePath)) {
-      const wanted = localeFromAcceptLanguage(c.req.header("accept-language"));
+      // Langue explicitement choisie sur le site (sélecteur de langue, cookie
+      // `mes_locale`) : elle passe avant l'en-tête du navigateur. Sans ça, un
+      // visiteur qui avait choisi une langue retombait sur celle de Chrome.
+      const chosen = cookieLocale(c.req.header("cookie"));
+      const wanted = chosen ?? localeFromAcceptLanguage(c.req.header("accept-language"));
       if (wanted && wanted !== DEFAULT_LOCALE) {
         const target = `/${wanted}${barePath === "/" ? "" : barePath}${new URL(c.req.url).search}`;
         c.header("Vary", "Accept-Language");

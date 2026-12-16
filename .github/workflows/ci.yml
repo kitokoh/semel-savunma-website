@@ -161,10 +161,11 @@ jobs:
     needs: [build-and-test, build-android, detect-apk-changes]
     if: >-
       always() &&
-      ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
        (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref_type == 'tag')) &&
       needs.build-and-test.result == 'success' &&
-      needs.build-android.result == 'success' &&
+      (needs.build-android.result == 'success' || (needs.detect-apk-changes.outputs.apk == 'false' && needs.build-android.result == 'skipped')) &&
       needs.detect-apk-changes.result == 'success'
     runs-on: ubuntu-latest
     concurrency:
@@ -419,3 +420,15 @@ jobs:
             echo "Échec : les deux téléchargements APK doivent exister et rester protégés par session (HTTP 401 sans connexion)."
             exit 1
           }
+
+      - name: Verify public domain, database and blog
+        run: |
+          set -euo pipefail
+          origin=https://semelsavunma.com.tr
+          curl -fsS --retry 3 --max-time 20 "$origin/api/health" | jq -e '.ok == true and .db.status == "ok"'
+          curl -fsSL --max-time 25 "$origin/fr/blog" -o /tmp/semel-blog.html
+          grep -q 'schema.org' /tmp/semel-blog.html
+          for route in latest.apk client/latest.apk; do
+            status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$origin/api/admin/mobile/$route")
+            [[ "$status" == "401" ]]
+          done

@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { posix } from "node:path";
 
 const migrationsDir = "drizzle/migrations";
-const journalPath = join(migrationsDir, "meta", "_journal.json");
+const journalPath = posix.join(migrationsDir, "meta", "_journal.json");
 const journal = JSON.parse(await readFile(journalPath, "utf8"));
 const files = (await readdir(migrationsDir)).filter((name) => name.endsWith(".sql")).sort();
 const tags = journal.entries.map((entry) => `${entry.tag}.sql`);

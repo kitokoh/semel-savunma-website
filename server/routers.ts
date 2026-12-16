@@ -14,6 +14,7 @@ import { db } from "./_core/db";
 import { users, userIdentities } from "../drizzle/schema";
 import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
+import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
 import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
@@ -1110,6 +1111,7 @@ const oauthAdminRouter = router({
 export const appRouter = router({
   auth: authRouter,
   cms: cmsRouter,
+  blog: blogRouter,
   products: productsRouter,
   inventory: inventoryRouter,
   quotes: quotesRouter,

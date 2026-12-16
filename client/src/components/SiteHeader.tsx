@@ -12,6 +12,7 @@ const NAV = [
   { href: "/kurumsal", key: "nav.company" as const },
   { href: "/kabiliyetler", key: "nav.capabilities" as const },
   { href: "/urunler", key: "nav.products" as const },
+  { href: "/blog", key: "blog.title" as const },
   { href: "/iletisim", key: "nav.contact" as const },
 ];
 

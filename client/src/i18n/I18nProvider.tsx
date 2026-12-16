@@ -10,6 +10,20 @@ import {
 import { DICTIONARIES, LOCALES, LOCALE_META, type Locale, type TranslationKey } from "./dictionary";
 
 const STORAGE_KEY = "mes.locale";
+/**
+ * Même choix, en cookie, pour que le SERVEUR le lise aussi.
+ *
+ * `localStorage` n'est pas envoyé avec la requête : sans ce cookie, le serveur
+ * redirigeait vers la langue du navigateur un visiteur qui en avait choisi une
+ * autre, et la page pré-rendue contredisait l'écran.
+ */
+const COOKIE_NAME = "mes_locale";
+
+function writeLocaleCookie(l: Locale) {
+  if (typeof document === "undefined") return;
+  // Un an, même origine, pas de valeur secrète : c'est une préférence d'affichage.
+  document.cookie = `${COOKIE_NAME}=${encodeURIComponent(l)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+}
 
 /** Contenu éditorial chargé depuis la base : `locale` → `clé` → valeur. */
 export type ContentMap = Partial<Record<Locale, Record<string, string>>>;
@@ -42,6 +56,23 @@ function localeFromPath(): Locale | null {
   return (LOCALES as readonly string[]).includes(seg) ? (seg as Locale) : null;
 }
 
+/**
+ * Le choix de langue du visiteur, quand il en a fait un explicitement.
+ *
+ * Distinct de la langue devinée à partir du navigateur : un visiteur turc dont
+ * le navigateur est en turc n'a rien choisi, alors qu'un francophone qui a
+ * cliqué sur « TR » a choisi. Seul le premier cas laisse la main au navigateur.
+ */
+function chosenLocale(): Locale | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return stored && (LOCALES as readonly string[]).includes(stored) ? (stored as Locale) : null;
+  } catch {
+    return null; // mode privé : aucun choix mémorisable
+  }
+}
+
 /** Langue du navigateur, restreinte aux langues publiées. */
 function browserLocale(): Locale | null {
   if (typeof navigator === "undefined") return null;
@@ -60,10 +91,10 @@ function browserLocale(): Locale | null {
  *
  * Règle : un visiteur n'entre JAMAIS dans une langue qui n'est pas la sienne.
  * - Une URL préfixée (`/fr/...`) fait foi : c'est elle qui porte le canonical.
+ * - Sinon, le choix explicite mémorisé (sélecteur de langue) : c'est une
+ *   décision du visiteur, elle passe avant une détection automatique.
  * - Sinon, la langue du navigateur : un francophone qui tape l'adresse du site
  *   sans préfixe voit le français, un russophone voit le russe.
- * - Le choix mémorisé ne sert que si le navigateur n'impose rien : il ne doit
- *   pas ramener en turc un visiteur dont la langue n'est pas proposée.
  * - Repli : le turc, langue d'origine du site (et sa version la plus complète).
  */
 function detectInitial(): Locale {
@@ -71,11 +102,14 @@ function detectInitial(): Locale {
   const fromPath = localeFromPath();
   if (fromPath) return fromPath;
 
+  // Le choix explicite du visiteur (sélecteur de langue) passe AVANT le
+  // navigateur : sans ça, un francophone qui a choisi le turc retombait sur le
+  // français à chaque page, et le choix ne tenait pas d'une visite à l'autre.
+  const chosen = chosenLocale();
+  if (chosen) return chosen;
+
   const nav = browserLocale();
   if (nav) return nav;
-
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (stored && (LOCALES as readonly string[]).includes(stored)) return stored as Locale;
   return "tr";
 }
 
@@ -106,13 +140,17 @@ export function I18nProvider({
     document.documentElement.dataset.locale = locale;
   }, [locale]);
 
-  // Si l'URL n'a pas de préfixe (lien ancien, arrivée sur `/`), on la réécrit
-  // vers la langue courante sans recharger : l'URL reste canonique.
+  // L'URL porte la langue : `/blog` devient `/fr/blog`. Sans cette réécriture,
+  // un visiteur dont le navigateur est en français restait sur `/blog`, où le
+  // serveur répond en turc (langue par défaut, celle de l'index pré-rendu) —
+  // le blog s'affichait donc en turc pour tout le monde.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!localeFromPath()) {
-      window.history.replaceState(null, "", pathWithLocale(locale));
-    }
+    const fromPath = localeFromPath();
+    if (fromPath === locale) return;
+    window.history.replaceState(null, "", pathWithLocale(locale));
+    // `replaceState` ne prévient pas le routeur : on le lui dit nous-mêmes.
+    window.dispatchEvent(new PopStateEvent("popstate"));
   }, [locale]);
 
   const setLocale = useCallback((l: Locale) => {
@@ -122,6 +160,7 @@ export function I18nProvider({
     } catch {
       /* private mode — the choice just won't persist */
     }
+    writeLocaleCookie(l);
     // Navigation réelle vers l'URL de la langue : le canonical et le hreflang
     // restent cohérents avec ce que l'utilisateur voit.
     if (typeof window !== "undefined") {

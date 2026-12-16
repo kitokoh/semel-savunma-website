@@ -7,6 +7,7 @@ import {
   ClipboardList,
   FileText,
   History,
+  Newspaper,
   Image,
   LayoutDashboard,
   LogOut,
@@ -59,6 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/contenu", key: "adm.content", icon: FileText },
       { href: "/admin/pages", key: "adm.pages", icon: PanelsTopLeft },
+      { href: "/admin/blog", key: "adm.blog", icon: Newspaper },
     ],
   },
   {

@@ -19,6 +19,9 @@ import LegacyRedirect from "./pages/LegacyRedirect";
 import Contact from "./pages/Contact";
 import Legal from "./pages/Legal";
 import InstitutionalRoute from "./pages/InstitutionalRoute";
+import Blog from "./pages/Blog";
+import BlogPost from "./pages/BlogPost";
+import { installNavigationSounds } from "./lib/sound";
 
 // ── Admin + portail client : chargés à la demande. ──
 // Un visiteur du site public ne télécharge jamais le code de l'administration
@@ -46,6 +49,7 @@ const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
 const AdminContent = lazy(() => import("./pages/admin/cms/AdminContent"));
+const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
 const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
 const AdminMedia = lazy(() => import("./pages/admin/cms/AdminMedia"));
 const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
@@ -253,6 +257,17 @@ function LocalizedRoutes() {
             <Contact />
           </PublicLayout>
         </Route>
+        {/* Blog d'entreprise : liste éditoriale + article. */}
+        <Route path="/blog">
+          <PublicLayout>
+            <Blog />
+          </PublicLayout>
+        </Route>
+        <Route path="/blog/:slug">
+          <PublicLayout>
+            <BlogPost />
+          </PublicLayout>
+        </Route>
         {/* Adresse du formulaire de contact du site d'origine. */}
         <Route path="/iletisim-formu">
           <PublicLayout>
@@ -372,6 +387,11 @@ function LocalizedRoutes() {
             <AdminMessages />
           </AdminOnly>
         </Route>
+        <Route path="/admin/blog">
+          <AdminOnly>
+            <AdminBlog />
+          </AdminOnly>
+        </Route>
         <Route path="/admin/contenu">
           <AdminOnly>
             <AdminContent />
@@ -469,6 +489,10 @@ function LocalizedRoutes() {
 }
 
 export default function App() {
+  // Retours sonores : un seul écouteur pour toute la navigation. Il ne joue
+  // rien tant que le visiteur n'a pas activé le son dans le pied de page.
+  useEffect(() => installNavigationSounds(), []);
+
   return (
     <>
       <PageTransition />

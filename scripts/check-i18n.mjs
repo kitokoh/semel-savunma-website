@@ -122,6 +122,12 @@ const SAME_AS_TR_OK = new Set([
   "topbar.location", // « Konya · Türkiye » : le nom du pays en turc est voulu
   "hero.kicker",
   "cat.search", // liste de sigles : NSN, P/N, platform…
+  // « Blog » s'écrit « Blog » en français, en anglais et en turc : ce n'est pas
+  // un oubli de traduction, c'est le même mot dans les trois langues.
+  "blog.title",
+  "adm.blog",
+  // Ligne d'auteur : la société et sa ville, identiques dans toutes les langues.
+  "blog.authorRole",
 ]);
 
 for (const locale of LOCALES) {

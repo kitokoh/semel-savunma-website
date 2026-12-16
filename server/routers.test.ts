@@ -173,3 +173,12 @@ describe("Dedicated administrator",()=>{
     }finally{vi.unstubAllEnvs()}
   });
 });
+
+describe("Blog permissions", () => {
+  it("requires an authenticated session for the editorial dashboard", async () => {
+    await expect(makeCaller(anonymous).blog.adminList()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+  it("denies editorial access to a customer", async () => {
+    await expect(makeCaller(client).blog.adminList()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
