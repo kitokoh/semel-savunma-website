@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 
@@ -39,6 +39,13 @@ function readConsent(): Consent | null {
 export default function CookieConsent() {
   const { locale, dir } = useI18n();
   const copy = COPY[locale] ?? COPY.en;
+  const titleId = useId();
+  const descriptionId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reopenButton = useRef<HTMLButtonElement>(null);
+  const focusHeading = useRef(false);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const restoreFocus = useRef(false);
   const [consent, setConsent] = useState<Consent | null>(null);
   const [visible, setVisible] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -59,12 +66,31 @@ export default function CookieConsent() {
   }, []);
 
   useEffect(() => {
-    const open = () => { setExpanded(true); setVisible(true); };
+    const open = () => {
+      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      focusHeading.current = true;
+      setExpanded(true);
+      setVisible(true);
+    };
     window.addEventListener("semel:cookie-preferences", open);
     return () => window.removeEventListener("semel:cookie-preferences", open);
   }, []);
 
+  useEffect(() => {
+    if (visible && expanded && focusHeading.current) {
+      focusHeading.current = false;
+      heading.current?.focus();
+    } else if (!visible && restoreFocus.current) {
+      restoreFocus.current = false;
+      const target = returnFocus.current;
+      returnFocus.current = null;
+      if (target?.isConnected && target !== document.body) target.focus();
+      else reopenButton.current?.focus();
+    }
+  }, [visible, expanded]);
+
   function save(nextAnalytics: boolean, nextMarketing: boolean) {
+    restoreFocus.current = true;
     const value: Consent = { version: CONSENT_VERSION, analytics: nextAnalytics, marketing: nextMarketing, savedAt: Date.now() };
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(value))}; Path=/; Max-Age=${MAX_AGE}; SameSite=Lax${secure}`;
@@ -75,7 +101,13 @@ export default function CookieConsent() {
   }
 
   if (!visible && consent) return (
-    <button type="button" onClick={() => { setAnalytics(consent.analytics); setMarketing(consent.marketing); setExpanded(true); setVisible(true); }}
+    <button ref={reopenButton} type="button" onClick={() => {
+      setAnalytics(consent.analytics);
+      setMarketing(consent.marketing);
+      focusHeading.current = true;
+      setExpanded(true);
+      setVisible(true);
+    }}
       className="fixed bottom-4 left-4 z-[70] rounded-full border border-paper/20 bg-ink px-4 py-2 text-xs font-semibold text-paper shadow-lg transition hover:border-brand hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" dir={dir}>
       {copy.reopen}
     </button>
@@ -83,13 +115,22 @@ export default function CookieConsent() {
   if (!visible) return null;
 
   return (
-    <section role="region" aria-label={copy.title} aria-live="polite" dir={dir}
+    <section role="region" aria-labelledby={titleId} aria-describedby={descriptionId} aria-live="polite" dir={dir}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !consent) return;
+        event.preventDefault();
+        setAnalytics(consent.analytics);
+        setMarketing(consent.marketing);
+        restoreFocus.current = true;
+        setExpanded(false);
+        setVisible(false);
+      }}
       className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-h-[min(85vh,42rem)] max-w-3xl overflow-y-auto border border-ink/10 bg-paper p-5 text-ink shadow-[0_20px_80px_rgba(7,15,30,.28)] sm:inset-x-6 sm:bottom-6 sm:p-7">
       <div className="flex items-start justify-between gap-5">
         <div>
           <p className="mb-2 font-mono text-[0.625rem] uppercase tracking-[0.18em] text-brand">Semel Savunma</p>
-          <h2 className="font-display text-xl font-semibold sm:text-2xl">{copy.title}</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="font-display text-xl font-semibold sm:text-2xl">{copy.title}</h2>
+          <p id={descriptionId} className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
           <Link href="/yasal/gizlilik-ve-guvenlik" className="mt-2 inline-block text-xs font-medium text-brand underline underline-offset-4">{copy.privacy}</Link>
         </div>
         <button type="button" aria-label={copy.reject} onClick={() => save(false, false)} className="rounded p-2 text-xl text-muted-foreground hover:bg-ink/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">×</button>
@@ -101,7 +142,7 @@ export default function CookieConsent() {
       </div>}
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={() => save(false, false)} className="btn btn--ghost min-h-11">{copy.reject}</button>
-        {expanded ? <button type="button" onClick={() => save(analytics, marketing)} className="btn btn--ghost min-h-11">{copy.save}</button> : <button type="button" onClick={() => setExpanded(true)} className="btn btn--ghost min-h-11">{copy.customize}</button>}
+        {expanded ? <button type="button" onClick={() => save(analytics, marketing)} className="btn btn--ghost min-h-11">{copy.save}</button> : <button type="button" onClick={() => { focusHeading.current = true; setExpanded(true); }} className="btn btn--ghost min-h-11">{copy.customize}</button>}
         <button type="button" onClick={() => save(true, true)} className="btn btn--dark min-h-11">{copy.accept}</button>
       </div>
     </section>

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:barcode/barcode.dart' as barcode;
@@ -44,15 +45,24 @@ class _SemelStockAppState extends State<SemelStockApp> {
   @override
   void initState() {
     super.initState();
+    localeCode = AppStrings.resolveLocale(
+      null,
+      WidgetsBinding.instance.platformDispatcher.locales,
+    );
     _restore();
   }
 
   Future<void> _restore() async {
-    final savedLocale = await api.localPreference('locale');
-    if (savedLocale != null &&
-        const ['fr', 'en', 'tr', 'uk'].contains(savedLocale)) {
-      localeCode = savedLocale;
+    String? savedLocale;
+    try {
+      savedLocale = await api.localPreference('locale');
+    } catch (_) {
+      // App startup must not depend on the device preference store.
     }
+    localeCode = AppStrings.resolveLocale(
+      savedLocale,
+      WidgetsBinding.instance.platformDispatcher.locales,
+    );
     identity = await _identify();
     role = identity?['role']?.toString() ?? 'client';
     signedIn = identity != null;
@@ -60,7 +70,11 @@ class _SemelStockAppState extends State<SemelStockApp> {
   }
 
   Future<void> _setLocale(String code) async {
-    if (!const ['fr', 'en', 'tr', 'uk'].contains(code)) return;
+    if (!AppStrings.supportedLocales.any(
+      (locale) => locale.languageCode == code,
+    )) {
+      return;
+    }
     setState(() => localeCode = code);
     await api.setLocalPreference('locale', code);
   }

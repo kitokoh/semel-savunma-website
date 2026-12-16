@@ -20,6 +20,15 @@ class AppStrings {
     Locale('uk'),
   ];
 
+  static String resolveLocale(String? saved, Iterable<Locale> deviceLocales) {
+    final supported = supportedLocales.map((locale) => locale.languageCode);
+    if (saved != null && supported.contains(saved)) return saved;
+    for (final locale in deviceLocales) {
+      if (supported.contains(locale.languageCode)) return locale.languageCode;
+    }
+    return supportedLocales.first.languageCode;
+  }
+
   static const _values = <String, Map<String, String>>{
     'uk': {
       'language': 'Мова',
