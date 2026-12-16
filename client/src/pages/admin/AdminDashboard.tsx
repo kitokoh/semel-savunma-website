@@ -16,7 +16,6 @@ import {
   MessageSquare,
   Package,
   Plug,
-  KeyRound,
   Settings,
   ShieldCheck,
   ShoppingCart,
@@ -72,8 +71,8 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/reglages", key: "adm.settings", icon: Settings },
       { href: "/admin/historique", key: "adm.history", icon: History },
       { href: "/admin/emails", key: "adm.emails", icon: Mail },
+      // Les modes de connexion client sont un onglet de la page Intégrations.
       { href: "/admin/integrations", key: "adm.integrations", icon: Plug },
-      { href: "/admin/connexions", key: "adm.loginProviders", icon: KeyRound },
     ],
   },
 ];

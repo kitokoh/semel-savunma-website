@@ -425,6 +425,12 @@ function LocalizedRoutes() {
         <Route path="/admin/integrations">
           <AdminOnly><AdminIntegrations /></AdminOnly>
         </Route>
+        <Route path="/admin/integrations/*">
+          <AdminOnly><AdminIntegrations /></AdminOnly>
+        </Route>
+        {/* Les modes de connexion client (fournisseurs OAuth) sont un onglet
+            de la page Intégrations. L'ancienne adresse /admin/connexions reste
+            valide : elle redirige vers /admin/integrations. */}
         <Route path="/admin/connexions">
           <AdminOnly><AdminLoginProviders /></AdminOnly>
         </Route>

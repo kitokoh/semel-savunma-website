@@ -11,12 +11,22 @@ const COPY = {
   ru: { title:"Каналы уведомлений", intro:"Подключите почту и WhatsApp Business. Ключи API шифруются и больше не отображаются.", email:"Почта · Resend", wa:"WhatsApp Business · Meta Cloud API", key:"Ключ API (введите для замены)", keyHelp:"Шифруется на сервере; пустое поле сохраняет текущий ключ.", testTo:"Получатель теста", save:"Сохранить подключение", test:"Отправить тест", ready:"Подключено", missing:"Нужна настройка", phoneId:"Meta Phone Number ID", adminPhone:"Внутренний WhatsApp (+...)", version:"Версия Graph API", newTemplate:"Одобренный шаблон · новый заказ", statusTemplate:"Одобренный шаблон · обновление клиента", photoTemplate:"Одобренный шаблон · фото отправки", testTemplate:"Одобренный шаблон для теста", guidance:"В Meta Business подключите номер к WhatsApp Cloud API, создайте и подтвердите шаблоны выше, выдайте токену whatsapp_business_messaging. Перед WhatsApp-сообщениями требуется согласие клиента.", saved:"Настройки сохранены.", clear:"Удалить сохранённый ключ", customer:"Сообщения клиенту в WhatsApp отправляются только при его согласии.", emailRouting:"Маршрутизация почты и события", emailRecipient:"Получатель заказов и обращений", emailFrom:"Подтверждённый адрес отправителя", notifyNewOrders:"Уведомлять о каждом новом заказе", notifyOrderStatus:"Отправлять клиенту изменения статуса", notifyQuotes:"Уведомлять о запросах цены", notifyReturns:"Уведомлять о возвратах", saveRouting:"Сохранить маршрутизацию" },
 } as const;
 
+// Libellés de l'onglet « Modes de connexion » (fournisseurs OAuth côté client).
+// Les noms de fournisseurs sont des noms propres : seuls les textes d'aide changent.
+const LOGIN_COPY = {
+  fr: { tab:"Modes de connexion", intro:"Un client peut créer un compte avec son adresse e-mail, ou se connecter avec un fournisseur ci-dessous. Les identifiants sont chiffrés en base et ne quittent jamais le serveur. Un fournisseur apparaît sur la page de connexion dès que son identifiant client et son secret sont enregistrés.", none:"Aucun fournisseur configuré pour l'instant : seule la connexion par e-mail fonctionne.", clientId:"Identifiant client", secret:"Secret (saisie pour remplacer)", scope:"Portées demandées", save:"Enregistrer", enable:"Activer", disable:"Désactiver", saved:"Enregistré.", failed:"Échec de l'enregistrement.", client:"Connexion des clients", configured:"Configuré", notConfigured:"À configurer" },
+  en: { tab:"Sign-in methods", intro:"A customer can create an account with an email address, or sign in with a provider below. Credentials are encrypted in the database and never leave the server. A provider appears on the sign-in page as soon as its client ID and secret are saved.", none:"No provider configured yet: only email sign-in works.", clientId:"Client ID", secret:"Secret (enter to replace)", scope:"Requested scopes", save:"Save", enable:"Enable", disable:"Disable", saved:"Saved.", failed:"Saving failed.", client:"Customer sign-in", configured:"Configured", notConfigured:"Needs setup" },
+  tr: { tab:"Giriş yöntemleri", intro:"Müşteri e-posta ile hesap açabilir veya aşağıdaki sağlayıcılarla giriş yapabilir. Kimlik bilgileri veritabanında şifrelenir ve sunucudan çıkmaz. Sağlayıcı, istemci kimliği ve gizli anahtarı kaydedildiğinde giriş sayfasında görünür.", none:"Henüz sağlayıcı yapılandırılmadı: yalnızca e-posta ile giriş çalışır.", clientId:"İstemci kimliği", secret:"Gizli anahtar (değiştirmek için girin)", scope:"İstenen kapsamlar", save:"Kaydet", enable:"Etkinleştir", disable:"Devre dışı bırak", saved:"Kaydedildi.", failed:"Kaydetme başarısız.", client:"Müşteri girişi", configured:"Yapılandırıldı", notConfigured:"Kurulum gerekli" },
+  ar: { tab:"طرق تسجيل الدخول", intro:"يمكن للعميل إنشاء حساب بالبريد الإلكتروني أو تسجيل الدخول بأحد المزودين أدناه. تُشفَّر بيانات الاعتماد في قاعدة البيانات ولا تغادر الخادم. يظهر المزود في صفحة الدخول بعد حفظ معرّف العميل والسر.", none:"لا يوجد مزود مُعدّ بعد: يعمل تسجيل الدخول بالبريد فقط.", clientId:"معرّف العميل", secret:"السر (أدخله للاستبدال)", scope:"النطاقات المطلوبة", save:"حفظ", enable:"تفعيل", disable:"تعطيل", saved:"تم الحفظ.", failed:"فشل الحفظ.", client:"تسجيل دخول العملاء", configured:"مُعدّ", notConfigured:"يتطلب الإعداد" },
+  ru: { tab:"Способы входа", intro:"Клиент может создать аккаунт по электронной почте или войти через провайдера ниже. Учётные данные шифруются в базе и не покидают сервер. Провайдер появляется на странице входа после сохранения идентификатора клиента и секрета.", none:"Провайдеры пока не настроены: работает только вход по почте.", clientId:"Идентификатор клиента", secret:"Секрет (введите для замены)", scope:"Запрошенные области", save:"Сохранить", enable:"Включить", disable:"Отключить", saved:"Сохранено.", failed:"Не удалось сохранить.", client:"Вход клиентов", configured:"Настроено", notConfigured:"Нужна настройка" },
+} as const;
+
 type Provider = "resend" | "whatsapp";
 type Draft = { secret: string; clearSecret: boolean; to: string; settings: Record<string, string> };
 const EMPTY: Record<Provider, Draft> = { resend:{secret:"",clearSecret:false,to:"",settings:{}}, whatsapp:{secret:"",clearSecret:false,to:"",settings:{graphApiVersion:"v27.0"}} };
 
 export default function AdminIntegrations() {
-  const { t, locale } = useI18n(); const copy = COPY[locale==="uk"?"en":locale] ?? COPY.fr;
+  const { t, locale } = useI18n(); const copy = COPY[locale==="uk"?"en":locale] ?? COPY.fr; const loginCopy = LOGIN_COPY[locale==="uk"?"en":locale] ?? LOGIN_COPY.fr;
   const status = trpc.integrations.status.useQuery(); const utils = trpc.useUtils();
   const mailSettings = trpc.cms.adminSettings.useQuery();
   const [mailDraft, setMailDraft] = useState<Record<string,string>>({});
@@ -24,6 +34,7 @@ export default function AdminIntegrations() {
   const saveMail = trpc.cms.saveSettings.useMutation({onSuccess:()=>{setMessage(v=>({...v,resend:copy.saved}));void utils.cms.adminSettings.invalidate();},onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const [draft,setDraft] = useState<Record<Provider,Draft>>(EMPTY);
   const [message,setMessage] = useState<Record<Provider,string>>({resend:"",whatsapp:""});
+  const [activeTab, setActiveTab] = useState<"channels"|"login">("channels");
   const save = trpc.integrations.save.useMutation({onSuccess:(_,input)=>{setDraft((v)=>({...v,[input.provider]:{...v[input.provider],secret:"",clearSecret:false}}));setMessage((v)=>({...v,[input.provider]:copy.saved}));void utils.integrations.status.invalidate();},onError:(e,input)=>setMessage((v)=>({...v,[input.provider]:e.message}))});
   const testEmail=trpc.integrations.testEmail.useMutation({onSuccess:(r)=>setMessage(v=>({...v,resend:r.sent?"E-mail de test envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const testWa=trpc.integrations.testWhatsApp.useMutation({onSuccess:(r)=>setMessage(v=>({...v,whatsapp:r.sent?"Message WhatsApp envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,whatsapp:e.message}))});
@@ -36,5 +47,244 @@ export default function AdminIntegrations() {
   const setMail = (key:string,value:string) => setMailDraft(v=>({...v,[key]:value}));
   const field = (key:string,label:string) => <label key={key} className="text-xs text-paper/55">{label}<input type={key === "email.recipient" ? "email" : "text"} value={mailDraft[key] ?? ""} onChange={e=>setMail(key,e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>;
   const toggle = (key:string,label:string) => <label key={key} className="flex items-center gap-2 text-sm text-paper/65"><input type="checkbox" checked={(mailDraft[key] ?? "true") === "true"} onChange={e=>setMail(key,e.target.checked?"true":"false")} />{label}</label>;
-  return <AdminShell><div className="mb-6"><p className="eyebrow mb-1">{t("adm.navSystem")}</p><h2 className="font-display text-2xl font-semibold text-paper">{copy.title}</h2><p className="mt-2 max-w-3xl text-sm text-paper/55">{copy.intro}</p></div><section className="mb-5 border border-paper/15 bg-steel p-5"><div className="mb-4"><h3 className="font-display text-xl text-paper">{copy.emailRouting}</h3><p className="mt-1 text-xs text-paper/45">{copy.intro}</p></div>{mailSettings.isLoading?<p className="text-sm text-paper/50">{t("adm.loading")}</p>:<><div className="grid gap-3 sm:grid-cols-2">{field("email.recipient",copy.emailRecipient)}{field("email.from",copy.emailFrom)}</div><div className="mt-4 grid gap-3 sm:grid-cols-2">{toggle("email.notify.newOrders",copy.notifyNewOrders)}{toggle("email.notify.orderStatus",copy.notifyOrderStatus)}{toggle("email.notify.quotes",copy.notifyQuotes)}{toggle("email.notify.returns",copy.notifyReturns)}</div><button type="button" disabled={saveMail.isPending||mailRows.length===0} onClick={()=>saveMail.mutate({items:mailRows.map(row=>({key:row.key,value:mailDraft[row.key]??row.value,label:row.label,group:row.group,kind:row.kind as "text"|"textarea"|"email"|"tel"|"url"|"toggle"}))})} className="btn btn--primary btn--sm mt-4">{copy.saveRouting}</button></>}</section>{status.isLoading?<p className="text-paper/50">{t("adm.loading")}</p>:<div className="grid gap-5 lg:grid-cols-2">{panel("resend")}{panel("whatsapp")}</div>}</AdminShell>;
+  return (
+    <AdminShell>
+      <div className="mb-6">
+        <p className="eyebrow mb-1">{t("adm.navSystem")}</p>
+        <h2 className="font-display text-2xl font-semibold text-paper">{copy.title}</h2>
+        <p className="mt-2 max-w-3xl text-sm text-paper/55">{copy.intro}</p>
+      </div>
+      {/* Onglets : canaux de notification · modes de connexion des clients.
+          La page des fournisseurs OAuth vit désormais ici (elle était une
+          entrée séparée du menu admin). */}
+      <div role="tablist" aria-label={copy.title} className="mb-5 flex flex-wrap gap-1 border-b border-paper/15">
+        {(["channels","login"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            onClick={() => setActiveTab(tab)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${activeTab === tab ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper/80"}`}
+          >
+            {tab === "channels" ? copy.title : loginCopy.tab}
+          </button>
+        ))}
+      </div>
+      {activeTab === "login" ? <LoginProvidersSection copy={loginCopy} /> : (
+        <div>
+          <section className="mb-5 border border-paper/15 bg-steel p-5"><div className="mb-4"><h3 className="font-display text-xl text-paper">{copy.emailRouting}</h3><p className="mt-1 text-xs text-paper/45">{copy.intro}</p></div>{mailSettings.isLoading?<p className="text-sm text-paper/50">{t("adm.loading")}</p>:<><div className="grid gap-3 sm:grid-cols-2">{field("email.recipient",copy.emailRecipient)}{field("email.from",copy.emailFrom)}</div><div className="mt-4 grid gap-3 sm:grid-cols-2">{toggle("email.notify.newOrders",copy.notifyNewOrders)}{toggle("email.notify.orderStatus",copy.notifyOrderStatus)}{toggle("email.notify.quotes",copy.notifyQuotes)}{toggle("email.notify.returns",copy.notifyReturns)}</div><button type="button" disabled={saveMail.isPending||mailRows.length===0} onClick={()=>saveMail.mutate({items:mailRows.map(row=>({key:row.key,value:mailDraft[row.key]??row.value,label:row.label,group:row.group,kind:row.kind as "text"|"textarea"|"email"|"tel"|"url"|"toggle"}))})} className="btn btn--primary btn--sm mt-4">{copy.saveRouting}</button></>}</section>
+          {status.isLoading?<p className="text-paper/50">{t("adm.loading")}</p>:<div className="grid gap-5 lg:grid-cols-2">{panel("resend")}{panel("whatsapp")}</div>}
+        </div>
+      )}
+    </AdminShell>
+  );
+}
+
+// Fournisseurs de connexion proposés d'emblée. Les identifiants se saisissent
+// ici et sont stockés chiffrés : un fournisseur n'apparaît sur la page de
+// connexion que lorsque son identifiant client ET son secret sont enregistrés.
+const SUGGESTIONS = [
+  { provider: "google", label: "Google", hint: "console.cloud.google.com → Identifiants OAuth 2.0" },
+  { provider: "facebook", label: "Facebook", hint: "developers.facebook.com → Connexion Facebook" },
+  { provider: "microsoft", label: "Microsoft", hint: "entra.microsoft.com → Inscriptions d'applications" },
+  { provider: "apple", label: "Apple", hint: "developer.apple.com → Identifiers → Services ID" },
+  { provider: "github", label: "GitHub", hint: "github.com/settings/developers → OAuth Apps" },
+  { provider: "linkedin", label: "LinkedIn", hint: "linkedin.com/developers → Auth" },
+  { provider: "twitter", label: "X", hint: "developer.x.com → Apps → OAuth 2.0" },
+  { provider: "yandex", label: "Yandex", hint: "oauth.yandex.com → Créer une application" },
+  { provider: "custom", label: "Autre fournisseur", hint: "Adresses OIDC saisies à la main" },
+] as const;
+
+type LoginCopy = Record<keyof (typeof LOGIN_COPY)["fr"], string>;
+
+type ProviderRow = {
+  provider: string;
+  label: string;
+  configured: boolean;
+  enabled: boolean;
+  clientId: string;
+  hasSecret: boolean;
+  scope: string;
+  authorizeUrl: string;
+  tokenUrl: string;
+  userInfoUrl: string;
+  redirectUri: string;
+};
+
+function LoginProvidersSection({ copy }: { copy: LoginCopy }) {
+  const utils = trpc.useUtils();
+  const providers = trpc.oauth.providers.useQuery();
+  const save = trpc.oauth.save.useMutation({
+    onSuccess: async () => {
+      await utils.oauth.providers.invalidate();
+    },
+  });
+
+  const rows = (providers.data ?? []) as ProviderRow[];
+  const known = new Set(rows.map((r) => r.provider));
+  const all = [
+    ...SUGGESTIONS.map((s) => ({ ...s, row: rows.find((r) => r.provider === s.provider) })),
+    ...rows.filter((r) => !SUGGESTIONS.some((s) => s.provider === r.provider)).map((r) => ({ provider: r.provider, label: r.label, hint: "", row: r })),
+  ];
+
+  return (
+    <div className="space-y-4 text-paper">
+      <div className="border border-paper/15 bg-steel p-5">
+        <h3 className="font-display text-xl text-paper">{copy.client}</h3>
+        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-paper/60">{copy.intro}</p>
+        {known.size === 0 && !providers.isLoading && (
+          <p className="mt-3 border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">{copy.none}</p>
+        )}
+      </div>
+
+      {all.map((entry) => (
+        <ProviderCard
+          key={entry.provider}
+          provider={entry.provider}
+          label={entry.label}
+          hint={entry.hint}
+          copy={copy}
+          row={entry.row}
+          saving={save.isPending}
+          onSave={(values) => save.mutateAsync({ provider: entry.provider, ...values })}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ProviderCard({
+  provider,
+  label,
+  hint,
+  copy,
+  row,
+  saving,
+  onSave,
+}: {
+  provider: string;
+  label: string;
+  hint: string;
+  copy: LoginCopy;
+  row?: ProviderRow;
+  saving: boolean;
+  onSave: (values: {
+    clientId?: string;
+    secret?: string;
+    enabled?: boolean;
+    scope?: string;
+    authorizeUrl?: string;
+    tokenUrl?: string;
+    userInfoUrl?: string;
+    redirectUri?: string;
+  }) => Promise<unknown>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [clientId, setClientId] = useState(row?.clientId ?? "");
+  const [secret, setSecret] = useState("");
+  const [scope, setScope] = useState(row?.scope ?? "");
+  const [authorizeUrl, setAuthorizeUrl] = useState(row?.authorizeUrl ?? "");
+  const [tokenUrl, setTokenUrl] = useState(row?.tokenUrl ?? "");
+  const [userInfoUrl, setUserInfoUrl] = useState(row?.userInfoUrl ?? "");
+  const [redirectUri, setRedirectUri] = useState(row?.redirectUri ?? "");
+  const [done, setDone] = useState<string | null>(null);
+
+  const configured = Boolean(row?.configured);
+  const redirect = row?.redirectUri ?? `/api/auth/${provider}/callback`;
+
+  async function submit() {
+    setDone(null);
+    try {
+      await onSave({
+        clientId,
+        ...(secret.trim() ? { secret: secret.trim() } : {}),
+        scope,
+        authorizeUrl,
+        tokenUrl,
+        userInfoUrl,
+        redirectUri,
+      });
+      setSecret("");
+      setDone(copy.saved);
+    } catch (e) {
+      setDone(e instanceof Error ? e.message : copy.failed);
+    }
+  }
+
+  async function toggle() {
+    await onSave({ enabled: !row?.enabled });
+  }
+
+  return (
+    <div className="border border-paper/15 bg-steel">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left"
+      >
+        <span>
+          <span className="font-display text-base text-paper">{label}</span>
+          {hint && <span className="mt-1 block font-mono text-[0.625rem] text-paper/40">{hint}</span>}
+        </span>
+        <span className={`text-xs ${configured ? (row?.enabled ? "text-emerald-300" : "text-amber-200") : "text-paper/40"}`}>
+          {configured ? (row?.enabled ? copy.configured : copy.disable) : copy.notConfigured}
+        </span>
+      </button>
+
+      {open && (
+        <div className="grid gap-3 border-t border-paper/10 px-5 py-4 sm:grid-cols-2">
+          <label className="block text-xs text-paper/60">
+            {copy.clientId}
+            <input value={clientId} onChange={(e) => setClientId(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+          </label>
+
+          <label className="block text-xs text-paper/60">
+            {copy.secret}
+            <input type="password" autoComplete="new-password" value={secret} onChange={(e) => setSecret(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+          </label>
+
+          <p className="font-mono text-[0.625rem] text-paper/40 sm:col-span-2" dir="ltr">
+            {redirect}
+          </p>
+
+          {provider === "custom" && (
+            <>
+              <label className="block text-xs text-paper/60">
+                Authorize URL
+                <input value={authorizeUrl} onChange={(e) => setAuthorizeUrl(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+              </label>
+              <label className="block text-xs text-paper/60">
+                Token URL
+                <input value={tokenUrl} onChange={(e) => setTokenUrl(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+              </label>
+              <label className="block text-xs text-paper/60">
+                UserInfo URL
+                <input value={userInfoUrl} onChange={(e) => setUserInfoUrl(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+              </label>
+              <label className="block text-xs text-paper/60">
+                Redirect URI
+                <input value={redirectUri} onChange={(e) => setRedirectUri(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+              </label>
+            </>
+          )}
+
+          <label className="block text-xs text-paper/60">
+            {copy.scope}
+            <input value={scope} onChange={(e) => setScope(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />
+          </label>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button type="button" onClick={submit} disabled={saving} className="btn btn--primary btn--sm">{copy.save}</button>
+            {configured && (
+              <button type="button" onClick={toggle} disabled={saving} className="border border-paper/25 px-3 py-2 text-xs text-paper/70 hover:border-paper/40 hover:text-paper">
+                {row?.enabled ? copy.disable : copy.enable}
+              </button>
+            )}
+            {done && <span className="text-xs text-paper/60">{done}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
