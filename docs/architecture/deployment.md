@@ -21,16 +21,14 @@ flowchart TB
     LANVite -->|proxy local| HonoDev
   end
 
-  subgraph Prod["Production — cible Docker / Cloud Run"]
+  subgraph Prod["Production — VDS Verinox"]
     Public["Navigateur Internet"]
-    Run["Cloud Run<br/>un conteneur Node · Hono + SPA"]
-    ProdDB[("PostgreSQL managé")]
-    Secrets["Secrets de la plateforme<br/>DATABASE_URL · JWT_SECRET"]
-    Mail["Resend (facultatif)"]
-    Public -->|HTTPS| Run
+    Caddy["Caddy<br/>HTTPS · reverse proxy"]
+    Run["Docker Compose<br/>Node · Hono + SPA"]
+    ProdDB[("PostgreSQL 17<br/>volume persistant")]
+    Public -->|HTTPS| Caddy
+    Caddy -->|réseau Docker| Run
     Run --> ProdDB
-    Run -.-> Secrets
-    Run -.-> Mail
   end
 ```
 
@@ -77,7 +75,7 @@ Ce mode est destiné à un réseau de confiance et n’équivaut pas à un dépl
 Internet : pas de domaine public, de terminaison TLS ou de disponibilité
 garantie.
 
-## Production Docker / Cloud Run
+## Production Docker Compose / VDS Verinox
 
 Le `Dockerfile` multi-étape :
 
@@ -86,37 +84,43 @@ Le `Dockerfile` multi-étape :
 3. crée une image d’exécution Node 22 minimale et non-root ;
 4. démarre un seul processus Hono, qui sert l’API et `dist/public`.
 
-Le conteneur ne conserve pas ses fichiers modifiés entre deux déploiements.
-PostgreSQL doit être un service distinct et persistant. Les octets de la
-médiathèque CMS résident en base.
+La production est hébergée sur le VDS Verinox (`193.111.76.178`). Docker Compose
+gère l’application, PostgreSQL et Caddy ; Caddy termine HTTPS et transmet les
+requêtes à Hono. L’application écoute localement sur `127.0.0.1:3000`. PostgreSQL
+utilise le volume Docker persistant `semel_postgres_data` et n’est pas exposé
+directement à Internet. Les octets de la médiathèque CMS résident en base.
+
+Lors d’une connexion administrative le 16 décembre 2026, la console a affiché
+`psql (17.12)`. Cela établit la version du client `psql` utilisé pour cette
+session, pas à lui seul la version exacte du serveur. Pour confirmer celle-ci,
+exécuter `SELECT version();` dans PostgreSQL. L’image de production est définie
+dans `docker-compose.production.yml` comme `postgres:17-alpine`.
 
 ### Ordre de déploiement
 
-1. Provisionner le projet Cloud, Artifact Registry et une base PostgreSQL
-   persistante.
-2. Activer les API Cloud Run, Cloud Build, Artifact Registry et Secret Manager.
-   Créer les secrets `DATABASE_URL` et `JWT_SECRET` dans le gestionnaire de
-   secrets. Accorder l’accès au compte de service Cloud Run. Ajouter
-   `RESEND_API_KEY` uniquement si les e-mails sont utilisés.
-3. Vérifier la cible de la base et effectuer une sauvegarde.
-4. Depuis un runner de déploiement contrôlé qui a les migrations du dépôt,
-   appliquer `pnpm run db:migrate` avec l’URL de production. Le runtime Docker
-   embarque les fichiers `drizzle/migrations` pour le contrôle de santé, mais
-   pas `drizzle-kit` : cette étape doit donc précéder le déploiement, depuis le
-   dépôt et hors du conteneur d’exécution.
-5. Construire et publier l’image, puis déployer le service Cloud Run avec
-   `NODE_ENV=production`, `PORT` fourni par la plateforme, `SITE_URL` et les
-   secrets nécessaires.
-6. Vérifier `/api/health`, les pages publiques, la session admin et les appels
-   métier après le déploiement.
+1. Fusionner les changements validés dans `main`. Ce push exécute les contrôles
+   CI ; il ne déploie pas automatiquement la production.
+2. Créer un release GitHub à partir d’un tag. Le déploiement doit être demandé
+   explicitement dans le release (`[deploy-production]`) ou via le lancement
+   manuel autorisé pour un tag.
+3. Le workflow construit l’application, sauvegarde PostgreSQL puis lance les
+   migrations versionnées avant la bascule. Les migrations doivent être
+   ajoutées sans réécrire l’historique ; les données et les contenus modifiés
+   depuis l’administration doivent rester préservés.
+4. Le rollout démarre et contrôle la nouvelle version avant de la laisser
+   servir le trafic. Les APK ne sont recompilés et remplacés que si les fichiers
+   mobile, l’API, la base ou le front concernés ont changé.
+5. Vérifier `/api/health` (`db.status: ok`), les pages publiques, la connexion
+   admin et client, les opérations métier et les deux routes APK protégées.
+   Un workflow vert n’est pas une preuve de déploiement si le job de déploiement
+   est indiqué comme ignoré.
 
-Utiliser `DB_DRIVER=http` uniquement avec une URL PostgreSQL compatible avec le
-pilote HTTP Neon. Les autres bases PostgreSQL utilisent le pilote TCP
-(`DB_DRIVER=tcp` ou valeur par défaut). `drizzle-kit migrate` se connecte en
-TCP : fournir une URL directe adaptée au runner de migration.
+La VDS utilise `DB_DRIVER=tcp`. Le service de migration du fichier
+`docker-compose.production.yml` partage le réseau Docker de PostgreSQL. Ne
+remplacez jamais l’URL de production par celle de la base locale.
 
-Si l’intégration Resend est activée, ajouter aussi
-`RESEND_API_KEY=RESEND_API_KEY:latest` aux secrets injectés dans Cloud Run.
+Si l’intégration Resend est activée, configurez sa clé dans `/opt/semel/.env`
+sur la VDS. Ne copiez jamais les secrets dans Git ou dans ce document.
 
 ### Variables par environnement
 
@@ -124,8 +128,8 @@ Si l’intégration Resend est activée, ajouter aussi
 |---|---|---|
 | `DATABASE_URL` | Facultative pour la page publique ; locale sur `5433` pour les fonctions DB | Obligatoire, secret |
 | `JWT_SECRET` | Repli non sûr réservé au développement si absent | Obligatoire, secret fort et stable |
-| `DB_DRIVER` | `tcp` pour PostgreSQL local | `http` pour Neon serverless ; sinon `tcp` |
-| `PORT` / `API_PORT` | Ports de Vite / Hono lus depuis `.env` | `PORT` fourni par la plateforme |
+| `DB_DRIVER` | `tcp` pour PostgreSQL local | `tcp` sur la VDS |
+| `PORT` / `API_PORT` | Ports de Vite / Hono lus depuis `.env` | `3000` dans le conteneur, lié à `127.0.0.1` sur l’hôte |
 | `SITE_URL` | Facultative pour les essais locaux | URL HTTPS canonique |
 | `RESEND_API_KEY` | Facultative | Facultative, secret si l’e-mail est activé |
 | `QUOTE_NOTIFY_EMAIL` | Facultative | Destinataire des demandes de devis |
@@ -136,5 +140,6 @@ de CI. Configurez les valeurs de production dans un gestionnaire de secrets.
 ## Guide opératoire
 
 La page [`deployer.html`](../../deployer.html) prépare des commandes de
-démarrage local, réseau local et Cloud Run. Elle ne modifie aucun pare-feu, ne
-crée aucun service distant et ne lance pas de commande automatiquement.
+démarrage local et réseau local. Le déploiement de production suit le workflow
+GitHub Actions et les contrôles décrits ci-dessus ; la page ne modifie aucun
+pare-feu et ne lance aucune commande distante.
