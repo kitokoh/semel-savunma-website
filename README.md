@@ -16,7 +16,7 @@ Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 
 - **Front** : React 19 + Vite + Tailwind v4 + wouter
 - **API** : tRPC sur Hono (`/trpc`)
-- **Base** : PostgreSQL via Drizzle ORM
+- **Base** : PostgreSQL 17 via Drizzle ORM ; la console PostgreSQL de la VDS a affiché le client `psql 17.12` le 16 décembre 2026. La version exacte du serveur reste à confirmer avec `SELECT version()`.
 - **Auth** : e-mail / mot de passe, cookie de session, rôles `user` / `admin`
 - **E-mail** : Resend (API HTTP sortante)
 
@@ -31,7 +31,7 @@ Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 | Serveur | Node.js, Hono | API, sessions, médias et rendu HTML SEO |
 | Données | PostgreSQL, Drizzle ORM | Comptes, catalogue, CMS et commandes |
 | E-mail | Resend (facultatif) | Notifications de devis et de commandes |
-| Production | Docker, Google Cloud Run (cible documentée) | Conteneur Node unique, avec base PostgreSQL persistante |
+| Production | Docker Compose sur VDS Verinox, Caddy | Application Node/Hono, PostgreSQL persistant et migrations Drizzle |
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ flowchart LR
   Drizzle --> PostgreSQL[("PostgreSQL")]
   Hono -->|"pré-rendu SEO"| Browser
   Hono -. "optionnel · API HTTP" .-> Resend["Resend"]
-  Docker["Production : Docker / Cloud Run<br/>Hono sert le build Vite"] --> Hono
+  Docker["Production : VDS Verinox<br/>Caddy · Docker Compose"] --> Hono
 ```
 
 En développement, Vite et l’API Hono sont deux processus ; Vite relaie les
@@ -53,7 +53,7 @@ PostgreSQL reste un service séparé et persistant.
 |---|---|---|
 | Local | `http://localhost:<PORT>/tr` | La base peut être omise pour afficher le site public. |
 | Réseau local | `http://<IP-DU-PC>:<PORT>/tr` | Même réseau privé ; ouvrir seulement le port Vite, pas celui de l’API. |
-| Distant | Google Cloud Run | Docker, secrets fournis par l’hébergeur et PostgreSQL managé ; appliquer les migrations avant la mise en service. |
+| Distant | VDS Verinox — `193.111.76.178` | Docker Compose, Caddy et PostgreSQL persistant ; déploiement de production déclenché par release ou lancement manuel. |
 
 La **bascule du domaine** vers l'application est décrite pas à pas dans
 [`docs/bascule-domaine.md`](./docs/bascule-domaine.md) : préparation sans
@@ -71,64 +71,20 @@ Les détails et diagrammes sont dans
 [données](./docs/architecture/data-model.md) et
 [sécurité / rôles](./docs/architecture/security.md).
 
-### Déployer en production (Google Cloud Run + Neon)
+### Déploiement de production sur le VDS Verinox
 
-Le dépôt contient un `Dockerfile` prêt pour Cloud Run. Prévoyez un projet
-Google Cloud avec facturation activée, `gcloud` installé, une base PostgreSQL
-Neon persistante et une URL HTTPS canonique. Le service Cloud Run est public ;
-les opérations admin restent protégées par les rôles de l'application.
+La production fonctionne sur le VDS Verinox (`193.111.76.178`) avec Docker
+Compose, Caddy et PostgreSQL persistant. La console utilisée lors du contrôle
+du 16 décembre 2026 a affiché `psql (17.12)`. Il s’agit de la version du client
+`psql` ; vérifiez la version exacte du serveur avec `SELECT version()` avant de
+la consigner comme version serveur.
 
-1. Dans Neon, créez une base de production et gardez son URL PostgreSQL directe
-   (non poolée) pour les migrations. Dans Google Cloud Secret Manager, créez les
-   secrets `DATABASE_URL` et `JWT_SECRET` ; accordez au compte de service Cloud
-   Run l'accès à ces secrets. Ajoutez `RESEND_API_KEY` uniquement si l'envoi
-   d'e-mails est activé. N'utilisez pas la base locale ni les comptes de test.
-2. Depuis PowerShell, à la racine du dépôt, installez les dépendances et appliquez
-   les migrations à la base de production après avoir vérifié son URL et sa
-   sauvegarde :
-
-   ```powershell
-   pnpm.cmd install --frozen-lockfile
-   $env:DATABASE_URL = Read-Host "URL PostgreSQL directe de production"
-   pnpm.cmd run db:migrate
-   Remove-Item Env:DATABASE_URL
-   ```
-
-3. Configurez le projet, créez le dépôt Artifact Registry une seule fois,
-   construisez l'image avec Cloud Build et déployez-la. Remplacez la valeur de
-   `SITE_URL` par le domaine HTTPS canonique de production :
-
-   ```powershell
-   $PROJECT_ID = Read-Host "ID du projet Google Cloud"
-   $REGION = "europe-west1"
-   $SITE_URL = "https://semelsavunma.com.tr"
-
-   gcloud auth login
-   gcloud config set project $PROJECT_ID
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
-   gcloud artifacts repositories create semel-savunma --repository-format=docker --location=$REGION
-   gcloud builds submit --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/semel-savunma/app:latest"
-   gcloud run deploy semel-savunma `
-     --image "${REGION}-docker.pkg.dev/${PROJECT_ID}/semel-savunma/app:latest" `
-     --region $REGION --allow-unauthenticated --port 3000 `
-     --set-env-vars "NODE_ENV=production,DB_DRIVER=http,SITE_URL=$SITE_URL" `
-     --set-secrets "DATABASE_URL=DATABASE_URL:latest,JWT_SECRET=JWT_SECRET:latest"
-   ```
-
-   `DB_DRIVER=http` convient à Neon. Pour un autre PostgreSQL, utilisez
-   `DB_DRIVER=tcp` et vérifiez que Cloud Run peut joindre la base. Pour activer
-   Resend, ajoutez `RESEND_API_KEY=RESEND_API_KEY:latest` à `--set-secrets`.
-   Si le dépôt Artifact Registry existe déjà, omettez sa commande de création.
-4. Vérifiez l'URL de service et l'état de la base avant de basculer le DNS :
-
-   ```powershell
-   $SERVICE_URL = gcloud run services describe semel-savunma --region $REGION --format="value(status.url)"
-   Invoke-WebRequest "$SERVICE_URL/api/health"
-   ```
-
-   Le contrôle doit indiquer `db.status: ok`. Pour rattacher le domaine et
-   basculer le DNS avec un plan de retour arrière, suivez
-   [`docs/bascule-domaine.md`](./docs/bascule-domaine.md).
+Les merges sur `main` exécutent la CI et compilent les APK concernés, mais ne
+déploient pas la production. Le déploiement est demandé explicitement dans un
+release GitHub (`[deploy-production]`) ou par un lancement manuel autorisé pour
+un tag. Le workflow sauvegarde PostgreSQL, applique les migrations, puis
+contrôle la nouvelle version avant la bascule. Guide complet :
+[`docs/architecture/deployment.md`](./docs/architecture/deployment.md).
 
 Les **visuels produit** sont uniformisés par
 `scripts/python/visuels_produit.py` (carré 760 px, fond commun, filigrane
@@ -461,8 +417,8 @@ pnpm install
 pnpm run dev
 ```
 
-Un guide interactif pour démarrer en local, partager sur le réseau privé ou
-préparer un déploiement Cloud Run est disponible dans le fichier racine
+Un guide interactif pour démarrer en local et partager sur le réseau privé est
+disponible dans le fichier racine
 [deployer.html](./deployer.html). Il fournit des commandes copiables, mais ne
 les exécute jamais depuis le navigateur.
 

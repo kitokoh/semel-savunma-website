@@ -161,8 +161,7 @@ jobs:
     needs: [build-and-test, build-android, detect-apk-changes]
     if: >-
       always() &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-       (github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
+      ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
        (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref_type == 'tag')) &&
       needs.build-and-test.result == 'success' &&
       (needs.build-android.result == 'success' || (needs.detect-apk-changes.outputs.apk == 'false' && needs.build-android.result == 'skipped')) &&
