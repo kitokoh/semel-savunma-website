@@ -21,6 +21,9 @@ FROM base AS build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+ARG VITE_APP_VERSION=dev
+ARG VITE_COMMIT_SHA=local
+ENV VITE_APP_VERSION=$VITE_APP_VERSION VITE_COMMIT_SHA=$VITE_COMMIT_SHA
 RUN pnpm build          # vite build -> dist/public ; esbuild -> dist/index.js
 
 # ---- prod-deps: production-only node_modules (server bundle keeps deps external) ----
