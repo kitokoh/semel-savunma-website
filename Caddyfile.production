@@ -10,7 +10,7 @@ semelsavunma.com, www.semelsavunma.com {
 }
 
 www.semelsavunma.com.tr, semelsavunma.com.tr {
-  redir https://semelsavunma.com{uri} 301
+  reverse_proxy app:3000
 }
 
 193.111.76.178 {
