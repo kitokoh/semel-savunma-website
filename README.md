@@ -5,7 +5,7 @@ Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU)** a
 devis avec envoi d'e-mail réel, espace client (commandes + suivi) et espace
 d'administration.
 
-Refonte moderne du site [semelsavunma.com](https://www.semelsavunma.com/) — MES Arge Savunma
+Refonte moderne actuellement publiée sur [semelsavunma.com.tr](https://www.semelsavunma.com.tr/) — le transfert de `semelsavunma.com` est encore en cours. MES Arge Savunma
 Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 
 > **Contenu** : textes, coordonnées, NSN et certifications proviennent du site public
@@ -53,7 +53,7 @@ PostgreSQL reste un service séparé et persistant.
 |---|---|---|
 | Local | `http://localhost:<PORT>/tr` | La base peut être omise pour afficher le site public. |
 | Réseau local | `http://<IP-DU-PC>:<PORT>/tr` | Même réseau privé ; ouvrir seulement le port Vite, pas celui de l’API. |
-| Distant | VDS Verinox — `193.111.76.178` | Docker Compose, Caddy et PostgreSQL persistant ; déploiement de production déclenché par release ou lancement manuel. |
+| Distant | VDS Verinox — `193.111.76.178` | Site canonique actuel : `semelsavunma.com.tr`. Le transfert de `.com` est en cours. Docker Compose, Caddy et PostgreSQL persistant ; déploiement déclenché par release ou lancement manuel. |
 
 La **bascule du domaine** vers l'application est décrite pas à pas dans
 [`docs/bascule-domaine.md`](./docs/bascule-domaine.md) : préparation sans

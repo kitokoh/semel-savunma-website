@@ -124,12 +124,12 @@ jobs:
         run: >-
           flutter build apk --release --flavor stock
           --build-number="$ANDROID_BUILD_NUMBER"
-          --dart-define=API_BASE_URL=https://semelsavunma.com
+          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
           --dart-define=SESSION_COOKIE_NAME=app_session_app
 
       - name: Build Client APK
         working-directory: mobile
-        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com --dart-define=SESSION_COOKIE_NAME=app_session_app
+        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com.tr --dart-define=SESSION_COOKIE_NAME=app_session_app
       - uses: actions/upload-artifact@v4
         with:
           name: semel-client-test-apk
@@ -286,9 +286,9 @@ jobs:
           release_sha="$1"
           apk_changed="$2"
           if grep -q '^SITE_URL=' /opt/semel/.env; then
-            sed -i 's|^SITE_URL=.*|SITE_URL=https://semelsavunma.com|' /opt/semel/.env
+            sed -i 's|^SITE_URL=.*|SITE_URL=https://semelsavunma.com.tr|' /opt/semel/.env
           else
-            printf '\nSITE_URL=https://semelsavunma.com\n' >> /opt/semel/.env
+            printf '\nSITE_URL=https://semelsavunma.com.tr\n' >> /opt/semel/.env
           fi
           cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
