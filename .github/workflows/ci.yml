@@ -322,7 +322,7 @@ jobs:
           fi
           cd "/opt/semel/releases/$release_sha"
           release_tag="$3"
-export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
+          export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
           "${compose[@]}" up -d db
           "${compose[@]}" --profile tools build app migrate
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
