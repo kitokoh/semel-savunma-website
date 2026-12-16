@@ -12,13 +12,15 @@
 import "../server/_core/load-env";
 import { db } from "../server/_core/db";
 import { productPlatforms, productTermTranslations, productTermTypes } from "../drizzle/schema";
-import { FAMILLES, LIBELLES, PLATEFORMES } from "../drizzle/data/lexique-catalogue";
+import { FAMILLES, LIBELLES, PLATEFORMES, VOCABULAIRE } from "../drizzle/data/lexique-catalogue";
 import { sql } from "drizzle-orm";
 
 const reportOnly = process.argv.includes("--rapport");
 
 async function main() {
-  const terms = Object.entries(LIBELLES);
+  // Vocabulaire de base et libellés complets vivent dans la même table : le
+  // moteur de traduction les interroge de la même façon.
+  const terms = [...Object.entries(VOCABULAIRE), ...Object.entries(LIBELLES)];
   const platforms = Object.entries(PLATEFORMES);
   const families = Object.entries(FAMILLES);
 
@@ -87,14 +89,14 @@ async function main() {
       .values({
         source,
         sourceLang: /[çğıöşü]/i.test(source) ? "tr" : "en",
-        typeCode: value.type ?? null,
+        typeCode: (value as { type?: string }).type ?? null,
         nameFr: value.fr,
         nameAr: value.ar,
         nameRu: value.ru,
       })
       .onConflictDoUpdate({
         target: productTermTranslations.source,
-        set: { nameFr: value.fr, nameAr: value.ar, nameRu: value.ru, typeCode: value.type ?? null, updatedAt: new Date() },
+        set: { nameFr: value.fr, nameAr: value.ar, nameRu: value.ru, typeCode: (value as { type?: string }).type ?? null, updatedAt: new Date() },
       });
   }
 

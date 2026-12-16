@@ -83,8 +83,12 @@ function isTranslatableToken(token: string): boolean {
   if (!token) return false;
   if (/\d/.test(token)) return false; // NSN, P/N, cote, ampérage
   if (token.length < 2) return false;
+  // Le catalogue source est écrit en capitales : un mot entièrement en
+  // majuscules est un mot comme un autre (« FREN », « KÜRESEL »), pas une
+  // référence. Seul compte le fait qu'il porte des lettres.
   return /[a-zçğıöşü]/i.test(token);
 }
+
 
 export type TranslateResult = {
   text: string;

@@ -103,9 +103,16 @@ async function main() {
     for (const locale of ["fr", "en", "ar", "ru"] as CatLocale[]) {
       const column = (locale === "fr" ? "name_fr" : locale === "en" ? "name_en" : locale === "ar" ? "name_ar" : "name_ru") as keyof Row;
       const current = (row[column] ?? null) as string | null;
-      if (!isCopyOfSource(current, source)) continue;
-      const translated = translateTerm(source, locale, lexicon.terms);
+      // Une valeur absente, copiée du turc ou restée en turc dans une autre
+      // langue est à retraduire ; une traduction déjà faite est conservée.
+      const retraduisible = !current || isCopyOfSource(current, source);
+      if (!retraduisible) continue;
+      // La désignation publiée est le nom turc (langue de référence), dont on
+      // traduit les termes ; le libellé source est souvent une liste de codes.
+      const translated = translateTerm(row.name_tr ?? source, locale, lexicon.terms);
       if (translated.coverage === "none") continue;
+      // Une traduction identique au turc (libellé sans mot traduisible) n’apporte rien.
+      if (translated.text.trim() === source) continue;
       (values as Record<string, string>)[locale === "fr" ? "nameFr" : locale === "en" ? "nameEn" : locale === "ar" ? "nameAr" : "nameRu"] = translated.text;
       stats.nomsTraduits++;
     }
