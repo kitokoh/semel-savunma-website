@@ -386,6 +386,13 @@
       "when": 1801500000000,
       "tag": "0053_catalogue_terminologie",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1801600000000,
+      "tag": "0054_catalogue_ukrainien",
+      "breakpoints": true
     }
   ]
 }
