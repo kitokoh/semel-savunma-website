@@ -119,9 +119,10 @@ dans `docker-compose.production.yml` comme `postgres:17-alpine`.
    Un workflow vert n’est pas une preuve de déploiement si le job de déploiement
    est indiqué comme ignoré.
 
-La VDS utilise `DB_DRIVER=tcp`. Le service de migration du fichier
-`docker-compose.production.yml` partage le réseau Docker de PostgreSQL. Ne
-remplacez jamais l’URL de production par celle de la base locale.
+La VDS utilise `DB_DRIVER=tcp`. `drizzle-kit migrate` se connecte en TCP ; le
+service de migration du fichier `docker-compose.production.yml` partage le
+réseau Docker de PostgreSQL. Ne remplacez jamais l’URL de production par celle
+de la base locale.
 
 Si l’intégration Resend est activée, configurez sa clé dans `/opt/semel/.env`
 sur la VDS. Ne copiez jamais les secrets dans Git ou dans ce document.

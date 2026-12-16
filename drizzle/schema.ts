@@ -786,3 +786,77 @@ export const blogPosts = pgTable(
     index("blog_posts_category_idx").on(t.categoryId),
   ],
 );
+
+/**
+ * Terminologie du catalogue — trois tables de référence partagées par le
+ * service de traduction (`server/catalogue-terminologie.ts`) et l'admin.
+ *
+ * Le catalogue d'origine porte ses désignations de pièces en anglais abrégé
+ * (« HOSE ASSEM », « DİŞLİ, DÜZ ») : ces tables donnent, pour chaque libellé et
+ * chaque plateforme, la formulation retenue dans les six langues. Rien n'est
+ * deviné à la volée : une fiche dont le libellé n'y figure pas est signalée
+ * comme non traduite plutôt que traduite au hasard.
+ */
+export const productTermTypes = pgTable(
+  "product_term_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull(),
+    nameTr: text("name_tr").notNull(),
+    nameFr: text("name_fr"),
+    nameEn: text("name_en"),
+    nameAr: text("name_ar"),
+    nameRu: text("name_ru"),
+    nameUk: text("name_uk"),
+    notes: text("notes"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("product_term_types_code_uq").on(t.code)],
+);
+
+export const productTermTranslations = pgTable(
+  "product_term_translations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Libellé tel qu'il apparaît dans `products.name_tr` / `name_en`. */
+    source: text("source").notNull(),
+    /** Langue du libellé source : `en` le plus souvent, `tr` sinon. */
+    sourceLang: text("source_lang").notNull().default("en"),
+    /** Code de famille (`product_term_types.code`) quand il est connu. */
+    typeCode: text("type_code"),
+    nameTr: text("name_tr"),
+    nameFr: text("name_fr"),
+    nameEn: text("name_en"),
+    nameAr: text("name_ar"),
+    nameRu: text("name_ru"),
+    nameUk: text("name_uk"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("product_term_translations_source_uq").on(t.source),
+    index("product_term_translations_type_idx").on(t.typeCode),
+  ],
+);
+
+export const productPlatforms = pgTable(
+  "product_platforms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Valeur stockée dans `products.platform` (libellé turc du site d'origine). */
+    source: text("source").notNull(),
+    nameTr: text("name_tr").notNull(),
+    nameFr: text("name_fr"),
+    nameEn: text("name_en"),
+    nameAr: text("name_ar"),
+    nameRu: text("name_ru"),
+    nameUk: text("name_uk"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("product_platforms_source_uq").on(t.source)],
+);

@@ -53,7 +53,7 @@ PostgreSQL reste un service séparé et persistant.
 |---|---|---|
 | Local | `http://localhost:<PORT>/tr` | La base peut être omise pour afficher le site public. |
 | Réseau local | `http://<IP-DU-PC>:<PORT>/tr` | Même réseau privé ; ouvrir seulement le port Vite, pas celui de l’API. |
-| Distant | VDS Verinox — `193.111.76.178` | Site canonique actuel : `semelsavunma.com.tr`. Le transfert de `.com` est en cours. Docker Compose, Caddy et PostgreSQL persistant ; déploiement déclenché par release ou lancement manuel. |
+| Distant | VDS Verinox — `193.111.76.178` | Site canonique actuel : `semelsavunma.com.tr`. Le transfert de `.com` est en cours. Docker Compose, Caddy et PostgreSQL persistant ; déploiement de production contrôlé par release GitHub. |
 
 La **bascule du domaine** vers l'application est décrite pas à pas dans
 [`docs/bascule-domaine.md`](./docs/bascule-domaine.md) : préparation sans
@@ -80,10 +80,12 @@ du 16 décembre 2026 a affiché `psql (17.12)`. Il s’agit de la version du cli
 la consigner comme version serveur.
 
 Les merges sur `main` exécutent la CI et compilent les APK concernés, mais ne
-déploient pas la production. Le déploiement est demandé explicitement dans un
-release GitHub (`[deploy-production]`) ou par un lancement manuel autorisé pour
-un tag. Le workflow sauvegarde PostgreSQL, applique les migrations, puis
-contrôle la nouvelle version avant la bascule. Guide complet :
+déploient pas la production. Le déploiement de production est déclenché par un
+release GitHub explicitement autorisé (`[deploy-production]`) ou par un
+lancement manuel autorisé pour un tag. Le workflow sauvegarde PostgreSQL,
+applique les migrations et n’active le nouveau code qu’après les contrôles de
+santé : vérifier `/api/health` et obtenir `db.status: ok` avant de considérer le
+déploiement terminé. Guide opérationnel détaillé :
 [`docs/architecture/deployment.md`](./docs/architecture/deployment.md).
 
 Les **visuels produit** sont uniformisés par
@@ -417,10 +419,11 @@ pnpm install
 pnpm run dev
 ```
 
-Un guide interactif pour démarrer en local et partager sur le réseau privé est
-disponible dans le fichier racine
-[deployer.html](./deployer.html). Il fournit des commandes copiables, mais ne
-les exécute jamais depuis le navigateur.
+Un guide interactif pour démarrer en local et partager le site sur le réseau
+privé est disponible dans le fichier racine [deployer.html](./deployer.html).
+Le déploiement de production suit le workflow GitHub Actions décrit dans le
+guide d’architecture. La page fournit des commandes copiables, mais ne les
+exécute jamais depuis le navigateur.
 
 Le HTML des pages publiques est rendu normalement, mais `/urunler` n'a pas de
 liens de catalogue et les fiches produit n'existent pas. `GET /api/health` dit
