@@ -17,6 +17,8 @@ services:
       retries: 20
 
   app:
+    group_add:
+      - "${SEMEL_APP_GID:-1000}"
     build:
       context: .
       dockerfile: Dockerfile

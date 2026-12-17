@@ -35,6 +35,7 @@ if [[ $1 == check ]]; then
 fi
 [[ ${SEMEL_OUTBOUND_ONLY:-} == yes ]] || fail "Confirmer un serveur dédié sortant avec SEMEL_OUTBOUND_ONLY=yes"
 [[ ${SEMEL_APP_GID:-} =~ ^[1-9][0-9]*$ ]] || fail "Vérifier SEMEL_APP_GID"
+[[ $(getent group semel-mail | cut -d: -f3) == "$SEMEL_APP_GID" ]] || fail "GID du groupe semel-mail incorrect"
 [[ -x /usr/lib/systemd/systemd-socket-proxyd ]] || fail "proxyd absent"
 filters=$(postconf -h relayhost smtpd_milters non_smtpd_milters)
 [[ -z $filters ]] || fail "Relais ou filtre existant"
@@ -63,6 +64,7 @@ rollback() {
 trap rollback ERR
 cat >/etc/opendkim.conf <<EOF
 Syslog yes
+PidFile /run/opendkim/opendkim.pid
 UserID opendkim
 UMask 007
 Mode s
@@ -98,6 +100,7 @@ Requires=postfix.service
 [Service]
 ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:25
 DynamicUser=yes
+User=semel-proxy
 NoNewPrivileges=yes
 EOF
 systemctl daemon-reload

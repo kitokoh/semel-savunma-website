@@ -20,8 +20,14 @@ Le panneau Verinox a enregistré le A de mail vers 193.111.76.178, le SPF à la 
 Le script scripts/semel-mail.sh est destiné exclusivement à un Postfix sortant dédié sur Ubuntu 24.04. Il reste à tester sur Linux. Examiner les paramètres existants, les services de réception, les éventuelles options de démarrage OpenDKIM et les autres usages de Postfix avant exécution. Il remplace la configuration OpenDKIM et impose TLS sortant à tout Postfix, ce qui peut différer des messages vers des serveurs sans TLS. Le chiffrement opportuniste renforcé par cette obligation ne vérifie pas l'identité du serveur destinataire. Privilégier le portail pour les documents confidentiels.
 
 1. Depuis la racine du projet, lancer `sudo bash scripts/semel-mail.sh prepare` pour installer les dépendances et générer la paire. Publier uniquement le TXT affiché sous vds2026._domainkey. Garder la clé privée sur le serveur.
-2. Après propagation et vérification du groupe hôte réservé au conteneur, adapter le GID de l'exemple `sudo SEMEL_OUTBOUND_ONLY=yes SEMEL_APP_GID=1000 bash scripts/semel-mail.sh configure`. Cette étape sauvegarde les configurations, limite Postfix à la boucle locale et crée les unités ci-dessous. En cas d'erreur après sauvegarde, le script tente une restauration. Contrôler les deux services et la file.
+2. Après propagation et vérification du groupe hôte réservé au conteneur, créer le groupe dédié avec `sudo groupadd --system semel-mail` s’il est absent. Lire son numéro avec `getent group semel-mail` et adapter le GID de l'exemple `sudo SEMEL_OUTBOUND_ONLY=yes SEMEL_APP_GID=986 bash scripts/semel-mail.sh configure`. Cette étape sauvegarde les configurations, limite Postfix à la boucle locale et crée les unités ci-dessous. En cas d'erreur après sauvegarde, le script tente une restauration. Contrôler les deux services et la file.
 3. Lancer `sudo bash scripts/semel-mail.sh check` et contrôler les TXT affichés. Ce contrôle local utilise NOOP. Il faut aussi tester le port 25 sortant et effectuer une recette de bout en bout vers une boîte autorisée avant activation.
+
+## Contrôles effectués ensuite sur Ubuntu 24.04
+
+Les réglages ont été appliqués par étapes sur le VDS. Ne pas rejouer configure sur ce serveur. Postfix écoute sur 127.0.0.1:25 et impose TLS en sortie. OpenDKIM écoute sur 127.0.0.1:8891. Les enregistrements A, SPF, DMARC et DKIM ont été lus depuis le VDS. Le test du sélecteur vds2026 indique « key OK » avec un avertissement sur l'absence de validation DNSSEC. Une signature RSA-SHA256 a été produite sur un message fictif hors ligne. Le test NOOP via le socket avec UID et GID 1000 et groupe supplémentaire 986 a renvoyé 250. La file était vide. La connexion au MX Gmail sur le port 25 a encore expiré. Le PTR public reste à confirmer auprès de Verinox.
+
+Dans /opt/semel/.env, définir SEMEL_APP_GID=986 sur ce VDS avant de recréer app. Contrôler ce numéro avec getent group semel-mail sur chaque nouvel hôte. Garder VDS_MAIL_ENABLED=false tant que les boîtes, les rejets et la remise réelle ne sont pas validés. Le conteneur en production n'a pas été recréé.
 
 ## Déploiement proposé sur Linux avec systemd et Docker
 
@@ -29,14 +35,14 @@ Le script scripts/semel-mail.sh est destiné exclusivement à un Postfix sortant
 2. Prévoir Postfix pour la file durable et la livraison directe, et un seul signataire DKIM (OpenDKIM ou Rspamd). Pour un nouveau serveur sortant uniquement, limiter SMTP à la boucle locale, mynetworks aux adresses de boucle locale, relayhost vide, smtpd_relay_restrictions avec permit_mynetworks et reject_unauth_destination. Ne pas mettre le domaine des boîtes dans mydestination si leur réception est ailleurs. Activer TLS sortant et surveiller les erreurs. Pour des pièces sensibles, imposer TLS ou utiliser un portail authentifié. Vérifier que les messages soumis via smtpd sont signés.
 3. Faire correspondre le A de mail.semelsavunma.com.tr, le PTR et le nom EHLO. N’activer IPv6 que si le PTR et l’authentification suivent. Fusionner les sources autorisées dans le SPF existant sans créer un second SPF. Publier la clé publique DKIM du sélecteur choisi et DMARC avec suivi des rapports avant durcissement. Ne jamais publier la clé privée. Séparer le domaine marketing news.semelsavunma.com.tr.
 4. Créer ou valider contact@semelsavunma.com.tr pour les réponses et traiter les rejets de no-reply@semelsavunma.com.tr. Conserver les MX si la réception fonctionne. Pour héberger aussi les boîtes sur le VDS, prévoir réception SMTP et stockage local, Dovecot pour IMAP si nécessaire, certificats, sauvegardes et filtrage. Ne modifier les MX qu’après recette.
-5. Le conteneur utilise curl SMTP sur socket Unix. Exemple de pont systemd vers Postfix local, à adapter après vérification du chemin de systemd-socket-proxyd et du GID effectif de node (exemple 1000, hors remappage Docker). Réserver le groupe aux seuls processus autorisés. Ne pas publier de port de relais Docker.
+5. Le conteneur utilise curl SMTP sur socket Unix. Exemple de pont systemd vers Postfix local, à adapter après vérification du chemin de systemd-socket-proxyd et du groupe supplémentaire semel-mail (986 sur ce serveur, hors remappage Docker). Réserver le groupe aux seuls processus autorisés. Ne pas publier de port de relais Docker.
 
 Fichier /etc/systemd/system/semel-mail.socket
 
     [Socket]
     ListenStream=/run/semel-mail/smtp.sock
     SocketMode=0660
-    SocketGroup=1000
+    SocketGroup=semel-mail
     DirectoryMode=0755
     RemoveOnStop=yes
 
@@ -52,6 +58,7 @@ Fichier /etc/systemd/system/semel-mail.service
     [Service]
     ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:25
     DynamicUser=yes
+    User=semel-proxy
     NoNewPrivileges=yes
 
 Après validation, recharger systemd et activer semel-mail.socket avant de recréer app. Vérifier que le socket est visible dans app, que curl prend en charge SMTP et UnixSockets et que l’utilisateur node peut s’y connecter. Dans le CMS, fixer email.recipient à une boîte interne validée. Ce paramètre a priorité sur QUOTE_NOTIFY_EMAIL. Activer VDS_MAIL_ENABLED=true puis recréer app par le processus de release habituel. Un socket présent ne garantit pas la livraison.
