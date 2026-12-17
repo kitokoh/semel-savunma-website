@@ -389,10 +389,12 @@ jobs:
           done
           [[ "$ready" == "true" ]] || { cat /tmp/semel-health.json || true; echo "New app release failed local health or client APK route."; exit 1; }
           curl --silent --show-error http://127.0.0.1:3000/api/health | jq -e --arg sha "$release_sha" '.ok == true and .db.status == "ok" and .version.commit == $sha'
-          ln -sfn "$PWD" /opt/semel/current.next
+          expected_release="/opt/semel/releases/$release_sha"
+          [[ -d "$expected_release" && ! -L "$expected_release" ]] || { echo "Release directory is missing or is not a real directory: $expected_release" >&2; exit 1; }
+          ln -sfn "$expected_release" /opt/semel/current.next
           mv -Tf /opt/semel/current.next /opt/semel/current
           active_release="$(readlink -f /opt/semel/current)"
-          [[ "$active_release" == "$(readlink -f "/opt/semel/releases/$release_sha")" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
+          [[ "$active_release" == "$expected_release" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
           echo "Active release: $active_release"
           echo "Local app health: $(cat /tmp/semel-health.json)"
           echo "Local client APK route: HTTP $client_status"
@@ -411,7 +413,7 @@ jobs:
             echo "VDS host: $(hostname -f)"
             echo "VDS addresses: $(hostname -I)"
             active_release="$(readlink -f /opt/semel/current)"
-            [[ "$active_release" == "/opt/semel/releases/$expected_commit" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
+            [[ ! -L "/opt/semel/releases/$expected_commit" && "$active_release" == "/opt/semel/releases/$expected_commit" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
             echo "Active release: $active_release"
             echo "Containers:"
             docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
