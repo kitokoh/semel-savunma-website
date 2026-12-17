@@ -4,6 +4,7 @@ import {superAdminProcedure,isSuperAdmin} from "./permissions";
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
+import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
@@ -997,6 +998,9 @@ const newsletterRouter = router({
 });
 
 const integrationsRouter = router({
+  productionBackupStatus: adminProcedure.query(({ ctx }) => productionBackupStatus(isSuperAdmin(ctx.user.id))),
+  setProductionBackupEnabled: superAdminProcedure.input(z.object({ enabled: z.boolean() }))
+    .mutation(({ input }) => setProductionBackupEnabled(input.enabled)),
   status: adminProcedure.query(() => listIntegrationStatuses()),
   save: superAdminProcedure.input(z.object({
     provider: z.enum(["resend", "whatsapp"]),

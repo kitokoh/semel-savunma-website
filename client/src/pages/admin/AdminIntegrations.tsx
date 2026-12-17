@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
+import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
 
 const COPY = {
   fr: { title:"Canaux de notification", intro:"Connectez l’e-mail transactionnel et WhatsApp Business. Les clés sont chiffrées et ne sont jamais réaffichées.", email:"E-mail · Resend", wa:"WhatsApp Business · Meta Cloud API", key:"Clé API (saisie pour remplacer)", keyHelp:"Clé chiffrée côté serveur; vide = conserver la clé actuelle.", testTo:"Destinataire du test", save:"Enregistrer la connexion", test:"Envoyer un test", ready:"Connecté", missing:"À configurer", phoneId:"Phone Number ID Meta", adminPhone:"WhatsApp interne (format +...)", version:"Version Graph API", newTemplate:"Modèle approuvé · nouvelle commande", statusTemplate:"Modèle approuvé · mise à jour client", photoTemplate:"Modèle approuvé · photo expédition", testTemplate:"Modèle approuvé pour le test", guidance:"Dans Meta Business : associez un numéro à WhatsApp Cloud API, créez et faites approuver les modèles ci-dessus, puis donnez au jeton l’accès whatsapp_business_messaging. Les clients doivent consentir avant les messages WhatsApp.", saved:"Configuration enregistrée.", clear:"Effacer la clé enregistrée", customer:"Les mises à jour client utilisent le modèle WhatsApp si le client a activé cette option.", emailRouting:"Routage et événements e-mail", emailRecipient:"Adresse de réception des commandes et demandes", emailFrom:"Adresse d’expédition vérifiée", notifyNewOrders:"Alerter à chaque nouvelle commande", notifyOrderStatus:"Envoyer au client les changements de statut", notifyQuotes:"Alerter à chaque demande de devis", notifyReturns:"Alerter à chaque demande de retour", saveRouting:"Enregistrer le routage" },
@@ -34,7 +35,7 @@ export default function AdminIntegrations() {
   const saveMail = trpc.cms.saveSettings.useMutation({onSuccess:()=>{setMessage(v=>({...v,resend:copy.saved}));void utils.cms.adminSettings.invalidate();},onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const [draft,setDraft] = useState<Record<Provider,Draft>>(EMPTY);
   const [message,setMessage] = useState<Record<Provider,string>>({resend:"",whatsapp:""});
-  const [activeTab, setActiveTab] = useState<"channels"|"login">("channels");
+  const [activeTab, setActiveTab] = useState<"channels"|"login"|"backups">("channels");
   const save = trpc.integrations.save.useMutation({onSuccess:(_,input)=>{setDraft((v)=>({...v,[input.provider]:{...v[input.provider],secret:"",clearSecret:false}}));setMessage((v)=>({...v,[input.provider]:copy.saved}));void utils.integrations.status.invalidate();},onError:(e,input)=>setMessage((v)=>({...v,[input.provider]:e.message}))});
   const testEmail=trpc.integrations.testEmail.useMutation({onSuccess:(r)=>setMessage(v=>({...v,resend:r.sent?"E-mail de test envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const testWa=trpc.integrations.testWhatsApp.useMutation({onSuccess:(r)=>setMessage(v=>({...v,whatsapp:r.sent?"Message WhatsApp envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,whatsapp:e.message}))});
@@ -51,14 +52,14 @@ export default function AdminIntegrations() {
     <AdminShell>
       <div className="mb-6">
         <p className="eyebrow mb-1">{t("adm.navSystem")}</p>
-        <h2 className="font-display text-2xl font-semibold text-paper">{copy.title}</h2>
-        <p className="mt-2 max-w-3xl text-sm text-paper/55">{copy.intro}</p>
+        <h2 className="font-display text-2xl font-semibold text-paper">{activeTab === "backups" ? productionBackupTabLabel(locale) : copy.title}</h2>
+        {activeTab !== "backups" && <p className="mt-2 max-w-3xl text-sm text-paper/55">{copy.intro}</p>}
       </div>
       {/* Onglets : canaux de notification · modes de connexion des clients.
           La page des fournisseurs OAuth vit désormais ici (elle était une
           entrée séparée du menu admin). */}
       <div role="tablist" aria-label={copy.title} className="mb-5 flex flex-wrap gap-1 border-b border-paper/15">
-        {(["channels","login"] as const).map((tab) => (
+        {(["channels","login","backups"] as const).map((tab) => (
           <button
             key={tab}
             type="button"
@@ -67,11 +68,11 @@ export default function AdminIntegrations() {
             onClick={() => setActiveTab(tab)}
             className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${activeTab === tab ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper/80"}`}
           >
-            {tab === "channels" ? copy.title : loginCopy.tab}
+            {tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab : productionBackupTabLabel(locale)}
           </button>
         ))}
       </div>
-      {activeTab === "login" ? <LoginProvidersSection copy={loginCopy} /> : (
+      {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} /> : (
         <div>
           <section className="mb-5 border border-paper/15 bg-steel p-5"><div className="mb-4"><h3 className="font-display text-xl text-paper">{copy.emailRouting}</h3><p className="mt-1 text-xs text-paper/45">{copy.intro}</p></div>{mailSettings.isLoading?<p className="text-sm text-paper/50">{t("adm.loading")}</p>:<><div className="grid gap-3 sm:grid-cols-2">{field("email.recipient",copy.emailRecipient)}{field("email.from",copy.emailFrom)}</div><div className="mt-4 grid gap-3 sm:grid-cols-2">{toggle("email.notify.newOrders",copy.notifyNewOrders)}{toggle("email.notify.orderStatus",copy.notifyOrderStatus)}{toggle("email.notify.quotes",copy.notifyQuotes)}{toggle("email.notify.returns",copy.notifyReturns)}</div><button type="button" disabled={saveMail.isPending||mailRows.length===0} onClick={()=>saveMail.mutate({items:mailRows.map(row=>({key:row.key,value:mailDraft[row.key]??row.value,label:row.label,group:row.group,kind:row.kind as "text"|"textarea"|"email"|"tel"|"url"|"toggle"}))})} className="btn btn--primary btn--sm mt-4">{copy.saveRouting}</button></>}</section>
           {status.isLoading?<p className="text-paper/50">{t("adm.loading")}</p>:<div className="grid gap-5 lg:grid-cols-2">{panel("resend")}{panel("whatsapp")}</div>}
