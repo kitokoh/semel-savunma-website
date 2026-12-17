@@ -178,9 +178,15 @@ export function I18nProvider({
     const t = (key: TranslationKey | string): string => {
       const own = overrides[key];
       if (typeof own === "string" && own.trim() !== "") return own;
+      // Le dictionnaire compilé de la langue passe AVANT la surcharge
+      // française : sinon une clé non encore rédigée dans le CMS ukrainien
+      // affichait du français sur une page ukrainienne, alors que la
+      // traduction existe. L'éditeur garde la main dès qu'il saisit un texte.
+      const compiled = dict[key];
+      if (typeof compiled === "string" && compiled.trim() !== "") return compiled;
       const fallbackOverride = frOverrides[key];
       if (typeof fallbackOverride === "string" && fallbackOverride.trim() !== "") return fallbackOverride;
-      return dict[key] ?? frDict[key] ?? String(key);
+      return frDict[key] ?? String(key);
     };
 
     return {
@@ -246,7 +252,14 @@ export function pickLocalized<T extends Record<string, unknown>>(
   // L'arabe en dernier évite qu'une fiche sans traduction affiche un blanc.
   // Le russe est essayé avant l'arabe : une fiche traduite seulement en russe
   // affichait de l'arabe à un visiteur russophone.
-  for (const key of [`${base}En`, `${base}Tr`, `${base}Ru`, `${base}Ar`]) {
+  // L'ukrainien est rattaché au russe : quand sa colonne est vide, une fiche
+  // traduite en russe est plus proche d'un visiteur ukrainien que l'anglais,
+  // et le turc (langue source) reste le dernier recours avant l'arabe.
+  const chain =
+    locale === "uk"
+      ? [`${base}En`, `${base}Ru`, `${base}Tr`, `${base}Ar`]
+      : [`${base}En`, `${base}Tr`, `${base}Ru`, `${base}Ar`];
+  for (const key of chain) {
     const v = row[key];
     if (typeof v === "string" && v.trim()) return v;
   }

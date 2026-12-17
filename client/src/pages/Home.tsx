@@ -35,7 +35,7 @@ export default function Home() {
     const byName = new Map<string, string>();
     for (const c of categories.data ?? []) {
       const label = pickLocalized(c, "name", locale);
-      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr, c.nameRu]) {
+      for (const raw of [c.nameTr, c.nameFr, c.nameEn, c.nameAr, c.nameRu, c.nameUk]) {
         if (raw && !byName.has(raw)) byName.set(raw, label);
       }
     }

@@ -28,11 +28,13 @@ type ProductRow = {
   nameEn: string | null;
   nameAr: string | null;
   nameRu: string | null;
+  nameUk: string | null;
   specFr: string | null;
   specTr: string | null;
   specEn: string | null;
   specAr: string | null;
   specRu: string | null;
+  specUk: string | null;
   partNumber: string | null;
   stockCode: string | null;
 };
@@ -62,11 +64,13 @@ function toCamelRow(row: ProductRow | Record<string, unknown>): ProductRow {
     nameEn: (pick("name_en") as string) ?? null,
     nameAr: (pick("name_ar") as string) ?? null,
     nameRu: (pick("name_ru") as string) ?? null,
+    nameUk: (pick("name_uk") as string) ?? null,
     specFr: (pick("spec_fr") as string) ?? null,
     specTr: (pick("spec_tr") as string) ?? null,
     specEn: (pick("spec_en") as string) ?? null,
     specAr: (pick("spec_ar") as string) ?? null,
     specRu: (pick("spec_ru") as string) ?? null,
+    specUk: (pick("spec_uk") as string) ?? null,
     partNumber: (pick("part_number") as string) ?? null,
     stockCode: (pick("stock_code") as string) ?? null,
   };
@@ -87,11 +91,13 @@ function cacheKey(product: ProductRow, locale: CatLocale): string {
     product.nameEn,
     product.nameAr,
     product.nameRu,
+    product.nameUk,
     product.specTr,
     product.specFr,
     product.specEn,
     product.specAr,
     product.specRu,
+    product.specUk,
     product.platform,
     product.category,
     product.nsn,
@@ -103,8 +109,8 @@ function cacheKey(product: ProductRow, locale: CatLocale): string {
 function stored(product: ProductRow, locale: CatLocale, field: "name" | "spec"): string {
   const columns: Record<CatLocale, keyof ProductRow> =
     field === "name"
-      ? { tr: "nameTr", fr: "nameFr", en: "nameEn", ar: "nameAr", ru: "nameRu", uk: "nameEn" }
-      : { tr: "specTr", fr: "specFr", en: "specEn", ar: "specAr", ru: "specRu", uk: "specEn" };
+      ? { tr: "nameTr", fr: "nameFr", en: "nameEn", ar: "nameAr", ru: "nameRu", uk: "nameUk" }
+      : { tr: "specTr", fr: "specFr", en: "specEn", ar: "specAr", ru: "specRu", uk: "specUk" };
   const value = product[columns[locale]];
   return typeof value === "string" ? value.trim() : "";
 }
