@@ -360,9 +360,11 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
         run: |
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA' '$GITHUB_REF_NAME'" <<'REMOTE'
           set -euo pipefail
           release_sha="$1"
+          release_tag="$2"
+          export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
           cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           "${compose[@]}" up -d --no-deps --force-recreate app
@@ -401,23 +403,27 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" '
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$EXPECTED_COMMIT'" <<'REMOTE'
             set -e
+            expected_commit="$1"
             echo "VDS host: $(hostname -f)"
             echo "VDS addresses: $(hostname -I)"
-            echo "Active release: $(readlink -f /opt/semel/current)"
+            active_release="$(readlink -f /opt/semel/current)"
+            [[ "$active_release" == "/opt/semel/releases/$expected_commit" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
+            echo "Active release: $active_release"
             echo "Containers:"
             docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
             echo "App health:"
-            curl --silent --show-error http://127.0.0.1:3000/api/health
+            curl --silent --show-error http://127.0.0.1:3000/api/health | jq -e --arg sha "$expected_commit" '.ok == true and .db.status == "ok" and .version.commit == $sha'
             echo
             echo "Public IP health:"
             curl --silent --insecure --show-error https://193.111.76.178/api/health
             echo
             echo "Public IP client APK route:"
             curl --silent --insecure --output /dev/null --write-out "HTTP %{http_code}\\n" https://193.111.76.178/api/admin/mobile/client/latest.apk
-          '
+          REMOTE
 
       - name: Verify public HTTPS and protected APK download
         env:
@@ -449,7 +455,8 @@ jobs:
         run: |
           set -euo pipefail
           origin=https://semelsavunma.com.tr
-          curl -fsS --retry 3 --max-time 20 "$origin/api/health" | jq -e --arg sha "$EXPECTED_COMMIT" '.ok == true and .db.status == "ok" and .version.commit == $sha'
+          curl -fsS --retry 3 --max-time 20 "$origin/api/health" | tee /tmp/semel-domain-health.json
+          jq -e --arg sha "$EXPECTED_COMMIT" '.ok == true and .db.status == "ok" and .version.commit == $sha' /tmp/semel-domain-health.json
           curl -fsSL --max-time 25 "$origin/fr/blog" -o /tmp/semel-blog.html
           grep -q 'schema.org' /tmp/semel-blog.html
           for route in latest.apk client/latest.apk; do
