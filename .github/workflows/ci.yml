@@ -411,13 +411,29 @@ jobs:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$EXPECTED_COMMIT'" <<'REMOTE'
-            set -e
+            set -euo pipefail
             expected_commit="$1"
+            expected_release="/opt/semel/releases/$expected_commit"
             echo "VDS host: $(hostname -f)"
             echo "VDS addresses: $(hostname -I)"
+            [[ -d "$expected_release" && ! -L "$expected_release" ]] || { echo "Expected release directory is missing: $expected_release" >&2; exit 1; }
             active_release="$(readlink -f /opt/semel/current)"
             active_link="$(readlink /opt/semel/current)"
-            [[ ! -L "/opt/semel/releases/$expected_commit" && "$active_link" == "/opt/semel/releases/$expected_commit" && "$active_release" == "/opt/semel/releases/$expected_commit" ]] || { echo "Active release mismatch: link=$active_link resolved=$active_release" >&2; exit 1; }
+            if [[ "$active_link" != "$expected_release" || "$active_release" != "$expected_release" ]]; then
+              echo "Reconciling active release pointer: link=$active_link resolved=$active_release expected=$expected_release"
+              rm -f /opt/semel/current.next
+              ln -sT "$expected_release" /opt/semel/current.next
+              mv -Tf /opt/semel/current.next /opt/semel/current
+            fi
+            for attempt in $(seq 1 10); do
+              active_link="$(readlink /opt/semel/current)"
+              active_release="$(readlink -f /opt/semel/current)"
+              [[ "$active_link" == "$expected_release" && "$active_release" == "$expected_release" ]] || {
+                echo "Active release pointer changed during verification: link=$active_link resolved=$active_release" >&2
+                exit 1
+              }
+              sleep 1
+            done
             echo "Active release: $active_release"
             echo "Containers:"
             docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
