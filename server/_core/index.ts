@@ -39,6 +39,10 @@ app.get("/api/health", async (c) => {
   return c.json({
     ok: true,
     uptime: Math.round(process.uptime()),
+    version: {
+      app: process.env.APP_VERSION ?? "dev",
+      commit: process.env.COMMIT_SHA ?? "local",
+    },
     db: await databaseHealth(),
   });
 });

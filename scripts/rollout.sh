@@ -12,8 +12,9 @@ verify_public_routes() {
   [[ "$stock_status" == "401" && "$client_status" == "401" ]]
 }
 wait_ready() {
+  local container=$1 expected_sha=$2
   for i in {1..40}; do
-    if docker exec "$1" node -e "(async()=>{const health=await fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(3000)});const h=await health.json();if(!health.ok||!h.ok||h.db?.status!=='ok')throw Error('health');for(const path of ['/api/admin/mobile/latest.apk','/api/admin/mobile/client/latest.apk']){const r=await fetch('http://127.0.0.1:3000'+path,{signal:AbortSignal.timeout(3000)});if(r.status!==401)throw Error(path+': '+r.status)}})().catch(()=>process.exit(1))"; then return 0; fi
+    if docker exec "$container" node -e "(async()=>{const health=await fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(3000)});const h=await health.json();if(!health.ok||!h.ok||h.db?.status!=='ok'||h.version?.commit!=='$expected_sha')throw Error('health/version mismatch: '+JSON.stringify(h));for(const path of ['/api/admin/mobile/latest.apk','/api/admin/mobile/client/latest.apk']){const r=await fetch('http://127.0.0.1:3000'+path,{signal:AbortSignal.timeout(3000)});if(r.status!==401)throw Error(path+': '+r.status)}})().catch(()=>process.exit(1))"; then return 0; fi
     sleep 2
   done
   return 1
@@ -24,7 +25,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   echo "Starting candidate $candidate for release $sha"
   grep -q 'reverse_proxy app:3000' Caddyfile.production
   dc run -d --no-deps --name "$candidate" app
-  if ! wait_ready "$candidate"; then docker rm -f "$candidate"; exit 1; fi
+  if ! wait_ready "$candidate" "$sha"; then docker rm -f "$candidate"; exit 1; fi
   sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
   # Leave the candidate serving traffic if replacing the stable service fails.
   # The stable service uses the same Compose project and image tag across
@@ -33,7 +34,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   dc up -d --no-deps --force-recreate app
   stable="$(dc ps -q app)"
   echo "Stable container after forced recreation: ${stable:0:12}"
-  wait_ready "$stable"
+  wait_ready "$stable" "$sha"
   reload < Caddyfile.production
   if ! verify_public_routes; then
     sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
@@ -47,11 +48,17 @@ else
   dc up -d --force-recreate app caddy
   stable="$(dc ps -q app)"
   echo "Stable container after forced recreation: ${stable:0:12}"
-  wait_ready "$stable"
+  wait_ready "$stable" "$sha"
   verify_public_routes
 fi
 ln -sfn "$PWD" /opt/semel/current.next
 mv -Tf /opt/semel/current.next /opt/semel/current
+expected_release="$(realpath "/opt/semel/releases/$sha")"
+active_release="$(realpath /opt/semel/current)"
+[[ "$active_release" == "$expected_release" ]] || {
+  echo "Active release mismatch: expected $expected_release, found $active_release" >&2
+  exit 1
+}
 echo "Serving release: $sha"
 
 

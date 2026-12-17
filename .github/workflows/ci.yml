@@ -386,9 +386,12 @@ jobs:
             sleep 2
           done
           [[ "$ready" == "true" ]] || { cat /tmp/semel-health.json || true; echo "New app release failed local health or client APK route."; exit 1; }
+          curl --silent --show-error http://127.0.0.1:3000/api/health | jq -e --arg sha "$release_sha" '.ok == true and .db.status == "ok" and .version.commit == $sha'
           ln -sfn "$PWD" /opt/semel/current.next
           mv -Tf /opt/semel/current.next /opt/semel/current
-          echo "Active release: $(readlink -f /opt/semel/current)"
+          active_release="$(readlink -f /opt/semel/current)"
+          [[ "$active_release" == "$(readlink -f "/opt/semel/releases/$release_sha")" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
+          echo "Active release: $active_release"
           echo "Local app health: $(cat /tmp/semel-health.json)"
           echo "Local client APK route: HTTP $client_status"
           REMOTE
@@ -441,10 +444,12 @@ jobs:
           }
 
       - name: Verify public domain, database and blog
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           origin=https://semelsavunma.com.tr
-          curl -fsS --retry 3 --max-time 20 "$origin/api/health" | jq -e '.ok == true and .db.status == "ok"'
+          curl -fsS --retry 3 --max-time 20 "$origin/api/health" | jq -e --arg sha "$EXPECTED_COMMIT" '.ok == true and .db.status == "ok" and .version.commit == $sha'
           curl -fsSL --max-time 25 "$origin/fr/blog" -o /tmp/semel-blog.html
           grep -q 'schema.org' /tmp/semel-blog.html
           for route in latest.apk client/latest.apk; do
