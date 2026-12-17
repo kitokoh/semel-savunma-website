@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Outreach Engine</title><link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<section id="login" class="login-shell">
+  <div class="login-card"><div class="brand"><span class="logo">AO</span><div><b>AI Outreach</b><small>Engine</small></div></div><h1>Connexion</h1><p>Accède à ton espace de prospection.</p>
+  <form id="login-form"><label>Adresse e-mail<input name="email" type="email" required autocomplete="username"></label><label>Mot de passe<input name="password" type="password" required autocomplete="current-password"></label><label>Code MFA ou récupération (si activé)<input name="mfa_code" autocomplete="one-time-code" type="text"></label><button type="submit" class="primary">Se connecter</button></form><p id="login-error" class="error" role="alert"></p></div>
+</section>
+<div id="app" hidden>
+<aside class="sidebar">
+<div class="brand"><span class="logo">AO</span><div><b>AI Outreach</b><small>Engine</small></div></div>
+<label class="workspace-label">Espace de travail<select id="workspace"></select></label>
+<nav id="nav">
+<button data-tab="overview" class="selected">Vue d’ensemble</button><button data-tab="contacts">Contacts</button><button data-tab="research">Recherche</button><button data-tab="campaigns">Campagnes</button><button data-tab="messages">Messages</button><button data-tab="replies">Réponses et livraisons</button><button data-tab="analytics">Performance</button><button data-tab="settings">Paramètres</button><button data-tab="integrations">Intégrations</button><button data-tab="audit">Journal d’activité</button>
+</nav><div class="sidebar-bottom"><button id="new-workspace" hidden>+ Nouvel espace</button><small id="account"></small><button id="account-password">Modifier le mot de passe</button><button id="account-mfa">Double authentification</button><button id="logout">Déconnexion</button></div>
+</aside>
+<main><header><div><div class="eyebrow" id="workspace-name"></div><h1 id="heading">Vue d’ensemble</h1></div><span id="mode" class="mode"></span></header><div id="notice" role="status" hidden></div><section id="content"></section></main>
+</div>
+<dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button id="close-dialog" class="ghost" aria-label="Fermer">×</button></div><div id="dialog-body"></div></dialog>
+<script src="/static/app.js" defer></script>
+</body></html>

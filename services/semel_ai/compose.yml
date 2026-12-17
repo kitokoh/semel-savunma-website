@@ -1,0 +1,53 @@
+services:
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/outreach.db
+      MAILBOX_CONFIG_FILE: /run/mailboxes.json
+    volumes:
+      - appdata:/data
+      - ${MAILBOX_CONFIG_SOURCE:-./mailboxes.example.json}:/run/mailboxes.json:ro
+    ports:
+      - "127.0.0.1:8087:8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    security_opt: ["no-new-privileges:true"]
+  worker:
+    build: .
+    command: ["python","-m","app","worker"]
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/outreach.db
+      MAILBOX_CONFIG_FILE: /run/mailboxes.json
+    volumes:
+      - appdata:/data
+      - ${MAILBOX_CONFIG_SOURCE:-./mailboxes.example.json}:/run/mailboxes.json:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-ai"]
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    # Private Docker network only; intentionally no public port.
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    profiles: ["local-search"]
+    volumes:
+      - ./searxng-config:/etc/searxng
+      - search_cache:/var/cache/searxng
+    restart: unless-stopped
+    # Private Docker network only. Do not publish its port.
+volumes:
+  search_cache:
+  appdata:
+  ollama_models:

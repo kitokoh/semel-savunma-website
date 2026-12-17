@@ -1,0 +1,13 @@
+# Passation DevOps — recette isolée v0.4.0
+
+Le développement générique et la recette HTTP locale sont terminés. Ce dossier est un complément de recette à v0.4.0 ; le code applicatif de cette version est inchangé. L'agent disposant du vrai monorepo SEMEL et de l'accès au VDS effectue uniquement les prochaines étapes autorisées.
+
+1. Intégrer le module dans le dossier canonique existant services/semel_ai/ du monorepo, comparer les changements ; aucune nouvelle branche imposée, aucun écrasement du site ni branche forcée. Le kit ajoute les scripts de recette, documentations et tests.
+2. Inventaire de Verinox sans modification : CPU, RAM libre, disque libre, ports, Docker/Compose, reverse proxy, sauvegardes et services existants. Vérifier si 127.0.0.1:8087 est disponible. Ne jamais substituer des données de production par des données fictives.
+3. Sur une copie Linux indépendante du module, installer les dépendances dans un environnement virtuel réservé, puis exécuter le test scripts/recette_locale.py. Ce test utilise ses propres ports et sa propre base et ne modifie pas Verinox ni les services SEMEL. Si le VDS héberge le site, surveiller sa marge avant de lancer la charge ; mieux vaut une instance séparée.
+4. Si la recette passe et les ressources sont suffisantes, suivre docs/PREPRODUCTION_V03.md et docs/EXPLOITATION.md pour démarrer un projet Docker distinct en simulation. Ne pas remplacer le proxy, le serveur mail, les ports ou volumes existants. Vérifier HTTPS et test visuel login, espaces, contacts, campagnes, aperçu, pause, MFA, intégrations et performance. Aucun routage public avant revue des accès.
+5. Ollama et SearXNG : vérifier les instances et réglages réels. Lancer scripts/recette_ia_locale.py sur 3 cas puis 30 si la charge le permet. Faire relire les résultats dans les trois langues. Ne pas confondre succès technique et qualité.
+6. Faire le préflight de connexion TLS seulement sur une boîte dédiée et explicitement autorisée ; n'activer aucun envoi réel (garder SEND_MODE=simulate, live_enabled=false). Faire examiner les configurations de boîte, la séparation, les conditions de contact et la procédure de récupération. Tests SMTP/IMAP réels et envois de démonstration nécessiteront des destinataires de test identifiés et le feu vert du responsable.
+7. Retourner à l'équipe les résultats : ressources observées, commit module, URL/port de préproduction, tests, modèle, latence, configuration vérifiée sans divulgation de secrets, anomalies et décision go/no-go.
+
+Ne pas modifier GitHub ou le site en production au-delà de la mission de synchronisation explicitement confiée au responsable DevOps. Aucune campagne réelle n'est autorisée implicitement par cette recette.

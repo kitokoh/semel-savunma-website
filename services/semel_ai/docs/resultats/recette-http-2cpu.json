@@ -1,0 +1,57 @@
+{
+  "version": "0.4.0",
+  "date_utc": "2026-12-16T09:43:19.216790+00:00",
+  "scope": "simulation HTTP locale; données fictives; pas Verinox",
+  "environment": {
+    "python": "3.12.16",
+    "sqlite": "3.55.0",
+    "cpu_affinity_count": 2
+  },
+  "passed": 23,
+  "checks": [
+    "HTTP Uvicorn, schéma valide et simulation forcée",
+    "Page et fichiers statiques servis ; en-têtes de protection",
+    "Lecture anonyme refusée",
+    "Séparation des espaces et lecture seule",
+    "Clé lecture seule, séparation, révocation",
+    "Import CSV 1 à 100",
+    "Import CSV 101 à 200",
+    "Import CSV 201 à 300",
+    "Import CSV 301 à 400",
+    "Import CSV 401 à 500",
+    "Génération synchrone par API IA fictive",
+    "Pause retire la validation",
+    "Reprise sans envoi spontané",
+    "Validation exacte ; exclusion empêche la préparation ; recherche fictive",
+    "Worker indépendant : simulation, tâche IA et recherche récurrente",
+    "Aucune tentative d'envoi de messagerie",
+    "Verrou exclusif du worker",
+    "Objectif local de latence : 5 sessions, 150 lectures, 500 contacts",
+    "MFA inscrite et session antérieure révoquée",
+    "Connexion avec récupération et rejet du rejeu",
+    "Préflight avec services IA/recherche fictifs, sans accès mail",
+    "Sauvegarde en ligne, privée",
+    "Restauration isolée : connexion MFA, messages, contacts, exclusions et intégrité"
+  ],
+  "benchmark": {
+    "sessions": 5,
+    "requests": 150,
+    "contacts": 500,
+    "p95_ms": 79.696,
+    "per_route_p95_ms": {
+      "overview": 75.952,
+      "contacts": 77.152,
+      "analytics": 81.797
+    }
+  },
+  "restore_local_seconds": 0.633,
+  "network": "loopback uniquement, Ollama/SearXNG fictifs, aucune boîte de messagerie",
+  "not_validated": [
+    "Verinox/Docker",
+    "vrai modèle et moteur",
+    "vraie messagerie",
+    "rendu navigateur",
+    "TLS du proxy et charge réelle",
+    "RPO/RTO de production"
+  ]
+}
