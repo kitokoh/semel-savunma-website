@@ -2,18 +2,18 @@
 
 ## Contrôle du 17 décembre 2026
 
-La branche de travail part de GitHub main 23c450bf3604ed81830fad29cd76c064b016121e.
+La première version du correctif part de 23c450b. La branche communication-integration et le correctif actuel partent de 21fea80, dernière référence origin/main observée dans la copie d’origine. Au second relevé, main reste à a57203c avec neuf commits de retard et d’autres travaux en cours. Le contrôle direct de GitHub reste à refaire avant publication.
 Le dossier initial est à a57203c, avec 12 modifications et 8 fichiers non suivis au premier relevé.
 Le changement de sauvegarde 23c450b est déjà présent dans ses fichiers, y compris les trois nouveaux fichiers identiques.
 Le changement e8ae448 manque dans CookieConsent, app_strings.dart, main.dart et widget_test.dart.
 Conserver séparément les modifications du README, du serveur, du référencement et les fichiers de travail locaux. Éviter un pull direct sur cette copie.
-Dans une copie propre, appliquer le patch sur 23c450b avec git apply --check puis git apply. Vérifier les modifications concurrentes avant fusion. Ne jamais versionner .env.
+Dans une copie propre, appliquer le patch sur 21fea80 avec git apply --check puis git apply. Vérifier les modifications concurrentes avant fusion. Ne jamais versionner .env.
 
 Le site https://semelsavunma.com.tr redirige vers /tr. L’accueil et /tr/iletisim répondent. /api/health indique ok et 56 migrations sur 56, sans identifiant de commit. Le formulaire annonce que le courriel automatique est inactif. Le contact publié est info@semelsavunma.com. Ne pas présumer que cette boîte est hébergée sur le VDS. Valider la destination interne avant de transmettre des demandes.
 
 ## Suivi de production
 
-Le contrôle suivant sur le VDS a identifié la version 23c450b, les deux APK et 57 migrations sur 57. Le lien /opt/semel/current a été réaligné sur cette version. La branche communication-vds reste locale.
+Le contrôle suivant sur le VDS a identifié la version 23c450b, les deux APK et 57 migrations sur 57. Le lien /opt/semel/current a été réaligné sur cette version. Les deux branches de travail restent locales.
 
 Le panneau Verinox a enregistré le A de mail vers 193.111.76.178, le SPF à la racine avec cette IPv4 et ~all, et DMARC en observation. Vérifier leur résolution publique. Verinox traite la demande 175865 pour le port 25 sortant et le PTR. Deux tentatives de connexion SMTP ont expiré. Aucun changement MX.
 
@@ -72,4 +72,4 @@ Références techniques
 
 ## Résultats locaux
 
-Les 21 suites Vitest passent, soit 265 tests. TypeScript passe sans erreur. Sur les deux fichiers Dart analysés, il reste 12 remarques de style dans main.dart. Aucun test sur téléphone, aucune remise SMTP réelle et aucun appel à Resend avec des données clients. Le déploiement, les DNS, les boîtes, la réception et les notifications en arrière-plan restent à valider ou à mettre en place.
+Sur la base 21fea80, les 22 suites Vitest passent, soit 266 tests. TypeScript passe sans erreur. Lors de la première analyse sur la base 23c450b, sur les deux fichiers Dart analysés, il reste 12 remarques de style dans main.dart. Aucun test sur téléphone, aucune remise SMTP réelle et aucun appel à Resend avec des données clients. Le déploiement, les DNS, les boîtes, la réception et les notifications en arrière-plan restent à valider ou à mettre en place.
