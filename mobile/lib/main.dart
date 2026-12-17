@@ -703,7 +703,11 @@ class _StockHomeState extends State<StockHome> {
       openTab(2);
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => BalancesScreen(api: widget.api, initialTerm: code),
+          builder: (_) => BalancesScreen(
+            api: widget.api,
+            role: widget.role,
+            initialTerm: code,
+          ),
         ),
       );
       return;
@@ -736,7 +740,7 @@ class _StockHomeState extends State<StockHome> {
         onQueueChanged: refreshQueue,
       ),
       ScannerScreen(api: widget.api, onFound: _handleScannedCode),
-      BalancesScreen(api: widget.api),
+      BalancesScreen(api: widget.api, role: widget.role),
       SettingsScreen(
         api: widget.api,
         role: widget.role,
@@ -1134,8 +1138,14 @@ Widget _metric(String label, String value, IconData icon, Color color) => Card(
 );
 
 class BalancesScreen extends StatefulWidget {
-  const BalancesScreen({super.key, required this.api, this.initialTerm});
+  const BalancesScreen({
+    super.key,
+    required this.api,
+    required this.role,
+    this.initialTerm,
+  });
   final StockApi api;
+  final String role;
   final String? initialTerm;
   @override
   State<BalancesScreen> createState() => _BalancesScreenState();
@@ -1224,6 +1234,27 @@ class _BalancesScreenState extends State<BalancesScreen> {
                           ),
                         ),
                         const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: widget.role == 'viewer'
+                              ? null
+                              : () async {
+                                  final saved = await Navigator.of(context)
+                                      .push<bool>(
+                                        MaterialPageRoute(
+                                          builder: (_) => MovementScreen(
+                                            api: widget.api,
+                                            initialAction: 'opening',
+                                          ),
+                                        ),
+                                      );
+                                  if (saved == true && mounted) load();
+                                },
+                          icon: const Icon(Icons.playlist_add_check_rounded),
+                          label: Text(
+                            AppStrings.of(context)['addOpeningStock'],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
