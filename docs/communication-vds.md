@@ -1,6 +1,12 @@
 # Semel Savunma — exploitation de la messagerie
 
-## Contrôle du 17 décembre 2026
+## État après la PR 35
+
+Consulter le [relevé de production](architecture/communications-production.md) pour le routage, les essais TLS, les notifications et les conditions de publication du MX. Les premiers relevés ci-dessous sont historiques.
+
+La comparaison de la copie initiale daa5bae avec GitHub 53a5c92 donne cinq commits exclusifs au poste et trente exclusifs à GitHub. Une simulation de fusion sans toucher aux fichiers du poste signale quatre conflits dans drizzle/migrations/meta/_journal.json, drizzle/schema.ts, server/db.ts et server/routers.test.ts. Préserver ces travaux et réconcilier séparément les changements de sitemap, blog, sauvegardes et ukrainien. Ne pas déployer cette copie telle quelle. Les essais de la version 53a5c92 ont validé TypeScript, 267 tests et les six langues.
+
+## Premier contrôle du 17 décembre 2026
 
 La première version du correctif part de 23c450b. La branche communication-integration et le correctif actuel partent de 21fea80, dernière référence origin/main observée dans la copie d’origine. Au second relevé, main reste à a57203c avec neuf commits de retard et d’autres travaux en cours. Le contrôle direct de GitHub reste à refaire avant publication.
 Le dossier initial est à a57203c, avec 12 modifications et 8 fichiers non suivis au premier relevé.

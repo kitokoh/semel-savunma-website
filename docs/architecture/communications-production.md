@@ -11,8 +11,8 @@ Les états ci-dessous distinguent les contrôles sur le serveur, la version Git 
 | Web | Caddy, conteneur semel-caddy-1, vers semel-app-1 sur le réseau Compose. Node 22, Hono, tRPC et ressources React. Port applicatif publié uniquement sur la boucle locale. |
 | Données | semel-db-1, PostgreSQL 17 prévu dans Compose, volume semel_postgres_data. Voir [sauvegardes](../production-backups.md) et [schéma](data-model.md). |
 | Publication | GitHub Actions, sources par SHA sous /opt/semel/releases, lien /opt/semel/current. Deux variantes Flutter Android stock et client, APK sous /opt/semel/downloads/mobile. |
-| SMTP sortant | Postfix sur 127.0.0.1:25, aucun relais externe, IPv4, TLS obligatoire. OpenDKIM sur 127.0.0.1:8891. Liaison par semel-mail.socket et semel-mail.service. |
-| Réception demandée | Deux boîtes distinctes contact et info, rejets séparés. SMTP entrant et IMAP chiffré à valider avant publication MX. |
+| SMTP sortant | Postfix via la boucle locale sur le port 25, aucun relais externe, IPv4, TLS obligatoire. OpenDKIM sur 127.0.0.1:8891. Liaison par semel-mail.socket et semel-mail.service. |
+| Réception | Postfix sur TCP 25 avec STARTTLS et Rspamd, Dovecot sur TCP 993 avec TLS. UFW et Verinox autorisent ces deux ports en IPv4. MX non publié. |
 
 ## Flux et limites
 
@@ -30,11 +30,22 @@ flowchart TD
   DB -->|Activité selon le compte| S
 ```
 
-Les envois transactionnels restent désactivés par défaut. Le groupe hôte semel-mail a le GID 986 sur ce VDS. Régler SEMEL_APP_GID dans /opt/semel/.env avant la recréation du conteneur. Le processus Node conserve son utilisateur habituel. Le montage /run/semel-mail est en lecture seule. Aucun compte SMTP ni clé privée DKIM dans l’application.
+Les envois transactionnels restent désactivés par défaut. Le groupe hôte semel-mail a le GID 986 sur ce VDS. SEMEL_APP_GID=986 est enregistré dans /opt/semel/.env. Vérifier le groupe avec docker exec semel-app-1 id après recréation du conteneur. Le processus Node conserve son utilisateur habituel. Le montage /run/semel-mail est en lecture seule. Aucun compte SMTP ni clé privée DKIM dans l’application.
 
 Les événements automatiques utilisent no-reply. Les demandes et alertes internes vont à info par défaut ou à contact, sur le .com.tr uniquement. Les réponses individuelles partent de contact et acceptent un PDF de 2 Mo maximum. Les campagnes restent des brouillons Resend destinés à un segment déjà constitué. Aucun export automatique de comptes, commandes, documents ou listes. Vérifier les autres intégrations externes séparément.
 
 Le fil authentifié montre au plus vingt événements. Les administrateurs voient notamment les créations de compte et les demandes. Les autres comptes voient leur propre suivi. Les deux APK proposent une option de notification Android. JobScheduler réutilise la session de l’application via Flutter et interroge le VDS à intervalles d’au moins quinze minutes, sous réserve des contraintes Android. Le téléphone compare la date la plus récente à celle enregistrée à l’activation. L’alerte est générique, sans identité, montant ni référence. La désactivation et la déconnexion annulent la tâche. Deux événements à la même milliseconde peuvent être regroupés. Il ne s’agit pas d’une garantie de livraison immédiate.
+
+### Couverture du fil d’activité
+
+Le [service](../../server/services/activity.ts) assemble les vingt événements les plus récents à chaque consultation. Le [web](../../client/src/components/Activity.tsx) et les [deux applications ouvertes](../../mobile/lib/activity.dart) demandent une actualisation chaque minute.
+
+| Destinataire | Événements visibles | Limites |
+|---|---|---|
+| Administrateur | Créations de compte, demandes de devis, retours, commandes et documents de commande | Les changements de statut ne constituent pas une alerte administrateur distincte |
+| Compte hors administration | Offres envoyées à son adresse, statuts et documents de ses commandes | La création d’un autre compte et les demandes des autres clients restent invisibles |
+
+Le fil ne fournit ni accusé de lecture partagé ni historique exhaustif. Une pointe de plus de vingt événements entre deux consultations peut masquer les plus anciens. Pour contrôler les alertes, utiliser deux comptes de test, relever les heures sur le web et les deux APK, puis vérifier que le changement de compte ne conserve aucune référence du compte précédent.
 
 ## Exploitation
 
@@ -53,7 +64,18 @@ Le fil authentifié montre au plus vingt événements. Les administrateurs voien
 - Première publication du correctif sortant sur communication-integration à 08b89d0. La suite ajoute les alertes Android, les destinations internes et la présente documentation.
 - [Demande de fusion nº 30](https://github.com/kitokoh/semel-savunma-website/pull/30) ouverte pour la branche. Le commit d7ddfff a passé 267 tests locaux, TypeScript, le contrôle des six langues et celui des 58 migrations.
 
-## Réception prévue et procédure de mise en service
+## Contrôles du 17 décembre 2026 après la fusion de la PR 30
+
+- La publication v2026.12.17-8 correspond à bb0c86e85ed1 sur GitHub, dans /opt/semel/current, sur /api/health et sur les deux liens de téléchargement Android. La base indique 58 migrations sur 58. La copie isolée semel a rejoint ce commit. La copie de travail initiale a des modifications indépendantes.
+- Le PTR de 193.111.76.178 renvoie mail.semelsavunma.com.tr. Après la réponse du support, les connexions IPv4 vers les MX Gmail et Outlook ont chacune expiré après 8 secondes. Résultats transmis dans le ticket 175865 à 17 h 01, heure de Turquie. Aucun courriel client envoyé. VDS_MAIL_ENABLED reste à false.
+- L’installation des paquets a signalé une erreur de configuration CloudPanel. Dovecot et Rspamd étaient installés. Reprise après contrôle des sauvegardes et des paquets, sans réinstaller ni reconfigurer CloudPanel. Le script complet a été remis en place sous /usr/local/sbin/semel-inbound. Vérifier l’état de dpkg avant toute mise à jour.
+- Postfix, Dovecot, Rspamd et OpenDKIM actifs. Contrôles postfix check et rspamadm configtest réussis. Certificat Let's Encrypt de Caddy vérifié sur les deux services en TLS 1.3. Contrôle de synchronisation réussi et tâche cron toutes les huit heures.
+- Depuis le VDS, connexion SMTP sur son IPv4 hors du réseau de confiance. Postfix refuse un relais tiers (554) et une boîte inconnue (550), puis accepte info (250). Aucun contenu transmis. Les tables associent contact à contact/, info à info/ et no-reply à info/.Rejets/.
+- Les deux authentifications IMAPS ont réussi depuis le VDS avec deux secrets éphémères distincts. Seul info voit Rejets. Le fichier des empreintes est redevenu vide. Le propriétaire doit définir les deux accès définitifs en console privée.
+- Les tests depuis le poste isolé échouent aussi sur le témoin HTTPS. Ils ne permettent pas de conclure sur l’accessibilité publique. Avant le MX, vérifier depuis un réseau indépendant les deux services et finaliser les contrôles de remise. Réserver le message autorisé à une adresse contrôlée après rétablissement de la sortie SMTP.
+- La PR 35 utilise adm.emailConfigVdsOff dans le tableau de bord pour éviter le texte historique adm.emailConfigOff du CMS qui demandait une clé Resend. Les valeurs historiques restent en base. Vérifier le nouveau texte après déploiement de v2026.12.17-9 et tester les deux applications sur appareils réels.
+
+## Procédure de première installation et de mise en service
 
 Le script [semel-inbound.sh](../../scripts/semel-inbound.sh) est une procédure de première installation à déclencher manuellement. La publication de la version web ne lance pas ce script. La réception n’est confirmée qu’après les essais ci-dessous.
 
