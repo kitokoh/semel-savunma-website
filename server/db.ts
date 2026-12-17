@@ -180,11 +180,13 @@ export type ProductInput = {
   nameEn?: string | null;
   nameAr: string;
   nameRu?: string | null;
+  nameUk?: string | null;
   specFr?: string | null;
   specTr?: string | null;
   specEn?: string | null;
   specAr?: string | null;
   specRu?: string | null;
+  specUk?: string | null;
   imageKey?: string | null;
   active?: boolean;
   sortOrder?: number;
@@ -219,6 +221,30 @@ export async function listProductSitemapEntries() {
     .from(products)
     .where(eq(products.active, true))
     .orderBy(asc(products.code));
+}
+
+/**
+ * Même liste, par tranches : un fichier sitemap se plafonne à 50 000 URL, et
+ * 3 564 références × 6 langues (21 384) doivent rester découpables quand le
+ * catalogue grandira.
+ */
+export async function listProductSitemapChunk(offset: number, limit: number) {
+  return db
+    .select({ code: products.code, stockCode: products.stockCode, updatedAt: products.updatedAt })
+    .from(products)
+    .where(eq(products.active, true))
+    .orderBy(asc(products.code))
+    .offset(offset)
+    .limit(limit);
+}
+
+/** Nombre de fiches actives : dimensionne les morceaux du sitemap. */
+export async function countActiveProducts(): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(eq(products.active, true));
+  return row?.n ?? 0;
 }
 
 /** Les 20 rameaux du catalogue, dans l'ordre d'affichage du site d'origine. */
@@ -270,6 +296,7 @@ export async function listProductsPaged(query: ProductQuery) {
         ilike(products.nameAr, t),
         ilike(products.nameEn, t),
         ilike(products.nameRu, t),
+        ilike(products.nameUk, t),
       )!,
     );
   }
@@ -358,6 +385,7 @@ export async function searchActiveProducts(term: string, limit = 100) {
           ilike(products.nameEn, t),
           ilike(products.nameAr, t),
           ilike(products.nameRu, t),
+          ilike(products.nameUk, t),
         ),
       ),
     )
@@ -463,11 +491,13 @@ export async function createProduct(input: ProductInput) {
         nameEn: input.nameEn ?? null,
         nameAr: input.nameAr,
         nameRu: input.nameRu ?? null,
+        nameUk: input.nameUk ?? null,
         specFr: input.specFr ?? null,
         specTr: input.specTr ?? null,
         specEn: input.specEn ?? null,
         specAr: input.specAr ?? null,
         specRu: input.specRu ?? null,
+        specUk: input.specUk ?? null,
         imageKey: input.imageKey ?? null,
         active: input.active ?? true,
         sortOrder: input.sortOrder ?? 0,
@@ -498,11 +528,13 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
         ...(patch.nameEn !== undefined ? { nameEn: patch.nameEn } : {}),
         ...(patch.nameAr !== undefined ? { nameAr: patch.nameAr } : {}),
         ...(patch.nameRu !== undefined ? { nameRu: patch.nameRu } : {}),
+        ...(patch.nameUk !== undefined ? { nameUk: patch.nameUk } : {}),
         ...(patch.specFr !== undefined ? { specFr: patch.specFr } : {}),
         ...(patch.specTr !== undefined ? { specTr: patch.specTr } : {}),
         ...(patch.specEn !== undefined ? { specEn: patch.specEn } : {}),
         ...(patch.specAr !== undefined ? { specAr: patch.specAr } : {}),
         ...(patch.specRu !== undefined ? { specRu: patch.specRu } : {}),
+        ...(patch.specUk !== undefined ? { specUk: patch.specUk } : {}),
         ...(patch.imageKey !== undefined ? { imageKey: patch.imageKey } : {}),
         ...(patch.active !== undefined ? { active: patch.active } : {}),
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
@@ -1122,6 +1154,7 @@ export async function listFavoritesWithProducts(userId: string) {
       nameEn: products.nameEn,
       nameAr: products.nameAr,
       nameRu: products.nameRu,
+      nameUk: products.nameUk,
       imageKey: products.imageKey,
       addedAt: favorites.createdAt,
     })
@@ -1169,7 +1202,7 @@ export async function listProductsAdminPaged(query: {
   term?: string;
   status?: "active" | "inactive" | "all";
   categorySlug?: string;
-  missing?: "tr" | "fr" | "en" | "ar" | "ru";
+  missing?: "tr" | "fr" | "en" | "ar" | "ru" | "uk";
 }) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
@@ -1184,6 +1217,7 @@ export async function listProductsAdminPaged(query: {
       en: products.nameEn,
       ar: products.nameAr,
       ru: products.nameRu,
+      uk: products.nameUk,
     }[query.missing];
     filters.push(sql`coalesce(trim(${column}), '') = ''`);
   }
@@ -1222,9 +1256,10 @@ export async function productTranslationStats() {
       en: filled(products.nameEn),
       ar: filled(products.nameAr),
       ru: filled(products.nameRu),
+      uk: filled(products.nameUk),
     })
     .from(products);
-  return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0 };
+  return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0 };
 }
 
 export async function bulkUpdateProducts(ids: string[], patch: { active?: boolean; categorySlugs?: string[] }) {

@@ -10,6 +10,7 @@ import {
   robotsTxt,
   informationalSitemapXml,
   sitemapXml,
+  sitemapFile,
   llmsTxt,
   DEFAULT_LOCALE,
   SITE_URL,
@@ -145,6 +146,20 @@ export function mountClient(app: Hono): void {
     // écriture n'est pas retenu une heure par un intermédiaire.
     c.header("Cache-Control", "public, max-age=600");
     return c.body(await sitemapXml());
+  });
+  // Fichiers du sitemap (un par langue et par nature de page) : l'index
+  // `/sitemap.xml` les déclare, les moteurs les lisent un par un.
+  //
+  // Les fichiers vivent sous `/sitemap-xml/` et non `/sitemap-<nom>.xml` : ce
+  // Hono (4.12) ne résout pas un motif dont le paramètre suit du texte collé
+  // (`/sitemap-:file` répond 404), et le préfixe évite aussi de marcher sur
+  // `/sitemap-informations.xml`.
+  app.get("/sitemap-xml/:file", async (c) => {
+    const body = await sitemapFile(c.req.param("file"));
+    if (body === null) return c.notFound();
+    c.header("Content-Type", "application/xml; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=600");
+    return c.body(body);
   });
   app.get("/sitemap-informations.xml", (c) => {
     c.header("Content-Type", "application/xml; charset=utf-8");

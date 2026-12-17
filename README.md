@@ -216,10 +216,14 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
   déclarée, aucun tarif n'est inventé.
 - **Aperçus de partage** : `og:image` large (1200 × 630) plus le logo carré,
   et `og:image:alt` sur les fiches produit.
-- **`sitemap.xml`** multilingue : pages fixes avec alternates hreflang, pages
-  institutionnelles et légales (TR/FR/AR/EN), et **tout le catalogue** (une URL par
-  référence et par langue, ~17 000 entrées, recalculées au plus une fois par
-  10 min) ;
+- **`sitemap.xml`** multilingue, en **index + fichiers** : `/sitemap.xml` est un
+  `<sitemapindex>` de 30 fichiers — un par langue et par nature de page
+  (`pages-<lang>`, `kurumsal-<lang>`, `yasal-<lang>`, `blog-<lang>`,
+  `urunler-<lang>-<n>` sous `/sitemap-xml/`) — soit 21 576 URL aujourd'hui, dont
+  les 3 564 fiches × 6 langues ; chaque fichier ne liste que sa langue, avec ses
+  alternates hreflang, et le catalogue se découpe automatiquement par tranches de
+  7 000 fiches (limite de 50 000 URL par fichier). Recalcul au plus une fois par
+  10 min ; détail dans `docs/sitemap-multilingue.md` ;
   **`robots.txt`** autorisant explicitement GPTBot, OAI-SearchBot, ChatGPT-User,
   PerplexityBot et Perplexity-User, ClaudeBot et Claude-SearchBot,
   Google-Extended, Applebot-Extended, CCBot, MistralAI-User, DuckAssistBot,
@@ -231,13 +235,12 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
 - **SEO éditable** : titres et descriptions peuvent être surchargés depuis
   l'admin (lus en base, cache 60 s non bloquant).
 - **Vérifier après chaque mise en ligne** : `/robots.txt`, `/sitemap.xml` et
-  `/llms.txt` doivent répondre **200**. Au 9 décembre 2026, le domaine
-  `www.semelsavunma.com` sert encore le site précédent (PHP derrière nginx,
-  `Set-Cookie: PHPSESSID`, `Server: nginx`) : ces trois adresses y répondent
-  **404**, et `/api/health` aussi. La même version lancée localement en
-  production (`NODE_ENV=production node dist/index.js`) les sert toutes en 200,
-  avec 17 866 URL au sitemap. Tant que le domaine pointe ailleurs, le balisage
-  décrit ici n'est vu par aucun moteur : la mise en service reste à faire.
+  `/llms.txt` doivent répondre **200**. Au 17 décembre 2026, c'est
+  **`semelsavunma.com.tr`** qui sert le nouveau site (`/api/health` → `{"ok":true}`,
+  `/sitemap.xml` → 200) ; `www.semelsavunma.com` est l'ancien site (PHP derrière
+  nginx). La production sert encore le sitemap en **un seul fichier** de 21 492 URL :
+  le découpage en 30 fichiers décrit ci-dessus est dans le dépôt, pas encore
+  déployé. Contrôle : `./scripts/check-sitemap.sh https://semelsavunma.com.tr 3564`.
 
 **Performance.** Compression gzip/brotli de toutes les réponses texte (page
 d'accueil ≈ 6,9 Ko → 2,35 Ko), `Cache-Control: immutable` sur les assets hashés
