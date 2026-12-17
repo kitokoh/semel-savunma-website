@@ -1,3 +1,4 @@
+import { Activity } from "@/components/Activity";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -91,7 +92,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <AccountNav />
-        <div className="pt-6">{children}</div>
+        <div className="pt-6"><Activity />{children}</div>
       </div>
       {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>

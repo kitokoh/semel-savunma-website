@@ -321,7 +321,7 @@ export default function Contact() {
                   {/* Honest status: says whether mail delivery is actually wired. */}
                   {delivery.data && (!delivery.data.configured || !delivery.data.enabled) && (
                     <p className="border-s-2 border-brand bg-paper-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                      {t("con.successStored")}
+                      {({tr:"Otomatik e-posta kapalı. Gönderdiğiniz talep yönetim paneline kaydedilir.",fr:"Envoi automatique désactivé. Votre demande sera enregistrée après validation.",en:"Automatic email is off. Your request will be saved after submission.",ru:"Автоматическая отправка почты отключена. После отправки запрос будет сохранён.",ar:"البريد التلقائي متوقف. سيُحفظ طلبك بعد الإرسال.",uk:"Після надсилання запит буде збережено."})[locale]}
                     </p>
                   )}
                 </form>

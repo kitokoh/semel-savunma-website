@@ -1,3 +1,4 @@
+import { Activity as ActivityFeed } from "@/components/Activity";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -205,7 +206,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="min-h-[65vh] rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] sm:p-5 lg:rounded-[1.35rem] lg:p-7">
-            {children}
+            <ActivityFeed />{children}
           </div>
         </div>
       </div>

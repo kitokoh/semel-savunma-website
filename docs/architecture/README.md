@@ -5,6 +5,8 @@ données, les contrôles d’accès et les modes de déploiement.
 
 ## Documents
 
+- [Production Verinox, messagerie et notifications](./communications-production.md)
+
 - [Vue système et flux applicatifs](./system.md)
 - [Déploiement local, réseau local et production](./deployment.md)
 - [Modèle de données PostgreSQL](./data-model.md)

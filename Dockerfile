@@ -33,6 +33,7 @@ RUN pnpm install --frozen-lockfile --prod
 
 # ---- runtime: slim, non-root, single Hono process ----
 FROM node:22-bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends curl && apt-get clean
 ENV NODE_ENV=production
 WORKDIR /app
 # package.json provides "type":"module" so the ESM dist/index.js resolves.

@@ -1,3 +1,4 @@
+import 'activity.dart';
 import "catalog.dart";
 
 import 'dart:math';
@@ -35,6 +36,19 @@ const _uuid = Uuid();
 
 const clientBuild = String.fromEnvironment('FLUTTER_APP_FLAVOR') == 'client';
 void main() => runApp(const SemelStockApp());
+
+@pragma('vm:entry-point')
+Future<void> activityWorker() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  int? latest;
+  try {
+    final rows = await StockApi().call('activity') as List;
+    latest = activityStamp(rows);
+  } catch (_) {
+    // A failed request never advances the cursor.
+  }
+  await activityChannel.invokeMethod<void>('latest', latest);
+}
 
 class SemelStockApp extends StatefulWidget {
   const SemelStockApp({super.key});
@@ -88,6 +102,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
   }
 
   Future<void> _login(String email, String password) async {
+    await disableActivityJob();
     await api.login(email, password);
     identity = await _identify();
     if (identity == null) throw const ApiException('Compte introuvable.');
@@ -126,6 +141,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
   }
 
   Future<void> _logout() async {
+    await disableActivityJob();
     await api.logout();
     if (mounted) {
       setState(() {
@@ -882,6 +898,7 @@ class _DashboardState extends State<Dashboard> {
             ],
           ),
           actions: [
+            ActivityButton(api: widget.api),
             if (widget.role != 'viewer')
               CatalogButton(api: widget.api, edit: true),
             IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
@@ -3739,6 +3756,7 @@ class _ClientHomeState extends State<ClientHome> {
           ],
         ),
         actions: [
+          ActivityButton(api: widget.api),
           CatalogButton(api: widget.api),
           IconButton(
             tooltip: s['notificationSettings'],

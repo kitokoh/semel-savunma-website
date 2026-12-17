@@ -1,19 +1,6 @@
-// ── AGENT-OWNED: outbound e-mail ─────────────────────────────────────────────
-// The platform's `_core/email.ts` is signature-only (it throws), so real
-// delivery goes through a provider's HTTP API using the app owner's own key.
-//
-// Provider: Resend (https://resend.com) — one POST, one API key, no SDK.
-//   RESEND_API_KEY      secret  — set under Web Admin → Secrets (dev AND prod)
-//   QUOTE_NOTIFY_EMAIL  config  — where quote requests land (default below)
-//   QUOTE_FROM_EMAIL    config  — verified sender (default: Resend's test sender)
-//
-// Nothing here pretends to have sent anything: every call returns an explicit
-// outcome, and the caller stores it on the row so the admin screen can show the
-// truth ("envoyé" vs "clé non configurée").
-import { outboundFetch } from "../_core/fetch";
 import { env } from "../_core/env";
 import * as cms from "../cms";
-import { readIntegration } from "./integration-settings";
+import { automatic, localReady, submitLocal } from "./vds-mail";
 import {
   customerStatusBody,
   customerStatusFooter,
@@ -32,20 +19,10 @@ export type EmailOutcome =
   | { sent: true; id: string | null }
   | { sent: false; reason: "not_configured" | "disabled" | "provider_error"; detail: string };
 
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
-
-/** The API key is a host secret and is never stored in the CMS database. */
-export function emailConfigured(): boolean {
-  try {
-    return Boolean(env.secret("RESEND_API_KEY"));
-  } catch {
-    return false;
-  }
-}
+export const emailConfigured = localReady;
 
 const MAIL_SETTING_KEYS = [
   "email.recipient",
-  "email.from",
   "email.notify.quotes",
   "email.notify.returns",
   "email.notify.newOrders",
@@ -56,15 +33,17 @@ function enabled(value: string | undefined, fallback = true): boolean {
   return value === undefined ? fallback : value === "true";
 }
 
+export function officeRecipient(value?: string) {
+  const address = value?.trim().toLowerCase();
+  if (!address || address === "info@semelsavunma.com") return "info@semelsavunma.com.tr";
+  return ["contact@semelsavunma.com.tr","info@semelsavunma.com.tr"].includes(address) ? address : "";
+}
+
 async function mailPreferences() {
   const values = await cms.readStoredSettings([...MAIL_SETTING_KEYS]);
-  const integration = await readIntegration("resend");
-  let environmentKey: string | null = null;
-  try { environmentKey = env.secret("RESEND_API_KEY"); } catch { /* configured later from the admin integrations screen */ }
   return {
-    apiKey: integration.secret ?? environmentKey,
-    recipient: values["email.recipient"] ?? env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com"),
-    from: values["email.from"] ?? env.config("QUOTE_FROM_EMAIL", "Semel Savunma <onboarding@resend.dev>"),
+    recipient: officeRecipient(values["email.recipient"] || env.config("QUOTE_NOTIFY_EMAIL", "")),
+    from: automatic,
     notifyQuotes: enabled(values["email.notify.quotes"]),
     notifyReturns: enabled(values["email.notify.returns"]),
     notifyNewOrders: enabled(values["email.notify.newOrders"]),
@@ -74,8 +53,7 @@ async function mailPreferences() {
 
 export async function emailDeliveryStatus() {
   const settings = await mailPreferences();
-  const { apiKey: _neverExpose, ...safe } = settings;
-  return { configured: Boolean(settings.apiKey), ...safe };
+  return { configured: localReady() && !!settings.recipient, ...settings };
 }
 
 function escapeHtml(s: string): string {
@@ -99,57 +77,28 @@ async function send(payload: {
   to: string[];
   subject: string;
   html: string;
+  sales?: boolean;
+  pdf?: string;
   replyTo?: string;
   enabled?: boolean;
 }): Promise<EmailOutcome> {
   if (payload.enabled === false) {
     return { sent: false, reason: "disabled", detail: "Cette notification est désactivée dans les réglages e-mail." };
   }
-  const settings = await mailPreferences();
-  if (!settings.apiKey) {
-    return {
-      sent: false,
-      reason: "not_configured",
-      detail: "RESEND_API_KEY absent — la demande est enregistrée mais aucun e-mail n'a été envoyé.",
-    };
-  }
+  if (!localReady()) return { sent: false, reason: "not_configured", detail: "Messagerie VDS inactive." };
   try {
-    if (!settings.from || /[\r\n]/.test(settings.from)) {
-      return { sent: false, reason: "provider_error", detail: "L'adresse d'expédition configurée est invalide." };
-    }
-    const res = await outboundFetch(RESEND_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${settings.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: settings.from,
-        to: payload.to,
-        subject: payload.subject,
-        html: payload.html,
-        ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
-      }),
-      timeoutMs: 12_000,
-    });
-    const text = await res.text();
-    if (!res.ok) {
-      return { sent: false, reason: "provider_error", detail: `Resend ${res.status}: ${text.slice(0, 300)}` };
-    }
-    let id: string | null = null;
-    try {
-      id = (JSON.parse(text) as { id?: string }).id ?? null;
-    } catch {
-      id = null;
-    }
-    return { sent: true, id };
-  } catch (e) {
-    return {
-      sent: false,
-      reason: "provider_error",
-      detail: e instanceof Error ? e.message : "échec réseau inconnu",
-    };
+    return { sent: true, id: await submitLocal(payload) };
+  } catch {
+    return { sent: false, reason: "provider_error", detail: "Remise au VDS non confirmée. Vérifier la file avant de réessayer." };
   }
+}
+
+export async function notifySignup() {
+  if (!localReady()) return;
+  const settings = await mailPreferences();
+  const result = await send({ to: [settings.recipient], subject: "Semel Savunma — Yeni hesap / New account",
+    html: "<p>Yeni hesap oluşturuldu. / Nouveau compte créé. / New account created.</p>" });
+  if (!result.sent) console.warn("signup.mail", result.reason);
 }
 
 export async function sendIntegrationTestEmail(to: string): Promise<EmailOutcome> {
@@ -264,7 +213,7 @@ export async function sendCustomerQuotation(input: {
     <table style="border-collapse:collapse;width:100%;font-size:14px">${rows.map(([k,v]) => `<tr><td style="padding:8px 12px 8px 0;color:#526174">${escapeHtml(k)}</td><td style="padding:8px 0;border-bottom:1px solid #e6eaf0"><b>${escapeHtml(v)}</b></td></tr>`).join("")}</table>
     ${input.adminNote ? `<h2 style="font-size:15px;margin-top:22px">${escapeHtml(labels.note)}</h2><p style="white-space:pre-wrap">${escapeHtml(input.adminNote)}</p>` : ""}
     <p style="font-size:12px;color:#526174;margin-top:24px">${escapeHtml(labels.footer)}</p>`);
-  return send({ to: [input.to], subject: `${labels.title} — ${ref}`, html });
+  return send({ sales: true, to: [input.to], subject: `${labels.title} — ${ref}`, html });
 }
 
 /** Tells the customer their order status changed — in the customer's language. */
@@ -415,4 +364,9 @@ export async function sendTestEmail(): Promise<EmailOutcome> {
     subject: "Semel Savunma — test de messagerie",
     html: "<p>La configuration des e-mails Semel Savunma fonctionne.</p>",
   });
+}
+
+export async function sendDeskReply(to:string, message:string, reference:string, pdf?:string) {
+  return send({sales:true,to:[to],subject:(pdf?"Proforma":"Semel Savunma")+" - "+reference,
+    html:wrapHtml("fr",'<p dir="auto" style="white-space:pre-wrap">'+escapeHtml(message)+'</p>'),pdf});
 }

@@ -17,6 +17,8 @@ services:
       retries: 20
 
   app:
+    group_add:
+      - "${SEMEL_APP_GID:-1000}"
     build:
       context: .
       dockerfile: Dockerfile
@@ -37,7 +39,8 @@ services:
       AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       QUOTE_NOTIFY_EMAIL: ${QUOTE_NOTIFY_EMAIL:-}
-      QUOTE_FROM_EMAIL: ${QUOTE_FROM_EMAIL:-}
+      VDS_MAIL_ENABLED: ${VDS_MAIL_ENABLED:-false}
+      MARKETING_SEGMENT_ID: ${MARKETING_SEGMENT_ID:-}
     depends_on:
       db:
         condition: service_healthy
@@ -45,6 +48,7 @@ services:
       # CloudPanel's NGINX terminates HTTPS and proxies to this private listener.
       - "127.0.0.1:3000:3000"
     volumes:
+      - /run/semel-mail:/run/semel-mail:ro
       - /opt/semel/downloads/mobile:/opt/semel/downloads/mobile:ro
 
   migrate:
