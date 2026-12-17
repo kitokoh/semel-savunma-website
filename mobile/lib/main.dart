@@ -646,6 +646,67 @@ class _StockHomeState extends State<StockHome> {
 
   void openTab(int index) => setState(() => tab = index);
 
+  Future<void> _handleScannedCode(String code) async {
+    final s = AppStrings.of(context);
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${s['scanActionTitle']} · $code'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'details'),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text(s['scanActionDetails']),
+            ),
+          ),
+          if (widget.role != 'viewer') ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'receipt'),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.north_east),
+                title: Text(s['scanActionReceive']),
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'issue'),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.south_west),
+                title: Text(s['scanActionIssue']),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'details') {
+      openTab(2);
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BalancesScreen(api: widget.api, initialTerm: code),
+        ),
+      );
+      return;
+    }
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => MovementScreen(
+          api: widget.api,
+          initialIdentifier: code,
+          initialAction: action,
+        ),
+      ),
+    );
+    if (saved == true) {
+      openTab(0);
+      await refreshQueue();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -658,18 +719,7 @@ class _StockHomeState extends State<StockHome> {
         onTab: openTab,
         onQueueChanged: refreshQueue,
       ),
-      ScannerScreen(
-        api: widget.api,
-        onFound: (code) {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) =>
-                  BalancesScreen(api: widget.api, initialTerm: code),
-            ),
-          );
-          openTab(2);
-        },
-      ),
+      ScannerScreen(api: widget.api, onFound: _handleScannedCode),
       BalancesScreen(api: widget.api),
       SettingsScreen(
         api: widget.api,
@@ -1137,9 +1187,38 @@ class _BalancesScreenState extends State<BalancesScreen> {
               : error != null
               ? _errorCard(error!, load)
               : rows.isEmpty
-              ? _Empty(
-                  icon: Icons.inventory_2_outlined,
-                  text: AppStrings.of(context)['noStock'],
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Empty(
+                          icon: Icons.inventory_2_outlined,
+                          text: AppStrings.of(context)['noStock'],
+                        ),
+                        Text(
+                          AppStrings.of(context)['noStockHelp'],
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 12,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => Catalog(widget.api, false),
+                            ),
+                          ),
+                          icon: const Icon(Icons.search),
+                          label: Text(AppStrings.of(context)['browseCatalog']),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               : RefreshIndicator(
                   onRefresh: load,
@@ -1161,8 +1240,15 @@ class _BalancesScreenState extends State<BalancesScreen> {
 }
 
 class MovementScreen extends StatefulWidget {
-  const MovementScreen({super.key, required this.api});
+  const MovementScreen({
+    super.key,
+    required this.api,
+    this.initialIdentifier,
+    this.initialAction,
+  });
   final StockApi api;
+  final String? initialIdentifier;
+  final String? initialAction;
   @override
   State<MovementScreen> createState() => _MovementScreenState();
 }
@@ -1180,6 +1266,7 @@ class _MovementScreenState extends State<MovementScreen> {
   bool busy = false;
   bool lotAvailable = true, serialAvailable = true, locationAvailable = true;
   bool useLot = false, useSerials = false, useLocation = false;
+  String? scanLookupError;
   bool get adds => [
     'opening',
     'receipt',
@@ -1190,6 +1277,12 @@ class _MovementScreenState extends State<MovementScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialAction != null &&
+        _localizedActionLabels(const AppStrings('fr'))
+            .containsKey(widget.initialAction)) {
+      action = widget.initialAction!;
+    }
+    if (widget.initialIdentifier != null) _resolveInitialProduct();
     widget.api
         .call('inventory.locations')
         .then((v) {
@@ -1211,10 +1304,48 @@ class _MovementScreenState extends State<MovementScreen> {
         .catchError((_) {});
   }
 
+  Future<void> _resolveInitialProduct() async {
+    final identifier = widget.initialIdentifier!.trim();
+    try {
+      final result = await widget.api.call(
+        'inventory.products',
+        input: {'term': identifier, 'limit': 50, 'offset': 0},
+      ) as List;
+      final matches = result
+          .map((raw) => Map<String, dynamic>.from(raw as Map))
+          .where((p) {
+            final target = identifier.toLowerCase();
+            final values = [
+              p['code'],
+              p['barcode'],
+              p['stockCode'],
+              p['nsn'],
+              p['partNumber'],
+              if (p['alternates'] is List) ...(p['alternates'] as List),
+            ];
+            return values.any(
+              (v) => v?.toString().trim().toLowerCase() == target,
+            );
+          })
+          .toList();
+      if (!mounted) return;
+      if (matches.length == 1) {
+        setState(() => product = matches.first);
+      } else {
+        setState(() => scanLookupError = AppStrings.of(context)['scanNoMatch']);
+      }
+    } catch (e) {
+      if (mounted) setState(() => scanLookupError = e.toString());
+    }
+  }
+
   Future<void> chooseProduct() async {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _ProductPicker(api: widget.api),
+      builder: (_) => _ProductPicker(
+        api: widget.api,
+        initialTerm: widget.initialIdentifier,
+      ),
     );
     if (result != null) setState(() => product = result);
   }
@@ -1343,6 +1474,14 @@ class _MovementScreenState extends State<MovementScreen> {
             ),
           ),
         ),
+        if (scanLookupError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Text(
+              scanLookupError!,
+              style: const TextStyle(color: Colors.deepOrange),
+            ),
+          ),
         _SectionTitle(AppStrings.of(context)['quantity']),
         TextField(
           controller: qty,
@@ -1509,16 +1648,18 @@ class _MovementScreenState extends State<MovementScreen> {
 }
 
 class _ProductPicker extends StatefulWidget {
-  const _ProductPicker({required this.api});
+  const _ProductPicker({required this.api, this.initialTerm});
   final StockApi api;
+  final String? initialTerm;
   @override
   State<_ProductPicker> createState() => _ProductPickerState();
 }
 
 class _ProductPickerState extends State<_ProductPicker> {
-  final term = TextEditingController();
+  late final term = TextEditingController(text: widget.initialTerm ?? '');
   List<dynamic> products = [];
   bool busy = false;
+  String? error;
   Future<void> search() async {
     setState(() => busy = true);
     try {
@@ -1526,7 +1667,10 @@ class _ProductPickerState extends State<_ProductPicker> {
         'inventory.products',
         input: {'term': term.text, 'limit': 50, 'offset': 0},
       ) as List;
-    } catch (_) {}
+      error = null;
+    } catch (e) {
+      error = e.toString();
+    }
     if (mounted) setState(() => busy = false);
   }
 
@@ -1557,9 +1701,20 @@ class _ProductPickerState extends State<_ProductPicker> {
             ),
           ),
           const SizedBox(height: 10),
+          if (error != null)
+            Text(error!, style: const TextStyle(color: Colors.deepOrange)),
           Expanded(
             child: busy
                 ? const Center(child: CircularProgressIndicator())
+                : products.isEmpty
+                ? Center(
+                    child: Text(
+                      widget.initialTerm != null
+                          ? AppStrings.of(context)['scanNoMatch']
+                          : AppStrings.of(context)['noProducts'],
+                      textAlign: TextAlign.center,
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: products.length,
                     itemBuilder: (_, index) {
@@ -1568,9 +1723,13 @@ class _ProductPickerState extends State<_ProductPicker> {
                       );
                       return ListTile(
                         dense: true,
-                        title: Text(p['code']?.toString() ?? ''),
+                        title: Text(
+                          '${p['code'] ?? ''} · ${_productName(p, Localizations.localeOf(context).languageCode)}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(
-                          '${p['nameTr'] ?? p['nameFr'] ?? ''}\n${p['nsn'] ?? p['stockCode'] ?? ''}',
+                          '${p['barcode'] ?? p['stockCode'] ?? p['nsn'] ?? p['partNumber'] ?? ''}',
                           maxLines: 2,
                         ),
                         onTap: () => Navigator.pop(context, p),
@@ -1582,12 +1741,35 @@ class _ProductPickerState extends State<_ProductPicker> {
       ),
     ),
     actions: [
+      if (widget.initialTerm != null && widget.initialTerm!.isNotEmpty)
+        TextButton.icon(
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => Catalog(
+                  widget.api,
+                  true,
+                  initialBarcode: widget.initialTerm,
+                ),
+              ),
+            );
+            if (mounted) search();
+          },
+          icon: const Icon(Icons.add_box_outlined),
+          label: Text(AppStrings.of(context)['addProduct']),
+        ),
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Fermer'),
+        child: Text(AppStrings.of(context)['close']),
       ),
     ],
   );
+
+  @override
+  void dispose() {
+    term.dispose();
+    super.dispose();
+  }
 }
 
 class ScannerScreen extends StatefulWidget {
@@ -2315,6 +2497,8 @@ class _LabelPrintDialogState extends State<LabelPrintDialog> {
     final item = widget.balance;
     final code = item['serialCode']?.toString().isNotEmpty == true
         ? item['serialCode'].toString()
+        : item['barcode']?.toString().isNotEmpty == true
+        ? item['barcode'].toString()
         : item['code']?.toString() ?? '';
     final document = pdf.Document();
     final format = switch (selected) {
@@ -2460,7 +2644,7 @@ Widget _movementTile(BuildContext context, Map<String, dynamic> m) {
         child: Icon(_actionIcon(action), color: _blue, size: 20),
       ),
       title: Text(
-        "${m['code'] ?? ''} · ${_productName({'nameFr': m['nameFr'], 'nameTr': m['name'], 'nameEn': m['nameEn']}, Localizations.localeOf(context).languageCode)}",
+        "${m['code'] ?? ''} · ${_productName({'nameFr': m['nameFr'], 'nameTr': m['name'], 'nameEn': m['nameEn'], 'nameUk': m['nameUk']}, Localizations.localeOf(context).languageCode)}",
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontWeight: FontWeight.w700),
@@ -2486,7 +2670,7 @@ Widget _balanceTile(
     onTap: () => _showBalanceDetails(context, b, api),
     leading: _InventoryThumbnail(api: api, imageKey: b['imageKey']?.toString()),
     title: Text(
-      "${b['code'] ?? ''} · ${_productName({'nameFr': b['nameFr'], 'nameTr': b['name'], 'nameEn': b['nameEn']}, Localizations.localeOf(context).languageCode)}",
+      "${b['code'] ?? ''} · ${_productName({'nameFr': b['nameFr'], 'nameTr': b['name'], 'nameEn': b['nameEn'], 'nameUk': b['nameUk']}, Localizations.localeOf(context).languageCode)}",
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontWeight: FontWeight.w700),
@@ -2543,6 +2727,7 @@ void _showBalanceDetails(
     'nameFr': b['nameFr'],
     'nameTr': b['name'],
     'nameEn': b['nameEn'],
+    'nameUk': b['nameUk'],
   }, locale);
   showModalBottomSheet<void>(
     context: context,
@@ -2568,6 +2753,7 @@ void _showBalanceDetails(
             const SizedBox(height: 14),
             _detailLine(s['productCode'], b['code']),
             _detailLine(s['stockCode'], b['stockCode']),
+            _detailLine(s['barcode'], b['barcode']),
             _detailLine('NSN', b['nsn']),
             _detailLine('P/N', b['partNumber']),
             _detailLine(s['platform'], b['platform']),
@@ -3977,6 +4163,32 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
     });
   }
 
+  Future<void> openProductDetails(Map<String, dynamic> item) async {
+    try {
+      final result = await widget.api.call(
+        'products.detail',
+        input: {'code': item['code']},
+      ) as Map?;
+      final product = result?['product'];
+      if (!mounted) return;
+      if (product is! Map) {
+        _toast(context, AppStrings.of(context)['productUnavailable']);
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductPage(
+            widget.api,
+            false,
+            Map<String, dynamic>.from(product),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) _toast(context, e.toString());
+    }
+  }
+
   Future<void> submit() async {
     setState(() => sending = true);
     try {
@@ -4039,39 +4251,107 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
             final id = p['id'].toString();
             final selected = cart.containsKey(id);
             return Card(
+              clipBehavior: Clip.antiAlias,
               child: ListTile(
                 onTap: () => toggle(p),
-                leading: Icon(
-                  selected ? Icons.check_circle : Icons.add_circle_outline,
-                  color: _blue,
-                ),
-                title: Text(
-                  '${p['code']} · ${_productName(p, Localizations.localeOf(context).languageCode)}',
-                ),
-                subtitle: Text('${p['platform'] ?? ''}'),
-                trailing: selected
-                    ? SizedBox(
-                        width: 60,
-                        child: TextField(
-                          controller: quantities[id],
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(labelText: s['quantity']),
+                leading: p['imageKey']?.toString().isNotEmpty == true
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(9),
+                        child: Image.network(
+                          widget.api.absoluteUrl(p['imageKey'].toString()),
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Icon(
+                            selected
+                                ? Icons.check_circle
+                                : Icons.add_circle_outline,
+                            color: _blue,
+                          ),
                         ),
                       )
-                    : null,
+                    : Icon(
+                        selected
+                            ? Icons.check_circle
+                            : Icons.add_circle_outline,
+                        color: _blue,
+                      ),
+                title: Text(
+                  '${p['code']} · ${_productName(p, Localizations.localeOf(context).languageCode)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  '${p['platform'] ?? ''}${p['nsn'] == null ? '' : ' · NSN ${p['nsn']}'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: SizedBox(
+                  width: selected ? 118 : 48,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: s['productDetails'],
+                        onPressed: () => openProductDetails(p),
+                        icon: const Icon(Icons.visibility_outlined),
+                      ),
+                      if (selected)
+                        Expanded(
+                          child: TextField(
+                            controller: quantities[id],
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: s['quantity'],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             );
           }),
           const Divider(height: 28),
           ...cart.entries.map(
-            (e) => ListTile(
-              title: Text('${e.value['code']}'),
-              trailing: SizedBox(
-                width: 72,
-                child: TextField(
-                  controller: quantities[e.key],
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: s['quantity']),
+            (e) => Card(
+              child: ListTile(
+                title: Text(
+                  '${e.value['code']} · ${_productName(e.value, Localizations.localeOf(context).languageCode)}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                leading: e.value['imageKey']?.toString().isNotEmpty == true
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          widget.api.absoluteUrl(
+                            e.value['imageKey'].toString(),
+                          ),
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : const Icon(Icons.precision_manufacturing_outlined),
+                trailing: SizedBox(
+                  width: 112,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: s['productDetails'],
+                        onPressed: () => openProductDetails(e.value),
+                        icon: const Icon(Icons.visibility_outlined),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: quantities[e.key],
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: s['quantity']),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -4097,6 +4377,7 @@ String _productName(Map<dynamic, dynamic> product, String language) {
   final field = switch (language) {
     'en' => 'nameEn',
     'tr' => 'nameTr',
+    'uk' => 'nameUk',
     _ => 'nameFr',
   };
   final value = product[field]?.toString().trim();

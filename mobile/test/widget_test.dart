@@ -36,7 +36,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('fr'),
-        supportedLocales: AppStrings.supportedLocales,
+          supportedLocales: AppStrings.supportedLocales,
           localizationsDelegates: const [
             AppStringsDelegate(),
             ...GlobalMaterialLocalizations.delegates,
@@ -44,7 +44,7 @@ void main() {
           home: WarehouseAccessNotice(
             identity: const {
               'user': {'email': 'warehouse@example.com'},
-            'inventoryDenied': true,
+              'inventoryDenied': true,
             },
             error: 'Accès refusé',
             onLogout: () async {},

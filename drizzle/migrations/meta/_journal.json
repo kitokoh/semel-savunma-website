@@ -393,6 +393,13 @@
       "when": 1801600000000,
       "tag": "0054_catalogue_ukrainien",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1801700000000,
+      "tag": "0055_code_barres_produits",
+      "breakpoints": true
     }
   ]
 }

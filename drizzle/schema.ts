@@ -134,6 +134,8 @@ export const products = pgTable(
     partNumber: text("part_number"),
     /** Code stock du site d'origine (« Stok Kodu »). */
     stockCode: text("stock_code"),
+    /** Code-barres de stock imprimé, indépendant des références métier. */
+    barcode: text("barcode"),
     category: text("category").notNull(), // hydraulique | mecanique | electromecanique | transmission | structure
     platform: text("platform").notNull(), // M113 A2 / A3
     /** Rameaux de plateforme (slugs de `product_categories`). */
@@ -144,11 +146,13 @@ export const products = pgTable(
     nameEn: text("name_en"),
     nameAr: text("name_ar").notNull(),
     nameRu: text("name_ru"),
+    nameUk: text("name_uk"),
     specFr: text("spec_fr"),
     specTr: text("spec_tr"),
     specEn: text("spec_en"),
     specAr: text("spec_ar"),
     specRu: text("spec_ru"),
+    specUk: text("spec_uk"),
     imageKey: text("image_key"), // /images/xxx.jpg
     /** Références alternatives publiées sur la fiche d'origine (NSN, P/N). */
     alternates: text("alternates").array().notNull().default(sql`ARRAY[]::text[]`),
@@ -162,6 +166,7 @@ export const products = pgTable(
   },
   (t) => [
     uniqueIndex("products_code_uq").on(t.code),
+    uniqueIndex("products_barcode_uq").on(t.barcode),
     index("products_category_idx").on(t.category),
     index("products_active_idx").on(t.active),
     index("products_nsn_idx").on(t.nsn),
