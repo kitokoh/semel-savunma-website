@@ -391,8 +391,11 @@ jobs:
           curl --silent --show-error http://127.0.0.1:3000/api/health | jq -e --arg sha "$release_sha" '.ok == true and .db.status == "ok" and .version.commit == $sha'
           expected_release="/opt/semel/releases/$release_sha"
           [[ -d "$expected_release" && ! -L "$expected_release" ]] || { echo "Release directory is missing or is not a real directory: $expected_release" >&2; exit 1; }
-          ln -sfn "$expected_release" /opt/semel/current.next
+          rm -f /opt/semel/current.next
+          ln -sT "$expected_release" /opt/semel/current.next
           mv -Tf /opt/semel/current.next /opt/semel/current
+          active_link="$(readlink /opt/semel/current)"
+          [[ "$active_link" == "$expected_release" ]] || { echo "Active release symlink mismatch: $active_link" >&2; exit 1; }
           active_release="$(readlink -f /opt/semel/current)"
           [[ "$active_release" == "$expected_release" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
           echo "Active release: $active_release"
@@ -413,7 +416,8 @@ jobs:
             echo "VDS host: $(hostname -f)"
             echo "VDS addresses: $(hostname -I)"
             active_release="$(readlink -f /opt/semel/current)"
-            [[ ! -L "/opt/semel/releases/$expected_commit" && "$active_release" == "/opt/semel/releases/$expected_commit" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
+            active_link="$(readlink /opt/semel/current)"
+            [[ ! -L "/opt/semel/releases/$expected_commit" && "$active_link" == "/opt/semel/releases/$expected_commit" && "$active_release" == "/opt/semel/releases/$expected_commit" ]] || { echo "Active release mismatch: link=$active_link resolved=$active_release" >&2; exit 1; }
             echo "Active release: $active_release"
             echo "Containers:"
             docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
