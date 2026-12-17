@@ -11,6 +11,18 @@ Dans une copie propre, appliquer le patch sur 23c450b avec git apply --check pui
 
 Le site https://semelsavunma.com.tr redirige vers /tr. L’accueil et /tr/iletisim répondent. /api/health indique ok et 56 migrations sur 56, sans identifiant de commit. Le formulaire annonce que le courriel automatique est inactif. Le contact publié est info@semelsavunma.com. Ne pas présumer que cette boîte est hébergée sur le VDS. Valider la destination interne avant de transmettre des demandes.
 
+## Suivi de production
+
+Le contrôle suivant sur le VDS a identifié la version 23c450b, les deux APK et 57 migrations sur 57. Le lien /opt/semel/current a été réaligné sur cette version. La branche communication-vds reste locale.
+
+Le panneau Verinox a enregistré le A de mail vers 193.111.76.178, le SPF à la racine avec cette IPv4 et ~all, et DMARC en observation. Vérifier leur résolution publique. Verinox traite la demande 175865 pour le port 25 sortant et le PTR. Deux tentatives de connexion SMTP ont expiré. Aucun changement MX.
+
+Le script scripts/semel-mail.sh est destiné exclusivement à un Postfix sortant dédié sur Ubuntu 24.04. Il reste à tester sur Linux. Examiner les paramètres existants, les services de réception, les éventuelles options de démarrage OpenDKIM et les autres usages de Postfix avant exécution. Il remplace la configuration OpenDKIM et impose TLS sortant à tout Postfix, ce qui peut différer des messages vers des serveurs sans TLS. Le chiffrement opportuniste renforcé par cette obligation ne vérifie pas l'identité du serveur destinataire. Privilégier le portail pour les documents confidentiels.
+
+1. Depuis la racine du projet, lancer `sudo bash scripts/semel-mail.sh prepare` pour installer les dépendances et générer la paire. Publier uniquement le TXT affiché sous vds2026._domainkey. Garder la clé privée sur le serveur.
+2. Après propagation et vérification du groupe hôte réservé au conteneur, adapter le GID de l'exemple `sudo SEMEL_OUTBOUND_ONLY=yes SEMEL_APP_GID=1000 bash scripts/semel-mail.sh configure`. Cette étape sauvegarde les configurations, limite Postfix à la boucle locale et crée les unités ci-dessous. En cas d'erreur après sauvegarde, le script tente une restauration. Contrôler les deux services et la file.
+3. Lancer `sudo bash scripts/semel-mail.sh check` et contrôler les TXT affichés. Ce contrôle local utilise NOOP. Il faut aussi tester le port 25 sortant et effectuer une recette de bout en bout vers une boîte autorisée avant activation.
+
 ## Déploiement proposé sur Linux avec systemd et Docker
 
 1. Vérifier le service mail existant et les ports déjà utilisés, le nom de machine, le fournisseur des boîtes et les enregistrements MX. Ne pas écraser un serveur existant. Vérifier auprès de l’hébergeur que le TCP 25 sortant vers les MX est permis et que le PTR est modifiable. En cas de blocage, laisser VDS_MAIL_ENABLED=false. Aucun repli externe.
