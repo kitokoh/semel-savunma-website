@@ -1,3 +1,4 @@
+import 'activity.dart';
 import "catalog.dart";
 
 import 'dart:math';
@@ -882,6 +883,7 @@ class _DashboardState extends State<Dashboard> {
             ],
           ),
           actions: [
+            ActivityButton(api: widget.api),
             if (widget.role != 'viewer')
               CatalogButton(api: widget.api, edit: true),
             IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
@@ -3739,6 +3741,7 @@ class _ClientHomeState extends State<ClientHome> {
           ],
         ),
         actions: [
+          ActivityButton(api: widget.api),
           CatalogButton(api: widget.api),
           IconButton(
             tooltip: s['notificationSettings'],

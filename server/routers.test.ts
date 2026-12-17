@@ -19,12 +19,12 @@ vi.mock("./services/email", () => ({
   sendQuoteNotification: vi.fn(async () => ({
     sent: false,
     reason: "not_configured",
-    detail: "RESEND_API_KEY absent",
+    detail: "Messagerie VDS inactive.",
   })),
   sendOrderStatusEmail: vi.fn(async () => ({
     sent: false,
     reason: "not_configured",
-    detail: "RESEND_API_KEY absent",
+    detail: "Messagerie VDS inactive.",
   })),
 }));
 
@@ -207,5 +207,20 @@ describe("Production backup integration permissions", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("communication boundaries",()=>{
+  it("requires a session to read activity",async()=>{
+    await expect(makeCaller(anonymous).activity()).rejects.toMatchObject({code:"UNAUTHORIZED"});
+  });
+  it("does not allow clients to send desk mail",async()=>{
+    await expect(makeCaller(client).quotes.reply({id:"11111111-1111-4111-8111-111111111111",message:"test"})).rejects.toMatchObject({code:"FORBIDDEN"});
+  });
+  it("rejects a recipient override even for admins",async()=>{
+    await expect(makeCaller(admin).quotes.reply({id:"11111111-1111-4111-8111-111111111111",message:"test",...{to:"x@example.org"}})).rejects.toMatchObject({code:"BAD_REQUEST"});
+  });
+  it("blocks customer campaign drafts",async()=>{
+    await expect(makeCaller(client).campaignDraft({template:"news"})).rejects.toMatchObject({code:"FORBIDDEN"});
   });
 });

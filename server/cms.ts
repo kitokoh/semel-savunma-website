@@ -23,7 +23,6 @@ export type SettingRow = typeof siteSettings.$inferSelect;
 
 const ADMIN_EMAIL_SETTING_DEFAULTS: Omit<SettingRow, "id" | "updatedAt">[] = [
   { key: "email.recipient", value: "info@semelsavunma.com", label: "Adresse de réception des demandes", group: "email", kind: "email" },
-  { key: "email.from", value: "Semel Savunma <onboarding@resend.dev>", label: "Adresse d’expédition (à vérifier)", group: "email", kind: "text" },
   { key: "email.notify.quotes", value: "true", label: "Notifier les nouvelles demandes de devis", group: "email", kind: "toggle" },
   { key: "email.notify.returns", value: "true", label: "Notifier les demandes de retour / annulation", group: "email", kind: "toggle" },
   { key: "email.notify.newOrders", value: "true", label: "Notifier les nouvelles commandes", group: "email", kind: "toggle" },

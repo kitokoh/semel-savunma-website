@@ -1,0 +1,64 @@
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { statSync } from "node:fs";
+import { z } from "zod";
+
+const socket = "/run/semel-mail/smtp.sock";
+export const automatic = "no-reply@semelsavunma.com.tr";
+export const commercial = "contact@semelsavunma.com.tr";
+
+export function localReady() {
+  try {
+    return process.env.VDS_MAIL_ENABLED === "true" && statSync(socket).isSocket();
+  } catch { return false; }
+}
+
+type Message = { to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string };
+export function prepareMail(m: Message) {
+  const address = z.email().max(254);
+  const [to] = z.array(address).length(1).parse(m.to);
+  const from = m.sales ? commercial : automatic;
+  const reply = m.sales ? commercial : address.optional().parse(m.replyTo);
+  if (/[\r\n\0]/.test(m.subject)) throw new Error("Objet incorrect");
+  const id = randomUUID() + "@semelsavunma.com.tr";
+  const parts = m.subject.match(/.{1,10}/gsu) ?? [];
+  const subject = parts.map(p => "=?UTF-8?B?" + Buffer.from(p).toString("base64") + "?=").join("\r\n ");
+  const boundary = "semel-" + randomUUID();
+  if (m.pdf && (!m.sales || !validPdf(m.pdf))) throw new Error("PDF incorrect");
+  const data = [
+    "From: Semel Savunma <" + from + ">", "To: " + to,
+    ...(reply ? ["Reply-To: " + reply] : []),
+    "Date: " + new Date().toUTCString(), "Message-ID: <" + id + ">",
+    "Subject: " + subject, "MIME-Version: 1.0",
+    ...(m.pdf ? ['Content-Type: multipart/mixed; boundary="'+boundary+'"', "", "--"+boundary] : []),
+    "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "",
+    ...(Buffer.from(m.html).toString("base64").match(/.{1,76}/g) ?? []), "",
+    ...(m.pdf ? ["--"+boundary,"Content-Type: application/pdf",
+      'Content-Disposition: attachment; filename="proforma.pdf"', "Content-Transfer-Encoding: base64","",
+      ...(m.pdf.match(/.{1,76}/g) ?? []), "--"+boundary+"--",""] : []),
+  ].join("\r\n");
+  return { id, to, from, data };
+}
+
+export async function submitLocal(m: Message) {
+  if (!localReady()) throw new Error("VDS indisponible");
+  const mail = prepareMail(m);
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn("/usr/bin/curl", ["-q", "--silent", "--noproxy", "*",
+      "--max-time", "15", "--unix-socket", socket, "--url", "smtp://localhost",
+      "--mail-from", mail.from, "--mail-rcpt", mail.to, "--upload-file", "-"],
+      { stdio: ["pipe", "ignore", "ignore"], env: {} });
+    child.once("error", reject);
+    child.stdin.once("error", reject);
+    child.once("close", code => code === 0 ? resolve() : reject(new Error("SMTP")));
+    child.stdin.end(mail.data);
+  });
+  return mail.id;
+}
+
+export function validPdf(s:string) {
+  if (!s || s.length > 2800000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return false;
+  const b = Buffer.from(s,"base64");
+  return b.toString("base64") === s && b.subarray(0,5).toString() === "%PDF-" &&
+    b.subarray(-1024).toString("latin1").trimEnd().endsWith("%%EOF");
+}

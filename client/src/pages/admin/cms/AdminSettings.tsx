@@ -225,12 +225,12 @@ export default function AdminSettings() {
         <div>
           <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-paper/45">Connexion au service d’e-mail</p>
           <p className={cn("mt-1 text-sm font-medium", emailStatus.data?.configured ? "text-emerald-300" : "text-amber-200")}>
-            {emailStatus.isLoading ? "Vérification…" : emailStatus.data?.configured ? "Clé d’envoi configurée" : "Clé d’envoi manquante"}
+            {emailStatus.isLoading ? "Vérification…" : emailStatus.data?.configured ? "Relais VDS configuré" : "Relais VDS manquant"}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-paper/50">
             {emailStatus.data?.configured
               ? `Les alertes sont envoyées à ${emailStatus.data.recipient}.`
-              : "Ajoutez RESEND_API_KEY dans les secrets de l’hébergement. La clé reste hors de la base et de cet écran."}
+              : "Activez le relais local sur le VDS."}
           </p>
         </div>
         <button
@@ -249,7 +249,7 @@ export default function AdminSettings() {
 
       <div className="space-y-6">
         {groups.map(([group, all]) => {
-          const items = all.filter(matches);
+          const items = all.filter(r=>r.key!=="email.from").filter(matches);
           if (items.length === 0) return null;
           return (
           <section key={group} id={`settings-group-${group}`} className="scroll-mt-24">
@@ -258,7 +258,7 @@ export default function AdminSettings() {
             </h3>
           {group === "email" && (
             <p className="mb-3 max-w-3xl text-xs leading-relaxed text-paper/45">
-              L’expéditeur doit être validé sur Resend. La clé API se configure uniquement dans les secrets sécurisés de l’hébergement.
+              Expéditeurs locaux fixes sur le VDS. Resend est réservé aux campagnes.
             </p>
           )}
             <div className="space-y-3">
