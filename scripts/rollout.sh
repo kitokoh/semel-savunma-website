@@ -56,8 +56,14 @@ expected_release="/opt/semel/releases/$sha"
   echo "Release directory is missing or is not a real directory: $expected_release" >&2
   exit 1
 }
-ln -sfn "$expected_release" /opt/semel/current.next
+rm -f /opt/semel/current.next
+ln -sT "$expected_release" /opt/semel/current.next
 mv -Tf /opt/semel/current.next /opt/semel/current
+active_link="$(readlink /opt/semel/current)"
+[[ "$active_link" == "$expected_release" ]] || {
+  echo "Active release symlink mismatch: expected $expected_release, found $active_link" >&2
+  exit 1
+}
 active_release="$(realpath /opt/semel/current)"
 [[ "$active_release" == "$expected_release" ]] || {
   echo "Active release mismatch: expected $expected_release, found $active_release" >&2
