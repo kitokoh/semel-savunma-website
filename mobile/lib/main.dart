@@ -2820,6 +2820,33 @@ void _showBalanceDetails(
               icon: const Icon(Icons.qr_code_2),
               label: Text(s['printLabel']),
             ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                Navigator.of(sheetContext).pop();
+                try {
+                  final result = await api.call(
+                    'products.detail',
+                    input: {'code': b['code']},
+                  ) as Map?;
+                  final product = result?['product'];
+                  if (!context.mounted || product is! Map) return;
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ProductPage(
+                        api,
+                        false,
+                        Map<String, dynamic>.from(product),
+                      ),
+                    ),
+                  );
+                } catch (e) {
+                  if (context.mounted) _toast(context, e.toString());
+                }
+              },
+              icon: const Icon(Icons.open_in_new),
+              label: Text(s['productDetails']),
+            ),
           ],
         ),
       ),
