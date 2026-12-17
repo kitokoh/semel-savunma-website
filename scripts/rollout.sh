@@ -51,9 +51,13 @@ else
   wait_ready "$stable" "$sha"
   verify_public_routes
 fi
-ln -sfn "$PWD" /opt/semel/current.next
+expected_release="/opt/semel/releases/$sha"
+[[ -d "$expected_release" && ! -L "$expected_release" ]] || {
+  echo "Release directory is missing or is not a real directory: $expected_release" >&2
+  exit 1
+}
+ln -sfn "$expected_release" /opt/semel/current.next
 mv -Tf /opt/semel/current.next /opt/semel/current
-expected_release="$(realpath "/opt/semel/releases/$sha")"
 active_release="$(realpath /opt/semel/current)"
 [[ "$active_release" == "$expected_release" ]] || {
   echo "Active release mismatch: expected $expected_release, found $active_release" >&2
