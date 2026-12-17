@@ -33,10 +33,16 @@ function enabled(value: string | undefined, fallback = true): boolean {
   return value === undefined ? fallback : value === "true";
 }
 
+export function officeRecipient(value?: string) {
+  const address = value?.trim().toLowerCase();
+  if (!address || address === "info@semelsavunma.com") return "info@semelsavunma.com.tr";
+  return ["contact@semelsavunma.com.tr","info@semelsavunma.com.tr"].includes(address) ? address : "";
+}
+
 async function mailPreferences() {
   const values = await cms.readStoredSettings([...MAIL_SETTING_KEYS]);
   return {
-    recipient: values["email.recipient"] ?? env.config("QUOTE_NOTIFY_EMAIL", "info@semelsavunma.com"),
+    recipient: officeRecipient(values["email.recipient"] || env.config("QUOTE_NOTIFY_EMAIL", "")),
     from: automatic,
     notifyQuotes: enabled(values["email.notify.quotes"]),
     notifyReturns: enabled(values["email.notify.returns"]),
@@ -47,7 +53,7 @@ async function mailPreferences() {
 
 export async function emailDeliveryStatus() {
   const settings = await mailPreferences();
-  return { configured: localReady(), ...settings };
+  return { configured: localReady() && !!settings.recipient, ...settings };
 }
 
 function escapeHtml(s: string): string {

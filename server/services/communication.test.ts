@@ -1,7 +1,7 @@
 import { expect,it,vi } from "vitest";
 import { prepareMail, validPdf, commercial, automatic } from "./vds-mail";
 import { broadcast, draftCampaign } from "./marketing";
-import { sendDeskReply } from "./email";
+import { officeRecipient, sendDeskReply } from "./email";
 import { outboundFetch } from "../_core/fetch";
 vi.mock("../_core/fetch",()=>({outboundFetch:vi.fn()}));
 vi.mock("./integration-settings",()=>({readIntegration:async()=>({secret:"test"})}));
@@ -44,4 +44,10 @@ it("creates only an unsubscribable draft for an existing segment",async()=>{
  expect(url).toBe("https://api.resend.com/broadcasts");
  expect(JSON.parse(String(options?.body))).toMatchObject({send:false,segment_id:segment,html:expect.stringContaining("RESEND_UNSUBSCRIBE_URL")});
  vi.unstubAllEnvs();
+});
+
+it("keeps internal alerts on the two approved mailboxes",()=>{
+  expect(officeRecipient("info@semelsavunma.com")).toBe("info@semelsavunma.com.tr");
+  expect(officeRecipient("CONTACT@semelsavunma.com.tr")).toBe("contact@semelsavunma.com.tr");
+  expect(officeRecipient("outsider@example.org")).toBe("");
 });

@@ -1,9 +1,86 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import 'stock_api.dart';
 import 'app_strings.dart';
+
+const activityChannel = MethodChannel('semel/activity');
+
+int activityStamp(List rows) => rows.isEmpty
+    ? 0
+    : DateTime.parse(rows.first['at'] as String).millisecondsSinceEpoch;
+
+Future<void> disableActivityJob() async {
+  if (!Platform.isAndroid) return;
+  try {
+    await activityChannel.invokeMethod<bool>('disable');
+  } on PlatformException {
+    // Logout must still clear the account session.
+  } on MissingPluginException {
+    return;
+  }
+}
+
+class _BackgroundToggle extends StatefulWidget {
+  final int baseline;
+  const _BackgroundToggle(this.baseline);
+  @override
+  State<_BackgroundToggle> createState() => _BackgroundToggleState();
+}
+
+class _BackgroundToggleState extends State<_BackgroundToggle> {
+  bool? enabled;
+  bool busy = false;
+  bool failed = false;
+  @override
+  void initState() {
+    super.initState();
+    change('enabled');
+  }
+
+  Future<void> change(String method) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final value = await activityChannel.invokeMethod<bool>(
+        method,
+        widget.baseline,
+      );
+      if (mounted) {
+        setState(() {
+          enabled = value ?? false;
+          failed = method == 'enable' && enabled != true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final language = AppStrings.of(context).locale;
+    const labels = {
+      'fr': ['Alertes en arrière-plan', 'Vérifiez les autorisations Android'],
+      'tr': ['Arka plan bildirimleri', 'Android izinlerini kontrol edin'],
+      'uk': ['Фонові сповіщення', 'Перевірте дозволи Android'],
+      'en': ['Background alerts', 'Check Android permissions'],
+    };
+    final text = labels[language] ?? labels['en']!;
+    return SwitchListTile(
+      title: Text(text.first),
+      subtitle: failed ? Text(text.last) : null,
+      value: enabled ?? false,
+      onChanged: busy ? null : (value) => change(value ? 'enable' : 'disable'),
+    );
+  }
+}
 
 class ActivityButton extends StatefulWidget {
   final StockApi api;
@@ -131,6 +208,8 @@ class _ActivityButtonState extends State<ActivityButton> {
                   title: Text(words.last),
                   trailing: Text(failed ? '!' : '${rows.length}'),
                 ),
+                if (Platform.isAndroid && !failed && !busy)
+                  _BackgroundToggle(activityStamp(rows)),
                 for (final r in rows)
                   if (kinds.contains(r['kind']))
                     ListTile(
