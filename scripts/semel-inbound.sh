@@ -55,7 +55,9 @@ esac
 
 [[ $(postconf -h myhostname) == "$host" && $(postconf -h inet_interfaces) == loopback-only ]] || fail "Postfix sortant attendu"
 [[ ! -e $config && ! -e /etc/dovecot/dovecot.conf && ! -e $base ]] || fail "Installation existante, vérifier manuellement"
-[[ -z $(postconf -h virtual_mailbox_domains virtual_mailbox_maps) ]] || fail "Domaines virtuels déjà actifs"
+# Resolve Postfix parameter references and stop if the configuration is unreadable.
+virtual_config=$(postconf -hx virtual_mailbox_domains virtual_mailbox_maps) || fail "Configuration Postfix illisible"
+[[ -z $virtual_config ]] || fail "Domaines virtuels déjà actifs"
 queue=$(postqueue -j)
 [[ -z $queue ]] || fail "File Postfix non vide"
 systemctl is-active opendkim
