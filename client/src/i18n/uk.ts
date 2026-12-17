@@ -400,6 +400,7 @@ export const ukStrings = {
   "adm.resetLinkFor": "Відновлення пароля для",
   "adm.emailConfigOn": "Пошту налаштовано",
   "adm.emailConfigOff": "Пошту не налаштовано",
+  "adm.emailConfigVdsOff": "Поштова служба VDS не активна. Зараз листи не надсилаються; запити зберігаються в панелі. Перевірте розділ інтеграцій.",
   "adm.notAdmin": "Доступ заборонено",
   "adm.notAdminHint": "Увійдіть як адміністратор.",
   "adm.backToSite": "До сайту",

@@ -581,6 +581,7 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "profile.passwordChanged": { page: "global", section: "profile", label: "Mot de passe modifié." },
   "adm.emailConfigOn": { page: "admin", section: "adm", label: "Les demandes de devis sont envoyées par e-mail à" },
   "adm.emailConfigOff": { page: "admin", section: "adm", label: "Aucune clé d'envoi n'est configurée : les demandes sont enregistrées e…" },
+  "adm.emailConfigVdsOff": { page: "admin", section: "adm", label: "Le service e-mail du VDS n’est pas actif. Aucun e-mail ne peut être envoyé pour le moment ; les demandes restent dans le tableau de bord. Vérifiez la page Intégrations." },
   "adm.notAdmin": { page: "admin", section: "adm", label: "Cette page est réservée aux administrateurs." },
   "adm.notAdminHint": { page: "admin", section: "adm", label: "Votre compte n'a pas le rôle administrateur." },
   "adm.backToSite": { page: "admin", section: "adm", label: "Retour au site" },

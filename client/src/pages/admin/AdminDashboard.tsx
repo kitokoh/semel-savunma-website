@@ -328,7 +328,7 @@ export default function AdminDashboard() {
             ? t("adm.error")
             : delivery.data?.configured
               ? `${t("adm.emailConfigOn")} ${delivery.data.recipient}`
-              : t("adm.emailConfigOff")}
+              : t("adm.emailConfigVdsOff")}
         </p>
       </div>
 
