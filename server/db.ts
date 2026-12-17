@@ -61,31 +61,43 @@ export async function saveInventorySettings(input: {
 }
 
 export async function listInventoryProducts(term?: string, limit = 50, offset = 0) {
-  const filters = [eq(products.active, true)];
+  const filters = [];
   const normalized = term?.trim();
   if (normalized) {
     const like = `%${normalized}%`;
     filters.push(or(ilike(products.code, like), ilike(products.stockCode, like), ilike(products.nsn, like),
-      ilike(products.nameTr, like), ilike(products.nameFr, like), ilike(products.nameEn, like))!);
+      ilike(products.partNumber, like), ilike(products.barcode, like),
+      sql`array_to_string(${products.alternates}, ' ') ILIKE ${like}`,
+      ilike(products.nameTr, like), ilike(products.nameFr, like), ilike(products.nameEn, like),
+      ilike(products.nameUk, like))!);
   }
   return db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
-    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, imageKey: products.imageKey })
-    .from(products).where(and(...filters)).orderBy(asc(products.code)).limit(limit).offset(offset);
+    partNumber: products.partNumber, barcode: products.barcode, alternates: products.alternates,
+    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn,
+    nameUk: products.nameUk, imageKey: products.imageKey })
+    .from(products).where(filters.length ? and(...filters) : undefined)
+    .orderBy(asc(products.code)).limit(limit).offset(offset);
 }
 
 export async function listInventoryBalances(term?: string, limit = 150) {
   const normalized = term?.trim();
-  const filters = normalized ? or(ilike(products.code, `%${normalized}%`), ilike(products.nameTr, `%${normalized}%`),
+  const like = normalized ? `%${normalized}%` : null;
+  const filters = normalized ? or(ilike(products.code, like!), ilike(products.nameTr, like!),
     ilike(products.stockCode, `%${normalized}%`), ilike(products.nsn, `%${normalized}%`),
+    ilike(products.partNumber, like!), ilike(products.barcode, like!),
+    sql`array_to_string(${products.alternates}, ' ') ILIKE ${like}`,
     ilike(products.nameFr, `%${normalized}%`), ilike(products.nameEn, `%${normalized}%`),
+    ilike(products.nameUk, like!),
     ilike(inventoryBalances.lotCode, `%${normalized}%`), ilike(inventoryBalances.serialCode, `%${normalized}%`),
     ilike(inventoryLocations.code, `%${normalized}%`)) : undefined;
   return db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
-    stockCode: products.stockCode, nsn: products.nsn, partNumber: products.partNumber, imageKey: products.imageKey,
+    stockCode: products.stockCode, nsn: products.nsn, partNumber: products.partNumber,
+    barcode: products.barcode, imageKey: products.imageKey,
     category: products.category, platform: products.platform, material: products.material,
-    specFr: products.specFr, specEn: products.specEn, specTr: products.specTr,
+    specFr: products.specFr, specEn: products.specEn, specTr: products.specTr, specUk: products.specUk,
     alternates: products.alternates, attributes: products.attributes,
-    name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryBalances.lotCode, serialCode: inventoryBalances.serialCode,
+    name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, nameUk: products.nameUk,
+    lotCode: inventoryBalances.lotCode, serialCode: inventoryBalances.serialCode,
     locationId: inventoryBalances.locationId, locationCode: inventoryLocations.code, locationName: inventoryLocations.name,
     quantity: inventoryBalances.quantity, updatedAt: inventoryBalances.updatedAt })
     .from(inventoryBalances).innerJoin(products, eq(products.id, inventoryBalances.productId))
@@ -106,7 +118,8 @@ export async function getInventorySummary() {
 
 export async function listInventoryMovements(limit = 50) {
   return db.select({ id: inventoryMovements.id, action: inventoryMovements.action, quantity: inventoryMovements.quantity,
-    code: products.code, name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryMovements.lotCode, lotCodes: inventoryMovements.lotCodes,
+    code: products.code, name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn,
+    nameUk: products.nameUk, lotCode: inventoryMovements.lotCode, lotCodes: inventoryMovements.lotCodes,
     serialCodes: inventoryMovements.serialCodes, reference: inventoryMovements.reference, note: inventoryMovements.note,
     fromLocationId: inventoryMovements.fromLocationId, toLocationId: inventoryMovements.toLocationId,
     actor: users.name, actorEmail: users.email, createdAt: inventoryMovements.createdAt })
@@ -171,6 +184,7 @@ export type ProductInput = {
   nsn?: string | null;
   partNumber?: string | null;
   stockCode?: string | null;
+  barcode?: string | null;
   category: string;
   platform: string;
   categorySlugs?: string[];
@@ -180,11 +194,13 @@ export type ProductInput = {
   nameEn?: string | null;
   nameAr: string;
   nameRu?: string | null;
+  nameUk?: string | null;
   specFr?: string | null;
   specTr?: string | null;
   specEn?: string | null;
   specAr?: string | null;
   specRu?: string | null;
+  specUk?: string | null;
   imageKey?: string | null;
   active?: boolean;
   sortOrder?: number;
@@ -454,6 +470,7 @@ export async function createProduct(input: ProductInput) {
         nsn: input.nsn ?? null,
         partNumber: input.partNumber ?? null,
         stockCode: input.stockCode ?? null,
+        barcode: input.barcode?.trim() || null,
         category: input.category,
         platform: input.platform,
         categorySlugs: input.categorySlugs ?? [],
@@ -463,11 +480,13 @@ export async function createProduct(input: ProductInput) {
         nameEn: input.nameEn ?? null,
         nameAr: input.nameAr,
         nameRu: input.nameRu ?? null,
+        nameUk: input.nameUk ?? null,
         specFr: input.specFr ?? null,
         specTr: input.specTr ?? null,
         specEn: input.specEn ?? null,
         specAr: input.specAr ?? null,
         specRu: input.specRu ?? null,
+        specUk: input.specUk ?? null,
         imageKey: input.imageKey ?? null,
         active: input.active ?? true,
         sortOrder: input.sortOrder ?? 0,
@@ -475,7 +494,7 @@ export async function createProduct(input: ProductInput) {
       .returning();
     return row;
   } catch (e) {
-    if (isUniqueViolation(e)) throw new DuplicateCodeError("Ce code référence existe déjà.");
+    if (isUniqueViolation(e)) throw new DuplicateCodeError("Ce code référence ou code-barres existe déjà.");
     throw e;
   }
 }
@@ -489,6 +508,7 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
         ...(patch.nsn !== undefined ? { nsn: patch.nsn } : {}),
         ...(patch.partNumber !== undefined ? { partNumber: patch.partNumber } : {}),
         ...(patch.stockCode !== undefined ? { stockCode: patch.stockCode } : {}),
+        ...(patch.barcode !== undefined ? { barcode: patch.barcode?.trim() || null } : {}),
         ...(patch.category !== undefined ? { category: patch.category } : {}),
         ...(patch.platform !== undefined ? { platform: patch.platform } : {}),
         ...(patch.categorySlugs !== undefined ? { categorySlugs: patch.categorySlugs } : {}),
@@ -498,11 +518,13 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
         ...(patch.nameEn !== undefined ? { nameEn: patch.nameEn } : {}),
         ...(patch.nameAr !== undefined ? { nameAr: patch.nameAr } : {}),
         ...(patch.nameRu !== undefined ? { nameRu: patch.nameRu } : {}),
+        ...(patch.nameUk !== undefined ? { nameUk: patch.nameUk } : {}),
         ...(patch.specFr !== undefined ? { specFr: patch.specFr } : {}),
         ...(patch.specTr !== undefined ? { specTr: patch.specTr } : {}),
         ...(patch.specEn !== undefined ? { specEn: patch.specEn } : {}),
         ...(patch.specAr !== undefined ? { specAr: patch.specAr } : {}),
         ...(patch.specRu !== undefined ? { specRu: patch.specRu } : {}),
+        ...(patch.specUk !== undefined ? { specUk: patch.specUk } : {}),
         ...(patch.imageKey !== undefined ? { imageKey: patch.imageKey } : {}),
         ...(patch.active !== undefined ? { active: patch.active } : {}),
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
@@ -512,7 +534,7 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
       .returning();
     return row ?? null;
   } catch (e) {
-    if (isUniqueViolation(e)) throw new DuplicateCodeError("Ce code référence existe déjà.");
+    if (isUniqueViolation(e)) throw new DuplicateCodeError("Ce code référence ou code-barres existe déjà.");
     throw e;
   }
 }

@@ -17,6 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
+import { getLatestRelease } from "./services/github-release";
 import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
@@ -191,6 +192,7 @@ const productInput = z.object({
   nsn: z.string().max(40).nullish(),
   partNumber: z.string().max(80).nullish(),
   stockCode: z.string().max(40).nullish(),
+  barcode: z.string().trim().max(80).nullish(),
   category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"]),
   platform: z.string().min(1).max(120),
   categorySlugs: z.array(z.string().max(60)).max(20).optional(),
@@ -200,11 +202,13 @@ const productInput = z.object({
   nameEn: z.string().max(200).nullish(),
   nameAr: z.string().min(1).max(200),
   nameRu: z.string().max(200).nullish(),
+  nameUk: z.string().max(200).nullish(),
   specFr: z.string().max(300).nullish(),
   specTr: z.string().max(300).nullish(),
   specAr: z.string().max(300).nullish(),
   specEn: z.string().max(300).nullish(),
   specRu: z.string().max(300).nullish(),
+  specUk: z.string().max(300).nullish(),
   imageKey: z.string().max(300).nullish(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
@@ -778,6 +782,8 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  releaseStatus: adminProcedure.query(() => getLatestRelease()),
+
   orders: adminProcedure
     .input(
       z

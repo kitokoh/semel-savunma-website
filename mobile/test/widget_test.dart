@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/main.dart';
@@ -9,10 +9,13 @@ void main() {
   });
 
   test('First supported device language is used without a saved choice', () {
-    expect(AppStrings.resolveLocale(null, [
-      const Locale('de'),
-      const Locale('tr', 'TR'),
-    ]), 'tr');
+    expect(
+      AppStrings.resolveLocale(null, [
+        const Locale('de'),
+        const Locale('tr', 'TR'),
+      ]),
+      'tr',
+    );
   });
 
   test('Unsupported saved and device languages use the existing fallback', () {
@@ -26,4 +29,34 @@ void main() {
     await tester.pump();
     expect(find.byType(SemelStockApp), findsOneWidget);
   });
+
+  testWidgets(
+    'Warehouse access failures stay visible with account and version',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          supportedLocales: AppStrings.supportedLocales,
+          localizationsDelegates: const [
+            AppStringsDelegate(),
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: WarehouseAccessNotice(
+            identity: const {
+              'user': {'email': 'warehouse@example.com'},
+              'inventoryDenied': true,
+            },
+            error: 'Accès refusé',
+            onLogout: () async {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('n’a pas accès au magasin'), findsOneWidget);
+      expect(find.text('warehouse@example.com'), findsOneWidget);
+      expect(find.text('Accès refusé'), findsOneWidget);
+      expect(find.textContaining('local · Build dev'), findsOneWidget);
+    },
+  );
 }
