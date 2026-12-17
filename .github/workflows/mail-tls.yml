@@ -1,0 +1,56 @@
+name: Mail TLS
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  mail:
+    name: Check public SMTP and IMAPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify both certificates and SMTP recipient policy without sending mail
+        shell: python
+        run: |
+          import imaplib
+          import smtplib
+          import ssl
+
+          domain = "semelsavunma.com.tr"
+          host = "mail." + domain
+          tls = ssl.create_default_context()
+          tls.minimum_version = ssl.TLSVersion.TLSv1_2
+          failures = []
+
+          def check(label, actual, expected):
+              print(label, actual, flush=True)
+              if actual != expected:
+                  failures.append(label)
+
+          try:
+              with imaplib.IMAP4_SSL(host, 993, ssl_context=tls, timeout=12) as imap:
+                  check("IMAPS NOOP", imap.noop()[0], "OK")
+          except (OSError, imaplib.IMAP4.error) as exc:
+              failures.append("IMAPS " + type(exc).__name__)
+
+          try:
+              with smtplib.SMTP(host, 25, timeout=12) as smtp:
+                  check("EHLO", smtp.ehlo()[0], 250)
+                  check("STARTTLS", smtp.starttls(context=tls)[0], 220)
+                  check("EHLO after TLS", smtp.ehlo()[0], 250)
+                  for name, address, expected in [
+                      ("contact", "contact@" + domain, 250),
+                      ("info", "info@" + domain, 250),
+                      ("bounces", "no-reply@" + domain, 250),
+                      ("unknown recipient", "unused-check@" + domain, 550),
+                      ("relay denied", "test@example.invalid", 554),
+                  ]:
+                      check("empty return path", smtp.mail("")[0], 250)
+                      check(name, smtp.rcpt(address)[0], expected)
+                      check("RSET", smtp.rset()[0], 250)
+          except OSError as exc:
+              failures.append("SMTP " + type(exc).__name__)
+
+          if failures:
+              raise SystemExit("Checks failed: " + ", ".join(failures))

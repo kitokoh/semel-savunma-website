@@ -75,6 +75,10 @@ Le fil ne fournit ni accusé de lecture partagé ni historique exhaustif. Une po
 - Les tests depuis le poste isolé échouent aussi sur le témoin HTTPS. Ils ne permettent pas de conclure sur l’accessibilité publique. Avant le MX, vérifier depuis un réseau indépendant les deux services et finaliser les contrôles de remise. Réserver le message autorisé à une adresse contrôlée après rétablissement de la sortie SMTP.
 - La PR 35 utilise adm.emailConfigVdsOff dans le tableau de bord pour éviter le texte historique adm.emailConfigOff du CMS qui demandait une clé Resend. Les valeurs historiques restent en base. Vérifier le nouveau texte après déploiement de v2026.12.17-9 et tester les deux applications sur appareils réels.
 
+## Vérification externe avant publication du MX
+
+Lancer manuellement [Mail TLS](../../.github/workflows/mail-tls.yml) depuis Actions. Le contrôle utilise un exécuteur GitHub sans secret et valide le nom et la chaîne TLS du serveur, IMAPS NOOP et les réponses SMTP jusqu’à RCPT puis RSET. Aucun mot de passe, aucune donnée client, aucune commande DATA. Une expiration sur TCP 25 peut aussi venir du réseau de l’exécuteur. Ce test ne valide ni une remise réelle ni la sortie du VDS.
+
 ## Procédure de première installation et de mise en service
 
 Le script [semel-inbound.sh](../../scripts/semel-inbound.sh) est une procédure de première installation à déclencher manuellement. La publication de la version web ne lance pas ce script. La réception n’est confirmée qu’après les essais ci-dessous.
