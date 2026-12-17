@@ -21,6 +21,21 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const productionBackupControl = pgTable("production_backup_control", {
+  id: integer("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  ready: boolean("ready").notNull().default(false),
+  checkedAt: timestamp("checked_at", { withTimezone: true }),
+});
+
+export const productionBackupActivity = pgTable("production_backup_activity", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  status: text("status").$type<"running" | "success" | "failed" | "skipped" | "enabled" | "disabled">().notNull(),
+  reason: text("reason").$type<"setup" | "paused" | "external_media" | "budget" | "run_failed">(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => [index("production_backup_activity_started_idx").on(table.startedAt.desc())]);
+
 /** Provider credentials are encrypted with an application-derived AES-GCM key. */
 export const integrationSettings = pgTable("integration_settings", {
   provider: text("provider").primaryKey(),
@@ -104,6 +119,8 @@ export const productCategories = pgTable(
     nameAr: text("name_ar").notNull(),
     /** Nom russe (migration 0037) : absent = repli sur l'anglais. */
     nameRu: text("name_ru"),
+    /** Nom ukrainien (migration 0054) : absent = repli sur l'anglais. */
+    nameUk: text("name_uk"),
     /** Bandeau visuel de la catégorie. */
     imageKey: text("image_key"),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -144,11 +161,15 @@ export const products = pgTable(
     nameEn: text("name_en"),
     nameAr: text("name_ar").notNull(),
     nameRu: text("name_ru"),
+    /** Nom ukrainien (migration 0054) : absent = repli documenté. */
+    nameUk: text("name_uk"),
     specFr: text("spec_fr"),
     specTr: text("spec_tr"),
     specEn: text("spec_en"),
     specAr: text("spec_ar"),
     specRu: text("spec_ru"),
+    /** Spécification ukrainienne (migration 0054). */
+    specUk: text("spec_uk"),
     imageKey: text("image_key"), // /images/xxx.jpg
     /** Références alternatives publiées sur la fiche d'origine (NSN, P/N). */
     alternates: text("alternates").array().notNull().default(sql`ARRAY[]::text[]`),

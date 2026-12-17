@@ -76,3 +76,22 @@ media-blobs.dump. Vérifier les données et afficher des images à partir de la
 base de test. Si un stockage externe s’applique, remettre external dans un
 emplacement isolé avec les mêmes clés, puis tester les références. Consigner
 la durée de restauration, le dernier instantané utilisable et les écarts.
+
+## Activation et historique dans Administration
+
+L’accès à **Administration → Intégrations → Sauvegardes** est réservé aux
+administrateurs ; seul le super-administrateur peut activer ou mettre en
+pause. La migration doit être appliquée avant le premier essai du workflow.
+Le réglage démarre en pause. Le serveur signale la date de son dernier
+contrôle et chaque exécution, sans exposer les journaux bruts ni les clés.
+
+Après avoir vérifié le compte B2, les versions masquées et les plafonds,
+définir B2_CAPS_CONFIRMED=1 dans config.sh. La variable GitHub
+PRODUCTION_BACKUPS_ENABLED permet uniquement de connecter le planificateur
+au serveur. Le premier essai manuel contrôle les dépôts en lecture seule
+et doit s'afficher « Non exécutée / Programmation en pause ». Après ce
+contrôle, activer la sauvegarde dans l’administration, lancer un nouvel
+essai et vérifier « Terminée » ainsi qu’une restauration hors production.
+Mettre en pause arrête les futurs transferts ; une copie dont le transfert
+a déjà commencé n’est pas interrompue. Les détails techniques sont sur le
+VDS dans /opt/semel/backup/last-run.log ; ne pas publier ce fichier.

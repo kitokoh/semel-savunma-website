@@ -2,12 +2,55 @@
 set -Eeuo pipefail
 umask 077
 
+release="$(realpath -e /opt/semel/current)"
+[[ "$release" =~ ^/opt/semel/releases/[a-f0-9]{40}$ ]]
+compose=(docker compose --project-name semel --env-file /opt/semel/.env -f "$release/docker-compose.production.yml")
+sql() {
+  "${compose[@]}" exec -T db sh -ec 'exec psql -X -qAt -v ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" -c "$1"' sh "$1"
+}
+
+run_id="$(sql "INSERT INTO production_backup_activity (status) VALUES ('running') RETURNING id;")"
+[[ "$run_id" =~ ^[0-9a-f-]{36}$ ]]
+result=failed
+reason=setup
+work=
+snap_pid=
+exec 3>&2
+cleanup() {
+  local code=$?
+  trap - EXIT
+  if [[ -n "$snap_pid" ]]; then
+    kill "$snap_pid" 2>/dev/null || true
+    wait "$snap_pid" 2>/dev/null || true
+  fi
+  if [[ "$reason" == setup ]]; then
+    sql 'UPDATE production_backup_control SET ready = false, checked_at = now() WHERE id = 1;' >/dev/null || code=1
+  fi
+  if [[ -n "$reason" ]]; then
+    sql "UPDATE production_backup_activity SET status = '$result', reason = '$reason', finished_at = now() WHERE id = '$run_id';" >/dev/null || code=1
+  else
+    sql "UPDATE production_backup_activity SET status = '$result', reason = NULL, finished_at = now() WHERE id = '$run_id';" >/dev/null || code=1
+  fi
+  if [[ -n "$work" ]]; then
+    if [[ -s "$work/private.log" ]]; then
+      mv -Tf -- "$work/private.log" /opt/semel/backup/last-run.log || code=1
+    fi
+    rm -rf -- "$work" || code=1
+  fi
+  if (( code != 0 )); then printf 'Sauvegarde non terminée : %s.\n' "${reason:-reporting}" >&3; fi
+  exit "$code"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 config=/opt/semel/backup/config.sh
 [[ -f "$config" && ! -L "$config" && -O "$config" ]]
 [[ "$(stat -c '%a' "$config")" =~ ^(400|600)$ ]]
 # shellcheck source=/dev/null
 source "$config"
 set +x
+[[ "${B2_CAPS_CONFIRMED:-0}" == 1 ]] || { echo "Les plafonds B2 doivent être vérifiés." >&2; exit 1; }
 export RCLONE_CONFIG=/opt/semel/backup/rclone.conf
 [[ -f "$RCLONE_CONFIG" && ! -L "$RCLONE_CONFIG" && -O "$RCLONE_CONFIG" ]]
 [[ "$(stat -c '%a' "$RCLONE_CONFIG")" =~ ^(400|600)$ ]]
@@ -32,20 +75,27 @@ for program in docker flock python3 rclone restic; do
   command -v "$program" >/dev/null
 done
 exec 9>/opt/semel/backup/backup.lock
-flock -n 9 || { echo "Une sauvegarde est déjà en cours." >&2; exit 1; }
+flock -n 9 || { reason=run_failed; echo "Une sauvegarde est déjà en cours." >&2; exit 1; }
 
-release="$(realpath -e /opt/semel/current)"
-[[ "$release" =~ ^/opt/semel/releases/[a-f0-9]{40}$ ]]
-compose=(docker compose --project-name semel --env-file /opt/semel/.env -f "$release/docker-compose.production.yml")
+
+# Preflight leaves the control off by default even when storage is reachable.
+# All provider messages are private on the VDS, not in a public Actions log.
 work="$(mktemp -d /opt/semel/backup/run.XXXXXXXX)"
-cleanup() {
-  if [[ -n "${snap_pid:-}" ]]; then
-    kill "$snap_pid" 2>/dev/null || true
-    wait "$snap_pid" 2>/dev/null || true
-  fi
-  rm -rf -- "$work"
-}
-trap cleanup EXIT
+exec 2>"$work/private.log"
+datasets=(database media)
+for provider in "${providers[@]}"; do
+  for dataset in "${datasets[@]}"; do
+    restic -r "rclone:$provider/$dataset" cat config >/dev/null
+  done
+done
+sql 'UPDATE production_backup_control SET ready = true, checked_at = now() WHERE id = 1;' >/dev/null
+if [[ "$(sql 'SELECT enabled FROM production_backup_control WHERE id = 1;')" != t ]]; then
+  result=skipped
+  reason=paused
+  printf 'Connexion vérifiée, sauvegarde en pause dans Administration.\n'
+  exit 0
+fi
+reason=run_failed
 mkdir -- "$work/database" "$work/media"
 printf 'Export de PostgreSQL et de la médiathèque au même instant.\n'
 
@@ -59,6 +109,7 @@ IFS= read -r -t 45 -u "$snap_out" snapshot
 IFS= read -r -t 45 -u "$snap_out" external_files
 [[ "$external_files" == t || "$external_files" == f ]]
 if [[ "$external_files" == t && -z "$MEDIA_SOURCE" ]]; then
+  reason=external_media
   echo "Le registre contient des fichiers externes : configurez et vérifiez leur source." >&2
   exit 1
 fi
@@ -89,6 +140,7 @@ if [[ -n "$MEDIA_SOURCE" ]]; then
   mkdir -- "$external_dir"
   rclone copy "$MEDIA_SOURCE" "$external_dir" --retries 3 --stats 0 --log-level ERROR
   if [[ "$external_files" == t && -z "$(find "$external_dir" -type f -print -quit)" ]]; then
+    reason=external_media
     echo "Le stockage externe est vide alors que le registre référence des fichiers." >&2
     exit 1
   fi
@@ -102,12 +154,19 @@ b2_used="$(rclone size "semel-b2:$B2_BACKUP_BUCKET" --json | python3 -c 'import 
 staged="$(du -sb -- "$work" | cut -f1)"
 [[ "$b2_used" =~ ^[0-9]{1,12}$ && "$staged" =~ ^[0-9]{1,12}$ ]]
 if (( b2_used + 2 * staged > MAX_B2_BYTES )); then
+  reason=budget
   echo "Marge insuffisante sous le plafond de sauvegarde : aucun transfert lancé." >&2
   exit 1
 fi
 
+if [[ "$(sql 'SELECT enabled FROM production_backup_control WHERE id = 1;')" != t ]]; then
+  result=skipped
+  reason=paused
+  printf 'Sauvegarde mise en pause avant le transfert.\n'
+  exit 0
+fi
+
 run_tag="semel-$(date -u +%Y%m%dT%H%M%SZ)"
-datasets=(database media)
 for provider in "${providers[@]}"; do
   for dataset in "${datasets[@]}"; do
     repo="rclone:$provider/$dataset"
@@ -122,4 +181,6 @@ for provider in "${providers[@]}"; do
     restic -r "rclone:$provider/$dataset" forget --group-by host --keep-within 30d --keep-last 1 --prune --quiet
   done
 done
+result=success
+reason=
 printf 'Toutes les sauvegardes configurées ont été enregistrées.\n'

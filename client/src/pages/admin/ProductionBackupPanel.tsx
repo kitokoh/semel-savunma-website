@@ -1,0 +1,90 @@
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+
+const labels = {
+  fr: {
+    title: "Sauvegardes", loading: "Chargement…", unavailable: "Le statut est indisponible. Réessaie dans un instant.",
+    enabled: "Programmation activée", disabled: "Programmation en pause",
+    ready: "Connexion au stockage vérifiée", notReady: "Configuration du serveur ou du stockage à vérifier",
+    help: "Le serveur doit d’abord vérifier Backblaze B2 et les plafonds de dépenses. Les clés restent sur le serveur et dans GitHub, jamais dans cet écran.",
+    schedule: "Tous les jours à 01 h 23 UTC. Conservation : 30 jours. Mettre en pause ne supprime aucune copie.",
+    activate: "Activer les sauvegardes", pause: "Mettre en pause", restricted: "Seul le super-administrateur peut modifier ce réglage.",
+    checked: "Dernier contrôle", history: "Historique", empty: "Aucune activité enregistrée.", date: "Date et heure",
+    outcome: "Résultat", detail: "Détail", failedSave: "Le réglage n’a pas été enregistré. Actualise et réessaie.",
+    events: { running: "En cours", success: "Terminée", failed: "Échec", skipped: "Non exécutée", enabled: "Activée par l’administration", disabled: "Mise en pause par l’administration" },
+    reasons: { setup: "Connexion non prête", paused: "Programmation en pause", external_media: "Source des fichiers externes à configurer", budget: "Plafond de stockage atteint", run_failed: "Vérifier les journaux du workflow" },
+  },
+  en: {
+    title: "Backups", loading: "Loading…", unavailable: "Status unavailable. Please try again.",
+    enabled: "Schedule enabled", disabled: "Schedule paused",
+    ready: "Storage connection verified", notReady: "Server or storage setup needs verification",
+    help: "The server must first verify Backblaze B2 and spending caps. Keys stay on the server and in GitHub, not in this screen.",
+    schedule: "Daily at 01:23 UTC. Retention: 30 days. Pausing never removes a backup.",
+    activate: "Enable backups", pause: "Pause backups", restricted: "Only the super administrator can change this setting.",
+    checked: "Last check", history: "History", empty: "No activity recorded.", date: "Date and time",
+    outcome: "Result", detail: "Details", failedSave: "The setting was not saved. Refresh and try again.",
+    events: { running: "Running", success: "Completed", failed: "Failed", skipped: "Skipped", enabled: "Enabled by administration", disabled: "Paused by administration" },
+    reasons: { setup: "Connection not ready", paused: "Schedule paused", external_media: "External file source needs setup", budget: "Storage limit reached", run_failed: "Check workflow logs" },
+  },
+  tr: {
+    title: "Yedeklemeler", loading: "Yükleniyor…", unavailable: "Durum alınamadı. Tekrar deneyin.",
+    enabled: "Zamanlama etkin", disabled: "Zamanlama duraklatıldı",
+    ready: "Depolama bağlantısı doğrulandı", notReady: "Sunucu veya depolama yapılandırması doğrulanmalı",
+    help: "Sunucu önce Backblaze B2 bağlantısını ve harcama sınırlarını doğrulamalıdır. Anahtarlar sunucuda ve GitHub’da kalır.",
+    schedule: "Her gün 01:23 UTC. Saklama süresi: 30 gün. Duraklatmak yedekleri silmez.",
+    activate: "Yedeklemeyi etkinleştir", pause: "Duraklat", restricted: "Bu ayarı yalnızca üst düzey yönetici değiştirebilir.",
+    checked: "Son kontrol", history: "Geçmiş", empty: "Henüz kayıt yok.", date: "Tarih ve saat",
+    outcome: "Sonuç", detail: "Ayrıntı", failedSave: "Ayar kaydedilmedi. Sayfayı yenileyip tekrar deneyin.",
+    events: { running: "Sürüyor", success: "Tamamlandı", failed: "Başarısız", skipped: "Atlandı", enabled: "Yönetim tarafından etkinleştirildi", disabled: "Yönetim tarafından duraklatıldı" },
+    reasons: { setup: "Bağlantı hazır değil", paused: "Zamanlama duraklatıldı", external_media: "Harici dosya kaynağı yapılandırılmalı", budget: "Depolama sınırına ulaşıldı", run_failed: "İş akışı günlüklerini kontrol edin" },
+  },
+} as const;
+
+export function productionBackupTabLabel(locale: string) {
+  return labels[locale === "fr" || locale === "tr" ? locale : "en"].title;
+}
+
+export default function ProductionBackupPanel() {
+  const { locale } = useI18n();
+  const copy = labels[locale === "fr" || locale === "tr" ? locale : "en"];
+  const utils = trpc.useUtils();
+  const status = trpc.integrations.productionBackupStatus.useQuery(undefined, { refetchInterval: 30_000 });
+  const save = trpc.integrations.setProductionBackupEnabled.useMutation({
+    onSettled: () => utils.integrations.productionBackupStatus.invalidate(),
+  });
+  if (status.isLoading) return <p role="status" className="text-paper/60">{copy.loading}</p>;
+  if (!status.data || status.isError) return <p role="alert" className="text-amber-200">{copy.unavailable}</p>;
+  const { enabled, ready, canManage, checkedAt, activity } = status.data;
+  const format = (date: Date) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
+
+  return (
+    <section className="space-y-4 border border-paper/15 bg-steel p-5 text-paper">
+      <h3 className="font-display text-xl">{copy.title}</h3>
+      <p className="text-sm text-paper/75">{copy.schedule}</p>
+      <p role="status" className="text-sm">{enabled ? copy.enabled : copy.disabled} · {ready ? copy.ready : copy.notReady}</p>
+      <p className="text-sm text-paper/65">{copy.help}</p>
+      {checkedAt && <p className="text-sm text-paper/65">{copy.checked} : <time dateTime={new Date(checkedAt).toISOString()}>{format(checkedAt)}</time></p>}
+      {canManage ? (
+        <button type="button" className="btn btn--primary btn--sm" disabled={save.isPending || (!enabled && !ready)}
+          onClick={() => save.mutate({ enabled: !enabled })}>{enabled ? copy.pause : copy.activate}</button>
+      ) : <p className="text-sm text-paper/65">{copy.restricted}</p>}
+      {save.isError && <p role="alert" className="text-amber-200">{copy.failedSave}</p>}
+      <h4 className="pt-3 font-semibold">{copy.history}</h4>
+      {activity.length === 0 ? <p className="text-sm text-paper/65">{copy.empty}</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-start text-sm">
+            <caption className="sr-only">{copy.history}</caption>
+            <thead><tr>{[copy.date, copy.outcome, copy.detail].map((label) => <th scope="col" key={label} className="border-b border-paper/15 p-2 text-start">{label}</th>)}</tr></thead>
+            <tbody>{activity.map((item) => (
+              <tr key={item.id}>
+                <td className="border-b border-paper/10 p-2"><time dateTime={new Date(item.startedAt).toISOString()}>{format(item.startedAt)}</time></td>
+                <td className="border-b border-paper/10 p-2">{copy.events[item.status]}</td>
+                <td className="border-b border-paper/10 p-2">{item.reason ? copy.reasons[item.reason] : ""}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

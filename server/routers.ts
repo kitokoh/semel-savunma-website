@@ -4,6 +4,7 @@ import {superAdminProcedure,isSuperAdmin} from "./permissions";
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
+import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
@@ -199,11 +200,13 @@ const productInput = z.object({
   nameEn: z.string().max(200).nullish(),
   nameAr: z.string().min(1).max(200),
   nameRu: z.string().max(200).nullish(),
+  nameUk: z.string().max(200).nullish(),
   specFr: z.string().max(300).nullish(),
   specTr: z.string().max(300).nullish(),
   specAr: z.string().max(300).nullish(),
   specEn: z.string().max(300).nullish(),
   specRu: z.string().max(300).nullish(),
+  specUk: z.string().max(300).nullish(),
   imageKey: z.string().max(300).nullish(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
@@ -298,7 +301,7 @@ const productsRouter = router({
         status: z.enum(["active", "inactive", "all"]).optional(),
         categorySlug: z.string().max(60).optional(),
         /** Fiches dont le nom manque dans cette langue. */
-        missing: z.enum(["tr", "fr", "en", "ar", "ru"]).optional(),
+        missing: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).optional(),
       }).optional(),
     )
     .query(({ input }) => q.listProductsAdminPaged(input ?? {})),
@@ -991,6 +994,9 @@ const newsletterRouter = router({
 });
 
 const integrationsRouter = router({
+  productionBackupStatus: adminProcedure.query(({ ctx }) => productionBackupStatus(isSuperAdmin(ctx.user.id))),
+  setProductionBackupEnabled: superAdminProcedure.input(z.object({ enabled: z.boolean() }))
+    .mutation(({ input }) => setProductionBackupEnabled(input.enabled)),
   status: adminProcedure.query(() => listIntegrationStatuses()),
   save: superAdminProcedure.input(z.object({
     provider: z.enum(["resend", "whatsapp"]),
