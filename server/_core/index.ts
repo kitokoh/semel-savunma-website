@@ -43,12 +43,12 @@ app.get("/api/health", async (c) => {
   });
 });
 
-// Les APK mobiles restent hors des assets publics et sont réservés aux admins.
-function registerAdminApkRoute(path: string, envKey: string, fallback: string, filename: string) {
-  app.get(path, async (c) => {
+// Les APK restent hors du répertoire public ; chaque paquet a sa propre règle d'accès.
+function registerApkRoute(path: string, envKey: string, fallback: string, filename: string, audience: "admin" | "client") {
+  app.on(["GET", "HEAD"], path, async (c) => {
     const user = await authProvider().getSession(c);
     if (!user) return c.json({ message: "Authentification requise." }, 401);
-    if (user.role !== "admin") return c.json({ message: "Accès refusé." }, 403);
+    if (audience === "admin" ? user.role !== "admin" : user.role === "admin") return c.json({ message: "Accès refusé." }, 403);
 
     const apkPath = process.env[envKey] ?? fallback;
     let file;
@@ -60,30 +60,63 @@ function registerAdminApkRoute(path: string, envKey: string, fallback: string, f
       return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
     }
     if (!file.isFile()) return c.json({ message: "Aucun APK n’a encore été publié." }, 404);
-
-    return new Response(Readable.toWeb(createReadStream(resolvedApkPath)) as ReadableStream<Uint8Array>, {
-      headers: {
-        "Content-Type": "application/vnd.android.package-archive",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Content-Length": String(file.size),
-        "Cache-Control": "private, no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
+    const range = c.req.header("range");
+    let start = 0;
+    let end = file.size - 1;
+    let status = 200;
+    if (range && c.req.method === "GET") {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (!match || (!match[1] && !match[2])) {
+        return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}`, "Cache-Control": "private, no-store" } });
+      }
+      if (!match[1]) {
+        const suffix = Number(match[2]);
+        if (!suffix) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}` } });
+        start = Math.max(0, file.size - suffix);
+      } else {
+        start = Number(match[1]);
+        if (match[2]) end = Math.min(end, Number(match[2]));
+      }
+      if (start >= file.size || end < start) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}` } });
+      status = 206;
+    }
+    const length = end - start + 1;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/vnd.android.package-archive",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Length": String(length),
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (status === 206) headers["Content-Range"] = `bytes ${start}-${end}/${file.size}`;
+    return new Response(c.req.method === "HEAD" ? null : Readable.toWeb(createReadStream(resolvedApkPath, { start, end })) as ReadableStream<Uint8Array>, {
+      status,
+      headers,
     });
   });
 }
 
-registerAdminApkRoute(
+registerApkRoute(
   "/api/admin/mobile/latest.apk",
   "MOBILE_APK_PATH",
   "/opt/semel/downloads/mobile/latest.apk",
   "semel-stock-test.apk",
+  "admin",
 );
-registerAdminApkRoute(
+registerApkRoute(
+  "/api/mobile/client/latest.apk",
+  "MOBILE_CLIENT_APK_PATH",
+  "/opt/semel/downloads/mobile/latest-client.apk",
+  "semel-client-test.apk",
+  "client",
+);
+registerApkRoute(
   "/api/admin/mobile/client/latest.apk",
   "MOBILE_CLIENT_APK_PATH",
   "/opt/semel/downloads/mobile/latest-client.apk",
   "semel-client-test.apk",
+  "admin",
 );
 
 // Connexion via fournisseur d identité (Google, Facebook, Microsoft…). Les
