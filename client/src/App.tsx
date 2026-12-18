@@ -40,6 +40,7 @@ const TransferNotice = lazy(() => import("./pages/client/TransferNotice"));
 const ClientProfile = lazy(() => import("./pages/client/ClientProfile"));
 const ClientFavorites = lazy(() => import("./pages/client/ClientFavorites"));
 const ClientConnections = lazy(() => import("./pages/client/ClientConnections"));
+const ClientMobileApp = lazy(() => import("./pages/client/ClientMobileApp"));
 
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
@@ -341,6 +342,9 @@ function LocalizedRoutes() {
           <Protected>
             <ClientConnections />
           </Protected>
+        </Route>
+        <Route path="/hesabim/mobil">
+          <Protected><ClientMobileApp /></Protected>
         </Route>
 
         {/* ── admin ── */}

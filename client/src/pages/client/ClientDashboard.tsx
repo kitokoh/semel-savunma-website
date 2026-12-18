@@ -20,6 +20,7 @@ export function AccountNav() {
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
     { href: "/hesabim/connexions", key: "acc.connections" as const },
+    { href: "/hesabim/mobil", key: "acc.mobileApp" as const },
   ];
   const activeHref = items.find((i) => i.href === "/hesabim" ? location === i.href : location.startsWith(i.href))?.href ?? "/hesabim";
   return (
