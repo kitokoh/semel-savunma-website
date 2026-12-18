@@ -6,6 +6,18 @@ Le dernier message du ticket Verinox lors de la publication était la demande de
 
 Le MX racine de semelsavunma.com.tr est publié avec priorité 10 vers mail.semelsavunma.com.tr et un TTL de 3 600 secondes. Résolution confirmée depuis le poste. La réception d’un message externe reste à vérifier. Le MX ne modifie pas VDS_MAIL_ENABLED.
 
+### Confirmation de Verinox et reprise du déploiement
+
+Le 18 décembre à 11 h 47 (Türkiye), Verinox a confirmé dans le [ticket 175865](https://www.verinox.com.tr/panel/destek/175865) une connexion depuis un autre centre de données. Postfix a répondu 220 sur TCP 25. STARTTLS a négocié TLS 1.3 avec un certificat valide pour mail.semelsavunma.com.tr. Le support confirme la cohérence des enregistrements MX, A et PTR et attribue le délai GitHub au filtrage sortant de son réseau de test. Aucun message transmis pendant ce contrôle.
+
+La réception SMTP utilise le port 25 et la lecture IMAPS le 993. Les ports de soumission 465 et 587 restent fermés. Les deux boîtes sont donc consultables par IMAPS. Pour les réponses commerciales, l’application utilise le socket local Postfix après activation de VDS_MAIL_ENABLED. Tester la remise externe, la réponse vers contact et la séparation avec info avant de conclure la recette. Les campagnes restent hors du VDS.
+
+Les deux APK ont été compilés mais la [livraison 117](https://github.com/kitokoh/semel-savunma-website/actions/runs/50237770473) a échoué pendant la phase de déploiement sur le VDS. Avant la reprise, /api/health indiquait v2026.12.17-9 et 58 migrations sur 58. Depuis la PR 36, GitHub construit les images Docker app et migrate pour linux/amd64 à partir des sources suivies, vérifie au moins 5 Gio disponibles sur le VDS, transfère les images par SSH et compare leurs identifiants avant la sauvegarde et les migrations. La [livraison 120](https://github.com/kitokoh/semel-savunma-website/actions/runs/50277143558) cible v2026.12.18-2 (6bce7d4).
+
+La livraison 120 a réussi. Le transfert a duré 17 min 14 s et le travail de déploiement 18 min 03 s au total. Après bascule, https://semelsavunma.com.tr/api/health a confirmé v2026.12.18-2, commit 6bce7d4, base disponible et 58 migrations appliquées sur 58. Les vérifications HTTPS et de protection des deux APK sont passées.
+
+Le 18 décembre, 267 tests Vitest et 7 tests Flutter ont réussi en local. Les tests de [l’activité](../../mobile/test/activity_test.dart) couvrent les fuseaux horaires du curseur, la création de compte, les demandes, les devis et le retrait des données après erreur de lecture. La vérification des alertes Android sur appareil reste à faire.
+
 ### Vérification sur chaque téléphone après mise à jour
 
 1. Ouvrir Activité, activer les alertes en arrière-plan puis autoriser Android. Choisir « Tester une notification sur ce téléphone ». Une notification locale générique doit apparaître. Elle a son propre identifiant et ne modifie pas la date du dernier événement.
