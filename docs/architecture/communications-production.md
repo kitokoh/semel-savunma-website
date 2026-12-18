@@ -1,5 +1,14 @@
 # SEMEL — communications et production Verinox
 
+## Point de production du 18 décembre 2026
+
+- [Livraison 111](https://github.com/kitokoh/semel-savunma-website/actions/runs/50071853582) réussie. Le site public, latest.apk et latest-client.apk correspondent à v2026.12.17-9, commit 53a5c92. Le contrôle HTTPS /api/health indique 58 migrations appliquées sur 58. Les commits suivants jusqu’à e4f34ae concernent la documentation, la configuration d’exemple et le contrôle manuel.
+- Le processus applicatif est membre du groupe 986. VDS_MAIL_ENABLED reste à false. Dans l’administration, info reçoit les alertes internes par défaut. Resend et WhatsApp restent à configurer.
+- À 08 h 33, heure de Turquie, les connexions IPv4 du VDS aux MX Gmail et Outlook sur TCP 25 ont toutes deux négocié STARTTLS en TLS 1.3 avec vérification réussie. Aucun courriel remis à ces fournisseurs. Ces tests remplacent le constat de blocage sortant du 17 décembre.
+- Un seul message technique de no-reply vers contact a été soumis depuis l’hôte par le socket Unix. Présence vérifiée dans le Maildir de contact avec un en-tête DKIM-Signature. File Postfix vide. La livraison hors domaine et la validation DKIM par un destinataire tiers restent à vérifier.
+- Le [contrôle externe nº 2](https://github.com/kitokoh/semel-savunma-website/actions/runs/50233006464) a réussi IMAPS NOOP et expiré avant EHLO sur TCP 25. La cause reste indéterminée. Vérification du 220 et de STARTTLS demandée à Verinox à 08 h 35 sur le ticket 175865. Aucune bascule MX. Les accès IMAP temporaires ont été retirés.
+- Pour passer en production, définir les deux accès privés, vérifier la réception depuis un réseau autorisant le SMTP sortant et les règles de destinataires, puis publier le MX. Avant l’activation client, vérifier une remise externe contrôlée avec autorisation distincte. L’essai unique précédent est consommé. Tester les alertes Android sur les deux appareils.
+
 ## Inventaire daté du 17 décembre 2026
 
 Les états ci-dessous distinguent les contrôles sur le serveur, la version Git et les composants préparés. Le SHA de production se vérifie sur /api/health et dans /opt/semel/current. Une branche publiée ne prouve pas le déploiement.
