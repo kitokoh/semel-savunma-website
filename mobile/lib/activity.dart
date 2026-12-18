@@ -50,10 +50,16 @@ class _BackgroundToggleState extends State<_BackgroundToggle> {
         method,
         widget.baseline,
       );
+      final blocked =
+          method == 'enabled' &&
+          value == true &&
+          await activityChannel.invokeMethod<bool>('allowed') != true;
       if (mounted) {
         setState(() {
-          enabled = value ?? false;
-          failed = method == 'enable' && enabled != true;
+          if (method != 'test') enabled = value ?? false;
+          failed =
+              blocked ||
+              ((method == 'enable' || method == 'test') && value != true);
         });
       }
     } catch (_) {
@@ -73,11 +79,29 @@ class _BackgroundToggleState extends State<_BackgroundToggle> {
       'en': ['Background alerts', 'Check Android permissions'],
     };
     final text = labels[language] ?? labels['en']!;
-    return SwitchListTile(
-      title: Text(text.first),
-      subtitle: failed ? Text(text.last) : null,
-      value: enabled ?? false,
-      onChanged: busy ? null : (value) => change(value ? 'enable' : 'disable'),
+    const tests = {
+      'fr': 'Tester une notification sur ce téléphone',
+      'tr': 'Bu telefonda bildirim testi yap',
+      'uk': 'Перевірити сповіщення на цьому телефоні',
+      'en': 'Test a notification on this phone',
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SwitchListTile(
+          title: Text(text.first),
+          subtitle: failed ? Text(text.last) : null,
+          value: enabled ?? false,
+          onChanged: busy
+              ? null
+              : (value) => change(value ? 'enable' : 'disable'),
+        ),
+        if (enabled == true)
+          TextButton(
+            onPressed: busy ? null : () => change('test'),
+            child: Text(tests[language] ?? tests['en']!),
+          ),
+      ],
     );
   }
 }

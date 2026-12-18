@@ -1,5 +1,17 @@
 # SEMEL — communications et production Verinox
 
+## Mise à jour du 18 décembre 2026 — réception et applications
+
+Le dernier message du ticket Verinox lors de la publication était la demande de vérification de 08 h 35. Le test SMTP depuis GitHub avait expiré. Les journaux Postfix ont néanmoins montré deux adresses IPv4 publiques distinctes, hors VDS, avec EHLO et STARTTLS réussis. Les deux serveurs DNS de Verinox ne publiaient aucun MX et le domaine racine et mail pointaient déjà sur le même VDS. Les services de messagerie étaient actifs et les deux boîtes validées.
+
+Le MX racine de semelsavunma.com.tr est publié avec priorité 10 vers mail.semelsavunma.com.tr et un TTL de 3 600 secondes. Résolution confirmée depuis le poste. La réception d’un message externe reste à vérifier. Le MX ne modifie pas VDS_MAIL_ENABLED.
+
+### Vérification sur chaque téléphone après mise à jour
+
+1. Ouvrir Activité, activer les alertes en arrière-plan puis autoriser Android. Choisir « Tester une notification sur ce téléphone ». Une notification locale générique doit apparaître. Elle a son propre identifiant et ne modifie pas la date du dernier événement.
+2. Bloquer le canal dans les réglages Android et rouvrir Activité. Vérifier l’avertissement et la possibilité de désactiver la tâche. Une notification bloquée ne doit pas avancer le suivi. Rétablir les autorisations et répéter sur Stock et Client.
+3. Ce contrôle local ne vérifie ni le réseau ni le réveil périodique. Pour ces points, suivre la recette de bout en bout ci-dessous. La déconnexion doit retirer également la notification de test.
+
 ## Point de production du 18 décembre 2026
 
 - [Livraison 111](https://github.com/kitokoh/semel-savunma-website/actions/runs/50071853582) réussie. Le site public, latest.apk et latest-client.apk correspondent à v2026.12.17-9, commit 53a5c92. Le contrôle HTTPS /api/health indique 58 migrations appliquées sur 58. Les commits suivants jusqu’à e4f34ae concernent la documentation, la configuration d’exemple et le contrôle manuel.

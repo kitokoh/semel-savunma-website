@@ -4,6 +4,7 @@ import android.app.*
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.Intent
+import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -62,28 +63,42 @@ class ActivityJob : JobService() {
         return false
     }
 
-    @Suppress("DEPRECATION")
-    private fun notifyActivity(): Boolean {
-        val manager = getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return false
-        val title = applicationInfo.loadLabel(packageManager)
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT))
-            Notification.Builder(this, CHANNEL)
-        } else Notification.Builder(this)
-        val open = PendingIntent.getActivity(this, JOB, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val message = when (resources.configuration.locales[0].language) {
-            "fr" -> "Nouvelle activité. Ouvrez l’application."
-            "tr" -> "Yeni etkinlik. Uygulamayı açın."
-            "uk" -> "Нова активність. Відкрийте застосунок."
-            else -> "New activity. Open the app."
-        }
-        return try {
-            manager.notify(JOB, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle(title).setContentText(message).setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setContentIntent(open).setAutoCancel(true).build())
-            true
-        } catch (_: SecurityException) { false }
+}
+
+internal fun Context.alertsAllowed(): Boolean {
+    val manager = getSystemService(NotificationManager::class.java)
+    if (!manager.areNotificationsEnabled()) return false
+    return Build.VERSION.SDK_INT < 26 ||
+        manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+}
+
+@Suppress("DEPRECATION")
+internal fun Context.notifyActivity(test: Boolean = false): Boolean {
+    val manager = getSystemService(NotificationManager::class.java)
+    if (!alertsAllowed()) return false
+    val title = applicationInfo.loadLabel(packageManager)
+    val builder = if (Build.VERSION.SDK_INT >= 26) {
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, title, NotificationManager.IMPORTANCE_DEFAULT))
+        Notification.Builder(this, CHANNEL)
+    } else Notification.Builder(this)
+    val open = PendingIntent.getActivity(this, JOB, Intent(this, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val language = resources.configuration.locales[0].language
+    val message = if (test) when (language) {
+        "fr" -> "Test des notifications sur cet appareil."
+        "tr" -> "Bu cihazda bildirim testi."
+        "uk" -> "Перевірка сповіщень на цьому пристрої."
+        else -> "Notification test on this device."
+    } else when (language) {
+        "fr" -> "Nouvelle activité. Ouvrez l’application."
+        "tr" -> "Yeni etkinlik. Uygulamayı açın."
+        "uk" -> "Нова активність. Відкрийте застосунок."
+        else -> "New activity. Open the app."
     }
+    return try {
+        manager.notify(if (test) JOB + 1 else JOB, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title).setContentText(message).setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(open).setAutoCancel(true).build())
+        true
+    } catch (_: SecurityException) { false }
 }

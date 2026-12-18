@@ -20,12 +20,15 @@ class MainActivity : FlutterActivity() {
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "enabled" -> result.success(jobs.getPendingJob(JOB) != null)
+                "allowed" -> result.success(alertsAllowed())
+                "test" -> result.success(jobs.getPendingJob(JOB) != null && notifyActivity(test = true))
                 "disable" -> {
                     pending?.success(false)
                     pending = null
                     jobs.cancel(JOB)
                     getSharedPreferences(CHANNEL, MODE_PRIVATE).edit().clear().apply()
                     notices.cancel(JOB)
+                    notices.cancel(JOB + 1)
                     result.success(false)
                 }
                 "enable" -> {
@@ -46,7 +49,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun schedule(): Boolean {
-        if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return false
+        if (!alertsAllowed()) return false
         val job = JobInfo.Builder(JOB, ComponentName(this, ActivityJob::class.java))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(15 * 60 * 1000L).setPersisted(true).build()
