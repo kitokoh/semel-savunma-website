@@ -1,5 +1,15 @@
 # SEMEL — communications et production Verinox
 
+## État actuel au 18 décembre 2026 — messagerie transactionnelle
+
+Le test externe autorisé est arrivé dans la boîte de réception Gmail. Gmail a validé SPF, DKIM et DMARC. Le test utilisait le conteneur applicatif, le socket Unix Postfix, no-reply comme expéditeur et contact en Reply-To. Dovecot a confirmé la réponse manuelle dans contact/INBOX. Une réponse automatique distincte, marquée Auto-Submitted: auto-replied et adressée à no-reply, est arrivée dans info/Rejets. Le test ne déclenche aucune commande client.
+
+Après bascule de v2026.12.18-2, le conteneur stable a confirmé la valeur true et l’accès au socket. File Postfix vide, 58 migrations sur 58 et HTTP 401 sans session pour les deux APK. Le réglage VDS_MAIL_ENABLED=true dans /opt/semel/.env autorise les envois individuels via Postfix. Les préférences de notification continuent de s’appliquer. L’inscription alerte l’équipe. Les mises à jour de commande peuvent notifier le client. Les réponses commerciales et pro forma restent soumises à une action de l’équipe. Aucune campagne ne doit utiliser ce transport.
+
+Pour suspendre les nouveaux envois, régler VDS_MAIL_ENABLED=false et recréer le service app avec la version et le commit actifs via scripts/rollout.sh. Ne pas vider la file Postfix. Vérifier séparément la configuration du processus et le socket /run/semel-mail/smtp.sock. Le point /api/health vérifie la version et la base, pas le transport SMTP. Le script doit être en LF, règle inscrite dans .gitattributes après un échec de lecture de pipefail avec CRLF.
+
+Les sections suivantes conservent les étapes antérieures à l’activation.
+
 ## Mise à jour du 18 décembre 2026 — réception et applications
 
 Le dernier message du ticket Verinox lors de la publication était la demande de vérification de 08 h 35. Le test SMTP depuis GitHub avait expiré. Les journaux Postfix ont néanmoins montré deux adresses IPv4 publiques distinctes, hors VDS, avec EHLO et STARTTLS réussis. Les deux serveurs DNS de Verinox ne publiaient aucun MX et le domaine racine et mail pointaient déjà sur le même VDS. Les services de messagerie étaient actifs et les deux boîtes validées.

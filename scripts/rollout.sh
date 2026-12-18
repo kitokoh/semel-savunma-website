@@ -70,5 +70,3 @@ active_release="$(realpath /opt/semel/current)"
   exit 1
 }
 echo "Serving release: $sha"
-
-
