@@ -28,6 +28,16 @@ La livraison 120 a réussi. Le transfert a duré 17 min 14 s et le travail de d�
 
 Le 18 décembre, 267 tests Vitest et 7 tests Flutter ont réussi en local. Les tests de [l’activité](../../mobile/test/activity_test.dart) couvrent les fuseaux horaires du curseur, la création de compte, les demandes, les devis et le retrait des données après erreur de lecture. La vérification des alertes Android sur appareil reste à faire.
 
+### Recette Stock et Client sur un seul téléphone Android
+
+Le 18 décembre, les deux liens du VDS pointaient vers les fichiers du commit 6bce7d4 (v2026.12.18-2). Contrôles réussis sur chaque archive APK, présence de ActivityJob dans le manifeste et de activityWorker dans le binaire ARM64. Les 9 tests Flutter sont passés, dont deux scénarios avec un fil simulé pour vérifier le rafraîchissement, le défilement et la disparition de l’indicateur après consultation. Ces contrôles ne prouvent pas la livraison sur un appareil.
+
+1. Dans Chrome sur Android, se connecter au site avec le compte administrateur. Télécharger [Semel Stock](https://semelsavunma.com.tr/api/admin/mobile/latest.apk) et [Semel Client](https://semelsavunma.com.tr/api/admin/mobile/client/latest.apk) dans cette même session. Un code 401 indique une session absente et 403 un rôle insuffisant. Les variantes ont des identifiants distincts. Elles utilisent actuellement une signature de test. Si Android refuse une mise à jour, vérifier la synchronisation des opérations Stock avant toute désinstallation.
+2. Dans Stock, utiliser le compte administrateur ayant accès au magasin. Dans Client, utiliser un compte client de test non administrateur. Le serveur choisit le fil selon le rôle du compte. Le seul accès au magasin ne donne pas accès aux alertes globales.
+3. Dans chaque application, ouvrir Activité (horloge ou cloche active). La cloche de préférences de Client est distincte. Activer les alertes et lancer le test local ci-dessous. Refaire cette activation après déconnexion.
+4. Pour le test réseau, laisser les applications connectées en arrière-plan. Depuis le site, créer une demande de devis avec une référence produit réservée aux essais et l’adresse exacte du compte client de test. Attendre Demande reçue dans Stock. Depuis le site administrateur, envoyer le devis de test uniquement à cette adresse contrôlée. Attendre Devis envoyé dans Client. Cette action envoie un vrai courriel. Utiliser exclusivement des données de test.
+5. Le fil est rechargé à chaque ouverture et le bouton est actualisé chaque minute au premier plan. Le contrôle Android en arrière-plan est périodique (15 minutes au minimum, délai variable). Vérifier les autorisations Android, le canal, la session, le réseau et les restrictions de batterie si seul le test local fonctionne. Noter le modèle, la version Android, l’application et les heures du test sans données personnelles.
+
 ### Vérification sur chaque téléphone après mise à jour
 
 1. Ouvrir Activité, activer les alertes en arrière-plan puis autoriser Android. Choisir « Tester une notification sur ce téléphone ». Une notification locale générique doit apparaître. Elle a son propre identifiant et ne modifie pas la date du dernier événement.
