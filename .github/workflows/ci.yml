@@ -252,6 +252,27 @@ jobs:
 
           git archive "$GITHUB_SHA" | gzip -1 > "$archive"
           test -s "$archive"
+          # Build only tracked sources on the runner, outside the production VPS.
+          context="$(mktemp -d)"
+          trap 'rm -rf -- "$context"' EXIT
+          tar -xzf "$archive" -C "$context"
+          for target in build runtime; do
+            service=migrate
+            if [[ "$target" == runtime ]]; then service=app; fi
+            docker build --platform linux/amd64 --target "$target" \
+              --build-arg "VITE_APP_VERSION=$GITHUB_REF_NAME" \
+              --build-arg "VITE_COMMIT_SHA=$GITHUB_SHA" \
+              -t "semel-$service:latest" "$context"
+          done
+          destination="$VPS_USER@$VPS_HOST"
+          ssh "${ssh_options[@]}" "$destination" 'test "$(uname -m)" = x86_64 && test "$(df -Pm /var/lib/docker | tail -1 | awk "{print \$4}")" -ge 5120'
+          docker save semel-app:latest semel-migrate:latest | gzip -1 | \
+            ssh "${ssh_options[@]}" "$destination" 'docker load'
+          for image in semel-app:latest semel-migrate:latest; do
+            expected="$(docker image inspect -f '{{.Id}}' "$image")"
+            actual="$(ssh "${ssh_options[@]}" "$destination" "docker image inspect -f '{{.Id}}' '$image'")"
+            [[ -n "$expected" && "$actual" == "$expected" ]] || exit 1
+          done
           archive_sha256="$(sha256sum "$archive" | cut -d ' ' -f 1)"
           echo "Source archive size: $(du -h "$archive" | cut -f 1)"
           echo "Source archive SHA-256: $archive_sha256"
@@ -326,7 +347,7 @@ jobs:
           release_tag="$3"
           export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
           "${compose[@]}" up -d db
-          "${compose[@]}" --profile tools build app migrate
+          docker image inspect semel-app:latest semel-migrate:latest >/dev/null
           "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
           "${compose[@]}" --profile tools run --rm migrate
           bash scripts/rollout.sh "$release_sha"
