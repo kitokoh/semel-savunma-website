@@ -119,6 +119,12 @@ dans `docker-compose.production.yml` comme `postgres:17-alpine`.
    Un workflow vert n’est pas une preuve de déploiement si le job de déploiement
    est indiqué comme ignoré.
 
+Avant le rechargement de Caddy, `scripts/rollout.sh` conserve aussi la route
+`api.semelsavunma.com.tr` si le service API Leopardo et le réseau Docker
+`leopardo_internal` existent. Après une recréation de Caddy, il le reconnecte à
+ce réseau. Le déploiement Semel garde ainsi la route de l’API sur les releases
+suivantes, sans modifier les routes des sites Semel.
+
 La VDS utilise `DB_DRIVER=tcp`. `drizzle-kit migrate` se connecte en TCP ; le
 service de migration du fichier `docker-compose.production.yml` partage le
 réseau Docker de PostgreSQL. Ne remplacez jamais l’URL de production par celle
