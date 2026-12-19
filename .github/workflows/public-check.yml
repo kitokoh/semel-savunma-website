@@ -56,7 +56,15 @@ jobs:
                   issues.append(path)
           h="semelsavunma.com.tr"
           for p in ["/api/health","/fr/blog","/uk/urunler","/tr/urunler","/en/urunler","/ar/urunler","/ru/urunler"]:check(h,p)
-          for d in ["www.semelsavunma.com.tr","semelsavunma.com"]:check(d,"/api/health")
+          import socket
+          for d in [h,"www.semelsavunma.com.tr","semelsavunma.com","www.semelsavunma.com"]:
+              try:
+                  print("DNS",d,sorted({x[4][0] for x in socket.getaddrinfo(d,443)}))
+              except OSError as e:print("DNS",d,e)
+              if d!=h:
+                  check(d,"/")
+                  check(d,"/api/health")
+          check(h,"/fr/urunler")
           for p in ["/api/admin/mobile/latest.apk","/api/admin/mobile/client/latest.apk"]:check(h,p,401)
           assert not issues,issues
           PY
