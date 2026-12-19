@@ -1,0 +1,3 @@
+scripts/semel-mail.sh text eol=lf
+scripts/semel-inbound.sh text eol=lf
+scripts/rollout.sh text eol=lf

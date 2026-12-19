@@ -35,6 +35,7 @@ export default function AdminQuotes() {
       void utils.admin.stats.invalidate();
     },
   });
+  const reply = trpc.quotes.reply.useMutation();
   const sendBatch = trpc.quotes.sendQuotationBatch.useMutation({
     onSuccess: (result) => {
       const errors = result.results.filter((r) => !r.sent).map((r) => r.detail).filter(Boolean).join(" · ");
@@ -245,6 +246,28 @@ export default function AdminQuotes() {
               <p className="whitespace-pre-wrap text-sm leading-relaxed text-paper/85">{open.message}</p>
             </div>
 
+            <form key={open.id} className="mt-4 grid gap-3 border-t border-paper/15 pt-4" onSubmit={event=>{
+              event.preventDefault();
+              const form=event.currentTarget;
+              const data=new FormData(form);
+              const file=data.get("pdf");
+              const id=open.id;
+              const send=(pdf?:string)=>reply.mutate({id,message:String(data.get("message")),pdf},
+                {onSuccess:r=>{if(r.sent)form.reset()}});
+              if(file instanceof File && file.size){
+                const reader=new FileReader();
+                reader.onload=()=>send(String(reader.result).split(",")[1]);
+                reader.onerror=()=>window.alert("PDF inaccessible");
+                reader.readAsDataURL(file);
+              }else send();
+            }}>
+              <label>{open.email}<textarea name="message" required maxLength={4000} className="input w-full bg-ink" /></label>
+              <label>Pro forma · PDF (≤ 2 MB) <input type="file" name="pdf" accept="application/pdf" onChange={e=>{
+                const f=e.target.files?.[0];e.target.setCustomValidity(f && (!f.size || f.size>2000000)?"PDF ≤ 2 MB":"");
+              }}/></label>
+              <button className="btn btn--primary btn--sm" disabled={reply.isPending}>Répondre / Yanıtla → {open.email}</button>
+              {reply.variables?.id===open.id && <p role="status">{reply.error?.message ?? (reply.data?.sent?"VDS ✓":reply.data?.detail)}</p>}
+            </form>
             <form className="mt-5 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2" onSubmit={(event) => {
               event.preventDefault();
               sendBatch.mutate({ items: [{ id: open.id, amount: amounts[open.id] || suggestedAmount(open.productCode), currency, validUntil, note: quotationNote || undefined }] });

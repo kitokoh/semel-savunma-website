@@ -1,3 +1,8 @@
+import { activity } from "./services/activity";
+import { campaignInput, draftCampaign } from "./services/marketing";
+import { validPdf } from "./services/vds-mail";
+import { sendDeskReply } from "./services/email";
+import { notifySignup } from "./services/email";
 import {uploadImage,UploadError} from "./media-service";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
@@ -17,6 +22,7 @@ import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
+import { getLatestRelease } from "./services/github-release";
 import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
@@ -122,6 +128,7 @@ const authRouter = router({
       try {
         const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
+        void notifySignup().catch(() => console.warn("signup.mail unavailable"));
         return user;
       } catch (e: unknown) {
         if (e instanceof EmailTakenError) throw new TRPCError({ code: "CONFLICT", message: e.message });
@@ -191,6 +198,7 @@ const productInput = z.object({
   nsn: z.string().max(40).nullish(),
   partNumber: z.string().max(80).nullish(),
   stockCode: z.string().max(40).nullish(),
+  barcode: z.string().trim().max(80).nullish(),
   category: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"]),
   platform: z.string().min(1).max(120),
   categorySlugs: z.array(z.string().max(60)).max(20).optional(),
@@ -629,6 +637,16 @@ const quotesRouter = router({
       return row;
     }),
 
+  reply: adminProcedure.input(z.object({id:z.uuid(), message:z.string().trim().min(1).max(4000),
+    pdf:z.string().max(2800000).refine(validPdf).optional()}).strict()).mutation(async ({input,ctx})=>{
+      const row = await q.getQuoteById(input.id);
+      if (!row) throw new TRPCError({code:"NOT_FOUND"});
+      const ref = "DEV-"+new Date(row.createdAt).getFullYear()+"-"+row.id.slice(0,6).toUpperCase();
+      const result = await sendDeskReply(row.email,input.message,ref,input.pdf);
+      await q.writeAudit({actorId:ctx.user.id,action:input.pdf?"quote.proforma":"quote.reply",entity:"quote",entityId:row.id,
+        after:{accepted:result.sent,messageId:result.sent?result.id:null}}).catch(()=>console.warn("quote.reply audit failed"));
+      return result;
+    }),
   sendQuotation: adminProcedure.input(quotationLineInput).mutation(({ ctx, input }) => deliverQuotation(input, ctx.user.id)),
 
   sendQuotationBatch: adminProcedure.input(z.object({ items: z.array(quotationLineInput).min(1).max(50) }))
@@ -780,6 +798,8 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  releaseStatus: adminProcedure.query(() => getLatestRelease()),
+
   orders: adminProcedure
     .input(
       z
@@ -1115,6 +1135,8 @@ const oauthAdminRouter = router({
 });
 
 export const appRouter = router({
+  activity: protectedProcedure.query(({ctx}) => activity(ctx.user)),
+  campaignDraft: superAdminProcedure.input(campaignInput).mutation(({input}) => draftCampaign(input)),
   auth: authRouter,
   cms: cmsRouter,
   blog: blogRouter,

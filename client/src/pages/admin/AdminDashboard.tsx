@@ -1,3 +1,4 @@
+import { Activity as ActivityFeed } from "@/components/Activity";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
@@ -205,7 +206,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="min-h-[65vh] rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] sm:p-5 lg:rounded-[1.35rem] lg:p-7">
-            {children}
+            <ActivityFeed />{children}
           </div>
         </div>
       </div>
@@ -254,6 +255,13 @@ export default function AdminDashboard() {
   const quotes = trpc.quotes.adminList.useQuery({});
   const orders = trpc.admin.orders.useQuery({});
   const delivery = trpc.quotes.deliveryStatus.useQuery();
+  const latestRelease = trpc.admin.releaseStatus.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const updateAvailable = Boolean(
+    latestRelease.data && latestRelease.data.tag !== deployedVersion,
+  );
 
   const q = stats.data?.quotes;
   const o = stats.data?.orders;
@@ -320,7 +328,7 @@ export default function AdminDashboard() {
             ? t("adm.error")
             : delivery.data?.configured
               ? `${t("adm.emailConfigOn")} ${delivery.data.recipient}`
-              : t("adm.emailConfigOff")}
+              : t("adm.emailConfigVdsOff")}
         </p>
       </div>
 
@@ -382,16 +390,22 @@ export default function AdminDashboard() {
       {/* Rappel : une demande n'est pas une commande. */}
       <p className="mt-3 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
 
-      <section className="mt-5 flex flex-col gap-4 rounded-xl border border-paper/15 bg-steel p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-brand">{t("adm.mobileAppTitle")}</p>
-          <p className="mt-1 text-sm text-paper">{t("adm.mobileAppHint")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a href="/api/admin/mobile/latest.apk" download className="btn btn--primary btn--sm shrink-0">
+      <section className="mt-5 grid gap-3 lg:grid-cols-2" aria-label={t("adm.mobileAppTitle")}>
+        <div className="flex flex-col justify-between gap-5 rounded-xl border border-brand/30 bg-gradient-to-br from-[#1c3154] to-steel p-5 sm:flex-row sm:items-center">
+          <div className="max-w-sm">
+            <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-brand-soft">{t("adm.mobileAppTitle")}</p>
+            <p className="mt-2 text-sm leading-relaxed text-paper/65">{t("adm.mobileAppHint")}</p>
+          </div>
+          <a href="/api/admin/mobile/latest.apk" download="semel-stock.apk" className="btn btn--primary btn--sm shrink-0">
             {t("adm.mobileAppDownload")} <span aria-hidden="true">↓</span>
           </a>
-          <a href="/api/admin/mobile/client/latest.apk" download className="btn btn--ghost btn--sm shrink-0 text-paper">
+        </div>
+        <div className="flex flex-col justify-between gap-5 rounded-xl border border-paper/15 bg-white/[0.035] p-5 sm:flex-row sm:items-center">
+          <div className="max-w-sm">
+            <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper/70">{t("adm.mobileClientDownload")}</p>
+            <p className="mt-2 text-sm leading-relaxed text-paper/50">{t("acc.mobileBody")}</p>
+          </div>
+          <a href="/api/admin/mobile/client/latest.apk" download="semel-client.apk" className="btn btn--ghost btn--sm shrink-0 text-paper">
             {t("adm.mobileClientDownload")} <span aria-hidden="true">↓</span>
           </a>
         </div>
@@ -400,8 +414,13 @@ export default function AdminDashboard() {
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[0.65rem] text-paper/40">
         <span>{t("adm.deployedVersion")}: <strong className="font-mono text-paper/65">{deployedVersion}</strong></span>
         <span className="font-mono">{t("adm.commit")}: {deployedCommit.slice(0, 12)}</span>
+        <span className={cn("font-mono", updateAvailable ? "text-amber-200" : "text-paper/45")}>
+          {latestRelease.data
+            ? `${t("adm.latestRelease")}: ${latestRelease.data.tag} · ${t(updateAvailable ? "adm.updateAvailable" : "adm.upToDate")}`
+            : t("adm.releaseCheckUnavailable")}
+        </span>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/releases" target="_blank" rel="noreferrer">
+          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href={latestRelease.data?.url ?? "https://github.com/kitokoh/semel-savunma-website/releases"} target="_blank" rel="noreferrer">
             {t("adm.viewReleases")}
           </a>
           <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/actions/workflows/ci.yml" target="_blank" rel="noreferrer">
