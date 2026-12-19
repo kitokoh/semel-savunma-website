@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
+import { SupportInbox } from "./SupportInbox";
 import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
@@ -48,6 +49,7 @@ export default function AdminOrders() {
 
   return (
     <AdminShell>
+      <SupportInbox openOrder={setOpenId} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-paper">{t("adm.orders")}</h2>
         <input

@@ -4,6 +4,8 @@ import { validPdf } from "./services/vds-mail";
 import { sendDeskReply } from "./services/email";
 import { notifySignup } from "./services/email";
 import {uploadImage,UploadError} from "./media-service";
+import { supportRouter } from "./support";
+import { mailboxRouter } from "./mailbox";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
@@ -471,6 +473,9 @@ const inventoryRouter = router({
       note: z.string().trim().max(1000).nullish(),
     }))
     .mutation(async ({ ctx, input }) => {
+      if (input.action === "transfer" && (input.fromLocationId ?? null) === (input.toLocationId ?? null)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Choisissez deux emplacements distincts." });
+      }
       const result = await q.applyInventoryOperation({ ...input, serialCodes: input.serialCodes ?? [] }, ctx.user.id);
       const message = typeof result.error === "string" ? result.error : null;
       if (message) {
@@ -528,14 +533,17 @@ async function deliverQuotation(input: z.infer<typeof quotationLineInput>, admin
   if (!row.productCode?.trim()) return { id: input.id, sent: false, detail: "La demande ne contient pas de référence produit." };
   if (Number(input.amount) <= 0) return { id: input.id, sent: false, detail: "Le prix doit être supérieur à zéro." };
   if (input.validUntil < new Date().toISOString().slice(0, 10)) return { id: input.id, sent: false, detail: "La date de validité est déjà passée." };
+  const published = await q.saveQuoteResponse({ id: row.id, amount: input.amount, currency: input.currency,
+    validUntil: input.validUntil, note: input.note });
+  if (!published) throw new TRPCError({ code: "NOT_FOUND", message: "Demande introuvable." });
   const result = await sendCustomerQuotation({ to: row.email, customerName: row.fullName, productCode: row.productCode,
     quantity: row.quantity, reference: row.id, unitPrice: input.amount, currency: input.currency,
-    validUntil: input.validUntil, adminNote: input.note, locale: row.locale });
-  if (!result.sent) return { id: input.id, sent: false, detail: result.detail };
-  await q.saveQuoteResponse({ id: row.id, amount: input.amount, currency: input.currency,
-    validUntil: input.validUntil, note: input.note, emailId: result.id });
+    validUntil: input.validUntil, adminNote: input.note, locale: row.locale })
+    .catch(() => ({sent:false as const, detail:"Notification e-mail indisponible."}));
+  if (result.sent && result.id && published.quotationSentAt)
+    await q.markQuotationEmail(row.id, published.quotationSentAt, result.id);
   await q.writeAudit({ actorId: adminId, action: "quote.send", entity: "quote", entityId: row.id,
-    after: { amount: input.amount, currency: input.currency, validUntil: input.validUntil } });
+    after: { amount: input.amount, currency: input.currency, validUntil: input.validUntil, emailSent: result.sent } });
   const customerId = await q.findUserIdByEmail(row.email);
   if (customerId) {
     try {
@@ -546,7 +554,7 @@ async function deliverQuotation(input: z.infer<typeof quotationLineInput>, admin
       console.error("[push] quote notification failed", error instanceof Error ? error.message : "unknown");
     }
   }
-  return { id: input.id, sent: true, detail: null };
+  return { id: input.id, published: true, sent: result.sent, detail: result.sent ? null : result.detail };
 }
 
 const commercialPricesRouter = router({
@@ -632,6 +640,8 @@ const quotesRouter = router({
         quotationCurrency: r.quotationCurrency,
         quotationValidUntil: r.quotationValidUntil,
         quotationSentAt: r.quotationSentAt,
+        quotationNote: r.quotationSentAt ? r.quotationAdminNote : null,
+        expired: !!r.quotationValidUntil && r.quotationValidUntil < new Date().toISOString().slice(0, 10),
       }));
     }),
 
@@ -1210,9 +1220,11 @@ export const appRouter = router({
   quotes: quotesRouter,
   commercialPrices: commercialPricesRouter,
   returns: returnsRouter,
+  support: supportRouter,
   orders: ordersRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
+  mailbox: mailboxRouter,
   oauth: oauthAdminRouter,
   admin: adminRouter,
 });

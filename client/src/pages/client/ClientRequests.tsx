@@ -3,6 +3,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
+import { useSupportCopy } from "./supportCopy";
 import { Link } from "wouter";
 
 /**
@@ -15,6 +16,7 @@ import { Link } from "wouter";
  */
 export default function ClientRequests() {
   const { t, locale } = useI18n();
+  const l = useSupportCopy();
   const { user } = useAuth();
 
   // `quotes.adminList` est réservée aux administrateurs : un client ne peut pas
@@ -22,7 +24,7 @@ export default function ClientRequests() {
   // renvoie uniquement les demandes de cette adresse.
   const mine = trpc.quotes.mineByEmail.useQuery(
     { email: user?.email ?? "" },
-    { enabled: Boolean(user?.email) },
+    { enabled: Boolean(user?.email), refetchInterval: 30000 },
   );
 
   const rows = mine.data ?? [];
@@ -71,6 +73,7 @@ export default function ClientRequests() {
                 <th>{t("cli.product")}</th>
                 <th>{t("cli.qty")}</th>
                 <th>{t("cli.status")}</th>
+                <th>{l.offer}</th>
               </tr>
             </thead>
             <tbody>
@@ -88,6 +91,14 @@ export default function ClientRequests() {
                   <td className="text-muted-foreground">{r.quantity ?? "—"}</td>
                   <td>
                     <StatusPill status={r.status} />
+                  </td>
+                  <td className="min-w-56 whitespace-normal">
+                    {r.quotationUnitPrice == null ? "—" : <>
+                      <strong dir="ltr">{r.quotationUnitPrice} {r.quotationCurrency}</strong>
+                      <p>{l.until} {r.quotationValidUntil}</p>
+                      {r.quotationNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{r.quotationNote}</p>}
+                      {r.expired ? <span>{l.expired}</span> : r.productCode && <Link className="btn btn--primary btn--sm mt-2" href={"/hesabim/yeni-siparis?offer="+r.id}>{l.order}</Link>}
+                    </>}
                   </td>
                 </tr>
               ))}

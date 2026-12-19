@@ -884,7 +884,10 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
     try {
       return await renderBlogIndex(html, locale, await siteIdentity());
     } catch {
-      // idem : coquille + client
+      // Base indisponible : mieux vaut une page de blog avec son titre et sa
+      // description qu'une coquille sans `SEO["blog"]`, qui faisait échouer le
+      // rendu sur `fallback.title` (page blog : 500 en local, base arrêtée).
+      return renderBlogIndexShell(html, locale);
     }
   }
 
@@ -1005,6 +1008,36 @@ export async function renderPage(
 /** Résumé d'un article pour les cartes et les meta descriptions. */
 function blogExcerpt(text: string, max = 180): string {
   return clip(markdownToText(text), max);
+}
+
+/**
+ * Repli du blog quand la base ne répond pas : mêmes titre, description et
+ * canonical que `renderBlogIndex`, sans la liste des articles. Sans ce repli,
+ * le `catch` de `renderPageAsync` laissait passer le shell, puis `renderPage`
+ * cherchait `SEO["blog"]`, qui n'existe pas (le blog a son propre rendu).
+ */
+function renderBlogIndexShell(html: string, locale: Locale): string {
+  const canonical = localizedUrl(locale, "/blog");
+  const head = renderHead({
+    locale,
+    verificationMeta: "",
+    title: `${t(locale, "blog.title")} — Semel Savunma`,
+    description: clip(t(locale, "blog.sub"), 160),
+    canonical,
+    alternates: alternatesFor("/blog", LOCALES, DEFAULT_LOCALE),
+    ogImage: `${SITE_URL}/images/components.jpg`,
+    jsonLd: JSON.stringify({ "@context": "https://schema.org" }),
+  });
+  const body =
+    `<main><h1>${esc(t(locale, "blog.title"))}</h1><p>${esc(t(locale, "blog.sub"))}</p>` +
+    `<p>${esc(t(locale, "blog.empty"))}</p>` +
+    `<p><a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
+  return html
+    .replace(/<html[^>]*>/i, `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`)
+    .replace(/<title>[\s\S]*?<\/title>/i, "")
+    .replace(/<head>/i, `<head>\n    ${head}`)
+    .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`)
+    .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`);
 }
 
 function renderBlogIndex(html: string, locale: Locale, identity: Record<string, string>): Promise<string> | string {
@@ -1682,6 +1715,10 @@ export function renderNotFoundPage(html: string, pathname: string): string {
   const head = [
     `<title>${esc(copy.title)}</title>`,
     `<meta name="description" content="${esc(copy.text)}" />`,
+    // Canonical sur la page 404 elle-même, dans sa langue : sans lui le shell
+    // gardait `https://semelsavunma.com.tr/tr` dans le `<head>`, et un 404
+    // français se déclarait canonical de l'accueil turc.
+    `<link rel="canonical" href="${esc(localizedUrl(locale, "/"))}" />`,
     // `follow` : la page n'existe plus, mais ses liens restent à suivre.
     `<meta name="robots" content="noindex, follow" />`,
     `<meta property="og:site_name" content="Semel Savunma" />`,

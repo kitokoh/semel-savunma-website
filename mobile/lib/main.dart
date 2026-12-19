@@ -6,7 +6,6 @@ import 'dart:math';
 
 import 'package:image_picker/image_picker.dart';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +17,7 @@ import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 
 import 'stock_api.dart';
+import 'item_support.dart';
 import 'app_strings.dart';
 import 'push_notifications.dart';
 
@@ -87,7 +87,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
       savedLocale,
       WidgetsBinding.instance.platformDispatcher.locales,
     );
-    identity = await _identify();
+    identity = await api.hasSession() ? await _identify() : null;
     role = identity?['role']?.toString() ?? 'client';
     signedIn = identity != null;
     if (mounted) setState(() => loading = false);
@@ -124,6 +124,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
         final stock = Map<String, dynamic>.from(
           await api.call('inventory.me') as Map,
         );
+        api.identifyOperator(account['id'].toString());
         return {...stock, 'user': Map<String, dynamic>.from(account)};
       } catch (e) {
         final detail = e.toString();
@@ -454,7 +455,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 25),
                             Text(
-                              s['brandEyebrow'],
+                              clientBuild ? s['clientPortal'] : s['brandEyebrow'],
                               style: const TextStyle(
                                 color: Color(0xFFB8DDFB),
                                 letterSpacing: 1.5,
@@ -464,7 +465,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 9),
                             Text(
-                              s['loginTitle'],
+                              clientBuild ? 'Semel Client' : s['loginTitle'],
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
@@ -474,7 +475,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              s['loginDescription'],
+                              clientBuild ? s['clientLogin'] : s['loginDescription'],
                               style: const TextStyle(
                                 color: Color(0xFFD8E3F2),
                                 height: 1.5,
@@ -655,15 +656,25 @@ class StockHome extends StatefulWidget {
 class _StockHomeState extends State<StockHome> {
   int tab = 0;
   int queued = 0;
+  int revision = 0;
   @override
   void initState() {
     super.initState();
     refreshQueue();
+    widget.api.hasLegacyOperations().then((exists) {
+      if (mounted && exists) _toast(context, AppStrings.of(context)['legacyQueue']);
+    }).catchError((Object error) {
+      if (mounted) _toast(context, error.toString());
+    });
   }
 
   Future<void> refreshQueue() async {
-    final n = (await widget.api.pendingOperations()).length;
-    if (mounted) setState(() => queued = n);
+    try {
+      final n = (await widget.api.pendingOperations()).length;
+      if (mounted) setState(() => queued = n);
+    } catch (error) {
+      if (mounted) _toast(context, error.toString());
+    }
   }
 
   void openTab(int index) => setState(() => tab = index);
@@ -757,7 +768,7 @@ class _StockHomeState extends State<StockHome> {
       ),
     ];
     return Scaffold(
-      body: pages[tab],
+      body: KeyedSubtree(key: ValueKey(revision), child: pages[tab]),
       floatingActionButton: widget.role == 'viewer' || tab == 3
           ? null
           : FloatingActionButton.extended(
@@ -767,9 +778,9 @@ class _StockHomeState extends State<StockHome> {
                     builder: (_) => MovementScreen(api: widget.api),
                   ),
                 );
-                if (done == true) {
+                if (mounted && done == true) {
                   refreshQueue();
-                  setState(() {});
+                  setState(() => revision++);
                 }
               },
               backgroundColor: _navy,
@@ -862,22 +873,49 @@ class _DashboardState extends State<Dashboard> {
     }
   }
 
+  Future<void> resolveRejection(MovementRejected error, Map<String, dynamic> item) async {
+    final s = AppStrings.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s['rejected']),
+        content: Text([
+          error.message,
+          _localizedActionLabels(s)[item['action']] ?? item['action'],
+          item['productCode'] ?? item['productId'],
+          item['quantity'],
+          item['reference'],
+          s['discardPrompt'],
+        ].whereType<Object>().join('\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(s['cancel'])),
+          TextButton(onPressed: () => Navigator.pop(dialog, true), child: Text(s['discard'])),
+        ],
+      ),
+    );
+    if (mounted && discard == true) {
+      await widget.api.discardRejected(item['operationId'] as String);
+    }
+  }
+
   Future<void> sync() async {
     setState(() => syncing = true);
-    final left = await widget.api.syncOperations();
-    await widget.onQueueChanged();
-    await load();
-    if (mounted) {
-      setState(() => syncing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            left == 0
-                ? 'Toutes les opérations ont été synchronisées.'
-                : '$left opération(s) restent en attente.',
-          ),
-        ),
-      );
+    try {
+      try {
+        await widget.api.syncOperations();
+      } on MovementRejected catch (error) {
+        if (mounted) await resolveRejection(error, error.operation);
+        return;
+      }
+      if (mounted) _toast(context, 'Toutes les opérations ont été synchronisées.');
+    } catch (error) {
+      if (mounted) _toast(context, error.toString());
+    } finally {
+      if (mounted) {
+        await widget.onQueueChanged();
+        if (mounted) await load();
+        if (mounted) setState(() => syncing = false);
+      }
     }
   }
 
@@ -1050,7 +1088,7 @@ class _DashboardState extends State<Dashboard> {
                   ),
                 ],
               ),
-              if (widget.queued > 0)
+              if (widget.queued > 0 && widget.role != 'viewer')
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: OutlinedButton.icon(
@@ -1187,7 +1225,7 @@ class _BalancesScreenState extends State<BalancesScreen> {
       rows = await widget.api.call(
         'inventory.balances',
         input: {
-          'term': search.text.trim().isEmpty ? null : search.text.trim(),
+          'term': search.text.trim(),
           'limit': 200,
         },
       ) as List;
@@ -1410,7 +1448,7 @@ class _MovementScreenState extends State<MovementScreen> {
         initialTerm: widget.initialIdentifier,
       ),
     );
-    if (result != null) setState(() => product = result);
+    if (mounted && result != null) setState(() => product = result);
   }
 
   Future<void> generateSerials() async {
@@ -1426,13 +1464,26 @@ class _MovementScreenState extends State<MovementScreen> {
     setState(() => serials.text = codes.join('\n'));
   }
 
+  @override
+  void dispose() {
+    for (final controller in [qty, lot, serials, note, reference]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
   Future<void> save() async {
+    if (busy) return;
+    if (action == 'transfer' && (!useLocation || from == to)) {
+      _toast(context, AppStrings.of(context)['transferError']);
+      return;
+    }
     if (product == null) {
       _toast(context, AppStrings.of(context)['errorProduct']);
       return;
     }
     final amount = int.tryParse(qty.text);
-    if (amount == null || amount < 1) {
+    if (amount == null || amount < 1 || amount > 100000) {
       _toast(context, AppStrings.of(context)['errorQuantity']);
       return;
     }
@@ -1443,7 +1494,7 @@ class _MovementScreenState extends State<MovementScreen> {
               .where((s) => s.isNotEmpty)
               .toList()
         : <String>[];
-    if (codes.isNotEmpty && codes.length != amount) {
+    if (useSerials && (codes.length != amount || codes.length > 500 || codes.toSet().length != amount)) {
       _toast(context, AppStrings.of(context)['errorSerialCount']);
       return;
     }
@@ -1454,35 +1505,27 @@ class _MovementScreenState extends State<MovementScreen> {
       'quantity': amount,
       'lotCode': !useLot || lot.text.trim().isEmpty ? null : lot.text.trim(),
       'serialCodes': codes,
-      'fromLocationId': !useLocation ? null : from,
-      'toLocationId': !useLocation ? null : to,
+      'fromLocationId': !useLocation || adds ? null : from,
+      'toLocationId': !useLocation || (!adds && action != 'transfer') ? null : to,
       'reference': reference.text.trim().isEmpty ? null : reference.text.trim(),
       'note': note.text.trim().isEmpty ? null : note.text.trim(),
     };
     setState(() => busy = true);
     try {
-      await widget.api.call('inventory.record', input: payload, mutation: true);
+      final count = await widget.api.recordMovement({
+        ...payload,
+        'productCode': product!['code'],
+      });
       if (mounted) {
-        _toast(context, AppStrings.of(context)['movementSaved']);
+        final s = AppStrings.of(context);
+        _toast(context, count > 0 ? s['queuedCount'].replaceAll('{count}', '$count') : s['movementSaved']);
         Navigator.pop(context, true);
       }
-    } catch (e) {
-      if (e is DioException ||
-          e.toString().contains('indisponible') ||
-          e.toString().contains('connection')) {
-        final n = await widget.api.queueOperation(payload);
-        if (mounted) {
-          _toast(
-            context,
-            AppStrings.of(context)['queuedCount'].replaceAll('{count}', '$n'),
-          );
-          Navigator.pop(context, true);
-        }
-      } else if (mounted) {
-        _toast(context, e.toString());
-      }
+    } catch (error) {
+      if (mounted) _toast(context, error.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
-    if (mounted) setState(() => busy = false);
   }
 
   @override
@@ -1502,7 +1545,11 @@ class _MovementScreenState extends State<MovementScreen> {
           items: _localizedActionLabels(AppStrings.of(context)).entries
               .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
               .toList(),
-          onChanged: (v) => setState(() => action = v ?? action),
+          onChanged: (v) => setState(() {
+            action = v ?? action;
+            if (action == 'transfer') useLocation = true;
+            from = to = null;
+          }),
           decoration: const InputDecoration(prefixIcon: Icon(Icons.swap_horiz)),
         ),
         _SectionTitle(AppStrings.of(context)['product']),
@@ -1609,7 +1656,7 @@ class _MovementScreenState extends State<MovementScreen> {
             title: Text(AppStrings.of(context)['enterLocation']),
             subtitle: Text(AppStrings.of(context)['thisOperationOnly']),
             value: useLocation,
-            onChanged: (v) => setState(() => useLocation = v),
+            onChanged: action == 'transfer' ? null : (v) => setState(() => useLocation = v),
           ),
           if (useLocation) ...[
             if (!adds)
@@ -1618,27 +1665,11 @@ class _MovementScreenState extends State<MovementScreen> {
                 from,
                 (v) => setState(() => from = v),
               ),
-            _locationDropdown(
-              AppStrings.of(context)['destinationLocation'],
-              to,
-              (v) => setState(() => to = v),
-            ),
-            if ((action == 'transfer' ||
-                    action == 'issue' ||
-                    action == 'adjustment_remove') &&
-                locations.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: TextButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => LocationManager(api: widget.api),
-                    ),
-                  ),
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  label: Text(AppStrings.of(context)['manageLocations']),
-                ),
+            if (adds || action == 'transfer')
+              _locationDropdown(
+                AppStrings.of(context)['destinationLocation'],
+                to,
+                (v) => setState(() => to = v),
               ),
           ],
         ],
@@ -1699,6 +1730,7 @@ class _MovementScreenState extends State<MovementScreen> {
       ),
     ];
     return DropdownButtonFormField<String?>(
+      key: ValueKey((action, label)),
       initialValue: value,
       items: items,
       onChanged: changed,
@@ -3648,7 +3680,7 @@ class _ClientHomeState extends State<ClientHome> {
                     ),
                   ),
                   Text(
-                    '${s['orderStatus']}: ${detail['status']}',
+                    '${s['orderStatus']}: ${s[detail['status']?.toString() ?? '']}',
                     style: const TextStyle(color: _muted),
                   ),
                   const Divider(height: 28),
@@ -3657,7 +3689,20 @@ class _ClientHomeState extends State<ClientHome> {
                       child: ListTile(
                         leading: const Icon(Icons.inventory_2_outlined),
                         title: Text('${item['productCode']}'),
-                        subtitle: Text('${item['productName']}'),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${item['productName']}'),
+                            TextButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ItemSupport(api: widget.api, item: item, order: detail),
+                                ),
+                              ),
+                              child: Text(s['svc_support']),
+                            ),
+                          ],
+                        ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -3724,13 +3769,13 @@ class _ClientHomeState extends State<ClientHome> {
                         Icons.check_circle_outline,
                         color: _blue,
                       ),
-                      title: Text('${event['status']}'),
+                      title: Text('${s[event['status']?.toString() ?? '']}'),
                       subtitle: Text(
-                        '${event['note'] ?? ''} · ${event['createdAt'] ?? ''}',
+                        '${event['note'] ?? ''} · ${_date(event['createdAt'])}',
                       ),
                     ),
                   ),
-                  if (events.isEmpty) Text('${detail['status']}'),
+                  if (events.isEmpty) Text('${s[detail['status']?.toString() ?? '']}'),
                 ],
               ),
             ),
@@ -3792,7 +3837,7 @@ class _ClientHomeState extends State<ClientHome> {
   Future<void> _push(Widget page) async {
     final changed = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => page));
-    if (changed == true) load();
+    if (mounted && changed == true) load();
   }
 
   @override
@@ -3942,7 +3987,7 @@ class _ClientHomeState extends State<ClientHome> {
               ),
             ),
             if (loading) const LinearProgressIndicator(),
-            if (!loading && orders.isEmpty)
+            if (!loading && error == null && orders.isEmpty)
               _Empty(icon: Icons.local_shipping_outlined, text: s['noOrders']),
             ...orders.map(
               (order) => Card(
@@ -3956,7 +4001,7 @@ class _ClientHomeState extends State<ClientHome> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
-                    '${s['orderStatus']}: ${order['status']} · ${order['createdAt'] ?? ''}',
+                    '${s['orderStatus']}: ${s[order['status']?.toString() ?? '']} · ${_date(order['createdAt'])}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                 ),
@@ -3984,9 +4029,19 @@ class _ClientHomeState extends State<ClientHome> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
-                    '${quote['productCode'] ?? '—'} · ${quote['quantity'] ?? '—'} · ${quote['status']}\n${quote['quotationUnitPrice'] == null ? '' : '${quote['quotationUnitPrice']} ${quote['quotationCurrency']} · ${s['validUntil']} ${quote['quotationValidUntil']}'}',
+                    [
+                      "${quote['productCode'] ?? '—'} × ${quote['quantity'] ?? '—'} · ${quote['status']}",
+                      if (quote['quotationUnitPrice'] != null) ...[
+                        "${s['svc_offer']} · ${quote['quotationUnitPrice']} ${quote['quotationCurrency']}",
+                        "${s['validUntil']} ${quote['quotationValidUntil']}",
+                        if (quote['quotationNote'] != null) quote['quotationNote'].toString(),
+                        s[quote['expired'] == true ? 'svc_expired' : 'svc_order'],
+                      ],
+                    ].join('\n'),
                   ),
                   isThreeLine: true,
+                  onTap: quote['quotationUnitPrice'] == null || quote['expired'] == true ? null :
+                    () => _push(_CustomerOrderComposer(api: widget.api, quote: quote)),
                 ),
               ),
             ),
@@ -4135,7 +4190,8 @@ class _CustomerQuoteComposerState extends State<_CustomerQuoteComposer> {
       final result = await widget.api.call(
         'quotes.submit',
         input: {
-          'fullName': widget.user['name'] ?? widget.user['email'],
+          'fullName': (widget.user['name']?.toString().trim().length ?? 0) >= 2
+              ? widget.user['name'] : widget.user['email'],
           'company': widget.user['company'],
           'email': widget.user['email'],
           'phone': widget.user['phone'],
@@ -4192,7 +4248,9 @@ class _CustomerQuoteComposerState extends State<_CustomerQuoteComposer> {
             controller: message,
             minLines: 4,
             maxLines: 8,
-            decoration: InputDecoration(labelText: s['customerNote']),
+            maxLength: 4000,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(labelText: "${s['svc_message']} (min. 10)"),
           ),
           const SizedBox(height: 16),
           FilledButton(
@@ -4206,7 +4264,8 @@ class _CustomerQuoteComposerState extends State<_CustomerQuoteComposer> {
 }
 
 class _CustomerOrderComposer extends StatefulWidget {
-  const _CustomerOrderComposer({required this.api});
+  const _CustomerOrderComposer({required this.api, this.quote});
+  final Map<String, dynamic>? quote;
   final StockApi api;
   @override
   State<_CustomerOrderComposer> createState() => _CustomerOrderComposerState();
@@ -4221,6 +4280,16 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
   bool searching = false;
   bool sending = false;
   @override
+  void initState() {
+    super.initState();
+    final quote = widget.quote;
+    if (quote != null) {
+      search.text = quote['productCode']?.toString() ?? '';
+      note.text = quote['reference'].toString();
+      find();
+    }
+  }
+  @override
   void dispose() {
     search.dispose();
     note.dispose();
@@ -4231,6 +4300,7 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
   }
 
   Future<void> find() async {
+    if (searching || search.text.trim().isEmpty) return;
     setState(() => searching = true);
     try {
       final result = await widget.api.call(
@@ -4254,9 +4324,17 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
   void toggle(Map<String, dynamic> p) {
     final id = p['id'].toString();
     setState(() {
+      if (sending) return;
+      if (!cart.containsKey(id) && cart.length >= 50) {
+        _toast(context, '50 références maximum.');
+        return;
+      }
       if (cart.remove(id) == null) {
         cart[id] = p;
-        quantities[id] = TextEditingController(text: '1');
+        final quote = widget.quote;
+        final count = quote != null && quote['productCode'] == p['code']
+            ? int.tryParse(quote['quantity'].toString()) ?? 1 : 1;
+        quantities[id] = TextEditingController(text: count.clamp(1, 9999).toString());
       } else {
         quantities.remove(id)?.dispose();
       }
@@ -4290,6 +4368,14 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
   }
 
   Future<void> submit() async {
+    if (sending || cart.isEmpty) return;
+    if (cart.keys.any((id) {
+      final quantity = int.tryParse(quantities[id]?.text ?? '') ?? 0;
+      return quantity < 1 || quantity > 9999;
+    })) {
+      _toast(context, AppStrings.of(context)['errorQuantity']);
+      return;
+    }
     setState(() => sending = true);
     try {
       final items = cart.entries
@@ -4309,7 +4395,7 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${res['reference']} · ${AppStrings.of(context)['sendRequest']}',
+              '${res['reference']} · ${AppStrings.of(context)['orderPlaced']}',
             ),
           ),
         );
@@ -4331,6 +4417,13 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.quote case final quote?)
+            Card(
+              child: ListTile(
+                title: Text("${quote['productCode']} × ${quote['quantity'] ?? '—'}"),
+                subtitle: Text("${s['svc_offer']} · ${quote['quotationUnitPrice']} ${quote['quotationCurrency']}\n${s['validUntil']} ${quote['quotationValidUntil']}"),
+              ),
+            ),
           Row(
             children: [
               Expanded(
@@ -4458,6 +4551,7 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
           ),
           TextField(
             controller: note,
+            maxLength: 2000,
             minLines: 2,
             maxLines: 4,
             decoration: InputDecoration(labelText: s['customerNote']),
@@ -4465,7 +4559,7 @@ class _CustomerOrderComposerState extends State<_CustomerOrderComposer> {
           const SizedBox(height: 14),
           FilledButton(
             onPressed: cart.isEmpty || sending ? null : submit,
-            child: Text(sending ? s['syncOperations'] : s['sendRequest']),
+            child: Text(sending ? s['placeOrder'] + '…' : s['placeOrder']),
           ),
         ],
       ),

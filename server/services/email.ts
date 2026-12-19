@@ -39,7 +39,7 @@ export function officeRecipient(value?: string) {
   return ["contact@semelsavunma.com.tr","info@semelsavunma.com.tr"].includes(address) ? address : "";
 }
 
-async function mailPreferences() {
+export async function mailPreferences() {
   const values = await cms.readStoredSettings([...MAIL_SETTING_KEYS]);
   return {
     recipient: officeRecipient(values["email.recipient"] || env.config("QUOTE_NOTIFY_EMAIL", "")),

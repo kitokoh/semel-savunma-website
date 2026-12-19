@@ -27,6 +27,7 @@ services:
         VITE_COMMIT_SHA: ${COMMIT_SHA:-local}
     restart: unless-stopped
     environment: &application_environment
+      SEMEL_MAIL_BRIDGE: /bridge/mail.sock
       SUPER_ADMIN_ID: ${SUPER_ADMIN_ID:-}
       NODE_ENV: production
       PORT: "3000"
@@ -44,12 +45,36 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailbox:
+        condition: service_started
     ports:
       # CloudPanel's NGINX terminates HTTPS and proxies to this private listener.
       - "127.0.0.1:3000:3000"
     volumes:
       - /run/semel-mail:/run/semel-mail:ro
       - /opt/semel/downloads/mobile:/opt/semel/downloads/mobile:ro
+      - mail_bridge:/bridge:ro
+
+  mailbox:
+    image: python:3.13-slim-bookworm
+    network_mode: none
+    read_only: true
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    command: ["python", "-B", "/mail_bridge.py"]
+    volumes:
+      - ./scripts/mail_bridge.py:/mail_bridge.py:ro
+      - /var/vmail/semel:/mail:ro
+      - /run/semel-mail:/relay:ro
+      - /var/log/mail.log:/logs/current:ro
+      - type: bind
+        source: ${SEMEL_PREVIOUS_MAIL_LOG:-/var/log/mail.log.1}
+        target: /logs/previous
+        read_only: true
+        bind:
+          create_host_path: false
+      - mail_bridge:/bridge
+      - mail_sent:/state
 
   migrate:
     profiles: [tools]
@@ -79,6 +104,8 @@ services:
       - app
 
 volumes:
+  mail_bridge:
+  mail_sent:
   postgres_data:
     name: semel_postgres_data
   caddy_data:

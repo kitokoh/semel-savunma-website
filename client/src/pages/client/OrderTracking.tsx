@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "wouter";
 import { trpc } from "@/_core/trpc";
+import { OrderSupport } from "./OrderSupport";
 import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { ErrorNote, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
@@ -104,6 +105,8 @@ export default function OrderTracking() {
               </tbody>
             </table>
           </div>
+
+          <OrderSupport key={order.data.id} order={order.data} />
 
           {(order.data.customerNote || order.data.adminNote) && (
             <div className="grid gap-4 sm:grid-cols-2">

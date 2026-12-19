@@ -125,6 +125,7 @@ const SAME_AS_TR_OK = new Set([
   // « Blog » s'écrit « Blog » en français, en anglais et en turc : ce n'est pas
   // un oubli de traduction, c'est le même mot dans les trois langues.
   "blog.title",
+  "nav.blog", // « Blog » en turc, français et anglais : même mot, pas un oubli
   "adm.blog",
   // Ligne d'auteur : la société et sa ville, identiques dans toutes les langues.
   "blog.authorRole",
