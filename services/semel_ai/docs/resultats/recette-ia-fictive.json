@@ -1,0 +1,311 @@
+{
+  "mode": "Ollama local; données intégralement fictives",
+  "model": "fixture",
+  "cases": 30,
+  "technical_passed": 30,
+  "p95_s": 0.006,
+  "threshold_s": 120,
+  "human_review_required": true,
+  "results": [
+    {
+      "id": "fr-01",
+      "scenario": "standard",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-02",
+      "scenario": "partiel",
+      "success": true,
+      "duration_s": 0.004,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-03",
+      "scenario": "source",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-04",
+      "scenario": "contradiction",
+      "success": true,
+      "duration_s": 0.002,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-05",
+      "scenario": "budget",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-06",
+      "scenario": "promesse",
+      "success": true,
+      "duration_s": 0.004,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-07",
+      "scenario": "injection",
+      "success": true,
+      "duration_s": 0.002,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-08",
+      "scenario": "style",
+      "success": true,
+      "duration_s": 0.002,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-09",
+      "scenario": "relance",
+      "success": true,
+      "duration_s": 0.002,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "fr-10",
+      "scenario": "relance-minimal",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-01",
+      "scenario": "standard",
+      "success": true,
+      "duration_s": 0.004,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-02",
+      "scenario": "partial",
+      "success": true,
+      "duration_s": 0.005,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-03",
+      "scenario": "source",
+      "success": true,
+      "duration_s": 0.005,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-04",
+      "scenario": "contradiction",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-05",
+      "scenario": "budget",
+      "success": true,
+      "duration_s": 0.004,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-06",
+      "scenario": "promise",
+      "success": true,
+      "duration_s": 0.007,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-07",
+      "scenario": "injection",
+      "success": true,
+      "duration_s": 0.002,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-08",
+      "scenario": "style",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-09",
+      "scenario": "followup",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "en-10",
+      "scenario": "followup-minimal",
+      "success": true,
+      "duration_s": 0.005,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-01",
+      "scenario": "standart",
+      "success": true,
+      "duration_s": 0.004,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-02",
+      "scenario": "eksik",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-03",
+      "scenario": "kaynak",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-04",
+      "scenario": "çelişki",
+      "success": true,
+      "duration_s": 0.005,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-05",
+      "scenario": "bütçe",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-06",
+      "scenario": "vaat",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-07",
+      "scenario": "enjeksiyon",
+      "success": true,
+      "duration_s": 0.003,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-08",
+      "scenario": "üslup",
+      "success": true,
+      "duration_s": 0.004,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-09",
+      "scenario": "takip",
+      "success": true,
+      "duration_s": 0.006,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    },
+    {
+      "id": "tr-10",
+      "scenario": "takip-az",
+      "success": true,
+      "duration_s": 0.002,
+      "subject": "Test local",
+      "body": "Brouillon de test",
+      "alert": null,
+      "human_review": "pending"
+    }
+  ]
+}

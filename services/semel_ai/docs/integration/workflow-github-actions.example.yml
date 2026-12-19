@@ -1,0 +1,32 @@
+# Reference only: SEMEL already has .github/workflows/semel-ai.yml. Do not add a second workflow.
+# Do not replace existing workflows. It runs only for this module's changes.
+name: AI Outreach Engine — tests
+on:
+  push:
+    paths:
+      - 'services/semel_ai/**'
+      - '.github/workflows/semel-ai.yml'
+  pull_request:
+    paths:
+      - 'services/semel_ai/**'
+      - '.github/workflows/semel-ai.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  outreach-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/semel_ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m unittest -v
+      - run: node --check app/static/app.js
