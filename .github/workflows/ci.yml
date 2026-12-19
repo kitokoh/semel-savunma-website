@@ -136,8 +136,8 @@ jobs:
               ["android/app/src/client/google-services.json", "com.semelsavunma.client"],
             ].map(([path, expected]) => {
               const config = JSON.parse(fs.readFileSync(path, "utf8"));
-              const actual = config.client?.[0]?.client_info?.android_client_info?.package_name;
-              if (actual !== expected) throw new Error(`${path} must target ${expected}`);
+              const matches = config.client?.some((client) => client.client_info?.android_client_info?.package_name === expected);
+              if (!matches) throw new Error(`${path} must include the Firebase Android app for ${expected}`);
               return config.project_info?.project_id;
             });
             if (!configs[0] || configs[0] !== configs[1]) throw new Error("Both Firebase app files must use the same project");
