@@ -155,7 +155,7 @@ jobs:
         run: >-
           flutter build apk --release --flavor stock
           --build-number="$ANDROID_BUILD_NUMBER"
-          --dart-define=FLUTTER_APP_FLAVOR=stock
+          --dart-define=SEMEL_APP_FLAVOR=stock
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
           --dart-define=API_BASE_URL=https://semelsavunma.com.tr
@@ -163,7 +163,7 @@ jobs:
 
       - name: Build Client APK
         working-directory: mobile
-        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=FLUTTER_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com.tr --dart-define=SESSION_COOKIE_NAME=app_session_app
+        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com.tr --dart-define=SESSION_COOKIE_NAME=app_session_app
       - uses: actions/upload-artifact@v4
         with:
           name: semel-client-test-apk

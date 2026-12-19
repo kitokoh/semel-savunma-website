@@ -36,7 +36,7 @@ const _appBuildNumber = String.fromEnvironment(
 );
 const _uuid = Uuid();
 
-const clientBuild = String.fromEnvironment('FLUTTER_APP_FLAVOR') == 'client';
+const clientBuild = String.fromEnvironment('SEMEL_APP_FLAVOR') == 'client';
 void main() => runApp(const SemelStockApp());
 
 @pragma('vm:entry-point')

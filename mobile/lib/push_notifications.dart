@@ -16,7 +16,7 @@ class PushNotifications {
   PushNotifications._();
 
   static const String _app = String.fromEnvironment(
-    'FLUTTER_APP_FLAVOR',
+    'SEMEL_APP_FLAVOR',
     defaultValue: 'stock',
   );
   static final GlobalKey<ScaffoldMessengerState> messengerKey =
