@@ -119,6 +119,8 @@ export const productCategories = pgTable(
     nameAr: text("name_ar").notNull(),
     /** Nom russe (migration 0037) : absent = repli sur l'anglais. */
     nameRu: text("name_ru"),
+    /** Nom ukrainien (migration 0054) : absent = repli sur l'anglais. */
+    nameUk: text("name_uk"),
     /** Bandeau visuel de la catégorie. */
     imageKey: text("image_key"),
     sortOrder: integer("sort_order").notNull().default(0),
@@ -161,12 +163,14 @@ export const products = pgTable(
     nameEn: text("name_en"),
     nameAr: text("name_ar").notNull(),
     nameRu: text("name_ru"),
+    /** Nom ukrainien (migration 0054) : absent = repli documenté. */
     nameUk: text("name_uk"),
     specFr: text("spec_fr"),
     specTr: text("spec_tr"),
     specEn: text("spec_en"),
     specAr: text("spec_ar"),
     specRu: text("spec_ru"),
+    /** Spécification ukrainienne (migration 0054). */
     specUk: text("spec_uk"),
     imageKey: text("image_key"), // /images/xxx.jpg
     /** Références alternatives publiées sur la fiche d'origine (NSN, P/N). */
@@ -593,6 +597,22 @@ export const mediaBlobs = pgTable("media_blobs", {
 // ─────────────────────────────────────────────────────────────────────────────
 // Parité avec le site d'origine : avis produits, virements, newsletter
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** Private correspondence and product returns, scoped through the order line. */
+export const orderSupport = pgTable("order_support", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  itemId: uuid("item_id").notNull().references(() => orderItems.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  quantity: integer("quantity"),
+  message: text("message").notNull(),
+  status: text("status").notNull().default("new"),
+  reply: text("reply"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("support_item_idx").on(t.itemId),
+  uniqueIndex("support_active_return").on(t.itemId).where(sql`"kind" = 'return' AND "status" IN ('new','processing','approved')`),
+]);
 
 /**
  * Avis laissés sur une fiche produit — repris de l'onglet « Yorumlar » du site

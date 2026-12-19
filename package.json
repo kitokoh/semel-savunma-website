@@ -19,7 +19,9 @@
     "content:manifest": "node scripts/build-content-manifest.mjs",
     "db:seed-test": "node scripts/seed-test-accounts.mjs",
     "parity": "node scripts/parity-report.mjs",
-    "i18n:check": "node scripts/check-i18n.mjs"
+    "i18n:check": "node scripts/check-i18n.mjs",
+    "blog:seed": "tsx scripts/seed-blog-depot.ts",
+    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply"
   },
   "dependencies": {
     "@hono/node-server": "2.0.11",

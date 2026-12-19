@@ -1,39 +1,6 @@
-/**
- * Série « Catalogue et NSN » — trois articles, chacun rédigé dans les six langues.
- *
- * Sujet : le parcours d'une demande de pièce, du numéro lu sur une plaque à la
- * livraison. Les trois articles se lisent dans l'ordre mais tiennent seuls :
- *
- *   1. `nsn-nasil-okunur`            — lire et vérifier un NSN.
- *   2. `teklif-istegi-nasil-hazirlanir` — composer une demande de devis qui
- *      revient avec le bon prix et le bon délai du premier coup.
- *   3. `yanlis-referansin-maliyeti`  — ce que coûte réellement une référence
- *      erronée, et comment la détecter avant l'expédition.
- *
- * Règle de rédaction : aucun chiffre inventé. Les montants, pourcentages et
- * délais sont présentés comme des ordres de grandeur à mesurer chez le client,
- * jamais comme des statistiques Semel Savunma.
- */
-import "../server/_core/load-env";
-import { db } from "../server/_core/db";
-import { blogCategories, blogPosts } from "../drizzle/schema";
-import { eq } from "drizzle-orm";
+import type { SeedArticle } from "./types";
 
-type Article = {
-  slug: string;
-  category: string;
-  cover: string;
-  tags: string;
-  readingMinutes: number;
-  tr: { title: string; excerpt: string; body: string };
-  fr: { title: string; excerpt: string; body: string };
-  en: { title: string; excerpt: string; body: string };
-  ar: { title: string; excerpt: string; body: string };
-  ru: { title: string; excerpt: string; body: string };
-  uk: { title: string; excerpt: string; body: string };
-};
-
-const ARTICLES: Article[] = [
+const ARTICLES: SeedArticle[] = [
   // ── 1. Lire un NSN ────────────────────────────────────────────────────────
   {
     slug: "nsn-nasil-okunur",
@@ -846,69 +813,4 @@ Those five moves stop a part from shipping twice. What follows: a shorter return
   },
 ];
 
-async function main() {
-  const [category] = await db
-    .select({ id: blogCategories.id })
-    .from(blogCategories)
-    .where(eq(blogCategories.slug, "catalogue"))
-    .limit(1);
-
-  let inserted = 0;
-  for (const a of ARTICLES) {
-    const existing = await db.select({ id: blogPosts.id }).from(blogPosts).where(eq(blogPosts.slug, a.slug)).limit(1);
-    if (existing.length) {
-      console.log("déjà présent :", a.slug);
-      continue;
-    }
-    await db.insert(blogPosts).values({
-      slug: a.slug,
-      categoryId: category?.id ?? null,
-      coverUrl: a.cover,
-      authorName: "Semel Savunma",
-      status: "published",
-      publishedAt: new Date(),
-      featured: false,
-      readingMinutes: a.readingMinutes,
-      tags: a.tags,
-      titleTr: a.tr.title,
-      titleFr: a.fr.title,
-      titleEn: a.en.title,
-      titleAr: a.ar.title,
-      titleRu: a.ru.title,
-      titleUk: a.uk.title,
-      excerptTr: a.tr.excerpt,
-      excerptFr: a.fr.excerpt,
-      excerptEn: a.en.excerpt,
-      excerptAr: a.ar.excerpt,
-      excerptRu: a.ru.excerpt,
-      excerptUk: a.uk.excerpt,
-      bodyTr: a.tr.body,
-      bodyFr: a.fr.body,
-      bodyEn: a.en.body,
-      bodyAr: a.ar.body,
-      bodyRu: a.ru.body,
-      bodyUk: a.uk.body,
-      seoTitleTr: a.tr.title,
-      seoTitleFr: a.fr.title,
-      seoTitleEn: a.en.title,
-      seoTitleAr: a.ar.title,
-      seoTitleRu: a.ru.title,
-      seoTitleUk: a.uk.title,
-      seoDescTr: a.tr.excerpt,
-      seoDescFr: a.fr.excerpt,
-      seoDescEn: a.en.excerpt,
-      seoDescAr: a.ar.excerpt,
-      seoDescRu: a.ru.excerpt,
-      seoDescUk: a.uk.excerpt,
-    });
-    inserted++;
-    console.log("publié :", a.slug);
-  }
-  console.log(inserted, "article(s) ajouté(s)");
-  process.exit(0);
-}
-
-main().catch((e) => {
-  console.error("Échec :", e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+export default ARTICLES;

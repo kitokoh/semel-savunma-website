@@ -1,21 +1,8 @@
-/**
- * Article de lancement du blog — inséré par script, en six langues.
- *
- * Pourquoi un script plutôt que l'admin : l'article est rédigé ici, relu et
- * versionné avec le code, puis écrit dans la même table que les articles saisis
- * à la main (`blog_posts`). Il reste donc modifiable depuis Admin → Blog.
- *
- * Le contenu est factuel : il ne cite que des capacités décrites ailleurs sur le
- * site (usinage, contrôle, traçabilité, NCAGE) et aucune donnée inventée.
- */
-import "../server/_core/load-env";
-import { db } from "../server/_core/db";
-import { blogCategories, blogPosts } from "../drizzle/schema";
-import { eq } from "drizzle-orm";
+import type { SeedTranslations } from "./types";
 
-const SLUG = "blog-lansmani-neden-yaziyoruz";
+export const SLUG = "blog-lansmani-neden-yaziyoruz";
 
-const T = {
+const T: SeedTranslations = {
   tr: {
     title: "Neden yazıyoruz: Semel Savunma blogu açıldı",
     excerpt:
@@ -208,75 +195,6 @@ The first series covers catalogue and references: how to read an NSN, what to se
 
 > Якщо ви хочете побачити статтю на певну тему, напишіть нам через форму зв'язку: отримані запитання визначають порядок статей.`,
   },
-} as const;
+};
 
-async function main() {
-  const existing = await db.select({ id: blogPosts.id }).from(blogPosts).where(eq(blogPosts.slug, SLUG)).limit(1);
-  if (existing.length) {
-    console.log("Article déjà présent, rien à faire :", SLUG);
-    process.exit(0);
-  }
-
-  // Rubrique « Catalogue et NSN » : l'article de lancement parle du blog et de
-  // la façon dont nous documentons les références — c'est son terrain.
-  const [category] = await db
-    .select({ id: blogCategories.id })
-    .from(blogCategories)
-    .where(eq(blogCategories.slug, "catalogue"))
-    .limit(1);
-
-  const reading = (text: string) => Math.max(1, Math.round(text.trim().split(/\s+/).filter(Boolean).length / 200));
-
-  const [row] = await db
-    .insert(blogPosts)
-    .values({
-      slug: SLUG,
-      categoryId: category?.id ?? null,
-      coverUrl: "/images/workshop.jpg",
-      authorName: "Semel Savunma",
-      status: "published",
-      publishedAt: new Date(),
-      featured: true,
-      readingMinutes: reading(T.tr.body),
-      tags: "blog, tedarik, üretim, kalite",
-      titleTr: T.tr.title,
-      titleFr: T.fr.title,
-      titleEn: T.en.title,
-      titleAr: T.ar.title,
-      titleRu: T.ru.title,
-      titleUk: T.uk.title,
-      excerptTr: T.tr.excerpt,
-      excerptFr: T.fr.excerpt,
-      excerptEn: T.en.excerpt,
-      excerptAr: T.ar.excerpt,
-      excerptRu: T.ru.excerpt,
-      excerptUk: T.uk.excerpt,
-      bodyTr: T.tr.body,
-      bodyFr: T.fr.body,
-      bodyEn: T.en.body,
-      bodyAr: T.ar.body,
-      bodyRu: T.ru.body,
-      bodyUk: T.uk.body,
-      seoTitleTr: `${T.tr.title} | Semel Savunma`,
-      seoTitleFr: `${T.fr.title} | Semel Savunma`,
-      seoTitleEn: `${T.en.title} | Semel Savunma`,
-      seoTitleAr: `${T.ar.title} | Semel Savunma`,
-      seoTitleRu: `${T.ru.title} | Semel Savunma`,
-      seoTitleUk: `${T.uk.title} | Semel Savunma`,
-      seoDescTr: T.tr.excerpt,
-      seoDescFr: T.fr.excerpt,
-      seoDescEn: T.en.excerpt,
-      seoDescAr: T.ar.excerpt,
-      seoDescRu: T.ru.excerpt,
-      seoDescUk: T.uk.excerpt,
-    })
-    .returning();
-
-  console.log("Article publié :", row.slug, "|", row.readingMinutes, "min de lecture");
-  process.exit(0);
-}
-
-main().catch((e) => {
-  console.error("Échec :", e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+export default T;

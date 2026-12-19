@@ -14,6 +14,7 @@ vi.mock("./_core/auth", () => {
 });
 
 vi.mock("./services/email", () => ({
+  sendCustomerQuotation: vi.fn(async () => ({ sent: false, detail: "offline" })),
   emailConfigured: () => false,
   quoteRecipient: () => "info@semelsavunma.com",
   sendQuoteNotification: vi.fn(async () => ({
@@ -31,6 +32,9 @@ vi.mock("./services/email", () => ({
 // A full mock (no importActual): the real ./db pulls in _core/env, which
 // validates DATABASE_URL at module load and would break the suite.
 vi.mock("./db", () => ({
+  getQuoteById: vi.fn(async (id:string) => ({id,email:"buyer@example.org",fullName:"Buyer",productCode:"REF-01"})),
+  saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
+  writeAudit: vi.fn(),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   createQuote: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111" })),
     markQuoteEmail: vi.fn(async () => undefined),
@@ -74,6 +78,14 @@ const VALID_QUOTE = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(recentQuoteCount).mockResolvedValue(0);
+});
+
+it("publishes the quotation in the account even when email fails", async () => {
+  const {saveQuoteResponse}=await import("./db");
+  const offer={id:"11111111-1111-4111-8111-111111111111",amount:"25.00",currency:"EUR" as const,validUntil:"2099-01-01"};
+  const result=await makeCaller(admin).quotes.sendQuotation(offer);
+  expect(saveQuoteResponse).toHaveBeenCalledWith(expect.objectContaining(offer));
+  expect(result).toMatchObject({published:true,sent:false});
 });
 
 describe("quotes.submit", () => {

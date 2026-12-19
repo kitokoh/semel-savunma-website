@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
+import { useAuth } from "@/_core/useAuth";
+import { useSupportCopy } from "./supportCopy";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Spinner } from "@/components/ui-kit";
@@ -19,6 +21,18 @@ export default function NewOrder() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [assetIndex, setAssetIndex] = useState(0);
 
+  const offerId = new URLSearchParams(useSearch()).get("offer");
+  const { user } = useAuth();
+  const l = useSupportCopy();
+  const offers = trpc.quotes.mineByEmail.useQuery({email:user?.email ?? ""}, {enabled:!!offerId && !!user?.email});
+  const offer = offers.data?.find(r=>r.id===offerId && r.quotationUnitPrice && !r.expired);
+  useEffect(()=>{
+    if(offer?.productCode){
+      setTerm(offer.productCode);
+      setSearchTerm(offer.productCode);
+      setNote(offer.reference);
+    }
+  },[offer?.productCode,offer?.reference]);
   const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: 24 });
   const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
   const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
@@ -67,7 +81,9 @@ export default function NewOrder() {
   const selected = lines.filter((l) => byId.has(l.productId));
 
   function add(productId: string) {
-    addToBasket(productId, 1);
+    const count = Number(offer?.quantity);
+    const matches = products.data?.items.some(p=>p.id===productId && p.code===offer?.productCode);
+    addToBasket(productId, matches && Number.isInteger(count) && count>0 && count<=9999 ? count : 1);
     setLines(getBasket());
   }
 
@@ -121,6 +137,11 @@ export default function NewOrder() {
       <div className="mb-6">
         <h2 className="font-display text-xl font-semibold text-ink">{t("acc.newOrderTitle")}</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("acc.newOrderSub")}</p>
+        {offer && <aside className="mt-4 border-s-2 border-brand bg-white p-4 text-sm text-ink">
+          <strong>{offer.reference} · {offer.productCode} × {offer.quantity ?? "—"}</strong>
+          <p>{l.offer} · {offer.quotationUnitPrice} {offer.quotationCurrency} · {l.until} {offer.quotationValidUntil}</p>
+          {offer.quotationNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{offer.quotationNote}</p>}
+        </aside>}
         <ol className="mt-5 grid max-w-xl grid-cols-2 border border-hairline bg-white text-xs" aria-label={t("acc.newOrderTitle")}>
           {[1, 2].map((n) => (
             <li key={n} aria-current={step === n ? "step" : undefined} className={`flex items-center gap-2 px-3 py-3 ${step === n ? "border-b-2 border-brand bg-brand/5 font-medium text-ink" : "text-muted-foreground"}`}>
@@ -141,6 +162,7 @@ export default function NewOrder() {
             <input
               id="pick"
               type="search"
+              aria-label={offer ? l.order+" · "+offer.reference : t("adm.search")}
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               placeholder={t("acc.searchPh")}

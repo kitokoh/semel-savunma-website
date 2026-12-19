@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/main.dart';
@@ -25,9 +26,11 @@ void main() {
   testWidgets('Semel app renders its startup shell', (
     WidgetTester tester,
   ) async {
+    FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(const SemelStockApp());
-    await tester.pump();
-    expect(find.byType(SemelStockApp), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Semel Client'), clientBuild ? findsOneWidget : findsNothing);
   });
 
   testWidgets(

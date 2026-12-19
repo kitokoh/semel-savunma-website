@@ -9,7 +9,7 @@ import { env } from "../_core/env";
  * d identité, préfixé par « oauth. » (oauth.google, oauth.facebook…).
  */
 export type MessagingProvider = "resend" | "whatsapp";
-export type IntegrationProvider = MessagingProvider | `oauth.${string}`;
+export type IntegrationProvider = MessagingProvider | "openrouter" | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {

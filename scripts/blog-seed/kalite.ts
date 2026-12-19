@@ -1,32 +1,6 @@
-/**
- * Série « Qualité et traçabilité » — trois articles, chacun dans les six langues.
- *
- *   1. `olcu-raporu-nasil-okunur`        — lire un rapport de mesure et ce qui
- *      le rend vérifiable (instruments, incertitude, conditions).
- *   2. `malzeme-sertifikasi-ve-izlenebilirlik` — certificat matière et suivi
- *      de lot : ce que le document prouve, et ce qu'il ne prouve pas.
- *   3. `tedarik-zincirinde-izlenebilirlik` — la traçabilité côté donneur
- *      d'ordre : quelles informations conserver, et combien de temps.
- *
- * Règle de rédaction : aucune norme, aucun chiffre et aucun délai inventé.
- * Les normes sont citées par leur nom d'usage uniquement, et le texte renvoie
- * toujours à la spécification du client pour les valeurs.
- */
-import "../server/_core/load-env";
-import { db } from "../server/_core/db";
-import { blogCategories, blogPosts } from "../drizzle/schema";
-import { eq } from "drizzle-orm";
+import type { SeedArticle } from "./types";
 
-type Lang = { title: string; excerpt: string; body: string };
-type Article = {
-  slug: string;
-  category: string;
-  cover: string;
-  tags: string;
-  readingMinutes: number;
-} & Record<"tr" | "fr" | "en" | "ar" | "ru" | "uk", Lang>;
-
-const ARTICLES: Article[] = [
+const ARTICLES: SeedArticle[] = [
   // ── 1. Rapport de mesure ──────────────────────────────────────────────────
   {
     slug: "olcu-raporu-nasil-okunur",
@@ -851,73 +825,4 @@ Before installing complex software, create one folder per shipment: order, certi
   },
 ];
 
-async function main() {
-  const [category] = await db
-    .select({ id: blogCategories.id })
-    .from(blogCategories)
-    .where(eq(blogCategories.slug, "kalite"))
-    .limit(1);
-  if (!category) {
-    console.error("Rubrique « kalite » introuvable — migration 0052 non appliquée ?");
-    process.exit(1);
-  }
-
-  let inserted = 0;
-  for (const a of ARTICLES) {
-    const existing = await db.select({ id: blogPosts.id }).from(blogPosts).where(eq(blogPosts.slug, a.slug)).limit(1);
-    if (existing.length) {
-      console.log("déjà présent :", a.slug);
-      continue;
-    }
-    await db.insert(blogPosts).values({
-      slug: a.slug,
-      categoryId: category.id,
-      coverUrl: a.cover,
-      authorName: "Semel Savunma",
-      status: "published",
-      publishedAt: new Date(),
-      featured: false,
-      readingMinutes: a.readingMinutes,
-      tags: a.tags,
-      titleTr: a.tr.title,
-      titleFr: a.fr.title,
-      titleEn: a.en.title,
-      titleAr: a.ar.title,
-      titleRu: a.ru.title,
-      titleUk: a.uk.title,
-      excerptTr: a.tr.excerpt,
-      excerptFr: a.fr.excerpt,
-      excerptEn: a.en.excerpt,
-      excerptAr: a.ar.excerpt,
-      excerptRu: a.ru.excerpt,
-      excerptUk: a.uk.excerpt,
-      bodyTr: a.tr.body,
-      bodyFr: a.fr.body,
-      bodyEn: a.en.body,
-      bodyAr: a.ar.body,
-      bodyRu: a.ru.body,
-      bodyUk: a.uk.body,
-      seoTitleTr: a.tr.title,
-      seoTitleFr: a.fr.title,
-      seoTitleEn: a.en.title,
-      seoTitleAr: a.ar.title,
-      seoTitleRu: a.ru.title,
-      seoTitleUk: a.uk.title,
-      seoDescTr: a.tr.excerpt,
-      seoDescFr: a.fr.excerpt,
-      seoDescEn: a.en.excerpt,
-      seoDescAr: a.ar.excerpt,
-      seoDescRu: a.ru.excerpt,
-      seoDescUk: a.uk.excerpt,
-    });
-    inserted++;
-    console.log("publié :", a.slug);
-  }
-  console.log(inserted, "article(s) ajouté(s)");
-  process.exit(0);
-}
-
-main().catch((e) => {
-  console.error("Échec :", e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+export default ARTICLES;

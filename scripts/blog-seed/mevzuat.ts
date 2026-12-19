@@ -1,33 +1,6 @@
-/**
- * Série « Réglementation et normes » — trois articles, chacun dans les six langues.
- *
- *   1. `yedek-parca-uygunluk-belgesi`   — quels documents accompagner une pièce
- *      de rechange, et ce que chacun atteste.
- *   2. `ithalatta-gumruk-ve-belge-kontrolu` — préparer un dossier d'importation
- *      et éviter les blocages documentaires.
- *   3. `muadil-parca-ne-zaman-uygun`    — quand une pièce équivalente est
- *      acceptable, et à quelles conditions elle cesse de l'être.
- *
- * Règle de rédaction : aucune norme, aucun texte de loi et aucun taux de douane
- * inventés. Le texte nomme les catégories de documents et de normes, et renvoie
- * systématiquement au cahier des charges du client et à la réglementation en
- * vigueur pour les valeurs et les obligations exactes.
- */
-import "../server/_core/load-env";
-import { db } from "../server/_core/db";
-import { blogCategories, blogPosts } from "../drizzle/schema";
-import { eq } from "drizzle-orm";
+import type { SeedArticle } from "./types";
 
-type Lang = { title: string; excerpt: string; body: string };
-type Article = {
-  slug: string;
-  category: string;
-  cover: string;
-  tags: string;
-  readingMinutes: number;
-} & Record<"tr" | "fr" | "en" | "ar" | "ru" | "uk", Lang>;
-
-const ARTICLES: Article[] = [
+const ARTICLES: SeedArticle[] = [
   // ── 1. Documents d'une pièce de rechange ──────────────────────────────────
   {
     slug: "yedek-parca-uygunluk-belgesi",
@@ -888,73 +861,4 @@ An equivalent part performs **a given function, in a given system, with the same
   },
 ];
 
-async function main() {
-  const [category] = await db
-    .select({ id: blogCategories.id })
-    .from(blogCategories)
-    .where(eq(blogCategories.slug, "mevzuat"))
-    .limit(1);
-  if (!category) {
-    console.error("Rubrique « mevzuat » introuvable — migration 0052 non appliquée ?");
-    process.exit(1);
-  }
-
-  let inserted = 0;
-  for (const a of ARTICLES) {
-    const existing = await db.select({ id: blogPosts.id }).from(blogPosts).where(eq(blogPosts.slug, a.slug)).limit(1);
-    if (existing.length) {
-      console.log("déjà présent :", a.slug);
-      continue;
-    }
-    await db.insert(blogPosts).values({
-      slug: a.slug,
-      categoryId: category.id,
-      coverUrl: a.cover,
-      authorName: "Semel Savunma",
-      status: "published",
-      publishedAt: new Date(),
-      featured: false,
-      readingMinutes: a.readingMinutes,
-      tags: a.tags,
-      titleTr: a.tr.title,
-      titleFr: a.fr.title,
-      titleEn: a.en.title,
-      titleAr: a.ar.title,
-      titleRu: a.ru.title,
-      titleUk: a.uk.title,
-      excerptTr: a.tr.excerpt,
-      excerptFr: a.fr.excerpt,
-      excerptEn: a.en.excerpt,
-      excerptAr: a.ar.excerpt,
-      excerptRu: a.ru.excerpt,
-      excerptUk: a.uk.excerpt,
-      bodyTr: a.tr.body,
-      bodyFr: a.fr.body,
-      bodyEn: a.en.body,
-      bodyAr: a.ar.body,
-      bodyRu: a.ru.body,
-      bodyUk: a.uk.body,
-      seoTitleTr: a.tr.title,
-      seoTitleFr: a.fr.title,
-      seoTitleEn: a.en.title,
-      seoTitleAr: a.ar.title,
-      seoTitleRu: a.ru.title,
-      seoTitleUk: a.uk.title,
-      seoDescTr: a.tr.excerpt,
-      seoDescFr: a.fr.excerpt,
-      seoDescEn: a.en.excerpt,
-      seoDescAr: a.ar.excerpt,
-      seoDescRu: a.ru.excerpt,
-      seoDescUk: a.uk.excerpt,
-    });
-    inserted++;
-    console.log("publié :", a.slug);
-  }
-  console.log(inserted, "article(s) ajouté(s)");
-  process.exit(0);
-}
-
-main().catch((e) => {
-  console.error("Échec :", e instanceof Error ? e.message : e);
-  process.exit(1);
-});
+export default ARTICLES;

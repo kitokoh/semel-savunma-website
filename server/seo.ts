@@ -22,10 +22,11 @@ import type { LegalBlock } from "../client/src/content/legal";
 import { listAllContent, listPageUpdatedAt, listPublishedPages, readStoredSettings } from "./cms";
 import { getPostBySlug, listPublishedPosts, localizePost, markdownToHtml, markdownToText } from "./blog";
 import {
+  countActiveProducts,
   getProductByCode,
   listProductCategories,
   listProductsPaged,
-  listProductSitemapEntries,
+  listProductSitemapChunk,
 } from "./db";
 import type { productCategories, products } from "../drizzle/schema";
 
@@ -156,7 +157,7 @@ function categoryName(category: CategoryRow, locale: Locale): string {
     fr: category.nameFr,
     en: category.nameEn,
     ar: category.nameAr,
-    uk: category.nameEn,
+    uk: category.nameUk,
     ru: category.nameRu,
   };
   for (const candidate of [byLocale[locale], category.nameEn, category.nameTr]) {
@@ -164,6 +165,29 @@ function categoryName(category: CategoryRow, locale: Locale): string {
     if (value) return value;
   }
   return category.nameTr;
+}
+
+/**
+ * Rameau d'une fiche, nommé dans la langue demandée.
+ *
+ * La fiche ne porte que des slugs (`categorySlugs`) et une famille technique ;
+ * le libellé turc (`product_categories.name_tr`) servait de catégorie JSON-LD
+ * dans toutes les langues. On résout le slug avec le cache des rameaux déjà
+ * chargé pour le catalogue, et on retombe sur la famille (traduite par le
+ * dictionnaire) si le rameau est inconnu.
+ */
+function productCategory(product: ProductRow, locale: Locale): string {
+  // Certains slugs de fiche ne correspondent à aucun rameau publié
+  // (`steyr-680m`, `roleler`) : on cherche le premier qui existe vraiment au
+  // lieu de retomber sur le libellé turc de `platform`.
+  for (const slug of product.categorySlugs ?? []) {
+    const found = catalogue?.categories.find((c) => c.slug === slug);
+    if (found) return categoryName(found, locale);
+  }
+  const family = `cat.cat.${product.category}`;
+  const label = t(locale, family);
+  // Clé absente du dictionnaire : `t` renvoie la clé brute, jamais affichable.
+  return label === family ? t(locale, "nav.products") : label;
 }
 
 const PRODUCT_TTL_MS = 60_000;
@@ -537,7 +561,7 @@ const ORG_BASE = {
     telephone: "+90-532-345-18-74",
     contactType: "sales",
     email: COMPANY.email,
-    availableLanguage: ["tr", "fr", "en", "ar", "ru"],
+    availableLanguage: ["tr", "fr", "en", "ar", "ru", "uk"],
   },
   identifier: { "@type": "PropertyValue", propertyID: "NCAGE", value: "TN127" },
   // Zone servie et profils de langue : le reste de l'identité (adresse,
@@ -1214,8 +1238,11 @@ function injectShellLocale(html: string, locale: Locale): string {
 
 function injectPage(html: string, locale: Locale, head: string, body: string): string {
   const meta = LOCALE_META[locale];
+  // Libellé du splash dans la langue de l'URL : écrit en dur dans index.html
+  // (en turc), il restait turc pendant tout le chargement sur `/fr` ou `/ar`.
+  const bootLabel = t(locale, "boot.loading");
   const bootScreen = html.includes('id="semel-boot"')
-    ? '<div id="semel-boot" role="status" aria-live="polite"><div id="semel-boot-inner"><span style="position:relative;display:grid;place-items:center;width:96px;height:96px"><span id="semel-boot-ring" aria-hidden="true"></span><img id="semel-boot-mark" src="/images/logo-semel-mark.png" alt="" /></span><span id="semel-boot-name">Semel Savunma</span><span id="semel-boot-label">Yükleniyor…</span></div></div>'
+    ? `<div id="semel-boot" role="status" aria-live="polite"><div id="semel-boot-inner"><span style="position:relative;display:grid;place-items:center;width:96px;height:96px"><span id="semel-boot-ring" aria-hidden="true"></span><img id="semel-boot-mark" src="/images/logo-semel-mark.png" alt="" /></span><span id="semel-boot-name">Semel Savunma</span><span id="semel-boot-label">${bootLabel}</span></div></div>`
     : "";
   return html
     .replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`)
@@ -1450,8 +1477,8 @@ function renderLegalPage(
 
 /** Colonnes traduites du catalogue, dans l'ordre de repli du client. */
 const PRODUCT_TEXT: Record<"name" | "spec", Record<Locale, keyof ProductRow>> = {
-  name: { fr: "nameFr", tr: "nameTr", en: "nameEn", ar: "nameAr", ru: "nameRu", uk:"nameEn" },
-  spec: { fr: "specFr", tr: "specTr", en: "specEn", ar: "specAr", ru: "specRu", uk:"specEn" },
+  name: { fr: "nameFr", tr: "nameTr", en: "nameEn", ar: "nameAr", ru: "nameRu", uk: "nameUk" },
+  spec: { fr: "specFr", tr: "specTr", en: "specEn", ar: "specAr", ru: "specRu", uk: "specUk" },
 };
 
 /** Code d'URL d'une fiche : le code stock quand il existe (liens, sitemap, canonical). */
@@ -1495,6 +1522,9 @@ function renderProductPage(
 ): string {
   const name = productText(product, "name", locale);
   const spec = productText(product, "spec", locale);
+  // Libellé de rameau dans la langue demandée, pas la colonne turque : la
+  // fiche russe affichait « Diğer Ürünler » dans ses données structurées.
+  const category = productCategory(product, locale);
 
   // URL canonique : toujours le code stock (celui des liens et du sitemap),
   // même si la page a été atteinte par un NSN ou une ancienne adresse.
@@ -1553,7 +1583,10 @@ function renderProductPage(
       description,
       sku: product.code,
       ...(product.partNumber ? { mpn: product.partNumber } : {}),
-      category: product.platform,
+      // Rameau traduit : la plateforme (libellé historique du catalogue) ne
+      // nommait pas une catégorie, et sa colonne turque sortait telle quelle
+      // dans une fiche russe.
+      category,
       image: ogImage,
       url: canonical,
       brand: { "@type": "Brand", name: "Semel Savunma" },
@@ -1666,17 +1699,51 @@ export function renderNotFoundPage(html: string, pathname: string): string {
   return injectPage(html, locale, head, body);
 }
 
-// ── sitemap.xml / robots.txt / llms.txt ──────────────────────────────────────
+// ── sitemap.xml / sitemap-*.xml / robots.txt / llms.txt ──────────────────────
+// Un index + des fichiers par langue et par nature de page. Un seul fichier de
+// 21 000 URL rendait la lecture de Search Console illisible (« page produit »
+// mêlée aux pages fixes) et n'aurait pas passé 50 000 URL : le catalogue, à
+// 3 564 références × 6 langues, en est déjà à 21 384.
+//
+//   /sitemap.xml                        index (ce que robots.txt déclare)
+//   /sitemap-xml/pages-<lang>.xml       accueil, société, capacités, catalogue,
+//                                       contact, blog, formulaires
+//   /sitemap-xml/kurumsal-<lang>.xml    pages institutionnelles (/kurumsal/:slug)
+//   /sitemap-xml/yasal-<lang>.xml       pages légales (/yasal/:slug)
+//   /sitemap-xml/blog-<lang>.xml        articles publiés dans cette langue
+//   /sitemap-xml/urunler-<lang>-<n>.xml fiches produit, par tranches
+//
+// Le préfixe `/sitemap-xml/` est imposé par le routeur du serveur (voir
+// `serve.ts`), pas par le protocole : un fichier de sitemap peut vivre à
+// n'importe quelle adresse, seule celle de l'index est conventionnelle.
+//
+// Chaque URL d'un fichier de langue porte ses alternates hreflang : un moteur
+// qui ne lit qu'un fichier voit quand même toutes les versions. Les tranches du
+// catalogue restent sans alternates (21 384 URL × 6 liens = 128 000 lignes pour
+// un gain nul : la fiche déclare déjà ses alternates dans son HTML).
 const SITEMAP_TTL_MS = 10 * 60_000;
-let sitemapCache: { at: number; xml: string } | null = null;
 
 /**
- * Vide le cache du sitemap. Appelé après une écriture (fiche catalogue, page
- * éditoriale) : le cache de 10 min évite de recalculer 17 000 URL à chaque
- * requête, mais il ne doit jamais retarder une date de mise à jour.
+ * Fiches produit par fichier de langue : 3 564 × 6 langues tiennent dans un
+ * fichier par langue (21 384 URL, sous la limite de 50 000), mais le catalogue
+ * grandit — au-delà de `PRODUCTS_PER_FILE` fiches, la langue est découpée en
+ * plusieurs fichiers, ce qui garde chaque fichier sous la limite.
+ */
+const PRODUCTS_PER_FILE = 7_000;
+
+type Cached = { at: number; body: string };
+let sitemapCache: { at: number; xml: string } | null = null;
+const fileCache = new Map<string, Cached>();
+
+/**
+ * Vide le cache du sitemap (index et fichiers). Appelé après une écriture
+ * (fiche catalogue, page éditoriale) : le cache de 10 min évite de recalculer
+ * 21 000 URL à chaque requête, mais il ne doit jamais retarder une date de
+ * mise à jour.
  */
 export function invalidateSitemapCache(): void {
   sitemapCache = null;
+  fileCache.clear();
 }
 
 /** Date W3C pour `<lastmod>` ; `null` quand la source n'en fournit pas. */
@@ -1722,19 +1789,86 @@ function sitemapEntry(
 }
 
 /**
- * Sitemap complet : pages fixes (avec alternates hreflang), pages
- * institutionnelles et légales, puis les références du catalogue dans les 5
- * langues. Sans elles, le sitemap ne décrivait que 25 URL sur un site qui en
- * sert plusieurs milliers.
- *
- * Calculé une fois puis gardé 10 min : 3 500 lignes × 5 langues à chaque
- * requête serait un gaspillage, et le cache évite aussi de marteler la base.
- * Les dates suivent la base : une écriture appelle `invalidateSitemapCache()`,
- * et l'expiration naturelle relit de toute façon `updated_at` toutes les 10 min.
+ * Entrée d'un fichier mono-langue : une seule `<loc>` (celle de la langue du
+ * fichier) et les alternates de toutes les langues où la page existe vraiment.
  */
-export async function sitemapXml(): Promise<string> {
-  if (sitemapCache && Date.now() - sitemapCache.at < SITEMAP_TTL_MS) return sitemapCache.xml;
+function localizedEntry(
+  path: string,
+  locale: Locale,
+  locales: readonly Locale[],
+  opts: { changefreq?: string; priority?: string; fallback?: Locale; lastmod?: Date | null } = {},
+): string {
+  const links = locales.map(
+    (l) =>
+      `    <xhtml:link rel="alternate" hreflang="${LOCALE_META[l].htmlLang}" href="${localizedUrl(l, path)}" />`,
+  );
+  if (opts.fallback) {
+    links.push(
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${localizedUrl(opts.fallback, path)}" />`,
+    );
+  }
+  const lm = lastMod(opts.lastmod);
+  return (
+    `  <url>\n    <loc>${localizedUrl(locale, path)}</loc>\n` +
+    (lm ? `    <lastmod>${lm}</lastmod>\n` : "") +
+    (opts.changefreq ? `    <changefreq>${opts.changefreq}</changefreq>\n` : "") +
+    (opts.priority ? `    <priority>${opts.priority}</priority>\n` : "") +
+    `${links.join("\n")}\n  </url>`
+  );
+}
 
+/** Enveloppe d'un fichier `<urlset>`. */
+function urlset(entries: string[]): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
+    `${entries.join("\n")}\n</urlset>\n`
+  );
+}
+
+/** Enveloppe d'un `<sitemapindex>`. */
+function sitemapIndex(entries: string[]): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    `${entries.join("\n")}\n</sitemapindex>\n`
+  );
+}
+
+/** Une ligne d'index ; `lastmod` seulement quand la source le donne. */
+function indexEntry(file: string, updatedAt?: Date | string | null): string {
+  const lm = lastMod(updatedAt);
+  return (
+    `  <sitemap>\n    <loc>${SITE_URL}/sitemap-xml/${file}</loc>` +
+    (lm ? `\n    <lastmod>${lm}</lastmod>` : "") +
+    `\n  </sitemap>`
+  );
+}
+
+/**
+ * Un fichier de sitemap, ou `null` si le nom n'est pas un fichier servi.
+ *
+ * `pages`, `kurumsal`, `yasal`, `blog` : un fichier par langue, chacun listant
+ * ce que CETTE langue publie réellement. Un article traduit en six langues
+ * apparaît dans les six fichiers ; une page institutionnelle, rédigée en six
+ * langues, dans les six aussi — avec son `x-default` (le turc pour
+ * l'institutionnel, le français pour le légal).
+ *
+ * `urunler-<lang>-<n>` : la tranche `n` (1-based) des fiches actives, dans
+ * cette langue.
+ */
+export async function sitemapFile(name: string): Promise<string | null> {
+  const hit = fileCache.get(name);
+  if (hit && Date.now() - hit.at < SITEMAP_TTL_MS) return hit.body;
+
+  const body = await buildSitemapFile(name);
+  // Un fichier calculé sur une base indisponible serait un fichier tronqué :
+  // on ne le garde pas, la prochaine requête le recalcule.
+  if (body !== null) fileCache.set(name, { at: Date.now(), body });
+  return body;
+}
+
+async function buildSitemapFile(name: string): Promise<string | null> {
   // Dates réelles de mise à jour : `site_pages.updated_at` pour les pages
   // fixes, `products.updated_at` pour les fiches. Une page institutionnelle ou
   // légale vit dans le code, sans ligne en base : elle reste sans `<lastmod>`
@@ -1746,64 +1880,188 @@ export async function sitemapXml(): Promise<string> {
     // Base indisponible : sitemap sans lastmod plutôt qu'une 500.
   }
 
-  const urls = ROUTES.flatMap((route) =>
-    sitemapEntry(route.path, LOCALES, {
-      changefreq: route.path === "/" ? "weekly" : "monthly",
-      priority: route.path === "/" ? "1.0" : "0.8",
-      lastmod: pageDates[route.path],
-    }),
-  );
-
-  // Pages institutionnelles et légales : rédigées en TR / FR / AR uniquement,
-  // donc ni EN ni RU à déclarer ; x-default = la langue de repli servie.
-  for (const slug of INSTITUTIONAL_SLUGS) {
-    urls.push(...sitemapEntry(`/kurumsal/${slug}`, CONTENT_LOCALES, { fallback: "tr" }));
+  // ── Pages fixes d'une langue ───────────────────────────────────────────────
+  const pagesMatch = name.match(/^pages-([a-z]{2})\.xml$/);
+  if (pagesMatch && (LOCALES as readonly string[]).includes(pagesMatch[1])) {
+    const locale = pagesMatch[1] as Locale;
+    const entries = ROUTES.map((route) =>
+      localizedEntry(route.path, locale, LOCALES, {
+        changefreq: route.path === "/" ? "weekly" : "monthly",
+        priority: route.path === "/" ? "1.0" : "0.8",
+        lastmod: pageDates[route.path],
+      }),
+    );
+    // Formulaires autonomes : de vraies pages publiques, avec leur propre
+    // entrée (elles portent un canonical vers leur langue).
+    for (const formPath of ["/iletisim-formu", "/iade-ve-iptal-formu"]) {
+      entries.push(localizedEntry(formPath, locale, LOCALES, { priority: "0.4" }));
+    }
+    return urlset(entries);
   }
-  for (const slug of LEGAL_SLUGS) {
-    urls.push(...sitemapEntry(`/yasal/${slug}`, CONTENT_LOCALES, { fallback: "fr" }));
-  }
 
-  // Articles de blog publiés : chaque langue a sa propre URL, mais une langue
-  // non rédigée sert le repli — on ne la déclare donc pas comme une page
-  // distincte (pas de contenu dupliqué), et `x-default` reste le turc.
-  try {
-    const posts = await listPublishedPosts(200);
-    for (const post of posts) {
-      const translated = LOCALES.filter((l) => {
-        const body = (post as unknown as Record<string, unknown>)[`body${l.charAt(0).toUpperCase()}${l.slice(1)}`];
-        return typeof body === "string" && body.trim();
-      });
-      urls.push(
-        ...sitemapEntry(`/blog/${post.slug}`, translated.length ? translated : (["tr"] as Locale[]), {
+  // ── Pages institutionnelles d'une langue ───────────────────────────────────
+  const institutionalMatch = name.match(/^kurumsal-([a-z]{2})\.xml$/);
+  if (institutionalMatch && (CONTENT_LOCALES as readonly string[]).includes(institutionalMatch[1])) {
+    const locale = institutionalMatch[1] as Locale;
+    return urlset(
+      INSTITUTIONAL_SLUGS.map((slug) =>
+        localizedEntry(`/kurumsal/${slug}`, locale, CONTENT_LOCALES, {
           fallback: "tr",
           changefreq: "monthly",
-          priority: "0.7",
-          lastmod: post.updatedAt,
+          priority: "0.6",
         }),
-      );
-    }
-  } catch {
-    // Base indisponible : le blog manque au sitemap plutôt qu'une 500.
+      ),
+    );
   }
 
-  let complete = true;
-  try {
-    const products = await listProductSitemapEntries();
-    for (const p of products) {
-      const code = encodeURIComponent(p.stockCode ?? p.code);
-      for (const locale of LOCALES) {
-        urls.push(plainUrl(localizedUrl(locale, `/urun/${code}`), p.updatedAt));
+  // ── Pages légales d'une langue ─────────────────────────────────────────────
+  const legalMatch = name.match(/^yasal-([a-z]{2})\.xml$/);
+  if (legalMatch && (CONTENT_LOCALES as readonly string[]).includes(legalMatch[1])) {
+    const locale = legalMatch[1] as Locale;
+    return urlset(
+      LEGAL_SLUGS.map((slug) =>
+        localizedEntry(`/yasal/${slug}`, locale, CONTENT_LOCALES, {
+          fallback: "fr",
+          changefreq: "yearly",
+          priority: "0.3",
+        }),
+      ),
+    );
+  }
+
+  // ── Articles de blog d'une langue ──────────────────────────────────────────
+  // Seule une langue réellement rédigée a sa page : une langue non traduite
+  // sert le repli turc, on ne la déclare donc pas (pas de contenu dupliqué),
+  // et `x-default` reste le turc.
+  const blogMatch = name.match(/^blog-([a-z]{2})\.xml$/);
+  if (blogMatch && (LOCALES as readonly string[]).includes(blogMatch[1])) {
+    const locale = blogMatch[1] as Locale;
+    try {
+      const posts = await listPublishedPosts(200);
+      const entries: string[] = [];
+      for (const post of posts) {
+        const translated = LOCALES.filter((l) => {
+          const body = (post as unknown as Record<string, unknown>)[
+            `body${l.charAt(0).toUpperCase()}${l.slice(1)}`
+          ];
+          return typeof body === "string" && body.trim();
+        });
+        const locales = translated.length ? translated : (["tr"] as Locale[]);
+        if (!locales.includes(locale)) continue;
+        entries.push(
+          localizedEntry(`/blog/${post.slug}`, locale, locales, {
+            fallback: "tr",
+            changefreq: "monthly",
+            priority: "0.7",
+            lastmod: post.updatedAt,
+          }),
+        );
       }
+      return urlset(entries);
+    } catch {
+      return null; // base indisponible : fichier non mis en cache, réessayé ensuite
     }
-  } catch {
-    // Base indisponible : on sert les pages fixes plutôt qu'une 500, et on ne
-    // met pas ce sitemap partiel en cache.
-    complete = false;
   }
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`;
-  if (complete) sitemapCache = { at: Date.now(), xml };
+  // ── Fiches produit, une langue, une tranche ────────────────────────────────
+  const productMatch = name.match(/^urunler-([a-z]{2})-(\d+)\.xml$/);
+  if (productMatch && (LOCALES as readonly string[]).includes(productMatch[1])) {
+    const locale = productMatch[1] as Locale;
+    const chunk = Number(productMatch[2]);
+    if (!Number.isInteger(chunk) || chunk < 1) return null;
+    const offset = (chunk - 1) * PRODUCTS_PER_FILE;
+    try {
+      const rows = await listProductSitemapChunk(offset, PRODUCTS_PER_FILE);
+      return urlset(
+        rows.map((p) =>
+          plainUrl(
+            localizedUrl(locale, `/urun/${encodeURIComponent(p.stockCode?.trim() || p.code)}`),
+            p.updatedAt,
+          ),
+        ),
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+/** Nombre de tranches du catalogue, d'après le nombre de fiches actives. */
+async function productFileCount(): Promise<number> {
+  try {
+    const total = await countActiveProducts();
+    return Math.max(1, Math.ceil(total / PRODUCTS_PER_FILE));
+  } catch {
+    return 1; // base indisponible : l'index annonce une tranche, lue à la demande
+  }
+}
+
+/**
+ * Index des sitemaps — l'adresse que `robots.txt` déclare et que Search
+ * Console reçoit. Un fichier par langue pour les pages fixes, le
+ * institutionnel, le légal et le blog, plus les tranches du catalogue.
+ */
+export async function sitemapXml(): Promise<string> {
+  if (sitemapCache && Date.now() - sitemapCache.at < SITEMAP_TTL_MS) return sitemapCache.xml;
+
+  let pageDates: Record<string, Date> = {};
+  try {
+    pageDates = await listPageUpdatedAt();
+  } catch {
+    // Base indisponible : index sans lastmod plutôt qu'une 500.
+  }
+  const pagesUpdatedAt = Object.values(pageDates).reduce<Date | null>(
+    (newest, d) => (newest === null || d > newest ? d : newest),
+    null,
+  );
+
+  const chunks = await productFileCount();
+  const entries = [
+    ...LOCALES.map((l) => indexEntry(`pages-${l}.xml`, pagesUpdatedAt)),
+    ...CONTENT_LOCALES.map((l) => indexEntry(`kurumsal-${l}.xml`, pageDates["/kurumsal"])),
+    ...CONTENT_LOCALES.map((l) => indexEntry(`yasal-${l}.xml`, pagesUpdatedAt)),
+    ...LOCALES.map((l) => indexEntry(`blog-${l}.xml`)),
+    ...LOCALES.flatMap((l) =>
+      Array.from({ length: chunks }, (_, i) => indexEntry(`urunler-${l}-${i + 1}.xml`)),
+    ),
+  ];
+
+  const xml = sitemapIndex(entries);
+  sitemapCache = { at: Date.now(), xml };
   return xml;
+}
+
+/**
+ * Toutes les URL du site, en un seul `<urlset>` — l'ancien `sitemap.xml`, gardé
+ * pour les outils qui le demandent en un seul fichier et pour les tests de
+ * couverture. Les moteurs lisent l'index ; celui-ci n'est pas déclaré dans
+ * `robots.txt` (deux sitemaps concurrents feraient indexer chaque URL deux
+ * fois). Sert aussi au script `scripts/seo-sitemap-report.mjs`.
+ */
+export async function sitemapUrls(): Promise<string[]> {
+  const locs: string[] = [];
+  for (const locale of LOCALES) {
+    const pages = await sitemapFile(`pages-${locale}.xml`);
+    if (pages) locs.push(...[...pages.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]));
+    const blog = await sitemapFile(`blog-${locale}.xml`);
+    if (blog) locs.push(...[...blog.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]));
+  }
+  for (const locale of CONTENT_LOCALES) {
+    for (const kind of ["kurumsal", "yasal"]) {
+      const file = await sitemapFile(`${kind}-${locale}.xml`);
+      if (file) locs.push(...[...file.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]));
+    }
+  }
+  const chunks = await productFileCount();
+  for (const locale of LOCALES) {
+    for (let i = 1; i <= chunks; i++) {
+      const file = await sitemapFile(`urunler-${locale}-${i}.xml`);
+      if (file) locs.push(...[...file.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]));
+    }
+  }
+  return locs;
 }
 
 /** Informational policies only. Keep this list explicit and independent of the catalog. */
@@ -1866,6 +2124,7 @@ export function robotsTxt(): string {
     `Sitemap: ${SITE_URL}/sitemap.xml`,
     "",
   ].join("\n");
+  // (index des sitemaps : un fichier par langue et par nature de page)
 }
 
 export function llmsTxt(): string {

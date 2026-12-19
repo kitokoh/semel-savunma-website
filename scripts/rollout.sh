@@ -20,6 +20,8 @@ wait_ready() {
   return 1
 }
 reload() { dc exec -T caddy caddy reload --config - --adapter caddyfile; }
+if [[ ! -f /var/log/mail.log.1 ]]; then export SEMEL_PREVIOUS_MAIL_LOG=/dev/null; fi
+dc up -d --no-deps --force-recreate mailbox
 if [[ -n "$(dc ps -q caddy)" ]]; then
   candidate="semel-next-${sha:0:12}-$$"
   echo "Starting candidate $candidate for release $sha"

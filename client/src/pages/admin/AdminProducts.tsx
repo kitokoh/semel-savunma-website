@@ -19,11 +19,13 @@ type Draft = {
   nameEn: string;
   nameAr: string;
   nameRu: string;
+  nameUk: string;
   specFr: string;
   specTr: string;
   specEn: string;
   specAr: string;
   specRu: string;
+  specUk: string;
   imageKey: string;
   sortOrder: number;
   active: boolean;
@@ -40,11 +42,13 @@ const EMPTY: Draft = {
   nameEn: "",
   nameAr: "",
   nameRu: "",
+  nameUk: "",
   specFr: "",
   specTr: "",
   specEn: "",
   specAr: "",
   specRu: "",
+  specUk: "",
   imageKey: "/images/components.jpg",
   sortOrder: 0,
   active: true,
@@ -53,7 +57,7 @@ const EMPTY: Draft = {
 const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"] as const;
 
 /** `tr` → `Tr`, pour composer les noms de champs `nameFr`, `specAr`… */
-const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "En" | "Ar" | "Tr" | "Ru";
+const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "En" | "Ar" | "Tr" | "Ru" | "Uk";
 
 export default function AdminProducts() {
   const { t, locale } = useI18n();
@@ -65,7 +69,7 @@ export default function AdminProducts() {
   const list = trpc.products.adminPaged.useQuery({
     term: search || undefined,
     status,
-    missing: missing==="uk"?undefined:missing || undefined,
+    missing: missing || undefined,
     page,
     pageSize: 25,
   });
@@ -103,11 +107,13 @@ export default function AdminProducts() {
       nameEn: p.nameEn ?? "",
       nameAr: p.nameAr,
       nameRu: p.nameRu ?? "",
+      nameUk: p.nameUk ?? "",
       specFr: p.specFr ?? "",
       specTr: p.specTr ?? "",
       specEn: p.specEn ?? "",
       specAr: p.specAr ?? "",
       specRu: p.specRu ?? "",
+      specUk: p.specUk ?? "",
       imageKey: p.imageKey ?? "",
       sortOrder: p.sortOrder,
       active: p.active,
@@ -126,11 +132,13 @@ export default function AdminProducts() {
       nameEn: draft.nameEn.trim() || null,
       nameAr: draft.nameAr.trim(),
       nameRu: draft.nameRu.trim() || null,
+      nameUk: draft.nameUk.trim() || null,
       specFr: draft.specFr.trim() || null,
       specTr: draft.specTr.trim() || null,
       specEn: draft.specEn.trim() || null,
       specAr: draft.specAr.trim() || null,
       specRu: draft.specRu.trim() || null,
+      specUk: draft.specUk.trim() || null,
       imageKey: draft.imageKey.trim() || null,
       sortOrder: Number(draft.sortOrder) || 0,
       active: draft.active,
@@ -161,8 +169,8 @@ export default function AdminProducts() {
           <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
             {t("adm.translationsCoverage")} ·{" "}
             {stats.data
-              ? (["tr", "fr", "en", "ar", "ru"] as Locale[])
-                  .map((l) => `${LOCALE_META[l].short} ${stats.data[l as Exclude<Locale,"uk">]}/${stats.data.total}`)
+              ? (["tr", "fr", "en", "ar", "ru", "uk"] as Locale[])
+                  .map((l) => `${LOCALE_META[l].short} ${stats.data[l]}/${stats.data.total}`)
                   .join(" · ")
               : "…"}
           </p>
@@ -215,7 +223,7 @@ export default function AdminProducts() {
           aria-label={t("adm.missingTranslation")}
         >
           <option value="">{t("adm.allLanguages")}</option>
-          {(["tr", "fr", "en", "ar", "ru"] as Locale[]).map((l) => (
+          {(["tr", "fr", "en", "ar", "ru", "uk"] as Locale[]).map((l) => (
             <option key={l} value={l}>
               {t("adm.missingTranslation")} · {LOCALE_META[l].short}
             </option>
@@ -260,7 +268,7 @@ export default function AdminProducts() {
                   <td className="text-[0.6875rem] text-paper/60">{p.platform}</td>
                   <td>
                     <span className="flex gap-1.5">
-                      {(["tr", "fr", "en", "ar", "ru"] as Locale[]).map((l) => {
+                      {(["tr", "fr", "en", "ar", "ru", "uk"] as Locale[]).map((l) => {
                         const value = p[`name${cap(l)}` as "nameFr"];
                         const done = typeof value === "string" && value.trim() !== "";
                         return (
@@ -361,7 +369,7 @@ export default function AdminProducts() {
             {/* Nom et description, langue par langue */}
             <div className="mt-5 border border-paper/15 bg-ink/40">
               <div className="flex flex-wrap gap-1 border-b border-paper/15 px-2 pt-2" role="tablist">
-                {(["tr", "fr", "en", "ar", "ru"] as Locale[]).map((l) => {
+                {(["tr", "fr", "en", "ar", "ru", "uk"] as Locale[]).map((l) => {
                   const nameKey = `name${cap(l)}` as keyof Draft;
                   const filled = String(draft[nameKey] ?? "").trim() !== "";
                   return (

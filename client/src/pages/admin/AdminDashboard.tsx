@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  Inbox,
   Menu,
   MessageSquare,
   Package,
@@ -46,6 +47,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
       { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
+      { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
     ],
   },
   {

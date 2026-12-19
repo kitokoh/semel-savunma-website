@@ -90,6 +90,7 @@ export default defineConfig({
       "/trpc": apiProxy,
       "/app-storage": apiProxy,
       "/api": apiProxy,
+      "/media": apiProxy,
     },
   },
   build: {

@@ -1,3 +1,4 @@
+import { purchaseStatuses } from "../shared/mobile";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
@@ -237,6 +238,30 @@ export async function listProductSitemapEntries() {
     .orderBy(asc(products.code));
 }
 
+/**
+ * Même liste, par tranches : un fichier sitemap se plafonne à 50 000 URL, et
+ * 3 564 références × 6 langues (21 384) doivent rester découpables quand le
+ * catalogue grandira.
+ */
+export async function listProductSitemapChunk(offset: number, limit: number) {
+  return db
+    .select({ code: products.code, stockCode: products.stockCode, updatedAt: products.updatedAt })
+    .from(products)
+    .where(eq(products.active, true))
+    .orderBy(asc(products.code))
+    .offset(offset)
+    .limit(limit);
+}
+
+/** Nombre de fiches actives : dimensionne les morceaux du sitemap. */
+export async function countActiveProducts(): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(eq(products.active, true));
+  return row?.n ?? 0;
+}
+
 /** Les 20 rameaux du catalogue, dans l'ordre d'affichage du site d'origine. */
 export async function listProductCategories() {
   return db.select().from(productCategories).orderBy(asc(productCategories.sortOrder));
@@ -286,6 +311,7 @@ export async function listProductsPaged(query: ProductQuery) {
         ilike(products.nameAr, t),
         ilike(products.nameEn, t),
         ilike(products.nameRu, t),
+        ilike(products.nameUk, t),
       )!,
     );
   }
@@ -374,6 +400,7 @@ export async function searchActiveProducts(term: string, limit = 100) {
           ilike(products.nameEn, t),
           ilike(products.nameAr, t),
           ilike(products.nameRu, t),
+          ilike(products.nameUk, t),
         ),
       ),
     )
@@ -753,6 +780,12 @@ async function attachItems<T extends { id: string }>(rows: T[]) {
     byOrder.set(it.orderId, arr);
   }
   return rows.map((r) => ({ ...r, items: byOrder.get(r.id) ?? [] }));
+}
+
+export async function hasClientPurchase(userId: string) {
+  const rows = await db.select({ id: orders.id }).from(orders)
+    .where(and(eq(orders.userId, userId), inArray(orders.status, purchaseStatuses))).limit(1);
+  return rows.length > 0;
 }
 
 export async function listOrdersByUser(userId: string) {
@@ -1144,6 +1177,7 @@ export async function listFavoritesWithProducts(userId: string) {
       nameEn: products.nameEn,
       nameAr: products.nameAr,
       nameRu: products.nameRu,
+      nameUk: products.nameUk,
       imageKey: products.imageKey,
       addedAt: favorites.createdAt,
     })
@@ -1191,7 +1225,7 @@ export async function listProductsAdminPaged(query: {
   term?: string;
   status?: "active" | "inactive" | "all";
   categorySlug?: string;
-  missing?: "tr" | "fr" | "en" | "ar" | "ru";
+  missing?: "tr" | "fr" | "en" | "ar" | "ru" | "uk";
 }) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
@@ -1206,6 +1240,7 @@ export async function listProductsAdminPaged(query: {
       en: products.nameEn,
       ar: products.nameAr,
       ru: products.nameRu,
+      uk: products.nameUk,
     }[query.missing];
     filters.push(sql`coalesce(trim(${column}), '') = ''`);
   }
@@ -1244,9 +1279,10 @@ export async function productTranslationStats() {
       en: filled(products.nameEn),
       ar: filled(products.nameAr),
       ru: filled(products.nameRu),
+      uk: filled(products.nameUk),
     })
     .from(products);
-  return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0 };
+  return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0 };
 }
 
 export async function bulkUpdateProducts(ids: string[], patch: { active?: boolean; categorySlugs?: string[] }) {
@@ -1404,6 +1440,11 @@ export async function getActivePriceForCode(code: string, onDate = new Date().to
 export async function getQuoteById(id: string) {
   const [row] = await db.select().from(quoteRequests).where(eq(quoteRequests.id, id)).limit(1);
   return row ?? null;
+}
+
+export async function markQuotationEmail(id: string, publishedAt: Date, emailId: string) {
+  await db.update(quoteRequests).set({ quotationEmailId: emailId })
+    .where(and(eq(quoteRequests.id, id), eq(quoteRequests.quotationSentAt, publishedAt)));
 }
 
 export async function saveQuoteResponse(input: { id: string; amount: string; currency: string; validUntil: string; note?: string | null; emailId?: string | null }) {

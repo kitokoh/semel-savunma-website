@@ -415,7 +415,11 @@ const MOIS: Record<string, string[]> = {
   fr: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   ru: ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
-  ar: ["جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
+  // Noms de mois du Maghreb (janvier = جانفي) : un lecteur du Moyen-Orient
+  // attend يناير. On garde les noms standard, compris partout.
+  ar: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
+  // Dates en génitif, comme en russe : « 15 квітня 1974 ».
+  uk: ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"],
 };
 
 /** "15 NISAN 1974" → "15 avril 1974" (fr) / "15 April 1974" (en) / "15 апреля 1974" (ru). */

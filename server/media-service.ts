@@ -1,3 +1,5 @@
+import { clientApkPath } from "../shared/mobile";
+import { serveClientApk } from "./client-apk";
 import { validMp4, byteRange } from "./video";
 // ── AGENT-OWNED: médiathèque ─────────────────────────────────────────────────
 // Les images sont stockées en base (voir `media_blobs` dans le schéma) et
@@ -134,6 +136,7 @@ export async function uploadImage(input: UploadInput, actor: { id: string; email
 
 /** Sert les octets d'un média avec cache navigateur. */
 export async function serveMedia(c: Context): Promise<Response> {
+  if (c.req.path === clientApkPath) return serveClientApk(c);
   const id = c.req.param("id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return c.text("Not found", 404);
   const row = await cms.getMediaById(id);

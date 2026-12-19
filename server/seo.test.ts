@@ -7,13 +7,19 @@ vi.mock("./_core/db", () => ({ db: {}, atomic: vi.fn(), closeDb: vi.fn() }));
 
 vi.mock("./db", () => ({
   getProductByCode: vi.fn(async () => null),
-  listProductSitemapEntries: vi.fn(async () => []),
+  listProductSitemapChunk: vi.fn(async () => []),
+  countActiveProducts: vi.fn(async () => 0),
   listProductsPaged: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 24 })),
   listProductCategories: vi.fn(async () => []),
 }));
 
-const { getProductByCode, listProductsPaged, listProductCategories, listProductSitemapEntries } =
-  await import("./db");
+const {
+  getProductByCode,
+  listProductsPaged,
+  listProductCategories,
+  listProductSitemapChunk,
+  countActiveProducts,
+} = await import("./db");
 const seo = await import("./seo");
 
 beforeEach(() => {
@@ -22,7 +28,8 @@ beforeEach(() => {
   // l'état des mocks qu'il vient de poser.
   seo.invalidateSitemapCache();
   vi.mocked(getProductByCode).mockResolvedValue(null);
-  vi.mocked(listProductSitemapEntries).mockResolvedValue([]);
+  vi.mocked(listProductSitemapChunk).mockResolvedValue([]);
+  vi.mocked(countActiveProducts).mockResolvedValue(0);
   vi.mocked(listProductsPaged).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 24 });
   vi.mocked(listProductCategories).mockResolvedValue([]);
 });
@@ -106,58 +113,121 @@ describe("redirections permanentes", () => {
   });
 });
 
+// L'index et les fichiers qu'il déclare : un fichier par langue et par nature
+// de page, pour que Search Console lise « page produit », « article » et
+// « page fixe » séparément — et pour rester sous la limite de 50 000 URL par
+// fichier quand le catalogue grandira.
 describe("sitemap", () => {
-  it("déclare les pages institutionnelles, légales et tout le catalogue", async () => {
-    vi.mocked(listProductSitemapEntries).mockResolvedValue([
-      { code: "A-1", stockCode: "STK-1", updatedAt: new Date("2026-11-20T08:00:00.000Z") },
-      { code: "B-2", stockCode: null, updatedAt: new Date("2026-11-21T08:00:00.000Z") },
-    ]);
+  const PRODUCTS = [
+    { code: "A-1", stockCode: "STK-1", updatedAt: new Date("2026-11-20T08:00:00.000Z") },
+    { code: "B-2", stockCode: null, updatedAt: new Date("2026-11-21T08:00:00.000Z") },
+  ];
 
+  const locs = (xml: string) => [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+
+  it("l'index déclare un fichier par langue et par nature de page", async () => {
     const xml = await seo.sitemapXml();
 
-    // Les fiches produit, avec le code stock quand il existe (c'est l'URL des liens).
-    expect(xml).toContain("/tr/urun/STK-1");
-    expect(xml).toContain("/ru/urun/STK-1");
-    expect(xml).toContain("/en/urun/B-2"); // repli sur le code
-    expect(xml).toContain("/tr/kurumsal/arge");
-    expect(xml).toContain("/fr/yasal/mesafeli-satis-sozlesmesi");
-    // Contenu institutionnel et légal rédigé en TR / FR / AR / EN (issues #10, #12).
-    expect(xml).toContain("/en/kurumsal/arge");
-    expect(xml).toContain("/en/yasal/mesafeli-satis-sozlesmesi");
-    // Chaque page déclare ses alternates hreflang ; les pages institutionnelles
-    // et légales ont TR / FR / AR / EN, avec x-default sur leur langue de repli.
-    expect(xml).toContain('xhtml:link rel="alternate" hreflang="fr"');
-    expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik" />',
-    );
-    expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="ar" href="https://semelsavunma.com.tr/ar/kurumsal/tedarik" />',
-    );
-    expect(xml).toContain(
-      '<xhtml:link rel="alternate" hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge" />',
-    );
-    // `<lastmod>` = date de mise à jour réelle de la fiche.
+    expect(xml).toContain("<sitemapindex");
+    const listed = locs(xml);
+    for (const locale of ["tr", "fr", "en", "ar", "ru", "uk"]) {
+      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/pages-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/kurumsal-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/yasal-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/blog-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/urunler-${locale}-1.xml`);
+    }
+    // Aucun fichier annoncé deux fois, et l'index ne liste que des fichiers servis.
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(xml).not.toContain("<url>");
+  });
+
+  it("chaque fichier de langue ne contient que sa langue, avec ses alternates", async () => {
+    vi.mocked(listProductSitemapChunk).mockResolvedValue(PRODUCTS);
+
+    const fr = await seo.sitemapFile("pages-fr.xml");
+    expect(fr).toContain("<loc>https://semelsavunma.com.tr/fr</loc>");
+    expect(fr).not.toContain("<loc>https://semelsavunma.com.tr/tr</loc>");
+    // Les alternates restent déclarés : une seule langue par fichier, toutes les
+    // versions connues de chaque page.
+    expect(fr).toContain('hreflang="tr" href="https://semelsavunma.com.tr/tr"');
+
+    const tr = await seo.sitemapFile("pages-tr.xml");
+    expect(tr).toContain("<loc>https://semelsavunma.com.tr/tr/urunler</loc>");
+    expect(tr).toContain("<loc>https://semelsavunma.com.tr/tr/iletisim-formu</loc>");
+    expect(tr).not.toContain("<loc>https://semelsavunma.com.tr/fr/urunler</loc>");
+  });
+
+  it("le catalogue est découpé par langue, avec le code stock quand il existe", async () => {
+    vi.mocked(listProductSitemapChunk).mockResolvedValue(PRODUCTS);
+
+    const xml = await seo.sitemapFile("urunler-ru-1.xml");
+    expect(xml).toContain("<loc>https://semelsavunma.com.tr/ru/urun/STK-1</loc>");
+    expect(xml).toContain("<loc>https://semelsavunma.com.tr/ru/urun/B-2</loc>"); // repli sur le code
+    expect(xml).not.toContain("/ru/urun/STK-1</loc>\n    <lastmod></lastmod>\n  </url>\n  <url>\n    <loc>https://semelsavunma.com.tr/tr");
     expect(xml).toContain("<lastmod>2026-11-20T08:00:00.000Z</lastmod>");
+    // Une tranche se lit à son décalage : la 2e commence après 7 000 fiches.
+    expect(listProductSitemapChunk).toHaveBeenCalledWith(0, 7_000);
+    await seo.sitemapFile("urunler-ru-2.xml");
+    expect(listProductSitemapChunk).toHaveBeenCalledWith(7_000, 7_000);
+  });
+
+  it("au-delà de 7 000 fiches, l'index annonce plusieurs tranches par langue", async () => {
+    vi.mocked(countActiveProducts).mockResolvedValue(15_000);
+    const listed = locs(await seo.sitemapXml());
+    expect(listed).toContain("https://semelsavunma.com.tr/sitemap-xml/urunler-tr-3.xml");
+    expect(listed).not.toContain("https://semelsavunma.com.tr/sitemap-xml/urunler-tr-4.xml");
+  });
+
+  it("déclare les pages institutionnelles et légales dans les six langues", async () => {
+    const institutionnel = await seo.sitemapFile("kurumsal-ar.xml");
+    expect(institutionnel).toContain("<loc>https://semelsavunma.com.tr/ar/kurumsal/arge</loc>");
+    expect(institutionnel).toContain(
+      'hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"',
+    );
+
+    const legal = await seo.sitemapFile("yasal-en.xml");
+    expect(legal).toContain("<loc>https://semelsavunma.com.tr/en/yasal/mesafeli-satis-sozlesmesi</loc>");
+    expect(legal).toContain(
+      'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
+    );
+  });
+
+  it("refuse un nom de fichier inconnu plutôt que de servir du vide", async () => {
+    expect(await seo.sitemapFile("nimporte-quoi.xml")).toBeNull();
+    expect(await seo.sitemapFile("pages-zz.xml")).toBeNull();
+    expect(await seo.sitemapFile("urunler-tr-0.xml")).toBeNull();
+  });
+
+  it("liste toutes les URL du site, sans doublon", async () => {
+    vi.mocked(listProductSitemapChunk).mockResolvedValue(PRODUCTS);
+    const urls = await seo.sitemapUrls();
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(urls).toContain("https://semelsavunma.com.tr/fr/urunler");
+    expect(urls).toContain("https://semelsavunma.com.tr/uk/urun/STK-1");
+    expect(urls).toContain("https://semelsavunma.com.tr/en/yasal/gizlilik-ve-guvenlik");
   });
 
   // Le cache de 10 min porte sur le XML, pas sur les dates : une écriture le
   // vide, donc la nouvelle date de mise à jour sort immédiatement.
   it("n'est pas figé par le cache de 10 minutes", async () => {
-    vi.mocked(listProductSitemapEntries).mockResolvedValue([
+    vi.mocked(listProductSitemapChunk).mockResolvedValue([
       { code: "A-1", stockCode: "STK-1", updatedAt: new Date("2026-01-02T03:04:05.000Z") },
     ]);
-    const before = await seo.sitemapXml();
+    const before = await seo.sitemapFile("urunler-tr-1.xml");
     expect(before).toContain("<lastmod>2026-01-02T03:04:05.000Z</lastmod>");
 
-    vi.mocked(listProductSitemapEntries).mockResolvedValue([
+    vi.mocked(listProductSitemapChunk).mockResolvedValue([
       { code: "A-1", stockCode: "STK-1", updatedAt: new Date("2026-12-08T09:30:00.000Z") },
     ]);
     // Servi depuis le cache court : les dates ne sont pas recalculées à chaque
     // requête, c'est le prix assumé des 10 minutes.
-    expect(await seo.sitemapXml()).toBe(before);
+    expect(await seo.sitemapFile("urunler-tr-1.xml")).toBe(before);
 
     seo.invalidateSitemapCache();
-    expect(await seo.sitemapXml()).toContain("<lastmod>2026-12-08T09:30:00.000Z</lastmod>");
+    expect(await seo.sitemapFile("urunler-tr-1.xml")).toContain(
+      "<lastmod>2026-12-08T09:30:00.000Z</lastmod>",
+    );
   });
 });
 
@@ -178,6 +248,7 @@ describe("fiche produit", () => {
       nameEn: null,
       nameAr: "مرحل",
       nameRu: null,
+      nameUk: null,
       specFr: "24 V DC · boîtier étanche",
       specTr: null,
       specEn: null,
@@ -360,6 +431,7 @@ describe("pages fixes", () => {
           nameEn: null,
           nameAr: "صمام",
           nameRu: null,
+          nameUk: null,
         },
       ],
       total: 1,
@@ -410,7 +482,16 @@ describe("données structurées", () => {
     const shell = '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
     const html = await seo.renderPageAsync({ pathname: "/fr", html: shell });
     expect(html.indexOf('id="semel-boot"')).toBeLessThan(html.indexOf("<h1"));
-    expect(html).toContain('id="semel-boot-label">Yükleniyor…</span>');
+    expect(html).toContain('id="semel-boot-label">Chargement…</span>');
+  });
+
+  it("écrit le splash de chargement dans la langue de l'URL", async () => {
+    const shell = '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
+    const ar = await seo.renderPageAsync({ pathname: "/ar", html: shell });
+    const uk = await seo.renderPageAsync({ pathname: "/uk", html: shell });
+    expect(ar).toContain('id="semel-boot-label">جارٍ التحميل…</span>');
+    expect(ar).not.toContain("Yükleniyor");
+    expect(uk).toContain('id="semel-boot-label">Завантаження…</span>');
   });
 
   it("le catalogue est déclaré comme une collection de la bonne langue", async () => {
