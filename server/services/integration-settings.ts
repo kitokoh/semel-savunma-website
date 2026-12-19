@@ -8,7 +8,7 @@ import { env } from "../_core/env";
  * Un fournisseur de messagerie (Resend, WhatsApp) — ou un fournisseur
  * d identité, préfixé par « oauth. » (oauth.google, oauth.facebook…).
  */
-export type MessagingProvider = "resend" | "whatsapp";
+export type MessagingProvider = "resend" | "whatsapp" | "firebase";
 export type IntegrationProvider = MessagingProvider | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
@@ -52,7 +52,7 @@ export async function saveIntegration(input: { provider: IntegrationProvider; se
 }
 
 export async function listIntegrationStatuses() {
-  const providers: IntegrationProvider[] = ["resend", "whatsapp"];
+  const providers: IntegrationProvider[] = ["resend", "whatsapp", "firebase"];
   const rows = await db.select().from(integrationSettings);
   return providers.map((provider) => {
     const row = rows.find((item) => item.provider === provider);

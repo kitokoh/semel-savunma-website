@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'stock_api.dart';
+
+@pragma('vm:entry-point')
+Future<void> semelFirebaseBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
+
+class PushNotifications {
+  PushNotifications._();
+
+  static const String _app = String.fromEnvironment(
+    'FLUTTER_APP_FLAVOR',
+    defaultValue: 'stock',
+  );
+  static final GlobalKey<ScaffoldMessengerState> messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
+  static final ValueNotifier<RemoteMessage?> latestMessage =
+      ValueNotifier<RemoteMessage?>(null);
+
+  static bool _firebaseReady = false;
+  static bool _initializing = false;
+  static StockApi? _api;
+  static String? _token;
+  static StreamSubscription<String>? _tokenSubscription;
+  static StreamSubscription<String>? _unregisteredSubscription;
+  static StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  static StreamSubscription<RemoteMessage>? _openedSubscription;
+
+  static Future<void> bind(StockApi api) async {
+    if (!Platform.isAndroid) return;
+    try {
+      _api = api;
+      if (!_firebaseReady) await _initializeFirebase();
+      if (!_firebaseReady) return;
+
+      final settings = await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+
+      await _tokenSubscription?.cancel();
+      _tokenSubscription = FirebaseMessaging.instance.onRegistered.listen((
+        next,
+      ) {
+        _token = next;
+        unawaited(_register(next));
+      });
+      _unregisteredSubscription ??= FirebaseMessaging.instance.onUnregistered
+          .listen((value) {
+            final api = _api;
+            if (api != null) {
+              unawaited(
+                api.call(
+                  'auth.unregisterPushDevice',
+                  mutation: true,
+                  input: {'token': value},
+                ),
+              );
+            }
+            if (_token == value) _token = null;
+          });
+      await FirebaseMessaging.instance.register();
+
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null) _notify(initial, foreground: false);
+    } catch (_) {
+      // Firebase availability and permission prompts must not block login.
+    }
+  }
+
+  static Future<void> _initializeFirebase() async {
+    if (_initializing) return;
+    _initializing = true;
+    try {
+      FirebaseMessaging.onBackgroundMessage(semelFirebaseBackgroundHandler);
+      await Firebase.initializeApp();
+      _foregroundSubscription ??= FirebaseMessaging.onMessage.listen(
+        (message) => _notify(message, foreground: true),
+      );
+      _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
+        (message) => _notify(message, foreground: false),
+      );
+      _firebaseReady = true;
+    } catch (_) {
+      // Local builds without the private Firebase app configuration keep
+      // working; release APK builds receive it from the protected CI secrets.
+      _firebaseReady = false;
+    } finally {
+      _initializing = false;
+    }
+  }
+
+  static void _notify(RemoteMessage message, {required bool foreground}) {
+    latestMessage.value = message;
+    if (!foreground) return;
+    final title = message.notification?.title;
+    final body = message.notification?.body;
+    final text = [
+      if (title?.isNotEmpty == true) title,
+      if (body?.isNotEmpty == true) body,
+    ].join(' · ');
+    if (text.isEmpty) return;
+    messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  static Future<void> _register(String token) async {
+    final api = _api;
+    if (api == null) return;
+    try {
+      await api.call(
+        'auth.registerPushDevice',
+        mutation: true,
+        input: {'token': token, 'app': _app == 'client' ? 'client' : 'stock'},
+      );
+    } catch (_) {
+      // A temporary network failure is retried on the next app start or token
+      // refresh. It must never prevent the user from signing in.
+    }
+  }
+
+  static Future<void> unbind(StockApi api) async {
+    final token = _token;
+    await _tokenSubscription?.cancel();
+    _tokenSubscription = null;
+    _api = null;
+    if (token != null) {
+      try {
+        await api.call(
+          'auth.unregisterPushDevice',
+          mutation: true,
+          input: {'token': token},
+        );
+      } catch (_) {}
+    }
+    _token = null;
+    if (_firebaseReady) {
+      try {
+        await FirebaseMessaging.instance.unregister();
+      } catch (_) {}
+    }
+  }
+}

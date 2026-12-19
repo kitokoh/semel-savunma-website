@@ -35,6 +35,14 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3110
 
 La caméra est demandée uniquement à l’ouverture du scanner. iOS requiert Xcode et CocoaPods sur macOS pour compiler l’app iPhone.
 
+## Notifications Android en temps réel
+
+Les deux APK utilisent Firebase Cloud Messaging (FCM). Après connexion, l’application demande l’autorisation de notifications Android, enregistre le jeton de l’appareil sur le compte connecté et le retire à la déconnexion. Les notifications reçues au premier plan affichent un message dans l’application et actualisent les commandes ou le tableau de bord. Android affiche les notifications système lorsque l’application est en arrière-plan.
+
+La configuration publique Firebase Android est propre à chaque identifiant d’application : `com.semelsavunma.semel_stock` (stock) et `com.semelsavunma.client` (client). Les fichiers `google-services.json` ne sont pas suivis par Git. Pour les builds de release GitHub, enregistrer les deux fichiers encodés en Base64 dans les secrets du dépôt `FIREBASE_STOCK_JSON_BASE64` et `FIREBASE_CLIENT_JSON_BASE64`. La CI vérifie les identifiants d’application et compile séparément les deux APK avec leur variante. Les builds locaux sans ces fichiers restent utilisables, mais ne reçoivent pas de notifications Firebase.
+
+Le serveur utilise une clé de compte de service ayant le rôle Firebase Cloud Messaging API Admin. Un super administrateur enregistre le JSON complet dans **Administration → Intégrations → Notifications mobiles · Firebase** ; la clé est chiffrée en base et n’est pas renvoyée à l’interface. Le bouton de test envoie une notification à l’appareil connecté. La migration `0058_push_notifications.sql` ajoute uniquement le registre des appareils, sans modifier les données métier existantes.
+
 ## Rôles
 
 - **Lecture seule** : consulter le stock et scanner.

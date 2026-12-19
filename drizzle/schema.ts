@@ -84,6 +84,21 @@ export const userNotificationPreferences = pgTable("user_notification_preference
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Device tokens are stored per signed-in account and registered mobile app. */
+export const pushDevices = pgTable("push_devices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull(),
+  app: text("app").$type<"stock" | "client">().notNull(),
+  platform: text("platform").$type<"android">().notNull().default("android"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("push_devices_token_uq").on(table.token),
+  index("push_devices_user_idx").on(table.userId),
+  index("push_devices_app_idx").on(table.app),
+]);
+
 // SYSTEM TABLE — managed by the scaffold, written by server/_core/storage.ts.
 export const files = pgTable(
   "files",

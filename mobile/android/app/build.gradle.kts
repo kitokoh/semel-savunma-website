@@ -4,6 +4,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Keep local development usable without Firebase credentials. Release builds
+// receive both flavor-specific files from GitHub Actions and apply the plugin.
+val firebaseConfigs = listOf(
+    "src/stock/google-services.json",
+    "src/client/google-services.json",
+)
+if (firebaseConfigs.all { file(it).isFile }) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.semelsavunma.semel_stock"
     compileSdk = flutter.compileSdkVersion
