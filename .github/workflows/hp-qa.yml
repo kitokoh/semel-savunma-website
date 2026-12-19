@@ -1,0 +1,60 @@
+name: Vérifier les applications et migrations du HP
+on:
+  push:
+    branches: [qa/hp-2026-12-19]
+permissions:
+  contents: read
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 4s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s scripts -p test_mail_bridge.py
+      - env:
+          PGPASSWORD: postgres_test
+        run: |
+          psql -X -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          BEGIN;
+          CREATE TABLE product_categories(slug text PRIMARY KEY,name_fr text,name_en text,name_uk text);
+          CREATE TABLE order_items(id uuid PRIMARY KEY);
+          INSERT INTO product_categories VALUES ('m-1117-serisi',null,null,null),('m48a5-m60-molf',null,null,'custom'),('diger-urunler','Other','Other',null),('m-serisi-kamyonlar','custom','Truck',null);
+          \i drizzle/migrations/0057_catalogue_rameaux_ukrainien.sql
+          \i drizzle/migrations/0058_rameaux_francais.sql
+          \i drizzle/migrations/0059_service_client.sql
+          DO $$
+          DECLARE item uuid := gen_random_uuid();
+          BEGIN
+            ASSERT (SELECT name_uk IS NOT NULL FROM product_categories WHERE slug='m-1117-serisi');
+            ASSERT (SELECT name_uk='custom' FROM product_categories WHERE slug='m48a5-m60-molf');
+            ASSERT (SELECT name_fr='Autres produits' FROM product_categories WHERE slug='diger-urunler');
+            ASSERT (SELECT name_fr='custom' FROM product_categories WHERE slug='m-serisi-kamyonlar');
+            INSERT INTO order_items VALUES(item);
+            INSERT INTO order_support(item_id,kind,message) VALUES(item,'return','a');
+            BEGIN
+              INSERT INTO order_support(item_id,kind,message) VALUES(item,'return','b');
+              RAISE EXCEPTION 'duplicate accepted';
+            EXCEPTION WHEN unique_violation THEN NULL;
+            END;
+          END $$;
+          ROLLBACK;
+          SQL
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test --flavor stock --reporter expanded
+          flutter test --flavor client --reporter expanded
