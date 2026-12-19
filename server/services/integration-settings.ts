@@ -13,7 +13,7 @@ export type IntegrationProvider = MessagingProvider | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {
-  return createHash("sha256").update("semel-integration-secrets-v1:").update(env.secret("JWT_SECRET")).digest();
+  return createHash("sha256").update("semel-integration-secrets-v1:").update(env.jwtSecret).digest();
 }
 
 function encryptSecret(value: string) {
