@@ -27,6 +27,7 @@ import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } fr
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
 import { sendWhatsAppTest, sendAdminNewOrderWhatsApp, sendCustomerStatusWhatsApp, sendCustomerPhotoWhatsApp } from "./services/whatsapp";
+import { sendPushToAdmins, sendPushToUser, orderPushContent, orderPhotoPushContent, quotationReadyPushContent, testPushForUser } from "./services/fcm";
 import { StorageError, storageCommit, storagePutUrl, storageDeleteOwned } from "./_core/storage";
 import {
   emailDeliveryStatus,
@@ -42,6 +43,13 @@ const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
 
   notificationPreferences: protectedProcedure.query(({ ctx }) => q.getNotificationPreferences(ctx.user.id)),
+
+  registerPushDevice: protectedProcedure.input(z.object({
+    token: z.string().trim().min(10).max(256), app: z.enum(["stock", "client"]),
+  })).mutation(({ ctx, input }) => q.registerPushDevice({ userId: ctx.user.id, ...input })),
+
+  unregisterPushDevice: protectedProcedure.input(z.object({ token: z.string().trim().min(10).max(256) }))
+    .mutation(({ ctx, input }) => q.unregisterPushDevice(ctx.user.id, input.token)),
 
   updateNotificationPreferences: protectedProcedure.input(z.object({
     emailEnabled: z.boolean(), whatsappEnabled: z.boolean(), whatsappPhone: z.string().trim().max(30).nullish(),
@@ -528,6 +536,16 @@ async function deliverQuotation(input: z.infer<typeof quotationLineInput>, admin
     validUntil: input.validUntil, note: input.note, emailId: result.id });
   await q.writeAudit({ actorId: adminId, action: "quote.send", entity: "quote", entityId: row.id,
     after: { amount: input.amount, currency: input.currency, validUntil: input.validUntil } });
+  const customerId = await q.findUserIdByEmail(row.email);
+  if (customerId) {
+    try {
+      await sendPushToUser(customerId, {
+        ...quotationReadyPushContent({ productCode: row.productCode, quoteId: row.id, locale: row.locale }),
+      });
+    } catch (error) {
+      console.error("[push] quote notification failed", error instanceof Error ? error.message : "unknown");
+    }
+  }
   return { id: input.id, sent: true, detail: null };
 }
 
@@ -571,6 +589,11 @@ const quotesRouter = router({
 
     const outcome = await sendQuoteNotification({ ...input, reference });
     await q.markQuoteEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail);
+    try {
+      await sendPushToAdmins({ title: "Yeni talep de fiyat", body: `${reference} · ${input.productCode || input.email}`, data: { kind: "new_quote", quoteId: row.id } });
+    } catch (error) {
+      console.error("[push] quote alert failed", error instanceof Error ? error.message : "unknown");
+    }
 
     return {
       id: row.id,
@@ -765,7 +788,7 @@ const ordersRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        const order = await q.createOrder({ userId: ctx.user.id, ...input });
+      const order = await q.createOrder({ userId: ctx.user.id, ...input });
         let email: { sent: boolean; detail: string | null } = { sent: false, detail: null };
         try {
           const outcome = await sendNewOrderNotification({
@@ -786,7 +809,17 @@ const ordersRouter = router({
         } catch (e) {
           whatsapp = { sent: false, detail: e instanceof Error ? e.message : "Échec de notification WhatsApp." };
         }
-        return { ...order, notificationEmail: email, notificationWhatsApp: whatsapp };
+        let push = { sent: 0, failed: 0, detail: null as string | null };
+        try {
+          const results = await Promise.all([
+            sendPushToAdmins({ title: "Yeni sipariş", body: `${order.reference} · ${ctx.user.name ?? ctx.user.email}`, data: { kind: "new_order", reference: order.reference } }),
+            sendPushToUser(ctx.user.id, orderPushContent({ reference: order.reference, locale: ctx.user.locale })),
+          ]);
+          push = { sent: results.reduce((sum, item) => sum + item.sent, 0), failed: results.reduce((sum, item) => sum + item.failed, 0), detail: results.find((item) => item.detail)?.detail ?? null };
+        } catch (error) {
+          push = { sent: 0, failed: 0, detail: error instanceof Error ? error.message : "Échec de notification push." };
+        }
+        return { ...order, notificationEmail: email, notificationWhatsApp: whatsapp, notificationPush: push };
       } catch (e) {
         if (e instanceof q.EmptyOrderError || e instanceof q.UnknownProductError) {
           throw new TRPCError({ code: "BAD_REQUEST", message: e.message });
@@ -863,6 +896,15 @@ const adminRouter = router({
           const result = await sendCustomerPhotoWhatsApp({ to: preferences.whatsappPhone, reference: document.orderReference, photoUrl: `${origin.replace(/\/$/, "")}${path}`, locale: input.locale });
           whatsapp = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail : "Échec WhatsApp.") };
         }
+        if (customer) {
+          try {
+            await sendPushToUser(customer.id, {
+              ...orderPhotoPushContent({ reference: document.orderReference, title: input.title, locale: customer.locale }),
+            });
+          } catch (error) {
+            console.error("[push] order photo notification failed", error instanceof Error ? error.message : "unknown");
+          }
+        }
         return { ...document, url: path, notificationEmail: email, notificationWhatsApp: whatsapp };
       } catch (error) {
         if (error instanceof StorageError) throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
@@ -914,7 +956,19 @@ const adminRouter = router({
           } else whatsapp.detail = "WhatsApp non activé par le client.";
         }
       }
-      return { order: updated, email, whatsapp };
+      let push = { sent: 0, failed: 0, detail: null as string | null };
+      if (input.notify) {
+        try {
+          const customer = await q.getOrderCustomerEmail(input.orderId);
+          if (customer) {
+            const outcome = await sendPushToUser(customer.id, orderPushContent({ reference: updated.reference, status: input.status, locale: customer.locale }));
+            push = { sent: outcome.sent, failed: outcome.failed, detail: outcome.detail };
+          }
+        } catch (error) {
+          push.detail = error instanceof Error ? error.message : "Échec de notification push.";
+        }
+      }
+      return { order: updated, email, whatsapp, push };
     }),
 
   stats: adminProcedure.query(async () => ({
@@ -1019,8 +1073,8 @@ const integrationsRouter = router({
     .mutation(({ input }) => setProductionBackupEnabled(input.enabled)),
   status: adminProcedure.query(() => listIntegrationStatuses()),
   save: superAdminProcedure.input(z.object({
-    provider: z.enum(["resend", "whatsapp"]),
-    secret: z.string().max(1000).optional(),
+    provider: z.enum(["resend", "whatsapp", "firebase"]),
+    secret: z.string().max(8000).optional(),
     clearSecret: z.boolean().optional(),
     settings: z.record(z.string().max(80), z.string().max(500)),
   })).mutation(async ({ ctx, input }) => {
@@ -1035,6 +1089,16 @@ const integrationsRouter = router({
     if (input.provider === "resend" && input.secret && !input.secret.startsWith("re_")) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "La clé Resend doit commencer par re_." });
     }
+    if (input.provider === "firebase" && input.secret?.trim()) {
+      try {
+        const account = JSON.parse(input.secret) as Record<string, unknown>;
+        if (account.type !== "service_account" || typeof account.project_id !== "string" || typeof account.client_email !== "string" || typeof account.private_key !== "string" || !account.private_key.includes("PRIVATE KEY")) {
+          throw new Error("invalid service account");
+        }
+      } catch {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Collez le JSON complet du compte de service Firebase (project_id, client_email et private_key)." });
+      }
+    }
     return saveIntegration({ ...input, updatedBy: ctx.user.id });
   }),
   testEmail: adminProcedure.input(z.object({ to: z.email() })).mutation(async ({ input }) => {
@@ -1045,6 +1109,7 @@ const integrationsRouter = router({
     const result = await sendWhatsAppTest(input);
     return result.sent ? { sent: true, detail: null } : { sent: false, detail: result.detail };
   }),
+  testPush: adminProcedure.mutation(({ ctx }) => testPushForUser(ctx.user.id, ctx.user.locale)),
 });
 
 // ── Connexion via fournisseur d identité (administration) ───────────────────

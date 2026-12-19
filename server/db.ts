@@ -23,6 +23,7 @@ import {
   quoteRequests,
   returnRequests,
   passwordResets,
+  pushDevices,
   transferNotices,
   userNotificationPreferences,
   users,
@@ -1541,4 +1542,42 @@ export async function writeAudit(input: {
 
 export async function listAudit(limit = 200) {
   return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(limit);
+}
+export async function registerPushDevice(input: { userId: string; token: string; app: "stock" | "client" }) {
+  const [row] = await db.insert(pushDevices).values({
+    userId: input.userId,
+    token: input.token,
+    app: input.app,
+    platform: "android",
+    updatedAt: new Date(),
+  }).onConflictDoUpdate({
+    target: pushDevices.token,
+    set: { userId: input.userId, app: input.app, platform: "android", updatedAt: new Date() },
+  }).returning({ id: pushDevices.id });
+  return { ok: Boolean(row) };
+}
+
+export async function unregisterPushDevice(userId: string, token: string) {
+  await db.delete(pushDevices).where(and(eq(pushDevices.userId, userId), eq(pushDevices.token, token)));
+  return { ok: true };
+}
+
+export async function listPushDevicesForUser(userId: string) {
+  return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
+    .where(eq(pushDevices.userId, userId));
+}
+
+export async function listAdminPushDevices() {
+  return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
+    .innerJoin(users, eq(pushDevices.userId, users.id)).where(eq(users.role, "admin"));
+}
+
+export async function removePushDevicesById(ids: string[]) {
+  if (ids.length) await db.delete(pushDevices).where(inArray(pushDevices.id, ids));
+}
+
+export async function findUserIdByEmail(email: string) {
+  const [row] = await db.select({ id: users.id }).from(users)
+    .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`).limit(1);
+  return row?.id ?? null;
 }

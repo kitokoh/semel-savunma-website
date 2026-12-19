@@ -1,6 +1,7 @@
 import 'activity.dart';
 import "catalog.dart";
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:image_picker/image_picker.dart';
@@ -18,6 +19,7 @@ import 'package:uuid/uuid.dart';
 
 import 'stock_api.dart';
 import 'app_strings.dart';
+import 'push_notifications.dart';
 
 const _navy = Color(0xFF14264B);
 const _blue = Color(0xFF2588D8);
@@ -34,7 +36,7 @@ const _appBuildNumber = String.fromEnvironment(
 );
 const _uuid = Uuid();
 
-const clientBuild = String.fromEnvironment('FLUTTER_APP_FLAVOR') == 'client';
+const clientBuild = String.fromEnvironment('SEMEL_APP_FLAVOR') == 'client';
 void main() => runApp(const SemelStockApp());
 
 @pragma('vm:entry-point')
@@ -89,6 +91,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
     role = identity?['role']?.toString() ?? 'client';
     signedIn = identity != null;
     if (mounted) setState(() => loading = false);
+    if (signedIn) unawaited(PushNotifications.bind(api));
   }
 
   Future<void> _setLocale(String code) async {
@@ -108,6 +111,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
     if (identity == null) throw const ApiException('Compte introuvable.');
     role = identity?['role']?.toString() ?? 'client';
     if (mounted) setState(() => signedIn = true);
+    unawaited(PushNotifications.bind(api));
   }
 
   Future<Map<String, dynamic>?> _identify() async {
@@ -142,6 +146,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
 
   Future<void> _logout() async {
     await disableActivityJob();
+    await PushNotifications.unbind(api);
     await api.logout();
     if (mounted) {
       setState(() {
@@ -153,6 +158,7 @@ class _SemelStockAppState extends State<SemelStockApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    scaffoldMessengerKey: PushNotifications.messengerKey,
     title: clientBuild ? 'Semel Client' : 'Semel Stock',
     locale: Locale(localeCode),
     supportedLocales: AppStrings.supportedLocales,
@@ -823,10 +829,19 @@ class _DashboardState extends State<Dashboard> {
   List<dynamic> movements = [];
   String? error;
   bool syncing = false;
+  late final VoidCallback _pushListener;
   @override
   void initState() {
     super.initState();
+    _pushListener = load;
+    PushNotifications.latestMessage.addListener(_pushListener);
     load();
+  }
+
+  @override
+  void dispose() {
+    PushNotifications.latestMessage.removeListener(_pushListener);
+    super.dispose();
   }
 
   Future<void> load() async {
@@ -3553,11 +3568,20 @@ class _ClientHomeState extends State<ClientHome> {
   List<Map<String, dynamic>> quotes = [];
   bool loading = true;
   String? error;
+  late final VoidCallback _pushListener;
 
   @override
   void initState() {
     super.initState();
+    _pushListener = load;
+    PushNotifications.latestMessage.addListener(_pushListener);
     load();
+  }
+
+  @override
+  void dispose() {
+    PushNotifications.latestMessage.removeListener(_pushListener);
+    super.dispose();
   }
 
   Future<void> load() async {

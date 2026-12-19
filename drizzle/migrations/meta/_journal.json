@@ -428,6 +428,13 @@
       "when": 1802100000000,
       "tag": "0059_service_client",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1802200000000,
+      "tag": "0060_push_notifications",
+      "breakpoints": true
     }
   ]
 }
