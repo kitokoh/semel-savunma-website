@@ -104,7 +104,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byType(TextField), matching: find.text('4')), findsOneWidget);
+    // The product row and basket both show the same editable quantity.
+    final quantities = tester.widgetList<TextField>(find.byType(TextField))
+        .where((field) => field.keyboardType == TextInputType.number)
+        .map((field) => field.controller)
+        .toList();
+    expect(quantities, hasLength(2));
+    expect(quantities.first, same(quantities.last));
+    expect(quantities.first!.text, '4');
     expect(find.text('DEV-01'), findsOneWidget);
     expect(api.submitted, isNull);
   });
