@@ -104,7 +104,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
-    expect(find.text('4'), findsOneWidget);
+    expect(find.descendant(of: find.byType(TextField), matching: find.text('4')), findsOneWidget);
     expect(find.text('DEV-01'), findsOneWidget);
     expect(api.submitted, isNull);
   });
