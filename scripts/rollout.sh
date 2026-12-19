@@ -20,6 +20,8 @@ wait_ready() {
   return 1
 }
 reload() { dc exec -T caddy caddy reload --config - --adapter caddyfile; }
+api_caddyfile="${PWD}/Caddyfile.production"
+bash scripts/ensure-leopardo-api-caddy-route.sh prepare "${api_caddyfile}"
 if [[ ! -f /var/log/mail.log.1 ]]; then export SEMEL_PREVIOUS_MAIL_LOG=/dev/null; fi
 dc up -d --no-deps --force-recreate mailbox
 if [[ -n "$(dc ps -q caddy)" ]]; then
@@ -52,6 +54,10 @@ else
   echo "Stable container after forced recreation: ${stable:0:12}"
   wait_ready "$stable" "$sha"
   verify_public_routes
+fi
+caddy_id="$(dc ps -q caddy)"
+if [[ -n "${caddy_id}" ]]; then
+  bash scripts/ensure-leopardo-api-caddy-route.sh attach "${caddy_id}" "${api_caddyfile}"
 fi
 expected_release="/opt/semel/releases/$sha"
 [[ -d "$expected_release" && ! -L "$expected_release" ]] || {
