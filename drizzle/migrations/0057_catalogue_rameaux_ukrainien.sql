@@ -1,3 +1,4 @@
+-- DATA-SAFETY-REVIEWED: product_categories, name_uk vide pour 21 slugs. Sauvegarde pg_dump predeploy avant migration. En cas de retour arrière, restaurer la sauvegarde dans une base séparée, puis rétablir uniquement la colonne concernée par slug si elle contient encore la valeur de cette migration.
 -- Noms de rameaux en ukrainien.
 --
 -- La colonne `product_categories.name_uk` existe depuis 0054 mais n'a jamais été

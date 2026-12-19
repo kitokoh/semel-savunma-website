@@ -1,3 +1,4 @@
+import { Activity } from "@/components/Activity";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -19,6 +20,7 @@ export function AccountNav() {
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
     { href: "/hesabim/connexions", key: "acc.connections" as const },
+    { href: "/hesabim/mobil", key: "acc.mobileApp" as const },
   ];
   const activeHref = items.find((i) => i.href === "/hesabim" ? location === i.href : location.startsWith(i.href))?.href ?? "/hesabim";
   return (
@@ -91,7 +93,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <AccountNav />
-        <div className="pt-6">{children}</div>
+        <div className="pt-6"><Activity />{children}</div>
       </div>
       {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>

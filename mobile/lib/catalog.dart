@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:uuid/uuid.dart';
 import 'package:video_player/video_player.dart';
 
 import 'stock_api.dart';
@@ -22,9 +24,10 @@ class CatalogButton extends StatelessWidget {
 }
 
 class Catalog extends StatefulWidget {
-  const Catalog(this.api, this.edit, {super.key});
+  const Catalog(this.api, this.edit, {super.key, this.initialBarcode});
   final StockApi api;
   final bool edit;
+  final String? initialBarcode;
   @override
   State<Catalog> createState() => _Catalog();
 }
@@ -63,11 +66,11 @@ class _Catalog extends State<Catalog> {
   Future<void> open(Map row) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ProductPage(
-          widget.api,
-          widget.edit,
-          Map<String, dynamic>.from(row),
-        ),
+        builder: (_) => ProductPage(widget.api, widget.edit, {
+          ...Map<String, dynamic>.from(row),
+          if (row.isEmpty && widget.initialBarcode != null)
+            'barcode': widget.initialBarcode,
+        }),
       ),
     );
     if (mounted && widget.edit) await load();
@@ -110,6 +113,20 @@ class _Catalog extends State<Catalog> {
               itemBuilder: (_, i) {
                 final p = rows[i] as Map;
                 return ListTile(
+                  leading: p['imageKey']?.toString().isNotEmpty == true
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            widget.api.absoluteUrl(p['imageKey'].toString()),
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.precision_manufacturing_outlined,
+                            ),
+                          ),
+                        )
+                      : const Icon(Icons.precision_manufacturing_outlined),
                   title: Text(
                     (p['name' + suffix] ??
                             p['nameEn'] ??
@@ -117,7 +134,19 @@ class _Catalog extends State<Catalog> {
                             p['code'])
                         .toString(),
                   ),
-                  subtitle: Text(p['code']),
+                  subtitle: Text(
+                    [
+                          p['code'],
+                          p['barcode'],
+                          p['stockCode'],
+                          p['nsn'],
+                          p['partNumber'],
+                        ]
+                        .where((value) => value != null && '$value'.isNotEmpty)
+                        .join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   onTap: () => open(p),
                 );
               },
@@ -168,6 +197,7 @@ class _ProductPage extends State<ProductPage> {
   static const fields = [
     'code',
     'stockCode',
+    'barcode',
     'nsn',
     'partNumber',
     'platform',
@@ -177,11 +207,13 @@ class _ProductPage extends State<ProductPage> {
     'nameEn',
     'nameAr',
     'nameRu',
+    'nameUk',
     'specTr',
     'specFr',
     'specEn',
     'specAr',
     'specRu',
+    'specUk',
     'imageKey',
     'sortOrder',
   ];
@@ -226,6 +258,12 @@ class _ProductPage extends State<ProductPage> {
     }
   }
 
+  void generateBarcode() {
+    p['barcode'] =
+        'SEM-${Uuid().v4().replaceAll('-', '').substring(0, 12).toUpperCase()}';
+    setState(() {});
+  }
+
   String? mime(XFile f) => const {
     'mp4': 'video/mp4',
     'jpeg': 'image/jpeg',
@@ -256,9 +294,10 @@ class _ProductPage extends State<ProductPage> {
         input: {if (p['id'] != null) 'id': p['id'], 'product': product},
       ) as Map;
       p['id'] = saved['id'];
+      var primaryImageAdded = false;
       while (files.isNotEmpty) {
         final f = files.first;
-        await widget.api.call(
+        final uploaded = await widget.api.call(
           'inventory.attachMedia',
           mutation: true,
           input: {
@@ -267,8 +306,21 @@ class _ProductPage extends State<ProductPage> {
             'contentType': mime(f),
             'dataBase64': base64Encode(await f.readAsBytes()),
           },
-        );
+        ) as Map;
+        if (mime(f)?.startsWith('image/') == true &&
+            (p['imageKey'] == null || p['imageKey'].toString().isEmpty)) {
+          p['imageKey'] = uploaded['url'];
+          product['imageKey'] = uploaded['url'];
+          primaryImageAdded = true;
+        }
         files.removeAt(0);
+      }
+      if (primaryImageAdded) {
+        await widget.api.call(
+          'inventory.saveProduct',
+          mutation: true,
+          input: {'id': p['id'], 'product': product},
+        );
       }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -291,13 +343,54 @@ class _ProductPage extends State<ProductPage> {
           padding: const EdgeInsets.all(18),
           children: [
             if (!widget.edit) ...[
-              Text(
-                p['nameEn'] ?? p['nameFr'] ?? '',
-                style: Theme.of(context).textTheme.titleLarge,
+              Builder(
+                builder: (context) {
+                  final lang = Localizations.localeOf(context).languageCode;
+                  final suffix = lang[0].toUpperCase() + lang.substring(1);
+                  final name =
+                      p['name$suffix'] ??
+                      p['nameEn'] ??
+                      p['nameTr'] ??
+                      p['nameFr'] ??
+                      p['code'];
+                  final spec =
+                      p['spec$suffix'] ??
+                      p['specEn'] ??
+                      p['specTr'] ??
+                      p['specFr'];
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.toString(),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 5),
+                      Text('${s['productCode']}: ${p['code'] ?? '—'}'),
+                      if (p['stockCode'] != null)
+                        Text('${s['stockCode']}: ${p['stockCode']}'),
+                      if (p['barcode'] != null)
+                        Text('${s['barcode']}: ${p['barcode']}'),
+                      if (p['nsn'] != null) Text('NSN: ${p['nsn']}'),
+                      if (p['partNumber'] != null)
+                        Text('P/N: ${p['partNumber']}'),
+                      if (p['platform'] != null)
+                        Text('${s['platform']}: ${p['platform']}'),
+                      if (spec != null &&
+                          spec.toString().trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(spec.toString()),
+                      ],
+                      const SizedBox(height: 14),
+                      _ProductPhoto(
+                        url: p['imageKey']?.toString(),
+                        api: widget.api,
+                        height: 260,
+                      ),
+                    ],
+                  );
+                },
               ),
-              Text(p['specEn'] ?? p['specFr'] ?? ''),
-              if (p['imageKey'] != null)
-                Image.network(widget.api.absoluteUrl(p['imageKey'])),
               FutureBuilder(
                 future: media,
                 builder: (context, snapshot) {
@@ -311,18 +404,43 @@ class _ProductPage extends State<ProductPage> {
                             m['url'] != p['imageKey'])
                           m['contentType'] == 'video/mp4'
                               ? ClipPlayer(widget.api.absoluteUrl(m['url']))
-                              : Image.network(widget.api.absoluteUrl(m['url'])),
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: _ProductPhoto(
+                                    url: m['url']?.toString(),
+                                    api: widget.api,
+                                    height: 220,
+                                  ),
+                                ),
                     ],
                   );
                 },
               ),
             ] else ...[
-              for (final k in fields)
+              for (final k in fields.where((key) => key != 'barcode'))
                 TextFormField(
                   initialValue: p[k]?.toString(),
                   decoration: InputDecoration(labelText: k),
                   onChanged: (v) => p[k] = v,
                 ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      key: ValueKey('barcode-${p['barcode'] ?? ''}'),
+                      initialValue: p['barcode']?.toString(),
+                      decoration: InputDecoration(labelText: s['barcode']),
+                      onChanged: (v) => p['barcode'] = v,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: s['generateBarcode'],
+                    onPressed: generateBarcode,
+                    icon: const Icon(Icons.qr_code_2),
+                  ),
+                ],
+              ),
               DropdownButtonFormField<String>(
                 initialValue: p['category'] ?? categories.first,
                 items: [
@@ -351,11 +469,31 @@ class _ProductPage extends State<ProductPage> {
                   ],
                 ),
               for (final f in files)
-                ListTile(
-                  title: Text(f.name),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => setState(() => files.remove(f)),
+                Card(
+                  child: ListTile(
+                    leading: mime(f)?.startsWith('image/') == true
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              File(f.path),
+                              width: 54,
+                              height: 54,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : const Icon(Icons.video_file_outlined, size: 34),
+                    title: Text(
+                      f.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '${(File(f.path).lengthSync() / 1024 / 1024).toStringAsFixed(1)} MiB',
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() => files.remove(f)),
+                    ),
                   ),
                 ),
               if (error != null) Text(error!),
@@ -364,6 +502,101 @@ class _ProductPage extends State<ProductPage> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ProductPhoto extends StatelessWidget {
+  const _ProductPhoto({
+    required this.url,
+    required this.api,
+    required this.height,
+  });
+
+  final String? url;
+  final StockApi api;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl = url == null || url!.isEmpty ? null : api.absoluteUrl(url!);
+    return GestureDetector(
+      onTap: imageUrl == null
+          ? null
+          : () => showDialog<void>(
+              context: context,
+              builder: (context) => Dialog.fullscreen(
+                child: Scaffold(
+                  backgroundColor: const Color(0xFF10141B),
+                  appBar: AppBar(
+                    backgroundColor: const Color(0xFF10141B),
+                    foregroundColor: Colors.white,
+                    leading: IconButton(
+                      tooltip: AppStrings.of(context)['close'],
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ),
+                  body: Center(
+                    child: InteractiveViewer(
+                      minScale: 1,
+                      maxScale: 8,
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white54,
+                          size: 60,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      child: Container(
+        height: height,
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF2FC),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: imageUrl == null
+            ? const Icon(
+                Icons.precision_manufacturing_outlined,
+                color: Color(0xFF2588D8),
+                size: 54,
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.broken_image_outlined,
+                      color: Color(0xFF758197),
+                      size: 48,
+                    ),
+                  ),
+                  const Positioned(
+                    right: 10,
+                    bottom: 10,
+                    child: CircleAvatar(
+                      radius: 16,
+                      backgroundColor: Color(0xCC14264B),
+                      child: Icon(
+                        Icons.zoom_in_rounded,
+                        color: Colors.white,
+                        size: 19,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

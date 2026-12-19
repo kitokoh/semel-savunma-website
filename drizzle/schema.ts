@@ -151,6 +151,8 @@ export const products = pgTable(
     partNumber: text("part_number"),
     /** Code stock du site d'origine (« Stok Kodu »). */
     stockCode: text("stock_code"),
+    /** Code-barres de stock imprimé, indépendant des références métier. */
+    barcode: text("barcode"),
     category: text("category").notNull(), // hydraulique | mecanique | electromecanique | transmission | structure
     platform: text("platform").notNull(), // M113 A2 / A3
     /** Rameaux de plateforme (slugs de `product_categories`). */
@@ -183,6 +185,7 @@ export const products = pgTable(
   },
   (t) => [
     uniqueIndex("products_code_uq").on(t.code),
+    uniqueIndex("products_barcode_uq").on(t.barcode),
     index("products_category_idx").on(t.category),
     index("products_active_idx").on(t.active),
     index("products_nsn_idx").on(t.nsn),

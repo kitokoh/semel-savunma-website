@@ -18,7 +18,7 @@ Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 - **API** : tRPC sur Hono (`/trpc`)
 - **Base** : PostgreSQL 17 via Drizzle ORM ; la console PostgreSQL de la VDS a affiché le client `psql 17.12` le 16 décembre 2026. La version exacte du serveur reste à confirmer avec `SELECT version()`.
 - **Auth** : e-mail / mot de passe, cookie de session, rôles `user` / `admin`
-- **E-mail** : Resend (API HTTP sortante)
+- **E-mail** : [Postfix sur VDS](docs/communication-vds.md) et Resend pour les brouillons marketing
 
 ---
 
@@ -30,7 +30,7 @@ Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
 | Accès API | tRPC, TanStack Query, Zod | Contrats typés, validation et appels client |
 | Serveur | Node.js, Hono | API, sessions, médias et rendu HTML SEO |
 | Données | PostgreSQL, Drizzle ORM | Comptes, catalogue, CMS et commandes |
-| E-mail | Resend (facultatif) | Notifications de devis et de commandes |
+| E-mail | VDS · Postfix | Notifications de devis et de commandes |
 | Production | Docker Compose sur VDS Verinox, Caddy | Application Node/Hono, PostgreSQL persistant et migrations Drizzle |
 
 ```mermaid
@@ -40,7 +40,8 @@ flowchart LR
   Hono --> Drizzle["Drizzle ORM"]
   Drizzle --> PostgreSQL[("PostgreSQL")]
   Hono -->|"pré-rendu SEO"| Browser
-  Hono -. "optionnel · API HTTP" .-> Resend["Resend"]
+  Hono --> Postfix["Postfix · VDS"]
+  Hono -. "brouillons marketing" .-> Resend["Resend"]
   Docker["Production : VDS Verinox<br/>Caddy · Docker Compose"] --> Hono
 ```
 
@@ -342,12 +343,7 @@ robots, client pour les humains).
 ## Fonctionnalités
 
 ### 1. Formulaire de devis → e-mail réel
-`POST /trpc/quotes.submit` enregistre la demande **puis** envoie deux e-mails via
-Resend : une notification au bureau commercial et un accusé de réception au
-demandeur. Chaque envoi est journalisé (`quote_requests.email_sent`,
-`email_error`). Si la clé est absente, la demande est **quand même enregistrée**
-et l'interface le dit explicitement — elle n'affiche jamais « e-mail envoyé »
-quand rien n'est parti.
+`POST /trpc/quotes.submit` enregistre la demande puis tente une alerte interne via le VDS. Le client reçoit la réponse commerciale après intervention du bureau. La remise au relais est journalisée séparément de la demande. Voir [la procédure VDS](docs/communication-vds.md).
 
 ### 2. Multilingue TR / FR / EN / AR / RU
 - Dictionnaire complet dans `client/src/i18n/dictionary.ts` (5 langues, ~450 clés).
@@ -390,13 +386,12 @@ Variables d'environnement (Web Admin → Secrets) :
 
 | Clé | Rôle |
 |---|---|
-| `RESEND_API_KEY` | envoi réel des e-mails |
+| `RESEND_API_KEY` | brouillons marketing uniquement |
 | `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@semelsavunma.com`) |
-| `QUOTE_FROM_EMAIL` | expéditeur vérifié chez Resend |
+| `VDS_MAIL_ENABLED` | activer après recette du relais local |
 | `SITE_URL` | URL publique canonique (défaut `https://semelsavunma.com.tr`) |
 
-Sans `RESEND_API_KEY`, tout le reste fonctionne : les demandes et commandes sont
-enregistrées et visibles dans l'admin, seul l'envoi d'e-mail est désactivé.
+Sans relais local, les demandes restent enregistrées. Aucun transfert automatique vers Resend.
 
 `DATABASE_URL` et `JWT_SECRET` ne sont **obligatoires qu'en production**. Sur un
 poste de développement, l'application démarre sans elles : le site public

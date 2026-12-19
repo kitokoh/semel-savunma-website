@@ -13,6 +13,10 @@ www.semelsavunma.com.tr, semelsavunma.com.tr {
   reverse_proxy app:3000
 }
 
+mail.semelsavunma.com.tr {
+  respond 404
+}
+
 193.111.76.178 {
   tls {
     issuer acme {
