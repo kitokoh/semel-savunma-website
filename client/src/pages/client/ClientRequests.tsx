@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
@@ -5,6 +6,7 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { useSupportCopy } from "./supportCopy";
 import { Link } from "wouter";
+import { ProductQuickView } from "@/components/ProductQuickView";
 
 /**
  * Mes demandes de devis.
@@ -18,6 +20,7 @@ export default function ClientRequests() {
   const { t, locale } = useI18n();
   const l = useSupportCopy();
   const { user } = useAuth();
+  const [productCode, setProductCode] = useState<string | null>(null);
 
   // `quotes.adminList` est réservée aux administrateurs : un client ne peut pas
   // l'appeler. On interroge donc la route publique de suivi par e-mail, qui
@@ -86,7 +89,7 @@ export default function ClientRequests() {
                     {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                   </td>
                   <td className="font-mono text-[0.6875rem] text-ink" dir="ltr">
-                    {r.productCode ?? "—"}
+                    {r.productCode ? <button type="button" onClick={() => setProductCode(r.productCode)} className="hover:text-brand hover:underline" aria-label={`${t("detail.open")} ${r.productCode}`}>{r.productCode}</button> : "—"}
                   </td>
                   <td className="text-muted-foreground">{r.quantity ?? "—"}</td>
                   <td>
@@ -106,6 +109,7 @@ export default function ClientRequests() {
           </table>
         </div>
       )}
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AccountShell>
   );
 }

@@ -7,6 +7,7 @@ import { LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
+import { ProductQuickView } from "@/components/ProductQuickView";
 
 type Draft = {
   code: string;
@@ -62,6 +63,7 @@ const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "E
 export default function AdminProducts() {
   const { t, locale } = useI18n();
   const [search, setSearch] = useState("");
+  const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [page, setPage] = useState(1);
   // Langue dont le nom manque sur la fiche : « toutes les langues » par défaut.
@@ -256,7 +258,9 @@ export default function AdminProducts() {
               {rows.map((p) => (
                 <tr key={p.id}>
                   <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
-                    {p.code}
+                    <button type="button" onClick={() => setProductCode(p.code)} className="hover:underline" aria-label={`${t("detail.open")} ${p.code}`}>
+                      {p.code}
+                    </button>
                   </td>
                   <td className="max-w-[18rem]">
                     <p className="truncate text-sm text-paper/85">{pickLocalized(p, "name", locale)}</p>
@@ -497,6 +501,7 @@ export default function AdminProducts() {
           </div>
         </div>
       )}
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AdminShell>
   );
 }

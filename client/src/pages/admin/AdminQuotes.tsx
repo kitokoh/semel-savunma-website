@@ -5,6 +5,7 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { useSupportCopy } from "../client/supportCopy";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
+import { ProductQuickView } from "@/components/ProductQuickView";
 
 const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
@@ -19,6 +20,7 @@ export default function AdminQuotes() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [productCode, setProductCode] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [batchOpen, setBatchOpen] = useState(false);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -166,10 +168,9 @@ export default function AdminQuotes() {
                   <td className="max-w-[16rem]">
                     <p className="truncate text-sm text-paper/80">{r.message}</p>
                     {r.productCode && (
-                      <p className="font-mono text-[0.625rem] text-brand" dir="ltr">
-                        {r.productCode}
-                        {r.quantity ? ` × ${r.quantity}` : ""}
-                      </p>
+                      <button type="button" onClick={() => setProductCode(r.productCode)} className="font-mono text-start text-[0.625rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${r.productCode}`}>
+                        {r.productCode}{r.quantity ? ` × ${r.quantity}` : ""}
+                      </button>
                     )}
                   </td>
                   <td>
@@ -330,6 +331,7 @@ export default function AdminQuotes() {
       )}
 
       {batchOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="batch-quote-title"><div className="absolute inset-0 bg-ink/80" onClick={() => setBatchOpen(false)} aria-hidden="true" /><div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-5 text-paper"><div className="mb-4 flex justify-between gap-4"><div><p className="eyebrow">{t("adm.selectedCount")}: {selectedRows.length}</p><h3 id="batch-quote-title" className="font-display text-xl">{t("adm.sendSelected")}</h3></div><button type="button" onClick={() => setBatchOpen(false)} aria-label={t("adm.close")} className="text-2xl">×</button></div><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label><label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label></div><div className="my-4 divide-y divide-paper/10">{selectedRows.map((row) => <label key={row.id} className="grid items-center gap-2 py-3 sm:grid-cols-[1fr_10rem]"><span className="text-sm">{row.productCode || t("adm.priceMissing")}<span className="block text-xs text-paper/45">{row.fullName} · {row.quantity || "—"}</span></span><input required type="number" min="0.01" step="0.01" value={amounts[row.id] ?? suggestedAmount(row.productCode)} onChange={(e) => setAmounts((v) => ({ ...v, [row.id]: e.target.value }))} aria-label={`${t("adm.quotePrice")} ${row.productCode ?? ""}`} className="input w-full border-paper/20 bg-ink text-paper" /></label>)}</div><label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>{quotationFeedback && <p role="status" className="mt-3 text-sm text-brand-soft">{quotationFeedback}</p>}<div className="mt-5 flex justify-end"><button type="button" disabled={sendBatch.isPending} onClick={sendSelected} className="btn btn--primary">{sendBatch.isPending ? t("adm.saving") : t("adm.sendSelected")}</button></div></div></div>}
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AdminShell>
   );
 }
