@@ -1,0 +1,62 @@
+name: Vérification publique SEMEL
+on:
+  push:
+    branches: [qa/public-2026-12-19]
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Vérifier les sites publics
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen, Request
+          from urllib.error import HTTPError
+          from urllib.parse import urlparse,urljoin
+          from html.parser import HTMLParser
+          import json
+          issues=[]
+          class Assets(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.files=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=="script" and a.get("src"): self.files.append(a["src"])
+                  if tag=="link" and a.get("rel")=="stylesheet": self.files.append(a["href"])
+          def check(host,path,expected=200):
+              try:
+                  url="https://"+host+path
+                  with urlopen(Request(url,headers={"User-Agent":"SEMEL-release-verification"}),timeout=12) as r:
+                      typ=r.headers.get_content_type()
+                      data=r.read(4000000)
+                      print(host,path,r.status,typ,len(data),urlparse(r.url).hostname)
+                      assert r.status==expected and len(data)>20
+                      if host.endswith(".tr"): assert urlparse(r.url).hostname.endswith("semelsavunma.com.tr")
+                      if path=="/api/health":
+                          j=json.loads(data)
+                          print("version",j.get("version"),"db",j["db"]["status"],j["db"].get("applied"))
+                          assert j["ok"] and j["db"]["status"]=="ok"
+                      elif "/assets/" in path:
+                          assert typ in ("text/css","text/javascript","application/javascript")
+                      else:
+                          assert typ=="text/html"
+                          if path=="/fr/blog":
+                              assets=Assets()
+                              assets.feed(data.decode())
+                              files=[f for f in assets.files if f.startswith("/assets/")]
+                              assert files
+                              for f in files[:6]: check(host,f)
+              except HTTPError as e:
+                  print(host,path,e.code)
+                  if e.code!=expected:issues.append(path)
+              except Exception as e:
+                  print(host,path,type(e).__name__,str(e)[:80])
+                  issues.append(path)
+          h="semelsavunma.com.tr"
+          for p in ["/api/health","/fr/blog","/uk/urunler","/tr/urunler","/en/urunler","/ar/urunler","/ru/urunler"]:check(h,p)
+          for d in ["www.semelsavunma.com.tr","semelsavunma.com"]:check(d,"/api/health")
+          for p in ["/api/admin/mobile/latest.apk","/api/admin/mobile/client/latest.apk"]:check(h,p,401)
+          assert not issues,issues
+          PY
