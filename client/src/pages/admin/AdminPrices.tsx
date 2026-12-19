@@ -2,12 +2,14 @@ import { useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
+import { ProductQuickView } from "@/components/ProductQuickView";
 
 const today = new Date().toISOString().slice(0, 10);
 
 export default function AdminPrices() {
   const { t } = useI18n();
   const [term, setTerm] = useState("");
+  const [productCode, setProductCode] = useState<string | null>(null);
   // `currency` typée comme l'entrée du routeur : un état `string` obligerait à
   // caster à chaque envoi.
   const [draft, setDraft] = useState<{ productCode: string; amount: string; currency: "EUR" | "TRY" | "USD" | "GBP"; validFrom: string; validUntil: string; note: string }>(
@@ -52,7 +54,8 @@ export default function AdminPrices() {
 
     <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h3 className="font-display text-lg text-paper">{t("adm.priceHistory")}</h3><input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t("adm.search")} className="input max-w-xs border-paper/20 bg-ink text-paper" /></div>
     {prices.isLoading ? <p className="py-8 text-sm text-paper/50">{t("adm.loading")}</p> : prices.isError ? <p role="alert" className="py-8 text-sm text-red-300">{prices.error.message}</p> : (
-      <div className="overflow-x-auto border border-paper/15 bg-steel"><table className="dtable text-paper"><thead><tr className="[&>th]:border-paper/15 [&>th]:text-paper/45"><th>{t("adm.reference")}</th><th>{t("adm.unitPrice")}</th><th>{t("adm.validFrom")}</th><th>{t("adm.validUntil")}</th><th>{t("adm.internalNote")}</th></tr></thead><tbody className="[&>tr]:border-paper/10">{(prices.data ?? []).map((p) => <tr key={p.id}><td><span className="font-mono text-brand-soft">{p.code}</span><p className="text-xs text-paper/45">{p.name}</p></td><td className="font-mono">{p.amount} {p.currency}</td><td className="font-mono text-xs">{p.validFrom}</td><td className="font-mono text-xs">{p.validUntil ?? "—"}</td><td className="max-w-xs text-xs text-paper/60">{p.note || "—"}</td></tr>)}</tbody></table>{prices.data?.length === 0 && <p className="p-6 text-sm text-paper/45">{t("adm.noPrices")}</p>}</div>
+      <div className="overflow-x-auto border border-paper/15 bg-steel"><table className="dtable text-paper"><thead><tr className="[&>th]:border-paper/15 [&>th]:text-paper/45"><th>{t("adm.reference")}</th><th>{t("adm.unitPrice")}</th><th>{t("adm.validFrom")}</th><th>{t("adm.validUntil")}</th><th>{t("adm.internalNote")}</th></tr></thead><tbody className="[&>tr]:border-paper/10">{(prices.data ?? []).map((p) => <tr key={p.id}><td><button type="button" onClick={() => setProductCode(p.code)} className="font-mono text-brand-soft hover:underline" aria-label={`${t("detail.open")} ${p.code}`}>{p.code}</button><p className="text-xs text-paper/45">{p.name}</p></td><td className="font-mono">{p.amount} {p.currency}</td><td className="font-mono text-xs">{p.validFrom}</td><td className="font-mono text-xs">{p.validUntil ?? "—"}</td><td className="max-w-xs text-xs text-paper/60">{p.note || "—"}</td></tr>)}</tbody></table>{prices.data?.length === 0 && <p className="p-6 text-sm text-paper/45">{t("adm.noPrices")}</p>}</div>
     )}
+    <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
   </AdminShell>;
 }

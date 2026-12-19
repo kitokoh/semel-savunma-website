@@ -1,6 +1,6 @@
 # Semel Savunma — site & portail
 
-Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU)** avec
+Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU / UK)** avec
 **CMS intégré** pour éditer tout le contenu sans toucher au code, formulaire de
 devis avec envoi d'e-mail réel, espace client (commandes + suivi) et espace
 d'administration.
@@ -72,6 +72,16 @@ Les détails et diagrammes sont dans
 [données](./docs/architecture/data-model.md) et
 [sécurité / rôles](./docs/architecture/security.md).
 
+Les constats métier et le suivi de finalisation sont dans
+[`AUDIT_GLOBAL_SEMEL_SAVUNMA.md`](./AUDIT_GLOBAL_SEMEL_SAVUNMA.md),
+[`ARCHITECTURE_FONCTIONNELLE.md`](./ARCHITECTURE_FONCTIONNELLE.md),
+[`ADMIN_UX_REDESIGN.md`](./ADMIN_UX_REDESIGN.md),
+[`MODULE_PROSPECTION.md`](./MODULE_PROSPECTION.md),
+[`WORKFLOW_COMMANDES_EXPORT.md`](./WORKFLOW_COMMANDES_EXPORT.md),
+[`PLAN_EXECUTION.md`](./PLAN_EXECUTION.md),
+[`RAPPORT_TESTS.md`](./RAPPORT_TESTS.md) et
+[`CHANGELOG_IMPLEMENTATION.md`](./CHANGELOG_IMPLEMENTATION.md).
+
 ### Déploiement de production sur le VDS Verinox
 
 La production fonctionne sur le VDS Verinox (`193.111.76.178`) avec Docker
@@ -86,7 +96,9 @@ release GitHub explicitement autorisé (`[deploy-production]`) ou par un
 lancement manuel autorisé pour un tag. Le workflow sauvegarde PostgreSQL,
 applique les migrations et n’active le nouveau code qu’après les contrôles de
 santé : vérifier `/api/health` et obtenir `db.status: ok` avant de considérer le
-déploiement terminé. Guide opérationnel détaillé :
+déploiement terminé. Le workflow persiste aussi la version et le commit du release
+dans la configuration VDS, afin que `/api/health` continue de refléter la version
+active après un redémarrage ou une recréation du conteneur. Guide opérationnel détaillé :
 [`docs/architecture/deployment.md`](./docs/architecture/deployment.md).
 
 Les **visuels produit** sont uniformisés par

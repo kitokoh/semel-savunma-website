@@ -55,6 +55,21 @@ jobs:
           MIGRATION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/check-migrations.mjs
 
+      - name: Validate production release metadata updater
+        run: |
+          set -euo pipefail
+          test_env="$RUNNER_TEMP/semel-production.env"
+          printf 'POSTGRES_PASSWORD=keep-this-secret\nCUSTOM_SETTING=preserve-me\n' > "$test_env"
+          python3 scripts/persist-production-release.py v2026.12.19-test 0123456789abcdef0123456789abcdef01234567 --file "$test_env"
+          python3 scripts/persist-production-release.py v2026.12.19-test 0123456789abcdef0123456789abcdef01234567 --file "$test_env"
+          grep -Fx 'POSTGRES_PASSWORD=keep-this-secret' "$test_env"
+          grep -Fx 'CUSTOM_SETTING=preserve-me' "$test_env"
+          grep -Fx 'SITE_URL=https://semelsavunma.com.tr' "$test_env"
+          grep -Fx 'APP_VERSION=v2026.12.19-test' "$test_env"
+          grep -Fx 'COMMIT_SHA=0123456789abcdef0123456789abcdef01234567' "$test_env"
+          test "$(grep -c '^APP_VERSION=' "$test_env")" -eq 1
+          test "$(grep -c '^COMMIT_SHA=' "$test_env")" -eq 1
+
       - name: Run tests
         run: pnpm test
 
@@ -344,11 +359,10 @@ jobs:
           set -euo pipefail
           release_sha="$1"
           apk_changed="$2"
-          if grep -q '^SITE_URL=' /opt/semel/.env; then
-            sed -i 's|^SITE_URL=.*|SITE_URL=https://semelsavunma.com.tr|' /opt/semel/.env
-          else
-            printf '\nSITE_URL=https://semelsavunma.com.tr\n' >> /opt/semel/.env
-          fi
+          release_tag="$3"
+          [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$release_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$ ]]
+          python3 "/opt/semel/releases/$release_sha/scripts/persist-production-release.py" "$release_tag" "$release_sha"
           cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           mkdir -p /opt/semel/backups
@@ -377,7 +391,6 @@ jobs:
             test -s /opt/semel/downloads/mobile/latest-client.apk
           fi
           cd "/opt/semel/releases/$release_sha"
-          release_tag="$3"
           export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
           "${compose[@]}" up -d db
           docker image inspect semel-app:latest semel-migrate:latest >/dev/null
