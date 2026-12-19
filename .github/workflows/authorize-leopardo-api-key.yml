@@ -37,7 +37,7 @@ jobs:
           printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Add only the Leopardo API public key to root authorized_keys
+      - name: Use the Semel deploy account to add only the Leopardo API key for root
         shell: bash
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -46,13 +46,13 @@ jobs:
         run: |
           set -euo pipefail
           [[ -n "${VPS_HOST}" ]] || { echo "Missing Semel VPS_HOST." >&2; exit 1; }
-          [[ "${VPS_USER}" == "root" ]] || { echo "Semel VPS_USER is not root; refusing to edit another account." >&2; exit 1; }
+          [[ -n "${VPS_USER}" ]] || { echo "Missing Semel VPS_USER." >&2; exit 1; }
           PORT="${VPS_SSH_PORT:-22}"
           ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=20 -i ~/.ssh/semel_vps -p "${PORT}" \
-            "${VPS_USER}@${VPS_HOST}" 'bash -se' <<'REMOTE'
+            "${VPS_USER}@${VPS_HOST}" 'sudo -n bash -se' <<'REMOTE'
           set -euo pipefail
-          [[ "$(id -u)" == "0" ]] || { echo "SSH did not open a root shell." >&2; exit 1; }
+          [[ "$(id -u)" == "0" ]] || { echo "Non-interactive sudo did not open a root shell." >&2; exit 1; }
           install -o root -g root -m 700 -d /root/.ssh
           [[ ! -L /root/.ssh/authorized_keys ]] || { echo "Refusing a symlinked authorized_keys file." >&2; exit 1; }
           touch /root/.ssh/authorized_keys
