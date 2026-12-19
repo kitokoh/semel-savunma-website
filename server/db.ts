@@ -1,3 +1,4 @@
+import { purchaseStatuses } from "../shared/mobile";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
@@ -766,6 +767,12 @@ async function attachItems<T extends { id: string }>(rows: T[]) {
   return rows.map((r) => ({ ...r, items: byOrder.get(r.id) ?? [] }));
 }
 
+export async function hasClientPurchase(userId: string) {
+  const rows = await db.select({ id: orders.id }).from(orders)
+    .where(and(eq(orders.userId, userId), inArray(orders.status, purchaseStatuses))).limit(1);
+  return rows.length > 0;
+}
+
 export async function listOrdersByUser(userId: string) {
   const rows = await db
     .select()
@@ -1418,6 +1425,11 @@ export async function getActivePriceForCode(code: string, onDate = new Date().to
 export async function getQuoteById(id: string) {
   const [row] = await db.select().from(quoteRequests).where(eq(quoteRequests.id, id)).limit(1);
   return row ?? null;
+}
+
+export async function markQuotationEmail(id: string, publishedAt: Date, emailId: string) {
+  await db.update(quoteRequests).set({ quotationEmailId: emailId })
+    .where(and(eq(quoteRequests.id, id), eq(quoteRequests.quotationSentAt, publishedAt)));
 }
 
 export async function saveQuoteResponse(input: { id: string; amount: string; currency: string; validUntil: string; note?: string | null; emailId?: string | null }) {

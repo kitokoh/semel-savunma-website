@@ -613,6 +613,22 @@ export const mediaBlobs = pgTable("media_blobs", {
 // Parité avec le site d'origine : avis produits, virements, newsletter
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Private correspondence and product returns, scoped through the order line. */
+export const orderSupport = pgTable("order_support", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  itemId: uuid("item_id").notNull().references(() => orderItems.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  quantity: integer("quantity"),
+  message: text("message").notNull(),
+  status: text("status").notNull().default("new"),
+  reply: text("reply"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("support_item_idx").on(t.itemId),
+  uniqueIndex("support_active_return").on(t.itemId).where(sql`"kind" = 'return' AND "status" IN ('new','processing','approved')`),
+]);
+
 /**
  * Avis laissés sur une fiche produit — repris de l'onglet « Yorumlar » du site
  * d'origine. Un avis est publié par défaut et l'administration peut le masquer;

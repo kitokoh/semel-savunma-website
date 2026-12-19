@@ -9,7 +9,7 @@ import { env } from "../_core/env";
  * d identité, préfixé par « oauth. » (oauth.google, oauth.facebook…).
  */
 export type MessagingProvider = "resend" | "whatsapp" | "firebase";
-export type IntegrationProvider = MessagingProvider | `oauth.${string}`;
+export type IntegrationProvider = MessagingProvider | "openrouter" | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {
@@ -52,7 +52,7 @@ export async function saveIntegration(input: { provider: IntegrationProvider; se
 }
 
 export async function listIntegrationStatuses() {
-  const providers: IntegrationProvider[] = ["resend", "whatsapp", "firebase"];
+  const providers: IntegrationProvider[] = ["resend", "whatsapp", "firebase", "openrouter"];
   const rows = await db.select().from(integrationSettings);
   return providers.map((provider) => {
     const row = rows.find((item) => item.provider === provider);

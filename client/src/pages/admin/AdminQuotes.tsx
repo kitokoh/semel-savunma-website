@@ -2,6 +2,7 @@ import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
+import { useSupportCopy } from "../client/supportCopy";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,7 @@ const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
 export default function AdminQuotes() {
   const { t } = useI18n();
+  const l = useSupportCopy();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -39,7 +41,8 @@ export default function AdminQuotes() {
   const sendBatch = trpc.quotes.sendQuotationBatch.useMutation({
     onSuccess: (result) => {
       const errors = result.results.filter((r) => !r.sent).map((r) => r.detail).filter(Boolean).join(" · ");
-      setQuotationFeedback(`${result.sent} ${t("adm.quoteBatchDone")} ${result.failed}${errors ? ` — ${errors}` : ""}`);
+      const published = result.results.filter(r => r.published).length;
+      setQuotationFeedback(`${l.published} · ${published} / ${result.results.length} — ${result.sent} ${t("adm.quoteBatchDone")} ${result.failed}${errors ? ` — ${errors}` : ""}`);
       if (!result.failed) { setBatchOpen(false); setSelected([]); }
       void quotes.refetch();
     },

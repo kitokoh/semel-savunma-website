@@ -23,12 +23,30 @@ class StockApi {
 
   static const _storage = FlutterSecureStorage();
   static const _cookieKey = 'semel_session_cookie';
-  static const _queueKey = 'semel_pending_operations_v1';
+  String? _operatorId;
+  Future<void> _tail = Future.value();
+
+  Future<T> _serialized<T>(Future<T> Function() work) {
+    final result = _tail.then((_) => work());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  void identifyOperator(String id) => _operatorId = id;
+
+  String get _queueKey {
+    if (_operatorId == null)
+      throw const ApiException('Session magasin requise.');
+    return 'semel_pending_operations_v1_$_operatorId';
+  }
+
   static const _cookieName = String.fromEnvironment(
     'SESSION_COOKIE_NAME',
     defaultValue: 'app_session_app',
   );
   final Dio _dio;
+
+  Future<bool> hasSession() => _storage.containsKey(key: _cookieKey);
 
   String get baseUrl => _dio.options.baseUrl;
   String absoluteUrl(String path) =>
@@ -57,11 +75,10 @@ class StockApi {
 
   Future<Uint8List> getBinary(String path) async {
     final options = Options(responseType: ResponseType.bytes);
-    await _attachCookie(options);
-    final response = await _dio.get<List<int>>(
-      path.startsWith('http') ? path : path,
-      options: options,
-    );
+    if (Uri.parse(baseUrl).resolve(path).origin == Uri.parse(baseUrl).origin) {
+      await _attachCookie(options);
+    }
+    final response = await _dio.get<List<int>>(path, options: options);
     if (response.statusCode == null ||
         response.statusCode! >= 400 ||
         response.data == null) {
@@ -101,8 +118,17 @@ class StockApi {
         },
     );
     final data = response.data;
+    if (path == 'inventory.record' &&
+        response.statusCode == 400 &&
+        data is Map &&
+        data['error'] != null) {
+      throw MovementRejected(
+        _errorMessage(data) ?? 'Mouvement refusé.',
+        Map<String, dynamic>.from(input as Map),
+      );
+    }
     if (response.statusCode == 401 || response.statusCode == 403) {
-      throw ApiException(
+      throw AccessDenied(
         _errorMessage(data) ??
             'Accès refusé. Vérifiez votre compte et son accès au magasin.',
       );
@@ -120,7 +146,7 @@ class StockApi {
     final result = data['result'];
     if (result is Map && result['data'] is Map) {
       final payload = result['data'];
-      return payload['json'] ?? payload;
+      return payload.containsKey('json') ? payload['json'] : payload;
     }
     return result;
   }
@@ -168,47 +194,99 @@ class StockApi {
     return null;
   }
 
-  Future<void> logout() async {
+  Future<void> logout() => _serialized(() async {
+    _operatorId = null;
     try {
       await call('auth.logout', mutation: true);
     } catch (_) {}
     await _storage.delete(key: _cookieKey);
-  }
+  });
 
   Future<List<Map<String, dynamic>>> pendingOperations() async {
     final raw = await _storage.read(key: _queueKey);
     if (raw == null) return [];
     try {
-      return (jsonDecode(raw) as List)
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      return (jsonDecode(raw) as List).cast<Map<String, dynamic>>().toList();
     } catch (_) {
-      await _storage.delete(key: _queueKey);
-      return [];
+      throw const ApiException(
+        'File locale illisible. Les données sont conservées.',
+      );
     }
   }
 
-  Future<int> queueOperation(Map<String, dynamic> operation) async {
+  Future<int> recordMovement(
+    Map<String, dynamic> operation,
+  ) => _serialized(() async {
     final pending = await pendingOperations();
+    if (pending.any(
+      (item) => item['operationId'] == operation['operationId'],
+    )) {
+      return pending.length;
+    }
+    // Persist the id before sending so an interrupted request can be replayed.
     pending.add(operation);
     await _storage.write(key: _queueKey, value: jsonEncode(pending));
-    return pending.length;
+    if (pending.length > 1) return pending.length;
+    try {
+      await _sendMovement(operation);
+    } on AccessDenied {
+      await _storage.write(key: _queueKey, value: '[]');
+      rethrow;
+    } on MovementRejected {
+      // The form is still open and the operator can correct the input.
+      await _storage.write(key: _queueKey, value: '[]');
+      rethrow;
+    } on DioException {
+      return pending.length;
+    } on ApiException {
+      return pending.length;
+    }
+    await _storage.write(key: _queueKey, value: '[]');
+    return 0;
+  });
+
+  Future<void> _sendMovement(Map<String, dynamic> operation) async {
+    final result = await call(
+      'inventory.record',
+      input: operation,
+      mutation: true,
+    );
+    if (result is! Map || result['movementId'] == null) {
+      throw const ApiException('Mouvement non confirmé.');
+    }
   }
 
-  Future<int> syncOperations() async {
-    final pending = await pendingOperations();
-    final unsynced = <Map<String, dynamic>>[];
-    for (final operation in pending) {
-      try {
-        await call('inventory.record', input: operation, mutation: true);
-      } catch (_) {
-        unsynced.add(operation);
-      }
-    }
-    await _storage.write(key: _queueKey, value: jsonEncode(unsynced));
-    return unsynced.length;
+  Future<bool> hasLegacyOperations() async {
+    final raw = await _storage.read(key: 'semel_pending_operations_v1');
+    return raw != null && raw != '[]';
   }
+
+  Future<void> discardRejected(String operationId) => _serialized(() async {
+    final pending = await pendingOperations();
+    if (pending.isEmpty || pending.first['operationId'] != operationId) return;
+    pending.removeAt(0);
+    await _storage.write(key: _queueKey, value: jsonEncode(pending));
+  });
+
+  Future<int> syncOperations() => _serialized(() async {
+    final pending = await pendingOperations();
+    while (pending.isNotEmpty) {
+      // Preserve dependencies (e.g. receipt before issue), even on a timeout.
+      await _sendMovement(pending.first);
+      pending.removeAt(0);
+      await _storage.write(key: _queueKey, value: jsonEncode(pending));
+    }
+    return pending.length;
+  });
+}
+
+class AccessDenied extends ApiException {
+  const AccessDenied(super.message);
+}
+
+class MovementRejected extends ApiException {
+  const MovementRejected(super.message, this.operation);
+  final Map<String, dynamic> operation;
 }
 
 class ApiException implements Exception {
