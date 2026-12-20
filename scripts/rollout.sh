@@ -19,6 +19,24 @@ wait_ready() {
   done
   return 1
 }
+wait_mailbox() {
+  local container=$1
+  for i in {1..15}; do
+    # Probe from the actual unprivileged app container, not the host. The
+    # Unix endpoint emits only a status and never reads or sends any mail.
+    if docker exec "$container" node -e '
+      const req=require("node:http").request({socketPath:"/bridge/mail.sock",path:"/health",method:"HEAD"},res=>{
+        res.resume(); process.exitCode=res.statusCode===204?0:1;
+      });
+      req.on("error",()=>{process.exitCode=1;});
+      req.setTimeout(2500,()=>{req.destroy();process.exitCode=1;});
+      req.end();
+    '; then return 0; fi
+    sleep 2
+  done
+  echo "Mailbox readiness failed: private bridge unavailable from the app." >&2
+  return 1
+}
 reload() { dc exec -T caddy caddy reload --config - --adapter caddyfile; }
 api_caddyfile="${PWD}/Caddyfile.production"
 bash scripts/ensure-leopardo-api-caddy-route.sh prepare "${api_caddyfile}"
@@ -29,7 +47,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   echo "Starting candidate $candidate for release $sha"
   grep -q 'reverse_proxy app:3000' Caddyfile.production
   dc run -d --no-deps --name "$candidate" app
-  if ! wait_ready "$candidate" "$sha"; then docker rm -f "$candidate"; exit 1; fi
+  if ! wait_ready "$candidate" "$sha" || ! wait_mailbox "$candidate"; then docker rm -f "$candidate"; exit 1; fi
   sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
   # Leave the candidate serving traffic if replacing the stable service fails.
   # The stable service uses the same Compose project and image tag across
@@ -39,6 +57,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   stable="$(dc ps -q app)"
   echo "Stable container after forced recreation: ${stable:0:12}"
   wait_ready "$stable" "$sha"
+  wait_mailbox "$stable"
   reload < Caddyfile.production
   if ! verify_public_routes; then
     sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
@@ -53,6 +72,7 @@ else
   stable="$(dc ps -q app)"
   echo "Stable container after forced recreation: ${stable:0:12}"
   wait_ready "$stable" "$sha"
+  wait_mailbox "$stable"
   verify_public_routes
 fi
 caddy_id="$(dc ps -q caddy)"

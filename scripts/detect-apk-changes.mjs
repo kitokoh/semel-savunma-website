@@ -1,0 +1,212 @@
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { transformSync } from "esbuild";
+
+const SHA = /^[0-9a-f]{40}$/;
+const releaseTag = /^v\d{4}\.\d{2}\.\d{2}-[1-9]\d*$/;
+const workflow = ".github/workflows/ci.yml";
+const router = "server/routers.ts";
+const appDependencies = [
+  "@hono/node-server", "@hono/trpc-server", "@neondatabase/serverless", "@trpc/server",
+  "bcryptjs", "drizzle-orm", "hono", "jose", "pg", "superjson", "zod",
+];
+const adminRouterProps = new Set([
+  "localMailDraftStatus", "cloudMailDraftStatus", "cloudMailProviderSettings",
+  "updateCloudMailProvider", "mailDraftPreferences", "saveMailDraftPreferences",
+  "cloudMailDraft", "localMailDraft", "productionBackupStatus", "setProductionBackupEnabled",
+]);
+const adminImports = new Set([
+  "./mailbox", "./services/cloud-mail-draft", "./services/cloud-mail-draft-settings",
+  "./services/local-mail-draft", "./services/mail-draft-preferences",
+  "./services/production-backups", "../shared/mail-draft-preferences",
+]);
+// Exact reviewed transitions for this Mailbox extension. The shared
+// Firebase credential reader keeps its default behavior; only the dedicated
+// maildraft rows request tolerance. The proxy change is mailbox.send-only,
+// and the compose change adds only drafting variables. Do not extend this
+// exception to other revisions of any of these shared files.
+const reviewedWebOnly = new Map([
+  [workflow, [
+    "709baea4b3285086a07910e9792997af7487155d", "af0c0293568f1819b379d963ae42af4a83a471d5",
+  ]],
+  ["scripts/rollout.sh", [
+    "28263d986e96ec705f7876b6dca0680ba4fee7cf", "d0d71e0f625846bdad22de0d5ae9124073b184c1",
+  ]],
+  ["server/services/integration-settings.ts", [
+    "82b9e5ad0daecd424c568696df5746670e15d0c9", "cf8a92ef39ab62b1af21be63190f84e6505018ee",
+  ]],
+  ["Caddyfile.production", [
+    "c24e1059b0855e8bd73485b6831be051dd2e25d0", "f7076fbaeb6302912c1a809ca5f27983f464a323",
+  ]],
+  ["docker-compose.production.yml", [
+    "fe1456f1f39cf15ccc6a398a6645593580db4b9d", "21b273d8d01d31775a5810d9f13beee7a0dd4f3e",
+  ]],
+]);
+const adminOnlyFiles = new Set([
+  "server/mailbox.ts", "server/blog.ts", "server/blog-router.ts", "server/seo.ts",
+  "server/services/local-mail-draft.ts", "server/services/cloud-mail-draft.ts",
+  "server/services/cloud-mail-draft-settings.ts", "server/services/mail-draft-preferences.ts",
+  "server/services/production-backups.ts", "shared/mail-draft-preferences.ts",
+  "shared/mailAI.ts", "shared/mailboxAttachments.ts", "shared/template-features.json",
+]);
+
+function runner(cwd) {
+  return (...args) => execFileSync("git", args, {
+    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 32 * 1024 * 1024,
+  });
+}
+function isCommit(git, value) {
+  if (!SHA.test(value ?? "") || /^0+$/.test(value)) return false;
+  try { return git("rev-parse", "--verify", value + "^{commit}").trim() === value; }
+  catch { return false; }
+}
+function isAncestor(git, a, b) {
+  try { git("merge-base", "--is-ancestor", a, b); return true; }
+  catch { return false; }
+}
+function previousRelease(git, current) {
+  for (const tag of git("tag", "--merged", current, "--sort=-version:refname").trim().split("\n")) {
+    if (!releaseTag.test(tag)) continue;
+    const base = git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}").trim();
+    if (base !== current && isCommit(git, base) && isAncestor(git, base, current)) return base;
+  }
+  return "";
+}
+function normalizeRouter(source) {
+  return transformSync(source, { loader: "ts", format: "esm", logLevel: "silent" }).code;
+}
+function skipAdminProps(source, name, canSkip) {
+  // esbuild emits simple property identifiers at exactly two spaces. Do
+  // not try to project dynamic properties, spreads or multiline templates.
+  const pattern = new RegExp("^const " + name + " = router\\(\\{\\n([\\s\\S]*?)^\\}\\);$", "gm");
+  const matches = [...source.matchAll(pattern)];
+  if (matches.length !== 1) return undefined;
+  const match = matches[0];
+  const body = match[1];
+  if (body.includes(String.fromCharCode(96))) return undefined;
+  const props = [...body.matchAll(/^  ([a-zA-Z_][a-zA-Z_0-9]*): /gm)];
+  if (props[0]?.index !== 0 || body.split("\n").some(line =>
+    /^  \S/.test(line) && !/^  (?:[a-zA-Z_][a-zA-Z_0-9]*: |[})\]])/.test(line))) return undefined;
+  const kept = props.map((property, i) => {
+    const chunk = body.slice(property.index, props[i + 1]?.index ?? body.length);
+    return canSkip(property[1], chunk.slice(property[0].length)) ? "" : chunk;
+  }).join("");
+  const offset = match.index + match[0].indexOf(body);
+  return source.slice(0, offset) + kept + source.slice(offset + body.length);
+}
+function routerProjection(source) {
+  // Type-only edits do not enter the mobile protocol. Compare canonical JS
+  // after removing only known, independently scoped admin Mailbox/backup
+  // handlers. A parser failure or unfamiliar router shape forces Android.
+  let projected = skipAdminProps(normalizeRouter(source), "integrationsRouter",
+    (name, value) => adminRouterProps.has(name) && /^(adminProcedure|superAdminProcedure)\b/.test(value));
+  if (!projected) return undefined;
+  projected = skipAdminProps(projected, "appRouter", (name, value) =>
+    name === "mailbox" && /^mailboxRouter,?\s*$/.test(value));
+  if (!projected) return undefined;
+  const all = [...projected.matchAll(/^import \{ ([^\n]+) \} from "([^"\n]+)";$/gm)]
+    .filter(match => adminImports.has(match[2]));
+  const outsideImports = all.reduce((code, match) => code.replace(match[0], ""), projected);
+  for (const match of all) {
+    // Preserve any known import still referenced by a shared/mobile handler.
+    const localNames = match[1].split(", ").map(item => item.split(" as ").at(-1));
+    if (localNames.every(name => /^\w+$/.test(name) && !new RegExp("\\b" + name + "\\b").test(outsideImports))) {
+      projected = projected.replace(match[0], "");
+    }
+  }
+  return normalizeRouter(projected);
+}
+
+function androidRecipe(source) {
+  const body = source.match(/^  build-android:\r?\n([\s\S]*?)(?=^  [\w-]+:\r?$|(?![\s\S]))/m)?.[1];
+  const deploy = source.match(/^  deploy-vps:\r?\n([\s\S]*?)(?=^  [\w-]+:\r?$|(?![\s\S]))/m)?.[1];
+  if (!body || !deploy || !/^    runs-on:/m.test(body) || !/^    steps:/m.test(body)) return undefined;
+  // Keep the entire build recipe and runner environment, not just Flutter
+  // files. Scheduling expressions for the Android job don't enter the APK.
+  const build = body.replace(/^    (?:name|needs|if):[^\r\n]*(?:\r?\n)/gm, "");
+  // A behavior change to APK artifact transfer, validation or activation is
+  // mobile-related even if Android source stays the same. Unrelated web build
+  // steps do not enter this projection.
+  const publish = deploy.split(/\r?\n/).filter(line => /apk|android|keystore/i.test(line)).join("\n");
+  return build.replaceAll("\r\n", "\n") + "\n" + publish;
+}
+
+function compatibilityChange(path, read, blob) {
+  const audited = reviewedWebOnly.get(path);
+  if (audited && audited.every((expected, index) => expected === blob(path, !!index))) return false;
+  if (path === workflow || path === router || path === "package.json") {
+    const before = read(path, false);
+    const after = read(path, true);
+    let project;
+    if (path === workflow) project = androidRecipe;
+    if (path === router) project = routerProjection;
+    if (path === "package.json") project = source => {
+      const deps = JSON.parse(source).dependencies ?? {};
+      return JSON.stringify(appDependencies.map(key => deps[key]));
+    };
+    const a = project(before);
+    const b = project(after);
+    if (a === undefined || b === undefined) throw new Error("Unsupported contract/build layout");
+    return a !== b;
+  }
+  if (/^mobile\/(?:README\.md|ios\/)/.test(path)) return false;
+  if (path.startsWith("mobile/")) return true;
+  if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path) || adminOnlyFiles.has(path)) return false;
+  // The Flutter apps call the shared auth, data, inventory, support, storage,
+  // media and push APIs. New/unclassified API or schema changes remain guarded.
+  return /^(?:server\/|drizzle\/|shared\/|\.github\/workflows\/(?:android|mobile)[^/]*\.)/.test(path) || audited !== undefined;
+}
+
+export function decideApk({ cwd, current, before, event, deployed, production, forced, requireRetain }) {
+  const block = reason => ({ apk: null, retained: "", reason });
+  const build = reason => requireRetain ? block("web-only release cannot build Android: " + reason)
+    : { apk: true, retained: "", reason };
+  const git = runner(cwd);
+  try {
+    if (!isCommit(git, current)) return block("invalid target revision");
+    if (forced) return build("explicit Android rebuild");
+    let base;
+    if (production) {
+      if (!["release", "workflow_dispatch"].includes(event) || !isCommit(git, deployed)) {
+        return block("no verified deployed APK pair in repository history");
+      }
+      base = deployed;
+    } else if (event === "release" || event === "workflow_dispatch") {
+      base = previousRelease(git, current);
+    } else if (event === "push" || event === "pull_request") {
+      base = before;
+    } else {
+      return block("unrecognized CI event");
+    }
+    if (!isCommit(git, base) || !isAncestor(git, base, current)) return block("no valid prior release or event commit to compare");
+    const changes = git("diff", "--name-only", "--no-renames", "-z", base, current, "--").split("\0").filter(Boolean);
+    const read = (path, target) => git("show", (target ? current : base) + ":" + path);
+    const blob = (path, target) => {
+      try { return git("rev-parse", "--verify", (target ? current : base) + ":" + path).trim(); }
+      catch { return ""; }
+    };
+    if (changes.some(path => compatibilityChange(path, read, blob))) return build("native source or mobile compatibility change");
+    return { apk: false, retained: production ? base : "", reason: "no Android or mobile compatibility change" };
+  } catch {
+    return block("comparison could not be verified");
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const result = decideApk({
+    cwd: process.cwd(), current: process.env.APK_CURRENT, before: process.env.APK_BEFORE,
+    event: process.env.GITHUB_EVENT_NAME, deployed: process.env.APK_DEPLOYED,
+    production: process.env.APK_PRODUCTION === "true", forced: process.env.APK_FORCE === "true",
+    requireRetain: process.env.APK_REQUIRE_RETAIN === "true",
+  });
+  if (result.apk === null) {
+    console.error("::error::Android decision could not be verified: " + result.reason +
+      ". No APK will be compiled or replaced. Restore the verified APK pair or compare against a valid Git revision." +
+      " For an intentional first publication or approved Android replacement, use force_android or [rebuild-android].");
+    process.exitCode = 1;
+  } else {
+    console.error("Android decision: " + result.reason);
+    console.log("apk=" + result.apk);
+    console.log("retained=" + result.retained);
+  }
+}

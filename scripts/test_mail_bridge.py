@@ -5,6 +5,7 @@ import tempfile
 import io
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 import mail_bridge as mail
 
@@ -211,6 +212,24 @@ class MailTests(unittest.TestCase):
                                "inbox_sender_unverified": "1", "sent_to": "0"})
         with patch.object(mail, "CONTACT_EXPORT_LIMIT", 1):
             self.assertEqual(self.call("contactsExport"), {"too_many":True})
+
+    def test_health_checks_private_transport_without_reading_or_sending_messages(self):
+        handler = object.__new__(mail.Handler)
+        handler.path = "/health"
+        handler.server = SimpleNamespace(db=self.db)
+        with patch.object(handler, "send_response") as status, patch.object(handler, "end_headers"), \
+                patch.object(mail, "handle", side_effect=AssertionError("health must not open mail")):
+            handler.do_HEAD()
+            status.assert_called_once_with(503)
+            for account in mail.ACCOUNTS:
+                (mail.MAIL / account / "cur").mkdir()
+            status.reset_mock()
+            handler.do_HEAD()
+            status.assert_called_once_with(204)
+            handler.path = "/"
+            status.reset_mock()
+            handler.do_HEAD()
+            status.assert_called_once_with(404)
 
     def test_unix_http_rejects_declared_size_before_reading_payload(self):
         handler = object.__new__(mail.Handler)
