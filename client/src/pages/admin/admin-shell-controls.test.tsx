@@ -69,6 +69,26 @@ test("the sticky admin row contains one page heading, activity and the Mailbox b
   expect(html).toContain("Options du compte : Fixture office");
 });
 
+test("the localized skip link is before navigation and targets a focusable named section on each page", () => {
+  for (const locale of LOCALES) {
+    mock.locale = locale;
+    for (const location of ["/admin/mailbox", "/admin/integrations"]) {
+      mock.location = location;
+      const html = renderToStaticMarkup(<AdminShell><button>Page control</button></AdminShell>);
+      const firstLink = html.match(/<a href="#([^"]+)"[^>]*>([^<]+)<\/a>/);
+      const headingId = html.match(/<h1 id="([^"]+)"/)?.[1];
+      expect(firstLink?.[1]).toBeTruthy();
+      expect(firstLink?.[2]).toBeTruthy();
+      if (locale === "fr") expect(firstLink?.[2]).toBe("Aller au contenu principal");
+      if (locale === "ar") expect(firstLink?.[2]).toBe("انتقل إلى المحتوى الرئيسي");
+      expect(firstLink?.index).toBeLessThan(html.indexOf("<nav"));
+      expect(headingId).toBeTruthy();
+      expect(html).toContain(`<section id="${firstLink?.[1]}" tabindex="-1" aria-labelledby="${headingId}"`);
+      expect(html.indexOf("Page control")).toBeGreaterThan(html.indexOf(`<section id="${firstLink?.[1]}"`));
+    }
+  }
+});
+
 test("account disclosure exposes localized cookie, language and logout controls in all six languages", () => {
   for (const locale of LOCALES) {
     mock.locale = locale;

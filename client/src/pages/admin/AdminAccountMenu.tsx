@@ -34,11 +34,13 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave }:
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const firstAction = useRef<HTMLButtonElement>(null);
   const groupId = useId();
   const name = user.name || user.email || accountLabels[locale];
 
   useEffect(() => {
     if (!open) return;
+    firstAction.current?.focus();
     function onOutside(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
     }
@@ -46,7 +48,7 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave }:
     return () => document.removeEventListener("pointerdown", onOutside);
   }, [open]);
 
-  const action = "flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-sm font-medium text-white/90 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
+  const action = "flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-sm font-medium leading-snug text-white/90 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft";
 
   return <div className="relative" ref={root}
     onKeyDown={event => dismissAccountOnEscape(event, open, () => {
@@ -68,20 +70,21 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave }:
         <span className="block truncate text-sm font-semibold text-white" dir="auto" title={name}>{name}</span>
         {user.role && <span className="mt-0.5 block truncate font-mono text-[0.625rem] uppercase tracking-wider text-white/55">{user.role}</span>}
       </span>
-      <ChevronDown className={`h-4 w-4 shrink-0 text-white/65 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      <ChevronDown className={`h-4 w-4 shrink-0 text-white/65 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
     </button>
     <div id={groupId} role="group" aria-label={accountLabels[locale]} hidden={!open}
-      className="absolute inset-x-0 bottom-full z-10 mb-2 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-xl border border-white/15 bg-[#172747] p-2 shadow-xl shadow-slate-950/35">
-      <button type="button" className={action} onClick={() => {
+      className="absolute inset-x-0 bottom-full z-10 mb-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain scroll-py-2 rounded-xl border border-white/15 bg-[#172747] p-2 shadow-xl shadow-slate-950/40">
+      <button ref={firstAction} type="button" className={action} onClick={() => {
         setOpen(false);
         if (trigger.current) onCookies(trigger.current);
       }}>
         <Cookie className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{t("footer.cookies")}</span>
+        <span className="min-w-0 break-words">{t("footer.cookies")}</span>
       </button>
       <label className="my-1 block rounded-lg px-2.5 py-1.5 text-sm text-white/90">
         <span className="mb-1 flex items-center gap-2 font-medium">
-          <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />{t("lang.label")}
+          <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{t("lang.label")}</span>
         </span>
         <select value={locale} onChange={event => {
           const next = event.currentTarget.value as Locale;
@@ -96,14 +99,16 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave }:
         </select>
       </label>
       <Link href="/" onClick={onLeave} className={`${action} sm:hidden`}>
-        <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />{t("adm.backToSite")}
+        <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">{t("adm.backToSite")}</span>
       </Link>
       <button type="button" className={`${action} border-t border-white/10`} onClick={() => {
         setOpen(false);
         trigger.current?.focus();
         void onLogout();
       }}>
-        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />{t("nav.logout")}
+        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">{t("nav.logout")}</span>
       </button>
     </div>
   </div>;

@@ -37,7 +37,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
-import type { TranslationKey } from "@/i18n/dictionary";
+import type { Locale, TranslationKey } from "@/i18n/dictionary";
 import { getAdminLabelOverride, type AdminLabelOverrides } from "@shared/admin-interface-labels";
 import { cn } from "@/lib/utils";
 import { isAdminPageActive } from "./admin-route-title";
@@ -48,6 +48,15 @@ type NavGroup = {
   key: "adm.navCommunication" | "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "adm.navAdministration";
   items: readonly NavItem[];
 };
+
+const skipToPage = {
+  tr: "Ana içeriğe geç",
+  fr: "Aller au contenu principal",
+  en: "Skip to main content",
+  ar: "انتقل إلى المحتوى الرئيسي",
+  ru: "Перейти к основному содержанию",
+  uk: "Перейти до основного вмісту",
+} satisfies Record<Locale, string>;
 
 const DASHBOARD: NavItem = { href: "/admin", key: "adm.dashboard", icon: LayoutDashboard };
 
@@ -172,6 +181,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [location, navigate] = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavId = useId();
+  const pageHeadingId = useId();
+  const pageContentId = useId();
+  const pageContent = useRef<HTMLElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
   const mobileClose = useRef<HTMLButtonElement>(null);
   const mobilePanel = useRef<HTMLElement>(null);
@@ -233,6 +245,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <main className="min-h-screen bg-[#eef1f6] text-ink">
+      <a href={`#${pageContentId}`} hidden={showAdminNav && mobileNavOpen}
+        onClick={event => {
+          if (!isAdminNavSelection(event) || !pageContent.current) return;
+          event.preventDefault();
+          pageContent.current.focus({ preventScroll: true });
+          pageContent.current.scrollIntoView({ block: "start" });
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:max-w-[calc(100vw-1.5rem)] focus:rounded-lg focus:bg-slate-950 focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-soft">
+        {skipToPage[locale]}
+      </a>
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[264px] flex-col border-e border-white/5 bg-[#101b33] text-paper shadow-2xl shadow-ink/20 lg:flex">
         <div className="flex h-[76px] items-center border-b border-white/[0.08] px-5">
           <Brand light />
@@ -258,7 +280,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>}
-            <h1 className="min-w-0 break-words font-display text-base font-semibold leading-tight tracking-tight text-[#152541] sm:text-xl">
+            <h1 id={pageHeadingId} className="min-w-0 break-words font-display text-base font-semibold leading-tight tracking-tight text-[#152541] sm:text-xl">
               {pageTitle}
             </h1>
           </div>
@@ -272,9 +294,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div className="mx-auto max-w-[1700px] px-3 py-3 sm:px-5 lg:px-8 lg:py-5">
-          <div className="min-h-[65vh] rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] sm:p-5 lg:rounded-[1.35rem] lg:p-7">
+          <section id={pageContentId} ref={pageContent} tabIndex={-1} aria-labelledby={pageHeadingId}
+            className="min-h-[65vh] scroll-mt-24 rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5 lg:rounded-[1.35rem] lg:p-7">
             {children}
-          </div>
+          </section>
         </div>
       </div>
 
