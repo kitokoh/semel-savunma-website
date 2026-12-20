@@ -366,6 +366,28 @@ class MailTests(unittest.TestCase):
         mock.assert_not_called()
         self.assertEqual(self.db.execute("select count(*) from sent").fetchone()[0], 0)
 
+    @patch("mail_bridge.Relay")
+    def test_sender_display_name_preserves_each_smtp_envelope(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.queue = "ABC"
+        for account in ("info", "contact"):
+            with self.subTest(account=account):
+                relay.send_message.reset_mock()
+                self.call("send", account=account, to="test@example.com", subject="Bonjour",
+                          body="Message", nonce=str(mail.uuid.uuid4()))
+                relay.send_message.assert_called_once()
+                call = relay.send_message.call_args
+                address = account + mail.DOMAIN
+                expected = f"From: SEMEL Savunma <{address}>".encode("ascii")
+                wire = call.args[0].as_bytes(policy=mail.policy.SMTP)
+                self.assertIn(expected, wire.split(b"\r\n"))
+                header = mail.BytesHeaderParser(policy=mail.policy.default).parsebytes(wire)["From"]
+                self.assertEqual(len(header.addresses), 1)
+                self.assertEqual(header.addresses[0].display_name, "SEMEL Savunma")
+                self.assertEqual(header.addresses[0].addr_spec, address)
+                self.assertEqual(call.kwargs, {"from_addr": address, "to_addrs": ["test@example.com"]})
+
     @patch.object(mail.Relay, "_get_socket")
     def test_smtp_conversation_and_queue_tracking(self, connect):
         sock = connect.return_value
@@ -375,7 +397,7 @@ class MailTests(unittest.TestCase):
         self.call("send", account="contact", to="test@example.com", subject="Bonjour",
                   body="Réponse", nonce=str(mail.uuid.uuid4()), messageId="<thread@example.com>")
         wire = b"".join(c.args[0] for c in sock.sendall.call_args_list)
-        self.assertIn(b"From: contact@semelsavunma.com.tr", wire)
+        self.assertIn(b"From: SEMEL Savunma <contact@semelsavunma.com.tr>\r\n", wire)
         self.assertIn(b"In-Reply-To: <thread@example.com>", wire)
         self.assertEqual(self.db.execute("select queue from sent").fetchone()[0], "ABC123")
 

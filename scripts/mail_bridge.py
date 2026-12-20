@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from email import errors, policy
 from email.message import EmailMessage
 from email.parser import BytesHeaderParser, BytesParser
-from email.utils import formatdate, parseaddr
+from email.utils import formataddr, formatdate, parseaddr
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -546,7 +546,7 @@ def submit(db, account, data):
             return {"id": key}
         raise ValueError()
     msg = EmailMessage(policy=policy.SMTP)
-    msg["From"], msg["To"], msg["Subject"] = account + DOMAIN, dest, subject
+    msg["From"], msg["To"], msg["Subject"] = formataddr(("SEMEL Savunma", account + DOMAIN)), dest, subject
     msg["Date"], msg["Message-ID"] = formatdate(usegmt=True), "<" + key + DOMAIN + ">"
     if thread:
         msg["In-Reply-To"] = msg["References"] = thread
