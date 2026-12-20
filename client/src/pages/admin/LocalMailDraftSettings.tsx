@@ -1,0 +1,71 @@
+import { Link } from "wouter";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+
+const COPY = {
+  fr: {
+    title: "Brouillons d’e-mail · IA locale",
+    ready: "Activé dans la configuration du serveur",
+    missing: "Non configuré sur le serveur",
+    unavailable: "État indisponible",
+    info: "Seules les notes saisies pour un brouillon sont traitées sur le serveur. Aucun message de la boîte n’est lu par le modèle, et aucun brouillon n’est expédié automatiquement.",
+    go: "Ouvrir la messagerie",
+  },
+  en: {
+    title: "Email drafts · Local AI",
+    ready: "Enabled in the server configuration",
+    missing: "Not configured on the server",
+    unavailable: "Status unavailable",
+    info: "Only notes entered for a draft are processed on the server. The model does not read your mailbox and drafts are never sent automatically.",
+    go: "Open mailbox",
+  },
+  tr: {
+    title: "E-posta taslakları · Yerel yapay zekâ",
+    ready: "Sunucu yapılandırmasında etkin",
+    missing: "Sunucuda yapılandırılmadı",
+    unavailable: "Duruma ulaşılamıyor",
+    info: "Yalnızca taslak için girilen notlar sunucuda işlenir. Model posta kutusunu okumaz ve taslaklar otomatik olarak gönderilmez.",
+    go: "Posta kutusunu aç",
+  },
+  ar: {
+    title: "مسودات البريد · ذكاء اصطناعي محلي",
+    ready: "مفعّل في إعدادات الخادم",
+    missing: "غير مهيأ على الخادم",
+    unavailable: "الحالة غير متوفرة",
+    info: "تُعالج على الخادم الملاحظات المُدخلة للمسودة فقط. لا يقرأ النموذج صندوق البريد ولا تُرسل المسودات تلقائيًا.",
+    go: "فتح صندوق البريد",
+  },
+  ru: {
+    title: "Черновики писем · локальный ИИ",
+    ready: "Включено в настройках сервера",
+    missing: "Не настроено на сервере",
+    unavailable: "Статус недоступен",
+    info: "На сервере обрабатываются только заметки для черновика. Модель не читает почтовый ящик, а черновики не отправляются автоматически.",
+    go: "Открыть почтовый ящик",
+  },
+  uk: {
+    title: "Чернетки листів · локальний ШІ",
+    ready: "Увімкнено в налаштуваннях сервера",
+    missing: "Не налаштовано на сервері",
+    unavailable: "Стан недоступний",
+    info: "На сервері обробляються лише нотатки для чернетки. Модель не читає поштову скриньку, а чернетки не надсилаються автоматично.",
+    go: "Відкрити поштову скриньку",
+  },
+} as const;
+
+export default function LocalMailDraftSettings() {
+  const { locale, t } = useI18n();
+  const copy = COPY[locale] ?? COPY.en;
+  const status = trpc.integrations.localMailDraftStatus.useQuery();
+
+  return (
+    <section className="mt-5 border border-paper/15 bg-steel p-5">
+      <h3 className="font-display text-xl text-paper">{copy.title}</h3>
+      <p role="status" className={status.data?.configured ? "mt-1 text-xs text-emerald-300" : "mt-1 text-xs text-amber-200"}>
+        {status.isPending ? t("adm.loading") : status.isError ? copy.unavailable : status.data?.configured ? copy.ready : copy.missing}
+      </p>
+      <p className="mt-3 max-w-2xl text-sm text-paper/60">{copy.info}</p>
+      <Link href="/admin/mailbox" className="btn btn--ghost btn--sm mt-4">{copy.go}</Link>
+    </section>
+  );
+}

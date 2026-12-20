@@ -1,13 +1,11 @@
 import { z } from "zod";
-import { freeReplyRequest, openRouterEndpoint } from "../shared/mailAI";
 import { request as httpRequest } from "node:http";
 import { TRPCError } from "@trpc/server";
 import { router, adminProcedure } from "./_core/trpc";
 import { env } from "./_core/env";
-import { superAdminProcedure, isSuperAdmin } from "./permissions";
 import { outboundFetch } from "./_core/fetch";
 import { mailPreferences } from "./services/email";
-import { readIntegration, saveIntegration } from "./services/integration-settings";
+import { readIntegration } from "./services/integration-settings";
 
 const folder = z.enum(["inbox", "sent"]);
 const account = z.enum(["info","contact","resend"]);
@@ -88,13 +86,10 @@ export function plainBody(mail: {text?: string | null; html?: string | null}) {
 }
 
 export const mailboxRouter = router({
-  status: adminProcedure.query(async ({ctx}) => {
-    const [mail, ai] = await Promise.all([mailboxPreferences(), readIntegration("openrouter")]);
-    return { local: !!bridgePath(), configured: !!mail.apiKey, from: mail.from, ai: !!ai.secret, canEdit: isSuperAdmin(ctx.user.id) };
+  status: adminProcedure.query(async () => {
+    const mail = await mailboxPreferences();
+    return { local: !!bridgePath(), configured: !!mail.apiKey, from: mail.from };
   }),
-  configureAI: superAdminProcedure.input(z.object({key:z.string().trim().min(10).max(1000).nullable()}))
-    .mutation(({ctx,input}) => saveIntegration({provider:"openrouter", settings:{}, updatedBy:ctx.user.id,
-      secret:input.key ?? undefined, clearSecret:input.key === null})),
   list: adminProcedure.input(z.object({account,folder, after:z.uuid().optional()})).query(async ({input}) => {
     if (input.account !== "resend") return local("list",input,listSchema);
     const params = new URLSearchParams({limit:"25"});
@@ -122,12 +117,5 @@ export const mailboxRouter = router({
       from,to:[input.to],subject:input.subject,text:input.body,
       ...(input.messageId ? {headers:{"In-Reply-To":input.messageId, References:input.messageId}} : {}),
     },input.nonce);
-  }),
-  suggest: adminProcedure.input(z.object({excerpt:z.string().trim().min(1).max(8000)})).mutation(async ({input}) => {
-    const ai = await readIntegration("openrouter");
-    const result = await request(openRouterEndpoint,ai.secret,
-      z.object({choices:z.array(z.object({message:z.object({content:z.string().trim().min(1).max(16000)})})).min(1)}),
-      freeReplyRequest(input.excerpt));
-    return result.choices[0].message.content;
   }),
 });
