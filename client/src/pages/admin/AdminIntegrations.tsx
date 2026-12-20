@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
-import { MailAISettings } from "./AdminMailbox";
+import LocalMailDraftSettings from "./LocalMailDraftSettings";
 import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
 
 const COPY = {
@@ -103,7 +103,7 @@ export default function AdminIntegrations() {
             {(["greetings","news"] as const).map(template=><button key={template} className="btn btn--ghost btn--sm" disabled={draftCampaign.isPending} onClick={()=>draftCampaign.mutate({template})}>Resend · Brouillon / Taslak · {template}</button>)}
             <p role="status">{draftCampaign.error?.message??draftCampaign.data?.id}</p>
           </div></div>{panel("whatsapp")}{panel("firebase")}</div>}
-          <MailAISettings />
+          <LocalMailDraftSettings />
         </div>
       )}
     </AdminShell>

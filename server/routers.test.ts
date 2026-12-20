@@ -237,3 +237,23 @@ describe("communication boundaries",()=>{
     await expect(makeCaller(client).campaignDraft({template:"news"})).rejects.toMatchObject({code:"FORBIDDEN"});
   });
 });
+
+describe("local email draft entry point", () => {
+  it("keeps both generation and deployment status restricted to administrators", async () => {
+    await expect(makeCaller(anonymous).integrations.localMailDraftStatus()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(makeCaller(client).integrations.localMailDraftStatus()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(makeCaller(client).integrations.localMailDraft({ notes: "Synthetic test", locale: "en" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("is fail-closed when the local worker is not explicitly enabled", async () => {
+    vi.stubEnv("SEMEL_LOCAL_MAIL_DRAFTS_ENABLED", "false");
+    try {
+      await expect(makeCaller(admin).integrations.localMailDraftStatus()).resolves.toEqual({ configured: false });
+      await expect(makeCaller(admin).integrations.localMailDraft({ notes: "Synthetic test", locale: "en" }))
+        .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

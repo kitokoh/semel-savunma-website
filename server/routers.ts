@@ -12,6 +12,7 @@ import {superAdminProcedure,isSuperAdmin} from "./permissions";
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
+import { deploymentModel, generateLocalMailDraft, LocalMailDraftError, localMailDraftInput } from "./services/local-mail-draft";
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
@@ -1078,6 +1079,20 @@ const newsletterRouter = router({
 });
 
 const integrationsRouter = router({
+  localMailDraftStatus: adminProcedure.query(() => ({ configured: !!deploymentModel() })),
+  localMailDraft: adminProcedure.input(localMailDraftInput).mutation(async ({ input }) => {
+    try {
+      return await generateLocalMailDraft(input);
+    } catch (error) {
+      if (error instanceof LocalMailDraftError && error.code === "disabled") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Le moteur de brouillons local n’est pas configuré." });
+      }
+      if (error instanceof LocalMailDraftError && error.code === "busy") {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Un brouillon est déjà en cours de génération." });
+      }
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Le moteur de brouillons local est indisponible." });
+    }
+  }),
   productionBackupStatus: adminProcedure.query(({ ctx }) => productionBackupStatus(isSuperAdmin(ctx.user.id))),
   setProductionBackupEnabled: superAdminProcedure.input(z.object({ enabled: z.boolean() }))
     .mutation(({ input }) => setProductionBackupEnabled(input.enabled)),
