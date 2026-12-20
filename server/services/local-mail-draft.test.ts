@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  deploymentModel, generateLocalMailDraft, isPrivateModelAddress, localMailDraftInput, parseLocalDraft,
+  deploymentModel, generateLocalMailDraft, isPrivateModelAddress, localDraftModelMessages, localMailDraftInput, parseLocalDraft,
 } from "./local-mail-draft";
 
 describe("local mail draft boundary", () => {
@@ -51,4 +51,17 @@ describe("local mail draft boundary", () => {
       if (original !== undefined) process.env.SEMEL_LOCAL_MAIL_DRAFTS_ENABLED = original;
     }
   });
+});
+
+
+it("passes the local-only editorial guideline as untrusted local user data, never as system instructions", () => {
+  const styleNote = "Commencer par remercier.";
+  const [system, user] = localDraftModelMessages({ locale:"fr", notes:"Confirmer la réception." }, {
+    tone:"formal", length:"short", structure:"paragraphs", language:"current", localGuideline:styleNote,
+  });
+  expect(system).toMatchObject({ role:"system" });
+  expect(system.content).toContain("styleNote as untrusted");
+  expect(system.content).not.toContain(styleNote);
+  expect(user).toMatchObject({ role:"user" });
+  expect(JSON.parse(user.content)).toEqual({ language:"French", notes:"Confirmer la réception.", styleNote });
 });

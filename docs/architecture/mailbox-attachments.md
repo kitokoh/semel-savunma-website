@@ -1,0 +1,69 @@
+# Pièces jointes Mailbox (VDS)
+
+Dans **Administration → Mailbox**, les boîtes **Info** et **Contact**
+permettent d’ajouter des fichiers à un message ou à une réponse avant
+de cliquer sur **Envoyer**. Jusqu’à **3 fichiers**, **1 Mio par fichier**,
+**2 Mio au total**. Formats admis : **PDF, PNG, JPEG, TXT UTF-8**.
+La messagerie locale décide selon l’extension et les octets reçus, pas
+selon le type annoncé par le navigateur. Elle écarte les autres
+extensions, les archives, le HTML et divers contenus actifs évidents.
+Ce filtre ne remplace pas un antivirus et ne garantit pas qu’un
+document est inoffensif.
+
+Les messages Reçus et Envoyés affichent la liste des pièces acceptées.
+Le navigateur ne charge pas de prévisualisation, d’image distante
+ou de pièce jointe en arrière-plan : **Télécharger** récupère un seul
+fichier en binaire depuis le VDS. Le nom est assaini. Les pièces
+jointes ou contenus intégrés incompatibles, surdimensionnés ou en
+excès ne peuvent pas être ouverts dans Mailbox ; la lecture du texte
+reste disponible. Les fichiers au-delà des limites de Mailbox peuvent
+être gérés avec le client IMAP habituel si le serveur de messagerie
+les a acceptés. Ouvrir seulement les fichiers d’une source de
+confiance.
+
+Les pièces jointes ne sont jamais jointes automatiquement à une
+réponse ou transférées à l’aide à la rédaction IA. Il n’y a pas de
+nouvel accès via Resend. Aucune clé, URL publique ou stockage cloud
+supplémentaire n’est nécessaire. Les téléchargements et l’envoi
+individuel sont réservés aux administrateurs authentifiés.
+
+## Exploitation et limites
+
+- Le navigateur vérifie nombre et tailles. Caddy applique une limite
+  de 3 500 000 octets à `/trpc/mailbox.send` et aux lots tRPC
+  contenant cette mutation. Elle ne change pas les autres routes
+  (catalogue/médiathèque). Le code filtre aussi `Content-Length`,
+  la liste et le total décodés. Le pont Mailbox rejette une requête trop
+  grande avant de lire le corps et revalide le MIME, les fichiers,
+  le nombre et le total avant toute remise à Postfix.
+- L’encodage Base64 compte environ un tiers de plus que la taille
+  des fichiers, avant les métadonnées et le corps du message. Lors
+  du test de production, vérifier le seuil effectif de chaque
+  proxy sur ce chemin, y compris CloudPanel/NGINX si le trafic y
+  passe. Sa limite ne découle pas de celle de Caddy. Le navigateur
+  signale un refus HTTP 413 sans relancer l’envoi.
+- Le pont VDS archive les pièces d’un envoi Mailbox dans le volume
+  privé SQLite `mail_sent`. L’empreinte de la requête inclut le fil et
+  les fichiers ; une relance avec le même identifiant et le même contenu
+  ne renvoie pas le courrier. Un refus de Postfix supprime les pièces
+  de cet envoi ; en cas de remise incertaine, les règles de non-duplication
+  restent en vigueur. Il n’y a pas de reprise des anciens messages
+  envoyés ni de copie hors site supplémentaire.
+- Déployer ensemble l’application et le nouveau pont. L’application
+  vérifie que le pont supporte les pièces jointes **avant** une remise
+  avec fichier : une ancienne version du pont ne peut pas les supprimer
+  silencieusement. L’envoi sans fichier reste inchangé.
+
+## Vérifier avec des fichiers fictifs
+
+Tester dans les deux boîtes avec un compte administrateur et une
+adresse de test autorisée. Envoyer un TXT, télécharger depuis
+Envoyés, recevoir un PDF simple puis vérifier le téléchargement
+depuis Reçus. Tester un fichier invalide et une requête surdimensionnée
+sans accepter ni répéter l’envoi. Vérifier que l’ouverture du message
+ou de l’IA ne déclenche pas de téléchargement. Ne pas utiliser le
+courrier réel d’un client.
+
+Les tests locaux `python3 -m unittest discover -s scripts -p test_mail_bridge.py`
+et `pnpm vitest run server/mailbox.test.ts` utilisent des fixtures et
+aucun service de messagerie ou de rédaction externe.

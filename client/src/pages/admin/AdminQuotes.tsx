@@ -78,7 +78,6 @@ export default function AdminQuotes() {
   return (
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl font-semibold text-paper">{t("adm.quotes")}</h2>
         <input
           type="search"
           value={search}

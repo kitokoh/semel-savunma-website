@@ -63,7 +63,6 @@ export default function AdminUsers() {
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-paper">{t("adm.users")}</h2>
           {users.isSuccess && (
             <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
               {rows.length} {t("adm.total").toLowerCase()} · {adminCount} {t("adm.roleAdmin").toLowerCase()}

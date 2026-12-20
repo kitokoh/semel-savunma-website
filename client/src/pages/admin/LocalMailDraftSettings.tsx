@@ -1,6 +1,8 @@
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
+import { cloudDraftCopy, cloudProviders, type CloudProvider } from "./cloud-mail-draft-copy";
+import { CloudMailProviderControl } from "./CloudMailProviderControl";
 
 const COPY = {
   fr: {
@@ -57,8 +59,11 @@ export default function LocalMailDraftSettings() {
   const { locale, t } = useI18n();
   const copy = COPY[locale] ?? COPY.en;
   const status = trpc.integrations.localMailDraftStatus.useQuery();
+  const external = trpc.integrations.cloudMailProviderSettings.useQuery(undefined,{retry:false});
+  const cloud = cloudDraftCopy[locale];
 
   return (
+    <>
     <section className="mt-5 border border-paper/15 bg-steel p-5">
       <h3 className="font-display text-xl text-paper">{copy.title}</h3>
       <p role="status" className={status.data?.configured ? "mt-1 text-xs text-emerald-300" : "mt-1 text-xs text-amber-200"}>
@@ -67,5 +72,25 @@ export default function LocalMailDraftSettings() {
       <p className="mt-3 max-w-2xl text-sm text-paper/60">{copy.info}</p>
       <Link href="/admin/mailbox" className="btn btn--ghost btn--sm mt-4">{copy.go}</Link>
     </section>
+    <section className="mt-5 border border-paper/15 bg-steel p-5">
+      <h3 className="font-display text-xl text-paper">{cloud.title}</h3>
+      <p className="mt-2 max-w-2xl text-sm text-paper/70">{cloud.rule}</p>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        {(Object.keys(cloudProviders) as CloudProvider[]).map(key=>{
+          const state = external.data?.providers[key];
+          return <li key={key} className="rounded border border-paper/15 p-3">
+            <strong>{cloudProviders[key].label}</strong>
+            <p role="status" className={state?.enabled ? "text-xs text-emerald-300" : "text-xs text-amber-200"}>
+              {external.isPending ? t("adm.loading") : external.isError ? cloud.statusError : state?.enabled ? cloud.on : cloud.off}
+            </p>
+            <a className="mt-1 inline-block text-xs text-brand-soft underline" href={cloudProviders[key].privacy}
+              target="_blank" rel="noopener noreferrer">{cloud.terms}</a>
+            {state && <CloudMailProviderControl provider={key} state={state} canManage={!!external.data?.canManage}/>}
+          </li>;
+        })}
+      </ul>
+      <p className="mt-3 max-w-2xl text-xs text-paper/70">{cloud.account}</p>
+    </section>
+    </>
   );
 }

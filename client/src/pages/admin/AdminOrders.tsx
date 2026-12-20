@@ -51,7 +51,6 @@ export default function AdminOrders() {
     <AdminShell>
       <SupportInbox openOrder={setOpenId} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl font-semibold text-paper">{t("adm.orders")}</h2>
         <input
           type="search"
           value={search}

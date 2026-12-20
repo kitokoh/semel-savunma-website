@@ -19,6 +19,9 @@ const id = "a39999a6-88e3-48b1-888b-beaabcde1b33";
 test("mailbox permissions",async()=>{
   await expect(caller("user").list({account:"info",folder:"inbox"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").status()).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsList({})).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsUpdate({email:"fixture@example.com",status:"reviewed",category:"administrative"})).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsExport({})).rejects.toMatchObject({code:"FORBIDDEN"});
 });
 test("no active HTML in the message viewer",()=>{
   expect(plainBody({html:"<script>bad()</script><p>Semel &amp; Co</p>"})).toBe("Semel & Co");
@@ -80,4 +83,123 @@ test("admin reads a synthetic internal message, then explicitly sends a signed r
     vi.unstubAllEnvs();
     vi.mocked(httpRequest).mockReset();
   }
+});
+
+
+test("address book lists, qualifies, and exports VDS test contacts without touching messages or external services",async()=>{
+  const actions:unknown[] = [];
+  const email = "fixture@example.com";
+  const csv = 'email,status,category\r\nfixture@example.com,reviewed,administrative\r\n';
+  const source = {email,status:"new",category:"general",first_seen:123,received:123,sent:null};
+  const request = (_options:unknown, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(), {
+      setTimeout:()=>req,
+      end:(raw:string)=>{
+        const data = JSON.parse(raw);
+        actions.push(data);
+        const result = data.action==="contactsList" ? {data:[source],has_more:false}
+          : data.action==="contactsUpdate" ? {ok:data.email===email}
+          : data.action==="contactsExport" ? {csv} : {};
+        callback(Object.assign(Readable.from([JSON.stringify(result)]),{statusCode:200}));
+      },
+    });
+    return req;
+  };
+  vi.mocked(httpRequest).mockImplementation(request as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  const externalCalls = vi.mocked(outboundFetch).mock.calls.length;
+  try {
+    expect(await admin.contactsList({q:"fixture",state:"active"})).toEqual({data:[source],has_more:false});
+    expect(await admin.contactsUpdate({email,status:"reviewed",category:"administrative"})).toEqual({ok:true});
+    await expect(admin.contactsUpdate({email:"missing@example.com",status:"reviewed",category:"other"})).rejects.toMatchObject({code:"NOT_FOUND"});
+    expect(await admin.contactsExport({q:"fixture",state:"reviewed"})).toEqual({csv});
+    expect(actions).toEqual([
+      {action:"contactsList",q:"fixture",state:"active"},
+      {action:"contactsUpdate",email,status:"reviewed",category:"administrative"},
+      {action:"contactsUpdate",email:"missing@example.com",status:"reviewed",category:"other"},
+      {action:"contactsExport",q:"fixture",state:"reviewed"},
+    ]);
+    expect(vi.mocked(outboundFetch).mock.calls.length).toBe(externalCalls);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.mocked(httpRequest).mockReset();
+  }
+});
+
+test("receives attachment metadata and only downloads bytes after an explicit admin request",async()=>{
+  const actions:string[] = [];
+  const item = {id,from:"office@example.org",to:["info@example.org"],subject:"Agenda",
+    created_at:"2026-01-01T00:00:00Z",text:"Scheduling only."};
+  const file = {index:0,name:"agenda.txt",mime:"text/plain",size:2};
+  function fakeHttp(_options:unknown, callback:(incoming:Readable)=>void) {
+    const req = Object.assign(new EventEmitter(),{
+      setTimeout:()=>req,
+      end:(raw:string)=>{
+        const input = JSON.parse(raw);
+        actions.push(input.action);
+        const result = input.action==="read" ?
+          {...item,attachments:[{...file,base64:"aGk="}],attachments_limited:false}
+          : input.action==="downloadAttachment" ? {...file,base64:"aGk="}
+          : input.action==="attachmentCapability" ? {version:1} : {id};
+        callback(Object.assign(Readable.from([JSON.stringify(result)]),{statusCode:200}));
+      },
+    });
+    return req;
+  }
+  vi.mocked(httpRequest).mockImplementation(fakeHttp as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  const fetchCalls = vi.mocked(outboundFetch).mock.calls.length;
+  try {
+    const box = {account:"info" as const,folder:"inbox" as const,id};
+    await expect(caller("user").downloadAttachment({...box,index:0})).rejects.toMatchObject({code:"FORBIDDEN"});
+    const detail = await admin.read(box);
+    expect(detail.attachments).toEqual([file]);
+    expect(detail.body).toBe("Scheduling only.");
+    expect(actions).toEqual(["read"]);
+    expect(await admin.downloadAttachment({...box,index:0})).toEqual({...file,base64:"aGk="});
+    await expect(admin.downloadAttachment({...box,index:3})).rejects.toMatchObject({code:"BAD_REQUEST"});
+    const draft={account:"info" as const,to:"office@example.org",subject:"Re: Agenda",body:"Ok",nonce:id,
+      messageId:"<reply@example.org>", attachments:[{name:"agenda.txt",base64:"aGk="}]};
+    await expect(caller("user").send(draft)).rejects.toMatchObject({code:"FORBIDDEN"});
+    await expect(admin.send({...draft,attachments:[{name:"agenda.txt",base64:"garbage?"}]}))
+      .rejects.toMatchObject({code:"BAD_REQUEST"});
+    await expect(admin.send({...draft,account:"resend"})).rejects.toMatchObject({code:"BAD_REQUEST"});
+    expect(await admin.send(draft)).toEqual({id});
+    expect(actions).toEqual(["read","downloadAttachment","attachmentCapability","send"]);
+    expect(vi.mocked(outboundFetch).mock.calls.length).toBe(fetchCalls);
+  } finally {
+    vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
+  }
+});
+
+test("upload fails closed before send when the private bridge is older than the attachment protocol",async()=>{
+  const actions:string[] = [];
+  const stub = (_options:unknown, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(),{
+      setTimeout:()=>req,
+      end:(raw:string)=>{
+        actions.push(JSON.parse(raw).action);
+        callback(Object.assign(Readable.from(["{}"]),{statusCode:502}));
+      },
+    });
+    return req;
+  };
+  vi.mocked(httpRequest).mockImplementation(stub as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  try {
+    await expect(admin.send({account:"info",to:"office@example.org",subject:"Agenda",body:"Synthetic",nonce:id,
+      attachments:[{name:"agenda.txt",base64:"aGk="}]})).rejects.toMatchObject({code:"BAD_GATEWAY"});
+    expect(actions).toEqual(["attachmentCapability"]);
+  } finally {
+    vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
+  }
+});
+
+test("Mail attachments apply a declared ingress cap without invoking the bridge",async()=>{
+  const calls = vi.mocked(httpRequest).mock.calls.length;
+  const oversized = mailboxRouter.createCaller({user:{role:"admin",id:"staff"},
+    c:{req:{header:()=>String(4_000_000)}}} as unknown as AppContext);
+  await expect(oversized.send({account:"info",to:"office@example.org",subject:"Agenda",body:"Synthetic",nonce:id}))
+    .rejects.toMatchObject({code:"PAYLOAD_TOO_LARGE"});
+  expect(vi.mocked(httpRequest).mock.calls.length).toBe(calls);
 });

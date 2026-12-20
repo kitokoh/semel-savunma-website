@@ -17,10 +17,11 @@ En file d'attente » ne signifie pas livré au destinataire.
 
 ## Aide à la rédaction
 
-Ne jamais transmettre le courrier à une API cloud. L'ancien chemin de
-rédaction OpenRouter de Mailbox n'est plus exposé. Le brouillon part
-uniquement de consignes saisies par l'administrateur ; ni le destinataire,
-ni le courrier d'origine, ni les pièces jointes ne sont transmis au modèle.
+Ne jamais transmettre le courrier à une API cloud. Le brouillon externe
+part uniquement de consignes générales, distinctes et saisies manuellement
+par l'administrateur ; le destinataire, le courrier d'origine, les pièces
+jointes, les signatures et le carnet de contacts ne sont pas transmis.
+L'aide utilisant un message ou un contact réel doit rester locale.
 L'IA peut se tromper : relire le brouillon avant de l'insérer puis de l'envoyer.
 Utiliser cette aide pour la correspondance administrative ordinaire, jamais
 pour automatiser la vente ou l'approvisionnement de matériel militaire.
@@ -56,3 +57,71 @@ connecter à une adresse non privée. La carte Intégrations indique la
 configuration, pas la disponibilité du modèle. Après configuration,
 vérifier un brouillon fictif. En cas de panne, désactiver le réglage ;
 aucune bascule vers une API cloud ne se produit.
+
+### Fournisseurs externes, facultatifs et désactivés par défaut
+
+L'IA locale ou la rédaction manuelle reste le choix par défaut. L'administrateur
+sélectionne explicitement un fournisseur externe et accepte le transfert de ses
+seules notes pour chaque brouillon. Le changement de mode efface les notes et
+l'accord. L'API refuse les champs de courrier/contact et bloque des identifiants
+courants (téléphones, e-mails, liens). Ce filtre ne détecte pas toutes les données
+personnelles ou confidentielles : ne jamais les saisir, même si elles ne sont pas
+bloquées. Aucune génération n'envoie le message et une panne n'empêche pas la
+rédaction ou l'envoi manuel. Aucun nouveau fournisseur ne reçoit de données en
+cas d'échec ; l'application ne réessaie pas automatiquement.
+
+Dans **Administration → Intégrations → API IA**, seul le
+super-administrateur peut entrer, remplacer ou supprimer une clé dédiée. Le
+champ est masqué et ne relit jamais la clé ; la base la conserve chiffrée dans une
+intégration distincte. Ne jamais la coller dans une conversation ni dans Git.
+Avant l'activation, confirmer les deux réglages chez le fournisseur : compte
+exclusivement gratuit sans facturation et conservation désactivée (ZDR). Le
+panneau indique la configuration locale, pas le plan, le quota ni la disponibilité
+réelle. Enregistrer la clé ne teste pas le fournisseur ni ne transmet un message.
+Si besoin, essayer ensuite un brouillon à partir de consignes fictives en optant
+explicitement pour le fournisseur.
+
+Le même onglet comporte des consignes de rédaction : ton, longueur,
+présentation et langue. Le super-administrateur peut enregistrer ces choix
+prédéfinis. Ils s'appliquent aux brouillons à partir de notes créés sur le
+serveur SEMEL, OpenRouter ou Groq. Ces réglages de style génériques
+accompagnent les seules notes approuvées lorsqu'un service externe est choisi.
+Ils ne modifient ni les limites de confidentialité du modèle, ni les outils
+qui traitent le courrier localement dans le navigateur. Une courte consigne personnalisée (280 caractères maximum)
+est réservée au modèle local sur le serveur et ne doit contenir aucune donnée
+personnelle ou confidentielle. Elle est traitée comme contexte utilisateur non
+fiable, jamais comme une règle système ni une donnée transmise à OpenRouter ou
+Groq. Aucune consigne système libre ne peut être injectée par ce panneau.
+
+
+Pour une installation gérée par le serveur, les variables ci-dessous restent
+vides/désactivées par défaut dans Docker Compose. Une clé configurée dans
+l'environnement n'est utilisée qu'en l'absence d'un réglage dans le panneau.
+Désactiver le fournisseur dans le panneau crée une priorité durable, même si une
+ancienne clé est toujours présente dans l'environnement. La suppression efface
+la clé de la base et conserve ce blocage ; elle ne révoque pas la clé chez le
+fournisseur. Le super-administrateur peut ensuite entrer une nouvelle clé dédiée.
+Ne pas réutiliser la clé d'une intégration antérieure. Prérequis par fournisseur :
+
+- **OpenRouter Free** : clé dédiée `SEMEL_MAIL_DRAFT_OPENROUTER_KEY`, puis
+  `SEMEL_MAIL_DRAFT_OPENROUTER_FREE_ZDR=true` uniquement après confirmation de
+  l'offre gratuite, du réglage **ZDR only** (sans Safety Retention), de la désactivation
+  de l'historique/conservation optionnels et de l'absence de configuration payante
+  ou BYOK. L'application appelle uniquement `openrouter/free` et demande un coût
+  d'entrée/sortie nul, le refus de collecte et ZDR. Si aucun modèle compatible
+  ne répond, revenir manuellement au mode local.
+  [Modèle](https://openrouter.ai/openrouter/free) · [Quota et données](https://openrouter.ai/docs/faq)
+  · [Routage et Safety Retention](https://openrouter.ai/blog/insights/run-deepseek-us-eu-servers/).
+- **GroqCloud Free** : clé dédiée `SEMEL_MAIL_DRAFT_GROQ_KEY` d'une organisation
+  exclusivement **Free**, sans facturation activée, et ZDR activé dans Data Controls.
+  Poser ensuite `SEMEL_MAIL_DRAFT_GROQ_FREE_ZDR=true`. L'application ne peut pas
+  contrôler le plan ou la politique du compte à partir de cette clé. Si le compte
+  quitte Free ou désactive ZDR, couper l'intégration et retirer la clé. Le modèle
+  fixe `openai/gpt-oss-20b` peut être facturé sur un plan payant ; ne pas activer
+  l'option sans cette vérification.
+  [Quota Free](https://console.groq.com/docs/rate-limits) ·
+  [Contrôles des données](https://console.groq.com/docs/your-data).
+
+Un fournisseur externe traite les notes hors de l'infrastructure SEMEL même
+lorsque ZDR est actif et peut conserver des métadonnées de service. Les quotas
+et l'offre peuvent évoluer. Ne pas activer de plan payant pour lever un quota.

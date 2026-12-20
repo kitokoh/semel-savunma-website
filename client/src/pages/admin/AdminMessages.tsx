@@ -59,7 +59,6 @@ export default function AdminMessages() {
   return (
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-xl font-semibold text-paper">{t("adm.messages")}</h2>
         <div className="flex flex-wrap gap-1">
           {TABS.map((key) => (
             <button

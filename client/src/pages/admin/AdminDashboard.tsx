@@ -1,3 +1,4 @@
+import AdminMailboxAlerts from "./AdminMailboxAlerts";
 import { Activity as ActivityFeed } from "@/components/Activity";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
@@ -35,6 +36,7 @@ import { StatusPill } from "@/components/ui-kit";
 import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
 import type { TranslationKey } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
+import { isAdminPageActive } from "./admin-route-title";
 
 type NavItem = { href: string; key: TranslationKey; icon: LucideIcon };
 type NavGroup = { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "adm.navSystem"; items: NavItem[] };
@@ -87,7 +89,6 @@ const ALL_NAV = NAV_GROUPS.flatMap((g) => g.items);
 export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useI18n();
   const [location] = useLocation();
-  const isActive = (href: string) => (href === "/admin" ? location === "/admin" : location.startsWith(href));
 
   return (
     <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-5" aria-label={t("adm.title")}>
@@ -100,7 +101,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
             <div className="space-y-1">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = isActive(item.href);
+                const active = isAdminPageActive(location, item.href);
                 return (
                   <Link
                     key={item.href}
@@ -135,8 +136,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const utils = trpc.useUtils();
   const [location, navigate] = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const activePage = ALL_NAV.find((item) => item.href === "/admin" ? location === "/admin" : location.startsWith(item.href));
-  const activeGroup = NAV_GROUPS.find((group) => group.items.some((item) => item.href === activePage?.href)) ?? NAV_GROUPS[0];
+  const activePage = ALL_NAV.find((item) => isAdminPageActive(location, item.href));
+  const pageTitle = t(activePage?.key ?? "adm.dashboard");
 
   async function onLogout() {
     await logout();
@@ -168,8 +169,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="min-h-screen lg:ps-[264px]">
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 shadow-sm shadow-slate-900/[0.025] backdrop-blur-xl sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 shadow-sm shadow-slate-900/[0.025] backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -178,35 +179,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="min-w-0">
-              <p className="hidden truncate text-[0.65rem] font-semibold uppercase tracking-[0.13em] text-slate-400 sm:block">{t(activeGroup.key)}</p>
-              <p className="truncate text-sm font-semibold text-slate-800 sm:mt-0.5">{t(activePage?.key ?? "adm.dashboard")}</p>
-            </div>
+            <h1 className="min-w-0 truncate font-display text-base font-semibold tracking-tight text-[#152541] sm:text-xl" title={pageTitle}>
+              {pageTitle}
+            </h1>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {user?.role === "admin" && <AdminMailboxAlerts key={user.id} adminId={user.id} />}
             <LanguageSwitcher />
             <Link href="/" className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 sm:flex">
               <span>{t("adm.backToSite")}</span><Activity className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-            <button type="button" onClick={onLogout} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172747] px-3 text-xs font-semibold text-white transition hover:bg-[#20375f]">
+            <button type="button" aria-label={t("nav.logout")} onClick={onLogout} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172747] px-3 text-xs font-semibold text-white transition hover:bg-[#20375f]">
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{t("nav.logout")}</span>
             </button>
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1700px] px-3 py-5 sm:px-5 lg:px-8 lg:py-8">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-4 px-1 sm:mb-6 sm:px-2">
-            <div>
-              <p className="mb-1 text-[0.65rem] font-bold uppercase tracking-[0.15em] text-brand">{t("adm.title")} <span className="mx-1 text-slate-300">/</span> {t(activeGroup.key)}</p>
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-[#152541] sm:text-3xl">{t(activePage?.key ?? "adm.dashboard")}</h1>
-            </div>
-            <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-[0.68rem] text-slate-500 shadow-sm md:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,.12)]" aria-hidden="true" />
-              <span dir="ltr">{user?.email}</span><span className="text-slate-300">·</span><span>{user?.role}</span>
-            </div>
-          </div>
-
+        <div className="mx-auto max-w-[1700px] px-3 py-4 sm:px-5 lg:px-8 lg:py-6">
           <div className="min-h-[65vh] rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] sm:p-5 lg:rounded-[1.35rem] lg:p-7">
             <ActivityFeed />{children}
           </div>

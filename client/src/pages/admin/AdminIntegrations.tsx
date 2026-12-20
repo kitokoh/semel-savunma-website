@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { useLocation, useSearch } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
 import LocalMailDraftSettings from "./LocalMailDraftSettings";
+import MailDraftEditorialSettings, { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
 
 const COPY = {
@@ -36,6 +38,9 @@ type Provider = "resend" | "whatsapp" | "firebase";
 type Draft = { secret: string; clearSecret: boolean; to: string; settings: Record<string, string> };
 const EMPTY: Record<Provider, Draft> = { resend:{secret:"",clearSecret:false,to:"",settings:{}}, whatsapp:{secret:"",clearSecret:false,to:"",settings:{graphApiVersion:"v27.0"}}, firebase:{secret:"",clearSecret:false,to:"",settings:{}} };
 
+const integrationTabs = ["channels","login","backups","ai-api"] as const;
+type IntegrationTab = (typeof integrationTabs)[number];
+
 export default function AdminIntegrations() {
   const { t, locale } = useI18n(); const copy = COPY[locale==="uk"?"en":locale] ?? COPY.fr; const loginCopy = LOGIN_COPY[locale==="uk"?"en":locale] ?? LOGIN_COPY.fr;
   const fcmCopy = FCM_COPY[locale as keyof typeof FCM_COPY] ?? FCM_COPY.en;
@@ -48,7 +53,26 @@ export default function AdminIntegrations() {
   const saveMail = trpc.cms.saveSettings.useMutation({onSuccess:()=>{setMessage(v=>({...v,resend:copy.saved}));void utils.cms.adminSettings.invalidate();},onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const [draft,setDraft] = useState<Record<Provider,Draft>>(EMPTY);
   const [message,setMessage] = useState<Record<Provider,string>>({resend:"",whatsapp:"",firebase:""});
-  const [activeTab, setActiveTab] = useState<"channels"|"login"|"backups">("channels");
+  const [,navigate] = useLocation();
+  const requestedTab = new URLSearchParams(useSearch()).get("tab");
+  const activeTab = integrationTabs.find(tab=>tab===requestedTab) ?? "channels";
+  const aiTab = mailDraftTabCopy(locale);
+  const tabLabel = (tab:IntegrationTab) => tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab
+    : tab === "backups" ? productionBackupTabLabel(locale) : aiTab.tab;
+  function setActiveTab(tab: IntegrationTab) {
+    navigate(tab === "channels" ? "/admin/integrations" : `/admin/integrations?tab=${tab}`, { replace: true });
+  }
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, tab: IntegrationTab) {
+    const index = integrationTabs.indexOf(tab);
+    const direction = locale === "ar" ? -1 : 1;
+    const next = e.key === "Home" ? 0 : e.key === "End" ? integrationTabs.length-1
+      : e.key === "ArrowRight" ? index+direction : e.key === "ArrowLeft" ? index-direction : undefined;
+    if (next === undefined) return;
+    e.preventDefault();
+    const target = integrationTabs[(next+integrationTabs.length) % integrationTabs.length];
+    setActiveTab(target);
+    document.getElementById(`integration-tab-${target}`)?.focus();
+  }
   const save = trpc.integrations.save.useMutation({onSuccess:(_,input)=>{setDraft((v)=>({...v,[input.provider]:{...v[input.provider],secret:"",clearSecret:false}}));setMessage((v)=>({...v,[input.provider]:copy.saved}));void utils.integrations.status.invalidate();},onError:(e,input)=>setMessage((v)=>({...v,[input.provider]:e.message}))});
   const testEmail=trpc.integrations.testEmail.useMutation({onSuccess:(r)=>setMessage(v=>({...v,resend:r.sent?"E-mail de test envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const testWa=trpc.integrations.testWhatsApp.useMutation({onSuccess:(r)=>setMessage(v=>({...v,whatsapp:r.sent?"Message WhatsApp envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,whatsapp:e.message}))});
@@ -76,36 +100,44 @@ export default function AdminIntegrations() {
     <AdminShell>
       <div className="mb-6">
         <p className="eyebrow mb-1">{t("adm.navSystem")}</p>
-        <h2 className="font-display text-2xl font-semibold text-paper">{activeTab === "backups" ? productionBackupTabLabel(locale) : copy.title}</h2>
-        {activeTab !== "backups" && <p className="mt-2 max-w-3xl text-sm text-paper/55">{copy.intro}</p>}
+        <h2 className="font-display text-2xl font-semibold text-paper">{activeTab === "ai-api" || activeTab === "backups" ? tabLabel(activeTab) : copy.title}</h2>
+        {activeTab !== "backups" && <p className="mt-2 max-w-3xl text-sm text-paper/55">{activeTab === "ai-api" ? aiTab.top : copy.intro}</p>}
       </div>
       {/* Onglets : canaux de notification · modes de connexion des clients.
           La page des fournisseurs OAuth vit désormais ici (elle était une
           entrée séparée du menu admin). */}
-      <div role="tablist" aria-label={copy.title} className="mb-5 flex flex-wrap gap-1 border-b border-paper/15">
-        {(["channels","login","backups"] as const).map((tab) => (
+      <div role="tablist" aria-label={t("adm.integrations")} className="mb-5 flex flex-wrap gap-1 border-b border-paper/15">
+        {integrationTabs.map((tab) => (
           <button
             key={tab}
             type="button"
             role="tab"
+            id={`integration-tab-${tab}`}
             aria-selected={activeTab === tab}
+            aria-controls={`integration-panel-${tab}`}
+            tabIndex={activeTab === tab ? 0 : -1}
+            onKeyDown={e=>onTabKey(e,tab)}
             onClick={() => setActiveTab(tab)}
             className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${activeTab === tab ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper/80"}`}
           >
-            {tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab : productionBackupTabLabel(locale)}
+            {tabLabel(tab)}
           </button>
         ))}
       </div>
-      {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} /> : (
+      {integrationTabs.filter(tab=>tab!==activeTab).map(tab=><div key={tab} hidden
+        role="tabpanel" id={`integration-panel-${tab}`} aria-labelledby={`integration-tab-${tab}`} />)}
+      <div role="tabpanel" id={`integration-panel-${activeTab}`} aria-labelledby={`integration-tab-${activeTab}`}>
+      {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} />
+        : activeTab === "ai-api" ? <><MailDraftEditorialSettings /><LocalMailDraftSettings /></> : (
         <div>
           <section className="mb-5 border border-paper/15 bg-steel p-5"><div className="mb-4"><h3 className="font-display text-xl text-paper">{copy.emailRouting}</h3><p className="mt-1 text-xs text-paper/45">{copy.intro}</p></div>{mailSettings.isLoading?<p className="text-sm text-paper/50">{t("adm.loading")}</p>:<><div className="grid gap-3 sm:grid-cols-2">{field("email.recipient",copy.emailRecipient)}<div>VDS · {vds.data?.configured?copy.ready:copy.missing}<br/>no-reply@semelsavunma.com.tr<br/>contact@semelsavunma.com.tr</div></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{toggle("email.notify.newOrders",copy.notifyNewOrders)}{toggle("email.notify.orderStatus",copy.notifyOrderStatus)}{toggle("email.notify.quotes",copy.notifyQuotes)}{toggle("email.notify.returns",copy.notifyReturns)}</div><button type="button" disabled={saveMail.isPending||mailRows.length===0} onClick={()=>saveMail.mutate({items:mailRows.map(row=>({key:row.key,value:mailDraft[row.key]??row.value,label:row.label,group:row.group,kind:row.kind as "text"|"textarea"|"email"|"tel"|"url"|"toggle"}))})} className="btn btn--primary btn--sm mt-4">{copy.saveRouting}</button></>}</section>
           {status.isLoading?<p className="text-paper/50">{t("adm.loading")}</p>:<div className="grid gap-5 lg:grid-cols-2"><div>{panel("resend")}<div className="flex flex-wrap gap-3 py-3">
             {(["greetings","news"] as const).map(template=><button key={template} className="btn btn--ghost btn--sm" disabled={draftCampaign.isPending} onClick={()=>draftCampaign.mutate({template})}>Resend · Brouillon / Taslak · {template}</button>)}
             <p role="status">{draftCampaign.error?.message??draftCampaign.data?.id}</p>
           </div></div>{panel("whatsapp")}{panel("firebase")}</div>}
-          <LocalMailDraftSettings />
         </div>
       )}
+      </div>
     </AdminShell>
   );
 }
