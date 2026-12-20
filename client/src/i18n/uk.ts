@@ -446,6 +446,7 @@ export const ukStrings = {
   "adm.navCommunication": "Комунікація",
   "adm.navAdministration": "Адміністрування",
   "adm.communicationCenter": "Центр комунікації",
+  "adm.inboundRequests": "Вхідні запити",
   "adm.emailPreviews": "Попередній перегляд листів",
   "adm.integrations": "Інтеграції",
   "adm.loginProviders": "Способи входу",

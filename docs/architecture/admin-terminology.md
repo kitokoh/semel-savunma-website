@@ -18,9 +18,39 @@ explicite de libellés d’interface neutres. Les valeurs du catalogue
 et les contenus personnalisés en sont exclus. La couverture globale
 et la liste des clés manquantes conservent leurs règles d’origine.
 
-La page est en lecture seule : pas d’appel au catalogue, de traduction
-automatique ni de modification des données. Elle conserve le même
-titre dans la barre supérieure que l’élément de navigation actif.
+L’explorateur de couverture reste en lecture seule : pas d’appel au catalogue
+ni de traduction automatique. Les chiffres restent ceux du dictionnaire
+fourni avec l’application et ne changent pas lorsqu’un libellé du menu est
+personnalisé.
+
+## Personnalisation limitée au menu d’administration
+
+La carte **Libellés personnalisables** permet de choisir la langue et
+l’un des cinq libellés d’interface autorisés (rubrique Contenu du site,
+Pages, Contenu, Blog et Médiathèque). Le champ éditable, l’original,
+le libellé affiché et l’aperçu sont distincts. L’aperçu n’est visible
+que dans la carte et n’écrit rien. **Enregistrer** change ce libellé
+dans le menu de bureau et mobile, ainsi que le titre de la barre
+supérieure lorsqu’il correspond à la page active. Aucun contenu
+public, juridique, d’authentification, de permission, de catalogue
+ou d’exploitation n’est modifié.
+
+Un administrateur peut consulter les valeurs ; seul le
+super-administrateur peut enregistrer ou rétablir un libellé. Le
+texte est limité à 64 caractères, sur une ligne, sans HTML ni
+caractères de contrôle. Le marqueur **Personnalisé** indique une
+valeur persistée. **Rétablir l’original** demande une confirmation
+et enlève uniquement la valeur personnalisée de la clé et de la
+langue sélectionnées.
+
+Le stockage est dans les six espaces de noms `admin.ui-labels:<langue>`
+de la table VDS existante `integration_settings`. Il n’y a ni migration
+ni service externe. Une révision opaque par langue empêche qu’un ancien
+aperçu écrase un changement concurrent. Sauvegarde ou rétablissement et
+audit se font dans la même instruction SQL ; le journal contient
+l’auteur, l’action et la paire langue/clé, mais pas les textes. Sans
+valeurs lues ou déjà en cache, le menu conserve les libellés d’origine.
+Les droits et routes restent les mêmes.
 
 Contrôle :
-`pnpm exec vitest run client/src/pages/admin/admin-terminology-coverage.test.ts client/src/pages/admin/AdminTerminology.test.tsx`
+`pnpm exec vitest run client/src/pages/admin/admin-terminology-coverage.test.ts client/src/pages/admin/AdminTerminology.test.tsx client/src/pages/admin/admin-shell-controls.test.tsx server/admin-interface-labels-router.test.ts`

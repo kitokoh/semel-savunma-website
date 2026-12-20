@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { localAvailability, localReply } from "./browserMailAI";
-import { mailboxUi, signedBody, signatureKey } from "./mailbox-compose";
+import { mailboxUi, signedBody } from "./mailbox-compose";
+import { MailboxSignatureEditor, MailboxSignatureForDraft, signatureCopy, useMailboxSignature } from "./MailboxSignature";
 import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
 import { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import { Link, useLocation, useSearch } from "wouter";
@@ -23,9 +24,15 @@ const primary = "btn btn--sm btn--primary disabled:opacity-40";
 const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-4 sm:p-6";
 type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
-type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; files:File[] };
+type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[] };
 
 export default function AdminMailbox() {
+  const {user} = useAuth();
+  const owner = user?.role === "admin" ? user.id : undefined;
+  return <MailboxOffice key={owner ?? "no-admin"} owner={owner} />;
+}
+
+function MailboxOffice({ owner }: { owner: string | undefined }) {
   const {locale,t} = useI18n();
   const c = mailCopy[locale];
   const u = mailboxUi[locale];
@@ -35,7 +42,6 @@ export default function AdminMailbox() {
   const [attachmentSelectionIssue,setAttachmentSelectionIssue] = useState<AttachmentIssue>();
   const preparingFiles = useRef(false);
   const cloud = cloudDraftCopy[locale];
-  const { user } = useAuth();
   const [location, navigate] = useLocation();
   const search = useSearch();
   const contacts = new URLSearchParams(search).get("tab") === "contacts";
@@ -56,8 +62,22 @@ export default function AdminMailbox() {
   const read = trpc.mailbox.read.useQuery({account,folder,id},
     {enabled:!contacts && !!selected && !selected.logOnly,retry:false,gcTime:0});
   const [filter, setFilter] = useState("");
-  const [signature, setSignature] = useState("");
-  const [signatureError, setSignatureError] = useState(false);
+  const [signatureOpen, setSignatureOpen] = useState(false);
+  const signatureId = useId();
+  const signatureTrigger = useRef<HTMLButtonElement>(null);
+  const signatureOpener = useRef<HTMLButtonElement>(null);
+  const signature = useMailboxSignature(contacts || remote ? undefined : owner, account === "contact" ? "contact" : "info");
+  function openSignature(opener: HTMLButtonElement) {
+    signatureOpener.current = opener;
+    if (signatureOpen) document.getElementById(signatureId + "-title")?.focus();
+    else setSignatureOpen(true);
+  }
+  function closeSignature() {
+    setSignatureOpen(false);
+    const opener = signatureOpener.current;
+    if (opener?.isConnected) opener.focus();
+    else signatureTrigger.current?.focus();
+  }
   const [notes, setNotes] = useState("");
   const [draftEngine, setDraftEngine] = useState<MailDraftEngine>();
   const [externalConsent, setExternalConsent] = useState(false);
@@ -76,13 +96,8 @@ export default function AdminMailbox() {
   const canSuggest = externalProvider ? !!externalStatus.data?.[externalProvider]
     : engine === "browser" ? canUseBrowser : !!aiStatus.data?.configured;
   const draftBusy = serverAI.isPending || browserAI.isPending || externalAI.isPending;
-  const key = !remote && user?.id ? signatureKey(user.id,account) : "";
-  useEffect(() => {
-    setSignatureError(false);
-    try { setSignature(key ? localStorage.getItem(key) ?? "" : ""); }
-    catch { setSignature(""); setSignatureError(true); }
-  }, [key]);
-  const bodyToSend = draft ? signedBody(draft.body,draft.withSignature ? signature : "") : "";
+  // Persisted preference changes never rewrite the suffix of an existing draft.
+  const bodyToSend = draft ? signedBody(draft.body,draft.withSignature ? draft.signatureText : "") : "";
   const normalized = filter.trim().toLocaleLowerCase(locale);
   const visible = list.data?.data.filter(m => !normalized ||
     [m.subject,m.from,m.to?.join(" ")].some(text=>text?.toLocaleLowerCase(locale).includes(normalized)));
@@ -110,7 +125,7 @@ export default function AdminMailbox() {
     const subject = selected?.subject || "";
     edit({to:reply ? read.data?.reply || "" : "",subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject) : "",
       body,nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
-      withSignature:!!signature,files:[]});
+      withSignature:!!signature.current.text,signatureText:signature.current.text,files:[]});
   }
   function update(value:Partial<Draft>) {
     if (draft) edit({...draft,...value,nonce:crypto.randomUUID()});
@@ -128,19 +143,11 @@ export default function AdminMailbox() {
     } catch {setAttachmentError(true);}
     finally {preparingFiles.current=false;setEncodingFiles(false);}
   }
-  function saveSignature() {
-    if (!key) return;
-    try {
-      if (signature.trim()) localStorage.setItem(key,signature.trim());
-      else localStorage.removeItem(key);
-      setSignatureError(false); notify(u.signatureSaved);
-    } catch { setSignatureError(true); }
-  }
   function changeScope() { setFilter(""); setPages([]); }
   function showContacts(value:boolean) {
     if (value === contacts || (value && !leave())) return;
     const params = new URLSearchParams(search);
-    if (value) params.set("tab","contacts");
+    if (value) { setSignatureOpen(false); params.set("tab","contacts"); }
     else params.delete("tab");
     navigate(location + (params.size ? "?" + params.toString() : ""));
   }
@@ -148,12 +155,16 @@ export default function AdminMailbox() {
     {!contacts && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5">
       <p className="text-sm text-paper/70">{u.intro}</p>
       <select className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
-        onChange={e=>{if(leave()){choose(e.target.value as Account);changeScope()}}}>
+        onChange={e=>{if(leave()){setSignatureOpen(false);choose(e.target.value as Account);changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
         <option value="contact">contact@semelsavunma.com.tr</option>
         {status.data?.configured && <option value="resend">Resend</option>}
       </select>
-      <button className={primary} disabled={!ready || busy || remote} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
+      <div className="flex flex-wrap items-center gap-2">
+        {!remote && owner && <button ref={signatureTrigger} type="button" className={plain} aria-expanded={signatureOpen}
+          aria-controls={signatureId} onClick={event=>signatureOpen ? closeSignature() : openSignature(event.currentTarget)}>{signatureCopy[locale][0]}</button>}
+        <button className={primary} disabled={!ready || busy || remote} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
+      </div>
     </div>}
     <div className="mb-4 flex flex-wrap gap-2">
       <button type="button" className={contacts?plain:primary} aria-pressed={!contacts}
@@ -175,15 +186,8 @@ export default function AdminMailbox() {
       <p className="my-2">{c.direct}</p>
       <p className="break-words font-mono" dir="ltr">{from} · mail.semelsavunma.com.tr · 993 · SSL/TLS</p>
     </details>}
-    {key && <details className="mb-4 rounded border border-paper/15 bg-steel px-4 py-3 text-sm">
-      <summary className="cursor-pointer text-brand-soft">{u.signature}</summary>
-      <label className="mt-3 block text-paper">{u.signatureLocal}
-        <textarea className={field+" mt-1 min-h-24"} dir="auto" maxLength={1200} value={signature}
-          onChange={e=>{setSignature(e.target.value);if(draft) update({})}}/>
-      </label>
-      <button type="button" className={plain+" mt-2"} disabled={busy} onClick={saveSignature}>{c.save}</button>
-      {signatureError && <p role="alert" className="mt-2 text-amber-200">{u.signatureError}</p>}
-    </details>}
+    {!remote && owner && <MailboxSignatureEditor key={account} controller={signature} id={signatureId} open={signatureOpen}
+      address={from ?? ""} disabled={busy} close={closeSignature} />}
     {notice && <p role="status" className="mb-3 text-emerald-300">{notice}</p>}
     {(status.error || list.error || read.error || (status.data && !ready)) &&
       <p role="alert" className="mb-3 text-amber-200">{remote?c.error:c.offline} {list.error?.message || read.error?.message}</p>}
@@ -283,16 +287,14 @@ export default function AdminMailbox() {
           </details>
           <label className="block">{c.body}<textarea dir="auto" className={field+" min-h-48"} required maxLength={50000}
             value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
+          {owner && <MailboxSignatureForDraft selected={draft.withSignature} snapshot={draft.signatureText}
+            current={signature.current.text} bodyToSend={bodyToSend}
+            toggle={withSignature=>update({withSignature,signatureText:draft.signatureText || signature.current.text})}
+            useLatest={()=>update({withSignature:true,signatureText:signature.current.text})}
+            manage={openSignature} />}
           <MailboxAttachmentPicker files={draft.files} issue={attachmentSelectionIssue}
             onIssue={issue=>{setAttachmentSelectionIssue(issue);setAttachmentError(false);send.reset();}}
             change={files=>{setAttachmentError(false);update({files});}} />
-          {!!signature.trim() && <div className="rounded border border-paper/15 px-3 py-2">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={draft.withSignature} onChange={e=>update({withSignature:e.target.checked})}/>
-              {u.includeSignature}
-            </label>
-            {draft.withSignature && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-paper/70" dir="auto">{signature.trim()}</p>}
-          </div>}
         </fieldset>
         {bodyToSend.length > 50000 && <p role="alert" className="text-amber-200">{u.tooLong}</p>}
         {encodingFiles && <p role="status" className="text-sm text-paper/75">{attachmentsText.preparing}</p>}

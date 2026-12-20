@@ -1,12 +1,27 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { LOCALES, LOCALE_META } from "@/i18n/dictionary";
 import AdminTerminology, { LanguageDetails } from "./AdminTerminology";
 import { explorationCopy } from "./admin-terminology-labels";
 
 vi.mock("@/i18n/I18nProvider", () => ({ useI18n: () => ({ locale: "fr" }) }));
 vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+const labelFixture = vi.hoisted(() => ({
+  query: { data: { canEdit: false, revision: null, overrides: {} } as undefined | {
+    canEdit: boolean; revision: string | null; overrides: Record<string, string>;
+  }, isError: false, refetch: vi.fn() },
+  save: vi.fn(),
+  restore: vi.fn(),
+}));
+vi.mock("@/_core/trpc", () => ({ trpc: {
+  useUtils: () => ({ client: { adminInterfaceLabels: { save: { mutate: labelFixture.save }, restore: { mutate: labelFixture.restore } } } }),
+  adminInterfaceLabels: { labels: { useQuery: () => labelFixture.query } },
+} }));
+afterEach(() => {
+  labelFixture.query = { data: { canEdit: false, revision: null, overrides: {} }, isError: false, refetch: vi.fn() };
+});
+
 
 test("six native language disclosures expose named controls and preserve privacy scope", () => {
   const html = renderToStaticMarkup(<AdminTerminology />);
@@ -37,4 +52,41 @@ test("each expanded panel renders a search, reversible filters, result count and
     expect(html).toContain('aria-disabled="true"');
     expect(html).toContain(explorationCopy[interfaceLocale].next);
   }
+});
+
+
+test("page offers the editor where expected but does not render write actions to ordinary admins", () => {
+  const html = renderToStaticMarkup(<AdminTerminology />);
+  expect(html).toContain("Libellés personnalisables");
+  expect(html).toContain("Seul le super-administrateur peut modifier");
+  expect(html).toContain("Aucun libellé personnalisé dans cette langue.");
+  expect(html).not.toContain("Nouvelle valeur");
+  expect(html).not.toContain('type="submit"');
+  expect(labelFixture.save).not.toHaveBeenCalled();
+});
+
+test("super-admin sees real original, pinned custom marker, draft preview and single-key restore", () => {
+  labelFixture.query.data = {
+    canEdit: true, revision: "61d32b75-f574-41a4-8d4c-43566b7c8977",
+    overrides: { "adm.navContent": "Contenu interne" },
+  };
+  const html = renderToStaticMarkup(<AdminTerminology />);
+  expect(html).toContain("Contenu du site");
+  expect(html).toContain("Contenu interne");
+  expect(html).toContain("Personnalisé");
+  expect(html).toContain("Aperçu avant enregistrement");
+  expect(html).toContain("Rétablir l’original");
+  expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
+  expect(labelFixture.save).not.toHaveBeenCalled();
+  expect(labelFixture.restore).not.toHaveBeenCalled();
+});
+
+test("missing database results never present an editable or successful state", () => {
+  labelFixture.query.data = undefined;
+  labelFixture.query.isError = true;
+  const html = renderToStaticMarkup(<AdminTerminology />);
+  expect(html).toContain("Impossible de charger les libellés.");
+  expect(html).toContain("Recharger les libellés");
+  expect(html).not.toContain("Libellé enregistré");
+  expect(html).not.toContain('type="submit"');
 });

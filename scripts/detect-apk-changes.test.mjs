@@ -255,9 +255,21 @@ test("a new protected web drafting provider stays web-only; shared integration r
   assert.equal(decision(sharedSettings, { before: webProvider }).apk, true);
 });
 
+const reviewed55Blobs = new Map([
+  ["server/routers.ts", "4d7145aa0a326ecba0e2ad3f3c59afb534af949a"],
+  ["server/services/integration-settings.ts", "f3df94bc408c0904b792f9f03b94248d35af7281"],
+]);
+function readReviewed55(path) {
+  const blob = reviewed55Blobs.get(path);
+  // #55 and its tree are ancestors of this lot. Resolve its two exact fixtures
+  // from Git history rather than accidentally retesting the newest admin edits.
+  return blob
+    ? execFileSync("git", ["cat-file", "blob", blob], { cwd: new URL("../", import.meta.url), encoding: "utf8" })
+    : readFileSync(new URL("../" + path, import.meta.url), "utf8");
+}
 test("exact monitoring integration keeps Android; any other shared/core/provider revision is guarded", t => {
   const { update, decision } = repo(t);
-  const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const read = readReviewed55;
   const index = "server/_core/index.ts";
   const routers = "server/routers.ts";
   const compose = "docker-compose.production.yml";
@@ -289,5 +301,31 @@ test("exact monitoring integration keeps Android; any other shared/core/provider
     assert.notEqual(source, files[path], path);
     const drift = update({ ...files, [path]: source });
     assert.equal(decision(drift, { before: baseline, requireRetain: true }).apk, null, path);
+  }
+});
+
+test("only this exact internal editorial, signature, and inbound board lot retains the prior Android pair", t => {
+  const { update, decision } = repo(t);
+  const routers = "server/routers.ts";
+  const registry = "server/services/integration-settings.ts";
+  const storage = "server/admin-interface-labels-store.ts";
+  const inbound = "server/admin-inbound-requests.ts";
+  const files = Object.fromEntries([
+    routers, registry, storage, inbound, "server/admin-interface-labels-router.ts",
+    "shared/admin-interface-labels.ts", "shared/mailboxSignatures.ts", "shared/admin-inbound-requests.ts",
+  ].map(path => [path, readFileSync(new URL("../" + path, import.meta.url), "utf8")]));
+  const baseline = update({ [routers]: readReviewed55(routers), [registry]: readReviewed55(registry) });
+  const reviewed = update(files);
+  const production = { event: "release", production: true, deployed: baseline, requireRetain: true };
+  assert.equal(decision(reviewed, production).apk, false);
+  for (const [path, source] of [
+    [routers, files[routers].replace("  inboundRequests: inboundRequestsRouter,", "  inboundRequests: authRouter,")],
+    [registry, files[registry] + "\nexport const unauditedRegistryChange = true;\n"],
+    [storage, files[storage] + "\nexport const unauditedStorageChange = true;\n"],
+    [inbound, files[inbound] + "\nexport const unauditedInboundChange = true;\n"],
+  ]) {
+    assert.notEqual(source, files[path], path);
+    const drift = update({ ...files, [path]: source });
+    assert.equal(decision(drift, production).apk, null, path);
   }
 });

@@ -17,6 +17,7 @@ import {
   Mail,
   MailOpen,
   Inbox,
+  ListChecks,
   Menu,
   MessageSquare,
   Package,
@@ -37,6 +38,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import type { TranslationKey } from "@/i18n/dictionary";
+import { getAdminLabelOverride, type AdminLabelOverrides } from "@shared/admin-interface-labels";
 import { cn } from "@/lib/utils";
 import { isAdminPageActive } from "./admin-route-title";
 import { ADMIN_TERMINOLOGY_PATH } from "./admin-terminology-coverage";
@@ -55,6 +57,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
       { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
+      { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
       { href: "/admin/emails", key: "adm.emailPreviews", icon: MailOpen },
     ],
   },
@@ -104,7 +107,7 @@ export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" |
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
-export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
+export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();
   const [location] = useLocation();
   const navId = useId();
@@ -129,7 +132,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
       >
         {active && <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-brand-soft" aria-hidden="true" />}
         <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "text-brand-soft" : "text-white/50 group-hover:text-white/75")} strokeWidth={1.8} aria-hidden="true" />
-        <span className="min-w-0 flex-1">{t(item.key)}</span>
+        <span className="min-w-0 flex-1">{getAdminLabelOverride(overrides, item.key) ?? t(item.key)}</span>
         {active && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/55 rtl:rotate-180" aria-hidden="true" />}
       </Link>
     );
@@ -144,7 +147,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
           return (
             <section key={group.key} aria-labelledby={labelId}>
               <h2 id={labelId} className="mb-1 px-3 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/60">
-                {t(group.key)}
+                {getAdminLabelOverride(overrides, group.key) ?? t(group.key)}
               </h2>
               <div className="space-y-0.5">{group.items.map(renderItem)}</div>
             </section>
@@ -163,7 +166,7 @@ export function adminDrawerTabTarget(length: number, position: number, backward:
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
   const [location, navigate] = useLocation();
@@ -173,8 +176,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const mobileClose = useRef<HTMLButtonElement>(null);
   const mobilePanel = useRef<HTMLElement>(null);
   const showAdminNav = user?.role === "admin";
+  const adminLabels = trpc.adminInterfaceLabels.labels.useQuery({ locale }, {
+    enabled: showAdminNav, retry: false, staleTime: 30_000,
+  });
+  const overrides = showAdminNav ? adminLabels.data?.overrides : undefined;
   const activePage = ALL_NAV.find((item) => isAdminPageActive(location, item.href));
-  const pageTitle = t(activePage?.key ?? "adm.dashboard");
+  const titleKey = activePage?.key ?? "adm.dashboard";
+  const pageTitle = getAdminLabelOverride(overrides, titleKey) ?? t(titleKey);
   useProfileCookiePreferences(!!user);
 
   useEffect(() => {
@@ -229,7 +237,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-[76px] items-center border-b border-white/[0.08] px-5">
           <Brand light />
         </div>
-        {showAdminNav && <AdminNav />}
+        {showAdminNav && <AdminNav overrides={overrides} />}
         {user && <div className="mt-auto border-t border-white/[0.08] p-4">
           <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} />
         </div>}
@@ -282,7 +290,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <AdminNav onNavigate={() => closeMobileNav(false)} />
+            <AdminNav overrides={overrides} onNavigate={() => closeMobileNav(false)} />
             {user && <div className="border-t border-white/[0.08] p-4">
               <AdminAccountMenu key={user.id} user={user} onLogout={onLogout}
                 onLeave={() => closeMobileNav()}

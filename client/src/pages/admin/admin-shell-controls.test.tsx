@@ -8,6 +8,8 @@ import { AdminNav, AdminShell, adminDrawerTabTarget, isAdminNavSelection } from 
 
 const mock = vi.hoisted(() => ({
   locale: "fr",
+  labels: {} as Record<string, string>,
+  labelsQuery: vi.fn(),
   location: "/admin/mailbox",
   role: "admin",
   logout: vi.fn(),
@@ -31,6 +33,10 @@ vi.mock("@/_core/useAuth", () => ({
 vi.mock("@/_core/trpc", () => ({
   trpc: {
     useUtils: () => ({ invalidate: vi.fn() }),
+    adminInterfaceLabels: { labels: { useQuery: (input: unknown, options: unknown) => {
+      mock.labelsQuery(input, options);
+      return { data: { overrides: mock.labels } };
+    } } },
     activity: { useQuery: () => ({ data: [], isLoading: false, isError: false }) },
   },
 }));
@@ -41,6 +47,8 @@ afterEach(() => {
   mock.locale = "fr";
   mock.location = "/admin/mailbox";
   mock.role = "admin";
+  mock.labels = {};
+  mock.labelsQuery.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -121,7 +129,7 @@ test("profile supplies a return-focus target and never suppresses the consent no
 
 test("groups the existing admin destinations once in the same nav used by desktop and the drawer", () => {
   const groups = [
-    ["adm.navCommunication", "/admin/communication", "/admin/mailbox", "/admin/emails"],
+    ["adm.navCommunication", "/admin/communication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/emails"],
     ["adm.navMain", "/admin/talepler", "/admin/siparisler", "/admin/messages"],
     ["adm.navCatalog", "/admin/urunler", "/admin/prix", "/admin/terminoloji"],
     ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
@@ -176,4 +184,19 @@ test("the mobile drawer closes only for a normal link activation", () => {
   for (const key of ["defaultPrevented", "altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
     expect(isAdminNavSelection({ ...event, [key]: true })).toBe(false);
   }
+});
+
+
+test("only scoped persisted admin label overrides reach the sidebar or its matching page title", () => {
+  mock.location = "/admin/pages";
+  mock.labels = { "adm.pages": "Pages internes", "adm.navContent": "Éditorial interne", "adm.dashboard": "Never expose", "adm.roleAdmin": "Never expose permissions" };
+  const applied = renderToStaticMarkup(<AdminShell>Existing page content</AdminShell>);
+  expect(applied).toContain("Éditorial interne");
+  expect(applied.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe("Pages internes");
+  expect(applied).not.toContain("Never expose");
+  expect(mock.labelsQuery).toHaveBeenLastCalledWith({ locale:"fr" }, expect.objectContaining({ enabled:true }));
+  mock.role = "user";
+  const denied = renderToStaticMarkup(<AdminShell>Access denied fixture</AdminShell>);
+  expect(denied).not.toContain("Pages internes");
+  expect(mock.labelsQuery).toHaveBeenLastCalledWith({ locale:"fr" }, expect.objectContaining({ enabled:false }));
 });

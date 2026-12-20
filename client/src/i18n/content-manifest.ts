@@ -631,6 +631,7 @@ export const CONTENT_MANIFEST: Record<string, ContentMeta> = {
   "adm.navCommunication": { page: "admin", section: "adm", label: "Communication" },
   "adm.navAdministration": { page: "admin", section: "adm", label: "Administration" },
   "adm.communicationCenter": { page: "admin", section: "adm", label: "Centre de communication" },
+  "adm.inboundRequests": { page: "admin", section: "adm", label: "Demandes entrantes" },
   "adm.emailPreviews": { page: "admin", section: "adm", label: "Aperçus d’e-mails" },
   "adm.menu": { page: "admin", section: "adm", label: "Menu" },
   "adm.closeMenu": { page: "admin", section: "adm", label: "Fermer le menu" },

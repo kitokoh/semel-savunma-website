@@ -1,8 +1,9 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import { and, eq, sql } from "drizzle-orm";
 import { integrationSettings } from "../../drizzle/schema";
 import { db } from "../_core/db";
 import { env } from "../_core/env";
+import { normalizeMailboxSignature, type MailboxSignatureAccount, type MailboxSignatureRecord } from "@shared/mailboxSignatures";
 
 /**
  * Un fournisseur de messagerie (Resend, WhatsApp) — ou un fournisseur
@@ -67,4 +68,48 @@ export async function listIntegrationStatuses() {
     const row = rows.find((item) => item.provider === provider);
     return { provider, configured: Boolean(row?.secretCiphertext), settings: row?.settings ?? {}, updatedAt: row?.updatedAt ?? null };
   });
+}
+
+// Private preferences are deliberately outside the generic provider registry.
+function mailboxSignatureOwner(ownerId: string, account: MailboxSignatureAccount) {
+  return and(
+    eq(integrationSettings.provider, `mailbox.signature.${ownerId}.${account}`),
+    eq(integrationSettings.updatedBy, ownerId),
+  );
+}
+
+export async function readMailboxSignature(ownerId: string, account: MailboxSignatureAccount): Promise<MailboxSignatureRecord> {
+  const [row] = await db.select().from(integrationSettings).where(mailboxSignatureOwner(ownerId, account)).limit(1);
+  if (!row) return { text: "", revision: null };
+  const revision = row.settings.revision;
+  const hasText = row.settings.hasText;
+  if (!revision || (hasText !== "true" && hasText !== "false")) throw new Error("MAILBOX_SIGNATURE_CORRUPT");
+  const decrypted = hasText === "true" ? decryptSecret(row) : "";
+  const text = typeof decrypted === "string" ? normalizeMailboxSignature(decrypted) : undefined;
+  if (text === undefined || (hasText === "true" && !text)) throw new Error("MAILBOX_SIGNATURE_CORRUPT");
+  return { text, revision };
+}
+
+export async function saveMailboxSignature(
+  ownerId: string, account: MailboxSignatureAccount, input: string, expectedRevision: string | null,
+): Promise<MailboxSignatureRecord | undefined> {
+  const text = normalizeMailboxSignature(input);
+  if (text === undefined) throw new Error("MAILBOX_SIGNATURE_INVALID");
+  const revision = randomUUID();
+  const values = {
+    settings: { revision, hasText: String(!!text) },
+    ...(text ? encryptSecret(text) : { secretCiphertext: null, secretIv: null, secretTag: null }),
+  };
+  // A blank saved signature leaves a revision tombstone so a second device
+  // cannot accidentally replace it by importing an old browser-only copy.
+  const rows = expectedRevision === null
+    ? await db.insert(integrationSettings).values({
+        provider: `mailbox.signature.${ownerId}.${account}`, updatedBy: ownerId, ...values,
+      }).onConflictDoNothing({ target: integrationSettings.provider })
+        .returning({ provider: integrationSettings.provider })
+    : await db.update(integrationSettings).set({ ...values, updatedAt: new Date() })
+      .where(and(mailboxSignatureOwner(ownerId, account),
+        sql`${integrationSettings.settings}->>'revision' = ${expectedRevision}`))
+      .returning({ provider: integrationSettings.provider });
+  return rows.length === 1 ? { text, revision } : undefined;
 }
