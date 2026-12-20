@@ -6,6 +6,7 @@ import { AdminShell } from "./AdminDashboard";
 import LocalMailDraftSettings from "./LocalMailDraftSettings";
 import MailDraftEditorialSettings, { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
+import MonitoringIntegrationsPanel, { monitoringTabLabel } from "./MonitoringIntegrationsPanel";
 import {
   IntegrationChannelCard, IntegrationTabs, NotificationJumpLinks, integrationChannelGrid,
   integrationFocus, integrationSurface, integrationTabs, resolveIntegrationTab, type IntegrationTab,
@@ -58,7 +59,7 @@ export default function AdminIntegrations() {
   const activeTab = resolveIntegrationTab(useSearch());
   const aiTab = mailDraftTabCopy(locale);
   const tabLabel = (tab:IntegrationTab) => tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab
-    : tab === "backups" ? productionBackupTabLabel(locale) : aiTab.tab;
+    : tab === "backups" ? productionBackupTabLabel(locale) : tab === "monitoring" ? monitoringTabLabel(locale) : aiTab.tab;
   function setActiveTab(tab: IntegrationTab) {
     navigate(tab === "channels" ? "/admin/integrations" : `/admin/integrations?tab=${tab}`, { replace: true });
   }
@@ -96,7 +97,8 @@ export default function AdminIntegrations() {
         tabIndex={0} className={`mt-5 min-w-0 rounded-xl ${integrationFocus}`}>
       {activeTab === "ai-api" && <p className="mb-4 max-w-3xl text-sm leading-relaxed text-paper/70">{aiTab.top}</p>}
       {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} />
-        : activeTab === "ai-api" ? <><MailDraftEditorialSettings /><LocalMailDraftSettings /></> : (
+        : activeTab === "ai-api" ? <><MailDraftEditorialSettings /><LocalMailDraftSettings /></>
+        : activeTab === "monitoring" ? <MonitoringIntegrationsPanel /> : (
         <div className="space-y-4">
           <p className="max-w-3xl text-sm leading-relaxed text-paper/70">{copy.intro}</p>
           {!status.isLoading && <NotificationJumpLinks locale={locale}

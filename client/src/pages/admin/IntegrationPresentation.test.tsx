@@ -5,7 +5,7 @@ import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import AdminIntegrations from "./AdminIntegrations";
 import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
 
-const fixtures = vi.hoisted(() => ({ search: "", locale: "fr", mutate: vi.fn(), statusLoading: false }));
+const fixtures = vi.hoisted(() => ({ search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES } = await import("@/i18n/dictionary");
   return {
@@ -17,6 +17,8 @@ vi.mock("@/i18n/I18nProvider", async () => {
 });
 vi.mock("wouter", () => ({ useLocation: () => ["/admin/integrations", vi.fn()], useSearch: () => fixtures.search }));
 vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+vi.mock("./SentryMonitoringPanel", () => ({ default: () => <p>Technical errors fixture</p> }));
+vi.mock("./PostHogHealthPanel", () => ({ default: () => <p>Service trends fixture</p> }));
 vi.mock("./LocalMailDraftSettings", () => ({ default: () => <p>Local model settings fixture</p> }));
 vi.mock("./MailDraftEditorialSettings", () => ({
   default: () => <p>Editorial settings fixture</p>,
@@ -32,6 +34,8 @@ vi.mock("@/_core/trpc", () => {
     trpc: {
       useUtils: () => ({}),
       campaignDraft: mutation,
+      sentryMonitoring: { status: { useQuery: () => { fixtures.sentryRead(); return { isError: false }; } } },
+      posthogMonitoring: { status: { useQuery: () => { fixtures.posthogRead(); return { isError: false }; } } },
       quotes: { deliveryStatus: { useQuery: () => ({ data: { configured: true }, isLoading: false }) } },
       integrations: {
         status: { useQuery: () => ({
@@ -53,6 +57,8 @@ afterEach(() => {
   fixtures.search = "";
   fixtures.locale = "fr";
   fixtures.statusLoading = false;
+  fixtures.sentryRead.mockClear();
+  fixtures.posthogRead.mockClear();
   expect(fixtures.mutate).not.toHaveBeenCalled();
 });
 
@@ -60,6 +66,7 @@ test("the old Integration URLs resolve to their original tab and unknown values 
   expect(resolveIntegrationTab("")).toBe("channels");
   expect(resolveIntegrationTab("tab=unknown")).toBe("channels");
   expect(resolveIntegrationTab("tab=ai-api")).toBe("ai-api");
+  expect(resolveIntegrationTab("?tab=monitoring")).toBe("monitoring");
   expect(resolveIntegrationTab("?tab=login")).toBe("login");
   expect(resolveIntegrationTab("tab=backups&other=unchanged")).toBe("backups");
 });
@@ -101,11 +108,11 @@ test("loading keeps existing routing reachable without dead quick links", () => 
 });
 
 test("tab arrow navigation wraps correctly in both text directions and supports Home/End", () => {
-  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("ai-api");
-  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("ai-api");
+  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("monitoring");
+  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("monitoring");
   expect(integrationTabFromKey("channels", "ArrowLeft", true)).toBe("login");
   expect(integrationTabFromKey("backups", "Home", false)).toBe("channels");
-  expect(integrationTabFromKey("login", "End", true)).toBe("ai-api");
+  expect(integrationTabFromKey("login", "End", true)).toBe("monitoring");
   expect(integrationTabFromKey("login", "Tab", true)).toBeUndefined();
 });
 
@@ -126,4 +133,26 @@ test("quick access has a localized landmark and three unchanged targets in all s
     expect(html).not.toContain(`aria-label="${locale}"`);
     expect(html.match(/href="#integration-channel-/g)).toHaveLength(3);
   }
+});
+
+
+test("the canonical Monitoring tab alone mounts both read-only status panels", () => {
+  for (const search of ["", "?tab=ai-api", "?tab=login", "?tab=backups"]) {
+    fixtures.search = search;
+    const html = renderToStaticMarkup(<AdminIntegrations />);
+    expect(html).not.toContain("Technical errors fixture");
+    expect(html).not.toContain("Service trends fixture");
+  }
+  expect(fixtures.sentryRead).not.toHaveBeenCalled();
+  expect(fixtures.posthogRead).not.toHaveBeenCalled();
+  fixtures.search = "?tab=monitoring";
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain("Supervision");
+  expect(html).toContain('id="integration-tab-monitoring" aria-controls="integration-panel-monitoring" aria-selected="true" tabindex="0"');
+  expect(html).toContain("Technical errors fixture");
+  expect(html).toContain("Service trends fixture");
+  expect(html).not.toContain("Local model settings fixture");
+  expect(html).not.toContain('id="integration-channel-firebase"');
+  expect(fixtures.sentryRead).toHaveBeenCalledOnce();
+  expect(fixtures.posthogRead).toHaveBeenCalledOnce();
 });

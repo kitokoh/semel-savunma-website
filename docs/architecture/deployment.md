@@ -89,10 +89,20 @@ gère l’application, PostgreSQL et Caddy ; Caddy termine HTTPS et transmet les
 requêtes à Hono. L’application écoute localement sur `127.0.0.1:3000`. PostgreSQL
 utilise le volume Docker persistant `semel_postgres_data` et n’est pas exposé
 directement à Internet. Les octets de la médiathèque CMS résident en base.
-Le domaine canonique en service est actuellement `semelsavunma.com.tr` ; le
-transfert de `semelsavunma.com` est encore en cours. Les liens canoniques, les
-APK et `SITE_URL` doivent continuer à utiliser `.com.tr` jusqu’à la fin du
-transfert et la bascule DNS.
+Le domaine canonique reste `https://semelsavunma.com.tr` pour ce site
+multilingue : ne pas changer `SITE_URL`, les liens canoniques ni l’adresse
+utilisée par les APK. Sur `semelsavunma.com` et `www.semelsavunma.com`,
+la redirection permanente vers le domaine canonique ne s’applique qu’à
+`/sitemap-informations.xml` et aux pages de confidentialité et de protection
+des données dans les six langues. Elle ne transmet pas les chaînes de requête
+et ne modifie pas les autres routes. Ces règles n’ajoutent pas une seconde
+propriété ou seconde copie indexable dans le sitemap d’information.
+
+Après déploiement, vérifier les certificats HTTPS des deux alias, leurs
+redirections 301 sur ces chemins, et la réponse HTTP 200 XML du [sitemap
+d’information](https://semelsavunma.com.tr/sitemap-informations.xml) sur le
+domaine canonique. Ses douze URL doivent toutes appartenir à `.com.tr`.
+Enfin, vérifier qu’une page de politique renvoie un lien canonique `.com.tr`.
 
 Lors d’une connexion administrative le 16 décembre 2026, la console a affiché
 `psql (17.12)`. Cela établit la version du client `psql` utilisé pour cette
@@ -154,3 +164,18 @@ La page [`deployer.html`](../../deployer.html) prépare des commandes de
 démarrage local et réseau local. Le déploiement de production suit le workflow
 GitHub Actions et les contrôles décrits ci-dessus ; la page ne modifie aucun
 pare-feu et ne lance aucune commande distante.
+
+### Mise en ligne des contrôles de supervision
+
+L’onglet **Intégrations → Supervision** peut être publié sans trafic
+externe. Les deux verrous serveur sont indépendants : **SENTRY_MONITORING_EGRESS**
+est à **off** et **SEMEL_POSTHOG_HEALTH_ALLOWED** à **false** par défaut.
+Avant toute activation, vérifier l’autorisation, le projet privé, ses
+paramètres de confidentialité et les limites du compte. L’activation
+dans l’administration reste distincte de la mise en ligne.
+
+Les exceptions APK de ce lot comparent uniquement les contenus exacts
+revus de Caddy, du démarrage serveur, des routeurs et des réglages. Toute
+modification ultérieure différente de ces blobs retrouve les contrôles de
+compatibilité ordinaires. L’absence d’une paire d’APK vérifiée ne doit
+pas entraîner une reconstruction implicite pour ce lot web.

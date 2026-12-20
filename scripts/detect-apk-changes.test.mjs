@@ -187,9 +187,50 @@ test("renaming a mobile input into a web-only path is still a native deletion", 
   assert.equal(decision(now).apk, true);
 });
 
+const caddyOrigin = () => readFileSync(new URL("../Caddyfile.production", import.meta.url), "utf8");
+const legacyCaddy = (config) => config.replace(/^  # Only neutral informational URLs;[^\n]*\n  @informational_alias[^\n]*\n  redir @informational_alias[^\n]*\n\n/m, "");
+
+test("the secondary .com redirect is restricted to policies and the informational sitemap", () => {
+  const block = caddyOrigin().split("semelsavunma.com, www.semelsavunma.com {\n")[1]?.split("\n}")[0];
+  assert.ok(block);
+  const rule = block.match(/^  @informational_alias path_regexp informational_alias (.+)$/m);
+  assert.ok(rule);
+  const pathPattern = new RegExp(rule[1]);
+  assert.match(block, /^  redir @informational_alias https:\/\/semelsavunma[.]com[.]tr\{http[.]regexp[.]informational_alias[.]1\} permanent$/m);
+  for (const locale of ["ar","en","fr","ru","tr","uk"]) {
+    for (const slug of ["gizlilik-ve-guvenlik","kisisel-veriler-politikasi"]) {
+      const path = "/" + locale + "/yasal/" + slug;
+      assert.equal(pathPattern.exec(path)?.[1], path);
+      assert.equal(pathPattern.exec(path + "/")?.[1], path);
+    }
+  }
+  assert.equal(pathPattern.exec("/sitemap-informations.xml")?.[1], "/sitemap-informations.xml");
+  for (const path of ["/robots.txt","/sitemap.xml","/tr/urunler","/fr/urun/abc","/tr/yasal/mesafeli-satis","/admin","/trpc/mailbox.send","/fr/yasal/gizlilik-ve-guvenlik/autre","/xx/yasal/gizlilik-ve-guvenlik"]) {
+    assert.equal(pathPattern.test(path), false, path);
+  }
+});
+
+test("the exact informational redirect retains Android artifacts from either reviewed base", t => {
+  const { git, update, decision } = repo(t);
+  const config = caddyOrigin();
+  const mailboxCap = legacyCaddy(config);
+  const activeApkBase = mailboxCap.replace(/^# Apply only to Mailbox[\s\S]*?^}\n\n/m, "").replaceAll("  import mailbox_upload_limit\n","");
+  const retained = update({"Caddyfile.production":activeApkBase});
+  assert.equal(git("rev-parse",retained+":Caddyfile.production"),"c24e1059b0855e8bd73485b6831be051dd2e25d0");
+  const previous = update({"Caddyfile.production":mailboxCap});
+  assert.equal(git("rev-parse",previous+":Caddyfile.production"),"4f33a677614a2996fd60e914095a68a8eee95fd1");
+  const staged = update({"Caddyfile.production":config});
+  for (const baseline of [retained, previous]) {
+    assert.equal(decision(staged, { event: "release", production: true, deployed: baseline, requireRetain: true }).apk,false);
+  }
+  const widened = update({"Caddyfile.production":config.replace("gizlilik-ve-guvenlik|","urunler|gizlilik-ve-guvenlik|")});
+  assert.equal(decision(widened,{before:staged}).apk,true);
+  assert.equal(decision(widened, { event: "release", production: true, deployed: retained, requireRetain: true }).apk,null);
+});
+
 test("only exact reviewed Mailbox upload limits retain Android artifacts", t => {
   const { git, update, decision } = repo(t);
-  const newCaddy = readFileSync(new URL("../Caddyfile.production", import.meta.url), "utf8");
+  const newCaddy = legacyCaddy(caddyOrigin());
   const oldCaddy = newCaddy.replace("max_size 7800000","max_size 3500000");
   assert.match(newCaddy, /mailbox_send path_regexp mailbox_send \^\/trpc\//);
   assert.equal(newCaddy.split(oldCaddy.replace("max_size 3500000","max_size 7800000")).length, 2);
@@ -212,4 +253,41 @@ test("a new protected web drafting provider stays web-only; shared integration r
   assert.equal(decision(webProvider).apk, false);
   const sharedSettings = update({ "server/services/integration-settings.ts": "export const changedRuntime = true;" });
   assert.equal(decision(sharedSettings, { before: webProvider }).apk, true);
+});
+
+test("exact monitoring integration keeps Android; any other shared/core/provider revision is guarded", t => {
+  const { update, decision } = repo(t);
+  const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const index = "server/_core/index.ts";
+  const routers = "server/routers.ts";
+  const compose = "docker-compose.production.yml";
+  const registry = "server/services/integration-settings.ts";
+  const provider = "server/sentry-monitoring-envelope.ts";
+  const files = Object.fromEntries([
+    index, routers, compose, registry, provider, "server/sentry-monitoring.ts",
+    "server/sentry-monitoring-router.ts", "server/sentry-monitoring-store.ts",
+    "server/admin-posthog-health.ts", "server/services/posthog-health.ts",
+  ].map(path => [path, read(path)]));
+  const baseline = update({
+    [index]: files[index].replace(/^import \{ (?:startPosthogHealthWorker|enqueueSentrySignal) \}.+\n/gm, "")
+      .replace(/    onError\(\{ error \}\) \{\n      if \(error\.code === "INTERNAL_SERVER_ERROR"\) enqueueSentrySignal\("apiInternal"\);\n    \},\n/, "")
+      .replace('server.once("listening", startPosthogHealthWorker);\n', ""),
+    [routers]: files[routers].replace(/^import \{ (?:posthogMonitoringRouter|sentryMonitoringRouter) \}.+\n/gm, "")
+      .replace(/^  (?:posthogMonitoring: posthogMonitoringRouter|sentryMonitoring: sentryMonitoringRouter),\n/gm, ""),
+    [compose]: files[compose].replace(/^      (?:SENTRY_MONITORING_EGRESS|SEMEL_POSTHOG_HEALTH_ALLOWED):[^\r\n]+\r?\n/gm, ""),
+    [registry]: files[registry].replace(' | "monitoring.sentry" | "monitoring.posthog"', ""),
+  });
+  const staged = update(files);
+  assert.equal(decision(staged, { before: baseline, requireRetain: true }).apk, false);
+  for (const [path, source] of [
+    [index, files[index].replace("apiInternal", "someOtherCode")],
+    [routers, files[routers].replace("  auth: authRouter,", "  auth: adminRouter,")],
+    [compose, files[compose].replace("SENTRY_MONITORING_EGRESS:-off", "SENTRY_MONITORING_EGRESS:-on")],
+    [registry, files[registry] + "\nexport const unrelatedChange = true;\n"],
+    [provider, files[provider] + "\nexport const unrelatedChange = true;\n"],
+  ]) {
+    assert.notEqual(source, files[path], path);
+    const drift = update({ ...files, [path]: source });
+    assert.equal(decision(drift, { before: baseline, requireRetain: true }).apk, null, path);
+  }
 });

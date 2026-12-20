@@ -1,8 +1,8 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { Bell, CloudDownload, KeyRound, Mail, MessageCircle, Smartphone, Sparkles } from "lucide-react";
+import { Activity, Bell, CloudDownload, KeyRound, Mail, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const integrationTabs = ["channels", "login", "backups", "ai-api"] as const;
+export const integrationTabs = ["channels", "login", "backups", "ai-api", "monitoring"] as const;
 export type IntegrationTab = (typeof integrationTabs)[number];
 
 const area = {
@@ -10,6 +10,7 @@ const area = {
   login: { icon: KeyRound, border: "border-indigo-400/50 bg-indigo-400/10", badge: "bg-indigo-400/15 text-indigo-200" },
   backups: { icon: CloudDownload, border: "border-amber-400/50 bg-amber-400/10", badge: "bg-amber-400/15 text-amber-200" },
   "ai-api": { icon: Sparkles, border: "border-violet-400/50 bg-violet-400/10", badge: "bg-violet-400/15 text-violet-200" },
+  monitoring: { icon: Activity, border: "border-emerald-400/50 bg-emerald-400/10", badge: "bg-emerald-400/15 text-emerald-200" },
 } as const;
 
 export function resolveIntegrationTab(search: string): IntegrationTab {
@@ -42,7 +43,7 @@ export function IntegrationTabs({
     document.getElementById("integration-tab-" + next)?.focus();
   }
 
-  return <div role="tablist" aria-label={label} className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+  return <div role="tablist" aria-label={label} className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
     {integrationTabs.map(tab => {
       const active = activeTab === tab;
       const { icon: Icon, badge, border } = area[tab];

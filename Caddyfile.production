@@ -14,6 +14,10 @@
 }
 
 semelsavunma.com, www.semelsavunma.com {
+  # Only neutral informational URLs; drop query and use the same canonical origin.
+  @informational_alias path_regexp informational_alias ^(/sitemap-informations[.]xml|/(?:ar|en|fr|ru|tr|uk)/yasal/(?:gizlilik-ve-guvenlik|kisisel-veriler-politikasi))/?$
+  redir @informational_alias https://semelsavunma.com.tr{http.regexp.informational_alias.1} permanent
+
   import mailbox_upload_limit
   encode zstd gzip
   reverse_proxy app:3000
