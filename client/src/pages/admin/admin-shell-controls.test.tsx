@@ -4,11 +4,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import { cookieConsentPresentation, openCookiePreferences } from "@/components/CookieConsent";
 import AdminAccountMenu, { dismissAccountOnEscape } from "./AdminAccountMenu";
-import { AdminShell, adminDrawerTabTarget } from "./AdminDashboard";
+import { AdminNav, AdminShell, adminDrawerTabTarget, isAdminNavSelection } from "./AdminDashboard";
 
 const mock = vi.hoisted(() => ({
   locale: "fr",
   location: "/admin/mailbox",
+  role: "admin",
   logout: vi.fn(),
   setLocale: vi.fn(),
 }));
@@ -25,7 +26,7 @@ vi.mock("wouter", () => ({
   useLocation: () => [mock.location, vi.fn()],
 }));
 vi.mock("@/_core/useAuth", () => ({
-  useAuth: () => ({ user: { id: "fixture", name: "Fixture office", email: "office@example.test", role: "admin" }, logout: mock.logout }),
+  useAuth: () => ({ user: { id: "fixture", name: "Fixture office", email: "office@example.test", role: mock.role }, logout: mock.logout }),
 }));
 vi.mock("@/_core/trpc", () => ({
   trpc: {
@@ -38,6 +39,8 @@ vi.mock("./AdminMailboxAlerts", () => ({ default: () => <button aria-label="Noti
 
 afterEach(() => {
   mock.locale = "fr";
+  mock.location = "/admin/mailbox";
+  mock.role = "admin";
   vi.unstubAllGlobals();
 });
 
@@ -113,4 +116,63 @@ test("profile supplies a return-focus target and never suppresses the consent no
   expect(cookieConsentPresentation(true, false, false)).toBe("notice");
   expect(cookieConsentPresentation(true, true, false)).toBe("notice");
   expect(cookieConsentPresentation(true, true, true)).toBe("notice");
+});
+
+
+test("groups the existing admin destinations once in the same nav used by desktop and the drawer", () => {
+  const groups = [
+    ["adm.navCommunication", "/admin/communication", "/admin/mailbox", "/admin/emails"],
+    ["adm.navMain", "/admin/talepler", "/admin/siparisler", "/admin/messages"],
+    ["adm.navCatalog", "/admin/urunler", "/admin/prix", "/admin/terminoloji"],
+    ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
+    ["adm.navAdministration", "/admin/kullanicilar", "/admin/reglages", "/admin/integrations", "/admin/analiz", "/admin/denetim", "/admin/historique"],
+  ] as const;
+  for (const locale of LOCALES) {
+    mock.locale = locale;
+    const dictionary = DICTIONARIES[locale];
+    const html = renderToStaticMarkup(<AdminNav />);
+    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+    expect(hrefs).toEqual(["/admin", ...groups.flatMap(([, ...routes]) => routes)]);
+    const sections = html.match(/<section[\s\S]+?<\/section>/g) ?? [];
+    expect(sections).toHaveLength(groups.length);
+    for (const [i, [label, ...routes]] of groups.entries()) {
+      const section = sections[i] ?? "";
+      const headingId = section.match(/aria-labelledby="([^"]+)"/)?.[1];
+      expect(headingId).toBeTruthy();
+      expect(section).toContain('id="' + headingId + '"');
+      expect(section).toContain(dictionary[label]);
+      expect([...section.matchAll(/href="([^"]+)"/g)].map(match => match[1])).toEqual(routes);
+    }
+    expect(html).toContain(dictionary["adm.communicationCenter"]);
+    expect(html).toContain(dictionary["adm.emailPreviews"]);
+    expect(html).toContain("focus-visible:outline-2");
+  }
+});
+
+test("highlights only the real current route and uses its label for the top bar", () => {
+  mock.location = "/admin/emails/archive?status=local#recent";
+  const html = renderToStaticMarkup(<AdminShell>Dashboard fixture</AdminShell>);
+  expect(html).toContain('href="/admin/emails" aria-current="page"');
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe(DICTIONARIES.fr["adm.emailPreviews"]);
+  expect(html).toContain('aria-haspopup="dialog" aria-expanded="false"');
+  mock.location = "/admin/emails-archive";
+  expect(renderToStaticMarkup(<AdminNav />)).not.toContain('aria-current="page"');
+});
+
+test("the access-denied shell does not advertise admin destinations or drawer controls", () => {
+  mock.role = "user";
+  const html = renderToStaticMarkup(<AdminShell>Access denied fixture</AdminShell>);
+  expect(html).toContain("Access denied fixture");
+  expect(html).not.toContain('href="/admin/mailbox"');
+  expect(html).not.toContain('aria-haspopup="dialog"');
+});
+
+test("the mobile drawer closes only for a normal link activation", () => {
+  const event = { button: 0, defaultPrevented: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+  expect(isAdminNavSelection(event)).toBe(true);
+  expect(isAdminNavSelection({ ...event, button: 1 })).toBe(false);
+  for (const key of ["defaultPrevented", "altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+    expect(isAdminNavSelection({ ...event, [key]: true })).toBe(false);
+  }
 });
