@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { integrationSettings } from "../../drizzle/schema";
 import { db } from "../_core/db";
 import { env } from "../_core/env";
@@ -9,7 +9,8 @@ import { env } from "../_core/env";
  * d identité, préfixé par « oauth. » (oauth.google, oauth.facebook…).
  */
 export type MessagingProvider = "resend" | "whatsapp" | "firebase";
-export type IntegrationProvider = MessagingProvider | "openrouter" | `oauth.${string}`;
+export type MailDraftIntegrationProvider = "maildraft.openrouter" | "maildraft.groq" | "maildraft.editorial";
+export type IntegrationProvider = MessagingProvider | MailDraftIntegrationProvider | "openrouter" | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {
@@ -30,25 +31,33 @@ function decryptSecret(row: typeof integrationSettings.$inferSelect): string | n
   return Buffer.concat([decipher.update(Buffer.from(row.secretCiphertext, "base64")), decipher.final()]).toString("utf8");
 }
 
-export async function readIntegration(provider: IntegrationProvider): Promise<IntegrationConfig> {
+export async function readIntegration(provider: IntegrationProvider, options?: { tolerateInvalidSecret: boolean }): Promise<IntegrationConfig> {
   const [row] = await db.select().from(integrationSettings).where(eq(integrationSettings.provider, provider)).limit(1);
   if (!row) return { provider, settings: {}, secret: null, updatedAt: null };
-  return { provider, settings: row.settings ?? {}, secret: decryptSecret(row), updatedAt: row.updatedAt };
+  let secret: string | null = null;
+  try { secret = decryptSecret(row); }
+  catch (error) { if (!options?.tolerateInvalidSecret) throw error; }
+  return { provider, settings: row.settings ?? {}, secret, updatedAt: row.updatedAt };
 }
 
 export async function saveIntegration(input: { provider: IntegrationProvider; secret?: string; clearSecret?: boolean; settings: Record<string, string>; updatedBy: string }) {
-  const current = await readIntegration(input.provider);
+  // Omission leaves the encrypted columns untouched on conflict; a new
+  // record defaults to null. Disabling/removing a damaged key never decrypts it.
   const encrypted = input.clearSecret ? { secretCiphertext: null, secretIv: null, secretTag: null }
-    : input.secret?.trim() ? encryptSecret(input.secret.trim())
-    : current.secret ? undefined : { secretCiphertext: null, secretIv: null, secretTag: null };
+    : input.secret?.trim() ? encryptSecret(input.secret.trim()) : undefined;
   const [row] = await db.insert(integrationSettings).values({
     provider: input.provider, settings: input.settings, updatedBy: input.updatedBy,
-    ...(encrypted ?? { secretCiphertext: undefined, secretIv: undefined, secretTag: undefined }),
+    ...(encrypted ?? {}),
   }).onConflictDoUpdate({
     target: integrationSettings.provider,
     set: { settings: input.settings, updatedBy: input.updatedBy, updatedAt: new Date(), ...(encrypted ?? {}) },
-  }).returning();
-  return { provider: row.provider as IntegrationProvider, settings: row.settings ?? {}, configured: Boolean(row.secretCiphertext), updatedAt: row.updatedAt };
+  }).returning({
+    provider: integrationSettings.provider,
+    settings: integrationSettings.settings,
+    configured: sql<boolean>`${integrationSettings.secretCiphertext} is not null`,
+    updatedAt: integrationSettings.updatedAt,
+  });
+  return { provider: row.provider as IntegrationProvider, settings: row.settings ?? {}, configured: row.configured, updatedAt: row.updatedAt };
 }
 
 export async function listIntegrationStatuses() {

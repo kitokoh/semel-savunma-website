@@ -62,6 +62,13 @@ vi.mock("./db", () => ({
     deleteProduct: vi.fn(async () => undefined),
   }));
 
+vi.mock("./services/integration-settings", () => ({
+  readIntegration: vi.fn(async (provider) => ({ provider, settings: {}, secret: null, updatedAt: null })),
+  saveIntegration: vi.fn(),
+  listIntegrationStatuses: vi.fn(),
+}));
+
+const { readIntegration, saveIntegration } = await import("./services/integration-settings");
 const { recentQuoteCount, createQuote } = await import("./db");
 const { sendQuoteNotification } = await import("./services/email");
 
@@ -273,6 +280,75 @@ describe("external Mailbox drafts", () => {
       await expect(caller.integrations.cloudMailDraftStatus()).resolves.toHaveProperty("openrouter", false);
       await expect(caller.integrations.cloudMailDraft(input)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
       await expect(caller.integrations.cloudMailDraft({ ...input, notes: "quelquun@example.test" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("administrative API-key settings", () => {
+  const action = { provider: "groq", action: "enable", key: "gsk_fake_only_router_test", freeOnly: true, zeroRetention: true } as const;
+
+  it("allows only the configured super-admin to write, and never returns the secret", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID", "other-id");
+    try {
+      const caller = makeCaller(admin);
+      await expect(makeCaller(client).integrations.cloudMailProviderSettings()).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(caller.integrations.cloudMailProviderSettings()).resolves.toMatchObject({ canManage: false });
+      await expect(caller.integrations.updateCloudMailProvider(action)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(saveIntegration).not.toHaveBeenCalled();
+
+      vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+      const row = { provider: "maildraft.groq" as const, settings: { enabled: "true", freeOnly: "true", zeroRetention: "true" }, secret: action.key, updatedAt: new Date(0) };
+      vi.mocked(readIntegration).mockResolvedValueOnce(row);
+      await expect(caller.integrations.updateCloudMailProvider(action))
+        .resolves.toEqual({ enabled: true, configured: true, source: "admin" });
+      expect(saveIntegration).toHaveBeenCalledWith({ provider: "maildraft.groq", secret: action.key, settings: row.settings, updatedBy: "admin-1" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("redacts storage errors and never silently falls back to an environment key on storage failure", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+    vi.stubEnv("SEMEL_MAIL_DRAFT_GROQ_FREE_ZDR", "true");
+    vi.stubEnv("SEMEL_MAIL_DRAFT_GROQ_KEY", "gsk_fake_only_environment");
+    try {
+      const caller = makeCaller(admin);
+      vi.mocked(saveIntegration).mockRejectedValueOnce(new Error("db failure with private query details"));
+      const error = await caller.integrations.updateCloudMailProvider(action).catch(e=>e) as TRPCError;
+      expect(error.code).toBe("SERVICE_UNAVAILABLE");
+      expect(error.message).not.toContain("private query");
+      vi.mocked(readIntegration).mockRejectedValueOnce(new Error("DB unavailable"));
+      await expect(caller.integrations.cloudMailDraft({ provider: "groq", locale: "fr", notes: "Confirmer la réception.", externalConsent: true }))
+        .rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("mail draft editorial preferences", () => {
+  const preferences = { tone: "formal", length: "standard", structure: "bullets", language: "tr", localGuideline: "Terminer par une prochaine étape." } as const;
+  it("gives admin readers safe defaults and reserves writing for the super-admin", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID","other-id");
+    try {
+      const caller = makeCaller(admin);
+      await expect(caller.integrations.mailDraftPreferences()).resolves.toEqual({
+        canManage: false, preferences: { tone: "professional", length: "short", structure: "paragraphs", language: "current", localGuideline: "" },
+      });
+      await expect(caller.integrations.saveMailDraftPreferences(preferences)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(saveIntegration).not.toHaveBeenCalled();
+
+      vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+      await expect(caller.integrations.saveMailDraftPreferences({
+        ...preferences, baseInstructions: "arbitrary system prompt",
+      } as typeof preferences)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.integrations.saveMailDraftPreferences({
+        ...preferences, localGuideline: "Écrire à contact@example.test",
+      })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.integrations.saveMailDraftPreferences(preferences)).resolves.toEqual(preferences);
+      expect(saveIntegration).toHaveBeenCalledWith({ provider: "maildraft.editorial", settings: preferences, clearSecret: true, updatedBy: "admin-1" });
     } finally {
       vi.unstubAllEnvs();
     }

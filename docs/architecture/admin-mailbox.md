@@ -70,13 +70,38 @@ bloquées. Aucune génération n'envoie le message et une panne n'empêche pas l
 rédaction ou l'envoi manuel. Aucun nouveau fournisseur ne reçoit de données en
 cas d'échec ; l'application ne réessaie pas automatiquement.
 
-Les variables de déploiement ci-dessous restent vides ou désactivées par défaut
-dans Docker Compose. Mettre les clés uniquement dans le fichier d'environnement
-du serveur protégé (pas dans Git, ni dans le navigateur) et ne pas réutiliser la
-clé d'une intégration antérieure. Le panneau Intégrations indique la configuration,
-pas l'état du quota ou du compte. Une fois la vérification du compte effectuée,
-le responsable du serveur peut activer le fournisseur et tester avec des notes
-fictives :
+Dans **Administration → Intégrations → API IA**, seul le
+super-administrateur peut entrer, remplacer ou supprimer une clé dédiée. Le
+champ est masqué et ne relit jamais la clé ; la base la conserve chiffrée dans une
+intégration distincte. Ne jamais la coller dans une conversation ni dans Git.
+Avant l'activation, confirmer les deux réglages chez le fournisseur : compte
+exclusivement gratuit sans facturation et conservation désactivée (ZDR). Le
+panneau indique la configuration locale, pas le plan, le quota ni la disponibilité
+réelle. Enregistrer la clé ne teste pas le fournisseur ni ne transmet un message.
+Si besoin, essayer ensuite un brouillon à partir de consignes fictives en optant
+explicitement pour le fournisseur.
+
+Le même onglet comporte des consignes de rédaction : ton, longueur,
+présentation et langue. Le super-administrateur peut enregistrer ces choix
+prédéfinis. Ils s'appliquent aux brouillons à partir de notes créés sur le
+serveur SEMEL, OpenRouter ou Groq. Ces réglages de style génériques
+accompagnent les seules notes approuvées lorsqu'un service externe est choisi.
+Ils ne modifient ni les limites de confidentialité du modèle, ni les outils
+qui traitent le courrier localement dans le navigateur. Une courte consigne personnalisée (280 caractères maximum)
+est réservée au modèle local sur le serveur et ne doit contenir aucune donnée
+personnelle ou confidentielle. Elle est traitée comme contexte utilisateur non
+fiable, jamais comme une règle système ni une donnée transmise à OpenRouter ou
+Groq. Aucune consigne système libre ne peut être injectée par ce panneau.
+
+
+Pour une installation gérée par le serveur, les variables ci-dessous restent
+vides/désactivées par défaut dans Docker Compose. Une clé configurée dans
+l'environnement n'est utilisée qu'en l'absence d'un réglage dans le panneau.
+Désactiver le fournisseur dans le panneau crée une priorité durable, même si une
+ancienne clé est toujours présente dans l'environnement. La suppression efface
+la clé de la base et conserve ce blocage ; elle ne révoque pas la clé chez le
+fournisseur. Le super-administrateur peut ensuite entrer une nouvelle clé dédiée.
+Ne pas réutiliser la clé d'une intégration antérieure. Prérequis par fournisseur :
 
 - **OpenRouter Free** : clé dédiée `SEMEL_MAIL_DRAFT_OPENROUTER_KEY`, puis
   `SEMEL_MAIL_DRAFT_OPENROUTER_FREE_ZDR=true` uniquement après confirmation de

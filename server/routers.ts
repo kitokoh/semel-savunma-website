@@ -13,7 +13,10 @@ import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
 import { deploymentModel, generateLocalMailDraft, LocalMailDraftError, localMailDraftInput } from "./services/local-mail-draft";
-import { CloudDraftError, cloudMailDraftInput, cloudMailDraftStatus, generateCloudMailDraft } from "./services/cloud-mail-draft";
+import { CloudDraftError, cloudMailDraftInput, generateCloudMailDraft } from "./services/cloud-mail-draft";
+import { activeCloudDraftKey, CloudDraftConfigurationError, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./services/cloud-mail-draft-settings";
+import { defaultMailDraftPreferences, mailDraftPreferencesInput } from "../shared/mail-draft-preferences";
+import { readMailDraftPreferences, saveMailDraftPreferences } from "./services/mail-draft-preferences";
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
@@ -1081,10 +1084,51 @@ const newsletterRouter = router({
 
 const integrationsRouter = router({
   localMailDraftStatus: adminProcedure.query(() => ({ configured: !!deploymentModel() })),
-  cloudMailDraftStatus: adminProcedure.query(() => cloudMailDraftStatus()),
+  cloudMailDraftStatus: adminProcedure.query(async () => {
+    try {
+      const state = await cloudDraftSettingsStatus();
+      return { openrouter: state.openrouter.enabled, groq: state.groq.enabled };
+    } catch {
+      return { openrouter: false, groq: false };
+    }
+  }),
+  cloudMailProviderSettings: adminProcedure.query(async ({ ctx }) => {
+    try {
+      return { canManage: isSuperAdmin(ctx.user.id), providers: await cloudDraftSettingsStatus() };
+    } catch {
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Configuration indisponible." });
+    }
+  }),
+  updateCloudMailProvider: superAdminProcedure.input(updateCloudDraftSettingsInput).mutation(async ({ ctx, input }) => {
+    try {
+      return await updateCloudDraftSettings(input, ctx.user.id);
+    } catch (error) {
+      if (error instanceof CloudDraftConfigurationError) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Clé dédiée valide requise." });
+      }
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Impossible d’enregistrer cette configuration." });
+    }
+  }),
+  mailDraftPreferences: adminProcedure.query(async ({ ctx }) => {
+    try {
+      return { canManage: isSuperAdmin(ctx.user.id), preferences: await readMailDraftPreferences() };
+    } catch {
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Consignes de rédaction indisponibles." });
+    }
+  }),
+  saveMailDraftPreferences: superAdminProcedure.input(mailDraftPreferencesInput).mutation(async ({ ctx, input }) => {
+    try {
+      return await saveMailDraftPreferences(input, ctx.user.id);
+    } catch {
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Impossible d’enregistrer les consignes de rédaction." });
+    }
+  }),
   cloudMailDraft: adminProcedure.input(cloudMailDraftInput).mutation(async ({ input }) => {
     try {
-      return await generateCloudMailDraft(input);
+      const key = await activeCloudDraftKey(input.provider);
+      if (!key) throw new CloudDraftError("disabled");
+      const preferences = await readMailDraftPreferences().catch(() => defaultMailDraftPreferences);
+      return await generateCloudMailDraft(input, undefined, undefined, undefined, key, preferences);
     } catch (error) {
       if (error instanceof CloudDraftError && error.code === "disabled") {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Ce fournisseur n’est pas configuré." });
@@ -1097,7 +1141,9 @@ const integrationsRouter = router({
   }),
   localMailDraft: adminProcedure.input(localMailDraftInput).mutation(async ({ input }) => {
     try {
-      return await generateLocalMailDraft(input);
+      if (!deploymentModel()) throw new LocalMailDraftError("disabled");
+      const preferences = await readMailDraftPreferences().catch(() => defaultMailDraftPreferences);
+      return await generateLocalMailDraft(input, preferences);
     } catch (error) {
       if (error instanceof LocalMailDraftError && error.code === "disabled") {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Le moteur de brouillons local n’est pas configuré." });

@@ -63,6 +63,20 @@ describe("optional external draft providers (synthetic inputs, mocked transport)
     expect(request).not.toHaveProperty("user");
   });
 
+  it("applies fixed style vocabulary and preferred language without changing the outbound note", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response());
+    await generateCloudMailDraft(input, enabled, fetcher, () => 30_000, undefined, {
+      tone: "formal", length: "standard", structure: "bullets", language: "tr",
+      localGuideline: "Never send this private style note onward.",
+    });
+    const request = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    expect(request.messages[0].content).toContain("formal, respectful tone");
+    expect(request.messages[0].content).toContain("two or three short paragraphs");
+    expect(request.messages[0].content).toContain("Never assist");
+    expect(JSON.stringify(request)).not.toContain("Never send this private style note onward.");
+    expect(JSON.parse(request.messages[1].content)).toEqual({ language: "Turkish", notes: input.notes });
+  });
+
   it("uses a fixed Groq model and does not retry or switch providers on quota failure", async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 429 }));
     const work = { ...input, provider: "groq" } as const;

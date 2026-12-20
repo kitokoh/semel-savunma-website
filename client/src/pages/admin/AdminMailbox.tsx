@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { localAvailability, localReply } from "./browserMailAI";
 import { mailboxUi, signedBody, signatureKey } from "./mailbox-compose";
 import { cloudDraftCopy, cloudProviders, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
+import { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import { Link } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -187,7 +188,9 @@ export default function AdminMailbox() {
           <label className="block">{c.subject}<input required maxLength={500} className={field} value={draft.subject} onChange={e=>update({subject:e.target.value})}/></label>
           <details className="rounded border border-paper/15 p-3">
             <summary className="cursor-pointer text-brand-soft">{u.draftHelp}</summary>
-            <p className="my-2 text-sm text-paper/70">{u.notesHelp}</p>
+            <p className="my-2 text-sm text-paper/70">{u.notesHelp}{" "}
+              <Link className="text-brand-soft underline" href="/admin/integrations?tab=ai-api">{mailDraftTabCopy(locale).tab}</Link>
+            </p>
             <label className="my-2 block text-sm">{cloud.engine}
               <select className={field} value={engine} disabled={draftBusy} onChange={e=>{
                 const value=e.currentTarget.value;
@@ -204,8 +207,7 @@ export default function AdminMailbox() {
             {external && <p className="my-2 text-sm text-amber-200">{cloud.rule}{" "}
               <a className="underline" href={external.privacy} target="_blank" rel="noopener noreferrer">{cloud.terms}</a>
             </p>}
-            {!canSuggest ? <p className="my-2 text-sm text-paper/75">{c.unsupported}{" "}
-              <Link className="text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
+            {!canSuggest ? <p className="my-2 text-sm text-paper/75">{c.unsupported}
             </p> : <label className="my-2 block text-sm">{u.notes}
               <textarea className={field+" min-h-24"} dir="auto" maxLength={2000} value={notes}
                 disabled={draftBusy} autoComplete="off"
