@@ -37,6 +37,7 @@ import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
 import type { TranslationKey } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 import { isAdminPageActive } from "./admin-route-title";
+import { ADMIN_TERMINOLOGY_PATH } from "./admin-terminology-coverage";
 
 type NavItem = { href: string; key: TranslationKey; icon: LucideIcon };
 type NavGroup = { key: "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "adm.navSystem"; items: NavItem[] };
@@ -57,7 +58,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/urunler", key: "adm.products", icon: Package },
       { href: "/admin/prix", key: "adm.prices", icon: Tag },
-      { href: "/admin/terminoloji", key: "adm.quality", icon: Languages },
+      { href: ADMIN_TERMINOLOGY_PATH, key: "adm.quality", icon: Languages },
       { href: "/admin/medias", key: "adm.media", icon: Image },
     ],
   },
