@@ -14,6 +14,11 @@ on:
         required: true
         type: boolean
         default: false
+      force_android:
+        description: "Recompiler Android explicitement (par ex. après un changement de configuration Firebase)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +26,9 @@ permissions:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    outputs:
+      apk: ${{ steps.detect.outputs.apk }}
+      retained: ${{ steps.detect.outputs.retained }}
 
     steps:
       - name: Checkout repository
@@ -43,6 +51,59 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # The active mobile release can differ from both the preceding web tag
+      # and the previous deployed app. Read only the two APK links and files.
+      # Never expose production SSH credentials to an ordinary push or PR.
+      - name: Identify the currently published Android APK pair
+        id: deployed-apk
+        if: >-
+          github.ref_type == 'tag' &&
+          ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]') && !contains(github.event.release.body, '[rebuild-android]')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && inputs.force_android != true))
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          if [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ &&
+                -n "$VPS_SSH_PRIVATE_KEY" && -n "$VPS_KNOWN_HOSTS" ]]; then
+            config="$(mktemp -d)"
+            trap 'rm -rf -- "$config"' EXIT
+            umask 077
+            printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$config/key"
+            printf '%s\n' "$VPS_KNOWN_HOSTS" > "$config/hosts"
+            if baseline="$(ssh -i "$config/key" -p "$VPS_SSH_PORT" \
+              -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+              -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$config/hosts" \
+              "$VPS_USER@$VPS_HOST" 'python3 - /opt/semel/downloads/mobile' < scripts/check-retained-apks.py)" &&
+              [[ "$baseline" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "baseline=$baseline" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "::warning::No verified prior Android APK pair; do not deploy or compile without an explicit Android rebuild decision."
+          echo 'baseline=' >> "$GITHUB_OUTPUT"
+
+      - name: Detect Android and mobile compatibility changes
+        id: detect
+        env:
+          APK_BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          APK_CURRENT: ${{ github.sha }}
+          APK_DEPLOYED: ${{ steps.deployed-apk.outputs.baseline }}
+          APK_PRODUCTION: ${{ github.ref_type == 'tag' && ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) }}
+          APK_FORCE: ${{ (github.event_name == 'release' && contains(github.event.release.body, '[rebuild-android]')) || (github.event_name == 'workflow_dispatch' && inputs.force_android == true) }}
+          APK_REQUIRE_RETAIN: ${{ github.event_name == 'release' && contains(github.event.release.body, '[web-only]') }}
+        run: node scripts/detect-apk-changes.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Verify Android deployment policy
+        run: |
+          node --test scripts/detect-apk-changes.test.mjs
+          python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
 
       - name: Typecheck
         run: pnpm typecheck
@@ -79,43 +140,10 @@ jobs:
           VITE_COMMIT_SHA: ${{ github.sha }}
         run: pnpm build
 
-  detect-apk-changes:
-    runs-on: ubuntu-latest
-    outputs:
-      apk: ${{ steps.detect.outputs.apk }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Detect app, API, database or front-end changes
-        id: detect
-        env:
-          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          CURRENT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          if [[ ! "$BEFORE" =~ ^[0-9a-f]{40}$ || "$BEFORE" =~ ^0+$ ]]; then
-            echo "apk=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "${GITHUB_EVENT_NAME}" == "release" || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            echo "apk=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed_paths="$(git diff --name-only "$BEFORE" "$CURRENT")"
-          # Les dépendances npm (package.json / pnpm-lock.yaml) n'entrent pas
-          # dans l'APK Flutter : un changement npm seul ne doit pas déclencher
-          # sa compilation.
-          if grep -Eq '^(mobile/|client/|server/|shared/|drizzle/)' <<< "$changed_paths"; then
-            echo "apk=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "apk=false" >> "$GITHUB_OUTPUT"
-          fi
-
   build-android:
     name: Compiler l’APK Android
-    needs: [detect-apk-changes]
-    if: needs.detect-apk-changes.outputs.apk == 'true'
+    needs: [build-and-test]
+    if: needs.build-and-test.outputs.apk == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -214,14 +242,15 @@ jobs:
 
   deploy-vps:
     name: Déployer sur le VDS Verinox
-    needs: [build-and-test, build-android, detect-apk-changes]
+    needs: [build-and-test, build-android]
     if: >-
       always() &&
+      github.ref_type == 'tag' &&
       ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
-       (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && github.ref_type == 'tag')) &&
+       (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
       needs.build-and-test.result == 'success' &&
-      (needs.build-android.result == 'success' || (needs.detect-apk-changes.outputs.apk == 'false' && needs.build-android.result == 'skipped')) &&
-      needs.detect-apk-changes.result == 'success'
+      ((needs.build-and-test.outputs.apk == 'true' && needs.build-android.result == 'success') ||
+       (needs.build-and-test.outputs.apk == 'false' && needs.build-and-test.outputs.retained != '' && needs.build-android.result == 'skipped'))
     runs-on: ubuntu-latest
     concurrency:
       group: semel-production
@@ -231,14 +260,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download the compiled Android APK
-        if: needs.detect-apk-changes.outputs.apk == 'true' && needs.build-android.result == 'success'
+        if: needs.build-and-test.outputs.apk == 'true' && needs.build-android.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: semel-stock-test-apk
           path: mobile-artifact
 
       - name: Download the compiled client APK
-        if: needs.detect-apk-changes.outputs.apk == 'true' && needs.build-android.result == 'success'
+        if: needs.build-and-test.outputs.apk == 'true' && needs.build-android.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: semel-client-test-apk-for-deploy
@@ -270,7 +299,8 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-          APK_CHANGED: ${{ needs.detect-apk-changes.outputs.apk }}
+          APK_CHANGED: ${{ needs.build-and-test.outputs.apk }}
+          APK_RETAINED: ${{ needs.build-and-test.outputs.retained }}
         run: |
           set -euo pipefail
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
@@ -301,6 +331,17 @@ jobs:
             -o TCPKeepAlive=yes
           )
 
+          destination="$VPS_USER@$VPS_HOST"
+          if [[ "$APK_CHANGED" == "false" ]]; then
+            [[ "$APK_RETAINED" =~ ^[0-9a-f]{40}$ ]]
+            active="$(ssh "${ssh_options[@]}" "$destination" 'python3 - /opt/semel/downloads/mobile' < scripts/check-retained-apks.py)" &&
+            [[ "$active" == "$APK_RETAINED" ]] || {
+              echo "The verified APK pair no longer matches. Rerun this deployment with a fresh baseline or force an Android build." >&2
+              exit 1
+            }
+          else
+            [[ "$APK_CHANGED" == "true" ]]
+          fi
           git archive "$GITHUB_SHA" | gzip -1 > "$archive"
           test -s "$archive"
           # Build only tracked sources on the runner, outside the production VPS.
@@ -315,7 +356,6 @@ jobs:
               --build-arg "VITE_COMMIT_SHA=$GITHUB_SHA" \
               -t "semel-$service:latest" "$context"
           done
-          destination="$VPS_USER@$VPS_HOST"
           ssh "${ssh_options[@]}" "$destination" 'test "$(uname -m)" = x86_64 && test "$(df -Pm /var/lib/docker | tail -1 | awk "{print \$4}")" -ge 5120'
           docker save semel-app:latest semel-migrate:latest | gzip -1 | \
             ssh "${ssh_options[@]}" "$destination" 'docker load'
@@ -348,7 +388,7 @@ jobs:
             scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA.apk"
             scp "${scp_options[@]}" mobile-artifact/semel-client-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA-client.apk"
           else
-            echo "Aucun changement app/API/base/front : les APK actuellement publiés sont conservés."
+            echo "Aucun impact mobile : les APK vérifiés ($APK_RETAINED) sont conservés."
           fi
 
       - name: Back up, migrate, deploy and verify
@@ -356,15 +396,26 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-          APK_CHANGED: ${{ needs.detect-apk-changes.outputs.apk }}
+          APK_CHANGED: ${{ needs.build-and-test.outputs.apk }}
+          APK_RETAINED: ${{ needs.build-and-test.outputs.retained }}
         run: |
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA' '$APK_CHANGED' '$GITHUB_REF_NAME'" <<'REMOTE'
+          [[ "$APK_CHANGED" == "true" || "$APK_CHANGED" == "false" ]]
+          [[ -z "$APK_RETAINED" || "$APK_RETAINED" =~ ^[0-9a-f]{40}$ ]]
+          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA' '$APK_CHANGED' '$GITHUB_REF_NAME' '$APK_RETAINED'" <<'REMOTE'
           set -euo pipefail
           release_sha="$1"
           apk_changed="$2"
           release_tag="$3"
+          apk_retained="$4"
           [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
           [[ "$release_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$ ]]
+          if [[ "$apk_changed" == "false" ]]; then
+            [[ "$apk_retained" =~ ^[0-9a-f]{40}$ ]]
+            active="$(python3 "/opt/semel/releases/$release_sha/scripts/check-retained-apks.py" /opt/semel/downloads/mobile)"
+            [[ "$active" == "$apk_retained" ]] || { echo "The verified APK pair changed before activation." >&2; exit 1; }
+          else
+            [[ "$apk_changed" == "true" ]]
+          fi
           python3 "/opt/semel/releases/$release_sha/scripts/persist-production-release.py" "$release_tag" "$release_sha"
           cd "/opt/semel/releases/$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)

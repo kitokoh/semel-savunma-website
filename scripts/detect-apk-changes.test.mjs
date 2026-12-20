@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { decideApk } from "./detect-apk-changes.mjs";
+
+const workflow = `jobs:
+  build-and-test:
+    steps:
+      - run: echo web
+  build-android:
+    name: Android
+    needs: [build-and-test]
+    if: true
+    runs-on: ubuntu-latest
+    steps:
+      - run: flutter build apk
+  deploy-vps:
+    steps:
+      - run: echo deploy
+      - run: unzip -t stock.apk
+`;
+const router = `import { router, adminProcedure, publicProcedure } from "./_core/trpc";
+import { localDraft } from "./services/local-mail-draft";
+import { mailboxRouter } from "./mailbox";
+const authRouter = router({ me: publicProcedure.query(() => null) });
+const integrationsRouter = router({
+  localMailDraft: adminProcedure.mutation(() => localDraft("bonjour")),
+  status: adminProcedure.query(() => ({ firebase: false })),
+});
+const appRouter = router({
+  auth: authRouter,
+  integrations: integrationsRouter,
+  mailbox: mailboxRouter,
+});
+export { appRouter };
+`;
+
+function repo(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "semel-apk-policy-"));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const update = (files, message = "fixture") => {
+    for (const [name, content] of Object.entries(files)) {
+      const path = join(cwd, name);
+      if (content === null) rmSync(path);
+      else { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content); }
+    }
+    git("add", "--all");
+    git("commit", "-qm", message);
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "CI Fixture");
+  git("config", "user.email", "ci-fixture@example.test");
+  const old = update({
+    "mobile/lib/app.dart": "void main() {}",
+    "mobile/ios/Runner/Info.plist": "ios",
+    "shared/mobile.ts": "export const protocol = 1;",
+    "server/routers.ts": router,
+    "server/_core/auth.ts": "export const auth = 1;",
+    "server/mailbox.ts": "export const box = 1;",
+    ".github/workflows/ci.yml": workflow,
+    "package.json": '{"dependencies":{"@trpc/server":"1","react":"1"}}',
+  });
+  const decision = (current, options = {}) => decideApk({ cwd, current, before: old, event: "push", ...options });
+  return { cwd, git, old, update, decision };
+}
+
+test("the Mailbox admin UI, attachments, bridge and tests do not compile Android on PR or push", t => {
+  const { update, decision } = repo(t);
+  const now = update({
+    "client/src/pages/admin/AdminMailbox.tsx": "Fixture unified heading",
+    "client/src/pages/admin/AdminDashboard.tsx": "Fixture heading",
+    "scripts/mail_bridge.py": "mail only",
+    "server/mailbox.ts": "export const box=2;",
+    "shared/mailboxAttachments.ts": "mail only",
+    "shared/mail-draft-preferences.ts": "preferences only",
+    "server/routers.test.ts": "fixture admin regression",
+  });
+  assert.equal(decision(now).apk, false);
+  assert.equal(decision(now, { event: "pull_request" }).apk, false);
+});
+
+test("only known admin-only router operations are projected out of compatibility", t => {
+  const { update, decision, old } = repo(t);
+  const adminOnly = update({
+    "server/routers.ts": router.replace('localDraft("bonjour")', 'localDraft("salut")')
+      .replace('import { localDraft }', 'import { localDraft, localStatus }')
+      .replace("  status: adminProcedure", "  localMailDraftStatus: adminProcedure.query(() => localStatus()),\n  status: adminProcedure"),
+  });
+  assert.equal(decision(adminOnly).apk, false);
+  const auth = update({ "server/routers.ts": router.replace("() => null", "() => ({ id: 1 })") });
+  assert.equal(decision(auth, { before: adminOnly }).apk, true);
+  const differentGuard = update({ "server/routers.ts": router.replace("localMailDraft: adminProcedure", "localMailDraft: publicProcedure") });
+  assert.equal(decision(differentGuard, { before: old }).apk, true);
+  const malformed = update({ "server/routers.ts": "const x = router({" });
+  assert.equal(decision(malformed).apk, null);
+});
+
+test("native files, auth/shared paths and schema changes are still gated", t => {
+  const { old, update, decision } = repo(t);
+  const ios = update({ "mobile/ios/Runner/Info.plist": "changed" });
+  assert.equal(decision(ios).apk, false);
+  let last = ios;
+  for (const path of ["mobile/lib/app.dart", "shared/mobile.ts", "server/_core/auth.ts", "drizzle/migrations/9999_native.sql"]) {
+    const now = update({ [path]: "compatibility fixture" }, path);
+    assert.equal(decision(now, { before: last }).apk, true);
+    last = now;
+  }
+  assert.equal(decision(last, { before: old }).apk, true);
+});
+
+test("web dependencies and unrelated workflow edits differ from APK build/toolchain inputs", t => {
+  const { update, decision } = repo(t);
+  const now = update({
+    "package.json": '{"dependencies":{"@trpc/server":"1","react":"2"}}',
+    "pnpm-lock.yaml": "lock only",
+    ".github/workflows/ci.yml": workflow.replace("echo web", "echo lint web").replace("    if: true", "    if: false"),
+  });
+  assert.equal(decision(now).apk, false);
+  const workflowChange = update({ ".github/workflows/ci.yml": workflow.replace("flutter build apk", "flutter build apk --flavor stock") });
+  assert.equal(decision(workflowChange, { before: now }).apk, true);
+  const apiDependency = update({ "package.json": '{"dependencies":{"@trpc/server":"2","react":"2"}}' });
+  assert.equal(decision(apiDependency, { before: workflowChange }).apk, true);
+  const transfer = update({ ".github/workflows/ci.yml": workflow.replace("stock.apk", "stock-new.apk") });
+  assert.equal(decision(transfer, { before: apiDependency }).apk, true);
+  assert.equal(decision(update({ "scripts/rollout.sh": "changed artifact policy" }), { before: transfer }).apk, true);
+});
+
+test("production release and dispatch retain only the real verified unchanged APK source", t => {
+  const { old, git, update, decision } = repo(t);
+  git("tag", "v2026.12.20-1", old);
+  const mobile = update({ "mobile/lib/app.dart": "void main() { print('new'); }" });
+  git("tag", "-am", "version", "v2026.12.20-2", mobile);
+  const web = update({ "client/src/pages/admin/AdminMailbox.tsx": "new layout" });
+  git("tag", "v2026.12.20-3", web); // scheduled target, not a previously deployed APK
+  for (const event of ["release", "workflow_dispatch"]) {
+    assert.equal(decision(web, { event, production: true, deployed: old }).apk, true);
+    assert.deepEqual(decision(web, { event, production: true, deployed: mobile }),
+      { apk: false, retained: mobile, reason: "no Android or mobile compatibility change" });
+    assert.equal(decision(web, { event, production: true, deployed: "" }).apk, null);
+    assert.equal(decision(web, { event, production: true, deployed: "", forced: true }).apk, true);
+    assert.equal(decision(web, { event, production: true, deployed: mobile, forced: true }).apk, true);
+    assert.equal(decision(web, { event, production: true, deployed: old, requireRetain: true }).apk, null);
+    assert.equal(decision(web, { event, production: true, deployed: mobile, forced: true, requireRetain: true }).apk, null);
+    assert.equal(decision(web, { event, production: true, deployed: mobile, requireRetain: true }).apk, false);
+    assert.deepEqual(decision(web, { event, production: false }),
+      { apk: false, retained: "", reason: "no Android or mobile compatibility change" });
+  }
+});
+
+test("first release, invalid hashes and divergent histories never waive Android validation", t => {
+  const { old, update, decision, git } = repo(t);
+  const web = update({ "client/src/pages/admin/AdminMailbox.tsx": "new layout" });
+  git("tag", "v2026.12.20-1", web);
+  assert.equal(decision(web, { event: "release" }).apk, null);
+  assert.equal(decision(web, { event: "release", production: true, deployed: "000" }).apk, null);
+  assert.equal(decision("HEAD").apk, null);
+  assert.equal(decision(web, { before: "0".repeat(40) }).apk, null);
+  git("checkout", "-qb", "unrelated", old);
+  const other = update({ "docs/fixture.md": "other branch" });
+  assert.equal(decision(web, { before: other }).apk, null);
+  assert.equal(decision(web, { event: "release", production: true, deployed: other }).apk, null);
+});
+
+test("renaming a mobile input into a web-only path is still a native deletion", t => {
+  const { update, decision } = repo(t);
+  const now = update({ "mobile/lib/app.dart": null, "client/src/app.dart": "void main() {}" });
+  assert.equal(decision(now).apk, true);
+});

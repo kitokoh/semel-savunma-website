@@ -624,6 +624,22 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_HEAD(self):
+        # Private Unix socket: check folders/SQLite only. Never open mail or
+        # verify readiness by sending a message.
+        if self.path != "/health":
+            self.send_response(404)
+        else:
+            try:
+                paths = [MAIL / account / folder for account in ACCOUNTS for folder in ("", "new", "cur")]
+                ready = all(path.is_dir() and not path.is_symlink()
+                            and os.access(path, os.R_OK | os.X_OK) for path in paths)
+                state = self.server.db.execute("select 1 from sqlite_master where name='sent' and type='table'").fetchone()
+                self.send_response(204 if ready and state else 503)
+            except (OSError, sqlite3.Error):
+                self.send_response(503)
+        self.end_headers()
+
     def do_POST(self):
         try:
             n = int(self.headers["Content-Length"])
