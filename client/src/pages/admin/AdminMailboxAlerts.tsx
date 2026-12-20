@@ -138,7 +138,7 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
 
   return (
     <div className="relative">
-      <details ref={details} onKeyDown={event => {
+      <details name="semel-admin-header-popover" ref={details} onKeyDown={event => {
         if (event.key === "Escape" && details.current?.open) {
           details.current.open = false;
           details.current.querySelector("summary")?.focus();

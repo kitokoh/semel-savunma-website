@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 
@@ -7,6 +7,36 @@ const COOKIE = "semel_cookie_consent";
 // are asked again under the updated notice.
 const CONSENT_VERSION = 1;
 const MAX_AGE = 60 * 60 * 24 * 180;
+
+const COOKIE_PREFERENCES_EVENT = "semel:cookie-preferences";
+const ProfileCookieAccess = createContext<(() => () => void) | undefined>(undefined);
+
+/** The global notice remains mounted when the admin shell supplies its own button. */
+export function CookiePreferencesProvider({ children }: { children: ReactNode }) {
+  const [profileLinks, setProfileLinks] = useState(0);
+  const register = useCallback(() => {
+    setProfileLinks(count => count + 1);
+    return () => setProfileLinks(count => Math.max(0, count - 1));
+  }, []);
+  return <ProfileCookieAccess.Provider value={register}>
+    {children}
+    <CookieConsent showFloatingShortcut={profileLinks === 0} />
+  </ProfileCookieAccess.Provider>;
+}
+
+export function useProfileCookiePreferences(enabled: boolean) {
+  const register = useContext(ProfileCookieAccess);
+  useEffect(() => enabled ? register?.() : undefined, [enabled, register]);
+}
+
+export function openCookiePreferences(returnTo: HTMLElement) {
+  window.dispatchEvent(new CustomEvent<HTMLElement>(COOKIE_PREFERENCES_EVENT, { detail: returnTo }));
+}
+
+export function cookieConsentPresentation(visible: boolean, hasChoice: boolean, showFloatingShortcut: boolean) {
+  if (visible) return "notice";
+  return hasChoice && showFloatingShortcut ? "shortcut" : "hidden";
+}
 
 type Consent = { version: number; analytics: boolean; marketing: boolean; savedAt: number };
 type Copy = {
@@ -36,7 +66,7 @@ function readConsent(): Consent | null {
   } catch { return null; }
 }
 
-export default function CookieConsent() {
+export default function CookieConsent({ showFloatingShortcut = true }: { showFloatingShortcut?: boolean } = {}) {
   const { locale, dir } = useI18n();
   const copy = COPY[locale] ?? COPY.en;
   const titleId = useId();
@@ -66,14 +96,20 @@ export default function CookieConsent() {
   }, []);
 
   useEffect(() => {
-    const open = () => {
-      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const open = (event: Event) => {
+      const explicitTarget: unknown = event instanceof CustomEvent ? event.detail : null;
+      returnFocus.current = explicitTarget instanceof HTMLElement && explicitTarget.isConnected
+        ? explicitTarget : document.activeElement instanceof HTMLElement ? document.activeElement : null;
       focusHeading.current = true;
       setExpanded(true);
       setVisible(true);
+      if (heading.current) {
+        focusHeading.current = false;
+        heading.current.focus();
+      }
     };
-    window.addEventListener("semel:cookie-preferences", open);
-    return () => window.removeEventListener("semel:cookie-preferences", open);
+    window.addEventListener(COOKIE_PREFERENCES_EVENT, open);
+    return () => window.removeEventListener(COOKIE_PREFERENCES_EVENT, open);
   }, []);
 
   useEffect(() => {
@@ -100,7 +136,8 @@ export default function CookieConsent() {
     window.dispatchEvent(new CustomEvent("semel:cookie-consent-updated", { detail: value }));
   }
 
-  if (!visible && consent) return (
+  const presentation = cookieConsentPresentation(visible, consent !== null, showFloatingShortcut);
+  if (presentation === "shortcut" && consent) return (
     <button ref={reopenButton} type="button" onClick={() => {
       setAnalytics(consent.analytics);
       setMarketing(consent.marketing);
@@ -112,7 +149,7 @@ export default function CookieConsent() {
       {copy.reopen}
     </button>
   );
-  if (!visible) return null;
+  if (presentation !== "notice") return null;
 
   return (
     <section role="region" aria-labelledby={titleId} aria-describedby={descriptionId} aria-live="polite" dir={dir}

@@ -563,7 +563,25 @@ def submit(db, account, data):
     return {"id": key}
 
 
+def communication_probe():
+    """No-read VDS checks: local folder access and SMTP greeting/EHLO only."""
+    local = all(path.is_dir() and not path.is_symlink() and os.access(path, os.R_OK | os.X_OK)
+                for path in (MAIL / account / folder for account in ACCOUNTS for folder in ("", "new", "cur")))
+    smtp = False
+    try:
+        with Relay(timeout=2, local_hostname="mail.semelsavunma.com.tr") as relay:
+            code, _ = relay.connect("localhost")
+            if code == 220:
+                code, _ = relay.ehlo()
+                smtp = code == 250
+    except (OSError, smtplib.SMTPException):
+        pass
+    return {"maildir": local, "smtp": smtp}
+
+
 def handle(db, data):
+    if data.get("action") == "communicationProbe":
+        return communication_probe()
     if data.get("action") == "inboxNotices":
         return inbox_notices(db)
     if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport"):

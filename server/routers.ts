@@ -1,3 +1,4 @@
+import { adminCommunicationRouter } from "./admin-communication";
 import { activity } from "./services/activity";
 import { campaignInput, draftCampaign } from "./services/marketing";
 import { validPdf } from "./services/vds-mail";
@@ -1301,6 +1302,7 @@ export const appRouter = router({
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
+  communication: adminCommunicationRouter,
   oauth: oauthAdminRouter,
   admin: adminRouter,
 });

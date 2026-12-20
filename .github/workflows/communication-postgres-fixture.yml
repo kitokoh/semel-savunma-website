@@ -1,0 +1,48 @@
+name: Communication PostgreSQL fixture
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'client/src/pages/admin/AdminCommunication*'
+      - 'server/admin-communication*'
+      - 'shared/admin-communication.ts'
+      - 'scripts/verify-communication-plans.ts'
+      - '.github/workflows/communication-postgres-fixture.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: communication_fixture
+          POSTGRES_PASSWORD: communication_fixture
+          POSTGRES_DB: communication_fixture
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd="pg_isready -U communication_fixture -d communication_fixture"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run concurrent scheduler fixture on disposable PostgreSQL
+        env:
+          NODE_ENV: test
+          SEMEL_COMMUNICATION_FIXTURE: '1'
+          DATABASE_URL: postgresql://communication_fixture:communication_fixture@127.0.0.1:55432/communication_fixture
+          DB_DRIVER: tcp
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.15.1 --activate
+          pnpm install --frozen-lockfile --prod=false
+          pnpm exec tsx scripts/verify-communication-plans.ts

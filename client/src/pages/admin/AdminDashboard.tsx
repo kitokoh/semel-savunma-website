@@ -1,9 +1,11 @@
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
+import AdminAccountMenu from "./AdminAccountMenu";
+import { openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
 import { Activity as ActivityFeed } from "@/components/Activity";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation } from "wouter";
 import {
-  Activity,
+  ExternalLink,
   BarChart3,
   ChevronRight,
   ClipboardList,
@@ -12,7 +14,6 @@ import {
   Newspaper,
   Image,
   LayoutDashboard,
-  LogOut,
   Mail,
   Inbox,
   Menu,
@@ -33,7 +34,7 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
-import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
+import { Brand } from "@/components/SiteHeader";
 import type { TranslationKey } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 import { isAdminPageActive } from "./admin-route-title";
@@ -51,6 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
       { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
       { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
+      { href: "/admin/communication", key: "adm.communication", icon: Mail },
     ],
   },
   {
@@ -131,14 +133,66 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+export function adminDrawerTabTarget(length: number, position: number, backward: boolean) {
+  if (length <= 0) return undefined;
+  if (position < 0 || (backward && position === 0) || (!backward && position === length - 1))
+    return backward ? length - 1 : 0;
+  return undefined;
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
   const [location, navigate] = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavId = useId();
+  const mobileTrigger = useRef<HTMLButtonElement>(null);
+  const mobileClose = useRef<HTMLButtonElement>(null);
+  const mobilePanel = useRef<HTMLElement>(null);
   const activePage = ALL_NAV.find((item) => isAdminPageActive(location, item.href));
   const pageTitle = t(activePage?.key ?? "adm.dashboard");
+  useProfileCookiePreferences(!!user);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    mobileClose.current?.focus();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileNavOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    closeOnDesktop();
+    return () => {
+      document.body.style.overflow = previous;
+      desktop.removeEventListener("change", closeOnDesktop);
+    };
+  }, [mobileNavOpen]);
+
+  function closeMobileNav(restoreFocus = true) {
+    setMobileNavOpen(false);
+    if (restoreFocus) window.requestAnimationFrame(() => mobileTrigger.current?.focus());
+  }
+
+  function onMobileKeyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMobileNav();
+    } else if (event.key === "Tab") {
+      const items = Array.from(mobilePanel.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? []).filter(item => item.getClientRects().length > 0);
+      const at = items.findIndex(item => item === document.activeElement);
+      const jump = adminDrawerTabTarget(items.length, at, event.shiftKey);
+      if (jump !== undefined) {
+        event.preventDefault();
+        items[jump]?.focus();
+      }
+    }
+  }
 
   async function onLogout() {
     await logout();
@@ -149,73 +203,74 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-screen bg-[#eef1f6] text-ink">
       <aside className="fixed inset-y-0 start-0 z-30 hidden w-[264px] flex-col border-e border-white/5 bg-[#101b33] text-paper shadow-2xl shadow-ink/20 lg:flex">
-        <div className="flex h-[88px] items-center border-b border-white/[0.08] px-5">
+        <div className="flex h-[76px] items-center border-b border-white/[0.08] px-5">
           <Brand light />
         </div>
-        <div className="px-6 pb-1 pt-6">
+        <div className="px-6 pb-1 pt-5">
           <p className="font-mono text-[0.58rem] uppercase tracking-[0.17em] text-white/35">{t("adm.title")}</p>
         </div>
         <AdminNav />
-        <div className="mt-auto border-t border-white/[0.08] p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-white/[0.05] p-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand/25 text-xs font-bold text-white" aria-hidden="true">
-              {(user?.name || user?.email || "S").slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">{user?.name || user?.email}</p>
-              <p className="mt-0.5 truncate font-mono text-[0.58rem] uppercase tracking-wider text-white/40">{user?.role}</p>
-            </div>
-          </div>
-        </div>
+        {user && <div className="mt-auto border-t border-white/[0.08] p-4">
+          <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} />
+        </div>}
       </aside>
 
-      <div className="min-h-screen lg:ps-[264px]">
-        <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 shadow-sm shadow-slate-900/[0.025] backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className="min-h-screen lg:ps-[264px]" inert={mobileNavOpen || undefined}>
+        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 py-1.5 shadow-sm shadow-slate-900/[0.025] backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
+              ref={mobileTrigger}
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label={t("adm.menu")}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 lg:hidden"
+              aria-expanded={mobileNavOpen}
+              aria-controls={mobileNavOpen ? mobileNavId : undefined}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="min-w-0 truncate font-display text-base font-semibold tracking-tight text-[#152541] sm:text-xl" title={pageTitle}>
+            <h1 className="min-w-0 break-words font-display text-base font-semibold leading-tight tracking-tight text-[#152541] sm:text-xl">
               {pageTitle}
             </h1>
           </div>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {user?.role === "admin" && <AdminMailboxAlerts key={user.id} adminId={user.id} />}
-            <LanguageSwitcher />
-            <Link href="/" className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 sm:flex">
-              <span>{t("adm.backToSite")}</span><Activity className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <Link href="/" className="hidden min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand sm:flex">
+              <span>{t("adm.backToSite")}</span><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-            <button type="button" aria-label={t("nav.logout")} onClick={onLogout} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172747] px-3 text-xs font-semibold text-white transition hover:bg-[#20375f]">
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{t("nav.logout")}</span>
-            </button>
+            {user?.role === "admin" && <AdminMailboxAlerts key={user.id} adminId={user.id} />}
+            <ActivityFeed toolbar />
           </div>
         </header>
 
-        <div className="mx-auto max-w-[1700px] px-3 py-4 sm:px-5 lg:px-8 lg:py-6">
+        <div className="mx-auto max-w-[1700px] px-3 py-3 sm:px-5 lg:px-8 lg:py-5">
           <div className="min-h-[65vh] rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] sm:p-5 lg:rounded-[1.35rem] lg:p-7">
-            <ActivityFeed />{children}
+            {children}
           </div>
         </div>
       </div>
 
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("adm.menu")}>
-          <button type="button" className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setMobileNavOpen(false)} aria-label={t("adm.closeMenu")} />
-          <aside className="absolute inset-y-0 start-0 flex w-[min(86vw,320px)] flex-col bg-[#101b33] text-paper shadow-2xl">
-            <div className="flex h-[78px] items-center justify-between border-b border-white/[0.08] px-5">
+        <div id={mobileNavId} className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true"
+          aria-label={t("adm.menu")} onKeyDown={onMobileKeyboard}>
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => closeMobileNav()} aria-hidden="true" />
+          <aside ref={mobilePanel} className="absolute inset-y-0 start-0 flex w-[min(86vw,320px)] flex-col bg-[#101b33] text-paper shadow-2xl">
+            <div className="flex h-[70px] items-center justify-between border-b border-white/[0.08] px-5">
               <Brand light />
-              <button type="button" onClick={() => setMobileNavOpen(false)} aria-label={t("adm.closeMenu")} className="grid h-9 w-9 place-items-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white">
+              <button ref={mobileClose} type="button" onClick={() => closeMobileNav()} aria-label={t("adm.closeMenu")}
+                className="grid h-11 w-11 place-items-center rounded-lg text-white/75 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft">
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <AdminNav onNavigate={() => setMobileNavOpen(false)} />
-            <div className="border-t border-white/[0.08] p-4 text-xs text-white/60" dir="ltr">{user?.email}</div>
+            <AdminNav onNavigate={() => closeMobileNav(false)} />
+            {user && <div className="border-t border-white/[0.08] p-4">
+              <AdminAccountMenu key={user.id} user={user} onLogout={onLogout}
+                onLeave={() => closeMobileNav()}
+                onCookies={source => {
+                  const returnTo = mobileTrigger.current ?? source;
+                  closeMobileNav(false);
+                  openCookiePreferences(returnTo);
+                }} />
+            </div>}
           </aside>
         </div>
       )}

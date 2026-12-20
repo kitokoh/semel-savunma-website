@@ -16,7 +16,7 @@ const adminRouterProps = new Set([
   "cloudMailDraft", "localMailDraft", "productionBackupStatus", "setProductionBackupEnabled",
 ]);
 const adminImports = new Set([
-  "./mailbox", "./services/cloud-mail-draft", "./services/cloud-mail-draft-settings",
+  "./mailbox", "./admin-communication", "./services/cloud-mail-draft", "./services/cloud-mail-draft-settings",
   "./services/local-mail-draft", "./services/mail-draft-preferences",
   "./services/production-backups", "../shared/mail-draft-preferences",
 ]);
@@ -43,6 +43,8 @@ const reviewedWebOnly = new Map([
   ]],
 ]);
 const adminOnlyFiles = new Set([
+  "server/admin-communication.ts", "server/admin-communication-probes.ts",
+  "server/admin-communication-storage.ts", "server/admin-communication-worker.ts", "shared/admin-communication.ts",
   "server/mailbox.ts", "server/blog.ts", "server/blog-router.ts", "server/seo.ts",
   "server/services/local-mail-draft.ts", "server/services/cloud-mail-draft.ts",
   "server/services/cloud-mail-draft-settings.ts", "server/services/mail-draft-preferences.ts",
@@ -102,7 +104,8 @@ function routerProjection(source) {
     (name, value) => adminRouterProps.has(name) && /^(adminProcedure|superAdminProcedure)\b/.test(value));
   if (!projected) return undefined;
   projected = skipAdminProps(projected, "appRouter", (name, value) =>
-    name === "mailbox" && /^mailboxRouter,?\s*$/.test(value));
+    (name === "mailbox" && /^mailboxRouter,?\s*$/.test(value)) ||
+    (name === "communication" && /^adminCommunicationRouter,?\s*$/.test(value)));
   if (!projected) return undefined;
   const all = [...projected.matchAll(/^import \{ ([^\n]+) \} from "([^"\n]+)";$/gm)]
     .filter(match => adminImports.has(match[2]));

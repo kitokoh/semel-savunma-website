@@ -365,6 +365,7 @@ export const ukStrings = {
   "adm.settings": "Налаштування",
   "adm.history": "Історія",
   "adm.mailbox": "Пошта",
+  "adm.communication": "Комунікація",
   "adm.emails": "Електронні листи",
   "adm.emailsIntro": "Керуйте шаблонами листів.",
   "adm.emailsEmpty": "Немає листів",
