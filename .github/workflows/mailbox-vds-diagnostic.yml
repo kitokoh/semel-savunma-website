@@ -47,6 +47,42 @@ jobs:
           check info_maildir test -d /var/vmail/semel/info
           check contact_maildir test -d /var/vmail/semel/contact
           check current_mail_log test -f /var/log/mail.log
+          release="$(readlink -f /opt/semel/current || true)"
+          if [[ "$release" =~ ^/opt/semel/releases/[0-9a-f]{40}$ && -f "$release/docker-compose.production.yml" ]]; then
+            if docker compose --project-name semel --env-file /opt/semel/.env -f "$release/docker-compose.production.yml" config --services 2>/dev/null | grep -Fx mailbox >/dev/null; then
+              echo 'deployed_compose_mailbox=present'
+            else
+              echo 'deployed_compose_mailbox=not_confirmed'
+            fi
+          else
+            echo 'deployed_compose_mailbox=release_unknown'
+          fi
+          count="$(printf '%s\n' "$box" | grep -Ec '^[a-f0-9]{12,64}$' || true)"
+          printf 'tracked_mailbox_count=%s\n' "$count"
+          if docker inspect semel-mailbox-1 >/dev/null 2>&1; then
+            printf 'named_mailbox_state='
+            docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' semel-mailbox-1
+          else
+            echo 'named_mailbox_state=missing'
+          fi
+          # Only stat named directories from the same read-only mount used by
+          # Mailbox. The container never opens files, has no network or Docker
+          # socket, and uses the existing trusted image without pulling.
+          if probe="$(docker run --rm --pull=never --network none --read-only --user 0:0 \
+            --cap-drop=ALL --cap-add=DAC_OVERRIDE --security-opt=no-new-privileges \
+            --mount type=bind,source=/var/vmail/semel,target=/mail,readonly \
+            --entrypoint /bin/sh semel-app:latest -c '
+              test -d /mail/info && echo root_info_maildir=present || echo root_info_maildir=missing
+              test -d /mail/contact && echo root_contact_maildir=present || echo root_contact_maildir=missing
+              test -d /mail/info/new && test -d /mail/info/cur && echo root_info_maildir_layout=present || echo root_info_maildir_layout=missing
+              test -d /mail/contact/new && test -d /mail/contact/cur && echo root_contact_maildir_layout=present || echo root_contact_maildir_layout=missing
+            ' 2>&1)"; then
+            printf '%s\n' "$probe" | grep -E '^root_(info|contact)_maildir(_layout)?=(present|missing)$' || true
+          elif [[ "$probe" == *"bind source path does not exist"* ]]; then
+            echo 'root_maildir_probe=mount_source_missing'
+          else
+            echo 'root_maildir_probe=unavailable'
+          fi
           if [[ "$box" =~ ^[a-f0-9]{12,64}$ ]]; then
             printf 'mailbox_state='
             docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' "$box"
