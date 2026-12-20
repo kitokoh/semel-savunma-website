@@ -1,0 +1,122 @@
+name: Mailbox VDS diagnostic
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: semel-production
+      cancel-in-progress: false
+    steps:
+      - name: Check private Mailbox transport without sending mail
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          sshdir="$(mktemp -d)"
+          trap 'rm -rf -- "$sshdir"' EXIT
+          umask 077
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$sshdir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$sshdir/known_hosts"
+          ssh -i "$sshdir/key" -p "$VPS_SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$sshdir/known_hosts" -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          find_service() {
+            docker ps -aq --filter 'label=com.docker.compose.project=semel' --filter "label=com.docker.compose.service=$1"
+          }
+          check() {
+            local label="$1"; shift
+            if "$@" >/dev/null 2>&1; then echo "$label=ok"; else echo "$label=not_ready"; fi
+          }
+          box="$(find_service mailbox)"
+          app="$(find_service app)"
+          check imap_service systemctl is-active dovecot
+          check smtp_service systemctl is-active postfix@-
+          check smtp_proxy systemctl is-active semel-mail.socket
+          check smtp_socket test -S /run/semel-mail/smtp.sock
+          check info_maildir test -d /var/vmail/semel/info
+          check contact_maildir test -d /var/vmail/semel/contact
+          check current_mail_log test -f /var/log/mail.log
+          if [[ "$box" =~ ^[a-f0-9]{12,64}$ ]]; then
+            printf 'mailbox_state='
+            docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' "$box"
+            # Never emit raw logs: classify only fixed bootstrap errors.
+            failure="$(
+              docker logs --tail 50 "$box" 2>&1 | awk '
+                /No such file or directory.*\/relay\/smtp[.]sock/ {tag="smtp_socket_missing"}
+                /No such file or directory.*\/mail\/info/ {tag="maildir_missing"}
+                /No such file or directory.*\/logs\/current/ {tag="mail_log_missing"}
+                /PermissionError|Permission denied/ {tag="filesystem_permission"}
+                /sqlite3[.]OperationalError/ {tag="sqlite_error"}
+                /Traceback/ {tag="other_startup_error"}
+                END {print tag ? tag : "none_detected"}
+              ' || true
+            )"
+            printf 'mailbox_startup_hint=%s\n' "${failure:-unknown}"
+          else
+            echo 'mailbox_state=missing_or_ambiguous'
+          fi
+          if [[ ! "$app" =~ ^[a-f0-9]{12,64}$ ]]; then
+            echo 'app_state=missing_or_ambiguous'
+            exit 1
+          fi
+          docker exec -i "$app" node - <<'NODE'
+          const http = require('node:http');
+          const net = require('node:net');
+          function code(error) {
+            return ['ENOENT','EACCES','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTSOCK'].includes(error?.code) ? error.code : 'other';
+          }
+          function bridge() {
+            return new Promise(resolve => {
+              // The old Python bridge implements only POST. A 501 HEAD response
+              // proves the process and socket respond; it cannot read a mailbox.
+              const req = http.request({socketPath:'/bridge/mail.sock', method:'HEAD', path:'/'}, res => {
+                res.resume();
+                resolve(res.statusCode === 501 ? 'ok' : 'unexpected_http_' + res.statusCode);
+              });
+              req.on('error', error => resolve(code(error)));
+              req.setTimeout(4000, () => { req.destroy(); resolve('timeout'); });
+              req.end();
+            });
+          }
+          function relay() {
+            return new Promise(resolve => {
+              const connection = net.createConnection('/run/semel-mail/smtp.sock');
+              let buffer = '', sent = false, done = false;
+              const finish = state => { if (!done) { done = true; connection.destroy(); resolve(state); }};
+              connection.setTimeout(4000, () => finish('timeout'));
+              connection.on('error', error => finish(code(error)));
+              connection.on('data', chunk => {
+                buffer += chunk;
+                if (buffer.length > 1000) return finish('oversize');
+                if (!buffer.endsWith('\n')) return;
+                if (!sent && /^220 /.test(buffer)) {
+                  sent = true; buffer = ''; connection.write('NOOP\r\n');
+                } else if (sent && /^250 /.test(buffer)) {
+                  connection.write('QUIT\r\n'); finish('ok');
+                } else { finish('unexpected_reply'); }
+              });
+            });
+          }
+          (async () => {
+            if (process.env.SEMEL_MAIL_BRIDGE !== '/bridge/mail.sock') {
+              console.log('app_bridge_config=not_ready'); process.exitCode = 1; return;
+            }
+            const [local, smtp] = await Promise.all([bridge(), relay()]);
+            // Fixed status labels; no mailbox messages or SMTP deliveries.
+            console.log('app_bridge_http=' + local);
+            console.log('app_smtp_noop=' + smtp);
+            if (local !== 'ok' || smtp !== 'ok') process.exitCode = 1;
+          })().catch(() => { console.log('diagnostic=failed'); process.exitCode = 1; });
+          NODE
+          REMOTE
