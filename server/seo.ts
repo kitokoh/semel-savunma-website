@@ -1501,7 +1501,13 @@ function renderLegalPage(
       .join("") +
     `</article><p><a href="/${contentLocale}/iletisim">${esc(t(contentLocale, "nav.contact"))}</a></p></main>`;
 
-  return injectPage(html, contentLocale, head, body);
+  // The static SPA shell carries a home-page canonical. Only the two
+  // informational policies replace it with their localized SSR canonical.
+  const shell = INFORMATIONAL_POLICY_PATHS.includes(path)
+    ? html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, staticHead =>
+      staticHead.replace(/<link\b(?=[^>]*\srel\s*=\s*(?:"canonical"|'canonical'|canonical(?=[\s/>])))[^>]*>/gi, ""))
+    : html;
+  return injectPage(shell, contentLocale, head, body);
 }
 
 // ── Fiche produit : titre, description et JSON-LD depuis la base ─────────────

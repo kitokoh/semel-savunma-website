@@ -42,6 +42,9 @@ const reviewedWebOnly = new Map([
 // Deployed APKs can still point to the older build revision, so compare
 // either audited prior Caddy blob to the exact updated Mailbox-only cap.
 const reviewedCaddyTransitions = new Set([
+  // Privacy/data-protection redirects on the secondary .com host only.
+  "c24e1059b0855e8bd73485b6831be051dd2e25d0:9aecf3c03ff42ef5ffd18710df6a7b9901c022b1",
+  "4f33a677614a2996fd60e914095a68a8eee95fd1:9aecf3c03ff42ef5ffd18710df6a7b9901c022b1",
   "c24e1059b0855e8bd73485b6831be051dd2e25d0:f7076fbaeb6302912c1a809ca5f27983f464a323",
   "c24e1059b0855e8bd73485b6831be051dd2e25d0:4f33a677614a2996fd60e914095a68a8eee95fd1",
   "f7076fbaeb6302912c1a809ca5f27983f464a323:4f33a677614a2996fd60e914095a68a8eee95fd1",
@@ -51,6 +54,33 @@ const reviewedCaddyTransitions = new Set([
 const reviewedMailProviderTypeTransitions = new Set([
   "82b9e5ad0daecd424c568696df5746670e15d0c9:a90b5db0ff19ef745b2db42c7a9538c662da063d",
   "cf8a92ef39ab62b1af21be63190f84e6505018ee:a90b5db0ff19ef745b2db42c7a9538c662da063d",
+]);
+// An exact-byte review, not a general exemption for shared server paths.
+// The public API wire behavior is unchanged: an internal error may enqueue one
+// fixed code asynchronously; both external gates default off. New admin
+// router namespaces and backend modules are pinned to these reviewed blobs.
+const reviewedMonitoringTransitions = new Map([
+  ["server/_core/index.ts", new Set([
+    "49b680766ae3e26cf0e22aaba511059b1a97fd10:df02a038f6523a71c2f80b9abd40e11931fc5470",
+  ])],
+  ["server/routers.ts", new Set([
+    "1b5f5d3110310dd337ac54b6f4d8a2a8c925e471:4d7145aa0a326ecba0e2ad3f3c59afb534af949a",
+    "ce16019d11801ef5bb1a99d1593d149e616b3510:4d7145aa0a326ecba0e2ad3f3c59afb534af949a",
+  ])],
+  ["docker-compose.production.yml", new Set([
+    "fe1456f1f39cf15ccc6a398a6645593580db4b9d:3b65e9ad3d0d4b87579bc4140dfd42306de2dc72",
+    "21b273d8d01d31775a5810d9f13beee7a0dd4f3e:3b65e9ad3d0d4b87579bc4140dfd42306de2dc72",
+  ])],
+  ["server/services/integration-settings.ts", new Set([
+    "82b9e5ad0daecd424c568696df5746670e15d0c9:f3df94bc408c0904b792f9f03b94248d35af7281",
+    "a90b5db0ff19ef745b2db42c7a9538c662da063d:f3df94bc408c0904b792f9f03b94248d35af7281",
+  ])],
+  ["server/admin-posthog-health.ts", new Set([":e4e06500c8accc1ba85701a1cdfebf9b4d99841c"])],
+  ["server/services/posthog-health.ts", new Set([":b916408f13ad33aa55be62ea7cdfa84c39fcdb3d"])],
+  ["server/sentry-monitoring.ts", new Set([":46baa96c44e7b6fce5c61b609080328d3ac55389"])],
+  ["server/sentry-monitoring-envelope.ts", new Set([":22014979d62b83d119e695219ad128a064c6aa72"])],
+  ["server/sentry-monitoring-router.ts", new Set([":344f7b5e54f80cfceeb8539150a081ca1121934b"])],
+  ["server/sentry-monitoring-store.ts", new Set([":fc7b9f66f5f16e3f49a9bbd3cb6cee8087b8614e"])],
 ]);
 const adminOnlyFiles = new Set([
   "server/admin-communication.ts", "server/admin-communication-probes.ts",
@@ -148,6 +178,7 @@ function androidRecipe(source) {
 function compatibilityChange(path, read, blob) {
   if (path === "Caddyfile.production")
     return !reviewedCaddyTransitions.has(blob(path, false) + ":" + blob(path, true));
+  if (reviewedMonitoringTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
   const audited = reviewedWebOnly.get(path);
   if (audited && audited.every((expected, index) => expected === blob(path, !!index))) return false;
   if (path === "server/services/integration-settings.ts" &&

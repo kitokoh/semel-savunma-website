@@ -11,6 +11,8 @@ import { Readable } from "node:stream";
 import { compress } from "hono/compress";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "../routers";
+import { startPosthogHealthWorker } from "../admin-posthog-health";
+import { enqueueSentrySignal } from "../sentry-monitoring";
 import { createContext } from "./context";
 import { serveAppStorage } from "./storage";
 import { serveMedia } from "../media-service";
@@ -133,6 +135,9 @@ app.use(
   trpcServer({
     router: appRouter,
     createContext: (_opts, c) => createContext(c),
+    onError({ error }) {
+      if (error.code === "INTERNAL_SERVER_ERROR") enqueueSentrySignal("apiInternal");
+    },
   }),
 );
 
@@ -224,6 +229,7 @@ process.on("uncaughtException", (err) => {
 });
 
 const server = serve({ fetch: app.fetch, port });
+server.once("listening", startPosthogHealthWorker);
 // Un port déjà pris échouait silencieusement : `serve` lève de façon
 // asynchrone, et le garde-fou `uncaughtException` ci-dessus gardait le process
 // en vie SANS rien écouter — un `pnpm run dev` qui semble démarré mais dont

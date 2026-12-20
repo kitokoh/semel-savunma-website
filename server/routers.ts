@@ -1,4 +1,6 @@
 import { adminCommunicationRouter } from "./admin-communication";
+import { posthogMonitoringRouter } from "./admin-posthog-health";
+import { sentryMonitoringRouter } from "./sentry-monitoring-router";
 import { activity } from "./services/activity";
 import { campaignInput, draftCampaign } from "./services/marketing";
 import { validPdf } from "./services/vds-mail";
@@ -1306,6 +1308,8 @@ export const appRouter = router({
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
   communication: adminCommunicationRouter,
+  sentryMonitoring: sentryMonitoringRouter,
+  posthogMonitoring: posthogMonitoringRouter,
   oauth: oauthAdminRouter,
   admin: adminRouter,
 });

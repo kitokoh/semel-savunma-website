@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // `./cms` importe le driver réel (`./_core/db`), qui exige DATABASE_URL au
@@ -569,22 +570,37 @@ describe("corps pré-rendu", () => {
 });
 
 describe("informational page metadata", () => {
-  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+  const shell = readFileSync(new URL("../client/index.html", import.meta.url), "utf8");
+  const host = "https://semelsavunma.com.tr";
   const languages = ["ar", "en", "fr", "ru", "tr", "uk"];
   const slugs = ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"];
+  const headOf = (html: string) => html.match(/<head>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+  const canonicals = (head: string) =>
+    [...head.matchAll(/<link rel="canonical" href="([^"]+)"/g)].map((match) => match[1]);
+
   it.each(languages.flatMap((locale) => slugs.map((slug) => [locale, slug])))(
-    "renders a title, description and canonical URL for %s/%s",
+    "renders one localized canonical with intact hreflang on the real shell for %s/%s",
     async (locale, slug) => {
       const pathname = "/" + locale + "/yasal/" + slug;
-      const html = await seo.renderPageAsync({ pathname, html: SHELL });
-      const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
-      const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1];
+      const html = await seo.renderPageAsync({ pathname, html: shell });
+      const head = headOf(html);
+      const title = head.match(/<title>([^<]+)<\/title>/)?.[1];
+      const description = head.match(/<meta name="description" content="([^"]+)"/)?.[1];
       expect(title?.trim().length).toBeGreaterThan(12);
       expect(description?.trim().length).toBeGreaterThan(24);
-      expect(html).toContain('rel="canonical" href="' + seo.SITE_URL + pathname + '"');
+      expect(canonicals(headOf(shell))).toEqual([host + "/tr"]);
+      expect(canonicals(head)).toEqual([host + pathname]);
+      expect(head).toContain('rel="alternate icon"');
       for (const alternate of languages) {
-        expect(html).toContain(seo.SITE_URL + "/" + alternate + "/yasal/" + slug);
+        expect(head).toContain('hreflang="' + alternate + '" href="' + host + "/" + alternate + "/yasal/" + slug + '"');
       }
+      expect(head).toContain('hreflang="x-default" href="' + host + "/fr/yasal/" + slug + '"');
     },
   );
+
+  it("leaves the inherited shell metadata unchanged for a different legal document", async () => {
+    const pathname = "/fr/yasal/iptal-ve-iade";
+    const html = await seo.renderPageAsync({ pathname, html: shell });
+    expect(canonicals(headOf(html))).toEqual([host + pathname, host + "/tr"]);
+  });
 });
