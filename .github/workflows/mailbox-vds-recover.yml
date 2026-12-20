@@ -1,0 +1,104 @@
+name: Restore missing Mailbox service
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type RESTORE_MAILBOX to start only the missing Mailbox service of the active v2026.12.20-2 release"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'RESTORE_MAILBOX'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    concurrency:
+      group: semel-production
+      cancel-in-progress: false
+    steps:
+      - name: Restore only Mailbox, then check its private socket
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          sshdir="$(mktemp -d)"
+          trap 'rm -rf -- "$sshdir"' EXIT
+          umask 077
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$sshdir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$sshdir/known_hosts"
+          ssh -i "$sshdir/key" -p "$VPS_SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$sshdir/known_hosts" -o ConnectTimeout=15 "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          sha=76c8da5f4f2de4872ab34c72a1144ee14d45f6e2
+          expected="/opt/semel/releases/$sha"
+          [[ "$(readlink -f /opt/semel/current)" == "$expected" ]] || { echo 'active_release=changed'; exit 1; }
+          test -f "$expected/docker-compose.production.yml" && test -f "$expected/scripts/mail_bridge.py"
+          if [[ ! -f /var/log/mail.log.1 ]]; then export SEMEL_PREVIOUS_MAIL_LOG=/dev/null; fi
+          c=(docker compose --project-name semel --env-file /opt/semel/.env -f "$expected/docker-compose.production.yml")
+          "${c[@]}" config --services | grep -Fx mailbox >/dev/null
+          "${c[@]}" config --images mailbox | grep -Fx 'python:3.13-slim-bookworm' >/dev/null
+          existing="$("${c[@]}" ps -a -q mailbox)"
+          if [[ -n "$existing" ]] || docker inspect semel-mailbox-1 >/dev/null 2>&1; then
+            echo 'mailbox_placement=already_exists_stop_without_change'
+            exit 1
+          fi
+          app="$("${c[@]}" ps -q app)"
+          [[ "$app" =~ ^[a-f0-9]{12,64}$ ]]
+          expected_live() {
+            curl -fsS --max-time 5 http://127.0.0.1:3000/api/health | jq -e --arg s "$sha" '.ok and .db.status == "ok" and .version.commit == $s' >/dev/null
+          }
+          expected_live || { echo 'app_health=unexpected'; exit 1; }
+
+          # Do not rebuild, recreate, or touch dependencies; the dedicated
+          # service did not exist. Use its existing, read-only Maildir mounts.
+          if ! output="$(timeout 90 "${c[@]}" up -d --no-deps --no-build --pull missing mailbox 2>&1)"; then
+            case "$output" in
+              *"bind source path does not exist"*) echo 'mailbox_start=mount_missing';;
+              *"permission denied"*) echo 'mailbox_start=permission_denied';;
+              *"no space left"*) echo 'mailbox_start=insufficient_disk';;
+              *) echo 'mailbox_start=failed';;
+            esac
+            exit 1
+          fi
+          echo 'mailbox_start=ok'
+          ok=false
+          for _ in {1..15}; do
+            if docker exec "$app" node -e '
+              const http = require("node:http");
+              const request = http.request({socketPath:"/bridge/mail.sock", method:"HEAD", path:"/"}, response=>{
+                response.resume(); process.exitCode = response.statusCode === 501 ? 0 : 1;
+              });
+              request.on("error",()=>{process.exitCode=1;});
+              request.setTimeout(3500,()=>{request.destroy(); process.exitCode=1;});
+              request.end();
+            ' >/dev/null 2>&1; then ok=true; break; fi
+            sleep 2
+          done
+          [[ "$("${c[@]}" ps -q app)" == "$app" ]] && expected_live || { echo 'app_health=changed'; exit 1; }
+          echo 'app_health=unchanged'
+          if [[ "$ok" != true ]]; then
+            echo 'app_mailbox_socket=not_ready'
+            box="$("${c[@]}" ps -a -q mailbox)"
+            if [[ "$box" =~ ^[a-f0-9]{12,64}$ ]]; then
+              docker inspect --format 'mailbox_state={{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}}' "$box"
+              docker logs --tail 40 "$box" 2>&1 | awk '
+                /No such file or directory.*\/relay\/smtp[.]sock/ {tag="smtp_socket_missing"}
+                /No such file or directory.*\/mail\/info/ {tag="maildir_missing"}
+                /No such file or directory.*\/logs\/current/ {tag="mail_log_missing"}
+                /PermissionError|Permission denied/ {tag="filesystem_permission"}
+                /sqlite3[.]OperationalError/ {tag="sqlite_error"}
+                /Traceback/ {tag="other_startup_error"}
+                END {print "mailbox_startup_hint=" (tag ? tag : "none_detected")}
+              ' || true
+            fi
+            exit 1
+          fi
+          echo 'app_mailbox_socket=responding'
+          REMOTE
