@@ -1,3 +1,5 @@
+import csv
+import os
 import tempfile
 import io
 import unittest
@@ -61,6 +63,153 @@ class MailTests(unittest.TestCase):
         self.assertEqual(self.call(folder="sent")["data"][0]["last_event"], "queued")
         with self.assertRaises(ValueError):
             self.call("send", account="contact", **data)
+
+    def deliver(self, account, name, sender, *headers, at=None):
+        path = mail.MAIL / account / "new" / name
+        path.write_bytes(("\r\n".join([f"From: {sender}", "Subject: Don’t collect", *headers])
+                          + "\r\n\r\nDon't collect this body").encode())
+        if at is not None:
+            os.utime(path, ns=(at, at))
+        return path
+
+    def scan(self, account="info", limit=1):
+        scan = mail.InboxScan(self.db, account)
+        try:
+            for _ in range(100):
+                if scan.slice(self.db, limit):
+                    return
+            self.fail("bounded scan did not finish")
+        finally:
+            scan.close()
+
+    def test_header_only_background_observation_no_historical_backfill(self):
+        started = self.db.execute("select started from address_book_sync where account='info'").fetchone()[0]
+        self.deliver("info", "old", "old@example.com", at=started - 10**9)
+        self.deliver("info", "new", "Untrusted name <Observed@Example.com>",
+                     "Reply-To: injected@example.com", "Bcc: hidden@example.com")
+        self.deliver("contact", "new", "observed@example.com")
+        self.deliver("info", "auto", "auto@example.com", "Auto-Submitted: auto-replied")
+        self.deliver("info", "bounce", "bounce@example.com")
+        self.deliver("info", "multipart", "relay@example.com", "Content-Type: multipart/report; report-type=delivery-status")
+        self.deliver("info", "list", "candidate@example.com", "List-Id: newsletter.example.com")
+        self.deliver("info", "duplicate", "one@example.com", "From: two@example.com")
+        self.deliver("info", "internal", "internal@semelsavunma.com.tr")
+        self.deliver("info", "several", "first@example.com, second@example.com")
+        # No Mailbox list/read API call is needed for observation.
+        self.scan()
+        self.scan("contact")
+        self.scan()
+        rows = self.call("contactsList")["data"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["email"], "observed@example.com")
+        self.assertEqual(rows[0]["status"], "new")
+        self.assertEqual(rows[0]["category"], "general")
+        self.assertIsNotNone(rows[0]["received"])
+        self.assertIsNone(rows[0]["sent"])
+        self.assertNotIn("Don’t collect", repr(rows))
+        self.assertEqual(self.db.execute("select count(*) from address_book_sync").fetchone()[0], 2)
+        self.assertGreater(self.db.execute("select checkpoint from address_book_sync where account='info'").fetchone()[0], started)
+
+    def test_sync_restarts_on_persistence_failure_without_advancing_cursor(self):
+        before = self.db.execute("select checkpoint from address_book_sync where account='info'").fetchone()[0]
+        self.deliver("info", "new", "sender@example.com")
+        scan = mail.InboxScan(self.db, "info")
+        with patch.object(mail, "observe", side_effect=mail.sqlite3.OperationalError("synthetic")):
+            with self.assertRaises(mail.sqlite3.Error):
+                scan.slice(self.db)
+        scan.close()
+        self.assertEqual(self.db.execute("select checkpoint from address_book_sync where account='info'").fetchone()[0], before)
+        self.scan()
+        self.assertEqual(self.call("contactsList")["data"][0]["email"], "sender@example.com")
+
+    def test_cursor_survives_reopen_without_resetting_activation(self):
+        first = self.db.execute("select started from address_book_sync where account='info'").fetchone()[0]
+        self.deliver("info", "old", "old@example.com", at=first - 1)
+        self.deliver("info", "one", "one@example.com")
+        self.scan()
+        checkpoint = self.db.execute("select checkpoint from address_book_sync where account='info'").fetchone()[0]
+        restarted = mail.database()
+        self.addCleanup(restarted.close)
+        self.assertEqual(restarted.execute("select started, checkpoint from address_book_sync where account='info'").fetchone(),
+                         (first, checkpoint))
+        self.deliver("info", "two", "two@example.com")
+        scan = mail.InboxScan(restarted, "info")
+        try:
+            self.assertTrue(scan.slice(restarted))
+        finally:
+            scan.close()
+        self.assertEqual({row["email"] for row in mail.handle(restarted, {"action":"contactsList"})["data"]},
+                         {"one@example.com", "two@example.com"})
+
+    def test_retrying_a_pre_activation_accepted_send_does_not_add_contact(self):
+        draft = dict(to="prior@example.com", subject="Historic", body="Historic", nonce=str(mail.uuid.uuid4()))
+        self.db.execute("insert into sent values (?,?,?,?,?,?,?,?)",
+                        (draft["nonce"], "info", "2000-01-01T00:00:00+00:00", draft["to"],
+                         draft["subject"], draft["body"], "PS", "queued"))
+        self.db.commit()
+        self.assertEqual(self.call("send", **draft), {"id":draft["nonce"]})
+        self.assertEqual(self.call("contactsList")["data"], [])
+
+    def test_service_actions_observes_inbox_without_request(self):
+        self.deliver("info", "new", "fresh@example.com")
+        # Call the live server's idle loop directly without opening a socket.
+        server = object.__new__(mail.MailServer)
+        server.db = self.db
+        server.scans = {}
+        server.next_scan = {account: 0 for account in mail.ACCOUNTS}
+        server.service_actions()
+        self.assertEqual(self.call("contactsList")["data"][0]["email"], "fresh@example.com")
+
+    @patch("mail_bridge.Relay")
+    def test_acceptance_dedup_and_qualification_are_independent(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.queue = "ABC"
+        dest = "contact-new@example.com"
+        data = dict(to=dest, subject="Fixture", body="Fixture only", nonce=str(mail.uuid.uuid4()))
+        self.assertEqual(self.call("contactsList")["data"], [])
+        self.call("send", **data)
+        self.call("send", **data)
+        relay.send_message.assert_called_once()
+        row = self.call("contactsList")["data"][0]
+        self.assertIsNotNone(row["sent"])
+        self.assertIsNone(row["received"])
+        self.call("contactsUpdate", email=dest, status="reviewed", category="administrative")
+        self.deliver("info", "new", dest)
+        self.scan()
+        [row] = self.call("contactsList")["data"]
+        self.assertEqual(row["status"], "reviewed")
+        self.assertEqual(row["category"], "administrative")
+        self.assertIsNotNone(row["received"])
+        self.assertIsNotNone(row["sent"])
+        self.call("contactsUpdate", email=dest, status="archived", category="administrative")
+        self.assertEqual(self.call("contactsList")["data"], [])
+        self.assertEqual(self.call("contactsList", state="archived")["data"][0]["email"], dest)
+        with self.assertRaises(ValueError):
+            self.call("contactsUpdate", email=dest, status="automatic", category="administrative")
+
+    @patch("mail_bridge.Relay")
+    def test_rejected_send_does_not_add_contact_and_bookkeeping_failure_does_not_reject_accepted_send(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.send_message.side_effect = mail.smtplib.SMTPRecipientsRefused({})
+        data = dict(to="rejected@example.com", subject="Synthetic", body="Synthetic", nonce=str(mail.uuid.uuid4()))
+        with self.assertRaises(mail.smtplib.SMTPRecipientsRefused):
+            self.call("send", **data)
+        self.assertEqual(self.call("contactsList")["data"], [])
+        relay.send_message.side_effect = None
+        relay.queue = "OK"
+        with patch.object(mail, "observe", side_effect=mail.sqlite3.OperationalError("synthetic")):
+            self.assertEqual(self.call("send", **data), {"id":data["nonce"]})
+
+    def test_csv_is_minimal_filtered_and_formula_safe(self):
+        mail.observe(self.db, [("+formula@example.com", 123, 123, None), ("other@example.com", 456, None, 456)])
+        result = self.call("contactsExport", q="formula")["csv"]
+        [row] = list(csv.DictReader(io.StringIO(result)))
+        self.assertEqual(row, {"email": "'+formula@example.com", "status": "new", "category": "general",
+                               "inbox_sender_unverified": "1", "sent_to": "0"})
+        with patch.object(mail, "CONTACT_EXPORT_LIMIT", 1):
+            self.assertEqual(self.call("contactsExport"), {"too_many":True})
 
     @patch.object(mail.Relay, "_get_socket")
     def test_smtp_conversation_and_queue_tracking(self, connect):

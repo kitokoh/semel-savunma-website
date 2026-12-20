@@ -19,6 +19,9 @@ const id = "a39999a6-88e3-48b1-888b-beaabcde1b33";
 test("mailbox permissions",async()=>{
   await expect(caller("user").list({account:"info",folder:"inbox"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").status()).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsList({})).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsUpdate({email:"fixture@example.com",status:"reviewed",category:"administrative"})).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsExport({})).rejects.toMatchObject({code:"FORBIDDEN"});
 });
 test("no active HTML in the message viewer",()=>{
   expect(plainBody({html:"<script>bad()</script><p>Semel &amp; Co</p>"})).toBe("Semel & Co");
@@ -76,6 +79,47 @@ test("admin reads a synthetic internal message, then explicitly sends a signed r
     expect(result.id).toBe(id);
     expect(actions).toEqual(["list","read","send"]);
     expect(httpRequest).toHaveBeenCalledWith(expect.objectContaining({socketPath:channel}),expect.any(Function));
+  } finally {
+    vi.unstubAllEnvs();
+    vi.mocked(httpRequest).mockReset();
+  }
+});
+
+
+test("address book lists, qualifies, and exports VDS test contacts without touching messages or external services",async()=>{
+  const actions:unknown[] = [];
+  const email = "fixture@example.com";
+  const csv = 'email,status,category\r\nfixture@example.com,reviewed,administrative\r\n';
+  const source = {email,status:"new",category:"general",first_seen:123,received:123,sent:null};
+  const request = (_options:unknown, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(), {
+      setTimeout:()=>req,
+      end:(raw:string)=>{
+        const data = JSON.parse(raw);
+        actions.push(data);
+        const result = data.action==="contactsList" ? {data:[source],has_more:false}
+          : data.action==="contactsUpdate" ? {ok:data.email===email}
+          : data.action==="contactsExport" ? {csv} : {};
+        callback(Object.assign(Readable.from([JSON.stringify(result)]),{statusCode:200}));
+      },
+    });
+    return req;
+  };
+  vi.mocked(httpRequest).mockImplementation(request as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  const externalCalls = vi.mocked(outboundFetch).mock.calls.length;
+  try {
+    expect(await admin.contactsList({q:"fixture",state:"active"})).toEqual({data:[source],has_more:false});
+    expect(await admin.contactsUpdate({email,status:"reviewed",category:"administrative"})).toEqual({ok:true});
+    await expect(admin.contactsUpdate({email:"missing@example.com",status:"reviewed",category:"other"})).rejects.toMatchObject({code:"NOT_FOUND"});
+    expect(await admin.contactsExport({q:"fixture",state:"reviewed"})).toEqual({csv});
+    expect(actions).toEqual([
+      {action:"contactsList",q:"fixture",state:"active"},
+      {action:"contactsUpdate",email,status:"reviewed",category:"administrative"},
+      {action:"contactsUpdate",email:"missing@example.com",status:"reviewed",category:"other"},
+      {action:"contactsExport",q:"fixture",state:"reviewed"},
+    ]);
+    expect(vi.mocked(outboundFetch).mock.calls.length).toBe(externalCalls);
   } finally {
     vi.unstubAllEnvs();
     vi.mocked(httpRequest).mockReset();

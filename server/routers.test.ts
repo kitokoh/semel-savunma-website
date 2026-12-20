@@ -257,3 +257,24 @@ describe("local email draft entry point", () => {
     }
   });
 });
+
+describe("external Mailbox drafts", () => {
+  const input = { provider: "openrouter", locale: "fr", notes: "Confirmer la réception.", externalConsent: true } as const;
+
+  it("keeps configuration status and draft actions for admins only", async () => {
+    await expect(makeCaller(anonymous).integrations.cloudMailDraftStatus()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(makeCaller(client).integrations.cloudMailDraft(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("fails without configured opt-in and rejects addresses before any external request", async () => {
+    vi.stubEnv("SEMEL_MAIL_DRAFT_OPENROUTER_FREE_ZDR", "false");
+    try {
+      const caller = makeCaller(admin);
+      await expect(caller.integrations.cloudMailDraftStatus()).resolves.toHaveProperty("openrouter", false);
+      await expect(caller.integrations.cloudMailDraft(input)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      await expect(caller.integrations.cloudMailDraft({ ...input, notes: "quelquun@example.test" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});

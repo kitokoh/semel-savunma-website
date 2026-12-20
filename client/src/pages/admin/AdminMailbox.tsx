@@ -3,12 +3,15 @@ import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { localAvailability, localReply } from "./browserMailAI";
 import { mailboxUi, signedBody, signatureKey } from "./mailbox-compose";
+import { cloudDraftCopy, cloudProviders, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
 import { Link } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
 import { mailCopy } from "./mailCopy";
+import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
+import { MailboxContacts, contactCopy } from "./MailboxContacts";
 
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const plain = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
@@ -22,9 +25,11 @@ export default function AdminMailbox() {
   const {locale,t} = useI18n();
   const c = mailCopy[locale];
   const u = mailboxUi[locale];
+  const cloud = cloudDraftCopy[locale];
   const { user } = useAuth();
   const status = trpc.mailbox.status.useQuery();
   const [choice,choose] = useState<Account>();
+  const [contacts, showContacts] = useState(false);
   const account = choice ?? "info";
   const remote = account === "resend";
   const from = remote ? status.data?.from : account+"@semelsavunma.com.tr";
@@ -35,7 +40,7 @@ export default function AdminMailbox() {
   const [draft,edit] = useState<Draft>();
   const [notice,notify] = useState("");
   const list = trpc.mailbox.list.useQuery({account,folder,after:pages.at(-1)},
-    {enabled:!!ready,retry:false,refetchInterval:60000,gcTime:0});
+    {enabled:!!ready && !contacts,retry:false,refetchInterval:60000,gcTime:0});
   const selected = list.data?.data.find(m=>m.id===id);
   const read = trpc.mailbox.read.useQuery({account,folder,id},
     {enabled:!!selected && !selected.logOnly,retry:false,gcTime:0});
@@ -43,15 +48,23 @@ export default function AdminMailbox() {
   const [signature, setSignature] = useState("");
   const [signatureError, setSignatureError] = useState(false);
   const [notes, setNotes] = useState("");
-  const [useBrowser, setUseBrowser] = useState(false);
+  const [draftEngine, setDraftEngine] = useState<MailDraftEngine>();
+  const [externalConsent, setExternalConsent] = useState(false);
   const lang = locale === "fr" ? "fr" : "en";
   const browserCheck = useQuery({queryKey:["mailBrowserAI",lang], queryFn:()=>localAvailability(lang)});
   const aiStatus = trpc.integrations.localMailDraftStatus.useQuery();
   const serverAI = trpc.integrations.localMailDraft.useMutation({retry:false,gcTime:0});
   const browserAI = useMutation({retry:false,gcTime:0,mutationFn:async (text:string)=>({subject:"",body:await localReply(text,lang)})});
-  const useLocalDevice = useBrowser || !aiStatus.data?.configured;
-  const ai = useLocalDevice ? browserAI : serverAI;
-  const canSuggest = useLocalDevice ? !!browserCheck.data && browserCheck.data !== "unavailable" : !!aiStatus.data?.configured;
+  const externalStatus = trpc.integrations.cloudMailDraftStatus.useQuery();
+  const externalAI = trpc.integrations.cloudMailDraft.useMutation({retry:false,gcTime:0});
+  const engine = draftEngine ?? (aiStatus.data?.configured ? "server" : "browser");
+  const externalProvider = engine === "openrouter" || engine === "groq" ? engine : undefined;
+  const external = externalProvider ? cloudProviders[externalProvider] : undefined;
+  const ai = externalProvider ? externalAI : engine === "browser" ? browserAI : serverAI;
+  const canUseBrowser = !!browserCheck.data && browserCheck.data !== "unavailable";
+  const canSuggest = externalProvider ? !!externalStatus.data?.[externalProvider]
+    : engine === "browser" ? canUseBrowser : !!aiStatus.data?.configured;
+  const draftBusy = serverAI.isPending || browserAI.isPending || externalAI.isPending;
   const key = !remote && user?.id ? signatureKey(user.id,account) : "";
   useEffect(() => {
     setSignatureError(false);
@@ -63,25 +76,26 @@ export default function AdminMailbox() {
   const visible = list.data?.data.filter(m => !normalized ||
     [m.subject,m.from,m.to?.join(" ")].some(text=>text?.toLocaleLowerCase(locale).includes(normalized)));
   function resetSuggestion() {
-    setNotes(""); browserAI.reset(); serverAI.reset();
+    setNotes(""); setExternalConsent(false); browserAI.reset(); serverAI.reset(); externalAI.reset();
   }
   const utils = trpc.useUtils();
   const send = trpc.mailbox.send.useMutation({retry:false,gcTime:0,onSuccess:()=>{
-    edit(undefined); resetSuggestion(); select(""); setPages([]); setFolder("sent");
+    edit(undefined); setDraftEngine(undefined); resetSuggestion(); select(""); setPages([]); setFolder("sent");
     notify("Postfix · "+c.queued);
     void utils.mailbox.list.invalidate();
+    void utils.mailbox.contactsList.invalidate();
   }});
-  const busy = send.isPending || serverAI.isPending || browserAI.isPending;
+  const busy = send.isPending;
   function leave() {
     if (busy || (draft && !window.confirm(c.discard))) return false;
-    edit(undefined); resetSuggestion(); send.reset(); select(""); notify("");
+    edit(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(""); notify("");
     return true;
   }
-  function compose(reply:boolean) {
+  function compose(reply:boolean, body = "") {
     if (!leave()) return;
     const subject = selected?.subject || "";
     edit({to:reply ? read.data?.reply || "" : "",subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject) : "",
-      body:"",nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
+      body,nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
       withSignature:!!signature});
   }
   function update(value:Partial<Draft>) {
@@ -101,14 +115,21 @@ export default function AdminMailbox() {
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5">
       <div><h2 className="font-display text-3xl text-paper">{t("adm.mailbox")}</h2>
         <p className="mt-1 text-sm text-paper/70">{u.intro}</p></div>
-      <select className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
+      <select disabled={contacts} className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
         onChange={e=>{if(leave()){choose(e.target.value as Account);changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
         <option value="contact">contact@semelsavunma.com.tr</option>
         {status.data?.configured && <option value="resend">Resend</option>}
       </select>
-      <button className={primary} disabled={!ready || busy || remote} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
+      <button className={primary} disabled={!ready || busy || remote || contacts} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
     </div>
+    <div className="mb-4 flex flex-wrap gap-2">
+      <button type="button" className={contacts?plain:primary} aria-pressed={!contacts}
+        onClick={()=>showContacts(false)}>{t("adm.mailbox")}</button>
+      <button type="button" className={contacts?primary:plain} aria-pressed={contacts}
+        onClick={()=>{if(leave()) showContacts(true)}}>{contactCopy[locale].title}</button>
+    </div>
+    {contacts ? <MailboxContacts enabled={!!status.data?.local} /> : <>
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {(["inbox","sent"] as const).map(f=><button key={f} className={folder===f?primary:plain}
         aria-pressed={folder===f} onClick={()=>{if(leave()){setFolder(f);changeScope()}}}>
@@ -167,20 +188,51 @@ export default function AdminMailbox() {
           <details className="rounded border border-paper/15 p-3">
             <summary className="cursor-pointer text-brand-soft">{u.draftHelp}</summary>
             <p className="my-2 text-sm text-paper/70">{u.notesHelp}</p>
-            {aiStatus.data?.configured && <label className="block text-sm">
-              <input type="checkbox" className="me-2" checked={useBrowser}
-                onChange={e=>{setUseBrowser(e.target.checked);resetSuggestion()}}/> Chrome · Gemini Nano
-            </label>}
+            <label className="my-2 block text-sm">{cloud.engine}
+              <select className={field} value={engine} disabled={draftBusy} onChange={e=>{
+                const value=e.currentTarget.value;
+                if (value==="server" || value==="browser" || value==="openrouter" || value==="groq") {
+                  setDraftEngine(value); resetSuggestion();
+                }
+              }}>
+                <option value="browser" disabled={!canUseBrowser}>{cloud.browser}</option>
+                <option value="server" disabled={!aiStatus.data?.configured}>{cloud.local}</option>
+                {(Object.keys(cloudProviders) as CloudProvider[]).map(key=>
+                  <option key={key} value={key} disabled={!externalStatus.data?.[key]}>{cloudProviders[key].label}</option>)}
+              </select>
+            </label>
+            {external && <p className="my-2 text-sm text-amber-200">{cloud.rule}{" "}
+              <a className="underline" href={external.privacy} target="_blank" rel="noopener noreferrer">{cloud.terms}</a>
+            </p>}
             {!canSuggest ? <p className="my-2 text-sm text-paper/75">{c.unsupported}{" "}
               <Link className="text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
             </p> : <label className="my-2 block text-sm">{u.notes}
               <textarea className={field+" min-h-24"} dir="auto" maxLength={2000} value={notes}
-                onChange={e=>{browserAI.reset();serverAI.reset();setNotes(e.target.value)}}/>
+                disabled={draftBusy} autoComplete="off"
+                onPaste={external ? e=>e.preventDefault() : undefined}
+                onDrop={external ? e=>e.preventDefault() : undefined}
+                onChange={e=>{
+                  browserAI.reset(); serverAI.reset(); externalAI.reset();
+                  setExternalConsent(false); setNotes(e.target.value);
+                }}/>
             </label>}
-            <button type="button" className={plain} disabled={!canSuggest || !notes.trim()}
-              onClick={()=>{if(useLocalDevice) browserAI.mutate(notes);else serverAI.mutate({notes,locale})}}>
+            {external && canSuggest && <label className="my-2 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={externalConsent} disabled={draftBusy}
+                onChange={e=>setExternalConsent(e.currentTarget.checked)}/>
+              <span>{cloud.consent} {external.label}.</span>
+            </label>}
+            <button type="button" className={plain}
+              disabled={!canSuggest || !notes.trim() || draftBusy || (!!external && !externalConsent)}
+              onClick={()=>{
+                if (externalProvider) {
+                  if (!externalConsent) return;
+                  setExternalConsent(false);
+                  externalAI.mutate({notes,locale,provider:externalProvider,externalConsent:true});
+                } else if (engine==="browser") browserAI.mutate(notes);
+                else serverAI.mutate({notes,locale});
+              }}>
               <Sparkles size={15}/>{ai.isPending?t("adm.loading"):u.draftHelp}</button>
-            {ai.error && <p role="alert" className="text-amber-200">{c.error}</p>}
+            {ai.error && <p role="alert" className="text-amber-200">{external ? cloud.failed : c.error}</p>}
             {ai.data && <div className="mt-3 rounded border border-paper/15 p-3" aria-live="polite">
               {ai.data.subject && <strong dir="auto">{ai.data.subject}</strong>}
               <p className="mb-3 whitespace-pre-wrap break-words" dir="auto">{ai.data.body}</p>
@@ -212,9 +264,15 @@ export default function AdminMailbox() {
         <time className="block text-xs text-paper/65">{new Date(selected.created_at).toLocaleString(locale)}</time>
         {selected.logOnly && <p>{c.log}</p>}
         {read.isLoading && <p>{t("adm.loading")}</p>}
+        {read.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-200">
+          <span>{c.error}</span><button type="button" className={plain} disabled={read.isFetching} onClick={()=>void read.refetch()}>{c.refresh}</button>
+        </div>}
         {read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
-          {folder==="inbox" && !remote && <button className={primary} onClick={()=>compose(true)}>{c.reply}</button>}</>}
+          {folder==="inbox" && !remote && <button className={primary} onClick={()=>compose(true)}>{c.reply}</button>}
+          {!remote && <LocalMailboxContextPanel key={account+"/"+folder+"/"+id+"/"+locale} body={read.data.body}
+            onReply={folder==="inbox" ? body=>compose(true,body) : undefined}/>}</>}
       </article> : <div className={card+" text-sm text-paper/60"}>{c.pick}</div>}
     </div>
+    </>}
   </AdminShell>;
 }

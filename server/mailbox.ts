@@ -22,7 +22,10 @@ async function local<T>(action: string, input: object, schema: z.ZodType<T>): Pr
       headers:{"Content-Length":Buffer.byteLength(body),"Content-Type":"application/json"}}, res => {
       let raw = "";
       res.setEncoding("utf8");
-      res.on("data", chunk => { raw += chunk; });
+      res.on("data", chunk => {
+        raw += chunk;
+        if (raw.length > 3_000_000) { res.destroy(); fail(); }
+      });
       res.on("error",fail);
       res.on("end", () => {
         if (res.statusCode !== 200) return fail();
@@ -41,6 +44,17 @@ const summary = z.object({
 const detail = summary.extend({
   text: z.string().nullish(), html: z.string().nullish(),
   reply_to: z.array(z.string()).nullish(), message_id: z.string().nullish(),
+});
+const qualification = z.enum(["new","reviewed","archived"]);
+const category = z.enum(["general","administrative","team","other"]);
+const contactsFilter = z.object({
+  q:z.string().trim().max(180).optional(),
+  state:z.enum(["active","all","new","reviewed","archived"]).optional(),
+});
+const contactRow = z.object({
+  email:z.string().max(254), status:qualification, category,
+  first_seen:z.number().int().nonnegative(), received:z.number().int().nonnegative().nullable(),
+  sent:z.number().int().nonnegative().nullable(),
 });
 const path = (box: z.infer<typeof folder>) => box === "sent" ? "/emails" : "/emails/receiving";
 
@@ -86,6 +100,19 @@ export function plainBody(mail: {text?: string | null; html?: string | null}) {
 }
 
 export const mailboxRouter = router({
+  contactsList: adminProcedure.input(contactsFilter.extend({
+    offset:z.number().int().min(0).max(100000).optional(),
+  })).query(({input})=>local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}))),
+  contactsUpdate: adminProcedure.input(z.object({
+    email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,
+  }))
+    .mutation(async ({input})=>{
+      const result = await local("contactsUpdate",input,z.object({ok:z.boolean()}));
+      if (!result.ok) throw new TRPCError({code:"NOT_FOUND"});
+      return result;
+    }),
+  contactsExport: adminProcedure.input(contactsFilter).mutation(({input})=>
+    local("contactsExport",input,z.union([z.object({csv:z.string().max(2_000_000)}),z.object({too_many:z.literal(true)})]))),
   status: adminProcedure.query(async () => {
     const mail = await mailboxPreferences();
     return { local: !!bridgePath(), configured: !!mail.apiKey, from: mail.from };

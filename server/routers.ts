@@ -13,6 +13,7 @@ import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
 import { deploymentModel, generateLocalMailDraft, LocalMailDraftError, localMailDraftInput } from "./services/local-mail-draft";
+import { CloudDraftError, cloudMailDraftInput, cloudMailDraftStatus, generateCloudMailDraft } from "./services/cloud-mail-draft";
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
@@ -1080,6 +1081,20 @@ const newsletterRouter = router({
 
 const integrationsRouter = router({
   localMailDraftStatus: adminProcedure.query(() => ({ configured: !!deploymentModel() })),
+  cloudMailDraftStatus: adminProcedure.query(() => cloudMailDraftStatus()),
+  cloudMailDraft: adminProcedure.input(cloudMailDraftInput).mutation(async ({ input }) => {
+    try {
+      return await generateCloudMailDraft(input);
+    } catch (error) {
+      if (error instanceof CloudDraftError && error.code === "disabled") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Ce fournisseur n’est pas configuré." });
+      }
+      if (error instanceof CloudDraftError && (error.code === "busy" || error.code === "rate_limited")) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Le quota est atteint ou une rédaction est déjà en cours." });
+      }
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Le fournisseur de brouillons est indisponible." });
+    }
+  }),
   localMailDraft: adminProcedure.input(localMailDraftInput).mutation(async ({ input }) => {
     try {
       return await generateLocalMailDraft(input);
