@@ -15,7 +15,7 @@ import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
 import { deploymentModel, generateLocalMailDraft, LocalMailDraftError, localMailDraftInput } from "./services/local-mail-draft";
 import { CloudDraftError, cloudMailDraftInput, generateCloudMailDraft } from "./services/cloud-mail-draft";
-import { activeCloudDraftKey, CloudDraftConfigurationError, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./services/cloud-mail-draft-settings";
+import { activeCloudDraftRoute, CloudDraftConfigurationError, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./services/cloud-mail-draft-settings";
 import { defaultMailDraftPreferences, mailDraftPreferencesInput } from "../shared/mail-draft-preferences";
 import { readMailDraftPreferences, saveMailDraftPreferences } from "./services/mail-draft-preferences";
 import { TRPCError } from "@trpc/server";
@@ -1088,9 +1088,9 @@ const integrationsRouter = router({
   cloudMailDraftStatus: adminProcedure.query(async () => {
     try {
       const state = await cloudDraftSettingsStatus();
-      return { openrouter: state.openrouter.enabled, groq: state.groq.enabled };
+      return { openrouter: state.openrouter.enabled, groq: state.groq.enabled, cloudflare: state.cloudflare.enabled, ibm: state.ibm.enabled };
     } catch {
-      return { openrouter: false, groq: false };
+      return { openrouter: false, groq: false, cloudflare: false, ibm: false };
     }
   }),
   cloudMailProviderSettings: adminProcedure.query(async ({ ctx }) => {
@@ -1126,13 +1126,16 @@ const integrationsRouter = router({
   }),
   cloudMailDraft: adminProcedure.input(cloudMailDraftInput).mutation(async ({ input }) => {
     try {
-      const key = await activeCloudDraftKey(input.provider);
-      if (!key) throw new CloudDraftError("disabled");
+      const route = await activeCloudDraftRoute(input.provider);
+      if (!route) throw new CloudDraftError("disabled");
       const preferences = await readMailDraftPreferences().catch(() => defaultMailDraftPreferences);
-      return await generateCloudMailDraft(input, undefined, undefined, undefined, key, preferences);
+      return await generateCloudMailDraft(input, undefined, undefined, undefined, route.key, preferences, route.routing);
     } catch (error) {
       if (error instanceof CloudDraftError && error.code === "disabled") {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Ce fournisseur n’est pas configuré." });
+      }
+      if (error instanceof CloudDraftError && error.code === "free_plan_unverified") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Impossible de confirmer un usage IBM Lite sur ce projet." });
       }
       if (error instanceof CloudDraftError && (error.code === "busy" || error.code === "rate_limited")) {
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Le quota est atteint ou une rédaction est déjà en cours." });

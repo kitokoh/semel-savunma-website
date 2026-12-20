@@ -186,3 +186,14 @@ test("renaming a mobile input into a web-only path is still a native deletion", 
   const now = update({ "mobile/lib/app.dart": null, "client/src/app.dart": "void main() {}" });
   assert.equal(decision(now).apk, true);
 });
+
+test("a new protected web drafting provider stays web-only; shared integration runtime edits do not", t => {
+  const { update, decision } = repo(t);
+  const webProvider = update({
+    "server/services/cloud-mail-draft-routes.ts": "export const verifiedAdminOnlyProvider = 1;",
+    "server/routers.ts": router.replace("  status: adminProcedure", "  cloudMailDraft: adminProcedure.mutation(() => null),\n  status: adminProcedure"),
+  });
+  assert.equal(decision(webProvider).apk, false);
+  const sharedSettings = update({ "server/services/integration-settings.ts": "export const changedRuntime = true;" });
+  assert.equal(decision(sharedSettings, { before: webProvider }).apk, true);
+});

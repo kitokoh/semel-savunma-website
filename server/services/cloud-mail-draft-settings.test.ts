@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { cloudMailDraftInput, generateCloudMailDraft } from "./cloud-mail-draft";
-import { activeCloudDraftKey, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./cloud-mail-draft-settings";
+import { activeCloudDraftKey, activeCloudDraftRoute, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./cloud-mail-draft-settings";
 import type { IntegrationConfig, IntegrationProvider, saveIntegration } from "./integration-settings";
 
 vi.mock("./integration-settings", () => ({ readIntegration: vi.fn(), saveIntegration: vi.fn() }));
@@ -77,5 +77,39 @@ describe("dedicated draft credential configuration", () => {
     expect(store.save).toHaveBeenCalledOnce();
     expect(store.save.mock.invocationCallOrder[0]).toBeLessThan(store.read.mock.invocationCallOrder[0]);
     expect(await activeCloudDraftKey("openrouter", store, env)).toBeNull();
+  });
+});
+
+describe("Cloudflare and IBM configuration privacy", () => {
+  it("requires matching fields, never exposes route IDs or keys in status, and remains off until enabled", async () => {
+    const store = storage();
+    const accountId = "0".repeat(32);
+    const projectId = "1b6beed4-5200-4b70-9c1c-e9158abf69c0";
+    const instanceCrn = "crn:v1:bluemix:public:pm-20:eu-de:a/" + accountId + ":5df183e4-7c0c-490b-999e-543227be0df1::";
+    const fakeKey = "fake_to_verify_config_without_credentials";
+    const groqKey = "gsk_already_saved_fixture_key";
+    await updateCloudDraftSettings({ ...configured, provider: "groq", key: groqKey }, "owner", store, env);
+    const fresh = await cloudDraftSettingsStatus(store, env);
+    expect(fresh.cloudflare).toEqual({ configured: false, enabled: false, source: "none" });
+    expect(fresh.ibm).toEqual({ configured: false, enabled: false, source: "none" });
+    const cf = { provider: "cloudflare", action: "enable", key: fakeKey, freeOnly: true, zeroRetention: true, accountId } as const;
+    const ibm = { ...cf, provider: "ibm", accountId: undefined, projectId, instanceCrn } as const;
+    for (const expectedInvalid of [
+      { ...cf, accountId: undefined }, { ...cf, endpoint: "https://bad.invalid" },
+      { ...cf, projectId }, { ...ibm, instanceCrn: undefined }, { ...ibm, accountId },
+      { ...ibm, instanceCrn: instanceCrn.replace("eu-de", "us-south") },
+    ]) expect(updateCloudDraftSettingsInput.safeParse(expectedInvalid).success).toBe(false);
+    const saved = { enabled: true, configured: true, source: "admin" };
+    expect(await updateCloudDraftSettings(updateCloudDraftSettingsInput.parse(cf), "owner", store, env)).toEqual(saved);
+    expect(await updateCloudDraftSettings(updateCloudDraftSettingsInput.parse(ibm), "owner", store, env)).toEqual(saved);
+    expect(await activeCloudDraftRoute("ibm", store, env)).toEqual({ key: fakeKey, routing: { projectId, instanceCrn } });
+    expect(await cloudDraftSettingsStatus(store, env)).toEqual({ ...fresh, cloudflare: saved, ibm: saved });
+    await updateCloudDraftSettings({ provider: "ibm", action: "disable" }, "owner", store, env);
+    expect(await activeCloudDraftRoute("ibm", store, env)).toBeNull();
+    expect(await activeCloudDraftRoute("cloudflare", store, env)).toEqual({ key: fakeKey, routing: { accountId } });
+    await updateCloudDraftSettings({ provider: "cloudflare", action: "remove" }, "owner", store, env);
+    expect(await activeCloudDraftRoute("cloudflare", store, env)).toBeNull();
+    expect(await activeCloudDraftRoute("groq", store, env)).toEqual({ key: groqKey, routing: {} });
+    expect(await activeCloudDraftRoute("openrouter", store, env)).toEqual({ key: env.SEMEL_MAIL_DRAFT_OPENROUTER_KEY, routing: {} });
   });
 });

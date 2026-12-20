@@ -42,12 +42,19 @@ const reviewedWebOnly = new Map([
     "fe1456f1f39cf15ccc6a398a6645593580db4b9d", "21b273d8d01d31775a5810d9f13beee7a0dd4f3e",
   ]],
 ]);
+// The latest integration-settings revision only extends the admin-only
+// TypeScript provider union; shared Firebase/OAuth runtime code is unchanged.
+const reviewedMailProviderTypeTransitions = new Set([
+  "82b9e5ad0daecd424c568696df5746670e15d0c9:a90b5db0ff19ef745b2db42c7a9538c662da063d",
+  "cf8a92ef39ab62b1af21be63190f84e6505018ee:a90b5db0ff19ef745b2db42c7a9538c662da063d",
+]);
 const adminOnlyFiles = new Set([
   "server/admin-communication.ts", "server/admin-communication-probes.ts",
   "server/admin-communication-storage.ts", "server/admin-communication-worker.ts", "shared/admin-communication.ts",
   "server/mailbox.ts", "server/blog.ts", "server/blog-router.ts", "server/seo.ts",
   "server/services/local-mail-draft.ts", "server/services/cloud-mail-draft.ts",
-  "server/services/cloud-mail-draft-settings.ts", "server/services/mail-draft-preferences.ts",
+  "server/services/cloud-mail-draft-settings.ts", "server/services/cloud-mail-draft-routes.ts",
+  "server/services/mail-draft-preferences.ts",
   "server/services/production-backups.ts", "shared/mail-draft-preferences.ts",
   "shared/mailAI.ts", "shared/mailboxAttachments.ts", "shared/template-features.json",
 ]);
@@ -137,6 +144,8 @@ function androidRecipe(source) {
 function compatibilityChange(path, read, blob) {
   const audited = reviewedWebOnly.get(path);
   if (audited && audited.every((expected, index) => expected === blob(path, !!index))) return false;
+  if (path === "server/services/integration-settings.ts" &&
+      reviewedMailProviderTypeTransitions.has(blob(path, false) + ":" + blob(path, true))) return false;
   if (path === workflow || path === router || path === "package.json") {
     const before = read(path, false);
     const after = read(path, true);

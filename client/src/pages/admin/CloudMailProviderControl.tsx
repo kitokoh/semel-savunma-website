@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
-import { cloudProviders, type CloudProvider } from "./cloud-mail-draft-copy";
+import { cloudProviders, optionalDraftProviderCopy, type CloudProvider } from "./cloud-mail-draft-copy";
 
 const COPY = {
   fr: {
@@ -61,8 +61,12 @@ export function CloudMailProviderControl({ provider, state, canManage }: {
 }) {
   const { locale } = useI18n();
   const copy = COPY[locale];
+  const options = optionalDraftProviderCopy[locale];
   const utils = trpc.useUtils();
   const secret = useRef<HTMLInputElement>(null);
+  const account = useRef<HTMLInputElement>(null);
+  const project = useRef<HTMLInputElement>(null);
+  const instance = useRef<HTMLInputElement>(null);
   const [freeOnly, setFreeOnly] = useState(false);
   const [zeroRetention, setZeroRetention] = useState(false);
   const [pending, setPending] = useState(false);
@@ -70,12 +74,15 @@ export function CloudMailProviderControl({ provider, state, canManage }: {
   const stored = state.source === "admin" && state.configured;
 
   function clearSecret() {
-    if (secret.current) secret.current.value = "";
+    for (const { current } of [secret, account, project, instance]) if (current) current.value = "";
   }
   async function update(action: "enable" | "disable" | "remove") {
     if (pending || !canManage || (action === "enable" && (!freeOnly || !zeroRetention))) return;
     if (action === "remove" && !window.confirm(copy.confirm)) return;
     const key = action === "enable" ? secret.current?.value.trim() : undefined;
+    const routing = action !== "enable" ? {} : provider === "cloudflare"
+      ? { accountId: account.current?.value.trim() }
+      : provider === "ibm" ? { projectId: project.current?.value.trim(), instanceCrn: instance.current?.value.trim() } : {};
     clearSecret();
     setResult(undefined);
     setPending(true);
@@ -83,7 +90,7 @@ export function CloudMailProviderControl({ provider, state, canManage }: {
       // Direct typed request: no React Query mutation cache/variables for the
       // password. The server returns status booleans only and never tests data.
       await utils.client.integrations.updateCloudMailProvider.mutate(action === "enable"
-        ? { provider, action, key: key || undefined, freeOnly: true, zeroRetention: true }
+        ? { provider, action, key: key || undefined, ...routing, freeOnly: true, zeroRetention: true }
         : { provider, action });
       setResult("success");
       void utils.integrations.cloudMailProviderSettings.invalidate();
@@ -106,6 +113,9 @@ export function CloudMailProviderControl({ provider, state, canManage }: {
         {stored && !state.enabled ? ` · ${copy.paused}` : ""}
       </p>
     )}
+    {(provider === "cloudflare" || provider === "ibm") && (
+      <p className="text-xs text-paper/65">{provider === "cloudflare" ? options.cfHint : options.ibmHint}</p>
+    )}
     {canManage && (
       <>
         <form onSubmit={onSubmit} autoComplete="off" className="mt-2">
@@ -117,13 +127,28 @@ export function CloudMailProviderControl({ provider, state, canManage }: {
                 maxLength={256} required={!stored} className="input mt-1 w-full" aria-describedby={`${provider}-private-key-help`} />
             </label>
             <p id={`${provider}-private-key-help`} className="text-xs text-paper/65">{copy.keyHint}</p>
+            {provider === "cloudflare" && <label className="block">
+              {options.account}
+              <input ref={account} required autoComplete="off" autoCapitalize="none" spellCheck={false}
+                minLength={32} maxLength={32} className="input mt-1 w-full" />
+            </label>}
+            {provider === "ibm" && <>
+              <label className="block">{options.project}
+                <input ref={project} required autoComplete="off" autoCapitalize="none" spellCheck={false}
+                  minLength={36} maxLength={36} className="input mt-1 w-full"/>
+              </label>
+              <label className="block">{options.instance}
+                <input ref={instance} required autoComplete="off" autoCapitalize="none" spellCheck={false}
+                  maxLength={128} className="input mt-1 w-full"/>
+              </label>
+            </>}
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1" required checked={freeOnly}
-                onChange={e=>setFreeOnly(e.currentTarget.checked)}/>{copy.free}
+                onChange={e=>setFreeOnly(e.currentTarget.checked)}/>{provider === "cloudflare" ? options.cfFree : provider === "ibm" ? options.ibmFree : copy.free}
             </label>
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1" required checked={zeroRetention}
-                onChange={e=>setZeroRetention(e.currentTarget.checked)}/>{copy.privacy}
+                onChange={e=>setZeroRetention(e.currentTarget.checked)}/>{provider === "cloudflare" ? options.cfPrivacy : provider === "ibm" ? options.ibmPrivacy : copy.privacy}
             </label>
             <button type="submit" className="btn btn--primary btn--sm" disabled={!freeOnly || !zeroRetention}>
               {state.enabled ? copy.replace : copy.enable}

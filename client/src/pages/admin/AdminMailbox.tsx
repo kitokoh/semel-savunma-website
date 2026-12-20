@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { localAvailability, localReply } from "./browserMailAI";
 import { mailboxUi, signedBody, signatureKey } from "./mailbox-compose";
-import { cloudDraftCopy, cloudProviders, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
+import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
 import { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import { Link, useLocation, useSearch } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
@@ -67,7 +67,7 @@ export default function AdminMailbox() {
   const externalStatus = trpc.integrations.cloudMailDraftStatus.useQuery(undefined, {enabled:!contacts});
   const externalAI = trpc.integrations.cloudMailDraft.useMutation({retry:false,gcTime:0});
   const engine = draftEngine ?? (aiStatus.data?.configured ? "server" : "browser");
-  const externalProvider = engine === "openrouter" || engine === "groq" ? engine : undefined;
+  const externalProvider = isCloudProvider(engine) ? engine : undefined;
   const external = externalProvider ? cloudProviders[externalProvider] : undefined;
   const ai = externalProvider ? externalAI : engine === "browser" ? browserAI : serverAI;
   const canUseBrowser = !!browserCheck.data && browserCheck.data !== "unavailable";
@@ -222,7 +222,7 @@ export default function AdminMailbox() {
             <label className="my-2 block text-sm">{cloud.engine}
               <select className={field} value={engine} disabled={draftBusy} onChange={e=>{
                 const value=e.currentTarget.value;
-                if (value==="server" || value==="browser" || value==="openrouter" || value==="groq") {
+                if (value==="server" || value==="browser" || isCloudProvider(value)) {
                   setDraftEngine(value); resetSuggestion();
                 }
               }}>
@@ -262,7 +262,11 @@ export default function AdminMailbox() {
                 else serverAI.mutate({notes,locale});
               }}>
               <Sparkles size={15}/>{ai.isPending?t("adm.loading"):u.draftHelp}</button>
-            {ai.error && <p role="alert" className="text-amber-200">{external ? cloud.failed : c.error}</p>}
+            {ai.error && <p role="alert" className="text-amber-200">{external ? (
+              externalAI.error?.data?.code === "TOO_MANY_REQUESTS" ? optionalDraftProviderCopy[locale].quota
+                : externalProvider === "ibm" && externalAI.error?.data?.code === "PRECONDITION_FAILED"
+                  ? optionalDraftProviderCopy[locale].plan : cloud.failed
+            ) : c.error}</p>}
             {ai.data && <div className="mt-3 rounded border border-paper/15 p-3" aria-live="polite">
               {ai.data.subject && <strong dir="auto">{ai.data.subject}</strong>}
               <p className="mb-3 whitespace-pre-wrap break-words" dir="auto">{ai.data.body}</p>
