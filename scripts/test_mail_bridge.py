@@ -273,9 +273,9 @@ class MailTests(unittest.TestCase):
     def test_unix_http_rejects_declared_size_before_reading_payload(self):
         handler = object.__new__(mail.Handler)
         handler.headers = {"Content-Length": str(mail.REQUEST_BYTES + 1)}
-        with patch.object(handler, "send_error") as send:
+        with patch.object(handler, "json_response") as send:
             handler.do_POST()
-            send.assert_called_once_with(413)
+            send.assert_called_once_with(413, {"reason": "ATTACHMENT_GATEWAY_LIMIT"})
 
     def test_attachment_metadata_is_separate_from_explicit_download(self):
         msg = mail.EmailMessage(policy=mail.policy.SMTP)
@@ -335,6 +335,73 @@ class MailTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.call("send", **{**fixture, **change})
         relay.send_message.assert_called_once()
+
+    @patch("mail_bridge.Relay")
+    def test_five_mib_passes_when_complete_mime_fits_advertised_local_limit(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.esmtp_features = {"size": "7800000"}
+        relay.queue = "FIXTURE"
+        encoded = lambda n: base64.b64encode(b"x" * n).decode()
+        attachments = [
+            {"name": "agenda.txt", "base64": encoded(mail.ATTACHMENT_BYTES)},
+            {"name": "minutes.txt", "base64": encoded(mail.ATTACHMENT_TOTAL - mail.ATTACHMENT_BYTES)},
+        ]
+        fields = dict(to="office@example.org", subject="Meeting", body="Réunion" * 6000,
+                      nonce=str(mail.uuid.uuid4()), attachments=attachments)
+        relay.send_message.side_effect = lambda message, **kwargs: self.assertLess(
+            len(message.as_bytes(policy=mail.policy.SMTP)), int(relay.esmtp_features["size"]))
+        self.call("send", **fields)
+        relay.ehlo_or_helo_if_needed.assert_called_once()
+        relay.send_message.assert_called_once()
+        [first, second] = self.call("read", folder="sent", id=fields["nonce"])["attachments"]
+        self.assertEqual(first["size"], mail.ATTACHMENT_BYTES)
+        self.assertEqual(first["size"]+second["size"], mail.ATTACHMENT_TOTAL)
+        self.assertEqual(self.call("downloadAttachment", folder="sent", id=fields["nonce"], index=0)["base64"],
+                         attachments[0]["base64"])
+
+    @patch("mail_bridge.Relay")
+    def test_advertised_smtp_size_rejects_before_queue_or_database_write(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        # The raw file fits. The entire encoded MIME message does not.
+        relay.esmtp_features = {"size": "490"}
+        payload = [{"name": "agenda.txt", "base64":base64.b64encode(b"x"*256).decode()}]
+        with self.assertRaises(mail.AttachmentError) as refusal:
+            self.call("send", to="office@example.org", subject="Meeting", body="Agenda",
+                      nonce=str(mail.uuid.uuid4()), attachments=payload)
+        self.assertEqual(refusal.exception.reason, "ATTACHMENT_SMTP_SIZE")
+        relay.send_message.assert_not_called()
+        self.assertEqual(self.db.execute("select count(*) from sent").fetchone()[0], 0)
+
+    @patch.object(mail.Relay, "_get_socket")
+    def test_mock_ehlo_size_refusal_sends_neither_envelope_nor_data(self, connect):
+        sock = connect.return_value
+        sock.makefile.return_value = io.BytesIO(
+            b"220 ready\r\n250-localhost\r\n250 SIZE 490\r\n221 bye\r\n")
+        payload = [{"name": "agenda.txt", "base64":base64.b64encode(b"x"*256).decode()}]
+        with self.assertRaises(mail.AttachmentError) as refusal:
+            self.call("send", to="office@example.org", subject="Meeting", body="Agenda",
+                      nonce=str(mail.uuid.uuid4()), attachments=payload)
+        self.assertEqual(refusal.exception.reason, "ATTACHMENT_SMTP_SIZE")
+        wire = b"".join(part.args[0] for part in sock.sendall.call_args_list).upper()
+        self.assertIn(b"EHLO ", wire)
+        self.assertNotIn(b"MAIL FROM", wire)
+        self.assertNotIn(b"DATA\r\n", wire)
+
+    @patch("mail_bridge.Relay")
+    def test_explicit_smtp_552_keeps_no_archive_and_exposes_no_private_relay_text(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.esmtp_features = {}
+        relay.send_message.side_effect = mail.smtplib.SMTPDataError(552, b"fixture private relay details")
+        with self.assertRaises(mail.AttachmentError) as refusal:
+            self.call("send", to="office@example.org", subject="Meeting", body="Agenda",
+                      nonce=str(mail.uuid.uuid4()), attachments=[{"name": "agenda.txt", "base64":"aGk="}])
+        self.assertEqual(refusal.exception.reason, "ATTACHMENT_SMTP_REJECTED")
+        self.assertNotIn("private", str(refusal.exception))
+        self.assertEqual(self.db.execute("select count(*) from sent").fetchone()[0], 0)
+        self.assertEqual(self.db.execute("select count(*) from sent_attachments").fetchone()[0], 0)
 
     @patch("mail_bridge.Relay")
     def test_rejected_smtp_does_not_leave_downloadable_attachment(self, mock):

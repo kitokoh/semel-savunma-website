@@ -18,10 +18,10 @@ function response(content = JSON.stringify(sample)) {
 
 describe("optional external draft providers (synthetic inputs, mocked transport)", () => {
   it("is disabled by default and requires the provider-specific key and free/ZDR attestation", async () => {
-    expect(cloudMailDraftStatus({})).toEqual({ openrouter: false, groq: false });
-    expect(cloudMailDraftStatus({ SEMEL_MAIL_DRAFT_OPENROUTER_KEY: enabled.SEMEL_MAIL_DRAFT_OPENROUTER_KEY })).toEqual({ openrouter: false, groq: false });
-    expect(cloudMailDraftStatus({ ...enabled, SEMEL_MAIL_DRAFT_GROQ_KEY: enabled.SEMEL_MAIL_DRAFT_OPENROUTER_KEY })).toEqual({ openrouter: true, groq: false });
-    expect(cloudMailDraftStatus(enabled)).toEqual({ openrouter: true, groq: true });
+    expect(cloudMailDraftStatus({})).toEqual({ openrouter: false, groq: false, cloudflare: false, ibm: false });
+    expect(cloudMailDraftStatus({ SEMEL_MAIL_DRAFT_OPENROUTER_KEY: enabled.SEMEL_MAIL_DRAFT_OPENROUTER_KEY })).toEqual({ openrouter: false, groq: false, cloudflare: false, ibm: false });
+    expect(cloudMailDraftStatus({ ...enabled, SEMEL_MAIL_DRAFT_GROQ_KEY: enabled.SEMEL_MAIL_DRAFT_OPENROUTER_KEY })).toEqual({ openrouter: true, groq: false, cloudflare: false, ibm: false });
+    expect(cloudMailDraftStatus(enabled)).toEqual({ openrouter: true, groq: true, cloudflare: false, ibm: false });
     const fetcher = vi.fn<typeof fetch>();
     await expect(generateCloudMailDraft(input, {}, fetcher)).rejects.toMatchObject({ code: "disabled" });
     expect(fetcher).not.toHaveBeenCalled();

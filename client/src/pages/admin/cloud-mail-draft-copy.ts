@@ -58,7 +58,81 @@ export const cloudDraftCopy = {
 export const cloudProviders = {
   openrouter: { label: "OpenRouter Free", privacy: "https://openrouter.ai/privacy" },
   groq: { label: "GroqCloud Free", privacy: "https://console.groq.com/docs/your-data" },
+  cloudflare: { label: "Cloudflare Workers AI Free", privacy: "https://developers.cloudflare.com/workers-ai/platform/data-usage/" },
+  ibm: { label: "IBM watsonx.ai Runtime Lite", privacy: "https://www.ibm.com/docs/en/watsonx/saas?topic=watsonx-security-foundation-models" },
 } as const;
 
 export type CloudProvider = keyof typeof cloudProviders;
 export type MailDraftEngine = "server" | "browser" | CloudProvider;
+export function isCloudProvider(input: string): input is CloudProvider {
+  return Object.prototype.hasOwnProperty.call(cloudProviders, input);
+}
+
+export const optionalDraftProviderCopy = {
+  fr: {
+    account: "ID du compte Cloudflare", project: "ID du projet IBM (Francfort)", instance: "CRN du service IBM watsonx.ai Runtime (Francfort)",
+    cfFree: "Ce compte utilise uniquement Workers Free, sans offre payante ni AI Gateway.",
+    cfPrivacy: "J’utilise le modèle sans conservation, via Workers AI direct et sans journalisation additionnelle.",
+    ibmFree: "Ce projet utilise uniquement une instance watsonx.ai Runtime Lite à Francfort, sans service payant.",
+    ibmPrivacy: "Je n’enregistre pas les brouillons chez IBM et je n’active pas de suivi watsonx.governance pour ce projet.",
+    cfHint: "Quota Workers Free : 10 000 neurones par jour. SEMEL ne peut pas confirmer le plan de ton compte. N’active pas ce moteur sur un compte payant.",
+    ibmHint: "Quota Runtime Lite : 300 000 jetons par mois. La création d’un compte IBM peut demander une carte de vérification. SEMEL ne génère rien s’il ne confirme pas le plan Lite.",
+    quota: "Quota atteint ou demande déjà en cours. Réessaie plus tard, sélectionne un moteur local ou écris le message sans IA.",
+    plan: "Le plan IBM Lite de ce projet n’a pas pu être confirmé. Aucune consigne n’a été envoyée au modèle.",
+  },
+  en: {
+    account: "Cloudflare account ID", project: "IBM project ID (Frankfurt)", instance: "IBM watsonx.ai Runtime CRN (Frankfurt)",
+    cfFree: "This account uses Workers Free only, with no paid plan or AI Gateway.",
+    cfPrivacy: "I use the zero-retention model directly through Workers AI without additional logging.",
+    ibmFree: "This project uses only a Frankfurt watsonx.ai Runtime Lite instance, with no paid service.",
+    ibmPrivacy: "I do not save drafts with IBM or enable watsonx.governance monitoring for this project.",
+    cfHint: "Workers Free allowance: 10,000 neurons per day. SEMEL cannot verify the account plan. Do not enable on a paid account.",
+    ibmHint: "Runtime Lite allowance: 300,000 tokens per month. IBM account signup may require a verification card. SEMEL blocks drafting if it cannot confirm Lite.",
+    quota: "Quota reached or a request is still running. Try later, select a local engine, or write manually.",
+    plan: "IBM Lite could not be verified for this project. No instructions were sent to the model.",
+  },
+  tr: {
+    account: "Cloudflare hesap kimliği", project: "IBM proje kimliği (Frankfurt)", instance: "IBM watsonx.ai Runtime CRN (Frankfurt)",
+    cfFree: "Bu hesap yalnızca Workers Free kullanıyor; ücretli plan ve AI Gateway yok.",
+    cfPrivacy: "Modeli doğrudan Workers AI üzerinden, ek kayıt tutmadan ve veri saklaması olmadan kullanıyorum.",
+    ibmFree: "Bu proje yalnızca Frankfurt’taki watsonx.ai Runtime Lite örneğini kullanıyor; ücretli hizmet yok.",
+    ibmPrivacy: "Taslakları IBM’de saklamıyorum ve bu proje için watsonx.governance izlemeyi açmıyorum.",
+    cfHint: "Workers Free kotası günde 10.000 nörondur. SEMEL hesap planını doğrulayamaz. Ücretli hesapta etkinleştirmeyin.",
+    ibmHint: "Runtime Lite kotası ayda 300.000 tokendir. IBM hesabı açarken doğrulama kartı gerekebilir. SEMEL Lite planını doğrulayamazsa taslak oluşturmaz.",
+    quota: "Kota doldu veya istek sürüyor. Daha sonra deneyin, yerel motoru seçin ya da elle yazın.",
+    plan: "Bu proje için IBM Lite doğrulanamadı. Modele talimat gönderilmedi.",
+  },
+  ar: {
+    account: "معرّف حساب Cloudflare", project: "معرّف مشروع IBM (فرانكفورت)", instance: "معرّف CRN لخدمة IBM watsonx.ai Runtime (فرانكفورت)",
+    cfFree: "يستخدم الحساب Workers Free فقط من دون خطة مدفوعة أو AI Gateway.",
+    cfPrivacy: "أستخدم النموذج مباشرةً عبر Workers AI من دون احتفاظ بالمحتوى أو تسجيل إضافي.",
+    ibmFree: "يستخدم المشروع نسخة watsonx.ai Runtime Lite في فرانكفورت فقط، من دون خدمة مدفوعة.",
+    ibmPrivacy: "لا أحفظ المسودات لدى IBM ولا أفعّل مراقبة watsonx.governance لهذا المشروع.",
+    cfHint: "حصة Workers Free هي 10,000 وحدة Neuron يوميًا. لا يمكن لـ SEMEL التحقق من خطة حسابك. لا تفعّل هذا الخيار في حساب مدفوع.",
+    ibmHint: "حصة Runtime Lite هي 300,000 رمز شهريًا. قد يتطلب إنشاء حساب IBM بطاقة للتحقق. يوقف SEMEL المسودات إذا تعذّر التحقق من Lite.",
+    quota: "بلغت حد الحصة أو ما زال الطلب جاريًا. حاول لاحقًا أو اختر نموذجًا محليًا أو اكتب يدويًا.",
+    plan: "تعذّر تأكيد خطة IBM Lite لهذا المشروع. لم تُرسل تعليمات إلى النموذج.",
+  },
+  ru: {
+    account: "Идентификатор аккаунта Cloudflare", project: "Идентификатор проекта IBM (Франкфурт)", instance: "CRN сервиса IBM watsonx.ai Runtime (Франкфурт)",
+    cfFree: "Аккаунт использует только Workers Free без платного тарифа и AI Gateway.",
+    cfPrivacy: "Использую модель напрямую через Workers AI, без хранения данных и дополнительного журнала.",
+    ibmFree: "Проект использует только экземпляр watsonx.ai Runtime Lite во Франкфурте без платных услуг.",
+    ibmPrivacy: "Не сохраняю черновики в IBM и не включаю мониторинг watsonx.governance для этого проекта.",
+    cfHint: "Квота Workers Free: 10 000 нейронов в сутки. SEMEL не проверяет тариф аккаунта. Не включайте на платном аккаунте.",
+    ibmHint: "Квота Runtime Lite: 300 000 токенов в месяц. Для регистрации IBM может понадобиться карта. Если Lite не подтверждён, SEMEL блокирует черновик.",
+    quota: "Квота исчерпана или запрос выполняется. Повторите позже, выберите локальную модель или напишите вручную.",
+    plan: "Для этого проекта не подтверждён IBM Lite. Инструкции не отправлены модели.",
+  },
+  uk: {
+    account: "Ідентифікатор облікового запису Cloudflare", project: "Ідентифікатор проєкту IBM (Франкфурт)", instance: "CRN сервісу IBM watsonx.ai Runtime (Франкфурт)",
+    cfFree: "Обліковий запис використовує лише Workers Free без платного плану й AI Gateway.",
+    cfPrivacy: "Використовую модель безпосередньо через Workers AI без збереження даних і додаткового журналу.",
+    ibmFree: "Проєкт використовує тільки екземпляр watsonx.ai Runtime Lite у Франкфурті без платних послуг.",
+    ibmPrivacy: "Не зберігаю чернетки в IBM та не вмикаю моніторинг watsonx.governance для цього проєкту.",
+    cfHint: "Квота Workers Free: 10 000 нейронів на день. SEMEL не перевіряє тариф. Не вмикайте на платному обліковому записі.",
+    ibmHint: "Квота Runtime Lite: 300 000 токенів на місяць. Для реєстрації IBM може знадобитися картка. Якщо Lite не підтверджено, SEMEL блокує чернетку.",
+    quota: "Квота вичерпана або запит виконується. Повторіть пізніше, оберіть локальну модель або напишіть вручну.",
+    plan: "Не вдалося підтвердити IBM Lite для цього проєкту. Вказівки не надсилалися до моделі.",
+  },
+} as const;
