@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from email import errors, policy
 from email.message import EmailMessage
 from email.parser import BytesHeaderParser, BytesParser
-from email.utils import formatdate, parseaddr
+from email.utils import formataddr, formatdate, parseaddr
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -235,9 +235,13 @@ def filtered_contacts(data):
     state = data.get("state", "active")
     if state not in ("active", "all", *CONTACT_STATES):
         raise ValueError()
-    search = data.get("q", "").lower().strip()
-    if len(search) > 180:
+    raw_search = data.get("q", "")
+    category = data.get("category")
+    if not isinstance(raw_search, str) or len(raw_search) > 180:
         raise ValueError()
+    if category is not None and category not in CONTACT_CLASSES:
+        raise ValueError()
+    search = raw_search.strip().lower()
     where = ["instr(email, ?) > 0"] if search else ["1=1"]
     args = [search] if search else []
     if state == "active":
@@ -245,6 +249,9 @@ def filtered_contacts(data):
     elif state != "all":
         where.append("status = ?")
         args.append(state)
+    if category is not None:
+        where.append("category = ?")
+        args.append(category)
     return " and ".join(where), args
 
 
@@ -253,6 +260,13 @@ def csv_cell(value):
     if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
         return "'" + value
     return value
+
+
+def address_book_ready(db):
+    # SQLite schema metadata, not user records. Do not scan, repair, create
+    # tables or open a Maildir message to answer a readiness request.
+    columns = {row[1] for row in db.execute("pragma table_info(address_book)")}
+    return {"email", "status", "category", "first_seen", "received", "sent"} <= columns
 
 
 def contact_action(db, data):
@@ -532,7 +546,7 @@ def submit(db, account, data):
             return {"id": key}
         raise ValueError()
     msg = EmailMessage(policy=policy.SMTP)
-    msg["From"], msg["To"], msg["Subject"] = account + DOMAIN, dest, subject
+    msg["From"], msg["To"], msg["Subject"] = formataddr(("SEMEL Savunma", account + DOMAIN)), dest, subject
     msg["Date"], msg["Message-ID"] = formatdate(usegmt=True), "<" + key + DOMAIN + ">"
     if thread:
         msg["In-Reply-To"] = msg["References"] = thread
@@ -563,7 +577,25 @@ def submit(db, account, data):
     return {"id": key}
 
 
+def communication_probe():
+    """No-read VDS checks: local folder access and SMTP greeting/EHLO only."""
+    local = all(path.is_dir() and not path.is_symlink() and os.access(path, os.R_OK | os.X_OK)
+                for path in (MAIL / account / folder for account in ACCOUNTS for folder in ("", "new", "cur")))
+    smtp = False
+    try:
+        with Relay(timeout=2, local_hostname="mail.semelsavunma.com.tr") as relay:
+            code, _ = relay.connect("localhost")
+            if code == 220:
+                code, _ = relay.ehlo()
+                smtp = code == 250
+    except (OSError, smtplib.SMTPException):
+        pass
+    return {"maildir": local, "smtp": smtp}
+
+
 def handle(db, data):
+    if data.get("action") == "communicationProbe":
+        return communication_probe()
     if data.get("action") == "inboxNotices":
         return inbox_notices(db)
     if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport"):
@@ -627,7 +659,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         # Private Unix socket: check folders/SQLite only. Never open mail or
         # verify readiness by sending a message.
-        if self.path != "/health":
+        if self.path == "/contacts-health":
+            try:
+                self.send_response(204 if address_book_ready(self.server.db) else 503)
+            except sqlite3.Error:
+                self.send_response(503)
+        elif self.path != "/health":
             self.send_response(404)
         else:
             try:
@@ -635,7 +672,7 @@ class Handler(BaseHTTPRequestHandler):
                 ready = all(path.is_dir() and not path.is_symlink()
                             and os.access(path, os.R_OK | os.X_OK) for path in paths)
                 state = self.server.db.execute("select 1 from sqlite_master where name='sent' and type='table'").fetchone()
-                self.send_response(204 if ready and state else 503)
+                self.send_response(204 if ready and state and address_book_ready(self.server.db) else 503)
             except (OSError, sqlite3.Error):
                 self.send_response(503)
         self.end_headers()

@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState } from "react";
 import { useLocation, useSearch } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -6,6 +6,10 @@ import { AdminShell } from "./AdminDashboard";
 import LocalMailDraftSettings from "./LocalMailDraftSettings";
 import MailDraftEditorialSettings, { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
+import {
+  IntegrationChannelCard, IntegrationTabs, NotificationJumpLinks, integrationChannelGrid,
+  integrationFocus, integrationSurface, integrationTabs, resolveIntegrationTab, type IntegrationTab,
+} from "./IntegrationPresentation";
 
 const COPY = {
   fr: { title:"Canaux de notification", intro:"Connectez l’e-mail transactionnel et WhatsApp Business. Les clés sont chiffrées et ne sont jamais réaffichées.", email:"E-mail · Resend", wa:"WhatsApp Business · Meta Cloud API", key:"Clé API (saisie pour remplacer)", keyHelp:"Clé chiffrée côté serveur; vide = conserver la clé actuelle.", testTo:"Destinataire du test", save:"Enregistrer la connexion", test:"Envoyer un test", ready:"Connecté", missing:"À configurer", phoneId:"Phone Number ID Meta", adminPhone:"WhatsApp interne (format +...)", version:"Version Graph API", newTemplate:"Modèle approuvé · nouvelle commande", statusTemplate:"Modèle approuvé · mise à jour client", photoTemplate:"Modèle approuvé · photo expédition", testTemplate:"Modèle approuvé pour le test", guidance:"Dans Meta Business : associez un numéro à WhatsApp Cloud API, créez et faites approuver les modèles ci-dessus, puis donnez au jeton l’accès whatsapp_business_messaging. Les clients doivent consentir avant les messages WhatsApp.", saved:"Configuration enregistrée.", clear:"Effacer la clé enregistrée", customer:"Les mises à jour client utilisent le modèle WhatsApp si le client a activé cette option.", emailRouting:"Routage et événements e-mail", emailRecipient:"Adresse de réception des commandes et demandes", emailFrom:"Adresse d’expédition vérifiée", notifyNewOrders:"Alerter à chaque nouvelle commande", notifyOrderStatus:"Envoyer au client les changements de statut", notifyQuotes:"Alerter à chaque demande de devis", notifyReturns:"Alerter à chaque demande de retour", saveRouting:"Enregistrer le routage" },
@@ -38,9 +42,6 @@ type Provider = "resend" | "whatsapp" | "firebase";
 type Draft = { secret: string; clearSecret: boolean; to: string; settings: Record<string, string> };
 const EMPTY: Record<Provider, Draft> = { resend:{secret:"",clearSecret:false,to:"",settings:{}}, whatsapp:{secret:"",clearSecret:false,to:"",settings:{graphApiVersion:"v27.0"}}, firebase:{secret:"",clearSecret:false,to:"",settings:{}} };
 
-const integrationTabs = ["channels","login","backups","ai-api"] as const;
-type IntegrationTab = (typeof integrationTabs)[number];
-
 export default function AdminIntegrations() {
   const { t, locale } = useI18n(); const copy = COPY[locale==="uk"?"en":locale] ?? COPY.fr; const loginCopy = LOGIN_COPY[locale==="uk"?"en":locale] ?? LOGIN_COPY.fr;
   const fcmCopy = FCM_COPY[locale as keyof typeof FCM_COPY] ?? FCM_COPY.en;
@@ -54,24 +55,12 @@ export default function AdminIntegrations() {
   const [draft,setDraft] = useState<Record<Provider,Draft>>(EMPTY);
   const [message,setMessage] = useState<Record<Provider,string>>({resend:"",whatsapp:"",firebase:""});
   const [,navigate] = useLocation();
-  const requestedTab = new URLSearchParams(useSearch()).get("tab");
-  const activeTab = integrationTabs.find(tab=>tab===requestedTab) ?? "channels";
+  const activeTab = resolveIntegrationTab(useSearch());
   const aiTab = mailDraftTabCopy(locale);
   const tabLabel = (tab:IntegrationTab) => tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab
     : tab === "backups" ? productionBackupTabLabel(locale) : aiTab.tab;
   function setActiveTab(tab: IntegrationTab) {
     navigate(tab === "channels" ? "/admin/integrations" : `/admin/integrations?tab=${tab}`, { replace: true });
-  }
-  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, tab: IntegrationTab) {
-    const index = integrationTabs.indexOf(tab);
-    const direction = locale === "ar" ? -1 : 1;
-    const next = e.key === "Home" ? 0 : e.key === "End" ? integrationTabs.length-1
-      : e.key === "ArrowRight" ? index+direction : e.key === "ArrowLeft" ? index-direction : undefined;
-    if (next === undefined) return;
-    e.preventDefault();
-    const target = integrationTabs[(next+integrationTabs.length) % integrationTabs.length];
-    setActiveTab(target);
-    document.getElementById(`integration-tab-${target}`)?.focus();
   }
   const save = trpc.integrations.save.useMutation({onSuccess:(_,input)=>{setDraft((v)=>({...v,[input.provider]:{...v[input.provider],secret:"",clearSecret:false}}));setMessage((v)=>({...v,[input.provider]:copy.saved}));void utils.integrations.status.invalidate();},onError:(e,input)=>setMessage((v)=>({...v,[input.provider]:e.message}))});
   const testEmail=trpc.integrations.testEmail.useMutation({onSuccess:(r)=>setMessage(v=>({...v,resend:r.sent?"E-mail de test envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,resend:e.message}))});
@@ -85,12 +74,13 @@ export default function AdminIntegrations() {
     const c=init(provider); const row=current(provider); const whatsapp=provider==="whatsapp"; const firebase=provider==="firebase";
     const fields=whatsapp?[["phoneNumberId",copy.phoneId],["adminPhone",copy.adminPhone],["graphApiVersion",copy.version],["newOrderTemplate",copy.newTemplate],["orderStatusTemplate",copy.statusTemplate],["shipmentPhotoTemplate",copy.photoTemplate],["testTemplate",copy.testTemplate]]:[];
     const heading=firebase?fcmCopy.title:whatsapp?copy.wa:"Resend · Marketing";
-    return <section key={provider} className="border border-paper/15 bg-steel p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-display text-xl text-paper">{heading}</h3><p className={`mt-1 text-xs ${row?.configured?"text-emerald-300":"text-amber-200"}`}>{row?.configured?copy.ready:copy.missing}</p></div>{row?.updatedAt&&<span className="font-mono text-[0.625rem] text-paper/40">{new Date(row.updatedAt).toLocaleString()}</span>}</div>
+    return <IntegrationChannelCard id={provider} title={heading}
+      status={{ text: row?.configured ? copy.ready : copy.missing, ready: !!row?.configured }}
+      meta={row?.updatedAt && <time dateTime={new Date(row.updatedAt).toISOString()} className="font-mono text-xs text-paper/60">{new Date(row.updatedAt).toLocaleString(locale)}</time>}>
       <div className="grid gap-3 sm:grid-cols-2">{fields.map(([key,label])=><label key={key} className="text-xs text-paper/55">{label}<input value={c.settings[key]??""} onChange={e=>setSetting(provider,key,e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>)}<label className="text-xs text-paper/55 sm:col-span-2">{firebase?fcmCopy.credential:copy.key}{firebase?<textarea rows={8} spellCheck={false} autoComplete="off" value={c.secret} onChange={e=>set(provider,"secret",e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink font-mono text-xs text-paper" />:<input type="password" autoComplete="new-password" value={c.secret} onChange={e=>set(provider,"secret",e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />}<span className="mt-1 block text-paper/35">{firebase?fcmCopy.help:row?.configured?copy.keyHelp:"La clé ne sera pas affichée après l’enregistrement."}</span></label>{row?.configured&&<label className="flex items-center gap-2 text-xs text-paper/55 sm:col-span-2"><input type="checkbox" checked={c.clearSecret} onChange={e=>set(provider,"clearSecret",e.target.checked)} />{copy.clear}</label>}</div>
-      <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" disabled={save.isPending} onClick={()=>save.mutate({provider,secret:c.secret||undefined,clearSecret:c.clearSecret,settings:c.settings})} className="btn btn--primary btn--sm">{copy.save}</button>{!firebase&&<><input aria-label={copy.testTo} value={c.to} onChange={e=>set(provider,"to",e.target.value)} placeholder={whatsapp?"+905...":"admin@example.com"} className="input min-w-48 flex-1 border-paper/20 bg-ink text-paper" /><button type="button" disabled={whatsapp?!row?.configured||testWa.isPending:!vds.data?.configured||testEmail.isPending} onClick={()=>whatsapp?testWa.mutate({to:c.to}):testEmail.mutate({to:c.to})} className="btn btn--ghost btn--sm text-paper">{copy.test}{!whatsapp?" · VDS":""}</button></>} {firebase&&<button type="button" disabled={!row?.configured||testFcm.isPending} onClick={()=>testFcm.mutate()} className="btn btn--ghost btn--sm text-paper">{fcmCopy.test}</button>}</div>
+      <div className="mt-4 flex flex-wrap items-center gap-2"><button type="button" disabled={save.isPending} onClick={()=>save.mutate({provider,secret:c.secret||undefined,clearSecret:c.clearSecret,settings:c.settings})} className="btn btn--primary btn--sm">{copy.save}</button>{!firebase&&<><input aria-label={copy.testTo} value={c.to} onChange={e=>set(provider,"to",e.target.value)} placeholder={whatsapp?"+905...":"admin@example.com"} className="input min-w-0 flex-1 basis-32 border-paper/20 bg-ink text-paper" /><button type="button" disabled={whatsapp?!row?.configured||testWa.isPending:!vds.data?.configured||testEmail.isPending} onClick={()=>whatsapp?testWa.mutate({to:c.to}):testEmail.mutate({to:c.to})} className="btn btn--ghost btn--sm text-paper">{copy.test}{!whatsapp?" · VDS":""}</button></>} {firebase&&<button type="button" disabled={!row?.configured||testFcm.isPending} onClick={()=>testFcm.mutate()} className="btn btn--ghost btn--sm text-paper">{fcmCopy.test}</button>}</div>
       {message[provider]&&<p role="status" className="mt-3 text-xs text-brand-soft">{message[provider]}</p>}{whatsapp&&<p className="mt-4 border-s border-brand/60 ps-3 text-xs leading-relaxed text-paper/50">{copy.guidance}<br/><br/>{copy.customer}</p>}{firebase&&<p className="mt-4 border-s border-brand/60 ps-3 text-xs leading-relaxed text-paper/50">{fcmCopy.guidance}</p>}
-    </section>;
+    </IntegrationChannelCard>;
   }
   const mailRows = (mailSettings.data ?? []).filter((row) => row.group === "email");
   const setMail = (key:string,value:string) => setMailDraft(v=>({...v,[key]:value}));
@@ -98,43 +88,29 @@ export default function AdminIntegrations() {
   const toggle = (key:string,label:string) => <label key={key} className="flex items-center gap-2 text-sm text-paper/65"><input type="checkbox" checked={(mailDraft[key] ?? "true") === "true"} onChange={e=>setMail(key,e.target.checked?"true":"false")} />{label}</label>;
   return (
     <AdminShell>
-      <div className="mb-6">
-        <p className="eyebrow mb-1">{t("adm.navSystem")}</p>
-        <h2 className="font-display text-2xl font-semibold text-paper">{activeTab === "ai-api" || activeTab === "backups" ? tabLabel(activeTab) : copy.title}</h2>
-        {activeTab !== "backups" && <p className="mt-2 max-w-3xl text-sm text-paper/55">{activeTab === "ai-api" ? aiTab.top : copy.intro}</p>}
-      </div>
-      {/* Onglets : canaux de notification · modes de connexion des clients.
-          La page des fournisseurs OAuth vit désormais ici (elle était une
-          entrée séparée du menu admin). */}
-      <div role="tablist" aria-label={t("adm.integrations")} className="mb-5 flex flex-wrap gap-1 border-b border-paper/15">
-        {integrationTabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            id={`integration-tab-${tab}`}
-            aria-selected={activeTab === tab}
-            aria-controls={`integration-panel-${tab}`}
-            tabIndex={activeTab === tab ? 0 : -1}
-            onKeyDown={e=>onTabKey(e,tab)}
-            onClick={() => setActiveTab(tab)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm transition-colors ${activeTab === tab ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper/80"}`}
-          >
-            {tabLabel(tab)}
-          </button>
-        ))}
-      </div>
+      <IntegrationTabs activeTab={activeTab} label={t("adm.integrations")} tabLabel={tabLabel}
+        rtl={locale === "ar"} onChange={setActiveTab} />
       {integrationTabs.filter(tab=>tab!==activeTab).map(tab=><div key={tab} hidden
         role="tabpanel" id={`integration-panel-${tab}`} aria-labelledby={`integration-tab-${tab}`} />)}
-      <div role="tabpanel" id={`integration-panel-${activeTab}`} aria-labelledby={`integration-tab-${activeTab}`}>
+      <div role="tabpanel" id={`integration-panel-${activeTab}`} aria-labelledby={`integration-tab-${activeTab}`}
+        tabIndex={0} className={`mt-5 min-w-0 rounded-xl ${integrationFocus}`}>
+      {activeTab === "ai-api" && <p className="mb-4 max-w-3xl text-sm leading-relaxed text-paper/70">{aiTab.top}</p>}
       {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} />
         : activeTab === "ai-api" ? <><MailDraftEditorialSettings /><LocalMailDraftSettings /></> : (
-        <div>
-          <section className="mb-5 border border-paper/15 bg-steel p-5"><div className="mb-4"><h3 className="font-display text-xl text-paper">{copy.emailRouting}</h3><p className="mt-1 text-xs text-paper/45">{copy.intro}</p></div>{mailSettings.isLoading?<p className="text-sm text-paper/50">{t("adm.loading")}</p>:<><div className="grid gap-3 sm:grid-cols-2">{field("email.recipient",copy.emailRecipient)}<div>VDS · {vds.data?.configured?copy.ready:copy.missing}<br/>no-reply@semelsavunma.com.tr<br/>contact@semelsavunma.com.tr</div></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{toggle("email.notify.newOrders",copy.notifyNewOrders)}{toggle("email.notify.orderStatus",copy.notifyOrderStatus)}{toggle("email.notify.quotes",copy.notifyQuotes)}{toggle("email.notify.returns",copy.notifyReturns)}</div><button type="button" disabled={saveMail.isPending||mailRows.length===0} onClick={()=>saveMail.mutate({items:mailRows.map(row=>({key:row.key,value:mailDraft[row.key]??row.value,label:row.label,group:row.group,kind:row.kind as "text"|"textarea"|"email"|"tel"|"url"|"toggle"}))})} className="btn btn--primary btn--sm mt-4">{copy.saveRouting}</button></>}</section>
-          {status.isLoading?<p className="text-paper/50">{t("adm.loading")}</p>:<div className="grid gap-5 lg:grid-cols-2"><div>{panel("resend")}<div className="flex flex-wrap gap-3 py-3">
+        <div className="space-y-4">
+          <p className="max-w-3xl text-sm leading-relaxed text-paper/70">{copy.intro}</p>
+          {!status.isLoading && <NotificationJumpLinks locale={locale}
+            labels={{ firebase: fcmCopy.title, whatsapp: copy.wa, email: copy.emailRouting }} />}
+          {status.isLoading ? <p role="status" className="text-sm text-paper/65">{t("adm.loading")}</p>
+            : <div className={integrationChannelGrid}>{panel("firebase")}{panel("whatsapp")}</div>}
+          <IntegrationChannelCard id="email" title={copy.emailRouting}
+            status={vds.isLoading ? undefined : { text: `VDS · ${vds.data?.configured ? copy.ready : copy.missing}`, ready: !!vds.data?.configured }}>
+            {mailSettings.isLoading?<p className="text-sm text-paper/50">{t("adm.loading")}</p>:<><div className="grid gap-3 sm:grid-cols-2">{field("email.recipient",copy.emailRecipient)}<div dir="ltr" className="text-start text-xs leading-relaxed text-paper/75 [overflow-wrap:anywhere]">no-reply@semelsavunma.com.tr<br/>contact@semelsavunma.com.tr</div></div><div className="mt-4 grid gap-3 sm:grid-cols-2">{toggle("email.notify.newOrders",copy.notifyNewOrders)}{toggle("email.notify.orderStatus",copy.notifyOrderStatus)}{toggle("email.notify.quotes",copy.notifyQuotes)}{toggle("email.notify.returns",copy.notifyReturns)}</div><button type="button" disabled={saveMail.isPending||mailRows.length===0} onClick={()=>saveMail.mutate({items:mailRows.map(row=>({key:row.key,value:mailDraft[row.key]??row.value,label:row.label,group:row.group,kind:row.kind as "text"|"textarea"|"email"|"tel"|"url"|"toggle"}))})} className="btn btn--primary btn--sm mt-4">{copy.saveRouting}</button></>}
+          </IntegrationChannelCard>
+          {!status.isLoading && <div>{panel("resend")}<div className="flex flex-wrap gap-3 py-3">
             {(["greetings","news"] as const).map(template=><button key={template} className="btn btn--ghost btn--sm" disabled={draftCampaign.isPending} onClick={()=>draftCampaign.mutate({template})}>Resend · Brouillon / Taslak · {template}</button>)}
             <p role="status">{draftCampaign.error?.message??draftCampaign.data?.id}</p>
-          </div></div>{panel("whatsapp")}{panel("firebase")}</div>}
+          </div></div>}
         </div>
       )}
       </div>
@@ -191,7 +167,7 @@ function LoginProvidersSection({ copy }: { copy: LoginCopy }) {
 
   return (
     <div className="space-y-4 text-paper">
-      <div className="border border-paper/15 bg-steel p-5">
+      <div className={`${integrationSurface} border-indigo-400/35`}>
         <h3 className="font-display text-xl text-paper">{copy.client}</h3>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-paper/60">{copy.intro}</p>
         {known.size === 0 && !providers.isLoading && (
@@ -242,6 +218,7 @@ function ProviderCard({
   }) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
   const [clientId, setClientId] = useState(row?.clientId ?? "");
   const [secret, setSecret] = useState("");
   const [scope, setScope] = useState(row?.scope ?? "");
@@ -278,15 +255,17 @@ function ProviderCard({
   }
 
   return (
-    <div className="border border-paper/15 bg-steel">
+    <div className="min-w-0 rounded-xl border border-paper/15 bg-steel">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        className={`flex w-full min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 text-start hover:bg-paper/5 sm:px-5 sm:py-4 ${integrationFocus}`}
       >
         <span>
           <span className="font-display text-base text-paper">{label}</span>
-          {hint && <span className="mt-1 block font-mono text-[0.625rem] text-paper/40">{hint}</span>}
+          {hint && <span className="mt-1 block font-mono text-xs text-paper/60 [overflow-wrap:anywhere]">{hint}</span>}
         </span>
         <span className={`text-xs ${configured ? (row?.enabled ? "text-emerald-300" : "text-amber-200") : "text-paper/40"}`}>
           {configured ? (row?.enabled ? copy.configured : copy.disable) : copy.notConfigured}
@@ -294,7 +273,7 @@ function ProviderCard({
       </button>
 
       {open && (
-        <div className="grid gap-3 border-t border-paper/10 px-5 py-4 sm:grid-cols-2">
+        <div id={panelId} className="grid gap-3 border-t border-paper/10 px-4 py-4 sm:grid-cols-2 sm:px-5">
           <label className="block text-xs text-paper/60">
             {copy.clientId}
             <input value={clientId} onChange={(e) => setClientId(e.target.value)} dir="ltr" className="mt-1 w-full border border-paper/20 bg-ink px-3 py-2 font-mono text-xs text-paper" />

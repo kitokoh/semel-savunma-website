@@ -7,9 +7,10 @@ import type { AppContext } from "./_core/context";
 import { mailboxRouter, plainBody } from "./mailbox";
 import { signedBody, signatureKey } from "../client/src/pages/admin/mailbox-compose";
 import { outboundFetch } from "./_core/fetch";
+import { readIntegration } from "./services/integration-settings";
 
 vi.mock("./services/email",()=>({mailPreferences:async()=>({apiKey:"test",from:"info@example.com"})}));
-vi.mock("./services/integration-settings",()=>({readIntegration:async()=>({secret:"test"})}));
+vi.mock("./services/integration-settings",()=>({readIntegration:vi.fn(async()=>({secret:"test"}))}));
 vi.mock("./_core/fetch",()=>({outboundFetch:vi.fn()}));
 vi.mock("node:http",()=>({request:vi.fn()}));
 
@@ -20,6 +21,7 @@ test("mailbox permissions",async()=>{
   await expect(caller("user").list({account:"info",folder:"inbox"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").status()).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsList({})).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsAvailability()).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsUpdate({email:"fixture@example.com",status:"reviewed",category:"administrative"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsExport({})).rejects.toMatchObject({code:"FORBIDDEN"});
 });
@@ -90,7 +92,9 @@ test("address book lists, qualifies, and exports VDS test contacts without touch
   const actions:unknown[] = [];
   const email = "fixture@example.com";
   const csv = 'email,status,category\r\nfixture@example.com,reviewed,administrative\r\n';
-  const source = {email,status:"new",category:"general",first_seen:123,received:123,sent:null};
+  const realEpochMilliseconds = 1_798_089_200_123;
+  const source = {email,status:"new",category:"general",first_seen:realEpochMilliseconds,
+    received:realEpochMilliseconds,sent:null};
   const request = (_options:unknown, callback:(incoming:Readable)=>void) => {
     const req = Object.assign(new EventEmitter(), {
       setTimeout:()=>req,
@@ -109,15 +113,15 @@ test("address book lists, qualifies, and exports VDS test contacts without touch
   vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
   const externalCalls = vi.mocked(outboundFetch).mock.calls.length;
   try {
-    expect(await admin.contactsList({q:"fixture",state:"active"})).toEqual({data:[source],has_more:false});
+    expect(await admin.contactsList({q:"fixture",state:"active",category:"general"})).toEqual({data:[source],has_more:false});
     expect(await admin.contactsUpdate({email,status:"reviewed",category:"administrative"})).toEqual({ok:true});
     await expect(admin.contactsUpdate({email:"missing@example.com",status:"reviewed",category:"other"})).rejects.toMatchObject({code:"NOT_FOUND"});
-    expect(await admin.contactsExport({q:"fixture",state:"reviewed"})).toEqual({csv});
+    expect(await admin.contactsExport({q:"fixture",state:"reviewed",category:"administrative"})).toEqual({csv});
     expect(actions).toEqual([
-      {action:"contactsList",q:"fixture",state:"active"},
+      {action:"contactsList",q:"fixture",state:"active",category:"general"},
       {action:"contactsUpdate",email,status:"reviewed",category:"administrative"},
       {action:"contactsUpdate",email:"missing@example.com",status:"reviewed",category:"other"},
-      {action:"contactsExport",q:"fixture",state:"reviewed"},
+      {action:"contactsExport",q:"fixture",state:"reviewed",category:"administrative"},
     ]);
     expect(vi.mocked(outboundFetch).mock.calls.length).toBe(externalCalls);
   } finally {
@@ -202,4 +206,43 @@ test("Mail attachments apply a declared ingress cap without invoking the bridge"
   await expect(oversized.send({account:"info",to:"office@example.org",subject:"Agenda",body:"Synthetic",nonce:id}))
     .rejects.toMatchObject({code:"PAYLOAD_TOO_LARGE"});
   expect(vi.mocked(httpRequest).mock.calls.length).toBe(calls);
+});
+
+test("Contacts probes the Unix bridge without depending on optional Resend or fetching any rows", async()=>{
+  const operations: Array<{method:string;path:string;body:unknown}> = [];
+  let head: number | "error" = 204;
+  const request = (options:{method:string;path:string}, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(), {
+      destroy: ()=>req,
+      end:(body?:string)=>{
+        operations.push({method:options.method,path:options.path,body});
+        if (head === "error") req.emit("error",new Error("test outage"));
+        else callback(Object.assign(Readable.from([options.method==="HEAD" ? "" : '{"data":[],"has_more":false}']),
+          {statusCode:options.method==="HEAD" ? head : 200}));
+      },
+      setTimeout:()=>req,
+    });
+    return req;
+  };
+  vi.mocked(httpRequest).mockImplementation(request as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  try {
+    vi.mocked(readIntegration).mockRejectedValueOnce(new Error("optional integration lookup failed"));
+    await expect(admin.status()).rejects.toThrow();
+    await expect(admin.contactsAvailability()).resolves.toBe("ready");
+    expect(operations).toEqual([{method:"HEAD",path:"/contacts-health",body:undefined}]);
+    await expect(admin.contactsList({})).resolves.toEqual({data:[],has_more:false});
+    head=503;
+    await expect(admin.contactsAvailability()).resolves.toBe("store_unavailable");
+    head=501;
+    await expect(admin.contactsAvailability()).resolves.toBe("bridge_outdated");
+    head="error";
+    await expect(admin.contactsAvailability()).resolves.toBe("bridge_unavailable");
+    head=204;
+    await expect(admin.contactsAvailability()).resolves.toBe("ready");
+    vi.stubEnv("SEMEL_MAIL_BRIDGE","");
+    await expect(admin.contactsAvailability()).resolves.toBe("not_configured");
+  } finally {
+    vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
+  }
 });

@@ -1,0 +1,129 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactNode } from "react";
+import { afterEach, expect, test, vi } from "vitest";
+import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
+import AdminIntegrations from "./AdminIntegrations";
+import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
+
+const fixtures = vi.hoisted(() => ({ search: "", locale: "fr", mutate: vi.fn(), statusLoading: false }));
+vi.mock("@/i18n/I18nProvider", async () => {
+  const { DICTIONARIES } = await import("@/i18n/dictionary");
+  return {
+    useI18n: () => ({
+      locale: fixtures.locale,
+      t: (key: string) => (DICTIONARIES[fixtures.locale as keyof typeof DICTIONARIES] as Record<string, string>)[key] ?? key,
+    }),
+  };
+});
+vi.mock("wouter", () => ({ useLocation: () => ["/admin/integrations", vi.fn()], useSearch: () => fixtures.search }));
+vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
+vi.mock("./LocalMailDraftSettings", () => ({ default: () => <p>Local model settings fixture</p> }));
+vi.mock("./MailDraftEditorialSettings", () => ({
+  default: () => <p>Editorial settings fixture</p>,
+  mailDraftTabCopy: () => ({ tab: "API IA", top: "Editorial guide fixture" }),
+}));
+vi.mock("./ProductionBackupPanel", () => ({
+  default: () => <p>Backup panel fixture</p>,
+  productionBackupTabLabel: () => "Sauvegardes",
+}));
+vi.mock("@/_core/trpc", () => {
+  const mutation = { useMutation: () => ({ mutate: fixtures.mutate, isPending: false }) };
+  return {
+    trpc: {
+      useUtils: () => ({}),
+      campaignDraft: mutation,
+      quotes: { deliveryStatus: { useQuery: () => ({ data: { configured: true }, isLoading: false }) } },
+      integrations: {
+        status: { useQuery: () => ({
+          data: fixtures.statusLoading ? undefined : [{ provider: "firebase", configured: true }],
+          isLoading: fixtures.statusLoading,
+        }) },
+        save: mutation, testEmail: mutation, testWhatsApp: mutation, testPush: mutation,
+      },
+      cms: {
+        adminSettings: { useQuery: () => ({ data: [], isLoading: false }) },
+        saveSettings: mutation,
+      },
+      oauth: { providers: { useQuery: () => ({ data: [], isLoading: false }) }, save: mutation },
+    },
+  };
+});
+
+afterEach(() => {
+  fixtures.search = "";
+  fixtures.locale = "fr";
+  fixtures.statusLoading = false;
+  expect(fixtures.mutate).not.toHaveBeenCalled();
+});
+
+test("the old Integration URLs resolve to their original tab and unknown values keep Notifications", () => {
+  expect(resolveIntegrationTab("")).toBe("channels");
+  expect(resolveIntegrationTab("tab=unknown")).toBe("channels");
+  expect(resolveIntegrationTab("tab=ai-api")).toBe("ai-api");
+  expect(resolveIntegrationTab("?tab=login")).toBe("login");
+  expect(resolveIntegrationTab("tab=backups&other=unchanged")).toBe("backups");
+});
+
+test("the API IA deep link opens both existing panels and exposes a single selected tab and panel", () => {
+  fixtures.search = "tab=ai-api";
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain('id="integration-tab-ai-api" aria-controls="integration-panel-ai-api" aria-selected="true" tabindex="0"');
+  expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+  expect(html).toContain('role="tabpanel" id="integration-panel-ai-api" aria-labelledby="integration-tab-ai-api"');
+  expect(html).toContain("Local model settings fixture");
+  expect(html).toContain("Editorial settings fixture");
+  expect(html).not.toContain('id="integration-channel-firebase"');
+});
+
+test("notifications present mobile and WhatsApp first, with real jump targets and literal status labels", () => {
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  const ids = [...html.matchAll(/<section id="integration-channel-([^"]+)"/g)].map(match => match[1]);
+  expect(ids).toEqual(["firebase", "whatsapp", "email", "resend"]);
+  for (const id of ids.slice(0, -1)) {
+    expect(html).toContain(`href="#integration-channel-${id}"`);
+    expect(html).toContain(`aria-labelledby="integration-channel-${id}-title" tabindex="-1"`);
+  }
+  expect(html).toContain("Connecté");
+  expect(html).toContain("À configurer");
+  expect(html).toContain("xl:grid-cols-2");
+  expect(html).toContain("grid-cols-2");
+  expect(html).toContain("focus-visible:outline");
+  const deferred = renderToStaticMarkup(<AdminIntegrations />);
+  expect(deferred).not.toContain("Editorial settings fixture");
+});
+
+test("loading keeps existing routing reachable without dead quick links", () => {
+  fixtures.statusLoading = true;
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain(DICTIONARIES.fr["adm.loading"]);
+  expect(html).toContain('id="integration-channel-email"');
+  expect(html).not.toContain('href="#integration-channel-firebase"');
+});
+
+test("tab arrow navigation wraps correctly in both text directions and supports Home/End", () => {
+  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("ai-api");
+  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("ai-api");
+  expect(integrationTabFromKey("channels", "ArrowLeft", true)).toBe("login");
+  expect(integrationTabFromKey("backups", "Home", false)).toBe("channels");
+  expect(integrationTabFromKey("login", "End", true)).toBe("ai-api");
+  expect(integrationTabFromKey("login", "Tab", true)).toBeUndefined();
+});
+
+test("backup and login keep their legacy tab views, with native focusable login disclosures", () => {
+  fixtures.search = "tab=backups";
+  expect(renderToStaticMarkup(<AdminIntegrations />)).toContain("Backup panel fixture");
+  fixtures.search = "tab=login";
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain("Google");
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toContain('id="integration-channel-email"');
+});
+
+test("quick access has a localized landmark and three unchanged targets in all six languages", () => {
+  for (const locale of LOCALES) {
+    const html = renderToStaticMarkup(<NotificationJumpLinks locale={locale} labels={{ firebase: "Mobile", whatsapp: "WhatsApp", email: "VDS" }} />);
+    expect(html.match(/aria-label="[^"]+"/g)).toHaveLength(1);
+    expect(html).not.toContain(`aria-label="${locale}"`);
+    expect(html.match(/href="#integration-channel-/g)).toHaveLength(3);
+  }
+});

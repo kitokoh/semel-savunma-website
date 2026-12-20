@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { ChevronDown, Download, RefreshCw, RotateCcw, Search } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 
@@ -54,30 +54,128 @@ export const contactCopy = {
   },
 } as const;
 
+const detailsCopy = {
+  fr: {
+    firstSeen:"Premier échange", lastReceived:"Dernier message reçu", lastSent:"Dernier envoi",
+    reset:"Effacer les filtres", refresh:"Réessayer", refreshList:"Actualiser", anyCategory:"Toutes les catégories",
+    results:"Contacts affichés", noMatch:"Aucun contact ne correspond à ces filtres.", verify:"Vérification de la connexion…",
+    waiting:"Mise à jour de la liste…", notConfigured:"La passerelle de messagerie du VDS n’est pas configurée.",
+    bridgeDown:"La passerelle de messagerie du VDS ne répond pas.", bridgeOld:"Le VDS n’exécute pas encore la version requise de la passerelle.",
+    storeDown:"Le stockage des contacts du VDS n’est pas prêt.", accessDenied:"Reconnecte-toi avec un compte administrateur pour consulter les contacts.",
+    readError:"Impossible de charger les contacts.", saveError:"Impossible d’enregistrer cette modification.", exportError:"Impossible de télécharger le CSV.",
+  },
+  en: {
+    firstSeen:"First seen", lastReceived:"Last received", lastSent:"Last sent",
+    reset:"Clear filters", refresh:"Retry", refreshList:"Refresh", anyCategory:"All categories",
+    results:"Contacts shown", noMatch:"No contacts match these filters.", verify:"Checking the connection…",
+    waiting:"Updating the list…", notConfigured:"The VDS mail bridge is not configured.",
+    bridgeDown:"The VDS mail bridge is not responding.", bridgeOld:"The VDS is not yet running the required mail bridge version.",
+    storeDown:"VDS contact storage is not ready.", accessDenied:"Sign in with an administrator account to view contacts.",
+    readError:"Could not load contacts.", saveError:"Could not save this change.", exportError:"Could not download the CSV.",
+  },
+  tr: {
+    firstSeen:"İlk iletişim", lastReceived:"Son alınan", lastSent:"Son gönderilen",
+    reset:"Filtreleri temizle", refresh:"Tekrar dene", refreshList:"Yenile", anyCategory:"Tüm kategoriler",
+    results:"Gösterilen kişiler", noMatch:"Bu filtrelere uygun kişi yok.", verify:"Bağlantı kontrol ediliyor…",
+    waiting:"Liste güncelleniyor…", notConfigured:"VDS posta köprüsü yapılandırılmamış.",
+    bridgeDown:"VDS posta köprüsü yanıt vermiyor.", bridgeOld:"VDS henüz gerekli posta köprüsü sürümünü çalıştırmıyor.",
+    storeDown:"VDS kişi deposu hazır değil.", accessDenied:"Kişileri görüntülemek için yönetici hesabıyla oturum açın.",
+    readError:"Kişiler yüklenemedi.", saveError:"Değişiklik kaydedilemedi.", exportError:"CSV indirilemedi.",
+  },
+  ar: {
+    firstSeen:"أول تواصل", lastReceived:"آخر رسالة واردة", lastSent:"آخر رسالة صادرة",
+    reset:"إزالة عوامل التصفية", refresh:"إعادة المحاولة", refreshList:"تحديث", anyCategory:"جميع الفئات",
+    results:"جهات الاتصال المعروضة", noMatch:"لا توجد جهات اتصال تطابق عوامل التصفية.", verify:"جارٍ التحقق من الاتصال…",
+    waiting:"جارٍ تحديث القائمة…", notConfigured:"خدمة البريد على الخادم غير مهيّأة.",
+    bridgeDown:"خدمة البريد على الخادم لا تستجيب.", bridgeOld:"الخادم لا يستخدم بعد الإصدار المطلوب من خدمة البريد.",
+    storeDown:"تخزين جهات الاتصال على الخادم غير جاهز.", accessDenied:"سجّل الدخول بحساب مشرف لعرض جهات الاتصال.",
+    readError:"تعذّر تحميل جهات الاتصال.", saveError:"تعذّر حفظ التغيير.", exportError:"تعذّر تنزيل CSV.",
+  },
+  ru: {
+    firstSeen:"Первое обращение", lastReceived:"Последнее входящее", lastSent:"Последнее исходящее",
+    reset:"Сбросить фильтры", refresh:"Повторить", refreshList:"Обновить", anyCategory:"Все категории",
+    results:"Показаны контакты", noMatch:"Нет контактов, соответствующих фильтрам.", verify:"Проверяем подключение…",
+    waiting:"Обновляем список…", notConfigured:"Почтовый шлюз VDS не настроен.",
+    bridgeDown:"Почтовый шлюз VDS не отвечает.", bridgeOld:"На VDS пока не установлена нужная версия почтового шлюза.",
+    storeDown:"Хранилище контактов VDS не готово.", accessDenied:"Войдите с учётной записью администратора, чтобы посмотреть контакты.",
+    readError:"Не удалось загрузить контакты.", saveError:"Не удалось сохранить изменение.", exportError:"Не удалось скачать CSV.",
+  },
+  uk: {
+    firstSeen:"Перший контакт", lastReceived:"Останнє вхідне", lastSent:"Останнє вихідне",
+    reset:"Скинути фільтри", refresh:"Повторити", refreshList:"Оновити", anyCategory:"Усі категорії",
+    results:"Показано контакти", noMatch:"За цими фільтрами контактів немає.", verify:"Перевіряємо підключення…",
+    waiting:"Оновлюємо список…", notConfigured:"Поштовий шлюз VDS не налаштований.",
+    bridgeDown:"Поштовий шлюз VDS не відповідає.", bridgeOld:"На VDS ще не працює потрібна версія поштового шлюзу.",
+    storeDown:"Сховище контактів VDS не готове.", accessDenied:"Увійдіть з обліковим записом адміністратора, щоб переглянути контакти.",
+    readError:"Не вдалося завантажити контакти.", saveError:"Не вдалося зберегти зміну.", exportError:"Не вдалося завантажити CSV.",
+  },
+} as const;
+
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const button = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
 const perPage = 25;
 
-export function MailboxContacts({ enabled }: { enabled: boolean }) {
+type Readiness = "ready" | "not_configured" | "bridge_unavailable" | "bridge_outdated" | "store_unavailable";
+const readinessMessage = {
+  not_configured: "notConfigured",
+  bridge_unavailable: "bridgeDown",
+  bridge_outdated: "bridgeOld",
+  store_unavailable: "storeDown",
+} as const;
+
+export function contactsLoadingState(status: Readiness | undefined, probeFailed: boolean, listFailed: boolean) {
+  if (probeFailed) return "probeError";
+  if (!status) return "probing";
+  if (status !== "ready") return readinessMessage[status];
+  return listFailed ? "readError" : "ready";
+}
+
+export async function retryContacts(
+  wasReady: boolean,
+  probe: () => Promise<{ data?: Readiness; isError?: boolean }>,
+  reload: () => Promise<unknown>,
+) {
+  const next = await probe();
+  // After an unavailable bridge recovers, enabled flips and TanStack
+  // starts the first list request itself. Refresh a list already enabled.
+  if (wasReady && !next.isError && next.data === "ready") await reload();
+}
+
+export function MailboxContacts() {
   const { locale } = useI18n();
   const c = contactCopy[locale];
+  const d = detailsCopy[locale];
   const utils = trpc.useUtils();
   const [term, search] = useState("");
   const [query, setQuery] = useState("");
   const [state, setState] = useState<Filter>("active");
+  const [category, setCategory] = useState<Category | "">("");
   const [offset, setOffset] = useState(0);
   const [msg, setMsg] = useState("");
   useEffect(() => {
     const timer = window.setTimeout(()=>{setOffset(0);setQuery(term.trim())}, 240);
     return ()=>window.clearTimeout(timer);
   }, [term]);
-  const filter = {q:query,state};
-  const list = trpc.mailbox.contactsList.useQuery({...filter,offset}, {enabled, retry:false, gcTime:0, refetchInterval:60000});
+  const availability = trpc.mailbox.contactsAvailability.useQuery(undefined, {
+    retry:false, gcTime:0, staleTime:15_000, refetchInterval:30_000,
+  });
+  const ready = availability.data === "ready" && !availability.isError;
+  const filter = {q:query,state,category:category || undefined};
+  const list = trpc.mailbox.contactsList.useQuery({...filter,offset}, {
+    enabled:ready, retry:false, gcTime:0, refetchInterval:60000,
+  });
+  const code = availability.error?.data?.code ?? list.error?.data?.code;
+  const stateOfContacts = code === "UNAUTHORIZED" || code === "FORBIDDEN"
+    ? "accessDenied" : contactsLoadingState(availability.data, availability.isError, list.isError);
+  const rows = list.data?.data ?? [];
+  const settled = term.trim() === query;
+  const hasFilters = !!term || state !== "active" || !!category;
+  const current = stateOfContacts === "ready" && settled && list.isSuccess;
   const update = trpc.mailbox.contactsUpdate.useMutation({retry:false, gcTime:0, onSuccess:()=>{
     setMsg(c.saved); void utils.mailbox.contactsList.invalidate();
   }});
   const download = trpc.mailbox.contactsExport.useMutation({retry:false, gcTime:0, onSuccess:result=>{
-    if ("too_many" in result) {setMsg(c.limit); return}
+    if ("too_many" in result) {setMsg(c.limit); download.reset(); return}
     const blob = new Blob(["\uFEFF",result.csv], {type:"text/csv;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -89,59 +187,107 @@ export function MailboxContacts({ enabled }: { enabled: boolean }) {
     window.setTimeout(()=>URL.revokeObjectURL(url), 1000);
     download.reset();
   }});
+  function clearFilters() {
+    setOffset(0); search(""); setQuery(""); setState("active"); setCategory("");
+    setMsg(""); update.reset(); download.reset();
+  }
+  async function refresh() {
+    setMsg(""); update.reset(); download.reset();
+    await retryContacts(ready, ()=>availability.refetch(), ()=>list.refetch());
+  }
+  const date = new Intl.DateTimeFormat(locale, {dateStyle:"medium",timeStyle:"short"});
+  const showDate = (value:number|null) => value === null || !Number.isFinite(new Date(value).getTime()) ? "—" : date.format(value);
   return <section className="min-w-0 rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="font-display text-xl">{c.title}</h3>
         <p className="mt-1 max-w-prose text-sm text-paper/75">{c.description}</p>
       </div>
-      <button type="button" className={button} disabled={!enabled || download.isPending || term.trim()!==query}
-        onClick={()=>{setMsg("");download.mutate(filter)}}><Download size={16}/>{c.download}</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={button} disabled={availability.isFetching || list.isFetching}
+          onClick={()=>void refresh()}><RefreshCw size={16} aria-hidden="true"/>
+          {stateOfContacts === "ready" || stateOfContacts === "probing" ? d.refreshList : d.refresh}</button>
+        <button type="button" className={button} disabled={!current || !rows.length || download.isPending}
+          onClick={()=>{setMsg("");download.mutate(filter)}}><Download size={16} aria-hidden="true"/>{c.download}</button>
+      </div>
     </header>
-    <div className="my-4 grid gap-3 sm:grid-cols-2">
-      <label className="block text-sm">{c.search}
-        <input dir="ltr" type="search" className={field+" mt-1"} maxLength={180} value={term} onChange={e=>search(e.target.value)}/>
+    <div className="my-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
+      <label className="block text-sm">
+        <span className="flex items-center gap-1.5"><Search size={14} aria-hidden="true"/>{c.search}</span>
+        <input dir="ltr" type="search" className={field+" mt-1"} maxLength={180} value={term}
+          onChange={e=>{search(e.target.value);setMsg("")}}/>
       </label>
       <label className="block text-sm">{c.filter}
-        <select className={field+" mt-1"} value={state} onChange={e=>{setState(e.target.value as Filter);setOffset(0)}}>
+        <select className={field+" mt-1"} value={state} onChange={e=>{setState(e.target.value as Filter);setOffset(0);setMsg("")}}>
           {(["active","all",...states] as const).map(key=><option key={key} value={key}>{c[key]}</option>)}
         </select>
       </label>
+      <label className="block text-sm">{c.category}
+        <select className={field+" mt-1"} value={category}
+          onChange={e=>{setCategory(e.target.value as Category | "");setOffset(0);setMsg("")}}>
+          <option value="">{d.anyCategory}</option>
+          {categories.map(key=><option key={key} value={key}>{c[key]}</option>)}
+        </select>
+      </label>
+      {hasFilters && <button type="button" className={button+" justify-self-start"} onClick={clearFilters}>
+        <RotateCcw size={15} aria-hidden="true"/>{d.reset}</button>}
     </div>
     {msg && <p role="status" className="my-2 text-sm">{msg}</p>}
-    {list.isLoading && <p role="status">{c.loading}</p>}
-    {(list.error || update.error || download.error || !enabled) && <p role="alert" className="my-2 text-amber-200">{c.error}</p>}
-    {list.data?.data.length===0 && <p className="text-paper/75">{c.empty}</p>}
-    <ul className="divide-y divide-paper/15">
-      {list.data?.data.map(row=><li className="py-3" key={row.email}>
-        <form className="grid items-end gap-3 lg:grid-cols-[minmax(0,2fr)_1fr_1fr_auto]" onSubmit={e=>{
-          e.preventDefault();
-          const form = new FormData(e.currentTarget);
-          setMsg("");
-          update.mutate({email:row.email,status:form.get("status") as State,category:form.get("category") as Category});
-        }}>
-          <div className="min-w-0 space-y-1">
-            <p className="break-all text-start font-semibold" dir="ltr">{row.email}</p>
-            {row.received!==null && <span className="me-2 inline-block text-xs text-amber-100">{c.received}</span>}
-            {row.sent!==null && <span className="inline-block text-xs text-paper/70">{c.sent}</span>}
+    {(stateOfContacts === "probing" || (ready && list.isLoading)) && <p role="status">{stateOfContacts === "probing" ? d.verify : c.loading}</p>}
+    {stateOfContacts !== "ready" && stateOfContacts !== "probing" &&
+      <p role="alert" className="my-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+        {stateOfContacts === "probeError" ? c.error : d[stateOfContacts]}
+      </p>}
+    {update.isError && <p role="alert" className="my-2 text-amber-200">{d.saveError}</p>}
+    {download.isError && <p role="alert" className="my-2 text-amber-200">{d.exportError}</p>}
+    {current && !list.isFetching && rows.length===0 && <p className="text-paper/75">{hasFilters || offset > 0 ? d.noMatch : c.empty}</p>}
+    {ready && (!settled || (rows.length>0 && list.isFetching)) && <p role="status" className="text-sm text-paper/70">{d.waiting}</p>}
+    {rows.length>0 && <p className="mb-2 text-xs text-paper/70" aria-live="polite">{d.results} : {offset+1}–{offset+rows.length}</p>}
+    <ul className="space-y-2" aria-busy={ready && list.isFetching}>
+      {rows.map(row=><li className="rounded-lg border border-paper/15 bg-ink/60" key={row.email}>
+        <details>
+          <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-2 rounded-lg p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft [&::-webkit-details-marker]:hidden">
+            <ChevronDown size={17} aria-hidden="true" className="shrink-0 text-brand-soft"/>
+            <span className="min-w-0 flex-1 break-all text-start text-sm font-semibold" dir="ltr">{row.email}</span>
+            <span className="rounded bg-paper/10 px-2 py-0.5 text-xs text-paper">{c[row.status]}</span>
+            <span className="text-xs text-paper/75">{c[row.category]}</span>
+          </summary>
+          <div className="space-y-3 border-t border-paper/15 p-3 sm:p-4">
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              {row.received!==null && <span className="text-amber-100">{c.received}</span>}
+              {row.sent!==null && <span className="text-paper/75">{c.sent}</span>}
+            </div>
+            <dl className="grid gap-2 text-sm sm:grid-cols-3">
+              <div><dt className="text-xs text-paper/70">{d.firstSeen}</dt><dd>{showDate(row.first_seen)}</dd></div>
+              <div><dt className="text-xs text-paper/70">{d.lastReceived}</dt><dd>{showDate(row.received)}</dd></div>
+              <div><dt className="text-xs text-paper/70">{d.lastSent}</dt><dd>{showDate(row.sent)}</dd></div>
+            </dl>
+            <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={e=>{
+              e.preventDefault();
+              if (!current || update.isPending) return;
+              const form = new FormData(e.currentTarget);
+              setMsg("");
+              update.mutate({email:row.email,status:form.get("status") as State,category:form.get("category") as Category});
+            }}>
+              <label className="block text-sm">{c.status}
+                <select key={row.status} name="status" className={field+" mt-1"} defaultValue={row.status} disabled={!current || update.isPending}>
+                  {states.map(key=><option key={key} value={key}>{c[key]}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm">{c.category}
+                <select key={row.category} name="category" className={field+" mt-1"} defaultValue={row.category} disabled={!current || update.isPending}>
+                  {categories.map(key=><option key={key} value={key}>{c[key]}</option>)}
+                </select>
+              </label>
+              <button type="submit" className={button+" justify-self-start"} disabled={!current || update.isPending}>{c.save}</button>
+            </form>
           </div>
-          <label className="block text-sm">{c.status}
-            <select key={row.status} name="status" className={field+" mt-1"} defaultValue={row.status}>
-              {states.map(key=><option key={key} value={key}>{c[key]}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm">{c.category}
-            <select key={row.category} name="category" className={field+" mt-1"} defaultValue={row.category}>
-              {categories.map(key=><option key={key} value={key}>{c[key]}</option>)}
-            </select>
-          </label>
-          <button type="submit" className={button} disabled={update.isPending}>{c.save}</button>
-        </form>
+        </details>
       </li>)}
     </ul>
     {(offset>0 || list.data?.has_more) && <div className="mt-3 flex justify-between gap-3">
-      <button type="button" className={button} disabled={offset===0 || list.isFetching}
+      <button type="button" className={button} disabled={!ready || offset===0 || list.isFetching || !settled}
         onClick={()=>setOffset(n=>n-perPage)}>{c.prev}</button>
-      <button type="button" className={button} disabled={!list.data?.has_more || list.isFetching}
+      <button type="button" className={button} disabled={!current || !list.data?.has_more || list.isFetching || offset>=100000}
         onClick={()=>setOffset(n=>n+perPage)}>{c.next}</button>
     </div>}
   </section>;

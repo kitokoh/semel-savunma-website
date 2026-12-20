@@ -100,6 +100,21 @@ test("only known admin-only router operations are projected out of compatibility
   assert.equal(decision(malformed).apk, null);
 });
 
+test("the isolated administration Communication center stays web-only", t => {
+  const { update, decision } = repo(t);
+  const now = update({
+    "server/routers.ts": router.replace('const authRouter', 'import { adminCommunicationRouter } from "./admin-communication";\nconst authRouter')
+      .replace("  mailbox: mailboxRouter,", "  mailbox: mailboxRouter,\n  communication: adminCommunicationRouter,"),
+    "server/admin-communication.ts": "protected router",
+    "server/admin-communication-storage.ts": "no mobile contract",
+    "server/admin-communication-probes.ts": "internal transport probes",
+    "shared/admin-communication.ts": "fixed text and input types",
+    "client/src/pages/admin/AdminCommunication.tsx": "admin only",
+    "scripts/mail_bridge.py": "mailbox transport probe",
+  });
+  assert.equal(decision(now).apk, false);
+});
+
 test("native files, auth/shared paths and schema changes are still gated", t => {
   const { old, update, decision } = repo(t);
   const ios = update({ "mobile/ios/Runner/Info.plist": "changed" });

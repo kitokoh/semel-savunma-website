@@ -45,6 +45,30 @@ const mailSend = adminProcedure.use(({ctx,next})=>{
 const bridgePath = () => process.env.SEMEL_MAIL_BRIDGE;
 const listSchema = z.object({data:z.array(z.lazy(() => summary)),has_more:z.boolean()});
 
+type ContactsReadiness = "ready" | "not_configured" | "bridge_unavailable" | "bridge_outdated" | "store_unavailable";
+
+async function contactsReadiness(): Promise<ContactsReadiness> {
+  const socketPath = bridgePath();
+  if (!socketPath) return "not_configured";
+  return new Promise((resolve) => {
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const done = (state: ContactsReadiness) => {clearTimeout(deadline); resolve(state);};
+    try {
+      const request = httpRequest({socketPath, method:"HEAD", path:"/contacts-health"}, response => {
+        response.resume();
+        done(response.statusCode === 204 ? "ready"
+          : response.statusCode === 503 ? "store_unavailable"
+          : response.statusCode === 404 || response.statusCode === 501 ? "bridge_outdated" : "bridge_unavailable");
+      });
+      deadline = setTimeout(() => {request.destroy(); done("bridge_unavailable");}, 3000);
+      request.on("error",()=>done("bridge_unavailable"));
+      request.end();
+    } catch {
+      done("bridge_unavailable");
+    }
+  });
+}
+
 async function local<T>(action: string, input: object, schema: z.ZodType<T>): Promise<T> {
   const bridge = bridgePath();
   if (!bridge) throw new TRPCError({code:"PRECONDITION_FAILED",message:"VDS"});
@@ -90,6 +114,7 @@ const category = z.enum(["general","administrative","team","other"]);
 const contactsFilter = z.object({
   q:z.string().trim().max(180).optional(),
   state:z.enum(["active","all","new","reviewed","archived"]).optional(),
+  category:category.optional(),
 });
 const contactRow = z.object({
   email:z.string().max(254), status:qualification, category,
@@ -143,19 +168,29 @@ export const mailboxRouter = router({
   inboxNotices: adminProcedure.query(() => bridgePath() ? local("inboxNotices", {}, z.object({
     generation: z.int().nonnegative(), info: z.int().nonnegative(), contact: z.int().nonnegative(),
   })) : null),
+  contactsAvailability: adminProcedure.query(({ctx}) => {
+    ctx.c?.header("Cache-Control","private, no-store");
+    return contactsReadiness();
+  }),
   contactsList: adminProcedure.input(contactsFilter.extend({
     offset:z.number().int().min(0).max(100000).optional(),
-  })).query(({input})=>local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}))),
+  })).query(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}));
+  }),
   contactsUpdate: adminProcedure.input(z.object({
     email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,
   }))
-    .mutation(async ({input})=>{
+    .mutation(async ({ctx,input})=>{
+      ctx.c?.header("Cache-Control","private, no-store");
       const result = await local("contactsUpdate",input,z.object({ok:z.boolean()}));
       if (!result.ok) throw new TRPCError({code:"NOT_FOUND"});
       return result;
     }),
-  contactsExport: adminProcedure.input(contactsFilter).mutation(({input})=>
-    local("contactsExport",input,z.union([z.object({csv:z.string().max(2_000_000)}),z.object({too_many:z.literal(true)})]))),
+  contactsExport: adminProcedure.input(contactsFilter).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsExport",input,z.union([z.object({csv:z.string().max(2_000_000)}),z.object({too_many:z.literal(true)})]));
+  }),
   status: adminProcedure.query(async () => {
     const mail = await mailboxPreferences();
     return { local: !!bridgePath(), configured: !!mail.apiKey, from: mail.from };

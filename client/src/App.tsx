@@ -7,7 +7,7 @@ import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import WhatsAppBubble from "./components/WhatsAppBubble";
-import CookieConsent from "./components/CookieConsent";
+import CookieConsent, { CookiePreferencesProvider } from "./components/CookieConsent";
 
 // ── Public : chargé avec le bundle initial (c'est la page d'atterrissage). ──
 import Home from "./pages/Home";
@@ -58,6 +58,7 @@ const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
 const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
 const AdminEmails = lazy(() => import("./pages/admin/AdminEmails"));
 const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
+const AdminCommunication = lazy(() => import("./pages/admin/AdminCommunication"));
 const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox"));
 const AdminTerminology = lazy(() => import("./pages/admin/AdminTerminology"));
 const AdminLoginProviders = lazy(() => import("./pages/admin/AdminLoginProviders"));
@@ -432,6 +433,9 @@ function LocalizedRoutes() {
             <AdminEmails />
           </AdminOnly>
         </Route>
+        <Route path="/admin/communication">
+          <AdminOnly><AdminCommunication /></AdminOnly>
+        </Route>
         <Route path="/admin/mailbox">
           <AdminOnly><AdminMailbox /></AdminOnly>
         </Route>
@@ -514,9 +518,10 @@ export default function App() {
 
   return (
     <>
-      <PageTransition />
-      <LocalizedRoutes />
-      <CookieConsent />
+      <CookiePreferencesProvider>
+        <PageTransition />
+        <LocalizedRoutes />
+      </CookiePreferencesProvider>
     </>
   );
 }

@@ -213,6 +213,45 @@ class MailTests(unittest.TestCase):
         with patch.object(mail, "CONTACT_EXPORT_LIMIT", 1):
             self.assertEqual(self.call("contactsExport"), {"too_many":True})
 
+    def test_contact_probe_checks_schema_only_and_rejects_an_old_table(self):
+        handler = object.__new__(mail.Handler)
+        handler.server = type("Fixtures", (), {"db": self.db})()
+        handler.path = "/contacts-health"
+        traces = []
+        self.db.set_trace_callback(traces.append)
+        try:
+            with patch.object(handler, "send_response") as response, patch.object(handler, "end_headers"), \
+                    patch.object(mail, "handle", side_effect=AssertionError("health must not dispatch data actions")):
+                handler.do_HEAD()
+                response.assert_called_once_with(204)
+            self.assertEqual([statement.lower() for statement in traces], ["pragma table_info(address_book)"])
+            self.db.execute("alter table address_book rename to old_fixture")
+            self.db.execute("create table address_book (email text primary key)")
+            with patch.object(handler, "send_response") as response, patch.object(handler, "end_headers"):
+                handler.do_HEAD()
+                response.assert_called_once_with(503)
+            (mail.MAIL / "info" / "cur").mkdir(exist_ok=True)
+            (mail.MAIL / "contact" / "cur").mkdir(exist_ok=True)
+            handler.path = "/health"
+            with patch.object(handler, "send_response") as response, patch.object(handler, "end_headers"):
+                handler.do_HEAD()
+                response.assert_called_once_with(503)
+        finally:
+            self.db.set_trace_callback(None)
+
+    def test_contact_timestamp_and_category_filters_stay_consistent(self):
+        nanos = 1_978_089_200_123_000_000
+        self.deliver("info", "new", "fixture@example.org", at=nanos)
+        self.scan()
+        expected = nanos // 10**6
+        result = self.call("contactsList", category="general")
+        self.assertEqual(result["data"][0]["first_seen"], expected)
+        self.assertEqual(result["data"][0]["received"], expected)
+        self.assertEqual(self.call("contactsList", category="team")["data"], [])
+        self.assertNotIn("fixture@example.org", self.call("contactsExport", category="team")["csv"])
+        self.assertIn("fixture@example.org", self.call("contactsExport", category="general")["csv"])
+        self.assertEqual(self.call("contactsList", q="İ"*180)["data"], [])
+
     def test_health_checks_private_transport_without_reading_or_sending_messages(self):
         handler = object.__new__(mail.Handler)
         handler.path = "/health"
@@ -327,6 +366,28 @@ class MailTests(unittest.TestCase):
         mock.assert_not_called()
         self.assertEqual(self.db.execute("select count(*) from sent").fetchone()[0], 0)
 
+    @patch("mail_bridge.Relay")
+    def test_sender_display_name_preserves_each_smtp_envelope(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.queue = "ABC"
+        for account in ("info", "contact"):
+            with self.subTest(account=account):
+                relay.send_message.reset_mock()
+                self.call("send", account=account, to="test@example.com", subject="Bonjour",
+                          body="Message", nonce=str(mail.uuid.uuid4()))
+                relay.send_message.assert_called_once()
+                call = relay.send_message.call_args
+                address = account + mail.DOMAIN
+                expected = f"From: SEMEL Savunma <{address}>".encode("ascii")
+                wire = call.args[0].as_bytes(policy=mail.policy.SMTP)
+                self.assertIn(expected, wire.split(b"\r\n"))
+                header = mail.BytesHeaderParser(policy=mail.policy.default).parsebytes(wire)["From"]
+                self.assertEqual(len(header.addresses), 1)
+                self.assertEqual(header.addresses[0].display_name, "SEMEL Savunma")
+                self.assertEqual(header.addresses[0].addr_spec, address)
+                self.assertEqual(call.kwargs, {"from_addr": address, "to_addrs": ["test@example.com"]})
+
     @patch.object(mail.Relay, "_get_socket")
     def test_smtp_conversation_and_queue_tracking(self, connect):
         sock = connect.return_value
@@ -336,7 +397,7 @@ class MailTests(unittest.TestCase):
         self.call("send", account="contact", to="test@example.com", subject="Bonjour",
                   body="Réponse", nonce=str(mail.uuid.uuid4()), messageId="<thread@example.com>")
         wire = b"".join(c.args[0] for c in sock.sendall.call_args_list)
-        self.assertIn(b"From: contact@semelsavunma.com.tr", wire)
+        self.assertIn(b"From: SEMEL Savunma <contact@semelsavunma.com.tr>\r\n", wire)
         self.assertIn(b"In-Reply-To: <thread@example.com>", wire)
         self.assertEqual(self.db.execute("select queue from sent").fetchone()[0], "ABC123")
 

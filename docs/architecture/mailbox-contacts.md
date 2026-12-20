@@ -52,3 +52,19 @@ l’apparition différée d’un nouvel expéditeur, le dédoublonnage après un
 réponse acceptée, la qualification et l’export filtré. Les tests
 `python3 -m unittest discover -s scripts -p test_mail_bridge.py`
 exercent la passerelle avec Maildir et SMTP simulés.
+
+## Disponibilité et nouvelle tentative
+
+Le carnet est accessible directement depuis `/admin/mailbox?tab=contacts`
+avec la session d'administration habituelle. Il n'attend pas la configuration de Resend. Le navigateur vérifie
+d'abord le pont privé et le schéma SQLite, puis charge les résultats ;
+un carnet joignable mais vide est un succès. Le contrôle `HEAD
+/contacts-health` ne lit ni les adresses, ni les messages. Le contrôle
+`HEAD /health` du déploiement vérifie aussi le schéma du carnet, en
+plus de l'état de la messagerie. Il ne répare pas automatiquement
+un stockage existant et ne garantit pas la synchronisation de tous
+les messages.
+
+En cas de panne affichée, cliquer **Réessayer**. Les filtres de statut
+et de catégorie ainsi que la recherche s'appliquent aussi au CSV.
+Laisser les adresses des clients hors des diagnostics et tickets.

@@ -6,7 +6,7 @@ import { localAvailability, localReply } from "./browserMailAI";
 import { mailboxUi, signedBody, signatureKey } from "./mailbox-compose";
 import { cloudDraftCopy, cloudProviders, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
 import { mailDraftTabCopy } from "./MailDraftEditorialSettings";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -34,9 +34,11 @@ export default function AdminMailbox() {
   const preparingFiles = useRef(false);
   const cloud = cloudDraftCopy[locale];
   const { user } = useAuth();
-  const status = trpc.mailbox.status.useQuery();
+  const [location, navigate] = useLocation();
+  const search = useSearch();
+  const contacts = new URLSearchParams(search).get("tab") === "contacts";
+  const status = trpc.mailbox.status.useQuery(undefined, {enabled:!contacts});
   const [choice,choose] = useState<Account>();
-  const [contacts, showContacts] = useState(false);
   const account = choice ?? "info";
   const remote = account === "resend";
   const from = remote ? status.data?.from : account+"@semelsavunma.com.tr";
@@ -50,7 +52,7 @@ export default function AdminMailbox() {
     {enabled:!!ready && !contacts,retry:false,refetchInterval:60000,gcTime:0});
   const selected = list.data?.data.find(m=>m.id===id);
   const read = trpc.mailbox.read.useQuery({account,folder,id},
-    {enabled:!!selected && !selected.logOnly,retry:false,gcTime:0});
+    {enabled:!contacts && !!selected && !selected.logOnly,retry:false,gcTime:0});
   const [filter, setFilter] = useState("");
   const [signature, setSignature] = useState("");
   const [signatureError, setSignatureError] = useState(false);
@@ -58,11 +60,11 @@ export default function AdminMailbox() {
   const [draftEngine, setDraftEngine] = useState<MailDraftEngine>();
   const [externalConsent, setExternalConsent] = useState(false);
   const lang = locale === "fr" ? "fr" : "en";
-  const browserCheck = useQuery({queryKey:["mailBrowserAI",lang], queryFn:()=>localAvailability(lang)});
-  const aiStatus = trpc.integrations.localMailDraftStatus.useQuery();
+  const browserCheck = useQuery({queryKey:["mailBrowserAI",lang], queryFn:()=>localAvailability(lang), enabled:!contacts});
+  const aiStatus = trpc.integrations.localMailDraftStatus.useQuery(undefined, {enabled:!contacts});
   const serverAI = trpc.integrations.localMailDraft.useMutation({retry:false,gcTime:0});
   const browserAI = useMutation({retry:false,gcTime:0,mutationFn:async (text:string)=>({subject:"",body:await localReply(text,lang)})});
-  const externalStatus = trpc.integrations.cloudMailDraftStatus.useQuery();
+  const externalStatus = trpc.integrations.cloudMailDraftStatus.useQuery(undefined, {enabled:!contacts});
   const externalAI = trpc.integrations.cloudMailDraft.useMutation({retry:false,gcTime:0});
   const engine = draftEngine ?? (aiStatus.data?.configured ? "server" : "browser");
   const externalProvider = engine === "openrouter" || engine === "groq" ? engine : undefined;
@@ -132,24 +134,31 @@ export default function AdminMailbox() {
     } catch { setSignatureError(true); }
   }
   function changeScope() { setFilter(""); setPages([]); }
+  function showContacts(value:boolean) {
+    if (value === contacts || (value && !leave())) return;
+    const params = new URLSearchParams(search);
+    if (value) params.set("tab","contacts");
+    else params.delete("tab");
+    navigate(location + (params.size ? "?" + params.toString() : ""));
+  }
   return <AdminShell>
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5">
+    {!contacts && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5">
       <p className="text-sm text-paper/70">{u.intro}</p>
-      <select disabled={contacts} className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
+      <select className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
         onChange={e=>{if(leave()){choose(e.target.value as Account);changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
         <option value="contact">contact@semelsavunma.com.tr</option>
         {status.data?.configured && <option value="resend">Resend</option>}
       </select>
-      <button className={primary} disabled={!ready || busy || remote || contacts} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
-    </div>
+      <button className={primary} disabled={!ready || busy || remote} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
+    </div>}
     <div className="mb-4 flex flex-wrap gap-2">
       <button type="button" className={contacts?plain:primary} aria-pressed={!contacts}
         onClick={()=>showContacts(false)}>{t("adm.mailbox")}</button>
       <button type="button" className={contacts?primary:plain} aria-pressed={contacts}
-        onClick={()=>{if(leave()) showContacts(true)}}>{contactCopy[locale].title}</button>
+        onClick={()=>showContacts(true)}>{contactCopy[locale].title}</button>
     </div>
-    {contacts ? <MailboxContacts enabled={!!status.data?.local} /> : <>
+    {contacts ? <MailboxContacts /> : <>
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {(["inbox","sent"] as const).map(f=><button key={f} className={folder===f?primary:plain}
         aria-pressed={folder===f} onClick={()=>{if(leave()){setFolder(f);changeScope()}}}>
