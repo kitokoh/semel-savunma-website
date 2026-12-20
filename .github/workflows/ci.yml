@@ -103,7 +103,10 @@ jobs:
             exit 0
           fi
           changed_paths="$(git diff --name-only "$BEFORE" "$CURRENT")"
-          if grep -Eq '^(mobile/|client/|server/|shared/|drizzle/|package\.json$|pnpm-lock\.yaml$)' <<< "$changed_paths"; then
+          # Les dépendances npm (package.json / pnpm-lock.yaml) n'entrent pas
+          # dans l'APK Flutter : un changement npm seul ne doit pas déclencher
+          # sa compilation.
+          if grep -Eq '^(mobile/|client/|server/|shared/|drizzle/)' <<< "$changed_paths"; then
             echo "apk=true" >> "$GITHUB_OUTPUT"
           else
             echo "apk=false" >> "$GITHUB_OUTPUT"
