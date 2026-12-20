@@ -9,6 +9,8 @@ redéployant la version correspondante. Si public.files référence des
 fichiers externes, la copie d’un emplacement de production vérifié est
 obligatoire. Ces fichiers externes n’ont pas de snapshot transactionnel
 commun avec PostgreSQL. Ne pas modifier la source de production.
+Ce workflow ne mesure ni ne copie les boîtes aux lettres du VDS ; leur
+récupération doit être traitée séparément, sans transfert implicite.
 
 ## Destination à privilégier sans frais
 
@@ -27,6 +29,85 @@ commun avec PostgreSQL. Ne pas modifier la source de production.
   secours au compte et le guide de restauration. Pour un deuxième
   support sans abonnement, utiliser un disque déjà disponible ailleurs
   et vérifié ; il n’est pas automatisé par ce workflow.
+
+## Mesure préalable, sans copie
+
+Le workflow manuel **Diagnostic de capacité des sauvegardes** fonctionne
+uniquement sur la branche principale. Attendre la fin des mises en production
+et autres opérations Verinox avant de le lancer ; il utilise la même file
+de concurrence. Il se connecte avec les secrets de diagnostic SSH déjà approuvés,
+sans les afficher ni utiliser le futur secret dédié aux sauvegardes. Il ne
+modifie ni la base ni le réglage d’administration. La sonde interroge seulement
+les catalogues PostgreSQL et l’allocation des relations, avec des délais courts ;
+elle ne lit ni n’exporte de lignes clients, ne crée aucun fichier de données
+et n’appelle aucun fournisseur de stockage.
+
+Le journal public n’affiche que le statut. Le VDS chiffre les mesures
+agrégées avec OpenSSL RSA-OAEP (SHA-256 et MGF1 SHA-256) avant de les
+transmettre par SSH ; GitHub ne reçoit que l’artefact chiffré, conservé un
+jour. Pour chaque essai, générer une paire RSA de 3072 bits sur une machine
+privée, puis fournir **uniquement** la ligne publique `recipient_public_key`
+au workflow. Ne jamais coller la clé privée dans le dépôt, dans GitHub, ni
+dans une conversation. Exemple, dans un dossier privé :
+
+```bash
+umask 077
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out capacity-private.pem
+openssl pkey -in capacity-private.pem -pubout -outform DER | base64 -w0
+```
+
+Télécharger l’artefact chiffré du bon run, puis déchiffrer son fichier
+`.oaep` sur la même machine, dans la session privée. Ne pas publier le
+rapport et supprimer la clé jetable selon la procédure interne après usage.
+
+```bash
+openssl pkeyutl -decrypt -inkey capacity-private.pem -in CAPACITY.oaep \
+  -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256
+```
+
+Repères dans le résultat privé :
+
+- `postgres_allocated_bytes` : allocation totale dans la base ; comprend
+  `media_allocated_bytes` (incluant index et TOAST). **Ne pas les additionner.**
+  Ce ne sont ni des octets de dump ni un devis Restic.
+- `external_registry=empty_heap` : aucune page de données allouée dans
+  la table ordinaire au moment du contrôle ; ne prouve pas qu’il n’existe
+  aucun autre stockage. `review` : le registre a des pages allouées ou
+  une structure à vérifier ; cela ne prouve pas que des fichiers existent.
+  `missing` : registre absent ; le workflow d’export suppose sa présence,
+  donc vérifier le schéma avant d’aller plus loin.
+- `staging_available_bytes` : espace disponible sur le volume temporaire
+  de sauvegarde. Si `staging_probe=parent_only`, le futur répertoire n’est
+  pas encore créé : refaire la mesure si son volume de montage change.
+
+Ne pas déduire le coût de 30 jours de cette seule mesure. Avant tout
+transfert, vérifier la taille d’un export local mesuré en maintenance
+(espace temporaire suffisant), les fichiers externes éventuels et le
+volume quotidien de **nouveaux octets effectivement conservés**. La
+déduplication et la compression ne garantissent pas le quota. Estimer la
+taille du premier jeu complet, la croissance cumulée de 30 jours, la
+maintenance et les anciennes versions, en plus des opérations nécessaires
+à l’envoi et à un essai de restauration. Si ces postes ne rentrent pas
+avec marge dans les quotas compatibles avec zéro dépense, laisser en
+pause ; ne pas raccourcir la rétention ni souscrire sans accord.
+
+**B2** : vérifier le quota gratuit de stockage, chaque plafond de dépenses
+applicable, les alertes et les opérations d’une restauration. Les alertes
+seules ne bloquent pas une facture ; les limites s’évaluent pour tout le
+compte. L’API native rclone peut masquer au lieu de supprimer les objets
+situés dans B2. Utiliser un bucket exclusivement dédié, vérifier et
+comptabiliser ses versions masquées et n’appliquer une suppression
+automatique qu’aux versions déjà masquées, jamais aux objets Restic actifs.
+Ne pas activer de fonctionnalités facturables hors de ces plafonds.
+Références : [tarifs](https://www.backblaze.com/cloud-storage/pricing),
+[plafonds](https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts),
+[cycle de vie](https://www.backblaze.com/docs/en/cloud-storage-lifecycle-rules),
+[versions B2 dans rclone](https://rclone.org/b2/#versions).
+
+**R2 Standard** : le quota de stockage et les quotas d’opérations A/B sont
+indépendants de B2 et s’entendent par compte. L’actuel workflow ne vérifie
+pas indépendamment le plafond R2. Garder le miroir désactivé tant que son
+coût nul n’est pas contrôlé séparément. Voir [tarifs et quotas R2](https://developers.cloudflare.com/r2/pricing/).
 
 ## Mise en service
 

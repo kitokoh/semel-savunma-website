@@ -1,0 +1,148 @@
+name: Diagnostic de capacité des sauvegardes
+on:
+  workflow_dispatch:
+    inputs:
+      recipient_public_key:
+        description: Clé publique RSA 3072 pour cet essai (SPKI DER en base64, une ligne)
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency:
+      group: semel-production
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Mesurer uniquement les métadonnées de capacité
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
+        run: |
+          set -Eeuo pipefail
+          set +x
+          export LC_ALL=C
+          trap 'printf "diagnostic=unavailable\n" >&2' ERR
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          test -n "$VPS_SSH_PRIVATE_KEY"
+          test -n "$VPS_KNOWN_HOSTS"
+          umask 077
+          sshdir="$(mktemp -d)"
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$sshdir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$sshdir/known_hosts"
+
+          # The input is a public SPKI key, not a secret or a shell expression.
+          # Reject invalid encodings, other key types/sizes and trailing data.
+          [[ "$RECIPIENT_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{500,640}={0,2}$ ]]
+          printf '%s' "$RECIPIENT_PUBLIC_KEY" | base64 --decode > "$sshdir/recipient.der" 2>/dev/null
+          openssl pkey -pubin -inform DER -in "$sshdir/recipient.der" -pubcheck -noout >/dev/null 2>&1
+          public_text="$(openssl rsa -pubin -inform DER -in "$sshdir/recipient.der" -text -noout 2>/dev/null)"
+          [[ "${public_text%%$'\n'*}" == 'Public-Key: (3072 bit)' ]]
+          canonical="$(openssl pkey -pubin -inform DER -in "$sshdir/recipient.der" -pubout -outform DER 2>/dev/null | base64 -w0)"
+          [[ "$canonical" == "$RECIPIENT_PUBLIC_KEY" ]]
+
+          # Prevent forwarding or logging remote diagnostics. The host uses
+          # OpenSSL to seal the aggregate report before it leaves the VDS.
+          sealed="$(
+            timeout 45s ssh -T -F /dev/null -i "$sshdir/key" -p "$VPS_SSH_PORT" \
+              -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o ClearAllForwardings=yes -o ConnectTimeout=12 -o ServerAliveInterval=5 \
+              -o ServerAliveCountMax=2 -o UserKnownHostsFile="$sshdir/known_hosts" \
+              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY'" 2>/dev/null <<'REMOTE'
+          set -Eeuo pipefail
+          set +x
+          export LC_ALL=C
+          recipient="${1:?}"
+          [[ "$recipient" =~ ^[A-Za-z0-9+/]{500,640}={0,2}$ ]]
+          release() {
+            realpath -e /opt/semel/current
+          }
+          active="$(release)"
+          [[ "$active" =~ ^/opt/semel/releases/[0-9a-f]{40}$ ]]
+          [[ -f "$active/docker-compose.production.yml" ]]
+          # Query the already-running, healthy production database by labels.
+          # No compose config/env file, container restart, or new container.
+          db="$(docker ps --no-trunc -q --filter 'label=com.docker.compose.project=semel' --filter 'label=com.docker.compose.service=db')"
+          [[ "$db" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(docker inspect --format '{{.State.Health.Status}}' "$db")" == healthy ]]
+          result="$(
+            timeout 12s docker exec -i "$db" sh -ec '
+              export PGCONNECT_TIMEOUT=4
+              export PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=4000 -c lock_timeout=750"
+              exec psql -X -qAt -F "|" -w -v ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"
+            ' <<'SQL'
+          WITH targets AS (
+            SELECT to_regclass('public.media_blobs') AS media,
+                   to_regclass('public.files') AS registry
+          )
+          SELECT pg_database_size(current_database()),
+                 CASE WHEN m.relkind = 'r'
+                            AND NOT EXISTS (SELECT 1 FROM pg_inherits WHERE inhparent = m.oid)
+                      THEN pg_total_relation_size(m.oid) END,
+                 CASE WHEN f.oid IS NULL THEN 'missing'
+                      WHEN f.relkind <> 'r'
+                           OR EXISTS (SELECT 1 FROM pg_inherits WHERE inhparent = f.oid) THEN 'review'
+                      WHEN pg_relation_size(f.oid) = 0 THEN 'empty_heap'
+                      ELSE 'review' END
+            FROM targets
+            LEFT JOIN pg_class m ON m.oid = targets.media
+            LEFT JOIN pg_class f ON f.oid = targets.registry;
+          SQL
+          )"
+          [[ "$result" =~ ^[0-9]{1,19}\|[0-9]{1,19}\|(missing|empty_heap|review)$ ]]
+          IFS='|' read -r postgres_allocated media_allocated registry <<< "$result"
+
+          mount=/opt/semel/backup
+          staging=prepared
+          if [[ -e "$mount" || -L "$mount" ]]; then
+            [[ -d "$mount" && ! -L "$mount" ]]
+          else
+            mount=/opt/semel
+            staging=parent_only
+          fi
+          available="$(df -B1 --output=avail -- "$mount" | awk 'NR == 2 && NF == 1 { print $1 }')"
+          [[ "$available" =~ ^[0-9]{1,19}$ ]]
+          [[ "$(release)" == "$active" ]]
+          # This payload is fixed and small. Plaintext is piped directly
+          # to OpenSSL; it is never written to a file or sent to GitHub.
+          printf '%s\n' \
+            "postgres_allocated_bytes=$postgres_allocated" \
+            "media_allocated_bytes=$media_allocated" \
+            "external_registry=$registry" \
+            "staging_available_bytes=$available" \
+            "staging_probe=$staging" |
+            openssl pkeyutl -encrypt -pubin -keyform DER \
+              -inkey <(printf '%s' "$recipient" | base64 --decode) \
+              -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 |
+            base64 -w0
+          REMOTE
+          )"
+          [[ "$sealed" =~ ^[A-Za-z0-9+/]{512}$ ]]
+          artifact="$RUNNER_TEMP/semel-capacity-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.oaep"
+          printf '%s' "$sealed" | base64 --decode > "$artifact" 2>/dev/null
+          [[ "$(stat -c %s -- "$artifact")" == 384 ]]
+      - name: Déposer le diagnostic chiffré
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: semel-backup-capacity-sealed
+          path: ${{ runner.temp }}/semel-capacity-${{ github.run_id }}-${{ github.run_attempt }}.oaep
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Confirmer le résultat chiffré
+        run: printf 'diagnostic=ok\n'
+      - name: Nettoyer le fichier temporaire
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/semel-capacity-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.oaep"
