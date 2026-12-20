@@ -9,6 +9,7 @@ import {
   renderNotFoundPage,
   robotsTxt,
   informationalSitemapXml,
+  informationalAliasPath,
   sitemapXml,
   sitemapFile,
   llmsTxt,
@@ -120,6 +121,19 @@ export function isCanonicalHost(host: string | undefined): boolean {
 
 export function mountClient(app: Hono): void {
   if (!env.isProd) return;
+
+  // Keep the public alias working even if the edge proxies this request
+  // instead of performing its own redirect. Never trust a forwarded host.
+  app.use("*", async (c, next) => {
+    if (c.req.method === "GET" || c.req.method === "HEAD") {
+      const host = c.req.header("host")?.toLowerCase().replace(/:443$/, "");
+      if (host === "semelsavunma.com" || host === "www.semelsavunma.com") {
+        const target = informationalAliasPath(new URL(c.req.url).pathname);
+        if (target) return c.redirect("https://semelsavunma.com.tr" + target, 301);
+      }
+    }
+    await next();
+  });
 
   // Toutes les réponses servies depuis un hôte non canonique portent
   // `X-Robots-Tag: noindex` : les crawlers n'indexent pas la copie, le visiteur

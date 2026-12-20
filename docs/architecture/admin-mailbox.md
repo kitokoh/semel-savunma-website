@@ -8,12 +8,11 @@ la page affichée. Le message est rendu en texte, sans exécuter le HTML fourni
 par l'expéditeur. Resend est consultable séparément si configuré ; la
 rédaction individuelle depuis Mailbox utilise le VDS.
 
-Une signature texte peut être mémorisée pour chacun des deux comptes dans
-le navigateur de chaque administrateur. Ce réglage n'est ni un fichier
-confidentiel ni un réglage partagé : effacer le stockage du navigateur
-l'efface. Le compositeur affiche la signature avant l'envoi. Le bouton
-Envoyer est la seule action qui remet le message à Postfix. Le statut «
-En file d'attente » ne signifie pas livré au destinataire.
+Une [signature personnelle en texte brut](./mailbox-signatures.md) peut
+être conservée sur cet appareil, ou synchronisée volontairement et
+chiffrée pour le même compte administrateur. Le compositeur propose un
+aperçu du texte complet. Seul le bouton **Envoyer** remet le message à
+Postfix ; **En file d'attente** ne confirme pas la livraison.
 
 ## Aide à la rédaction
 
@@ -41,8 +40,9 @@ ne doit jamais être rendu public. N'activer aucun plan facturé.
 - Utiliser uniquement des notes fictives pour tester le brouillon. Vérifier
   que son insertion ne déclenche aucun envoi et que la rédaction manuelle
   reste disponible en cas d'échec du modèle.
-- Enregistrer deux signatures différentes et vérifier le contenu d'un
-  message de test pour chaque compte. Ne pas utiliser de client réel.
+- Enregistrer deux signatures fictives et ouvrir l’aperçu dans chaque
+  boîte. Un message réel ou une pièce jointe ne fait partie de la recette
+  qu’après l’[approbation séparée de l’essai](./mailbox-attachments.md#vérifier-avec-des-fichiers-fictifs).
 
 ### Modèle serveur facultatif
 

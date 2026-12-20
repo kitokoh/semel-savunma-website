@@ -97,6 +97,45 @@ describe("informational sitemap", () => {
   });
 });
 
+describe("neutral informational .com alias", () => {
+  const apex = "semelsavunma.com";
+  const canonical = "https://semelsavunma.com.tr";
+  const sitemap = "/sitemap-informations.xml";
+  const paths = [sitemap, ...["ar", "en", "fr", "ru", "tr", "uk"].flatMap((locale) =>
+    ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"].map((slug) => "/" + locale + "/yasal/" + slug),
+  )];
+
+  it.each([apex, "www." + apex].flatMap((host) => ["GET", "HEAD"].map((method) => [host, method])))(
+    "redirects only information paths for %s via %s",
+    async (host, method) => {
+      const app = appNow();
+      for (const pathname of paths) {
+        const res = await app.request(pathname + "/?ref=private-fixture", { method, headers: { host } });
+        expect(res.status, pathname).toBe(301);
+        expect(res.headers.get("Location"), pathname).toBe(canonical + pathname);
+      }
+    },
+  );
+
+  it("does not use forwarded hosts, redirect other paths or redirect writes", async () => {
+    const app = appNow();
+    for (const host of ["semelsavunma.com.tr", "www.semelsavunma.com.tr", "semelsavunma.com.example.test", "semelsavunma.com:8443"]) {
+      const res = await app.request(sitemap, { headers: { host, "x-forwarded-host": apex, forwarded: "host=" + apex } });
+      expect(res.status, host).toBe(200);
+      expect(res.headers.get("Location"), host).toBeNull();
+    }
+    for (const pathname of ["/robots.txt", "/admin", "/sitemap-informations.xml/other", "/fr/yasal/gizlilik-ve-guvenlik//", "/fr/yasal/iptal-ve-iade", "/fr/yasal/gizlilik-ve-guvenlik%2f"]) {
+      const res = await app.request(pathname, { headers: { host: apex } });
+      expect(res.headers.get("Location")?.startsWith(canonical) ?? false, pathname).toBe(false);
+      expect(res.headers.get("X-Robots-Tag"), pathname).toMatch(/noindex/);
+    }
+    const write = await app.request(sitemap, { method: "POST", headers: { host: apex } });
+    expect(write.headers.get("Location")).toBeNull();
+    const overridingForward = await app.request(sitemap, { headers: { host: apex, "x-forwarded-host": "other.example.test" } });
+    expect(overridingForward.headers.get("Location")).toBe(canonical + sitemap);
+  });
+});
+
 describe("responses the browser gets", () => {
   it("/ redirects permanently to the default locale", async () => {
     const res = await appNow().request("/");

@@ -1,5 +1,32 @@
 # SEMEL — communications et production Verinox
 
+## Recette opérateur : Mailbox et Supervision
+
+Cette liste ne lance aucun test. Les vérifications datées ci-dessous sont
+historiques : elles ne prouvent pas l’état de la version aujourd’hui en ligne.
+
+| Si vous voulez vérifier… | Commencer par… | Ce que le résultat établit |
+|---|---|---|
+| Version, base et passerelle Mailbox | Comparer `/api/health` au déploiement attendu ; consulter le contrôle `HEAD /health` du pont privé dans le [script de déploiement](../../scripts/rollout.sh). | La version et la base d’un côté, l’accès au pont depuis l’application de l’autre. Aucun message lu ou remis ; aucun diagnostic des boîtes à partir du contrôle web seul. |
+| SMTP local ou TLS IMAPS | **Administration → Communication → Tests**, avec un super-administrateur. Voir [les contrôles sans message](./admin-communication.md#distinguer-les-vérifications). | Capacités du transport sans contenu ni accès à la boîte. Ne prouve ni l’authentification IMAP ni la remise à l’extérieur. |
+| Cloche, son ou composition | [Tester le son dans l’onglet](./admin-mailbox-alerts.md) ou [afficher l’aperçu du brouillon et de sa signature](./mailbox-signatures.md). | Son local et texte prévisualisé. Ni nouvelle alerte serveur, ni envoi. Un onglet masqué ou un navigateur muet peut empêcher le son. |
+| Réception, envoi et téléchargements réels | [Recette avec fichiers fictifs](./mailbox-attachments.md#vérifier-avec-des-fichiers-fictifs), **après approbation séparée du brouillon exact et des adresses contrôlées**. | **En file** : Postfix a accepté le message. **Reçu** : la boîte destinataire contrôlée a confirmé la réception. **Vérifié** : le fichier téléchargé correspond au fichier fictif approuvé. |
+| Sentry ou PostHog | **Administration → Intégrations → Supervision**. Voir [Sentry](./admin-sentry-monitoring.md#activation-contrôlée) et [PostHog](./posthog-technical-health.md#activation-volontaire-non-réalisée). | L’aperçu local Sentry ne contacte pas le fournisseur. Un statut activé, une acceptation HTTP et un événement effectivement visible dans le projet privé sont des preuves distinctes. Le pouls PostHog ne vérifie pas Mailbox. |
+
+Si **En file** est le dernier état connu, ne pas renvoyer d’emblée.
+Contrôler **Envoyés** dans Mailbox, demander la confirmation de la boîte
+de test et consigner « reçu non confirmé » tant que la preuve manque.
+Si seule la cloche échoue, vérifier d’abord que l’onglet est actif et que
+le relevé s’est terminé ; ne pas toucher à la configuration SMTP.
+
+Consigner seulement la version, l’heure UTC, l’étape, le résultat et
+l’action suivante dans le canal interne autorisé. Ne pas recopier les
+adresses, objets, en-têtes, corps, fichiers, captures de boîte, DSN, clés
+ou journaux bruts dans un ticket, Git ou une conversation. Laisser les
+fournisseurs externes désactivés ; une vérification Mailbox ou un aperçu
+local ne justifie ni l’activation de Supervision, ni un signal fournisseur.
+Ne pas utiliser de données réelles dans les contrôles de recette.
+
 ## État actuel au 18 décembre 2026 — messagerie transactionnelle
 
 Le test externe autorisé est arrivé dans la boîte de réception Gmail. Gmail a validé SPF, DKIM et DMARC. Le test utilisait le conteneur applicatif, le socket Unix Postfix, no-reply comme expéditeur et contact en Reply-To. Dovecot a confirmé la réponse manuelle dans contact/INBOX. Une réponse automatique distincte, marquée Auto-Submitted: auto-replied et adressée à no-reply, est arrivée dans info/Rejets. Le test ne déclenche aucune commande client.

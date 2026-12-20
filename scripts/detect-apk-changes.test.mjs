@@ -188,32 +188,22 @@ test("renaming a mobile input into a web-only path is still a native deletion", 
 });
 
 const caddyOrigin = () => readFileSync(new URL("../Caddyfile.production", import.meta.url), "utf8");
-const legacyCaddy = (config) => config.replace(/^  # Only neutral informational URLs;[^\n]*\n  @informational_alias[^\n]*\n  redir @informational_alias[^\n]*\n\n/m, "");
+const historicalAliasCaddy = () => execFileSync(
+  "git", ["cat-file", "blob", "9aecf3c03ff42ef5ffd18710df6a7b9901c022b1"],
+  { cwd: new URL("../", import.meta.url), encoding: "utf8" },
+);
 
-test("the secondary .com redirect is restricted to policies and the informational sitemap", () => {
+test("the production edge delegates neutral redirects to the app", () => {
   const block = caddyOrigin().split("semelsavunma.com, www.semelsavunma.com {\n")[1]?.split("\n}")[0];
   assert.ok(block);
-  const rule = block.match(/^  @informational_alias path_regexp informational_alias (.+)$/m);
-  assert.ok(rule);
-  const pathPattern = new RegExp(rule[1]);
-  assert.match(block, /^  redir @informational_alias https:\/\/semelsavunma[.]com[.]tr\{http[.]regexp[.]informational_alias[.]1\} permanent$/m);
-  for (const locale of ["ar","en","fr","ru","tr","uk"]) {
-    for (const slug of ["gizlilik-ve-guvenlik","kisisel-veriler-politikasi"]) {
-      const path = "/" + locale + "/yasal/" + slug;
-      assert.equal(pathPattern.exec(path)?.[1], path);
-      assert.equal(pathPattern.exec(path + "/")?.[1], path);
-    }
-  }
-  assert.equal(pathPattern.exec("/sitemap-informations.xml")?.[1], "/sitemap-informations.xml");
-  for (const path of ["/robots.txt","/sitemap.xml","/tr/urunler","/fr/urun/abc","/tr/yasal/mesafeli-satis","/admin","/trpc/mailbox.send","/fr/yasal/gizlilik-ve-guvenlik/autre","/xx/yasal/gizlilik-ve-guvenlik"]) {
-    assert.equal(pathPattern.test(path), false, path);
-  }
+  assert.match(block, /^  reverse_proxy app:3000$/m);
+  assert.doesNotMatch(block, /informational_alias|\bredir\b/);
 });
 
 test("the exact informational redirect retains Android artifacts from either reviewed base", t => {
   const { git, update, decision } = repo(t);
-  const config = caddyOrigin();
-  const mailboxCap = legacyCaddy(config);
+  const config = historicalAliasCaddy();
+  const mailboxCap = caddyOrigin();
   const activeApkBase = mailboxCap.replace(/^# Apply only to Mailbox[\s\S]*?^}\n\n/m, "").replaceAll("  import mailbox_upload_limit\n","");
   const retained = update({"Caddyfile.production":activeApkBase});
   assert.equal(git("rev-parse",retained+":Caddyfile.production"),"c24e1059b0855e8bd73485b6831be051dd2e25d0");
@@ -230,7 +220,7 @@ test("the exact informational redirect retains Android artifacts from either rev
 
 test("only exact reviewed Mailbox upload limits retain Android artifacts", t => {
   const { git, update, decision } = repo(t);
-  const newCaddy = legacyCaddy(caddyOrigin());
+  const newCaddy = caddyOrigin();
   const oldCaddy = newCaddy.replace("max_size 7800000","max_size 3500000");
   assert.match(newCaddy, /mailbox_send path_regexp mailbox_send \^\/trpc\//);
   assert.equal(newCaddy.split(oldCaddy.replace("max_size 3500000","max_size 7800000")).length, 2);
@@ -328,4 +318,53 @@ test("only this exact internal editorial, signature, and inbound board lot retai
     const drift = update({ ...files, [path]: source });
     assert.equal(decision(drift, production).apk, null, path);
   }
+});
+
+test("only the exact VDS preflight workflow and its helper retain the existing Android pair", t => {
+  const { update, decision } = repo(t);
+  const ci = ".github/workflows/ci.yml";
+  const helper = "scripts/semel-docker-preflight.sh";
+  const updated = readFileSync(new URL("../" + ci, import.meta.url), "utf8");
+  const probe = readFileSync(new URL("../" + helper, import.meta.url), "utf8");
+  const production = { event: "release", production: true, requireRetain: true };
+  for (const blob of [
+    "709baea4b3285086a07910e9792997af7487155d", "af0c0293568f1819b379d963ae42af4a83a471d5",
+  ]) {
+    const previous = execFileSync("git", ["cat-file", "blob", blob], {
+      cwd: new URL("../", import.meta.url), encoding: "utf8",
+    });
+    const base = update({ [ci]: previous });
+    const exact = update({ [ci]: updated, [helper]: probe });
+    assert.equal(decision(exact, { ...production, deployed: base }).apk, false);
+    const changed = update({ [helper]: probe + "\n# unaudited helper drift\n" });
+    assert.equal(decision(changed, { ...production, deployed: base }).apk, null);
+    const missing = update({ [helper]: null });
+    assert.equal(decision(missing, { ...production, deployed: base }).apk, null);
+    const revised = update({ [ci]: updated.replace("Fresh check on the same trusted mount", "Different unreviewed workflow"), [helper]: probe });
+    assert.equal(decision(revised, { ...production, deployed: base }).apk, null);
+    update({ [helper]: null });
+  }
+});
+
+test("only the exact app-owned alias redirect and allowlist retain the Android pair", t => {
+  const { git, update, decision } = repo(t);
+  const serving = "server/_core/serve.ts";
+  const seo = "server/seo.ts";
+  const proxy = "Caddyfile.production";
+  const source = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const readHistorical = blob => execFileSync("git", ["cat-file", "blob", blob], {
+    cwd: new URL("../", import.meta.url), encoding: "utf8",
+  });
+  const oldCaddy = historicalAliasCaddy();
+  const retained = update({ [serving]: readHistorical("2a7bddbeaf8da393c03370d4349d52364327e88f"), [proxy]: oldCaddy });
+  const exact = update({ [serving]: source(serving), [seo]: source(seo), [proxy]: source(proxy) });
+  const opts = { event: "release", production: true, deployed: retained, requireRetain: true };
+  assert.equal(git("rev-parse", exact + ":" + serving), "113cce6ef1f155b5305050f351b87468fd0f2da2");
+  assert.deepEqual(decision(exact, opts), { apk: false, retained, reason: "no Android or mobile compatibility change" });
+  const otherPolicy = update({ [seo]: source(seo) + "\n// unreviewed path list\n" });
+  assert.equal(decision(otherPolicy, opts).apk, null);
+  const otherRule = update({ [seo]: source(seo), [serving]: source(serving) + "\n// unreviewed shared route\n" });
+  assert.equal(decision(otherRule, opts).apk, null);
+  const oldEdge = update({ [serving]: source(serving), [proxy]: oldCaddy });
+  assert.equal(decision(oldEdge, opts).apk, null);
 });

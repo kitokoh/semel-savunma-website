@@ -66,13 +66,27 @@ individuel sont réservés aux administrateurs authentifiés.
 
 ## Vérifier avec des fichiers fictifs
 
-Tester dans les deux boîtes avec un compte administrateur et une
-adresse de test autorisée. Envoyer un TXT, télécharger depuis
-Envoyés, recevoir un PDF simple puis vérifier le téléchargement
-depuis Reçus. Tester un fichier invalide et une requête surdimensionnée
-sans accepter ni répéter l’envoi. Vérifier que l’ouverture du message
-ou de l’IA ne déclenche pas de téléchargement. Ne pas utiliser le
-courrier réel d’un client.
+Commencer sur une instance de test avec un compte administrateur. Préparer
+un TXT UTF-8 ou un petit PDF inerte, ne contenant que du texte fictif et
+aucune donnée personnelle ou opérationnelle. Vérifier dans un brouillon
+qu’un format non admis ou un fichier fictif surdimensionné est rejeté ; ne
+pas cliquer sur **Envoyer** pour ce contrôle.
+
+Un test réel nécessite deux validations distinctes : la nécessité de
+l’essai, puis l’approbation du brouillon exact (objet, corps et fichiers)
+et de la boîte de test contrôlée qui le recevra. Pour un aller-retour, faire
+également approuver la réponse exacte et sa destination (Info ou Contact).
+Sans ces accords, rester à l’aperçu et aux contrôles sans envoi. Aucun
+envoi vers un client, aucun transfert ni copie à un tiers supplémentaire.
+
+Après approbation, effectuer un aller-retour convenu, sans relance
+automatique. Vérifier l’acceptation locale et la réception distante
+séparément ; télécharger le seul fichier d’essai via **Envoyés**, puis
+celui de la réponse approuvée via **Reçus**. Comparer localement les
+fichiers téléchargés à leurs originaux fictifs. Ouvrir un message ou
+l’aide IA ne doit pas déclencher un téléchargement ni transmettre son
+contenu. Noter uniquement le résultat des étapes, la version et l’heure ;
+n’inscrire aucun contenu, fichier, adresse ni secret dans le compte rendu.
 
 Les tests locaux `python3 -m unittest discover -s scripts -p test_mail_bridge.py`
 et `pnpm vitest run server/mailbox.test.ts` utilisent des fixtures et

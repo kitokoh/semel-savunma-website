@@ -294,6 +294,13 @@ jobs:
           SSH_CONFIG
           chmod 600 ~/.ssh/config
 
+      - name: Check VDS Docker space before runner image builds
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: bash scripts/semel-docker-preflight.sh check
+
       - name: Transfer validated source to the VDS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -356,7 +363,8 @@ jobs:
               --build-arg "VITE_COMMIT_SHA=$GITHUB_SHA" \
               -t "semel-$service:latest" "$context"
           done
-          ssh "${ssh_options[@]}" "$destination" 'test "$(uname -m)" = x86_64 && test "$(df -Pm /var/lib/docker | tail -1 | awk "{print \$4}")" -ge 5120'
+          # Fresh check on the same trusted mount; the earlier result may be stale.
+          bash scripts/semel-docker-preflight.sh check
           docker save semel-app:latest semel-migrate:latest | gzip -1 | \
             ssh "${ssh_options[@]}" "$destination" 'docker load'
           for image in semel-app:latest semel-migrate:latest; do
