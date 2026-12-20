@@ -3,3 +3,8 @@
 # (pnpm 11 moved this out of package.json's "pnpm" field into this file.)
 allowBuilds:
   esbuild: true
+
+# esbuild <=0.24.2 (pulled transitively by drizzle-kit's @esbuild-kit loader)
+# is flagged by pnpm audit; pin the patched line.
+overrides:
+  "esbuild@<=0.24.2": 0.25.12
