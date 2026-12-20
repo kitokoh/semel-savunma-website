@@ -3,6 +3,7 @@ import { BookOpen, ChevronDown, Languages, Search } from "lucide-react";
 import { DICTIONARIES, LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
+import AdminInterfaceLabelsEditor from "./AdminInterfaceLabelsEditor";
 import { interfaceCoverage, searchInterfaceLabels, type TerminologyFilter } from "./admin-terminology-coverage";
 import { explorationCopy } from "./admin-terminology-labels";
 
@@ -153,6 +154,7 @@ export default function AdminTerminology() {
         </h2>
         <p className="mt-2 max-w-3xl text-sm text-paper/75">{labels.description}</p>
       </section>
+      <AdminInterfaceLabelsEditor />
       <section aria-labelledby="terminology-languages" className="rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5">
         <h2 id="terminology-languages" className="flex items-center gap-2 text-lg font-semibold">
           <Languages size={18} aria-hidden="true" />{labels.languages}

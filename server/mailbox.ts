@@ -8,11 +8,13 @@ import { router, adminProcedure } from "./_core/trpc";
 import { env } from "./_core/env";
 import { outboundFetch } from "./_core/fetch";
 import { mailPreferences } from "./services/email";
-import { readIntegration } from "./services/integration-settings";
+import { readIntegration, readMailboxSignature, saveMailboxSignature } from "./services/integration-settings";
+import { MAILBOX_SIGNATURE_LIMIT, normalizeMailboxSignature } from "@shared/mailboxSignatures";
 
 const folder = z.enum(["inbox", "sent"]);
 const account = z.enum(["info","contact","resend"]);
 const localAccount = z.enum(["info","contact"]);
+const signatureOwner = z.object({ account: localAccount, owner: z.uuid() });
 const attachmentIndex = z.number().int().nonnegative().max(MAILBOX_ATTACHMENT_LIMIT - 1);
 const attachmentManifest = z.object({
   index:attachmentIndex,
@@ -175,6 +177,27 @@ export function plainBody(mail: {text?: string | null; html?: string | null}) {
 }
 
 export const mailboxRouter = router({
+  // owner keys the browser query by authenticated identity; it never grants
+  // permission or chooses the database owner. Only ctx.user.id does that.
+  signatureGet: adminProcedure.input(signatureOwner.strict()).query(async ({ctx,input}) => {
+    ctx.c?.header("Cache-Control","private, no-store");
+    if (input.owner !== ctx.user.id) throw new TRPCError({code:"FORBIDDEN"});
+    try { return await readMailboxSignature(ctx.user.id, input.account); }
+    catch { throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"MAILBOX_SIGNATURE_UNAVAILABLE"}); }
+  }),
+  signatureSave: adminProcedure.input(signatureOwner.extend({
+    text: z.string().max(MAILBOX_SIGNATURE_LIMIT * 2)
+      .refine(value => normalizeMailboxSignature(value) !== undefined, "MAILBOX_SIGNATURE_INVALID"),
+    expectedRevision: z.uuid().nullable(),
+  }).strict()).mutation(async ({ctx,input}) => {
+    ctx.c?.header("Cache-Control","private, no-store");
+    if (input.owner !== ctx.user.id) throw new TRPCError({code:"FORBIDDEN"});
+    let saved;
+    try { saved = await saveMailboxSignature(ctx.user.id, input.account, input.text, input.expectedRevision); }
+    catch { throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"MAILBOX_SIGNATURE_UNAVAILABLE"}); }
+    if (!saved) throw new TRPCError({code:"CONFLICT",message:"MAILBOX_SIGNATURE_CHANGED"});
+    return saved;
+  }),
   inboxNotices: adminProcedure.query(({ctx}) => {
     ctx.c?.header("Cache-Control","private, no-store");
     return bridgePath() ? local("inboxNotices", {}, z.object({

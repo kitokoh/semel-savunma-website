@@ -179,3 +179,14 @@ revus de Caddy, du démarrage serveur, des routeurs et des réglages. Toute
 modification ultérieure différente de ces blobs retrouve les contrôles de
 compatibilité ordinaires. L’absence d’une paire d’APK vérifiée ne doit
 pas entraîner une reconstruction implicite pour ce lot web.
+
+### Lot d’administration après #55
+
+Terminologie, signatures Mailbox et demandes entrantes sont internes :
+ils ne changent aucun protocole mobile. Les transitions de routeur,
+du registre d’intégrations et des nouveaux fichiers internes sont
+revues par leurs empreintes exactes, sans exclusion générale. Le
+contrôle conserve la paire d’APK antérieure vérifiée ; une absence de
+paire ou une version imprévue doit bloquer un lot web. Caddy, la
+configuration d’exécution et les verrous de supervision du lot #55
+restent inchangés.

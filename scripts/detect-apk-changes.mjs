@@ -82,6 +82,27 @@ const reviewedMonitoringTransitions = new Map([
   ["server/sentry-monitoring-router.ts", new Set([":344f7b5e54f80cfceeb8539150a081ca1121934b"])],
   ["server/sentry-monitoring-store.ts", new Set([":fc7b9f66f5f16e3f49a9bbd3cb6cee8087b8614e"])],
 ]);
+// Separately reviewed next admin lot, anchored to the retained APK, the
+// currently published web source, or merged #55. Only these exact blobs
+// register internal case/label endpoints or add isolated signature settings.
+const reviewedAdminEditorialTransitions = new Map([
+  ["server/routers.ts", new Set([
+    "1b5f5d3110310dd337ac54b6f4d8a2a8c925e471:5a77bbf36c45b4911a98aae5a0353a0d9c4d400e",
+    "ce16019d11801ef5bb1a99d1593d149e616b3510:5a77bbf36c45b4911a98aae5a0353a0d9c4d400e",
+    "4d7145aa0a326ecba0e2ad3f3c59afb534af949a:5a77bbf36c45b4911a98aae5a0353a0d9c4d400e",
+  ])],
+  ["server/services/integration-settings.ts", new Set([
+    "82b9e5ad0daecd424c568696df5746670e15d0c9:3093602c4917bf549911fb9e2d9e5928336d6e1c",
+    "a90b5db0ff19ef745b2db42c7a9538c662da063d:3093602c4917bf549911fb9e2d9e5928336d6e1c",
+    "f3df94bc408c0904b792f9f03b94248d35af7281:3093602c4917bf549911fb9e2d9e5928336d6e1c",
+  ])],
+  ["server/admin-interface-labels-router.ts", new Set([":250db2c3e2d1b4fa558d20af584df29050662e6c"])],
+  ["server/admin-interface-labels-store.ts", new Set([":02d0adf8f091f08c65b345cb637a892d3dc98521"])],
+  ["shared/admin-interface-labels.ts", new Set([":0136232d22926afc73141e20a307e0927b996713"])],
+  ["shared/mailboxSignatures.ts", new Set([":50c0905d01dbcb44249aa771267251ac5fb51595"])],
+  ["server/admin-inbound-requests.ts", new Set([":b43a04210d870bc06f33fef0e9cdd960a3f75053"])],
+  ["shared/admin-inbound-requests.ts", new Set([":d9c9b958fb3ec681927513bb40ff7888affcc2e1"])],
+]);
 const adminOnlyFiles = new Set([
   "server/admin-communication.ts", "server/admin-communication-probes.ts",
   "server/admin-communication-storage.ts", "server/admin-communication-worker.ts", "shared/admin-communication.ts",
@@ -179,6 +200,7 @@ function compatibilityChange(path, read, blob) {
   if (path === "Caddyfile.production")
     return !reviewedCaddyTransitions.has(blob(path, false) + ":" + blob(path, true));
   if (reviewedMonitoringTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
+  if (reviewedAdminEditorialTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
   const audited = reviewedWebOnly.get(path);
   if (audited && audited.every((expected, index) => expected === blob(path, !!index))) return false;
   if (path === "server/services/integration-settings.ts" &&
