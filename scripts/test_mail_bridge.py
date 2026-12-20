@@ -213,6 +213,45 @@ class MailTests(unittest.TestCase):
         with patch.object(mail, "CONTACT_EXPORT_LIMIT", 1):
             self.assertEqual(self.call("contactsExport"), {"too_many":True})
 
+    def test_contact_probe_checks_schema_only_and_rejects_an_old_table(self):
+        handler = object.__new__(mail.Handler)
+        handler.server = type("Fixtures", (), {"db": self.db})()
+        handler.path = "/contacts-health"
+        traces = []
+        self.db.set_trace_callback(traces.append)
+        try:
+            with patch.object(handler, "send_response") as response, patch.object(handler, "end_headers"), \
+                    patch.object(mail, "handle", side_effect=AssertionError("health must not dispatch data actions")):
+                handler.do_HEAD()
+                response.assert_called_once_with(204)
+            self.assertEqual([statement.lower() for statement in traces], ["pragma table_info(address_book)"])
+            self.db.execute("alter table address_book rename to old_fixture")
+            self.db.execute("create table address_book (email text primary key)")
+            with patch.object(handler, "send_response") as response, patch.object(handler, "end_headers"):
+                handler.do_HEAD()
+                response.assert_called_once_with(503)
+            (mail.MAIL / "info" / "cur").mkdir(exist_ok=True)
+            (mail.MAIL / "contact" / "cur").mkdir(exist_ok=True)
+            handler.path = "/health"
+            with patch.object(handler, "send_response") as response, patch.object(handler, "end_headers"):
+                handler.do_HEAD()
+                response.assert_called_once_with(503)
+        finally:
+            self.db.set_trace_callback(None)
+
+    def test_contact_timestamp_and_category_filters_stay_consistent(self):
+        nanos = 1_978_089_200_123_000_000
+        self.deliver("info", "new", "fixture@example.org", at=nanos)
+        self.scan()
+        expected = nanos // 10**6
+        result = self.call("contactsList", category="general")
+        self.assertEqual(result["data"][0]["first_seen"], expected)
+        self.assertEqual(result["data"][0]["received"], expected)
+        self.assertEqual(self.call("contactsList", category="team")["data"], [])
+        self.assertNotIn("fixture@example.org", self.call("contactsExport", category="team")["csv"])
+        self.assertIn("fixture@example.org", self.call("contactsExport", category="general")["csv"])
+        self.assertEqual(self.call("contactsList", q="İ"*180)["data"], [])
+
     def test_health_checks_private_transport_without_reading_or_sending_messages(self):
         handler = object.__new__(mail.Handler)
         handler.path = "/health"
