@@ -3,6 +3,8 @@ import { request as httpRequest } from "node:http";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
 import { randomUUID } from "node:crypto";
+import { MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_ATTACHMENT_JSON_LIMIT,
+  MAILBOX_ATTACHMENT_TOTAL } from "@shared/mailboxAttachments";
 import type { AppContext } from "./_core/context";
 import { mailboxRouter, plainBody } from "./mailbox";
 import { signedBody, signatureKey } from "../client/src/pages/admin/mailbox-compose";
@@ -202,7 +204,7 @@ test("upload fails closed before send when the private bridge is older than the 
 test("Mail attachments apply a declared ingress cap without invoking the bridge",async()=>{
   const calls = vi.mocked(httpRequest).mock.calls.length;
   const oversized = mailboxRouter.createCaller({user:{role:"admin",id:"staff"},
-    c:{req:{header:()=>String(4_000_000)}}} as unknown as AppContext);
+    c:{req:{header:()=>String(MAILBOX_ATTACHMENT_JSON_LIMIT + 1)}}} as unknown as AppContext);
   await expect(oversized.send({account:"info",to:"office@example.org",subject:"Agenda",body:"Synthetic",nonce:id}))
     .rejects.toMatchObject({code:"PAYLOAD_TOO_LARGE"});
   expect(vi.mocked(httpRequest).mock.calls.length).toBe(calls);
@@ -244,5 +246,111 @@ test("Contacts probes the Unix bridge without depending on optional Resend or fe
     await expect(admin.contactsAvailability()).resolves.toBe("not_configured");
   } finally {
     vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
+  }
+});
+
+test("the attachment-only download cap accepts a 3 MiB file without broadening other bridge responses",async()=>{
+  const bytes = Buffer.alloc(MAILBOX_ATTACHMENT_BYTES,120).toString("base64");
+  let oversized = false;
+  const calls:string[] = [];
+  const stub = (_options:unknown, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(),{
+      setTimeout:()=>req,
+      end:(raw:string)=>{
+        const input = JSON.parse(raw);
+        calls.push(input.action);
+        const payload = input.action==="downloadAttachment"
+          ? JSON.stringify({name:"agenda.txt",mime:"text/plain",index:0,size:MAILBOX_ATTACHMENT_BYTES,base64:bytes})
+          : "x".repeat(3_000_001);
+        const incoming = Object.assign(Readable.from([payload]),{statusCode:200,
+          headers:{"content-length":oversized ? MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT+1 : payload.length}});
+        callback(incoming);
+      },
+    });
+    return req;
+  };
+  vi.mocked(httpRequest).mockImplementation(stub as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  try {
+    const file = await admin.downloadAttachment({account:"info",folder:"inbox",id,index:0});
+    expect(file.size).toBe(MAILBOX_ATTACHMENT_BYTES);
+    expect(file.base64.length).toBe(bytes.length);
+    await expect(admin.list({account:"info",folder:"inbox"})).rejects.toMatchObject({code:"BAD_GATEWAY"});
+    oversized=true;
+    await expect(admin.downloadAttachment({account:"info",folder:"inbox",id,index:0}))
+      .rejects.toMatchObject({code:"BAD_GATEWAY"});
+    expect(calls).toEqual(["downloadAttachment","list","downloadAttachment"]);
+  } finally {
+    vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
+  }
+});
+
+test("larger attachments are sent only after bridge capability; explicit SMTP refusals remain actionable",async()=>{
+  const encoded = (size:number)=>Buffer.alloc(size,120).toString("base64");
+  const calls:string[] = [];
+  let upgraded = false;
+  let rejectSmtp = false;
+  const stub = (_options:unknown, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(),{
+      setTimeout:()=>req,
+      end:(raw:string)=>{
+        const input = JSON.parse(raw);
+        calls.push(input.action);
+        const capability = input.action==="attachmentCapability";
+        const data = capability ? (upgraded ? {version:1,fileBytes:MAILBOX_ATTACHMENT_BYTES,totalBytes:MAILBOX_ATTACHMENT_TOTAL}
+          : {version:1}) : rejectSmtp ? {reason:"ATTACHMENT_SMTP_SIZE"} : {id};
+        callback(Object.assign(Readable.from([JSON.stringify(data)]),{statusCode:!capability&&rejectSmtp?413:200}));
+      },
+    });
+    return req;
+  };
+  vi.mocked(httpRequest).mockImplementation(stub as unknown as typeof httpRequest);
+  vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
+  const draft={account:"info" as const,to:"office@example.org",subject:"Agenda",body:"Mock notes",nonce:id,attachments:[
+    {name:"agenda.txt",base64:encoded(MAILBOX_ATTACHMENT_BYTES)},
+    {name:"minutes.txt",base64:encoded(MAILBOX_ATTACHMENT_TOTAL-MAILBOX_ATTACHMENT_BYTES)},
+  ]};
+  try {
+    await expect(admin.send(draft)).rejects.toMatchObject({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_BRIDGE_LIMIT"});
+    expect(calls).toEqual(["attachmentCapability"]);
+    upgraded=true;
+    await expect(admin.send(draft)).resolves.toEqual({id});
+    rejectSmtp=true;
+    await expect(admin.send(draft)).rejects.toMatchObject({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_SMTP_SIZE"});
+    expect(calls).toEqual(["attachmentCapability","attachmentCapability","send","attachmentCapability","send"]);
+  } finally {
+    vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
+  }
+});
+
+test("the authorized alert status only returns private counts and is explicitly not cached", async () => {
+  const header = vi.fn();
+  const notices = mailboxRouter.createCaller({ user:{role:"admin",id:"staff"}, c:{header} } as unknown as AppContext);
+  const channel = "/run/semel-mail/test-only.sock";
+  const forwarded: unknown[] = [];
+  const responseFixture = { generation:1_798_089_200_000, info:12, contact:0, subject:"not on the wire" };
+  const request = (_options:unknown, callback:(incoming:Readable)=>void) => {
+    const req = Object.assign(new EventEmitter(), {
+      setTimeout: () => req,
+      end: (raw:string) => {
+        forwarded.push(JSON.parse(raw));
+        callback(Object.assign(Readable.from([JSON.stringify(responseFixture)]), { statusCode:200 }));
+      },
+    });
+    return req;
+  };
+  try {
+    vi.stubEnv("SEMEL_MAIL_BRIDGE", "");
+    await expect(notices.inboxNotices()).resolves.toBeNull();
+    await expect(caller("user").inboxNotices()).rejects.toMatchObject({code:"FORBIDDEN"});
+    expect(forwarded).toEqual([]);
+    vi.stubEnv("SEMEL_MAIL_BRIDGE", channel);
+    vi.mocked(httpRequest).mockImplementation(request as unknown as typeof httpRequest);
+    await expect(notices.inboxNotices()).resolves.toEqual({ generation:1_798_089_200_000, info:12, contact:0 });
+    expect(forwarded).toEqual([{action:"inboxNotices"}]);
+    expect(header).toHaveBeenCalledWith("Cache-Control","private, no-store");
+  } finally {
+    vi.unstubAllEnvs();
+    vi.mocked(httpRequest).mockReset();
   }
 });

@@ -29,3 +29,20 @@ Validation sans vrais courriels :
 PYTHONPATH=scripts python3 -m unittest discover -s scripts -p 'test_mailbox_notices.py'
 pnpm exec vitest run server/mailbox-notices.test.ts client/src/pages/admin/mailbox-alerts-state.test.ts
 ```
+
+La cloche **Notifications Mailbox** reste visible pour les administrateurs
+même pendant la vérification, sans pont configuré ou en cas de
+déconnexion. Le relevé doit avoir abouti pour afficher le compteur
+d’alertes non lues. Une vérification en échec ou suspendue masque ce
+compteur jusqu’au rétablissement. Les quatre états sont annoncés aux
+lecteurs d’écran ; **Activité récente** reste une commande distincte.
+Le panneau s’aligne sous la barre sur écran étroit et s’adapte à la
+lecture de droite à gauche. Une vérification peut être relancée sans
+ouvrir la boîte de réception.
+
+Marquer les alertes comme lues ne change pas l’état des courriels. Le
+bouton **Tester le son dans cet onglet** joue une tonalité locale après
+un clic, même si le serveur de messagerie est indisponible. Il n’active
+pas le son des alertes et n’envoie ni courriel ni notification serveur.
+Le son des alertes reste coupé tant que l’administrateur ne l’active pas
+explicitement dans ce navigateur.

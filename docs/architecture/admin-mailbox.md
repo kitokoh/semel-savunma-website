@@ -75,7 +75,8 @@ super-administrateur peut entrer, remplacer ou supprimer une clé dédiée. Le
 champ est masqué et ne relit jamais la clé ; la base la conserve chiffrée dans une
 intégration distincte. Ne jamais la coller dans une conversation ni dans Git.
 Avant l'activation, confirmer les deux réglages chez le fournisseur : compte
-exclusivement gratuit sans facturation et conservation désactivée (ZDR). Le
+exclusivement gratuit et, selon le fournisseur, conservation désactivée (ZDR)
+ou absence de collecte et de journalisation supplémentaire. Le
 panneau indique la configuration locale, pas le plan, le quota ni la disponibilité
 réelle. Enregistrer la clé ne teste pas le fournisseur ni ne transmet un message.
 Si besoin, essayer ensuite un brouillon à partir de consignes fictives en optant
@@ -84,17 +85,16 @@ explicitement pour le fournisseur.
 Le même onglet comporte des consignes de rédaction : ton, longueur,
 présentation et langue. Le super-administrateur peut enregistrer ces choix
 prédéfinis. Ils s'appliquent aux brouillons à partir de notes créés sur le
-serveur SEMEL, OpenRouter ou Groq. Ces réglages de style génériques
+serveur SEMEL ou auprès d’un fournisseur externe autorisé. Ces réglages de style génériques
 accompagnent les seules notes approuvées lorsqu'un service externe est choisi.
 Ils ne modifient ni les limites de confidentialité du modèle, ni les outils
 qui traitent le courrier localement dans le navigateur. Une courte consigne personnalisée (280 caractères maximum)
 est réservée au modèle local sur le serveur et ne doit contenir aucune donnée
 personnelle ou confidentielle. Elle est traitée comme contexte utilisateur non
-fiable, jamais comme une règle système ni une donnée transmise à OpenRouter ou
-Groq. Aucune consigne système libre ne peut être injectée par ce panneau.
+fiable, jamais comme une règle système ni une donnée transmise à un fournisseur externe. Aucune consigne système libre ne peut être injectée par ce panneau.
 
 
-Pour une installation gérée par le serveur, les variables ci-dessous restent
+Pour OpenRouter et Groq seulement, les variables ci-dessous restent
 vides/désactivées par défaut dans Docker Compose. Une clé configurée dans
 l'environnement n'est utilisée qu'en l'absence d'un réglage dans le panneau.
 Désactiver le fournisseur dans le panneau crée une priorité durable, même si une
@@ -121,6 +121,43 @@ Ne pas réutiliser la clé d'une intégration antérieure. Prérequis par fourni
   l'option sans cette vérification.
   [Quota Free](https://console.groq.com/docs/rate-limits) ·
   [Contrôles des données](https://console.groq.com/docs/your-data).
+
+- **Cloudflare Workers AI Free** : uniquement depuis le panneau, avec l’ID du
+  compte et un jeton API limité à Workers AI et à ce compte. Confirmer l’offre
+  **Workers Free** (ni Workers Paid, ni AI Gateway). Le quota fournisseur est de
+  10 000 neurones par jour et la version Free bloque les requêtes au-delà de
+  l’allocation. SEMEL ne vérifie pas la facturation du compte avec ce jeton
+  limité : désactiver avant tout passage au plan payant. L’API appelle directement
+  le modèle fixe @cf/openai/gpt-oss-20b, sans passerelle, sans cache facultatif et
+  sans nouvelle tentative. Sa réponse est validée localement.
+  [Tarifs et quotas](https://developers.cloudflare.com/workers-ai/platform/pricing/) ·
+  [Modèle](https://developers.cloudflare.com/workers-ai/models/gpt-oss-20b/) ·
+  [Données](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+- **IBM watsonx.ai Runtime Lite** : option distincte réservée à Francfort
+  (eu-de), avec ID de projet, CRN de l’instance Runtime et clé du service ID IAM
+  dédié. Accorder uniquement l’accès au projet et les droits de lecture de
+  l’instance et d’inférence nécessaires ; aucun droit d’administration de
+  compte ou de facturation. La création d’un compte IBM peut demander une carte
+  pour vérification. Utiliser un projet de brouillons génériques sans
+  conservation du résultat et sans suivi watsonx.governance. Avant chaque
+  brouillon, SEMEL obtient un jeton IAM et vérifie que le projet correspond à une
+  seule instance active, de CRN exactement identique et dont le plan est
+  littéralement Lite. Les notes ne sont jamais envoyées lors de ces vérifications ;
+  si la preuve manque ou si une offre payante est détectée, SEMEL bloque l’appel.
+  Aucun résultat positif n’est mis en cache. Sans modifier le plan pendant
+  l’utilisation, le quota Lite est de 300 000 jetons par mois, avec blocage après
+  épuisement. L’inférence n’utilise que le modèle ibm/granite-4-h-small.
+  [Plan Runtime](https://cloud.ibm.com/catalog/services/watsonxai-runtime) ·
+  [Quota](https://www.ibm.com/docs/en/watsonx/saas?topic=platform-monitoring-account-resource-usage) ·
+  [API de vérification](https://cloud.ibm.com/docs/apis/machine-learning) ·
+  [API d’inférence et versions](https://cloud.ibm.com/docs/apis/watsonx-ai) ·
+  [Modèles par région](https://www.ibm.com/docs/en/watsonx/saas?topic=services-regional-availability-features) ·
+  [Données](https://www.ibm.com/docs/en/watsonx/saas?topic=watsonx-security-foundation-models).
+
+Cloudflare et IBM n’ont pas de clé de secours définie par l’environnement. Pour
+limiter les erreurs et les abus, le serveur borne aussi les essais à 30 par
+fournisseur et par jour UTC, par processus. Cette limite ne remplace pas les
+conditions de gratuité et ne couvre pas les appels d’autres applications.
 
 Un fournisseur externe traite les notes hors de l'infrastructure SEMEL même
 lorsque ZDR est actif et peut conserver des métadonnées de service. Les quotas

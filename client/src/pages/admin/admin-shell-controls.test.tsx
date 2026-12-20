@@ -165,6 +165,7 @@ test("the access-denied shell does not advertise admin destinations or drawer co
   const html = renderToStaticMarkup(<AdminShell>Access denied fixture</AdminShell>);
   expect(html).toContain("Access denied fixture");
   expect(html).not.toContain('href="/admin/mailbox"');
+  expect(html).not.toContain('aria-label="Notifications Mailbox"');
   expect(html).not.toContain('aria-haspopup="dialog"');
 });
 

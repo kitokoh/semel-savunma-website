@@ -9,7 +9,7 @@
 (mailbox_upload_limit) {
   @mailbox_send path_regexp mailbox_send ^/trpc/([^/]*,)?mailbox[.]send(,.*)?$
   request_body @mailbox_send {
-    max_size 3500000
+    max_size 7800000
   }
 }
 

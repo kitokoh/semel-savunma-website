@@ -9,7 +9,7 @@ import { env } from "../_core/env";
  * d identité, préfixé par « oauth. » (oauth.google, oauth.facebook…).
  */
 export type MessagingProvider = "resend" | "whatsapp" | "firebase";
-export type MailDraftIntegrationProvider = "maildraft.openrouter" | "maildraft.groq" | "maildraft.editorial";
+export type MailDraftIntegrationProvider = "maildraft.openrouter" | "maildraft.groq" | "maildraft.cloudflare" | "maildraft.ibm" | "maildraft.editorial";
 export type IntegrationProvider = MessagingProvider | MailDraftIntegrationProvider | "openrouter" | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
