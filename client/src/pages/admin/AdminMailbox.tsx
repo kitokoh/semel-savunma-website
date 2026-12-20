@@ -14,7 +14,8 @@ import { AdminShell } from "./AdminDashboard";
 import { mailCopy } from "./mailCopy";
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { MailboxContacts, contactCopy } from "./MailboxContacts";
-import { attachmentCopy, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
+import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
+import { attachmentErrorCode, type AttachmentIssue } from "@shared/mailboxAttachments";
 
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const plain = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
@@ -31,6 +32,7 @@ export default function AdminMailbox() {
   const attachmentsText = attachmentCopy(locale);
   const [encodingFiles,setEncodingFiles] = useState(false);
   const [attachmentError,setAttachmentError] = useState(false);
+  const [attachmentSelectionIssue,setAttachmentSelectionIssue] = useState<AttachmentIssue>();
   const preparingFiles = useRef(false);
   const cloud = cloudDraftCopy[locale];
   const { user } = useAuth();
@@ -89,7 +91,7 @@ export default function AdminMailbox() {
   }
   const utils = trpc.useUtils();
   const send = trpc.mailbox.send.useMutation({retry:false,gcTime:0,onSuccess:()=>{
-    edit(undefined); setDraftEngine(undefined); resetSuggestion(); select(""); setPages([]); setFolder("sent");
+    edit(undefined); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); select(""); setPages([]); setFolder("sent");
     notify("Postfix · "+c.queued);
     void utils.mailbox.list.invalidate();
     void utils.mailbox.contactsList.invalidate();
@@ -97,9 +99,10 @@ export default function AdminMailbox() {
   const busy = send.isPending || encodingFiles;
   const proxyResponse = send.error instanceof TRPCClientError ? send.error.meta?.response : undefined;
   const rejectedSize = send.error?.data?.httpStatus===413 || (proxyResponse instanceof Response && proxyResponse.status===413);
+  const rejectedAttachment = attachmentErrorCode(send.error?.message) ?? (rejectedSize ? "ATTACHMENT_GATEWAY_LIMIT" : undefined);
   function leave() {
     if (busy || (draft && !window.confirm(c.discard))) return false;
-    edit(undefined); setAttachmentError(false); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(""); notify("");
+    edit(undefined); setAttachmentError(false); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(""); notify("");
     return true;
   }
   function compose(reply:boolean, body = "") {
@@ -114,7 +117,7 @@ export default function AdminMailbox() {
     send.reset();
   }
   async function submitDraft() {
-    if (!draft || remote || busy || preparingFiles.current || bodyToSend.length > 50000) return;
+    if (!draft || remote || busy || preparingFiles.current || attachmentSelectionIssue || bodyToSend.length > 50000) return;
     preparingFiles.current = true;
     setAttachmentError(false);
     setEncodingFiles(true);
@@ -276,7 +279,9 @@ export default function AdminMailbox() {
           </details>
           <label className="block">{c.body}<textarea dir="auto" className={field+" min-h-48"} required maxLength={50000}
             value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
-          <MailboxAttachmentPicker files={draft.files} change={files=>{setAttachmentError(false);update({files});}} />
+          <MailboxAttachmentPicker files={draft.files} issue={attachmentSelectionIssue}
+            onIssue={issue=>{setAttachmentSelectionIssue(issue);setAttachmentError(false);send.reset();}}
+            change={files=>{setAttachmentError(false);update({files});}} />
           {!!signature.trim() && <div className="rounded border border-paper/15 px-3 py-2">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={draft.withSignature} onChange={e=>update({withSignature:e.target.checked})}/>
@@ -287,11 +292,10 @@ export default function AdminMailbox() {
         </fieldset>
         {bodyToSend.length > 50000 && <p role="alert" className="text-amber-200">{u.tooLong}</p>}
         {encodingFiles && <p role="status" className="text-sm text-paper/75">{attachmentsText.preparing}</p>}
-        {rejectedSize ? <p role="alert" className="text-amber-200">{attachmentsText.proxyLimit}</p>
-          : (attachmentError || send.error?.message === "ATTACHMENT_INVALID" || send.error?.message === "ATTACHMENT_LIMIT")
-            ? <p role="alert" className="text-amber-200">{attachmentsText.invalid}</p>
-            : send.error && <p role="alert">{c.error}</p>}
-        <button type="submit" className={primary} disabled={busy || bodyToSend.length > 50000 || !draft.body.trim() || !draft.subject.trim()}>{send.isPending?t("adm.loading"):c.send}</button>
+        {rejectedAttachment ? <p role="alert" className="text-amber-200">{attachmentIssueMessage(locale,rejectedAttachment)}</p>
+          : attachmentError ? <p role="alert" className="text-amber-200">{attachmentsText.invalid}</p>
+            : send.error && <p role="alert">{attachmentsText.unknown}</p>}
+        <button type="submit" className={primary} disabled={busy || !!attachmentSelectionIssue || bodyToSend.length > 50000 || !draft.body.trim() || !draft.subject.trim()}>{send.isPending?t("adm.loading"):c.send}</button>
         <button type="button" className={plain} disabled={busy} onClick={leave}>{c.close}</button>
       </form> : selected ? <article className={card+" space-y-4 [overflow-wrap:anywhere]"}>
         <h3 className="text-xl font-semibold" dir="auto">{selected.subject || "—"}</h3>

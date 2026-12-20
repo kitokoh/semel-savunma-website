@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -185,4 +185,20 @@ test("renaming a mobile input into a web-only path is still a native deletion", 
   const { update, decision } = repo(t);
   const now = update({ "mobile/lib/app.dart": null, "client/src/app.dart": "void main() {}" });
   assert.equal(decision(now).apk, true);
+});
+
+test("only exact reviewed Mailbox upload limits retain Android artifacts", t => {
+  const { git, update, decision } = repo(t);
+  const newCaddy = readFileSync(new URL("../Caddyfile.production", import.meta.url), "utf8");
+  const oldCaddy = newCaddy.replace("max_size 7800000","max_size 3500000");
+  assert.match(newCaddy, /mailbox_send path_regexp mailbox_send \^\/trpc\//);
+  assert.equal(newCaddy.split(oldCaddy.replace("max_size 3500000","max_size 7800000")).length, 2);
+  const source = update({"Caddyfile.production":oldCaddy});
+  assert.equal(git("rev-parse",source+":Caddyfile.production"),"f7076fbaeb6302912c1a809ca5f27983f464a323");
+  const upgraded = update({"Caddyfile.production":newCaddy});
+  assert.equal(git("rev-parse",upgraded+":Caddyfile.production"),"4f33a677614a2996fd60e914095a68a8eee95fd1");
+  assert.equal(decision(upgraded,{before:source}).apk,false);
+  const nativeProxyChange = update({"Caddyfile.production":newCaddy.replace("mailbox[.]send","mobile[.]latest")});
+  assert.equal(decision(nativeProxyChange,{before:upgraded}).apk,true);
+  assert.equal(decision(nativeProxyChange,{before:source,requireRetain:true}).apk,null);
 });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAILBOX_ATTACHMENT_BASE64, MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT_JSON_LIMIT,
-  MAILBOX_ATTACHMENT_LIMIT, MAILBOX_ATTACHMENT_MIME_TYPES, MAILBOX_ATTACHMENT_TOTAL,
-  attachmentSize } from "@shared/mailboxAttachments";
+  MAILBOX_ATTACHMENT_LIMIT, MAILBOX_ATTACHMENT_MIME_TYPES,
+  MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_MIB, attachmentErrorCode, attachmentIssueForFiles, attachmentSize } from "@shared/mailboxAttachments";
 import { request as httpRequest } from "node:http";
 import { TRPCError } from "@trpc/server";
 import { router, adminProcedure } from "./_core/trpc";
@@ -22,24 +22,20 @@ const attachmentManifest = z.object({
 });
 const attachmentData = attachmentManifest.extend({base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)})
   .refine(a=>attachmentSize(a.base64)===a.size);
-const upload = z.object({name:z.string().min(1).max(255),base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)});
-const uploads = z.array(upload).max(MAILBOX_ATTACHMENT_LIMIT).superRefine((files, ctx)=>{
-  let sum = 0;
-  for (const file of files) {
-    const size = attachmentSize(file.base64);
-    if (!size || size > MAILBOX_ATTACHMENT_BYTES) {
-      ctx.addIssue({code:"custom",message:"ATTACHMENT_INVALID"}); return;
-    }
-    sum += size;
-  }
-  if (sum > MAILBOX_ATTACHMENT_TOTAL) ctx.addIssue({code:"custom",message:"ATTACHMENT_LIMIT"});
+const upload = z.object({
+  name:z.string().min(1,{error:"ATTACHMENT_FORMAT"}).max(255,{error:"ATTACHMENT_FORMAT"}),
+  base64:z.string().max(MAILBOX_ATTACHMENT_BASE64,{error:"ATTACHMENT_FILE_SIZE"}),
+});
+const uploads = z.array(upload).max(MAILBOX_ATTACHMENT_LIMIT,{error:"ATTACHMENT_COUNT"}).superRefine((files, ctx)=>{
+  const issue = attachmentIssueForFiles(files.map(file=>({name:file.name,size:attachmentSize(file.base64)})));
+  if (issue) ctx.addIssue({code:"custom",message:issue});
 });
 const mailSend = adminProcedure.use(({ctx,next})=>{
   // Check the declared size before loading the tRPC input. The private
   // socket has an independent cap and the VDS proxy caps streaming bodies.
   const length = ctx.c?.req.header("content-length");
   if (length && Number(length) > MAILBOX_ATTACHMENT_JSON_LIMIT)
-    throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_LIMIT"});
+    throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_GATEWAY_LIMIT"});
   return next();
 });
 const bridgePath = () => process.env.SEMEL_MAIL_BRIDGE;
@@ -74,22 +70,36 @@ async function local<T>(action: string, input: object, schema: z.ZodType<T>): Pr
   if (!bridge) throw new TRPCError({code:"PRECONDITION_FAILED",message:"VDS"});
   const body = JSON.stringify({...input,action});
   const length = Buffer.byteLength(body);
-  if (length > MAILBOX_ATTACHMENT_JSON_LIMIT) throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_LIMIT"});
+  const outgoingLimit = action === "send" ? MAILBOX_ATTACHMENT_JSON_LIMIT : 3_500_000;
+  if (length > outgoingLimit) throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_GATEWAY_LIMIT"});
   return new Promise<T>((resolve,reject) => {
     const fail = () => reject(new TRPCError({code:"BAD_GATEWAY",message:"VDS"}));
     const req = httpRequest({socketPath:bridge,method:"POST",path:"/",
       headers:{"Content-Length":length,"Content-Type":"application/json"}}, res => {
       let raw = "";
+      let downloadBytes = 0;
+      const download = action === "downloadAttachment";
+      const cap = download ? MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT : 3_000_000;
+      if (download && Number(res.headers?.["content-length"]) > cap) {
+        res.destroy(); fail(); return;
+      }
       res.setEncoding("utf8");
       res.on("data", chunk => {
+        if (download) downloadBytes += Buffer.byteLength(chunk);
+        if (download ? downloadBytes > cap : raw.length + chunk.length > cap) {
+          res.destroy(); fail(); return;
+        }
         raw += chunk;
-        if (raw.length > 3_000_000) { res.destroy(); fail(); }
       });
       res.on("error",fail);
       res.on("end", () => {
         if (res.statusCode === 404) return reject(new TRPCError({code:"NOT_FOUND",message:"VDS"}));
-        if (res.statusCode === 413) return reject(new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_LIMIT"}));
-        if (res.statusCode === 415) return reject(new TRPCError({code:"BAD_REQUEST",message:"ATTACHMENT_INVALID"}));
+        if (res.statusCode === 413 || res.statusCode === 415 || res.statusCode === 422) {
+          let reason;
+          try {reason=attachmentErrorCode(JSON.parse(raw).reason);} catch { /* legacy HTML response */ }
+          return reject(new TRPCError({code:res.statusCode===413 ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST",
+            message:reason ?? (res.statusCode===413 ? "ATTACHMENT_GATEWAY_LIMIT" : "ATTACHMENT_FORMAT")}));
+        }
         if (res.statusCode !== 200) return fail();
         try { resolve(schema.parse(JSON.parse(raw))); } catch { fail(); }
       });
@@ -225,11 +235,18 @@ export const mailboxRouter = router({
     attachments:uploads.optional(),
   })).mutation(async ({input}) => {
     if (input.account !== "resend") {
-      if (input.attachments?.length)
-        await local("attachmentCapability",{account:input.account},z.object({version:z.literal(1)}));
+      if (input.attachments?.length) {
+        const capability = await local("attachmentCapability",{account:input.account},
+          z.object({version:z.literal(1),fileBytes:z.int().positive().optional(),totalBytes:z.int().positive().optional()}));
+        const sizes = input.attachments.map(file=>attachmentSize(file.base64));
+        if (sizes.some(size=>size>(capability.fileBytes ?? MAILBOX_MIB)) ||
+            sizes.reduce((sum,size)=>sum+size,0)>(capability.totalBytes ?? 2*MAILBOX_MIB)) {
+          throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_BRIDGE_LIMIT"});
+        }
+      }
       return local("send",input,z.object({id:z.uuid()}));
     }
-    if (input.attachments?.length) throw new TRPCError({code:"BAD_REQUEST",message:"ATTACHMENT_INVALID"});
+    if (input.attachments?.length) throw new TRPCError({code:"BAD_REQUEST",message:"ATTACHMENT_FORMAT"});
     const {apiKey,from} = await mailboxPreferences();
     if (!from || /[\r\n]/.test(from)) throw new TRPCError({code:"BAD_REQUEST",message:"CONFIG"});
     return request(resend + "/emails", apiKey, z.object({id:z.uuid()}), {

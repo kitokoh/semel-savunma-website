@@ -34,16 +34,19 @@ CONTACT_CLASSES = ("general", "administrative", "team", "other")
 CONTACT_PAGE = 25
 CONTACT_EXPORT_LIMIT = 5000
 ATTACHMENT_COUNT = 3
-ATTACHMENT_BYTES = 1024 * 1024
-ATTACHMENT_TOTAL = 2 * 1024 * 1024
-REQUEST_BYTES = 3_500_000
+ATTACHMENT_BYTES = 3 * 1024 * 1024
+ATTACHMENT_TOTAL = 5 * 1024 * 1024
+REQUEST_BYTES = 7_800_000
+OTHER_REQUEST_BYTES = 3_500_000
 MAIL_READ_BYTES = 12_000_000
 MIME_PARTS_LIMIT = 64
 ATTACHMENT_TYPES = {".pdf": "application/pdf", ".png": "image/png",
                     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".txt": "text/plain"}
 
 class AttachmentError(ValueError):
-    pass
+    def __init__(self, reason="ATTACHMENT_FORMAT", status=415):
+        super().__init__(reason)
+        self.reason, self.status = reason, status
 
 
 MAX_HEADER_BYTES = 65536
@@ -347,16 +350,20 @@ def allowed_attachment(raw, mime):
 
 
 def upload_attachments(value):
-    if type(value) is not list or len(value) > ATTACHMENT_COUNT:
+    if type(value) is not list:
         raise AttachmentError()
+    if len(value) > ATTACHMENT_COUNT:
+        raise AttachmentError("ATTACHMENT_COUNT", 413)
     result, size = [], 0
     for item in value:
         if type(item) is not dict or set(item) != {"name", "base64"}:
             raise AttachmentError()
         name, mime = safe_attachment_name(item["name"])
         encoded = item["base64"]
-        if not isinstance(encoded, str) or len(encoded) > ((ATTACHMENT_BYTES + 2) // 3 * 4):
+        if not isinstance(encoded, str):
             raise AttachmentError()
+        if len(encoded) > ((ATTACHMENT_BYTES + 2) // 3 * 4):
+            raise AttachmentError("ATTACHMENT_FILE_SIZE", 413)
         try:
             raw = base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error):
@@ -365,7 +372,7 @@ def upload_attachments(value):
             raise AttachmentError()
         size += len(raw)
         if size > ATTACHMENT_TOTAL:
-            raise AttachmentError()
+            raise AttachmentError("ATTACHMENT_TOTAL_SIZE", 413)
         result.append((name, mime, raw))
     return result
 
@@ -529,6 +536,18 @@ class Relay(smtplib.SMTP):
         return code, reply
 
 
+def smtp_attachment_limit(relay, message):
+    # SIZE is a property of the local relay, not a claim about the recipient's
+    # quota. Check the MIME wire size including encoding and the body.
+    relay.ehlo_or_helo_if_needed()
+    features = relay.esmtp_features
+    announced = features.get("size", "") if isinstance(features, dict) else ""
+    if isinstance(announced, str) and re.fullmatch(r"\s*[0-9]{1,12}\s*", announced):
+        limit = int(announced)
+        if limit > 0 and len(message.as_bytes(policy=policy.SMTP)) > limit:
+            raise AttachmentError("ATTACHMENT_SMTP_SIZE", 413)
+
+
 def submit(db, account, data):
     key = str(uuid.UUID(data["nonce"]))
     dest, subject, body = data["to"], data["subject"], data["body"]
@@ -559,6 +578,8 @@ def submit(db, account, data):
         code, _ = relay.connect("localhost")
         if code != 220:
             raise ConnectionError()
+        if attachments:
+            smtp_attachment_limit(relay, msg)
         with db:
             db.execute("insert into sent values (?,?,?,?,?,?,?,?)",
                        (key, account, stamp, dest, subject, body, "", "unknown"))
@@ -567,9 +588,12 @@ def submit(db, account, data):
                            [(key, i, name, mime, raw) for i, (name, mime, raw) in enumerate(attachments)])
         try:
             relay.send_message(msg, from_addr=account + DOMAIN, to_addrs=[dest])
-        except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused):
+        except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused) as error:
             db.execute("delete from sent where id=?", (key,))
             db.commit()
+            if attachments and getattr(error, "smtp_code", None) == 552:
+                # Do not echo SMTP text or guess a downstream mailbox quota.
+                raise AttachmentError("ATTACHMENT_SMTP_REJECTED", 422) from None
             raise
         db.execute("update sent set queue=?,status='queued' where id=?", (relay.queue, key))
         db.commit()
@@ -604,7 +628,7 @@ def handle(db, data):
     if account not in ACCOUNTS:
         raise ValueError()
     if data["action"] == "attachmentCapability":
-        return {"version": 1}
+        return {"version": 1, "fileBytes": ATTACHMENT_BYTES, "totalBytes": ATTACHMENT_TOTAL}
     if data["action"] == "send":
         return submit(db, account, data)
     action, folder = data["action"], data["folder"]
@@ -677,17 +701,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(503)
         self.end_headers()
 
+    def json_response(self, status, result):
+        payload = json.dumps(result, ensure_ascii=False).encode("utf-8", errors="replace")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
     def do_POST(self):
         try:
             n = int(self.headers["Content-Length"])
             if not 0 < n <= REQUEST_BYTES:
-                self.send_error(413)
-                return
-            result = handle(self.server.db, json.loads(self.rfile.read(n)))
-            payload = json.dumps(result, ensure_ascii=False).encode("utf-8", errors="replace")
-        except AttachmentError:
-            self.server.db.rollback()
-            self.send_error(415)
+                raise AttachmentError("ATTACHMENT_GATEWAY_LIMIT", 413)
+            data = json.loads(self.rfile.read(n))
+            if data.get("action") != "send" and n > OTHER_REQUEST_BYTES:
+                raise AttachmentError("ATTACHMENT_GATEWAY_LIMIT", 413)
+            result = handle(self.server.db, data)
+        except AttachmentError as error:
+            # A pre-read size refusal must not touch SQLite at all.
+            if error.reason != "ATTACHMENT_GATEWAY_LIMIT":
+                self.server.db.rollback()
+            self.json_response(error.status, {"reason": error.reason})
             return
         except FileNotFoundError:
             self.server.db.rollback()
@@ -697,11 +732,7 @@ class Handler(BaseHTTPRequestHandler):
             self.server.db.rollback()
             self.send_error(502)
             return
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+        self.json_response(200, result)
 
 
 class MailServer(socketserver.UnixStreamServer):
