@@ -1,3 +1,4 @@
+import { ADMIN_TERMINOLOGY_PATH } from "./pages/admin/admin-terminology-coverage";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
@@ -58,6 +59,7 @@ const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
 const AdminEmails = lazy(() => import("./pages/admin/AdminEmails"));
 const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
 const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox"));
+const AdminTerminology = lazy(() => import("./pages/admin/AdminTerminology"));
 const AdminLoginProviders = lazy(() => import("./pages/admin/AdminLoginProviders"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
@@ -371,6 +373,9 @@ function LocalizedRoutes() {
           <AdminOnly>
             <AdminProducts />
           </AdminOnly>
+        </Route>
+        <Route path={ADMIN_TERMINOLOGY_PATH}>
+          <AdminOnly><AdminTerminology /></AdminOnly>
         </Route>
         <Route path="/admin/kullanicilar">
           <AdminOnly>
