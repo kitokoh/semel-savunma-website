@@ -4,12 +4,23 @@
   default_sni 193.111.76.178
 }
 
+# Apply only to Mailbox send requests, including batched tRPC procedure paths.
+# Leave catalogue/media and other upload routes at their existing limits.
+(mailbox_upload_limit) {
+  @mailbox_send path_regexp mailbox_send ^/trpc/([^/]*,)?mailbox[.]send(,.*)?$
+  request_body @mailbox_send {
+    max_size 3500000
+  }
+}
+
 semelsavunma.com, www.semelsavunma.com {
+  import mailbox_upload_limit
   encode zstd gzip
   reverse_proxy app:3000
 }
 
 www.semelsavunma.com.tr, semelsavunma.com.tr {
+  import mailbox_upload_limit
   reverse_proxy app:3000
 }
 
@@ -18,6 +29,7 @@ mail.semelsavunma.com.tr {
 }
 
 193.111.76.178 {
+  import mailbox_upload_limit
   tls {
     issuer acme {
       profile shortlived

@@ -36,8 +36,7 @@ export default function AdminPrices() {
 
   return <AdminShell>
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><p className="eyebrow mb-1">{t("adm.navCatalog")}</p><h2 className="font-display text-2xl font-semibold text-paper">{t("adm.prices")}</h2>
-        <p className="mt-2 max-w-2xl text-sm text-paper/55">{t("adm.pricePrivateHint")}</p></div>
+      <p className="max-w-2xl text-sm text-paper/55">{t("adm.pricePrivateHint")}</p>
       <div className="border border-paper/15 bg-steel px-4 py-3"><span className="font-mono text-2xl text-paper">{activeCount}</span><span className="ms-2 text-xs text-paper/45">{t("adm.currentPrices")}</span></div>
     </div>
 

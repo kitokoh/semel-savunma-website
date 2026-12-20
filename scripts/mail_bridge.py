@@ -1,5 +1,8 @@
 """Read only Semel Maildirs. Submit via the existing local Postfix socket."""
+import base64
+import binascii
 import csv
+import hashlib
 import io
 import json
 import os
@@ -30,6 +33,19 @@ CONTACT_STATES = ("new", "reviewed", "archived")
 CONTACT_CLASSES = ("general", "administrative", "team", "other")
 CONTACT_PAGE = 25
 CONTACT_EXPORT_LIMIT = 5000
+ATTACHMENT_COUNT = 3
+ATTACHMENT_BYTES = 1024 * 1024
+ATTACHMENT_TOTAL = 2 * 1024 * 1024
+REQUEST_BYTES = 3_500_000
+MAIL_READ_BYTES = 12_000_000
+MIME_PARTS_LIMIT = 64
+ATTACHMENT_TYPES = {".pdf": "application/pdf", ".png": "image/png",
+                    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".txt": "text/plain"}
+
+class AttachmentError(ValueError):
+    pass
+
+
 MAX_HEADER_BYTES = 65536
 MAX_HEADER_LINE_BYTES = 1000
 # Apply a small overlap to survive a Maildir new → cur move mid scan.
@@ -108,6 +124,24 @@ def observe(db, rows):
         """, rows)
 
 
+def inbox_notices(db):
+    # Return only two opaque sequence counters. No filenames or message headers.
+    counts = dict(db.execute("select account, received from mailbox_notice_state"))
+    started, = db.execute("select min(started) from mailbox_notice_state").fetchone()
+    return {"generation": started // 10**6, **counts}
+
+
+def remember_inbox_notices(db, account, deliveries):
+    added = 0
+    for key, modified in deliveries:
+        added += db.execute(
+            "insert or ignore into mailbox_notice_seen values (?,?,?)",
+            (account, key, modified),
+        ).rowcount
+    if added:
+        db.execute("update mailbox_notice_state set received=received+? where account=?", (added, account))
+
+
 def remember_recipient(db, account, dest, stamp):
     address = contact_address(dest)
     if address:
@@ -131,6 +165,10 @@ class InboxScan:
         started, checkpoint = db.execute(
             "select started, checkpoint from address_book_sync where account=?", (account,)).fetchone()
         self.minimum = max(started, checkpoint - SYNC_OVERLAP_NS)
+        notice_started, = db.execute(
+            "select started from mailbox_notice_state where account=?", (account,),
+        ).fetchone()
+        self.notice_minimum = max(notice_started, self.minimum)
         self.through = time.time_ns() if now_ns is None else now_ns
         self.entries = self._entries()
 
@@ -147,6 +185,7 @@ class InboxScan:
 
     def slice(self, db, limit=32, time_budget=0.045):
         rows = {}
+        notices = []
         done = False
         finish = time.monotonic() + time_budget
         for i in range(limit):
@@ -160,6 +199,11 @@ class InboxScan:
                 metadata = entry.stat(follow_symlinks=False)
                 if not stat.S_ISREG(metadata.st_mode) or metadata.st_mtime_ns < self.minimum:
                     continue
+                if self.notice_minimum <= metadata.st_mtime_ns <= self.through:
+                    # The Maildir flag suffix changes when a message is read or
+                    # moved from new to cur. Count that delivery just once.
+                    token = identity(self.account + "/notice/" + entry.name.split(":", 1)[0])
+                    notices.append((token, metadata.st_mtime_ns))
                 email = observed_sender(entry.path, (metadata.st_dev, metadata.st_ino))
             except FileNotFoundError:
                 # Maildirs move messages atomically, so a disappearance here
@@ -175,7 +219,10 @@ class InboxScan:
         # cursor cannot skip a batch that failed to persist.
         with db:
             observe(db, [(email, first, latest, None) for email, (first, latest) in rows.items()])
+            remember_inbox_notices(db, self.account, notices)
             if done:
+                db.execute("delete from mailbox_notice_seen where account=? and modified < ?",
+                           (self.account, max(self.notice_minimum, self.through - SYNC_OVERLAP_NS)))
                 db.execute("update address_book_sync set checkpoint=max(checkpoint, ?) where account=?",
                            (self.through, self.account))
         return done
@@ -243,14 +290,145 @@ def contact_action(db, data):
     raise ValueError()
 
 
-def contents(raw, full):
+def safe_attachment_name(value):
+    # Sender-controlled MIME names never become paths, URLs, headers or markup.
+    if not isinstance(value, str) or len(value) > 512:
+        raise AttachmentError()
+    name = value.replace("\\", "/").split("/")[-1]
+    stem, extension = os.path.splitext(name)
+    extension = extension.lower()
+    if extension not in ATTACHMENT_TYPES:
+        raise AttachmentError()
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", stem).strip("_-")[:72]
+    if not stem or re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", stem, re.I):
+        stem = "attachment"
+    return stem + extension, ATTACHMENT_TYPES[extension]
+
+
+def allowed_attachment(raw, mime):
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= ATTACHMENT_BYTES:
+        return False
+    if mime == "application/pdf":
+        # Reject obvious active PDF elements. This is not malware analysis;
+        # recipients must still treat every external document as untrusted.
+        normalized = re.sub(rb"#([0-9a-fA-F]{2})", lambda m: bytes.fromhex(m[1].decode()), raw)
+        return (re.match(rb"%PDF-(1\.[0-7]|2\.0)[\r\n]", raw) is not None
+                and raw.rstrip().endswith(b"%%EOF")
+                and re.search(rb"/(?:JS|JavaScript|Launch|EmbeddedFiles?|RichMedia|OpenAction|AA|AcroForm)\b",
+                              normalized) is None)
+    if mime == "image/png":
+        return raw.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR") and raw.endswith(
+            b"\x00\x00\x00\x00IEND\xaeB`\x82")
+    if mime == "image/jpeg":
+        return raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9")
+    if mime == "text/plain":
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeError:
+            return False
+        return (bool(text.strip()) and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", text)
+                and not re.search(r"^\s*(?:<!doctype|<\?xml|#!)|<\s*/?\s*(?:html|script|iframe|svg)\b",
+                                  text, re.I))
+    return False
+
+
+def upload_attachments(value):
+    if type(value) is not list or len(value) > ATTACHMENT_COUNT:
+        raise AttachmentError()
+    result, size = [], 0
+    for item in value:
+        if type(item) is not dict or set(item) != {"name", "base64"}:
+            raise AttachmentError()
+        name, mime = safe_attachment_name(item["name"])
+        encoded = item["base64"]
+        if not isinstance(encoded, str) or len(encoded) > ((ATTACHMENT_BYTES + 2) // 3 * 4):
+            raise AttachmentError()
+        try:
+            raw = base64.b64decode(encoded, validate=True)
+        except (ValueError, binascii.Error):
+            raise AttachmentError() from None
+        if base64.b64encode(raw).decode() != encoded or not allowed_attachment(raw, mime):
+            raise AttachmentError()
+        size += len(raw)
+        if size > ATTACHMENT_TOTAL:
+            raise AttachmentError()
+        result.append((name, mime, raw))
+    return result
+
+
+def received_attachments(msg):
+    # Do not traverse attached e-mails or follow URLs or inline content.
+    items, used, limited, visited = [], 0, False, 0
+    queue = [msg]
+    while queue:
+        visited += 1
+        if visited > MIME_PARTS_LIMIT:
+            limited = True
+            break
+        part = queue.pop(0)
+        disposition = part.get_content_disposition()
+        filename = part.get_filename()
+        if disposition == "attachment" or (disposition is None and filename):
+            try:
+                name, mime = safe_attachment_name(filename)
+                plain = part.get_payload(decode=False)
+                if not isinstance(plain, str) or len(plain) > ATTACHMENT_BYTES * 2:
+                    raise AttachmentError()
+                raw = part.get_payload(decode=True)
+                if not allowed_attachment(raw, mime) or len(items) >= ATTACHMENT_COUNT or used + len(raw) > ATTACHMENT_TOTAL:
+                    raise AttachmentError()
+                # Reject broken base64 MIME attachment framing.
+                if part.defects:
+                    raise AttachmentError()
+                items.append((name, mime, raw))
+                used += len(raw)
+            except (ValueError, TypeError, IndexError, UnicodeError, LookupError, errors.MessageError):
+                limited = True
+        elif part.get_content_maintype() == "multipart" and part.is_multipart():
+            children = part.get_payload()
+            if len(children) > MIME_PARTS_LIMIT:
+                limited = True
+            queue = children[:MIME_PARTS_LIMIT] + queue
+    return items, limited
+
+
+def attachment_metadata(items):
+    return [{"index": i, "name": name, "mime": mime, "size": len(raw)}
+            for i, (name, mime, raw) in enumerate(items)]
+
+
+def attachment_payload(items, index):
+    if type(index) is not int or not 0 <= index < len(items):
+        raise FileNotFoundError()
+    name, mime, raw = items[index]
+    return {"index": index, "name": name, "mime": mime, "size": len(raw),
+            "base64": base64.b64encode(raw).decode()}
+
+
+def read_mime_file(path, limit):
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise FileNotFoundError()
+        raw = stream.read(limit + 1)
+    return raw[:limit], len(raw) > limit
+
+
+def payload_digest(account, dest, subject, body, thread, attachments):
+    description = [account, dest, subject, body, thread,
+                   [(name, mime, hashlib.sha256(raw).hexdigest()) for name, mime, raw in attachments]]
+    return hashlib.sha256(json.dumps(description, separators=(",", ":")).encode()).hexdigest()
+
+
+def contents(raw, full, truncated=False):
     msg = BytesParser(policy=policy.default).parsebytes(raw, headersonly=not full)
     row = {"from": str(msg.get("From", "")), "to": addresses(msg, "To"),
            "subject": str(msg.get("Subject", "")), "reply_to": addresses(msg, "Reply-To"),
            "message_id": str(msg.get("Message-ID", ""))}
     if full:
+        attachments, omitted = ([], True) if truncated else received_attachments(msg)
+        row.update({"attachments": attachment_metadata(attachments), "attachments_limited": omitted})
         part = msg.get_body(preferencelist=("plain", "html"))
-        if part and part.get_content_maintype() == "text":
+        if part and part.get_content_maintype() == "text" and not part.get_filename():
             try:
                 body = part.get_content()
             except (LookupError, UnicodeError):
@@ -342,26 +520,37 @@ def submit(db, account, data):
     dest, subject, body = data["to"], data["subject"], data["body"]
     if not re.fullmatch(r"[^<>\s,;@]+@[^<>\s,;@]+", dest) or parseaddr(dest)[1] != dest:
         raise ValueError()
+    attachments = upload_attachments(data.get("attachments", []))
+    thread = data.get("messageId")
+    digest = payload_digest(account, dest, subject, body, thread, attachments)
     prior = db.execute("select account,dest,subject,body,status,stamp from sent where id=?", (key,)).fetchone()
     if prior:
-        if prior[:4] == (account, dest, subject, body) and prior[4] != "unknown":
+        saved = db.execute("select digest from sent_payloads where id=?", (key,)).fetchone()
+        matches = saved[0] == digest if saved else not attachments
+        if matches and prior[:4] == (account, dest, subject, body) and prior[4] != "unknown":
             remember_recipient(db, account, dest, prior[5])
             return {"id": key}
         raise ValueError()
     msg = EmailMessage(policy=policy.SMTP)
     msg["From"], msg["To"], msg["Subject"] = account + DOMAIN, dest, subject
     msg["Date"], msg["Message-ID"] = formatdate(usegmt=True), "<" + key + DOMAIN + ">"
-    if data.get("messageId"):
-        msg["In-Reply-To"] = msg["References"] = data["messageId"]
+    if thread:
+        msg["In-Reply-To"] = msg["References"] = thread
     msg.set_content(body, cte="quoted-printable")
+    for name, mime, raw in attachments:
+        main, sub = mime.split("/", 1)
+        msg.add_attachment(raw, maintype=main, subtype=sub, filename=name)
     stamp = datetime.now(timezone.utc).isoformat()
     with Relay(timeout=15, local_hostname="mail.semelsavunma.com.tr") as relay:
         code, _ = relay.connect("localhost")
         if code != 220:
             raise ConnectionError()
-        db.execute("insert into sent values (?,?,?,?,?,?,?,?)",
-                   (key, account, stamp, dest, subject, body, "", "unknown"))
-        db.commit()
+        with db:
+            db.execute("insert into sent values (?,?,?,?,?,?,?,?)",
+                       (key, account, stamp, dest, subject, body, "", "unknown"))
+            db.execute("insert into sent_payloads values (?,?)", (key, digest))
+            db.executemany("insert into sent_attachments values (?,?,?,?,?)",
+                           [(key, i, name, mime, raw) for i, (name, mime, raw) in enumerate(attachments)])
         try:
             relay.send_message(msg, from_addr=account + DOMAIN, to_addrs=[dest])
         except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused):
@@ -375,15 +564,36 @@ def submit(db, account, data):
 
 
 def handle(db, data):
+    if data.get("action") == "inboxNotices":
+        return inbox_notices(db)
     if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport"):
         return contact_action(db, data)
     account = data["account"]
     if account not in ACCOUNTS:
         raise ValueError()
+    if data["action"] == "attachmentCapability":
+        return {"version": 1}
     if data["action"] == "send":
         return submit(db, account, data)
-    items = rows(db, account, data["folder"])
-    if data["action"] == "read":
+    action, folder = data["action"], data["folder"]
+    if action not in ("list", "read", "downloadAttachment") or folder not in ("inbox", "sent"):
+        raise ValueError()
+    items = rows(db, account, folder)
+    if action == "downloadAttachment":
+        record = next((row for row in items if row["id"] == data["id"]), None)
+        if not record or record.get("logOnly"):
+            raise FileNotFoundError()
+        path = record.get("_file")
+        if path:
+            raw, truncated = read_mime_file(path, MAIL_READ_BYTES)
+            if truncated:
+                raise FileNotFoundError()
+            attachments, _ = received_attachments(BytesParser(policy=policy.default).parsebytes(raw))
+        else:
+            attachments = db.execute(
+                "select name,mime,content from sent_attachments where id=? order by ordinal", (record["id"],)).fetchall()
+        return attachment_payload(attachments, data["index"])
+    if action == "read":
         row = next(r for r in items if r["id"] == data["id"])
         page = [row]
     else:
@@ -394,12 +604,17 @@ def handle(db, data):
         path = row.pop("_file", None)
         if path:
             try:
-                with path.open("rb") as stream:
-                    row.update(contents(stream.read(12_000_000 if full else 65536), full))
+                raw, truncated = read_mime_file(path, MAIL_READ_BYTES if full else 65536)
+                row.update(contents(raw, full, truncated))
             except (ValueError, IndexError, UnicodeError, LookupError, RecursionError):
                 row.update({"from": "", "subject": "[MIME]", "to": []})
         elif full and not row.get("logOnly"):
-            row["text"] = db.execute("select body from sent where id=?", (row["id"],)).fetchone()[0]
+            row["text"], = db.execute("select body from sent where id=?", (row["id"],)).fetchone()
+            row["message_id"] = "<" + row["id"] + DOMAIN + ">"
+            row["attachments"] = [{"index": index, "name": name, "mime": mime, "size": size}
+                                  for index, name, mime, size in db.execute(
+                                      "select ordinal,name,mime,length(content) from sent_attachments "
+                                      "where id=? order by ordinal", (row["id"],))]
     if data["action"] == "read":
         return page[0]
     return {"data": page, "has_more": len(items) > start + 25}
@@ -412,10 +627,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             n = int(self.headers["Content-Length"])
-            if not 0 < n <= 400000:
-                raise ValueError()
+            if not 0 < n <= REQUEST_BYTES:
+                self.send_error(413)
+                return
             result = handle(self.server.db, json.loads(self.rfile.read(n)))
-            payload = json.dumps(result).encode()
+            payload = json.dumps(result, ensure_ascii=False).encode("utf-8", errors="replace")
+        except AttachmentError:
+            self.server.db.rollback()
+            self.send_error(415)
+            return
+        except FileNotFoundError:
+            self.server.db.rollback()
+            self.send_error(404)
+            return
         except Exception:
             self.server.db.rollback()
             self.send_error(502)
@@ -456,15 +680,30 @@ class MailServer(socketserver.UnixStreamServer):
 
 def database():
     db = sqlite3.connect(STATE / "sent.sqlite3", timeout=0.2)
+    db.execute("pragma foreign_keys=on")
     db.execute("create table if not exists sent (id text primary key, account text, stamp text, "
                "dest text, subject text, body text, queue text, status text)")
     with db:
+        db.execute("create table if not exists sent_payloads (id text primary key references sent(id) on delete cascade, "
+                   "digest text not null)")
+        db.execute("create table if not exists sent_attachments (id text references sent(id) on delete cascade, "
+                   "ordinal integer not null, name text not null, mime text not null, content blob not null, "
+                   "primary key(id, ordinal))")
         db.execute("create table if not exists address_book (email text primary key, "
                    "status text not null default 'new', category text not null default 'general', "
                    "first_seen integer not null, received integer, sent integer)")
         db.execute("create table if not exists address_book_sync (account text primary key, "
                    "started integer not null, checkpoint integer not null)")
+        db.execute("create table if not exists mailbox_notice_state "
+                   "(account text primary key, started integer not null, received integer not null)")
+        db.execute("create table if not exists mailbox_notice_seen "
+                   "(account text not null, delivery text not null, modified integer not null, "
+                   "primary key (account, delivery))")
+        db.execute("create index if not exists mailbox_notice_seen_modified "
+                   "on mailbox_notice_seen(account, modified)")
         now = time.time_ns()
+        db.executemany("insert or ignore into mailbox_notice_state values (?,?,0)",
+                       [(account, now) for account in ACCOUNTS])
         db.executemany("insert or ignore into address_book_sync values (?,?,?)",
                        [(account, now, now) for account in ACCOUNTS])
     return db

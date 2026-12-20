@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { MAILBOX_ATTACHMENT_BASE64, MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT_JSON_LIMIT,
+  MAILBOX_ATTACHMENT_LIMIT, MAILBOX_ATTACHMENT_MIME_TYPES, MAILBOX_ATTACHMENT_TOTAL,
+  attachmentSize } from "@shared/mailboxAttachments";
 import { request as httpRequest } from "node:http";
 import { TRPCError } from "@trpc/server";
 import { router, adminProcedure } from "./_core/trpc";
@@ -9,6 +12,36 @@ import { readIntegration } from "./services/integration-settings";
 
 const folder = z.enum(["inbox", "sent"]);
 const account = z.enum(["info","contact","resend"]);
+const localAccount = z.enum(["info","contact"]);
+const attachmentIndex = z.number().int().nonnegative().max(MAILBOX_ATTACHMENT_LIMIT - 1);
+const attachmentManifest = z.object({
+  index:attachmentIndex,
+  name:z.string().max(90).regex(/^[A-Za-z0-9_-]+\.(?:pdf|png|jpe?g|txt)$/),
+  mime:z.enum(MAILBOX_ATTACHMENT_MIME_TYPES),
+  size:z.number().int().positive().max(MAILBOX_ATTACHMENT_BYTES),
+});
+const attachmentData = attachmentManifest.extend({base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)})
+  .refine(a=>attachmentSize(a.base64)===a.size);
+const upload = z.object({name:z.string().min(1).max(255),base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)});
+const uploads = z.array(upload).max(MAILBOX_ATTACHMENT_LIMIT).superRefine((files, ctx)=>{
+  let sum = 0;
+  for (const file of files) {
+    const size = attachmentSize(file.base64);
+    if (!size || size > MAILBOX_ATTACHMENT_BYTES) {
+      ctx.addIssue({code:"custom",message:"ATTACHMENT_INVALID"}); return;
+    }
+    sum += size;
+  }
+  if (sum > MAILBOX_ATTACHMENT_TOTAL) ctx.addIssue({code:"custom",message:"ATTACHMENT_LIMIT"});
+});
+const mailSend = adminProcedure.use(({ctx,next})=>{
+  // Check the declared size before loading the tRPC input. The private
+  // socket has an independent cap and the VDS proxy caps streaming bodies.
+  const length = ctx.c?.req.header("content-length");
+  if (length && Number(length) > MAILBOX_ATTACHMENT_JSON_LIMIT)
+    throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_LIMIT"});
+  return next();
+});
 const bridgePath = () => process.env.SEMEL_MAIL_BRIDGE;
 const listSchema = z.object({data:z.array(z.lazy(() => summary)),has_more:z.boolean()});
 
@@ -16,10 +49,12 @@ async function local<T>(action: string, input: object, schema: z.ZodType<T>): Pr
   const bridge = bridgePath();
   if (!bridge) throw new TRPCError({code:"PRECONDITION_FAILED",message:"VDS"});
   const body = JSON.stringify({...input,action});
+  const length = Buffer.byteLength(body);
+  if (length > MAILBOX_ATTACHMENT_JSON_LIMIT) throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_LIMIT"});
   return new Promise<T>((resolve,reject) => {
     const fail = () => reject(new TRPCError({code:"BAD_GATEWAY",message:"VDS"}));
     const req = httpRequest({socketPath:bridge,method:"POST",path:"/",
-      headers:{"Content-Length":Buffer.byteLength(body),"Content-Type":"application/json"}}, res => {
+      headers:{"Content-Length":length,"Content-Type":"application/json"}}, res => {
       let raw = "";
       res.setEncoding("utf8");
       res.on("data", chunk => {
@@ -28,6 +63,9 @@ async function local<T>(action: string, input: object, schema: z.ZodType<T>): Pr
       });
       res.on("error",fail);
       res.on("end", () => {
+        if (res.statusCode === 404) return reject(new TRPCError({code:"NOT_FOUND",message:"VDS"}));
+        if (res.statusCode === 413) return reject(new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_LIMIT"}));
+        if (res.statusCode === 415) return reject(new TRPCError({code:"BAD_REQUEST",message:"ATTACHMENT_INVALID"}));
         if (res.statusCode !== 200) return fail();
         try { resolve(schema.parse(JSON.parse(raw))); } catch { fail(); }
       });
@@ -44,6 +82,8 @@ const summary = z.object({
 const detail = summary.extend({
   text: z.string().nullish(), html: z.string().nullish(),
   reply_to: z.array(z.string()).nullish(), message_id: z.string().nullish(),
+  attachments:z.array(attachmentManifest).max(MAILBOX_ATTACHMENT_LIMIT).optional(),
+  attachments_limited:z.boolean().optional(),
 });
 const qualification = z.enum(["new","reviewed","archived"]);
 const category = z.enum(["general","administrative","team","other"]);
@@ -100,6 +140,9 @@ export function plainBody(mail: {text?: string | null; html?: string | null}) {
 }
 
 export const mailboxRouter = router({
+  inboxNotices: adminProcedure.query(() => bridgePath() ? local("inboxNotices", {}, z.object({
+    generation: z.int().nonnegative(), info: z.int().nonnegative(), contact: z.int().nonnegative(),
+  })) : null),
   contactsList: adminProcedure.input(contactsFilter.extend({
     offset:z.number().int().min(0).max(100000).optional(),
   })).query(({input})=>local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}))),
@@ -124,20 +167,34 @@ export const mailboxRouter = router({
     return request(resend + path(input.folder) + "?" + params, (await mailboxPreferences()).apiKey,
       listSchema);
   }),
-  read: adminProcedure.input(z.object({account,folder,id:z.uuid()})).query(async ({input}) => {
+  read: adminProcedure.input(z.object({account,folder,id:z.uuid()})).query(async ({ctx,input}) => {
+    ctx.c?.header("Cache-Control","private, no-store");
     const mail = input.account !== "resend" ? await local("read",input,detail)
       : await request(resend + path(input.folder) + "/" + input.id, (await mailboxPreferences()).apiKey, detail);
     const reply = mail.reply_to?.[0] || mail.from;
     return {body:plainBody(mail), reply:reply.match(/<([^<>]+)>\s*$/)?.[1] ?? reply,
+      attachments:input.account==="resend" ? [] : mail.attachments ?? [],
+      attachmentsLimited:input.account!=="resend" && !!mail.attachments_limited,
       messageId:mail.message_id && /^<[^\s<>]{1,900}>$/.test(mail.message_id) ? mail.message_id : undefined};
   }),
-  send: adminProcedure.input(z.object({
+  downloadAttachment: adminProcedure.input(z.object({account:localAccount,folder,id:z.uuid(),index:attachmentIndex}))
+    .mutation(({ctx,input})=>{
+      ctx.c?.header("Cache-Control","private, no-store");
+      return local("downloadAttachment",input,attachmentData);
+    }),
+  send: mailSend.input(z.object({
     account,
     to:z.email(), subject:z.string().trim().min(1).max(500).regex(/^[^\r\n]+$/),
     body:z.string().trim().min(1).max(50000), nonce:z.uuid(),
     messageId:z.string().regex(/^<[^\s<>]{1,900}>$/).optional(),
+    attachments:uploads.optional(),
   })).mutation(async ({input}) => {
-    if (input.account !== "resend") return local("send",input,z.object({id:z.uuid()}));
+    if (input.account !== "resend") {
+      if (input.attachments?.length)
+        await local("attachmentCapability",{account:input.account},z.object({version:z.literal(1)}));
+      return local("send",input,z.object({id:z.uuid()}));
+    }
+    if (input.attachments?.length) throw new TRPCError({code:"BAD_REQUEST",message:"ATTACHMENT_INVALID"});
     const {apiKey,from} = await mailboxPreferences();
     if (!from || /[\r\n]/.test(from)) throw new TRPCError({code:"BAD_REQUEST",message:"CONFIG"});
     return request(resend + "/emails", apiKey, z.object({id:z.uuid()}), {

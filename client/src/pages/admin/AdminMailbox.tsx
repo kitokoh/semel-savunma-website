@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { TRPCClientError } from "@trpc/client";
 import { localAvailability, localReply } from "./browserMailAI";
 import { mailboxUi, signedBody, signatureKey } from "./mailbox-compose";
 import { cloudDraftCopy, cloudProviders, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
@@ -13,6 +14,7 @@ import { AdminShell } from "./AdminDashboard";
 import { mailCopy } from "./mailCopy";
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { MailboxContacts, contactCopy } from "./MailboxContacts";
+import { attachmentCopy, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
 
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const plain = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
@@ -20,12 +22,16 @@ const primary = "btn btn--sm btn--primary disabled:opacity-40";
 const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-4 sm:p-6";
 type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
-type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean };
+type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; files:File[] };
 
 export default function AdminMailbox() {
   const {locale,t} = useI18n();
   const c = mailCopy[locale];
   const u = mailboxUi[locale];
+  const attachmentsText = attachmentCopy(locale);
+  const [encodingFiles,setEncodingFiles] = useState(false);
+  const [attachmentError,setAttachmentError] = useState(false);
+  const preparingFiles = useRef(false);
   const cloud = cloudDraftCopy[locale];
   const { user } = useAuth();
   const status = trpc.mailbox.status.useQuery();
@@ -86,10 +92,12 @@ export default function AdminMailbox() {
     void utils.mailbox.list.invalidate();
     void utils.mailbox.contactsList.invalidate();
   }});
-  const busy = send.isPending;
+  const busy = send.isPending || encodingFiles;
+  const proxyResponse = send.error instanceof TRPCClientError ? send.error.meta?.response : undefined;
+  const rejectedSize = send.error?.data?.httpStatus===413 || (proxyResponse instanceof Response && proxyResponse.status===413);
   function leave() {
     if (busy || (draft && !window.confirm(c.discard))) return false;
-    edit(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(""); notify("");
+    edit(undefined); setAttachmentError(false); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(""); notify("");
     return true;
   }
   function compose(reply:boolean, body = "") {
@@ -97,11 +105,23 @@ export default function AdminMailbox() {
     const subject = selected?.subject || "";
     edit({to:reply ? read.data?.reply || "" : "",subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject) : "",
       body,nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
-      withSignature:!!signature});
+      withSignature:!!signature,files:[]});
   }
   function update(value:Partial<Draft>) {
     if (draft) edit({...draft,...value,nonce:crypto.randomUUID()});
     send.reset();
+  }
+  async function submitDraft() {
+    if (!draft || remote || busy || preparingFiles.current || bodyToSend.length > 50000) return;
+    preparingFiles.current = true;
+    setAttachmentError(false);
+    setEncodingFiles(true);
+    try {
+      const attachments = draft.files.length ? await encodeMailFiles(draft.files) : undefined;
+      send.mutate({account,to:draft.to,subject:draft.subject,body:bodyToSend,nonce:draft.nonce,
+        messageId:draft.messageId,attachments});
+    } catch {setAttachmentError(true);}
+    finally {preparingFiles.current=false;setEncodingFiles(false);}
   }
   function saveSignature() {
     if (!key) return;
@@ -114,8 +134,7 @@ export default function AdminMailbox() {
   function changeScope() { setFilter(""); setPages([]); }
   return <AdminShell>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5">
-      <div><h2 className="font-display text-3xl text-paper">{t("adm.mailbox")}</h2>
-        <p className="mt-1 text-sm text-paper/70">{u.intro}</p></div>
+      <p className="text-sm text-paper/70">{u.intro}</p>
       <select disabled={contacts} className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
         onChange={e=>{if(leave()){choose(e.target.value as Account);changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
@@ -180,7 +199,7 @@ export default function AdminMailbox() {
       </section>
       {draft ? <form className={card+" space-y-4"} onSubmit={e=>{
         e.preventDefault();
-        if (!busy && !remote && bodyToSend.length <= 50000) send.mutate({account,to:draft.to,subject:draft.subject,body:bodyToSend,nonce:draft.nonce,messageId:draft.messageId});
+        void submitDraft();
       }}>
         <h3 className="font-display text-xl">{draft.messageId?c.reply:c.write}</h3><p className="break-all text-sm text-paper/70">{from}</p>
         <fieldset disabled={busy} className="space-y-3">
@@ -248,6 +267,7 @@ export default function AdminMailbox() {
           </details>
           <label className="block">{c.body}<textarea dir="auto" className={field+" min-h-48"} required maxLength={50000}
             value={draft.body} onChange={e=>update({body:e.target.value})}/></label>
+          <MailboxAttachmentPicker files={draft.files} change={files=>{setAttachmentError(false);update({files});}} />
           {!!signature.trim() && <div className="rounded border border-paper/15 px-3 py-2">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={draft.withSignature} onChange={e=>update({withSignature:e.target.checked})}/>
@@ -257,7 +277,11 @@ export default function AdminMailbox() {
           </div>}
         </fieldset>
         {bodyToSend.length > 50000 && <p role="alert" className="text-amber-200">{u.tooLong}</p>}
-        {send.error && <p role="alert">{c.error} {send.error.message}</p>}
+        {encodingFiles && <p role="status" className="text-sm text-paper/75">{attachmentsText.preparing}</p>}
+        {rejectedSize ? <p role="alert" className="text-amber-200">{attachmentsText.proxyLimit}</p>
+          : (attachmentError || send.error?.message === "ATTACHMENT_INVALID" || send.error?.message === "ATTACHMENT_LIMIT")
+            ? <p role="alert" className="text-amber-200">{attachmentsText.invalid}</p>
+            : send.error && <p role="alert">{c.error}</p>}
         <button type="submit" className={primary} disabled={busy || bodyToSend.length > 50000 || !draft.body.trim() || !draft.subject.trim()}>{send.isPending?t("adm.loading"):c.send}</button>
         <button type="button" className={plain} disabled={busy} onClick={leave}>{c.close}</button>
       </form> : selected ? <article className={card+" space-y-4 [overflow-wrap:anywhere]"}>
@@ -271,6 +295,8 @@ export default function AdminMailbox() {
         </div>}
         {read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
           {folder==="inbox" && !remote && <button className={primary} onClick={()=>compose(true)}>{c.reply}</button>}
+          {!remote && <MailboxAttachmentList key={account+"/"+folder+"/"+id} items={read.data.attachments}
+            limited={read.data.attachmentsLimited} account={account} folder={folder} id={id} />}
           {!remote && <LocalMailboxContextPanel key={account+"/"+folder+"/"+id+"/"+locale} body={read.data.body}
             onReply={folder==="inbox" ? body=>compose(true,body) : undefined}/>}</>}
       </article> : <div className={card+" text-sm text-paper/60"}>{c.pick}</div>}

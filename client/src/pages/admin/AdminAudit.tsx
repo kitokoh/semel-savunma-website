@@ -45,7 +45,6 @@ export default function AdminAudit() {
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-paper">{t("adm.audit")}</h2>
           {data.isSuccess && (
             <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
               {visible.length} / {rows.length} {t("adm.results")}

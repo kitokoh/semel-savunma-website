@@ -38,7 +38,6 @@ export default function AdminAnalytics() {
   return (
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h2 className="font-display text-xl font-semibold text-paper">{t("adm.analytics")}</h2>
         {data.isSuccess && (
           <span className="font-mono text-[0.6875rem] text-paper/40">
             {t("adm.trend30")} · {trendTotal} {t("adm.ordersShort")}
