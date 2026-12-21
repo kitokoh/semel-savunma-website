@@ -8,9 +8,9 @@ import { AgricultureTedSoundControls } from "./AdminAgricultureTedAlerts";
 
 const labels = {
   fr: {
-    schedule: "Contrôle prévu chaque jour à 06 h UTC.",
+    schedule: "Contrôle du lundi au vendredi à 05 h 00, heure d’Istanbul.",
     opportunities: "Avis TED retenus par le pilote", noticesUnavailable: "Liste des avis indisponible.", noticesEmpty: "Aucun avis à afficher pour le dernier contrôle.", deadline: "Échéance", manual: "Sources manuelles hors veille",
-    title: "Veille agricole", intro: "Contrôle quotidien des avis TED pour le machinisme agricole civil. Aucun contact n’est collecté et aucun message n’est envoyé.",
+    title: "Veille agricole", intro: "Contrôle des avis TED pour le machinisme agricole civil. Aucun contact n’est collecté et aucun message n’est envoyé.",
     coverage: "Pilote TED : INRAE (France) et Teagasc (Irlande). La langue de l’interface ne change pas ce périmètre.", guide: "Voir la prospection agricole et ses sources manuelles",
     loading: "Chargement du statut…", unavailable: "Statut indisponible ; aucune conclusion sur les résultats.", retry: "Actualiser",
     off: "Veille en pause", ready: "Veille active", blocked: "Non prête : vérification serveur requise", next: "Prochain contrôle", last: "Dernier contrôle",
@@ -19,9 +19,9 @@ const labels = {
     running: "Contrôle en cours", found: "Avis retenus", empty: "Contrôle terminé : aucun avis retenu", failed: "Échec du contrôle ; résultats inconnus.",
   },
   en: {
-    schedule: "Scheduled daily at 06:00 UTC.",
+    schedule: "Scheduled Monday to Friday at 05:00 Istanbul time.",
     opportunities: "TED notices retained by the pilot", noticesUnavailable: "Notice list unavailable.", noticesEmpty: "No notices to show for the last check.", deadline: "Deadline", manual: "Manual sources outside the watch",
-    title: "Agricultural tender watch", intro: "Daily TED notice checks for civilian agricultural machinery. No contacts are collected and no messages are sent.",
+    title: "Agricultural tender watch", intro: "TED notice checks for civilian agricultural machinery. No contacts are collected and no messages are sent.",
     coverage: "TED pilot: INRAE (France) and Teagasc (Ireland). The interface language does not change this scope.", guide: "Open agricultural prospecting and its manual sources",
     loading: "Loading status…", unavailable: "Status unavailable; results are unknown.", retry: "Refresh",
     off: "Watch paused", ready: "Watch active", blocked: "Not ready: server verification required", next: "Next check", last: "Last check",
@@ -30,9 +30,9 @@ const labels = {
     running: "Check in progress", found: "Notices retained", empty: "Check completed: no notices retained", failed: "Check failed; results are unknown.",
   },
   tr: {
-    schedule: "Her gün 06.00 UTC’de planlanır.",
+    schedule: "Pazartesiden cumaya İstanbul saatiyle 05.00’te çalışır.",
     opportunities: "Pilot uygulamada tutulan TED ilanları", noticesUnavailable: "İlan listesi alınamadı.", noticesEmpty: "Son kontrolden gösterilecek ilan yok.", deadline: "Son tarih", manual: "Takip dışı manuel kaynaklar",
-    title: "Tarım ihalesi takibi", intro: "Sivil tarım makineleri için günlük TED ilan kontrolü. İletişim bilgileri toplanmaz ve mesaj gönderilmez.",
+    title: "Tarım ihalesi takibi", intro: "Sivil tarım makineleri için TED ilan kontrolü. İletişim bilgileri toplanmaz ve mesaj gönderilmez.",
     coverage: "TED pilotu: INRAE (Fransa) ve Teagasc (İrlanda). Arayüz dili kapsamı değiştirmez.", guide: "Tarımsal fırsatlara ve manuel kaynaklara git",
     loading: "Durum yükleniyor…", unavailable: "Durum alınamadı; sonuçlar bilinmiyor.", retry: "Yenile",
     off: "Takip duraklatıldı", ready: "Takip etkin", blocked: "Hazır değil: sunucu doğrulaması gerekiyor", next: "Sonraki kontrol", last: "Son kontrol",
@@ -41,9 +41,9 @@ const labels = {
     running: "Kontrol sürüyor", found: "Tutulan ilanlar", empty: "Kontrol tamamlandı: hiç ilan tutulmadı", failed: "Kontrol başarısız; sonuçlar bilinmiyor.",
   },
   ar: {
-    schedule: "مجدول يوميًا الساعة 06:00 بالتوقيت العالمي.",
+    schedule: "مجدول من الاثنين إلى الجمعة الساعة 05:00 بتوقيت إسطنبول.",
     opportunities: "إعلانات TED التي احتفظ بها البرنامج التجريبي", noticesUnavailable: "قائمة الإعلانات غير متاحة.", noticesEmpty: "لا توجد إعلانات للعرض من الفحص الأخير.", deadline: "الموعد النهائي", manual: "مصادر يدوية خارج المتابعة",
-    title: "متابعة المناقصات الزراعية", intro: "فحص إعلانات TED يوميًا للآلات الزراعية المدنية. لا تُجمع جهات اتصال ولا تُرسل رسائل.",
+    title: "متابعة المناقصات الزراعية", intro: "فحص إعلانات TED للآلات الزراعية المدنية. لا تُجمع جهات اتصال ولا تُرسل رسائل.",
     coverage: "برنامج TED التجريبي: INRAE (فرنسا) وTeagasc (أيرلندا). لا تغير لغة الواجهة هذا النطاق.", guide: "افتح البحث الزراعي ومصادره اليدوية",
     loading: "جارٍ تحميل الحالة…", unavailable: "الحالة غير متاحة؛ النتائج غير معروفة.", retry: "تحديث",
     off: "المتابعة متوقفة مؤقتًا", ready: "المتابعة نشطة", blocked: "غير جاهزة: يلزم تحقق الخادم", next: "الفحص التالي", last: "الفحص الأخير",
@@ -52,9 +52,9 @@ const labels = {
     running: "الفحص جارٍ", found: "الإعلانات المحتفظ بها", empty: "اكتمل الفحص: لم تُحتفظ بأي إعلانات", failed: "فشل الفحص؛ النتائج غير معروفة.",
   },
   ru: {
-    schedule: "Проверка запланирована ежедневно на 06:00 UTC.",
+    schedule: "Проверка с понедельника по пятницу в 05:00 по стамбульскому времени.",
     opportunities: "Объявления TED, отобранные пилотом", noticesUnavailable: "Список объявлений недоступен.", noticesEmpty: "Нет объявлений по итогам последней проверки.", deadline: "Срок подачи", manual: "Ручные источники вне мониторинга",
-    title: "Мониторинг сельхозтендеров", intro: "Ежедневная проверка объявлений TED по гражданской сельхозтехнике. Контакты не собираются, сообщения не отправляются.",
+    title: "Мониторинг сельхозтендеров", intro: "Проверка объявлений TED по гражданской сельхозтехнике. Контакты не собираются, сообщения не отправляются.",
     coverage: "Пилот TED: INRAE (Франция) и Teagasc (Ирландия). Язык интерфейса не меняет охват.", guide: "Открыть раздел сельхозпоиска и ручные источники",
     loading: "Загрузка статуса…", unavailable: "Статус недоступен; результаты неизвестны.", retry: "Обновить",
     off: "Мониторинг приостановлен", ready: "Мониторинг активен", blocked: "Не готово: нужна проверка сервера", next: "Следующая проверка", last: "Последняя проверка",
@@ -63,9 +63,9 @@ const labels = {
     running: "Проверка выполняется", found: "Отобранные объявления", empty: "Проверка завершена: объявлений не отобрано", failed: "Проверка не удалась; результаты неизвестны.",
   },
   uk: {
-    schedule: "Перевірка запланована щодня на 06:00 UTC.",
+    schedule: "Перевірка з понеділка по п’ятницю о 05:00 за стамбульським часом.",
     opportunities: "Оголошення TED, відібрані пілотом", noticesUnavailable: "Список оголошень недоступний.", noticesEmpty: "За останньою перевіркою немає оголошень для показу.", deadline: "Кінцевий строк", manual: "Ручні джерела поза моніторингом",
-    title: "Моніторинг аграрних тендерів", intro: "Щоденна перевірка оголошень TED щодо цивільної сільгосптехніки. Контакти не збираються, повідомлення не надсилаються.",
+    title: "Моніторинг аграрних тендерів", intro: "Перевірка оголошень TED щодо цивільної сільгосптехніки. Контакти не збираються, повідомлення не надсилаються.",
     coverage: "Пілот TED: INRAE (Франція) і Teagasc (Ірландія). Мова інтерфейсу не змінює охоплення.", guide: "Відкрити аграрний пошук і ручні джерела",
     loading: "Завантаження стану…", unavailable: "Стан недоступний; результати невідомі.", retry: "Оновити",
     off: "Моніторинг призупинено", ready: "Моніторинг активний", blocked: "Не готово: потрібна перевірка сервера", next: "Наступна перевірка", last: "Остання перевірка",
@@ -115,9 +115,10 @@ export function AgriculturalTedIntegrationView({
 }) {
   const copy = labels[locale];
   const number = new Intl.NumberFormat(locale);
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+  const date = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+    timeZone: "Europe/Istanbul", hourCycle: "h23", timeZoneName: "short" });
   const timeLabel = (timestamp: number) => Number.isFinite(timestamp) && timestamp > 0 && timestamp < 8.64e15
-    ? <time dateTime={new Date(timestamp).toISOString()}>{date.format(timestamp)} UTC</time> : null;
+    ? <time dateTime={new Date(timestamp).toISOString()}>{date.format(timestamp)}</time> : null;
   const outcome = (run: TedRun) => run.status === "found" && Number.isSafeInteger(run.count) && run.count > 0
     ? copy.found + " : " + number.format(run.count)
     : run.status === "found" ? copy.failed : copy[run.status];

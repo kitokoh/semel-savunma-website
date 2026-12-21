@@ -36,7 +36,7 @@ Pas de données collectées, d’achat, d’autorisation marketing ni d’envoi.
 
 Fixture : node --experimental-strip-types --test scripts/test-civilian-agriculture-ted.mjs
 
-## Veille quotidienne (candidat non activé)
+## Veille en semaine
 
 Le démarrage depuis l’application est désactivé par défaut. En production, laisser
 `AGRICULTURE_TED_READ_ONLY=0` tant que la configuration et la conformité ne sont pas
@@ -52,10 +52,15 @@ Il ne couvre pas tous les acheteurs, pays, langues ni les avis hors TED.
 Les rapprochements positifs restent « à vérifier » ; ni un CPV ni l'intitulé
 ne prouvent que tous les lots ou l'entreprise sont admissibles.
 
-Une seule recherche par jour UTC à partir de 06 h 00 UTC si l'application est
-en ligne. Le bail est persistant et atomique entre instances. Redémarrage après
-l'horaire : passage du jour possible s'il n'a pas été réclamé ; jamais de
-rattrapage des jours passés ni de nouvelle tentative automatique le même jour.
+Une seule recherche par jour du lundi au vendredi à 05 h 00, heure d’Istanbul
+(`Europe/Istanbul`), si l’application est en ligne. Aucun passage samedi ou
+dimanche ; aucun calendrier de jours fériés n’est appliqué. Le bail persistant
+et atomique entre instances conserve sa clé de date UTC : un passage déjà
+réclamé ce jour-là n’est jamais rejoué après un redémarrage ou un changement
+d’horaire. Un démarrage après 05 h 00 permet seulement le passage du jour
+éligible, jusqu’à minuit à Istanbul. Jamais de rattrapage des jours passés
+ni de nouvelle tentative automatique le même jour. L’interface affiche les
+heures des passages et du prochain contrôle dans le fuseau d’Istanbul.
 Une réponse incomplète, malformée, en erreur ou dépassant 20 avis/128 Kio ne vaut
 jamais « zéro résultat ». Historique de 14 passages ; si TED retourne des lignes
 mais aucune n'est retenue, le compteur source reste distinct du compteur retenu.

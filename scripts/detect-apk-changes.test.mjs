@@ -373,6 +373,27 @@ test("only byte-exact admin TED changes are allowed to retain mobile builds", t 
   }
 });
 
+test("only the reviewed civilian TED weekday runner retains Android from existing or absent baselines", t => {
+  const { old, update, decision } = repo(t);
+  const path = "server/services/civilian-agriculture-ted-runner.ts";
+  const previousSource = readHistoricalBlob("b5a9503fd947065db58d15dab08f512d4c8dc9c4");
+  const scheduledSource = readHistoricalBlob("7cd098bfdb432056c939c7dab828b01920691f28");
+  const previous = update({ [path]: previousSource });
+  const scheduled = update({ [path]: scheduledSource });
+  const production = { production: true, event: "release", requireRetain: true };
+  assert.equal(decision(previous, { ...production, deployed: old }).apk, false);
+  assert.equal(decision(scheduled, { ...production, deployed: old }).apk, false);
+  assert.equal(decision(scheduled, { event: "pull_request", before: previous }).apk, false);
+  const changed = update({ [path]: scheduledSource.replace("const ISTANBUL_HOUR = 5;", "const ISTANBUL_HOUR = 4;") });
+  assert.notEqual(changed, scheduled);
+  for (const base of [old, previous, scheduled]) {
+    assert.equal(decision(changed, { event: "pull_request", before: base }).apk, true);
+    assert.equal(decision(changed, { ...production, deployed: base }).apk, null);
+  }
+  const scheduledAgain = update({ [path]: scheduledSource });
+  assert.equal(decision(scheduledAgain, { event: "pull_request", before: changed }).apk, true);
+});
+
 test("only the exact VDS preflight workflow and its helper retain the existing Android pair", t => {
   const { update, decision } = repo(t);
   const ci = ".github/workflows/ci.yml";
