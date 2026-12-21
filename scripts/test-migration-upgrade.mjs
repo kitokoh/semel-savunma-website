@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -25,18 +25,46 @@ const docker = (...args) => execFileSync("docker", args, {
   encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000,
 }).trim();
 
-async function verify(pool, folder) {
+async function verify(pool, folder, legacy = false) {
   const db = drizzle(pool);
   const query = async (sql, values) => (await pool.query(sql, values)).rows;
   const journalFile = join(folder, "meta", "_journal.json");
+  const originals = new Map();
+  if (legacy) {
+    // Reproduce the original files in the temporary fixture only. Drizzle
+    // itself must write the old receipts, never insert simulated DB rows.
+    for (const position of [1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,28,59,60]) {
+      const path = join(folder, journal.entries[position - 1].tag + ".sql");
+      const sql = readFileSync(path, "utf8");
+      originals.set(path, sql);
+      writeFileSync(path, position < 59 ? sql.replaceAll("\n", "\r\n")
+        : sql.replace(/^-- DATA-SAFETY-REVIEWED: [^\n]*\n/, ""));
+    }
+  }
+  let reviewed = [];
   const upgrade = async (count) => {
     writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, count) }));
     await migrate(db, { migrationsFolder: folder });
     const records = await query("SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id");
     const expected = readMigrationFiles({ migrationsFolder: folder });
+    if (count === 62) {
+      reviewed = expected;
+      // The new release brings canonical SQL files. Already executed
+      // migrations must keep the receipts of the original release.
+      for (const [path, sql] of originals) writeFileSync(path, sql);
+    }
     assert.equal(records.length, count);
     assert.deepEqual(records.map(row => [row.hash, Number(row.created_at)]),
-      expected.map(row => [row.hash, row.folderMillis]), "Unexpected migration history");
+      [...reviewed, ...expected.slice(reviewed.length)].map(row => [row.hash, row.folderMillis]),
+      "Unexpected migration history");
+    if (count >= 62) {
+      execFileSync(process.platform === "win32" ? "python" : "python3",
+        ["-I", resolve("scripts/verify-production-ledger.py"), count === 62 ? "before" : "after"], {
+          cwd: resolve(folder, "../.."),
+          input: records.map(row => row.created_at + "|" + row.hash).join("\n") + "\n",
+          timeout: 10_000,
+        });
+    }
   };
 
   await upgrade(prefix);
@@ -75,7 +103,8 @@ async function verify(pool, folder) {
   await upgrade(journal.entries.length);
   assert.deepEqual(await snapshot(), expected, "The second upgrade changed operator-managed data");
   console.log("PostgreSQL 17 upgrade OK:", prefix, "to", journal.entries.length,
-    "entries, hashes, dates, operator edits, new product and repeat run verified.");
+    "entries, hashes, dates, operator edits, new product and repeat run verified.",
+    legacy ? "Original VDS history." : "Canonical history.");
 }
 
 const id = docker("run", "--rm", "--detach", "--name", name,
@@ -87,10 +116,11 @@ let pool, folder;
 try {
   const address = docker("port", id, "5432/tcp");
   assert.match(address, /^127\.0\.0\.1:\d+$/);
-  pool = new pg.Pool({
+  const settings = {
     host: "127.0.0.1", port: Number(address.split(":")[1]), ssl: false,
     database: "semel_qa", user: "postgres", password, max: 1, connectionTimeoutMillis: 2500,
-  });
+  };
+  pool = new pg.Pool(settings);
   for (let attempt = 1; ; attempt++) {
     try {
       docker("exec", id, "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=semel_qa");
@@ -100,8 +130,8 @@ try {
       await delay(500);
     }
   }
-  folder = mkdtempSync(join(tmpdir(), "semel-upgrade-"));
-  mkdirSync(join(folder, "meta"));
+  folder = join(mkdtempSync(join(tmpdir(), "semel-upgrade-")), "drizzle", "migrations");
+  mkdirSync(join(folder, "meta"), { recursive: true });
   temporaryFiles.push(join(folder, "meta", "_journal.json"));
   for (const { tag } of journal.entries) {
     const dest = join(folder, tag + ".sql");
@@ -110,6 +140,13 @@ try {
     temporaryFiles.push(dest);
   }
   await verify(pool, folder);
+  await pool.query("CREATE DATABASE semel_historical TEMPLATE template0");
+  const historical = new pg.Pool({ ...settings, database: "semel_historical" });
+  try {
+    await verify(historical, folder, true);
+  } finally {
+    await historical.end();
+  }
   execFileSync(process.execPath, ["--import", "tsx", "scripts/test-quote-queue.mjs"], {
     stdio:"inherit", timeout:60000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
@@ -126,6 +163,8 @@ try {
     if (folder) {
       rmdirSync(join(folder, "meta"));
       rmdirSync(folder);
+      rmdirSync(resolve(folder, ".."));
+      rmdirSync(resolve(folder, "../.."));
     }
   }
 }
