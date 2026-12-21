@@ -48,6 +48,9 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
     ...(media.data ?? []).filter(m => m.folder === folder && m.url !== product?.imageKey &&
       (m.contentType === "video/mp4" || m.contentType?.startsWith("image/"))),
   ];
+  for (const url of product?.otherPhotos ?? []) {
+    if (!gallery.some(item => item.url === url)) gallery.push({url, contentType:"image/jpeg"});
+  }
   const current = gallery.find(item => item.url === chosen) ?? gallery[0];
 
   return (
