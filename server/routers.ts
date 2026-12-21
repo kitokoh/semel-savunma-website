@@ -635,6 +635,11 @@ const quoteInput = z.object({
   quantity: z.string().max(40).nullish(),
   message: z.string().min(10, "Décrivez votre besoin en quelques mots.").max(4000),
   locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("fr"),
+  /** Lignes de la sélection (catalogue → liste), pour une demande en lot. */
+  items: z
+    .array(z.object({ productCode: z.string().trim().min(1).max(80), quantity: z.number().int().min(1).max(9999) }))
+    .max(50)
+    .optional(),
 });
 
 const quotationLineInput = z.object({
@@ -710,13 +715,24 @@ const quotesRouter = router({
       });
     }
 
-    const row = await q.createQuote(input);
+    // Une sélection du catalogue arrive en lignes : la demande part avec la
+    // liste lisible dans le message (et, pour une seule ligne, la référence et
+    // la quantité restent dans leurs colonnes, comme le formulaire de contact).
+    const requested = (input.items ?? []).map((it) => `${it.productCode} x ${it.quantity}`);
+    const only = input.items?.length === 1 ? input.items[0] : undefined;
+    const request = {
+      ...input,
+      productCode: input.productCode ?? only?.productCode ?? null,
+      quantity: input.quantity ?? (only ? String(only.quantity) : null),
+      message: requested.length ? `${input.message}\n\n${requested.join("\n")}` : input.message,
+    };
+    const row = await q.createQuote(request);
     const reference = `DEV-${new Date().getFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
 
-    const outcome = await sendQuoteNotification({ ...input, reference });
+    const outcome = await sendQuoteNotification({ ...request, reference });
     await q.markQuoteEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail);
     try {
-      await sendPushToAdmins({ title: "Yeni talep de fiyat", body: `${reference} · ${input.productCode || input.email}`, data: { kind: "new_quote", quoteId: row.id } });
+      await sendPushToAdmins({ title: "Yeni talep de fiyat", body: `${reference} · ${request.productCode || request.email}`, data: { kind: "new_quote", quoteId: row.id } });
     } catch (error) {
       console.error("[push] quote alert failed", error instanceof Error ? error.message : "unknown");
     }

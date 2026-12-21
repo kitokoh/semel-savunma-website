@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "wouter";
+import { Link, useSearchParams } from "wouter";
 import { trpc } from "@/_core/trpc";
-import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { EmptyState, ErrorNote, PageHero, Reveal, Spinner } from "@/components/ui-kit";
-import { addToBasket } from "@/lib/basket";
 import { cn } from "@/lib/utils";
 import { ProductVisual } from "@/components/ProductVisual";
+import { SelectionButton } from "@/components/SelectionButton";
 
 const PAGE_SIZE = 24;
 
@@ -19,8 +18,6 @@ type Sort = (typeof SORTS)[number];
 
 export default function Products() {
   const { t, locale } = useI18n();
-  const { user } = useAuth();
-  const [, navigate] = useLocation();
 
   // L'URL est la source de vérité de la vue : `/urunler?kategori=…&q=…&sayfa=…`.
   // Un lien partagé, un retour arrière ou un rechargement retrouvent la même
@@ -35,7 +32,6 @@ export default function Products() {
   const page = Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
 
   const [draft, setDraft] = useState(term);
-  const [added, setAdded] = useState<string | null>(null);
   const [mobileFilters, setMobileFilters] = useState(false);
 
   // `setParams` est gardé dans une ref : l'effet de debounce ne doit pas être
@@ -125,17 +121,6 @@ export default function Products() {
 
   const localeTag =
     locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
-
-  function onOrder(productId: string) {
-    // Le panier reste local après une connexion : la sélection n'est pas perdue.
-    addToBasket(productId, 1);
-    if (!user) {
-      navigate("/giris");
-      return;
-    }
-    setAdded(productId);
-    window.setTimeout(() => setAdded(null), 1800);
-  }
 
   function reset() {
     setDraft("");
@@ -397,15 +382,6 @@ export default function Products() {
                 </div>
               )}
 
-              {added && user && (
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-brand/20 bg-brand/[0.04] px-4 py-3 text-sm" role="status">
-                  <span className="text-ink">{t("acc.added")}</span>
-                  <Link href="/hesabim/yeni-siparis" className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline">
-                    {t("acc.newOrder")} →
-                  </Link>
-                </div>
-              )}
-
               {result.isLoading && <Spinner label={t("cat.loading")} />}
 
               {result.isError && (
@@ -491,13 +467,7 @@ export default function Products() {
                               >
                                 {t("cat.askSheet")}
                               </Link>
-                              <button
-                                type="button"
-                                onClick={() => onOrder(p.id)}
-                                className={cn("btn btn--sm", added === p.id ? "btn--dark" : "btn--primary")}
-                              >
-                                {added === p.id ? t("acc.added") : t("cat.order")}
-                              </button>
+                              <SelectionButton productId={p.id} />
                             </div>
                           </div>
                         </div>

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X, ZoomIn } from "lucide-react";
+import { X } from "lucide-react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
-import { ImageLightbox } from "@/components/ImageLightbox";
+import { ProductZoom } from "@/components/ProductZoom";
 import { ProductVisual } from "@/components/ProductVisual";
 import { Spinner } from "@/components/ui-kit";
 
@@ -16,7 +16,6 @@ export function ProductQuickView({ code, onClose, actions }: QuickViewProps) {
 
 function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: string }) {
   const { t, locale } = useI18n();
-  const [zoom, setZoom] = useState(false);
   const [chosen, setChosen] = useState<string>();
   const close = useRef<HTMLButtonElement>(null);
   const detail = trpc.products.detail.useQuery({ code });
@@ -33,11 +32,10 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
     };
   }, []);
   useEffect(() => {
-    if (zoom) return;
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [zoom, onClose]);
+  }, [onClose]);
 
   const product = detail.data?.product;
   const name = product ? pickLocalized(product, "name", locale) : code;
@@ -78,10 +76,21 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
                   <video key={current.url} src={current.url} controls playsInline preload="metadata" aria-label={name} className="aspect-square w-full rounded-xl bg-ink object-contain" />
                 ) : current ? (
                   <>
-                    <button type="button" className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl border border-hairline bg-paper-2 text-start" onClick={() => setZoom(true)} aria-label={t("detail.zoom")}>
-                      <ProductVisual key={current.url} src={current.url} alt={name} category={product.category} code={product.code} />
-                      <span className="absolute bottom-3 end-3 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-hairline bg-white/95 text-brand shadow-sm"><ZoomIn aria-hidden="true" className="h-5 w-5" /></span>
-                    </button>
+                    <ProductZoom
+                      src={current.url}
+                      alt={name}
+                      category={product.category}
+                      code={product.code}
+                      labels={{
+                        title: t("detail.lightbox"),
+                        close: t("detail.zoomClose"),
+                        zoomIn: t("detail.zoomIn"),
+                        zoomOut: t("detail.zoomOut"),
+                        reset: t("detail.lightboxReset"),
+                        hint: t("detail.lightboxHint"),
+                        zoomHint: t("detail.zoomHint"),
+                      }}
+                    />
                     <p className="mt-2 text-xs text-muted-foreground">{t("detail.lightboxHint")}</p>
                   </>
                 ) : <ProductVisual alt={name} category={product.category} code={product.code} className="aspect-square" />}
@@ -111,7 +120,6 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
           )}
         </section>
       </div>
-      {zoom && current && <ImageLightbox src={current.url} alt={name} onClose={() => setZoom(false)} labels={{ title: t("detail.lightbox"), close: t("detail.zoomClose"), zoomIn: t("detail.zoomIn"), zoomOut: t("detail.zoomOut"), reset: t("detail.lightboxReset"), hint: t("detail.lightboxHint") }} />}
     </>
   );
 }

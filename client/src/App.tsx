@@ -319,10 +319,10 @@ function LocalizedRoutes() {
             <OrderTracking />
           </Protected>
         </Route>
+        {/* La sélection de pièces reste ouverte au visiteur : sans compte, la
+            demande part en demande de devis (nom, e-mail, message). */}
         <Route path="/hesabim/yeni-siparis">
-          <Protected>
-            <NewOrder />
-          </Protected>
+          <NewOrder />
         </Route>
         <Route path="/hesabim/havale-bildirim">
           <Protected>

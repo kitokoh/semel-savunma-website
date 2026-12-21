@@ -6,6 +6,7 @@ import { useI18n, pickLocalized, useCompany } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 import { COMPANY } from "@/content/legal";
+import { SelectionLink } from "@/components/SelectionButton";
 
 const NAV = [
   { href: "/", key: "nav.home" as const },
@@ -318,6 +319,7 @@ export default function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <SelectionLink className="hidden sm:inline-flex" />
             <div className="hidden sm:block">
               <LanguageSwitcher />
             </div>
@@ -404,6 +406,7 @@ export default function SiteHeader() {
             </nav>
 
             <div className="space-y-3 border-t border-hairline bg-white px-5 py-5">
+              <SelectionLink className="flex w-full justify-between border border-hairline" />
               <LanguageSwitcher />
               <Link href="/iletisim" className="btn btn--primary w-full">
                 {t("nav.quote")} <span className="arw">→</span>

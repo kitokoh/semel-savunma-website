@@ -166,6 +166,40 @@ describe("quotes.submit", () => {
     expect(createQuote).not.toHaveBeenCalled();
   });
 
+  it("lists the selected references in the message so a batch request is readable", async () => {
+    const caller = makeCaller(anonymous);
+    await caller.quotes.submit({
+      ...VALID_QUOTE,
+      items: [
+        { productCode: "REF-01", quantity: 4 },
+        { productCode: "REF-02", quantity: 2 },
+      ],
+    });
+    const sent = vi.mocked(createQuote).mock.calls.at(-1)?.[0];
+    expect(sent?.message).toContain("REF-01 x 4");
+    expect(sent?.message).toContain("REF-02 x 2");
+    // Two lines: no single reference is singled out in its own column.
+    expect(sent?.productCode).toBeNull();
+    expect(sent?.quantity).toBeNull();
+  });
+
+  it("keeps reference and quantity in their columns for a single-line selection", async () => {
+    const caller = makeCaller(anonymous);
+    await caller.quotes.submit({ ...VALID_QUOTE, items: [{ productCode: "REF-01", quantity: 7 }] });
+    const sent = vi.mocked(createQuote).mock.calls.at(-1)?.[0];
+    expect(sent?.productCode).toBe("REF-01");
+    expect(sent?.quantity).toBe("7");
+    expect(sent?.message).toContain("REF-01 x 7");
+  });
+
+  it("refuses more than 50 lines in one request", async () => {
+    const caller = makeCaller(anonymous);
+    const items = Array.from({ length: 51 }, (_, i) => ({ productCode: `REF-${i}`, quantity: 1 }));
+    const err = await caller.quotes.submit({ ...VALID_QUOTE, items }).catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("BAD_REQUEST");
+  });
+
   it("throttles repeated submissions from the same address", async () => {
     vi.mocked(recentQuoteCount).mockResolvedValueOnce(3);
     const caller = makeCaller(anonymous);

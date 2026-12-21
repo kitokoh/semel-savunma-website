@@ -47,6 +47,10 @@ export function setQuantity(productId: string, quantity: number) {
   write(lines);
 }
 
+export function isInBasket(productId: string): boolean {
+  return read().some((l) => l.productId === productId);
+}
+
 export function removeFromBasket(productId: string) {
   write(read().filter((l) => l.productId !== productId));
 }

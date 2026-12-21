@@ -10,6 +10,35 @@ import { addToBasket, clearBasket, getBasket, removeFromBasket, setQuantity, typ
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { ProductVisual } from "@/components/ProductVisual";
 
+/**
+ * Cadre de la page pour un visiteur sans compte : la même mise en page que
+ * l'espace client, sans en-tête de connexion ni déconnexion (il n'y a rien à
+ * déconnecter), avec le retour au catalogue.
+ */
+function GuestShell({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <main className="min-h-[60vh] bg-paper-2 py-10 md:py-14">
+      <div className="wrap">
+        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+          <Link href="/" className="font-display text-lg font-semibold text-ink">
+            Semel Savunma
+          </Link>
+          <Link href="/urunler" className="btn btn--ghost btn--sm text-ink">
+            {t("acc.browse")}
+          </Link>
+        </div>
+        <div className="mb-6">
+          <p className="eyebrow mb-1.5">{t("acc.title")}</p>
+          <h1 className="display text-ink">{t("acc.newOrderTitle")}</h1>
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+
 export default function NewOrder() {
   const { t, locale } = useI18n();
   const [lines, setLines] = useState<BasketLine[]>([]);
@@ -19,7 +48,12 @@ export default function NewOrder() {
   const [note, setNote] = useState("");
   const [step, setStep] = useState<1 | 2>(1);
   const [created, setCreated] = useState<{ id: string; reference: string } | null>(null);
+  const [request, setRequest] = useState<{ reference: string; emailSent: boolean } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestMessage, setGuestMessage] = useState("");
+  const [guestError, setGuestError] = useState<string | null>(null);
 
   const offerId = new URLSearchParams(useSearch()).get("offer");
   const { user } = useAuth();
@@ -37,6 +71,7 @@ export default function NewOrder() {
   const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
   const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
   const create = trpc.orders.create.useMutation();
+  const askQuote = trpc.quotes.submit.useMutation();
   const utils = trpc.useUtils();
 
   useEffect(() => {
@@ -88,6 +123,33 @@ export default function NewOrder() {
     );
   }
 
+  // Sans compte : la demande part comme une demande de devis (e-mail + message),
+  // avec la sélection en lignes — le visiteur n'a rien à créer.
+  function submitGuest() {
+    if (selected.length === 0) return;
+    if (guestName.trim().length < 2) { setGuestError(t("con.required")); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { setGuestError(t("con.required")); return; }
+    if (guestMessage.trim().length < 10) { setGuestError(t("con.required")); return; }
+    setGuestError(null);
+    askQuote.mutate(
+      {
+        fullName: guestName.trim(),
+        email: guestEmail.trim(),
+        message: guestMessage.trim(),
+        items: selected.map((line) => ({ productCode: byId.get(line.productId)?.stockCode ?? byId.get(line.productId)?.code ?? line.productId, quantity: line.quantity })),
+        locale,
+      },
+      {
+        onSuccess: (data) => {
+          clearBasket();
+          setLines([]);
+          setRequest({ reference: data.reference, emailSent: data.emailSent });
+        },
+        onError: (err) => setGuestError(err.message || t("con.errorGeneric")),
+      },
+    );
+  }
+
   if (created) {
     return (
       <AccountShell>
@@ -118,8 +180,35 @@ export default function NewOrder() {
     );
   }
 
+  if (request) {
+    return (
+      <GuestShell>
+        <div className="border border-brand/40 bg-white p-8 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-brand text-brand">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="m5 13 4 4L19 7" />
+            </svg>
+          </div>
+          <h2 className="font-display text-2xl font-semibold text-ink">{t("acc.guestDone")}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("acc.guestDoneBody")}</p>
+          <p className="mt-4 font-mono text-sm font-medium text-brand" dir="ltr">{request.reference}</p>
+          <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-muted-foreground">{t("acc.guestKeep")}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/urunler" className="btn btn--primary btn--sm">
+              {t("acc.browse")} <span className="arw">→</span>
+            </Link>
+            <Link href="/giris" className="btn btn--ghost btn--sm text-ink">
+              {t("nav.login")}
+            </Link>
+          </div>
+        </div>
+      </GuestShell>
+    );
+  }
+
+  const PageShell = user ? AccountShell : GuestShell;
   return (
-    <AccountShell>
+    <PageShell>
       <div className="mb-6">
         <h2 className="font-display text-xl font-semibold text-ink">{t("acc.newOrderTitle")}</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("acc.newOrderSub")}</p>
@@ -230,6 +319,9 @@ export default function NewOrder() {
               <div className="px-4 py-8 text-center">
                 <p className="text-sm font-medium text-ink">{t("acc.basketEmpty")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{t("acc.basketEmptyHint")}</p>
+                <Link href="/urunler" className="btn btn--ghost btn--sm mt-4 text-ink">
+                  {t("acc.browse")} <span className="arw">→</span>
+                </Link>
               </div>
             ) : (
               <ul className="divide-y divide-hairline">
@@ -342,10 +434,33 @@ export default function NewOrder() {
               <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("acc.qty")}</span><span className="font-medium text-ink">{selected.reduce((n, line) => n + line.quantity, 0)}</span></div>
             </div>
             <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{t("acc.noPayment")}</p>
-            <button type="button" onClick={submit} disabled={selected.length === 0 || create.isPending} className="btn btn--primary mt-4 w-full">
-              {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
-            </button>
-            <button type="button" onClick={() => setStep(1)} disabled={create.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
+            {user ? (
+              <>
+                <button type="button" onClick={submit} disabled={selected.length === 0 || create.isPending} className="btn btn--primary mt-4 w-full">
+                  {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
+                </button>
+                <button type="button" onClick={() => setStep(1)} disabled={create.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
+              </>
+            ) : (
+              <>
+                <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{t("acc.guestHint")}</p>
+                <div className="mt-3 space-y-2">
+                  <label htmlFor="guest-name" className="sr-only">{t("acc.guestName")}</label>
+                  <input id="guest-name" value={guestName} onChange={(e) => { setGuestName(e.target.value); setGuestError(null); }} placeholder={t("acc.guestName")} autoComplete="name" className="input" />
+                  <label htmlFor="guest-email" className="sr-only">{t("acc.guestEmail")}</label>
+                  <input id="guest-email" type="email" value={guestEmail} onChange={(e) => { setGuestEmail(e.target.value); setGuestError(null); }} placeholder={t("acc.guestEmail")} autoComplete="email" className="input" />
+                  <label htmlFor="guest-message" className="sr-only">{t("acc.guestNote")}</label>
+                  <textarea id="guest-message" value={guestMessage} onChange={(e) => { setGuestMessage(e.target.value); setGuestError(null); }} placeholder={t("acc.guestNote")} className="textarea min-h-[5rem]" />
+                </div>
+                {guestError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{guestError}</p>}
+                {askQuote.isError && !guestError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{askQuote.error.message || t("con.errorGeneric")}</p>}
+                <button type="button" onClick={submitGuest} disabled={selected.length === 0 || askQuote.isPending} className="btn btn--primary mt-4 w-full">
+                  {askQuote.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
+                </button>
+                <button type="button" onClick={() => setStep(1)} disabled={askQuote.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
+                <Link href="/giris" className="mt-3 block text-center text-xs text-muted-foreground underline underline-offset-4 hover:text-ink">{t("nav.login")}</Link>
+              </>
+            )}
           </aside>
         </div>
       )}
@@ -358,6 +473,6 @@ export default function NewOrder() {
             </button>
           )}
         </div>} />}
-    </AccountShell>
+    </PageShell>
   );
 }

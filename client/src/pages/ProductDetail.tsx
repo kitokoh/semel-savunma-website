@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useRoute } from "wouter";
-import { ZoomIn } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, pickLocalized, useCompany, localeTagOf } from "@/i18n/I18nProvider";
 import { INC_TRANSLATIONS, translateTrDate } from "@/content/inc-translations";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
-import { ImageLightbox } from "@/components/ImageLightbox";
+import { ProductZoom } from "@/components/ProductZoom";
+import { SelectionButton } from "@/components/SelectionButton";
 import { cn } from "@/lib/utils";
-import { addToBasket } from "@/lib/basket";
 import { COMPANY } from "@/content/legal";
 import { ProductVisual } from "@/components/ProductVisual";
 
@@ -38,28 +37,7 @@ export default function ProductDetail() {
   // range dans `produit-<code>`, en plus de l'image principale de la fiche.
   const media = trpc.cms.publicMedia.useQuery(undefined, { staleTime: 10 * 60 * 1000 });
   const [photo, setPhoto] = useState<string | null>(null);
-  const [zoomOpen, setZoomOpen] = useState(false);
-  const [, setZoomLevel] = useState(1);
-  const zoomTrigger = useRef<HTMLButtonElement>(null);
-  const zoomClose = useRef<HTMLButtonElement>(null);
   const toggleFav = trpc.products.toggleFavorite.useMutation({ onSuccess: () => favIds.refetch() });
-
-  useEffect(() => {
-    if (!zoomOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    const trigger = zoomTrigger.current;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setZoomOpen(false);
-    };
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", closeOnEscape);
-    zoomClose.current?.focus();
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-      trigger?.focus();
-    };
-  }, [zoomOpen]);
 
   /**
    * Nom de plateforme localisé. Le catalogue porte `platform` en turc (libellé
@@ -186,41 +164,27 @@ export default function ProductDetail() {
       <section className="py-12 md:py-16">
         <div className="wrap grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:items-start">
           <div>
-            <figure className="group relative mb-4 aspect-[4/3] overflow-hidden border border-hairline bg-white">
-              {shown && video(shown) ? <video key={shown} src={shown} controls playsInline preload="metadata" className="h-full w-full object-contain"/> : <>
-              <button
-                type="button"
-                onClick={() => { if (shown) { setZoomLevel(1); setZoomOpen(true); } }}
-                disabled={!shown}
-                aria-label={t("detail.zoom")}
-                className="group relative block h-full w-full cursor-zoom-in disabled:cursor-default"
-              >
-                <ProductVisual
+            <figure className="mb-4 border border-hairline bg-white p-4">
+              {shown && video(shown) ? (
+                <video key={shown} src={shown} controls playsInline preload="metadata" className="aspect-square w-full rounded-xl bg-ink object-contain" />
+              ) : (
+                <ProductZoom
                   src={shown}
                   alt={pickLocalized(product, "name", locale)}
                   category={product.category}
                   code={product.stockCode ?? product.code}
-                  className=""
+                  labels={{
+                    title: t("detail.lightbox"),
+                    close: t("detail.zoomClose"),
+                    zoomIn: t("detail.zoomIn"),
+                    zoomOut: t("detail.zoomOut"),
+                    reset: t("detail.lightboxReset"),
+                    hint: t("detail.lightboxHint"),
+                    zoomHint: t("detail.zoomHint"),
+                  }}
                 />
-                {shown && (
-                  <span className="product-zoom-cue pointer-events-none absolute bottom-3 start-3 z-10 inline-flex items-center gap-2 border border-ink/10 bg-white/95 px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-ink shadow-sm">
-                    <ZoomIn aria-hidden="true" className="h-4 w-4 text-brand" />
-                    {t("detail.zoom")}
-                  </span>
-                )}
-              </button>
-              {shown && (
-                <button
-                  ref={zoomTrigger}
-                  type="button"
-                  onClick={() => { setZoomLevel(1); setZoomOpen(true); }}
-                  aria-label={t("detail.zoom")}
-                  className="absolute end-3 top-3 z-10 flex h-10 w-10 items-center justify-center border border-hairline bg-white/95 text-ink shadow-sm transition duration-200 hover:scale-105 hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand active:scale-95"
-                >
-                  <ZoomIn aria-hidden="true" className="h-5 w-5" />
-                </button>
               )}
-            </>}</figure>
+            </figure>
 
             {gallery.length > 1 && (
               <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
@@ -320,20 +284,7 @@ export default function ProductDetail() {
               <Link href={`/iletisim?ref=${encodeURIComponent(product.code)}`} className="btn btn--primary w-full">
                 {t("detail.requestQuote")} <span className="arw">→</span>
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  addToBasket(product.id, 1);
-                  if (!user) {
-                    window.location.href = "/giris";
-                    return;
-                  }
-                  window.location.href = "/hesabim/yeni-siparis";
-                }}
-                className="btn btn--ghost w-full"
-              >
-                {t("cat.order")}
-              </button>
+              <SelectionButton productId={product.id} className="w-full" />
               {user && (
                 <button
                   type="button"
@@ -357,22 +308,6 @@ export default function ProductDetail() {
           </aside>
         </div>
       </section>
-
-      {zoomOpen && shown && (
-        <ImageLightbox
-          src={shown}
-          alt={pickLocalized(product, "name", locale)}
-          labels={{
-            title: t("detail.lightbox"),
-            close: t("detail.zoomClose"),
-            zoomIn: t("detail.zoomIn"),
-            zoomOut: t("detail.zoomOut"),
-            reset: t("detail.lightboxReset"),
-            hint: t("detail.lightboxHint"),
-          }}
-          onClose={() => { setZoomOpen(false); zoomTrigger.current?.focus(); }}
-        />
-      )}
 
       <ProductReviews productId={product.id} />
 
