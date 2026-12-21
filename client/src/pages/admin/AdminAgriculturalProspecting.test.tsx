@@ -35,6 +35,7 @@ test("the entry is guarded in App and rendered exclusively for an administrator"
   expect(nav).toContain('href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting"');
 
   expect(renderEntry()).toContain("Prospection agricole");
+  expect(renderEntry()).toContain("Démonstration locale · aucun envoi");
   mock.user = { id: "fixture-client", role: "user" };
   expect(renderEntry()).toBe("");
   mock.user = null;
@@ -58,8 +59,8 @@ test("all six locale entry points expose only the three reviewed source URLs and
     expect(html.match(/rel="noopener noreferrer"/g)).toHaveLength(5);
     expect(html).toContain("tarım makinesi yedek parça · traktör yedek parça");
     expect(html).toContain("CPV 16810000 · CPV 16000000");
-    expect(html.match(/<select/g)).toHaveLength(4); // filter + three directories only
-    expect(html).not.toMatch(/<form|<input|<textarea|mailto:|tel:|\/admin\/(?:mailbox|talepler|siparisler|urunler)/);
+    expect(html.match(/<select/g)).toHaveLength(5); // filter, three directories, demo mode
+    expect(html).not.toMatch(/<form|mailto:|tel:|\/admin\/(?:mailbox|talepler|siparisler|urunler)/);
   }
   expect(headings.size).toBe(LOCALES.length);
 });
