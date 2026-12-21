@@ -1,0 +1,83 @@
+name: novatech-ai
+x-app: &app
+  build: .
+  environment: &app-env
+    NOVATECH_DATABASE_URL: postgresql://novatech:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/novatech
+    NOVATECH_OLLAMA_URL: http://ollama:11434
+    NOVATECH_MODEL: ${NOVATECH_MODEL:-qwen3:4b}
+    NOVATECH_TIMEZONE: ${NOVATECH_TIMEZONE:-Europe/Istanbul}
+    NOVATECH_START_HOUR: ${NOVATECH_START_HOUR:-1}
+    NOVATECH_END_HOUR: ${NOVATECH_END_HOUR:-6}
+    NOVATECH_MIN_FREE_MB: ${NOVATECH_MIN_FREE_MB:-6144}
+    NOVATECH_MODEL_THREADS: ${NOVATECH_MODEL_THREADS:-2}
+    NOVATECH_CONTEXT_TOKENS: ${NOVATECH_CONTEXT_TOKENS:-8192}
+    NOVATECH_MODEL_TIMEOUT: ${NOVATECH_MODEL_TIMEOUT:-180}
+  networks: [private]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 384m
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: novatech
+      POSTGRES_DB: novatech
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U novatech -d novatech"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes: ["database:/var/lib/postgresql/data"]
+    networks: [private]
+    mem_limit: 768m
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["python","-m","novatech_ai","init-db"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports: ["127.0.0.1:${NOVATECH_API_PORT:-8091}:8000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ["python","-m","novatech_ai","worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "0"
+    volumes: ["models:/root/.ollama"]
+    networks: [private, model-download]
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-6g}
+    cpus: ${OLLAMA_CPU_LIMIT:-2.0}
+    restart: unless-stopped
+
+networks:
+  private:
+    internal: true
+  model-download: {}
+
+volumes:
+  database: {}
+  models: {}
+
