@@ -42,13 +42,16 @@ def tool_output(tool, args, reason):
 def apk_metadata(apk, expected_package, apksigner, aapt2, flavor):
     sign = tool_output(apksigner, ["verify", "-Werr", "--print-certs", apk],
                        f"{flavor}_SIGNATURE_UNVERIFIABLE")
-    signer_rows = re.findall(r"^Signer #([0-9]+) certificate SHA-256 digest: ([^\r\n]+)$",
-                             sign, re.MULTILINE)
-    if len(signer_rows) != 1 or signer_rows[0][0] != "1":
+    # SDK 37 names the signing scheme. Count all rows before allowing a label
+    # so an unknown second signer cannot slip past a recognized certificate.
+    signer_rows = [line for line in sign.splitlines() if "certificate SHA-256 digest:" in line]
+    match = re.fullmatch(
+        r"(?:Signer #1|V(?:2|3\.[01]) Signer:) certificate SHA-256 digest: ([0-9a-fA-F]{64})",
+        signer_rows[0],
+    ) if len(signer_rows) == 1 else None
+    if not match:
         raise Blocked(f"{flavor}_UNEXPECTED_SIGNER_SET")
-    cert = signer_rows[0][1].lower()
-    if not HEX.fullmatch(cert):
-        raise Blocked(f"{flavor}_UNEXPECTED_SIGNER_SET")
+    cert = match[1].lower()
 
     badging = tool_output(aapt2, ["dump", "badging", apk], f"{flavor}_MANIFEST_UNVERIFIABLE")
     packages = [line for line in badging.splitlines() if line.startswith("package:")]

@@ -22,7 +22,7 @@ if Path(sys.argv[0]).name == "apksigner":
     if f.get("invalid"):
         print("RAW_SDK_NOT_FOR_LOGGING", file=sys.stderr)
         sys.exit(2)
-    print("Signer #1 certificate SHA-256 digest:", f["signer"])
+    print(f.get("label", "Signer #1"), "certificate SHA-256 digest:", f["signer"])
     if f.get("multiple"):
         print("Signer #2 certificate SHA-256 digest:", f["signer"])
 else:
@@ -91,6 +91,20 @@ class AndroidUpdateTest(unittest.TestCase):
 
     def test_multiple_signers_rejected(self):
         self.alter("stock-candidate", multiple=True)
+        self.verify(1, "STOCK_UNEXPECTED_SIGNER_SET")
+
+    def test_older_and_sdk37_reports_use_the_same_pin(self):
+        self.alter("stock-candidate", label="V3.0 Signer:")
+        self.alter("client-baseline", label="V2 Signer:")
+        self.alter("client-candidate", label="V3.1 Signer:")
+        self.verify(0)
+        self.alter("client-candidate", signer=OTHER)
+        self.verify(1, "CLIENT_CANDIDATE_UNEXPECTED_SIGNER")
+
+    def test_mixed_or_unknown_signer_rows_block(self):
+        self.alter("stock-candidate", label="V3.0 Signer:", multiple=True)
+        self.verify(1, "STOCK_UNEXPECTED_SIGNER_SET")
+        self.alter("stock-candidate", label="V99 Signer:", multiple=False)
         self.verify(1, "STOCK_UNEXPECTED_SIGNER_SET")
 
     def test_cross_flavor_and_ambiguous_package_metadata_rejected(self):
