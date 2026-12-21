@@ -415,13 +415,21 @@ test("only the exact app-owned alias redirect and allowlist retain the Android p
   });
   const oldCaddy = historicalAliasCaddy();
   const retained = update({ [serving]: readHistorical("2a7bddbeaf8da393c03370d4349d52364327e88f"), [proxy]: oldCaddy });
-  const exact = update({ [serving]: source(serving), [seo]: source(seo), [proxy]: source(proxy) });
+  // The original redirect's exception is byte-exact. A later contact edit
+  // must not silently redefine which historical transition was reviewed.
+  const approvedPolicy = readHistorical("b7192e660c2074b459eeb216a0605c866dc7c01e");
+  const exact = update({ [serving]: source(serving), [seo]: approvedPolicy, [proxy]: source(proxy) });
   const opts = { event: "release", production: true, deployed: retained, requireRetain: true };
   assert.equal(git("rev-parse", exact + ":" + serving), "113cce6ef1f155b5305050f351b87468fd0f2da2");
   assert.deepEqual(decision(exact, opts), { apk: false, retained, reason: "no Android or mobile compatibility change" });
-  const otherPolicy = update({ [seo]: source(seo) + "\n// unreviewed path list\n" });
+  const livePolicy = source(seo);
+  if (livePolicy !== approvedPolicy) {
+    const current = update({ [seo]: livePolicy });
+    assert.equal(decision(current, opts).apk, null);
+  }
+  const otherPolicy = update({ [seo]: approvedPolicy + "\n// unreviewed path list\n" });
   assert.equal(decision(otherPolicy, opts).apk, null);
-  const otherRule = update({ [seo]: source(seo), [serving]: source(serving) + "\n// unreviewed shared route\n" });
+  const otherRule = update({ [seo]: approvedPolicy, [serving]: source(serving) + "\n// unreviewed shared route\n" });
   assert.equal(decision(otherRule, opts).apk, null);
   const oldEdge = update({ [serving]: source(serving), [proxy]: oldCaddy });
   assert.equal(decision(oldEdge, opts).apk, null);
