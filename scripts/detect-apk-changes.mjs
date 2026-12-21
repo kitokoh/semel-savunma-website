@@ -280,7 +280,7 @@ function compatibilityChange(path, read, blob) {
   }
   if (/^mobile\/(?:README\.md|ios\/)/.test(path)) return false;
   if (path.startsWith("mobile/")) return true;
-  if (["scripts/sign-android.sh", "scripts/android-artifact.mjs", "scripts/android_manifests.py"].includes(path)) return true;
+  if (["scripts/activate-release.sh", "scripts/sign-android.sh", "scripts/android-artifact.mjs", "scripts/android_manifests.py"].includes(path)) return true;
   if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path) || adminOnlyFiles.has(path)) return false;
   // The Flutter apps call the shared auth, data, inventory, support, storage,
   // media and push APIs. New/unclassified API or schema changes remain guarded.
