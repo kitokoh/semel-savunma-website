@@ -62,6 +62,7 @@ services:
     volumes:
       - /run/semel-mail:/run/semel-mail:ro
       - /opt/semel/downloads/mobile:/opt/semel/downloads/mobile:ro
+      - ./android-public:/app/dist/public/mobile-updates/v1:ro
       - mail_bridge:/bridge:ro
 
   mailbox:

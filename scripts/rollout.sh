@@ -37,6 +37,15 @@ wait_mailbox() {
   echo "Mailbox readiness failed: private bridge unavailable from the app." >&2
   return 1
 }
+verify_android_metadata() {
+  local container=$1 flavor
+  for flavor in stock client; do
+    if [[ -f "android-public/$flavor.json" ]]; then
+      docker exec "$container" curl -fsS --max-time 10 "http://127.0.0.1:3000/mobile-updates/v1/$flavor.json" |
+        cmp - "android-public/$flavor.json" || return 1
+    fi
+  done
+}
 reload() { dc exec -T caddy caddy reload --config - --adapter caddyfile; }
 api_caddyfile="${PWD}/Caddyfile.production"
 bash scripts/ensure-leopardo-api-caddy-route.sh prepare "${api_caddyfile}"
@@ -47,7 +56,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   echo "Starting candidate $candidate for release $sha"
   grep -q 'reverse_proxy app:3000' Caddyfile.production
   dc run -d --no-deps --name "$candidate" app
-  if ! wait_ready "$candidate" "$sha" || ! wait_mailbox "$candidate"; then docker rm -f "$candidate"; exit 1; fi
+  if ! wait_ready "$candidate" "$sha" || ! wait_mailbox "$candidate" || ! verify_android_metadata "$candidate"; then docker rm -f "$candidate"; exit 1; fi
   sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
   # Leave the candidate serving traffic if replacing the stable service fails.
   # The stable service uses the same Compose project and image tag across
@@ -58,6 +67,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   echo "Stable container after forced recreation: ${stable:0:12}"
   wait_ready "$stable" "$sha"
   wait_mailbox "$stable"
+  verify_android_metadata "$stable"
   reload < Caddyfile.production
   if ! verify_public_routes; then
     sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
@@ -73,6 +83,7 @@ else
   echo "Stable container after forced recreation: ${stable:0:12}"
   wait_ready "$stable" "$sha"
   wait_mailbox "$stable"
+  verify_android_metadata "$stable"
   verify_public_routes
 fi
 caddy_id="$(dc ps -q caddy)"

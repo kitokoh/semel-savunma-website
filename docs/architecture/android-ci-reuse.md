@@ -1,5 +1,28 @@
 # Quand la CI Android reconstruit les APK
 
+## Vérification de version sur téléphone
+
+Le job de déploiement vérifie la signature des deux APK puis enregistre leurs
+empreintes de fichier avec le numéro de compilation et les certificats attendus.
+Les octets transférés sont contrôlés avant la bascule. La publication refuse une
+paire mélangée, un certificat inattendu, une régression du numéro de compilation
+ou le remplacement d’un fichier historique par un contenu différent.
+
+Les seules informations publiques sont le schéma, le paquet, le numéro de
+compilation et l’empreinte publique de signature. Le site les expose sur
+`/mobile-updates/v1/stock.json` et `/mobile-updates/v1/client.json` par un
+montage dédié en lecture seule. Le contrôle de disponibilité du conteneur
+compare la réponse de chaque URL au fichier prévu avant la bascule du trafic.
+Les APK et les justificatifs de transfert restent hors du dossier public.
+
+Une livraison web reprend les données de la paire active. Sans justificatif
+pour une ancienne paire, le répertoire reste vide. Le téléphone ne doit pas
+proposer d’installation sur la seule base d’un numéro de version web.
+Une reconstruction du même commit ne peut pas remplacer la paire active.
+En cas de reprise, réutiliser des fichiers identiques ou valider une nouvelle
+révision. Les tests du transfert se lancent sous Linux avec
+`python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'`.
+
 ## Signature et première transition
 
 Le contrôle Android s'exécute sur GitHub, même lorsque le poste du développeur
