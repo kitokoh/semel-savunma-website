@@ -93,6 +93,12 @@ async function chargerPages(): Promise<Map<string, string>> {
       const page = m[1];
       const n = page.match(/nsn[-_ ]*(\d{4}-\d{2}-\d{3}-\d{4})/i);
       if (n) map.set(n[1], page);
+      else {
+        // NSN « collé » (0021548406) : kkairis ne publie pas de tirets sur ces
+        // fiches ; la clé est la valeur telle quelle, comme dans products.nsn.
+        const colle = page.match(/nsn[-_ ]*(\d{10,13})(?:\/|$)/i);
+        if (colle) map.set(colle[1], page);
+      }
     }
   }
   writeFileSync(cache, JSON.stringify([...map]));
@@ -279,7 +285,6 @@ async function principal() {
       noms.push(url);
       if (!REFAIRE && existsSync(cheminPublic)) continue;
       if (REFAIRE && !existsSync(cheminPublic)) continue;
-      if (REFAIRE && existsSync(cheminPublic) && taillesParOrigine.get(photos[i])) continue;
       const propre = await variantePropre(photos[i]);
       if (DRY) {
         console.log(`[dry] ${nsn} → ${url} (${propre})`);

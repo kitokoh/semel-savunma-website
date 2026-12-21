@@ -6,6 +6,7 @@ import { useSupportCopy } from "../client/supportCopy";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { quoteLines, quoteMessageBody } from "@/lib/quoteLines";
 
 const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
@@ -175,7 +176,7 @@ export default function AdminQuotes() {
                     {r.company && <p className="text-[0.6875rem] text-paper/40">{r.company}</p>}
                   </td>
                   <td className="max-w-[16rem]">
-                    <p className="truncate text-sm text-paper/80">{r.message}</p>
+                    <p className="truncate text-sm text-paper/80">{quoteMessageBody(r.message) || r.message}</p>
                     {r.followUp && !r.productCode && <div className="flex flex-wrap gap-x-3">
                       {r.followUp.items.map(part => <button key={part.id} type="button" dir="ltr"
                         className="font-mono text-xs text-brand-soft hover:underline" onClick={()=>setProductCode(part.code)}>
@@ -186,6 +187,22 @@ export default function AdminQuotes() {
                       <button type="button" onClick={() => setProductCode(r.productCode)} className="font-mono text-start text-[0.625rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${r.productCode}`}>
                         {r.productCode}{r.quantity ? ` × ${r.quantity}` : ""}
                       </button>
+                    )}
+                    {!r.productCode && !r.followUp && quoteLines(r.message).length > 0 && (
+                      <ul className="mt-1 space-y-0.5">
+                        {quoteLines(r.message).slice(0, 3).map((line) => (
+                          <li key={line.productCode}>
+                            <button type="button" onClick={() => setProductCode(line.productCode)} className="font-mono text-start text-[0.625rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${line.productCode}`}>
+                              {line.productCode} × {line.quantity}
+                            </button>
+                          </li>
+                        ))}
+                        {quoteLines(r.message).length > 3 && (
+                          <li className="font-mono text-[0.625rem] text-paper/40">
+                            +{quoteLines(r.message).length - 3}
+                          </li>
+                        )}
+                      </ul>
                     )}
                   </td>
                   <td>
@@ -268,8 +285,26 @@ export default function AdminQuotes() {
 
             <div className="mt-4 border-t border-paper/15 pt-4">
               <p className="mb-1.5 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">{t("adm.message")}</p>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-paper/85">{open.message}</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-paper/85">{quoteMessageBody(open.message) || open.message}</p>
             </div>
+
+            {quoteLines(open.message).length > 0 && (
+              <div className="mt-4 border-t border-paper/15 pt-4">
+                <p className="mb-1.5 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">
+                  {t("adm.quoteLines")} · {quoteLines(open.message).length}
+                </p>
+                <ul className="divide-y divide-paper/10 border border-paper/15">
+                  {quoteLines(open.message).map((line) => (
+                    <li key={line.productCode} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <button type="button" onClick={() => setProductCode(line.productCode)} className="font-mono text-start text-[0.6875rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${line.productCode}`}>
+                        {line.productCode}
+                      </button>
+                      <span className="font-mono text-[0.6875rem] text-paper/60">× {line.quantity}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <form key={open.id} className="mt-4 grid gap-3 border-t border-paper/15 pt-4" onSubmit={event=>{
               event.preventDefault();

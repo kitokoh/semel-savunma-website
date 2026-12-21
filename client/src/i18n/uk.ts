@@ -286,6 +286,7 @@ export const ukStrings = {
   "adm.quotePrice": "Запропонована ціна",
   "adm.quoteValidity": "Строк дії",
   "adm.quoteNote": "Примітка",
+  "adm.quoteLines": "Позиції з вибірки",
   "adm.sendQuotation": "Надіслати пропозицію",
   "adm.sendSelected": "Надіслати вибрані",
   "adm.selectedCount": "Вибрано",
