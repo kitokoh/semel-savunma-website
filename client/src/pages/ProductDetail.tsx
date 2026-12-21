@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { addToBasket, isInBasket } from "@/lib/basket";
 import { Link, useRoute } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -281,7 +282,8 @@ export default function ProductDetail() {
             <h2 className="display-sm text-ink">{t("detail.quoteTitle")}</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("detail.quoteBody")}</p>
             <div className="mt-6 flex flex-col gap-2">
-              <Link href={`/iletisim?ref=${encodeURIComponent(product.code)}`} className="btn btn--primary w-full">
+              <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary w-full"
+                onClick={() => { if (!isInBasket(product.id)) addToBasket(product.id, 1); }}>
                 {t("detail.requestQuote")} <span className="arw">→</span>
               </Link>
               <SelectionButton productId={product.id} className="w-full" />

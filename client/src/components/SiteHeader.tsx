@@ -319,7 +319,7 @@ export default function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <SelectionLink className="hidden sm:inline-flex" />
+            <SelectionLink className="shrink-0 max-sm:px-1" />
             <div className="hidden sm:block">
               <LanguageSwitcher />
             </div>
