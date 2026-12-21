@@ -109,7 +109,10 @@ async function sendTokens(devices: Array<{ id: string; token: string }>, content
 
 export async function sendPushToUser(userId: string, content: PushContent) {
   try {
-    return await sendTokens(await q.listPushDevicesForUser(userId), content);
+    // The integration test can be launched from either app. Customer events
+    // belong only on devices registered to the client application.
+    const app = content.data?.kind === "test" ? undefined : "client";
+    return await sendTokens(await q.listPushDevicesForUser(userId, app), content);
   } catch {
     // Push delivery is best-effort: an FCM outage or a temporary database
     // issue must never turn a saved order into a failed customer request.
@@ -123,6 +126,18 @@ export async function sendPushToAdmins(content: PushContent) {
   } catch {
     return { configured: false, sent: 0, failed: 0, detail: "Envoi de la notification impossible pour le moment." } satisfies PushResult;
   }
+}
+
+export function supportReplyContent(itemId: string, locale?: string | null): PushContent {
+  const body = {
+    fr: "Une réponse est disponible dans le détail de votre commande.",
+    en: "A reply is available in your order details.",
+    tr: "Sipariş ayrıntılarınızda yeni bir yanıt var.",
+    ar: "يتوفر رد جديد في تفاصيل طلبك.",
+    ru: "В деталях вашего заказа доступен новый ответ.",
+    uk: "У деталях вашого замовлення є нова відповідь.",
+  }[toEmailLocale(locale)];
+  return { title: "Semel", body, data: { kind: "support_reply", itemId } };
 }
 
 export async function testPushForUser(userId: string, locale?: string | null) {

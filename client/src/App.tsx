@@ -50,6 +50,7 @@ const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminCategories = lazy(() => import("./pages/admin/AdminCategories"));
+const AdminKkairis = lazy(() => import("./pages/admin/AdminKkairis"));
 const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
 const AdminContent = lazy(() => import("./pages/admin/cms/AdminContent"));
 const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
@@ -369,6 +370,11 @@ function LocalizedRoutes() {
         <Route path="/admin/urunler">
           <AdminOnly>
             <AdminProducts />
+          </AdminOnly>
+        </Route>
+        <Route path="/admin/kkairis">
+          <AdminOnly>
+            <AdminKkairis />
           </AdminOnly>
         </Route>
         <Route path="/admin/categories">

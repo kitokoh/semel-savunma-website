@@ -12,6 +12,9 @@ const LANGUAGES = { fr: "French", en: "English", tr: "Turkish", ar: "Arabic", ru
 export const localMailDraftInput = z.strictObject({
   notes: z.string().max(2000).trim().min(1),
   locale: z.enum(["fr", "en", "tr", "ar", "ru", "uk"]),
+  // Langue choisie pour ce brouillon précis ; absente, la préférence ou la
+  // langue de l'interface décide.
+  draftLanguage: z.enum(["fr", "en", "tr", "ar", "ru", "uk"]).optional(),
 });
 
 type DraftInput = z.infer<typeof localMailDraftInput>;

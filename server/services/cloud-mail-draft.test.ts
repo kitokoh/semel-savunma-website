@@ -63,9 +63,18 @@ describe("optional external draft providers (synthetic inputs, mocked transport)
     expect(request).not.toHaveProperty("user");
   });
 
+  it("uses the language chosen for this draft without changing defaults", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response());
+    await generateCloudMailDraft({...input, locale:"tr", draftLanguage:"fr"}, enabled, fetcher, () => 40_000, undefined, {
+      tone:"formal", length:"short", structure:"paragraphs", language:"tr", localGuideline:"",
+    });
+    const request = JSON.parse(String(fetcher.mock.calls[0][1]?.body));
+    expect(JSON.parse(request.messages[1].content)).toEqual({language:"French",notes:input.notes});
+  });
+
   it("applies fixed style vocabulary and preferred language without changing the outbound note", async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => response());
-    await generateCloudMailDraft(input, enabled, fetcher, () => 30_000, undefined, {
+    await generateCloudMailDraft(input, enabled, fetcher, () => 50_000, undefined, {
       tone: "formal", length: "standard", structure: "bullets", language: "tr",
       localGuideline: "Never send this private style note onward.",
     });

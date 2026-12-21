@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { orderPhotoPushContent, orderPushContent, quotationReadyPushContent } from "./fcm";
+import { orderPhotoPushContent, orderPushContent, quotationReadyPushContent, supportReplyContent } from "./fcm";
 
 describe("instant push content", () => {
+  it("sends a generic notice and only the opaque order line identifier", () => {
+    expect(supportReplyContent("line-id","fr")).toEqual({
+      title:"Semel",
+      body:"Une réponse est disponible dans le détail de votre commande.",
+      data:{kind:"support_reply",itemId:"line-id"},
+    });
+  });
   it("uses the customer's locale and translated order status", () => {
     expect(orderPushContent({ reference: "SS-2026-0012", status: "shipped", locale: "fr" })).toEqual({
       title: "Suivi de commande",
