@@ -8,6 +8,7 @@ import { posthogMonitoringRouter } from "./admin-posthog-health";
 import { sentryMonitoringRouter } from "./sentry-monitoring-router";
 import { activity } from "./services/activity";
 import { campaignInput, draftCampaign } from "./services/marketing";
+import { kickQuoteMail, startQuoteMailWorker } from "./services/quote-mail";
 import { validPdf } from "./services/vds-mail";
 import { sendDeskReply } from "./services/email";
 import { notifySignup } from "./services/email";
@@ -625,21 +626,24 @@ const inventoryRouter = router({
 });
 
 // ── Demandes de devis ───────────────────────────────────────────────────────
+startQuoteMailWorker();
 const quoteInput = z.object({
-  fullName: z.string().min(2, "Indiquez votre nom.").max(160),
+  fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
   company: z.string().max(160).nullish(),
-  email: z.email("Adresse e-mail invalide."),
+  email: z.email("Adresse e-mail invalide.").max(254),
   phone: z.string().max(60).nullish(),
   country: z.string().max(80).nullish(),
   productCode: z.string().max(40).nullish(),
   quantity: z.string().max(40).nullish(),
-  message: z.string().min(10, "Décrivez votre besoin en quelques mots.").max(4000),
+  message: z.string().trim().max(4000).default(""),
   locale: z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("fr"),
   /** Lignes de la sélection (catalogue → liste), pour une demande en lot. */
   items: z
     .array(z.object({ productCode: z.string().trim().min(1).max(80), quantity: z.number().int().min(1).max(9999) }))
     .max(50)
     .optional(),
+}).refine(input => !!input.items?.length || input.message.length >= 10, {
+  path: ["message"], message: "Décrivez votre besoin en quelques mots.",
 });
 
 const quotationLineInput = z.object({
@@ -715,24 +719,28 @@ const quotesRouter = router({
       });
     }
 
-    // Une sélection du catalogue arrive en lignes : la demande part avec la
-    // liste lisible dans le message (et, pour une seule ligne, la référence et
-    // la quantité restent dans leurs colonnes, comme le formulaire de contact).
-    const requested = (input.items ?? []).map((it) => `${it.productCode} x ${it.quantity}`);
-    const only = input.items?.length === 1 ? input.items[0] : undefined;
-    const request = {
+    const items = input.items ?? [];
+    const parts = items.length ? await q.catalogueQuoteParts(items, input.locale) : [];
+    if (parts.length !== items.length) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Sélection indisponible. Vérifiez les références du catalogue." });
+    }
+    const only = parts.length === 1 ? parts[0] : undefined;
+    const request = parts.length ? {
       ...input,
-      productCode: input.productCode ?? only?.productCode ?? null,
-      quantity: input.quantity ?? (only ? String(only.quantity) : null),
-      message: requested.length ? `${input.message}\n\n${requested.join("\n")}` : input.message,
-    };
-    const row = await q.createQuote(request);
+      productCode: only?.code ?? null,
+      quantity: only ? String(only.quantity) : null,
+      message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}`)].filter(Boolean).join("\n"),
+    } : input;
+    const row = await q.createQuote(request, parts);
+    if (parts.length) kickQuoteMail(row.id);
     const reference = `DEV-${new Date().getFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
 
-    const outcome = await sendQuoteNotification({ ...request, reference });
-    await q.markQuoteEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail);
+    const outcome = await sendQuoteNotification({ ...request, reference })
+      .catch(() => ({sent:false as const, reason:"provider_error" as const, detail:"Notification interne indisponible."}));
+    await q.markQuoteEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail)
+      .catch(() => console.warn("quote.office.status_failed"));
     try {
-      await sendPushToAdmins({ title: "Yeni talep de fiyat", body: `${reference} · ${request.productCode || request.email}`, data: { kind: "new_quote", quoteId: row.id } });
+      await sendPushToAdmins({ title: "Yeni teklif talebi", body: `${reference} · ${request.productCode || request.email}`, data: { kind: "new_quote", quoteId: row.id } });
     } catch (error) {
       console.error("[push] quote alert failed", error instanceof Error ? error.message : "unknown");
     }

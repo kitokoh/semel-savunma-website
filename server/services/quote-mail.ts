@@ -1,0 +1,149 @@
+import { randomInt, randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import type { RequestedPart } from "../../drizzle/schema";
+import { db } from "../_core/db";
+import { dirOf, emailLabel, toEmailLocale } from "./email-i18n";
+import { localReady, submitLocal } from "./vds-mail";
+
+type Job = {
+  id:string; email:string; locale:string; year:number; items:RequestedPart[];
+  stage:"receipt"|"reply"; attempts:number; handled:boolean;
+};
+type Price = {id:string; amount:string; currency:string};
+type Delivery = typeof submitLocal;
+
+const copy = {
+  fr:["Votre demande de devis","Demande bien reçue","Merci pour votre demande. Nous vérifions les tarifs des pièces ci-dessous et vous répondrons dans ce fil.","Vos prix","Voici les prix unitaires et les montants pour les quantités demandées. Le transport et les taxes restent à confirmer.","Vérification en cours","Nous devons encore vérifier certains tarifs. Un membre de notre équipe vous contactera dès que le devis sera prêt.","Prix unitaire","Montant","Total","Pour toute question, répondez à cet e-mail en conservant la référence."],
+  en:["Your quotation request","Request received","Thank you for your request. We will check the prices for the parts below and reply in this thread.","Your prices","These unit prices and amounts cover the quantities requested. Shipping and taxes are subject to confirmation.","Price check in progress","We are checking the remaining prices. A member of our team will contact you as soon as your quotation is ready.","Unit price","Amount","Total","For questions, reply to this email and keep the reference."],
+  tr:["Teklif talebiniz","Talebinizi aldık","Teşekkür ederiz. Aşağıdaki parçaların fiyatlarını kontrol edip bu yazışma üzerinden yanıtlayacağız.","Fiyat bilgileri","Talep ettiğiniz miktarlara ait birim fiyatlar ve tutarlar aşağıdadır. Nakliye ve vergiler ayrıca teyit edilecektir.","Fiyatlar kontrol ediliyor","Bazı fiyatları henüz teyit ediyoruz. Teklifiniz hazır olduğunda ekibimiz sizinle iletişime geçecek.","Birim fiyat","Tutar","Toplam","Sorularınız için referans numarasını koruyarak bu e-postayı yanıtlayabilirsiniz."],
+  ar:["طلب عرض السعر","استلمنا طلبكم","شكرًا لكم. سنتحقق من أسعار القطع أدناه ونرد في هذه المراسلة.","أسعار القطع","فيما يلي أسعار الوحدات والمبالغ للكميات المطلوبة. سيتم تأكيد الشحن والضرائب لاحقًا.","جارٍ التحقق من الأسعار","ما زلنا نراجع بعض الأسعار. سيتواصل معكم أحد أعضاء فريقنا فور جاهزية العرض.","سعر الوحدة","المبلغ","الإجمالي","للاستفسار، يرجى الرد على هذا البريد مع الاحتفاظ بالرقم المرجعي."],
+  ru:["Ваш запрос цен","Заявка получена","Спасибо за заявку. Мы проверим цены на эти детали и ответим в этой переписке.","Цены на детали","Указаны цены за единицу и суммы для запрошенных количеств. Доставка и налоги уточняются отдельно.","Уточняем цены","Нам нужно проверить ещё несколько цен. Сотрудник свяжется с вами, как только предложение будет готово.","Цена за единицу","Сумма","Итого","Если есть вопросы, ответьте на это письмо, сохранив номер заявки."],
+  uk:["Ваш запит цін","Запит отримано","Дякуємо за запит. Ми перевіримо ціни на ці деталі й відповімо в цьому листуванні.","Ціни на деталі","Вказано ціни за одиницю та суми для запитаних кількостей. Доставку й податки уточнимо окремо.","Уточнюємо ціни","Нам потрібно перевірити ще кілька цін. Наш фахівець зв’яжеться з вами, щойно пропозиція буде готова.","Ціна за одиницю","Сума","Разом","Якщо маєте запитання, дайте відповідь на цей лист, зберігши номер запиту."],
+} as const;
+
+const html = (value:string) => value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+function cents(amount:string) {
+  const [whole, fraction = ""] = amount.split(".");
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2,"0"));
+}
+export function quoteMessage(job:Job, prices:Price[]) {
+  const locale = toEmailLocale(job.locale);
+  const [subject,received,ack,offer,description,pending,wait,unit,amount,total,footer] = copy[locale];
+  const ref = "DEV-" + job.year + "-" + job.id.slice(0,6).toUpperCase();
+  const receipt = job.stage === "receipt";
+  const byId = new Map(prices.filter(p => /^\d{1,12}(?:\.\d{1,2})?$/.test(p.amount)
+    && cents(p.amount)>0n && /^(EUR|TRY|USD|GBP)$/.test(p.currency)).map(p=>[p.id,p]));
+  const priced = !receipt && job.items.length > 0 && job.items.every(p=>byId.has(p.id));
+  const sums = new Map<string,bigint>();
+  const money = (value:bigint,currency:string) => {
+    const number = new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value/100n);
+    const sep = new Intl.NumberFormat(locale).formatToParts(1.1).find(p=>p.type==="decimal")?.value ?? ".";
+    const fraction = new Intl.NumberFormat(locale,{minimumIntegerDigits:2}).format(value%100n);
+    return '<span dir="ltr">' + number + sep + fraction + " " + currency + '</span>';
+  };
+  const cell = 'style="padding:12px 6px;border-bottom:1px solid #dfe6ef;vertical-align:top;text-align:start"';
+  const rows = job.items.map(item=>{
+    let details = "";
+    if (priced) {
+      const price = byId.get(item.id)!;
+      const each = cents(price.amount);
+      const line = each*BigInt(item.quantity);
+      sums.set(price.currency,(sums.get(price.currency) ?? 0n)+line);
+      details = `<td ${cell}>${money(each,price.currency)}</td><td ${cell}><b>${money(line,price.currency)}</b></td>`;
+    }
+    return `<tr><td ${cell}><b dir="ltr">${html(item.code)}</b><br>${html(item.name)}</td><td ${cell}>${item.quantity}</td>${details}</tr>`;
+  }).join("");
+  const headings = [emailLabel(locale,"productCode"),emailLabel(locale,"quantity"),...(priced ? [unit,amount] : [])];
+  const body = `<div lang="${locale}" dir="${dirOf(locale)}" style="max-width:640px;margin:auto;color:#162b49;font:15px/1.5 Arial,sans-serif">
+    <div style="padding:18px;background:#102e59;color:white"><b>SEMEL SAVUNMA</b> &nbsp; · &nbsp; <span dir="ltr">${ref}</span></div>
+    <div style="padding:18px;border:1px solid #dfe6ef">
+      <h1 style="font-size:22px;margin:0">${receipt ? received : priced ? offer : pending}</h1>
+      <p>${receipt ? ack : priced ? description : wait}</p>
+      <table width="100%" style="border-collapse:collapse;font-size:13px;overflow-wrap:anywhere">
+        <thead style="background:#eef4fa"><tr>${headings.map(h=>`<th ${cell}>${h}</th>`).join("")}</tr></thead>
+        <tbody>${rows}</tbody></table>
+      ${[...sums].map(([currency,value])=>`<p style="text-align:end;font-size:17px"><b>${total} · ${money(value,currency)}</b></p>`).join("")}
+      <p style="font-size:13px;color:#526579">${footer}</p></div></div>`;
+  return { result:receipt ? "receipt" : priced ? "priced" : "waiting",
+    message:{to:[job.email], sales:true, subject:`${subject} · ${ref}`, html:body, quoteThread:{id:job.id,stage:job.stage}} };
+}
+
+// Due times live in PostgreSQL. A short lease expires if the process is restarted.
+// The transport times out after 15s. A retry reuses the same deterministic Message-ID.
+export async function deliverNextQuote(id?:string, deliver:Delivery = submitLocal) {
+  const lease = randomUUID();
+  const claimed = await db.execute<Job>(sql`
+    WITH candidate AS (
+      SELECT quote_id FROM quote_mail_queue
+      WHERE completed_at IS NULL AND due_at <= now()
+      ${id ? sql`AND quote_id = ${id}::uuid` : sql``}
+      ORDER BY due_at, quote_id LIMIT 1 FOR UPDATE SKIP LOCKED
+    )
+    UPDATE quote_mail_queue m SET lease=${lease}::uuid, due_at=now()+interval '2 minutes', attempts=m.attempts+1
+    FROM candidate c, quote_requests q WHERE m.quote_id=c.quote_id AND q.id=c.quote_id
+    RETURNING q.id,q.email,q.locale,EXTRACT(year FROM q.created_at AT TIME ZONE 'UTC')::int AS year,
+      m.items,m.stage,m.attempts,
+      (q.status IN ('quoted','closed') OR q.quotation_sent_at IS NOT NULL OR EXISTS (
+        SELECT 1 FROM audit_log a WHERE a.entity='quote' AND a.entity_id=q.id::text
+        AND a.action IN ('quote.reply','quote.proforma') AND a.after->>'accepted'='true'
+      )) AS handled`);
+  const job = claimed.rows[0];
+  if (!job) return false;
+  const owned = sql`quote_id=${job.id}::uuid AND lease=${lease}::uuid AND completed_at IS NULL`;
+  if (job.handled && job.stage === "reply") {
+    await db.execute(sql`UPDATE quote_mail_queue SET completed_at=now(),result='handled',lease=null WHERE ${owned}`);
+    return true;
+  }
+  let result;
+  try {
+    // Price only still-active products using today's commercial date in Türkiye.
+    const prices = job.stage === "receipt" ? [] : (await db.execute<Price>(sql`
+      SELECT DISTINCT ON (p.id) p.id, pp.amount::text, pp.currency
+      FROM products p JOIN product_prices pp ON pp.product_id=p.id
+      WHERE p.active AND (p.id, p.code) IN (${sql.join(job.items.map(p=>sql`(${p.id}::uuid, ${p.code})`),sql`,`)})
+        AND pp.valid_from <= (now() AT TIME ZONE 'Europe/Istanbul')::date
+        AND (pp.valid_until IS NULL OR pp.valid_until >= (now() AT TIME ZONE 'Europe/Istanbul')::date)
+      ORDER BY p.id,pp.valid_from DESC,pp.created_at DESC,pp.id`)).rows;
+    const mail = quoteMessage(job, prices);
+    result = mail.result;
+    await deliver(mail.message);
+  } catch {
+    const failed = job.attempts >= 7;
+    await db.execute(sql`UPDATE quote_mail_queue SET lease=null, error_stage=stage,
+      due_at=now()+(${Math.min(1800,30*2**job.attempts)}::int * interval '1 second'),
+      completed_at=CASE WHEN ${failed} THEN now() ELSE null END,
+      result=CASE WHEN ${failed} THEN 'failed' ELSE null END WHERE ${owned}`);
+    console.warn(failed ? "quote.mail.failed" : "quote.mail.retry", job.stage);
+    return true;
+  }
+  if (job.stage === "receipt") {
+    await db.execute(sql`UPDATE quote_mail_queue SET stage='reply',attempts=0,lease=null,error_stage=null,
+      receipt_at=now(),due_at=now()+(${randomInt(300,596)}::int * interval '1 second') WHERE ${owned}`);
+  } else {
+    await db.execute(sql`UPDATE quote_mail_queue SET completed_at=now(),lease=null,error_stage=null,
+      result=${result} WHERE ${owned}`);
+  }
+  return true;
+}
+
+let started = false;
+let running = false;
+async function drain() {
+  if (running || !localReady()) return;
+  running = true;
+  try {
+    for (let i=0; i<10; i++) if (!await deliverNextQuote()) break;
+  } catch { console.warn("quote.mail.queue_unavailable"); }
+  finally { running = false; }
+}
+
+export function startQuoteMailWorker() {
+  if (started || process.env.NODE_ENV !== "production" || process.env.VDS_MAIL_ENABLED !== "true") return;
+  started = true;
+  void drain();
+  setInterval(() => void drain(), 5000).unref();
+}
+
+export function kickQuoteMail(id:string) {
+  if (localReady()) void deliverNextQuote(id).catch(()=>console.warn("quote.mail.queue_unavailable"));
+}

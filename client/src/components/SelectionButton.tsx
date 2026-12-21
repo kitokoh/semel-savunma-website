@@ -10,9 +10,7 @@ import { cn } from "@/lib/utils";
  * un second la retire, et le compteur du bandeau donne accès à la liste
  * complète (quantités, note, envoi de la demande).
  *
- * La sélection reste locale (localStorage) tant que le visiteur n'est pas
- * connecté : elle le suit jusqu'au formulaire de commande, qui demandera la
- * connexion au bon moment — jamais avant, pour ne pas le bloquer en visitant.
+ * La sélection reste locale jusqu'à l'envoi, même sans compte.
  */
 export function SelectionButton({ productId, className = "" }: { productId: string; className?: string }) {
   const { t } = useI18n();
@@ -61,7 +59,7 @@ export function SelectionLink({ className = "" }: { className?: string }) {
 
   return (
     <Link
-      href="/hesabim/yeni-siparis"
+      href="/hesabim/yeni-siparis?quote=1"
       aria-label={`${t("acc.pickView")} (${count})`}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-[0.75rem] font-semibold text-brand transition-colors hover:bg-paper-2",
@@ -71,7 +69,7 @@ export function SelectionLink({ className = "" }: { className?: string }) {
       <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
         <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
       </svg>
-      {t("acc.pickCount")}
+      <span className="hidden sm:inline">{t("acc.pickCount")}</span>
       <span className="min-w-5 rounded-full bg-brand px-1.5 text-center font-mono text-[0.625rem] leading-5 text-white">
         {count}
       </span>

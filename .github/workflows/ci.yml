@@ -5,13 +5,20 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       deploy_production:
         description: "Déployer sur le VDS (exécuter depuis un tag de release uniquement)"
         required: true
+        type: boolean
+        default: false
+      confirm_tag:
+        description: "Pour déployer, recopier le tag exact de la version publiée"
+        required: false
+        type: string
+      web_only:
+        description: "Refuser le déploiement si une recompilation Android est nécessaire"
+        required: false
         type: boolean
         default: false
       force_android:
@@ -36,10 +43,26 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Validate explicit deployment order before accessing production
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM_TAG: ${{ inputs.confirm_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_TYPE" == tag && "$CONFIRM_TAG" == "$GITHUB_REF_NAME" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[1-9][0-9]*$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease | jq -e '.isDraft == false and .isPrerelease == false'
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Aperçu avant publication
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || github.ref_type == 'branch'
+        run: node scripts/preview-main.mjs >> "$GITHUB_STEP_SUMMARY"
 
       # pnpm est fourni par Node : plus de dépendance à une action tierce, et
       # la version suit celle de Node (corepack est retiré à partir de Node 25).
@@ -59,8 +82,7 @@ jobs:
         id: deployed-apk
         if: >-
           github.ref_type == 'tag' &&
-          ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]') && !contains(github.event.release.body, '[rebuild-android]')) ||
-           (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && inputs.force_android != true))
+          github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && inputs.force_android != true
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -95,9 +117,9 @@ jobs:
           APK_BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
           APK_CURRENT: ${{ github.sha }}
           APK_DEPLOYED: ${{ steps.deployed-apk.outputs.baseline }}
-          APK_PRODUCTION: ${{ github.ref_type == 'tag' && ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) }}
-          APK_FORCE: ${{ (github.event_name == 'release' && contains(github.event.release.body, '[rebuild-android]')) || (github.event_name == 'workflow_dispatch' && inputs.force_android == true) }}
-          APK_REQUIRE_RETAIN: ${{ github.event_name == 'release' && contains(github.event.release.body, '[web-only]') }}
+          APK_PRODUCTION: ${{ github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true }}
+          APK_FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_android == true }}
+          APK_REQUIRE_RETAIN: ${{ github.event_name == 'workflow_dispatch' && inputs.web_only == true }}
         run: node scripts/detect-apk-changes.mjs >> "$GITHUB_OUTPUT"
 
       - name: Verify Android deployment policy
@@ -248,7 +270,7 @@ jobs:
 
   sign-android:
     needs: build-android
-    if: github.ref_type == 'tag' && needs.build-android.result == 'success'
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && needs.build-android.result == 'success'
     environment: semel-android-signing
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -284,7 +306,7 @@ jobs:
           ANDROID_CLIENT_PASSWORD: ${{ secrets.ANDROID_CLIENT_PASSWORD }}
         run: bash scripts/sign-android.sh sign
       - name: Check approval before staging for the VDS
-        if: (github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
         env:
           ENABLED: ${{ vars.ANDROID_ROLLOUT_ENABLED }}
           SEMEL_APK_TRANSPORT_KEY: ${{ secrets.SEMEL_APK_TRANSPORT_KEY }}
@@ -292,7 +314,7 @@ jobs:
           [[ "$ENABLED" == true ]] || { echo 'Android rollover paused until the offline queues are synchronized.'; exit 1; }
           node scripts/android-artifact.mjs seal signed mobile-artifact final
       - uses: actions/upload-artifact@v4
-        if: (github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) || (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
         with:
           name: signed-${{ github.run_id }}
           path: final/*.enc
@@ -306,8 +328,8 @@ jobs:
     if: >-
       always() &&
       github.ref_type == 'tag' &&
-      ((github.event_name == 'release' && contains(github.event.release.body, '[deploy-production]')) ||
-       (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true)) &&
+      github.event_name == 'workflow_dispatch' && inputs.deploy_production == true &&
+      inputs.confirm_tag == github.ref_name && github.run_attempt == '1' &&
       needs.build-and-test.result == 'success' &&
       ((needs.build-and-test.outputs.apk == 'true' && needs.build-android.result == 'success' && needs.sign-android.result == 'success') ||
        (needs.build-and-test.outputs.apk == 'false' && needs.build-and-test.outputs.retained != '' && needs.build-android.result == 'skipped'))

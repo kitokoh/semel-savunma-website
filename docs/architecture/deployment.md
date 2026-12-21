@@ -146,11 +146,16 @@ contenu de la base distante.
 
 ### Ordre de déploiement
 
-1. Fusionner les changements validés dans `main`. Ce push exécute les contrôles
-   CI ; il ne déploie pas automatiquement la production.
-2. Créer un release GitHub à partir d’un tag. Le déploiement doit être demandé
-   explicitement dans le release (`[deploy-production]`) ou via le lancement
-   manuel autorisé pour un tag.
+1. Fusionner dans `main` après les tests. Le résumé de la CI affiche les changements
+   par rapport au commit en production et les parcours à tester. Le reproduire depuis
+   un clone complet avec `node scripts/preview-main.mjs`. Si le site est injoignable,
+   rétablir la comparaison avant de préparer une version.
+2. Présenter cet aperçu au propriétaire. Attendre son ordre explicite avant de créer
+   le tag et la version GitHub sur le commit examiné. La publier seule ne change rien sur le VDS.
+   Sur ordre explicite de déployer cette version, ouvrir Actions → CI → Run workflow,
+   sélectionner ce tag, cocher `deploy_production` et recopier le tag dans `confirm_tag`.
+   Il doit s’agir d’une version publiée, stable, issue de main. Un nouvel essai exige
+   un nouveau lancement manuel. Les anciens marqueurs dans les notes sont ignorés.
 3. Le workflow construit l’application, sauvegarde PostgreSQL puis lance les
    migrations versionnées avant la bascule. Les migrations doivent être
    ajoutées sans réécrire l’historique ; les données et les contenus modifiés

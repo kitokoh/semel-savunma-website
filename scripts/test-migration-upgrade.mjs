@@ -110,6 +110,11 @@ try {
     temporaryFiles.push(dest);
   }
   await verify(pool, folder);
+  execFileSync(process.execPath, ["--import", "tsx", "scripts/test-quote-queue.mjs"], {
+    stdio:"inherit", timeout:60000,
+    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
+      DATABASE_URL:`postgres://postgres:${password}@${address}/semel_qa` },
+  });
 } finally {
   try {
     await pool?.end();

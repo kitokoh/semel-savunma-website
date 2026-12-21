@@ -89,10 +89,11 @@ du 16 décembre 2026 a affiché `psql (17.12)`. Il s’agit de la version du cli
 `psql` ; vérifiez la version exacte du serveur avec `SELECT version()` avant de
 la consigner comme version serveur.
 
-Les merges sur `main` exécutent la CI et compilent les APK concernés, mais ne
-déploient pas la production. Le déploiement de production est déclenché par un
-release GitHub explicitement autorisé (`[deploy-production]`) ou par un
-lancement manuel autorisé pour un tag. Le workflow sauvegarde PostgreSQL,
+Les fusions sur `main` testent le code et produisent un aperçu dans le résumé de la CI.
+Avant toute création de version, présenter les changements, le commit et les essais à effectuer,
+puis attendre l’accord explicite du propriétaire. La publication d’une version seule laisse
+le site inchangé. Sur ordre distinct de déployer, lancer la CI manuellement sur le tag publié,
+cocher `deploy_production` et saisir le même tag dans `confirm_tag`. Le workflow sauvegarde PostgreSQL,
 applique les migrations et n’active le nouveau code qu’après les contrôles de
 santé : vérifier `/api/health` et obtenir `db.status: ok` avant de considérer le
 déploiement terminé. Le workflow persiste aussi la version et le commit du release

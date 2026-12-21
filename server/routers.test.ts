@@ -38,6 +38,8 @@ vi.mock("./db", () => ({
   findUserIdByEmail: vi.fn(async () => null),
   writeAudit: vi.fn(),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
+  catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
+    items.map(item => ({...item, code:item.productCode, name:"Référence test", id:"test"}))),
   createQuote: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111" })),
     markQuoteEmail: vi.fn(async () => undefined),
     recentQuoteCount: vi.fn(async () => 0),
@@ -190,6 +192,26 @@ describe("quotes.submit", () => {
     expect(sent?.productCode).toBe("REF-01");
     expect(sent?.quantity).toBe("7");
     expect(sent?.message).toContain("REF-01 x 7");
+  });
+
+  it("accepts name and email alone with validated lines and ignores client pricing", async () => {
+    const result = await makeCaller(anonymous).quotes.submit({
+      fullName:"Test Buyer", email:"test@example.org",
+      items:[{productCode:"REF-01", quantity:3, amount:"0.01"} as {productCode:string; quantity:number}],
+    });
+    expect(result).not.toHaveProperty("amount");
+    const [request, parts] = vi.mocked(createQuote).mock.calls[0];
+    expect(request.message).toContain("REF-01 x 3");
+    expect(parts?.[0]).not.toHaveProperty("amount");
+  });
+
+  it("refuses invalid selections before saving or notifying", async () => {
+    const { catalogueQuoteParts } = await import("./db");
+    vi.mocked(catalogueQuoteParts).mockResolvedValueOnce([]);
+    await expect(makeCaller(anonymous).quotes.submit({...VALID_QUOTE,
+      items:[{productCode:"invalid", quantity:1}]})).rejects.toMatchObject({code:"BAD_REQUEST"});
+    expect(createQuote).not.toHaveBeenCalled();
+    expect(sendQuoteNotification).not.toHaveBeenCalled();
   });
 
   it("refuses more than 50 lines in one request", async () => {

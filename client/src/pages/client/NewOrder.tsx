@@ -29,8 +29,8 @@ function GuestShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         <div className="mb-6">
-          <p className="eyebrow mb-1.5">{t("acc.title")}</p>
-          <h1 className="display text-ink">{t("acc.newOrderTitle")}</h1>
+          <p className="eyebrow mb-1.5">{t("acc.pickCount")}</p>
+          <h1 className="display text-ink">{t("detail.requestQuote")}</h1>
         </div>
         {children}
       </div>
@@ -46,17 +46,24 @@ export default function NewOrder() {
   const [searchTerm, setSearchTerm] = useState("");
   const [pickPage, setPickPage] = useState(1);
   const [note, setNote] = useState("");
-  const [step, setStep] = useState<1 | 2>(1);
+  const search = new URLSearchParams(useSearch());
+  const catalogue = search.get("quote") === "1";
+  const [step, setStep] = useState<1 | 2>(catalogue ? 2 : 1);
   const [created, setCreated] = useState<{ id: string; reference: string } | null>(null);
-  const [request, setRequest] = useState<{ reference: string; emailSent: boolean } | null>(null);
+  const [request, setRequest] = useState<{ reference: string; email: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
-  const [guestMessage, setGuestMessage] = useState("");
   const [guestError, setGuestError] = useState<string | null>(null);
 
-  const offerId = new URLSearchParams(useSearch()).get("offer");
-  const { user } = useAuth();
+  const offerId = search.get("offer");
+  const { user, isLoading } = useAuth();
+  const quote = catalogue || !user;
+  useEffect(() => {
+    if (!catalogue || !user) return;
+    setGuestName(user.name ?? "");
+    setGuestEmail(user.email ?? "");
+  }, [catalogue, user?.id]);
   const l = useSupportCopy();
   const offers = trpc.quotes.mineByEmail.useQuery({email:user?.email ?? ""}, {enabled:!!offerId && !!user?.email});
   const offer = offers.data?.find(r=>r.id===offerId && r.quotationUnitPrice && !r.expired);
@@ -101,6 +108,8 @@ export default function NewOrder() {
 
   const selected = lines.filter((l) => byId.has(l.productId));
 
+  const missing = lines.filter(line => !byId.has(line.productId));
+  const incomplete = !selected.length || !!missing.length || selected.length > 50 || isLoading;
   function add(productId: string) {
     const count = Number(offer?.quantity);
     const matches = products.data?.items.some(p=>p.id===productId && p.code===offer?.productCode);
@@ -123,29 +132,26 @@ export default function NewOrder() {
     );
   }
 
-  // Sans compte : la demande part comme une demande de devis (e-mail + message),
-  // avec la sélection en lignes — le visiteur n'a rien à créer.
   function submitGuest() {
-    if (selected.length === 0) return;
+    if (incomplete || askQuote.isPending) return;
     if (guestName.trim().length < 2) { setGuestError(t("con.required")); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { setGuestError(t("con.required")); return; }
-    if (guestMessage.trim().length < 10) { setGuestError(t("con.required")); return; }
     setGuestError(null);
     askQuote.mutate(
       {
         fullName: guestName.trim(),
         email: guestEmail.trim(),
-        message: guestMessage.trim(),
-        items: selected.map((line) => ({ productCode: byId.get(line.productId)?.stockCode ?? byId.get(line.productId)?.code ?? line.productId, quantity: line.quantity })),
+        message: note.trim(),
+        items: selected.map((line) => ({ productCode: byId.get(line.productId)!.code, quantity: line.quantity })),
         locale,
       },
       {
         onSuccess: (data) => {
           clearBasket();
           setLines([]);
-          setRequest({ reference: data.reference, emailSent: data.emailSent });
+          setRequest({ reference: data.reference, email: guestEmail.trim() });
         },
-        onError: (err) => setGuestError(err.message || t("con.errorGeneric")),
+        onError: () => setGuestError(t("con.errorGeneric")),
       },
     );
   }
@@ -192,14 +198,15 @@ export default function NewOrder() {
           <h2 className="font-display text-2xl font-semibold text-ink">{t("acc.guestDone")}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("acc.guestDoneBody")}</p>
           <p className="mt-4 font-mono text-sm font-medium text-brand" dir="ltr">{request.reference}</p>
-          <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-muted-foreground">{t("acc.guestKeep")}</p>
+          <p className="mt-3 break-all text-sm font-medium text-ink" dir="ltr">{request.email}</p>
+          <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-muted-foreground">{t("acc.guestKeep")}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/urunler" className="btn btn--primary btn--sm">
               {t("acc.browse")} <span className="arw">→</span>
             </Link>
-            <Link href="/giris" className="btn btn--ghost btn--sm text-ink">
+            {!user && <Link href="/giris" className="btn btn--ghost btn--sm text-ink">
               {t("nav.login")}
-            </Link>
+            </Link>}
           </div>
         </div>
       </GuestShell>
@@ -210,23 +217,28 @@ export default function NewOrder() {
   return (
     <PageShell>
       <div className="mb-6">
-        <h2 className="font-display text-xl font-semibold text-ink">{t("acc.newOrderTitle")}</h2>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{t("acc.newOrderSub")}</p>
+        {user && <h2 className="font-display text-xl font-semibold text-ink">{quote ? t("detail.requestQuote") : t("acc.newOrderTitle")}</h2>}
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{quote ? t("acc.reviewHint") : t("acc.newOrderSub")}</p>
         {offer && <aside className="mt-4 border-s-2 border-brand bg-white p-4 text-sm text-ink">
           <strong>{offer.reference} · {offer.productCode} × {offer.quantity ?? "—"}</strong>
           <p>{l.offer} · {offer.quotationUnitPrice} {offer.quotationCurrency} · {l.until} {offer.quotationValidUntil}</p>
           {offer.quotationNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{offer.quotationNote}</p>}
         </aside>}
-        <ol className="mt-5 grid max-w-xl grid-cols-2 border border-hairline bg-white text-xs" aria-label={t("acc.newOrderTitle")}>
+        <ol className="mt-5 grid max-w-xl grid-cols-2 border border-hairline bg-white text-xs" aria-label={quote ? t("detail.requestQuote") : t("acc.newOrderTitle")}>
           {[1, 2].map((n) => (
             <li key={n} aria-current={step === n ? "step" : undefined} className={`flex items-center gap-2 px-3 py-3 ${step === n ? "border-b-2 border-brand bg-brand/5 font-medium text-ink" : "text-muted-foreground"}`}>
               <span className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[0.625rem] ${step === n ? "border-brand bg-brand text-white" : "border-hairline"}`}>{n}</span>
-              {n === 1 ? t("acc.orderStep1") : t("acc.orderStep2")}
+              {(n === 1 ? t("acc.orderStep1") : t("acc.orderStep2")).replace(/^[\d١٢]\s*·\s*/u, "")}
             </li>
           ))}
         </ol>
       </div>
 
+      {missing.length > 0 && <div role="status" className="mb-4 border border-hairline bg-white p-4 text-sm">
+        {selectedProducts.isLoading ? <Spinner /> : selectedProducts.isError
+          ? <button className="btn btn--ghost" onClick={() => void selectedProducts.refetch()}>{t("acc.pickView")}</button>
+          : <>{t("acc.missingPart")} <button className="underline" onClick={() => missing.forEach(line => removeFromBasket(line.productId))}>{t("acc.remove")} ({missing.length})</button></>}
+      </div>}
       {step === 1 ? <div className="grid gap-6 lg:grid-cols-[1.35fr_0.85fr]">
         {/* picker */}
         <div className="border border-hairline bg-white">
@@ -268,7 +280,7 @@ export default function NewOrder() {
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-medium leading-snug text-ink">{pickLocalized(p, "name", locale)}</p>
                     <p className="mt-1 truncate font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
-                      {p.stockCode ?? p.code} · NSN {p.nsn ?? "—"} · {p.platform}
+                      {p.code}{p.stockCode && p.stockCode !== p.code ? " · " + p.stockCode : ""} · {p.platform}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
@@ -309,7 +321,7 @@ export default function NewOrder() {
               <span>{t("acc.basket")}</span>
               {selected.length > 0 && (
                 <span className="text-muted-foreground">
-                  {selected.length} {t("adm.results")} ·{" "}
+                  {selected.length} {t("adm.categoryProducts")} ·{" "}
                   {selected.reduce((n, l) => n + l.quantity, 0)} {t("acc.qty")}
                 </span>
               )}
@@ -376,7 +388,7 @@ export default function NewOrder() {
             <button
               type="button"
               onClick={() => setStep(2)}
-              disabled={selected.length === 0 || selected.length > 50}
+              disabled={incomplete}
               className="btn btn--primary mt-3 w-full"
             >
               {t("acc.continueReview")} <span className="arw">→</span>
@@ -384,7 +396,7 @@ export default function NewOrder() {
             {selected.length > 50 && <p className="mt-2 text-xs text-destructive" role="alert">{t("acc.orderLimit")}</p>}
 
             <p className="mt-3 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">
-              {t("acc.noPayment")}
+              {quote ? t("cli.quoteNotice") : t("acc.noPayment")}
             </p>
           </div>
         </div>
@@ -393,27 +405,27 @@ export default function NewOrder() {
           <section className="border border-hairline bg-white">
             <div className="border-b border-hairline p-4 sm:p-5">
               <h3 className="font-display text-lg font-semibold text-ink">{t("acc.reviewTitle")}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("acc.reviewHint")}</p>
+              {!quote && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("acc.reviewHint")}</p>}
             </div>
             {selected.length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">{t("acc.basketEmptyHint")}</p>
+              <div className="p-6 text-sm text-muted-foreground">{!missing.length && t("acc.basketEmpty")} <Link href="/urunler" className="text-brand underline">{t("acc.browse")}</Link></div>
             ) : (
               <ul className="divide-y divide-hairline">
                 {selected.map((line) => {
                   const p = byId.get(line.productId)!;
                   return (
-                    <li key={line.productId} className="flex items-center gap-3 p-4 sm:gap-4">
+                    <li key={line.productId} className="flex flex-wrap items-center gap-3 p-4 sm:flex-nowrap sm:gap-4">
                       <div className="h-16 w-20 shrink-0 overflow-hidden border border-hairline bg-paper-2">
                         <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
                       </div>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 basis-1/2 sm:basis-auto">
                         <button type="button" onClick={() => setDetailId(p.id)} className="line-clamp-2 text-start text-sm font-medium text-brand underline-offset-4 hover:underline">{pickLocalized(p, "name", locale)}</button>
                         <p className="mt-1 font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{p.stockCode ?? p.code} · NSN {p.nsn ?? "—"}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <label className="sr-only" htmlFor={`review-q-${line.productId}`}>{t("acc.qty")}</label>
-                        <input id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
-                        <button type="button" onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
+                        <input disabled={askQuote.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
+                        <button type="button" disabled={askQuote.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
                       </div>
                     </li>
                   );
@@ -422,7 +434,7 @@ export default function NewOrder() {
             )}
             <div className="border-t border-hairline p-4 sm:p-5">
               <label htmlFor="note" className="mb-1.5 block font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{t("acc.noteLabel")}</label>
-              <textarea id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
+              <textarea id="note" maxLength={4000} disabled={askQuote.isPending} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
               {create.isError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{create.error.message || t("acc.orderError")}</p>}
             </div>
           </section>
@@ -430,36 +442,34 @@ export default function NewOrder() {
           <aside className="h-fit border border-hairline bg-white p-5 lg:sticky lg:top-24">
             <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("acc.basket")}</p>
             <div className="mt-4 divide-y divide-hairline border-y border-hairline py-1 text-sm">
-              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.results")}</span><span className="font-medium text-ink">{selected.length}</span></div>
+              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.categoryProducts")}</span><span className="font-medium text-ink">{selected.length}</span></div>
               <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("acc.qty")}</span><span className="font-medium text-ink">{selected.reduce((n, line) => n + line.quantity, 0)}</span></div>
             </div>
-            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{t("acc.noPayment")}</p>
-            {user ? (
+            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{quote ? t("cli.quoteNotice") : t("acc.noPayment")}</p>
+            {selected.length > 50 && <p role="alert">{t("acc.orderLimit")}</p>}
+            {!quote ? (
               <>
-                <button type="button" onClick={submit} disabled={selected.length === 0 || create.isPending} className="btn btn--primary mt-4 w-full">
+                <button type="button" onClick={submit} disabled={incomplete || create.isPending} className="btn btn--primary mt-4 w-full">
                   {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
                 </button>
                 <button type="button" onClick={() => setStep(1)} disabled={create.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
               </>
             ) : (
-              <>
-                <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{t("acc.guestHint")}</p>
-                <div className="mt-3 space-y-2">
-                  <label htmlFor="guest-name" className="sr-only">{t("acc.guestName")}</label>
-                  <input id="guest-name" value={guestName} onChange={(e) => { setGuestName(e.target.value); setGuestError(null); }} placeholder={t("acc.guestName")} autoComplete="name" className="input" />
-                  <label htmlFor="guest-email" className="sr-only">{t("acc.guestEmail")}</label>
-                  <input id="guest-email" type="email" value={guestEmail} onChange={(e) => { setGuestEmail(e.target.value); setGuestError(null); }} placeholder={t("acc.guestEmail")} autoComplete="email" className="input" />
-                  <label htmlFor="guest-message" className="sr-only">{t("acc.guestNote")}</label>
-                  <textarea id="guest-message" value={guestMessage} onChange={(e) => { setGuestMessage(e.target.value); setGuestError(null); }} placeholder={t("acc.guestNote")} className="textarea min-h-[5rem]" />
-                </div>
-                {guestError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{guestError}</p>}
-                {askQuote.isError && !guestError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{askQuote.error.message || t("con.errorGeneric")}</p>}
-                <button type="button" onClick={submitGuest} disabled={selected.length === 0 || askQuote.isPending} className="btn btn--primary mt-4 w-full">
+              <form onSubmit={event => { event.preventDefault(); submitGuest(); }} className="mt-4 space-y-3">
+                <p className="text-sm leading-relaxed text-muted-foreground">{t("acc.guestHint")}</p>
+                <label className="block text-sm font-medium" htmlFor="guest-name">{t("acc.guestName")}
+                  <input id="guest-name" required minLength={2} maxLength={160} value={guestName} disabled={askQuote.isPending} onChange={e => { setGuestName(e.target.value); setGuestError(null); }} autoComplete="name" className="input mt-1.5 w-full" />
+                </label>
+                <label className="block text-sm font-medium" htmlFor="guest-email">{t("acc.guestEmail")}
+                  <input id="guest-email" type="email" required maxLength={254} value={guestEmail} disabled={askQuote.isPending} onChange={e => { setGuestEmail(e.target.value); setGuestError(null); }} autoComplete="email" dir="ltr" className="input mt-1.5 w-full" />
+                </label>
+                {guestError && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{guestError}</p>}
+                <button type="submit" disabled={incomplete || askQuote.isPending} className="btn btn--primary w-full">
                   {askQuote.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
                 </button>
-                <button type="button" onClick={() => setStep(1)} disabled={askQuote.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
-                <Link href="/giris" className="mt-3 block text-center text-xs text-muted-foreground underline underline-offset-4 hover:text-ink">{t("nav.login")}</Link>
-              </>
+                <button type="button" onClick={() => setStep(1)} disabled={askQuote.isPending} className="btn btn--ghost w-full text-ink">← {t("acc.backToSelection")}</button>
+                <Link href="/urunler" className="block text-center text-sm text-brand underline underline-offset-4">{t("acc.browse")}</Link>
+              </form>
             )}
           </aside>
         </div>

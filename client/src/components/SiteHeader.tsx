@@ -6,6 +6,7 @@ import { useI18n, pickLocalized, useCompany } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 import { COMPANY } from "@/content/legal";
+import { getBasket } from "@/lib/basket";
 import { SelectionLink } from "@/components/SelectionButton";
 
 const NAV = [
@@ -150,6 +151,14 @@ export default function SiteHeader() {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [productMenuOpen, setProductMenuOpen] = useState(false);
+  const [hasSelection, setHasSelection] = useState(false);
+  useEffect(() => {
+    const refresh = () => setHasSelection(getBasket().length > 0);
+    refresh();
+    window.addEventListener("semel:basket", refresh);
+    return () => window.removeEventListener("semel:basket", refresh);
+  }, []);
+  const quoteHref = hasSelection ? "/hesabim/yeni-siparis?quote=1" : "/iletisim";
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
   const productMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -237,7 +246,7 @@ export default function SiteHeader() {
               </Link>
             </li>
             <li>
-              <Link href="/iletisim" className="transition-colors hover:text-paper">
+              <Link href={quoteHref} className="transition-colors hover:text-paper">
                 {t("topbar.quote48")}
               </Link>
             </li>
@@ -319,7 +328,7 @@ export default function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <SelectionLink className="hidden sm:inline-flex" />
+            <SelectionLink className="shrink-0 max-sm:px-1" />
             <div className="hidden sm:block">
               <LanguageSwitcher />
             </div>
@@ -344,7 +353,7 @@ export default function SiteHeader() {
               </Link>
             )}
 
-            <Link href="/iletisim" className="btn btn--primary btn--sm hidden md:inline-flex">
+            <Link href={quoteHref} className="btn btn--primary btn--sm hidden md:inline-flex">
               {t("nav.quote")} <span className="arw">→</span>
             </Link>
 
@@ -408,7 +417,7 @@ export default function SiteHeader() {
             <div className="space-y-3 border-t border-hairline bg-white px-5 py-5">
               <SelectionLink className="flex w-full justify-between border border-hairline" />
               <LanguageSwitcher />
-              <Link href="/iletisim" className="btn btn--primary w-full">
+              <Link href={quoteHref} className="btn btn--primary w-full">
                 {t("nav.quote")} <span className="arw">→</span>
               </Link>
             </div>
