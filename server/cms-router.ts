@@ -6,6 +6,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, adminProcedure } from "./_core/trpc";
 import * as cms from "./cms";
+import { publicContactEmail } from "../client/src/content/legal";
 import { uploadImage, UploadError } from "./media-service";
 import { uniformiserVisuel, VisuelError } from "./visuel-service";
 import { invalidateSitemapCache } from "./seo";
@@ -122,7 +123,11 @@ export const cmsRouter = router({
 
   publicSettings: publicProcedure.query(async () => {
     const rows = await cms.listSettings();
-    return Object.fromEntries(rows.filter((r) => r.group !== "email").map((r) => [r.key, r.value]));
+    return Object.fromEntries(
+      rows.filter((r) => r.group !== "email").map((r) => [
+        r.key, r.key === "contact.email" ? publicContactEmail(r.value) : r.value,
+      ]),
+    );
   }),
 
   publicMedia: publicProcedure.query(async () => {

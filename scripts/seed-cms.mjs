@@ -57,7 +57,7 @@ const SETTINGS = [
   { key: "company.legal", value: "SEMEL SAVUNMA TEKNOLOJİ SANAYİ VE TİCARET LİMİTED ŞİRKETİ", label: "Raison sociale", group: "company", kind: "text" },
   { key: "company.ncage", value: "TN127", label: "Code NCAGE (OTAN)", group: "company", kind: "text" },
   { key: "company.founded", value: "2014", label: "Année de création", group: "company", kind: "text" },
-  { key: "contact.email", value: "info@semelsavunma.com", label: "E-mail de contact", group: "contact", kind: "email" },
+  { key: "contact.email", value: "info@semelsavunma.com.tr", label: "E-mail de contact", group: "contact", kind: "email" },
   { key: "contact.phone", value: "+90 532 345 18 74", label: "Téléphone", group: "contact", kind: "tel" },
   { key: "contact.address", value: "Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B\nKaratay / Konya, Türkiye", label: "Adresse", group: "contact", kind: "textarea" },
   { key: "contact.hours", value: "Lun – Ven · 08:00 – 18:00 (UTC+3)", label: "Horaires", group: "contact", kind: "text" },

@@ -124,7 +124,13 @@ describe("cms router — lecture publique", () => {
 
   it("returns settings as a flat key/value map", async () => {
     const caller = makeCaller();
-    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@semelsavunma.com" });
+    expect(await caller.cms.publicSettings()).toEqual({ "contact.email": "info@semelsavunma.com.tr" });
+  });
+
+  it("preserves a custom inbox and never publishes mail transport settings", async () => {
+    const row = { key: "contact.email", value: "team@example.org", label: "E-mail", group: "contact", kind: "email" };
+    mocks.listSettings.mockResolvedValueOnce([row, { ...row, key: "smtp.user", group: "email" }]);
+    expect(await makeCaller().cms.publicSettings()).toEqual({ "contact.email": row.value });
   });
 });
 

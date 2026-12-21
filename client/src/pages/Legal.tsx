@@ -1,7 +1,7 @@
 import { Link, useRoute } from "wouter";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { PageHero } from "@/components/ui-kit";
-import { COMPANY, type LegalBlock, type LegalDoc } from "@/content/legal";
+import { COMPANY, legalContact, type LegalBlock, type LegalDoc } from "@/content/legal";
 import { mesafeliSatis } from "@/content/legal-mesafeli";
 import { kisiselVeriler } from "@/content/legal-kvkk";
 import { gizlilik } from "@/content/legal-gizlilik";
@@ -137,7 +137,7 @@ export default function Legal() {
               );
             })()}
             {body(doc, locale).map((b, i) => (
-              <Block key={i} block={b} index={i} />
+              <Block key={i} block={legalContact(b, email)} index={i} />
             ))}
 
             {/* Coordonnées du responsable, reprises du site d'origine. */}

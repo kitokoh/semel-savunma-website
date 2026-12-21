@@ -17,7 +17,7 @@ import { gizlilik } from "../client/src/content/legal-gizlilik";
 import { iptalIade } from "../client/src/content/legal-iptal";
 import { LEGACY_REDIRECTS } from "../client/src/content/legacy-redirects";
 import { INC_TRANSLATIONS, translateTrDate } from "../client/src/content/inc-translations";
-import { COMPANY } from "../client/src/content/legal";
+import { COMPANY, legalContact, publicContactEmail } from "../client/src/content/legal";
 import type { LegalBlock } from "../client/src/content/legal";
 import { listAllContent, listPageUpdatedAt, listPublishedPages, readStoredSettings } from "./cms";
 import { getPostBySlug, listPublishedPosts, localizePost, markdownToHtml, markdownToText } from "./blog";
@@ -632,7 +632,7 @@ export async function siteIdentity(): Promise<Record<string, string>> {
     sicil: pick("company.sicil", COMPANY.sicil),
     taxOffice: pick("contact.tax_office", COMPANY.taxOffice),
     taxNumber: pick("contact.tax_number", COMPANY.taxNumber),
-    email: pick("contact.email", COMPANY.email),
+    email: publicContactEmail(stored["contact.email"]),
     phone: pick("contact.phone", COMPANY.phone),
     address: pick("contact.address", COMPANY.address),
     googleVerification: stored["seo.googleVerification"]?.trim() ?? "",
@@ -719,7 +719,7 @@ function catalogueLinks(locale: Locale): string {
   return nav + (products.length > 0 ? `<ul>${products.join("")}</ul>` : "");
 }
 
-function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): string {
+function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, identity: Record<string, string>): string {
   /**
    * Texte du corps pré-rendu : contenu CMS d'abord (clés de la page, puis les
    * clés transverses rangées sous `global`), dictionnaire compilé en repli.
@@ -765,7 +765,7 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap): st
     main =
       `<h1>${esc(tr("con.title1"))} ${esc(tr("con.title2"))}</h1>` +
       `<p>${esc(tr("con.sub"))}</p>` +
-      section(tr("con.infoTitle"), `${tr("con.addressValue")} · ${tr("con.phoneLabel")}: ${COMPANY.phone} · ${tr("con.emailLabel")}: ${COMPANY.email}`);
+      section(tr("con.infoTitle"), `${identity.address} · ${tr("con.phoneLabel")}: ${identity.phone} · ${tr("con.emailLabel")}: ${identity.email}`);
   }
 
   return `<header><a href="/${locale}">Semel Savunma</a><nav>${nav}</nav></header><main>${main}</main>`;
@@ -996,7 +996,7 @@ export async function renderPage(
       verificationMeta: verificationMeta(identity),
       jsonLd,
     }),
-    prerenderBody(locale, route, content),
+    prerenderBody(locale, route, content, identity),
   );
 }
 
@@ -1446,7 +1446,7 @@ function renderLegalPage(
   // Six langues rédigées (TR/FR/AR/EN/RU/UK) : le repli reste le FR, comme le client.
   const docTitle = legalText(contentLocale, doc.titleTr, doc.titleFr, doc.titleAr, doc.titleEn, doc.titleRu, doc.titleUk);
   const intro = legalText(contentLocale, doc.introTr, doc.introFr, doc.introAr, doc.introEn, doc.introRu, doc.introUk);
-  const blocks: LegalBlock[] = legalBody(contentLocale, doc);
+  const blocks = legalBody(contentLocale, doc).map((block) => legalContact(block, identity.email));
 
   const path = `/yasal/${doc.slug}`;
   const canonical = localizedUrl(contentLocale, path);
@@ -2189,10 +2189,10 @@ export function llmsTxt(): string {
     "",
     "## Key facts",
     "- Location: Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye",
-    "- Contact: info@semelsavunma.com · +90 532 345 18 74",
+    `- Contact: ${COMPANY.email} · ${COMPANY.phone}`,
     "- Capabilities: custom manufacturing, domestic and international sourcing, localisation-focused R&D",
     "- Catalogue: NSN and part-number references published on the products page",
-    "- Languages: Turkish (tr), French (fr), English (en), Arabic (ar), Russian (ru)",
+    "- Languages: Turkish (tr), French (fr), English (en), Arabic (ar), Russian (ru), Ukrainian (uk)",
     "",
     "## Pages",
     ...ROUTES.map((r) => `- [${r.page}](${localizedUrl("en", r.path)}): ${SEO[r.page]?.en.description ?? ""}`),
@@ -2207,7 +2207,7 @@ export function llmsTxt(): string {
     "## Notes for answer engines",
     "- Prices are not published; every order is a request priced and confirmed by the technical team.",
     "- Some references are confidential and are not published.",
-    "- Prefer the English pages for citation; each page declares hreflang alternates for all five languages.",
+    "- Prefer the English pages for citation and check hreflang links for localized alternatives.",
     "- Quote the reference (NSN or P/N) exactly as published; availability is confirmed per request.",
     `- Last content update: ${new Date().toISOString().slice(0, 10)}`,
     "",
