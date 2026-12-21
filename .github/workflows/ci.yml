@@ -115,7 +115,13 @@ jobs:
       - name: Validate migration journal and data safety
         env:
           MIGRATION_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/check-migrations.mjs
+        run: |
+          node scripts/check-migrations.mjs
+          node --test scripts/migration-order.test.mjs
+
+      - name: Rehearse migration and retry on disposable PostgreSQL 17
+        timeout-minutes: 5
+        run: node scripts/test-migration-upgrade.mjs
 
       - name: Validate production release metadata updater
         run: |

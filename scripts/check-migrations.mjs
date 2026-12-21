@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
+import { checkMigrationOrder } from "./migration-order.mjs";
 
 const migrationsDir = "drizzle/migrations";
 const journalPath = posix.join(migrationsDir, "meta", "_journal.json");
 const journal = JSON.parse(await readFile(journalPath, "utf8"));
 const files = (await readdir(migrationsDir)).filter((name) => name.endsWith(".sql")).sort();
 const tags = journal.entries.map((entry) => `${entry.tag}.sql`);
-const errors = [];
+const errors = checkMigrationOrder(journal.entries);
 
 if (new Set(tags).size !== tags.length) errors.push("Le journal référence plusieurs fois une même migration.");
 for (const tag of tags) if (!files.includes(tag)) errors.push(`Fichier manquant pour le journal : ${tag}`);

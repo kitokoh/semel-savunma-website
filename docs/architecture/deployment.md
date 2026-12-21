@@ -114,6 +114,36 @@ session, pas à lui seul la version exacte du serveur. Pour confirmer celle-ci,
 exécuter `SELECT version();` dans PostgreSQL. L’image de production est définie
 dans `docker-compose.production.yml` comme `postgres:17-alpine`.
 
+### Répétition de mise à niveau sur PostgreSQL 17
+
+La CI exécute ces contrôles avant toute livraison. Pour les reproduire depuis
+la racine du dépôt, utiliser les dépendances du projet et Docker avec un
+moteur Linux local.
+
+```sh
+node scripts/check-migrations.mjs
+node --test scripts/migration-order.test.mjs
+node scripts/test-migration-upgrade.mjs
+```
+
+Le journal historique compte 62 entrées jusqu’à `0060_push_notifications`.
+Il contient un saut d’index et trois dates non croissantes. Le garder intact.
+Chaque ajout doit avoir l’index suivant et une date strictement supérieure
+au maximum de toutes les entrées précédentes.
+
+Le dernier test crée un conteneur temporaire PostgreSQL 17 sans volume de
+production et utilise un port local attribué par Docker. Il ne lit aucune URL
+de base de l’application. Après les 58 premières migrations, il modifie un
+libellé de produit et deux traductions de catégorie, ajoute une référence avec
+code-barres et un réglage, puis applique les migrations restantes. Il vérifie
+les données après le passage à 62, à la dernière version et après une relance.
+Il compare également les empreintes SQL et les dates à celles du journal.
+
+Ces exemples couvrent des régressions précises. Pour toute transformation de
+données, ajouter les cas métier concernés, examiner la sauvegarde et préparer
+la restauration avant la livraison. Un test isolé réussi ne vérifie pas le
+contenu de la base distante.
+
 ### Ordre de déploiement
 
 1. Fusionner les changements validés dans `main`. Ce push exécute les contrôles
