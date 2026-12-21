@@ -15,7 +15,15 @@ const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
  */
 
 export default function AdminQuotes() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const mail = {
+    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Suivi envoyé · à chiffrer","Traité manuellement","Échec d’envoi"],
+    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Update sent · needs pricing","Handled manually","Delivery failed"],
+    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Bilgi verildi · fiyat gerekli","Elle işlendi","Gönderilemedi"],
+    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Уведомление отправлено · нужны цены","Обработано вручную","Ошибка отправки"],
+    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Сповіщено · потрібні ціни","Опрацьовано вручну","Помилка надсилання"],
+    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم الإشعار · يلزم التسعير","تمت المعالجة يدويًا","تعذر الإرسال"],
+  }[locale];
   const l = useSupportCopy();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [search, setSearch] = useState("");
@@ -29,7 +37,9 @@ export default function AdminQuotes() {
   const [quotationNote, setQuotationNote] = useState("");
   const [quotationFeedback, setQuotationFeedback] = useState<string | null>(null);
 
-  const quotes = trpc.quotes.adminList.useQuery({ status: filter === "all" ? undefined : filter, term: search || undefined });
+  const quotes = trpc.quotes.adminList.useQuery({ status: filter === "all" ? undefined : filter, term: search || undefined }, {
+    refetchInterval: query => query.state.data?.some(row => row.followUp && !row.followUp.completedAt) ? 30000 : false,
+  });
   const priceHistory = trpc.commercialPrices.list.useQuery({});
   const utils = trpc.useUtils();
   const setStatus = trpc.quotes.setStatus.useMutation({
@@ -156,7 +166,7 @@ export default function AdminQuotes() {
                   <td className="whitespace-nowrap font-mono text-[0.6875rem] text-paper/50">
                     {new Date(r.createdAt).toLocaleDateString()}
                   </td>
-                  <td><input type="checkbox" aria-label={`${t("adm.selectQuotes")} ${r.fullName}`} checked={selected.includes(r.id)} onChange={(e) => setSelected((v) => e.target.checked ? [...v, r.id] : v.filter((id) => id !== r.id))} /></td>
+                  <td><input type="checkbox" disabled={!r.productCode} aria-label={`${t("adm.selectQuotes")} ${r.fullName}`} checked={selected.includes(r.id)} onChange={(e) => setSelected((v) => e.target.checked ? [...v, r.id] : v.filter((id) => id !== r.id))} /></td>
                   <td>
                     <p className="text-sm font-medium text-paper">{r.fullName}</p>
                     <p className="font-mono text-[0.625rem] text-paper/45" dir="ltr">
@@ -166,6 +176,12 @@ export default function AdminQuotes() {
                   </td>
                   <td className="max-w-[16rem]">
                     <p className="truncate text-sm text-paper/80">{r.message}</p>
+                    {r.followUp && !r.productCode && <div className="flex flex-wrap gap-x-3">
+                      {r.followUp.items.map(part => <button key={part.id} type="button" dir="ltr"
+                        className="font-mono text-xs text-brand-soft hover:underline" onClick={()=>setProductCode(part.code)}>
+                        {part.code} × {part.quantity}
+                      </button>)}
+                    </div>}
                     {r.productCode && (
                       <button type="button" onClick={() => setProductCode(r.productCode)} className="font-mono text-start text-[0.625rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${r.productCode}`}>
                         {r.productCode}{r.quantity ? ` × ${r.quantity}` : ""}
@@ -179,8 +195,14 @@ export default function AdminQuotes() {
                         r.emailSent ? "text-emerald-300" : "text-brand-soft",
                       )}
                     >
-                      {r.emailSent ? t("adm.mailSent") : t("adm.mailFailed")}
+                      {mail[0]} · {r.emailSent ? t("adm.mailSent") : t("adm.mailFailed")}
                     </span>
+                    {r.followUp && <p className={cn("mt-1 text-xs", r.followUp.result==="failed" ? "text-red-200" :
+                      r.followUp.result==="waiting" ? "text-amber-200" : "text-paper/80")}>
+                      {mail[1]} · {r.followUp.result === "priced" ? mail[4] : r.followUp.result === "waiting" ? mail[5]
+                        : r.followUp.result === "handled" ? mail[6] : r.followUp.result === "failed" ? mail[7]
+                        : !r.followUp.receiptAt ? mail[2] : mail[3]+" "+r.followUp.dueAt.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}
+                    </p>}
                   </td>
                   <td>
                     <StatusPill status={r.status} />
