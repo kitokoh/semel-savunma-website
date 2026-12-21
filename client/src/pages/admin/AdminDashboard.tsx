@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Tag,
+  Tractor,
   Users,
   X,
   PanelsTopLeft,
@@ -73,6 +74,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: "adm.navMain",
     items: [
+      { href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting", icon: Tractor },
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
       { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },

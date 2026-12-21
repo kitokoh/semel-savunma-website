@@ -61,6 +61,7 @@ const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
 const AdminCommunication = lazy(() => import("./pages/admin/AdminCommunication"));
 const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox"));
 const AdminInboundRequests = lazy(() => import("./pages/admin/AdminInboundRequests"));
+const AdminAgriculturalProspecting = lazy(() => import("./pages/admin/AdminAgriculturalProspecting"));
 const AdminTerminology = lazy(() => import("./pages/admin/AdminTerminology"));
 const AdminLoginProviders = lazy(() => import("./pages/admin/AdminLoginProviders"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
@@ -435,6 +436,9 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/demandes-entrantes">
           <AdminOnly><AdminInboundRequests /></AdminOnly>
+        </Route>
+        <Route path="/admin/prospection-agricole">
+          <AdminOnly><AdminAgriculturalProspecting /></AdminOnly>
         </Route>
         <Route path="/admin/integrations">
           <AdminOnly><AdminIntegrations /></AdminOnly>
