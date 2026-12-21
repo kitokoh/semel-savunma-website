@@ -39,7 +39,7 @@ jobs:
             -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
             -o UserKnownHostsFile="$sshdir/known_hosts" "$VPS_USER@$VPS_HOST" 'bash -s' \
             < scripts/probe-production-ledger.sh 2>/dev/null)" || { echo LEDGER_UNAVAILABLE; exit 1; }
-          [[ "$report" =~ ^[0-9]{1,5}:[a-f0-9]{64}:(verified|unconfirmed):((crlf|missing|changed)[0-9]{1,5},)*unmatched[0-9]{1,5}$ ]] || exit 1
+          [[ "$report" =~ ^[0-9]{1,5}:[a-f0-9]{64}:(verified|unconfirmed):((crlf|annotation|missing|changed)[0-9]{1,5},)*unmatched[0-9]{1,5}$ ]] || exit 1
           echo "Active release comparison (journal positions only): ${report##*:}"
           [[ "$report" == *:verified:* ]] && echo "Pre-deploy archive readable" || echo "Pre-deploy archive unconfirmed"
           printf '%s\n' "${report%:*}" | python3 -I scripts/verify-production-ledger.py probe
