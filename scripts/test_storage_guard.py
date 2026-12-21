@@ -48,6 +48,40 @@ class StorageGuard(unittest.TestCase):
                     log.replace("Loaded image", "Other"), log.replace(rev, active), log + "\n" + log):
             self.assertEqual(evidence.exports(bad, rev), {})
 
+    def test_manual_history_requires_proof_and_keeps_two_distinct_fallbacks(self):
+        def line(message):
+            return "Déployer sur le VDS Verinox\tstep\t2026-12-21T14:13:00Z " + message
+        receipt = line("SEMEL_ACTIVATED=" + active)
+        pointer = line("Active release: /opt/semel/releases/" + active)
+        logs = {7: "build-and-test\tstep\t2026-12-21T14:15:00Z preview",
+                6: receipt + "\n" + pointer}
+        runs = [["release", sha, version, i, "2026-12-20T14:00:00Z", "success"]
+                for i, (sha, version) in enumerate(reversed(history[1:6]), 1)]
+        runs += [["workflow_dispatch", active, history[0][1], 6, "2026-12-21T14:14:00Z", "success"],
+                 ["workflow_dispatch", rev, tag, 7, "2026-12-21T14:15:00Z", "success"],
+                 ["workflow_dispatch", rev, "main", 8, "2026-12-21T14:16:00Z", "success"],
+                 ["workflow_dispatch", rev, tag, 9, "2026-12-21T14:17:00Z", "failure"],
+                 ["push", rev, tag, 10, "2026-12-21T14:18:00Z", "success"],
+                 ["release", active, history[0][1], 11, "2026-12-19T14:00:00Z", "success"]]
+        def fetch(run):
+            self.assertLessEqual(run, 7)
+            return logs.get(run, "legacy")
+        result = evidence.collect(runs, fetch)
+        self.assertEqual(result["history"], [list(row) for row in history[:6]])
+        self.assertEqual(guard.protected_history(result["history"], active), dict(history[3:6]))
+        for bad in ("", pointer, receipt, pointer + "\n" + receipt,
+                    receipt + "\n" + pointer.replace(active, rev), receipt + "\n" + receipt + "\n" + pointer):
+            logs[6] = bad
+            with self.assertRaises(ValueError):
+                evidence.collect(runs, fetch)
+
+    def test_missing_manual_log_stops_history_construction(self):
+        def unavailable(run):
+            raise evidence.subprocess.TimeoutExpired("read", 12)
+        runs = [["workflow_dispatch", active, history[0][1], 1, "2026-12-21T14:00:00Z", "success"]]
+        with self.assertRaisesRegex(ValueError, "log unavailable"):
+            evidence.collect(runs, unavailable)
+
     def test_runtime_requires_successful_export_and_release_history(self):
         self.image["Config"].update(User="node", Cmd=["node", "dist/index.js"], Env=["NODE_ENV=production"])
         app = {ident: [rev, "app"]}
