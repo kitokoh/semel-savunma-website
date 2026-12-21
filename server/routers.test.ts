@@ -103,6 +103,25 @@ const anonymous = { c: {} as never, db: {} as never, user: null };
 const client = { c: {} as never, db: {} as never, user: { id: "user-1", role: "user" } as never };
 const admin = { c: {} as never, db: {} as never, user: { id: "admin-1", role: "admin" } as never };
 
+vi.mock("./services/github-release", () => ({
+  getMainRevision: vi.fn(async () => "a".repeat(40)),
+  getLatestRelease: vi.fn(async () => null),
+}));
+
+it("reads public version metadata only for authenticated administrators", async () => {
+  const { getMainRevision, getLatestRelease } = await import("./services/github-release");
+  for (const context of [anonymous, client]) {
+    const caller = makeCaller(context);
+    const code = context.user ? "FORBIDDEN" : "UNAUTHORIZED";
+    await expect(caller.admin.mainRevision()).rejects.toMatchObject({ code });
+    await expect(caller.admin.releaseStatus()).rejects.toMatchObject({ code });
+  }
+  expect(getMainRevision).not.toHaveBeenCalled();
+  expect(getLatestRelease).not.toHaveBeenCalled();
+  await expect(makeCaller(admin).admin.mainRevision()).resolves.toBe("a".repeat(40));
+  await expect(makeCaller(admin).admin.releaseStatus()).resolves.toBeNull();
+});
+
 const VALID_QUOTE = {
   fullName: "Mehmet Yılmaz",
   email: "mehmet@example.com",
