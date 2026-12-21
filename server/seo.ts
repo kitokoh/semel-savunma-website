@@ -1748,7 +1748,8 @@ export function renderNotFoundPage(html: string, pathname: string): string {
 // mêlée aux pages fixes) et n'aurait pas passé 50 000 URL : le catalogue, à
 // 3 564 références × 6 langues, en est déjà à 21 384.
 //
-//   /sitemap.xml                        index (ce que robots.txt déclare)
+//   /sitemap-informations.xml           seul fichier annoncé dans robots.txt
+//   /sitemap.xml                        index multilingue disponible séparément
 //   /sitemap-xml/pages-<lang>.xml       accueil, société, capacités, catalogue,
 //                                       contact, blog, formulaires
 //   /sitemap-xml/kurumsal-<lang>.xml    pages institutionnelles (/kurumsal/:slug)
@@ -2175,10 +2176,9 @@ export function robotsTxt(): string {
       ),
       "",
     ]),
-    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    `Sitemap: ${SITE_URL}/sitemap-informations.xml`,
     "",
   ].join("\n");
-  // (index des sitemaps : un fichier par langue et par nature de page)
 }
 
 export function llmsTxt(): string {

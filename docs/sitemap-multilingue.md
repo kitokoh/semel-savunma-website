@@ -11,7 +11,8 @@ Un **index** et des **fichiers**, un par langue et par nature de page.
 
 | Adresse | Contenu | Source |
 | --- | --- | --- |
-| `/sitemap.xml` | index `<sitemapindex>` — l'adresse déclarée dans `robots.txt` | calculé |
+| `/sitemap-informations.xml` | seul fichier annoncé dans `robots.txt`, deux politiques dans chacune des six langues | calculé |
+| `/sitemap.xml` | index `<sitemapindex>` disponible pour les contrôles de couverture | calculé |
 | `/sitemap-xml/pages-<lang>.xml` | accueil, société, capacités, catalogue, contact, blog, formulaires (`/iletisim-formu`, `/iade-ve-iptal-formu`) | `ROUTES` + `site_pages.updated_at` |
 | `/sitemap-xml/kurumsal-<lang>.xml` | pages institutionnelles `/kurumsal/<slug>` | `INSTITUTIONAL` (code) |
 | `/sitemap-xml/yasal-<lang>.xml` | pages légales `/yasal/<slug>` | contenus légaux (code) |
@@ -58,7 +59,7 @@ n'importe quelle adresse : seule celle de l'index est conventionnelle.
 
 ```sh
 BASE=https://semelsavunma.com.tr
-for p in /robots.txt /sitemap.xml /sitemap-xml/pages-fr.xml \
+for p in /robots.txt /sitemap-informations.xml /sitemap.xml /sitemap-xml/pages-fr.xml \
          /sitemap-xml/kurumsal-ar.xml /sitemap-xml/yasal-en.xml \
          /sitemap-xml/blog-ru.xml /sitemap-xml/urunler-uk-1.xml; do
   printf '%s -> ' "$p"
@@ -66,10 +67,10 @@ for p in /robots.txt /sitemap.xml /sitemap-xml/pages-fr.xml \
 done
 ```
 
-Attendu : `200` et `application/xml` pour chaque fichier ; `404` sur un nom
-inconnu (`/sitemap-xml/nimporte.xml`). Puis, dans Search Console : soumettre
-`/sitemap.xml` **une seule fois** — les fichiers sont découverts par l'index —
-et suivre les rapports « Pages » par type.
+Chaque plan doit répondre en XML avec le statut `200`. Le fichier `robots.txt`
+est en texte brut. Un fichier inconnu comme `/sitemap-xml/nimporte.xml` doit
+répondre `404`. Suivre la [procédure Search Console](verification-search-console-sitemap.md)
+pour le seul fichier annoncé, `/sitemap-informations.xml`.
 
 Contrôles de couverture et de cohérence :
 
@@ -92,19 +93,18 @@ contrôle ne passe pas :
 ./scripts/check-sitemap.sh http://127.0.0.1:4178 3564          # version locale
 ```
 
-Il contrôle : `/robots.txt`, `/sitemap.xml`, `/llms.txt` en 200 ; le `Sitemap:`
-de robots.txt ; l'index en `<sitemapindex>` avec 30 fichiers sans doublon ;
-chaque fichier en 200 + `application/xml`, sa langue unique et son nombre d'URL ;
-le total du catalogue = fiches actives × 6 ; la limite de 50 000 URL par fichier ;
-et le 404 sur un nom inconnu.
+Le script vérifie l'unicité de l'annonce dans `robots.txt` et les douze URL
+du fichier d'information. Si le serveur de test génère des URL avec une autre
+origine, préciser `CANONICAL_ORIGIN` au lancement du contrôle.
 
-> Limite connue : l'index porte des URL absolues (`SITE_URL`). Interrogé sur une
-> préversion locale, le script demande donc les fichiers à l'hôte **canonique** :
-> il ne valide réellement le découpage que sur la production ou sur un serveur
-> dont `SITE_URL` pointe son propre hôte.
+Il contrôle également `/llms.txt`, les doublons dans l'index et les réponses
+XML de chaque fichier. Il vérifie leur langue, la limite de 50 000 URL par
+fichier et le total des fiches actives dans les six langues si le nombre
+attendu est fourni. Un nom inconnu doit renvoyer le statut `404`.
 
-Suivi dans Search Console, fichier par fichier : voir
-`docs/verification-search-console-sitemap.md`.
+Pour les fichiers enfants, le script reprend les chemins de l'index et les
+interroge sur la base testée. La variable `SITE_URL` permet de choisir un autre
+hôte de lecture. Elle est indépendante de l'origine canonique attendue.
 
 ## 4. Où c'est testé
 

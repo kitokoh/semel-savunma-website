@@ -531,7 +531,9 @@ describe("robots.txt et llms.txt", () => {
     for (const bot of ["GPTBot", "OAI-SearchBot", "PerplexityBot", "ClaudeBot", "Google-Extended"]) {
       expect(txt).toContain(`User-agent: ${bot}`);
     }
-    expect(txt).toMatch(/Sitemap: https?:\/\/.*\/sitemap\.xml/);
+    expect(txt.split("\n").filter((line) => /^sitemap:/i.test(line))).toEqual([
+      "Sitemap: https://semelsavunma.com.tr/sitemap-informations.xml",
+    ]);
   });
 
   it.each(["OAI-SearchBot", "Claude-SearchBot"])("limits %s to informational policy URLs", (bot) => {
