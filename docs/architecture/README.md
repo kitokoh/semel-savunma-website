@@ -10,6 +10,7 @@ données, les contrôles d’accès et les modes de déploiement.
 
 - [Vue système et flux applicatifs](./system.md)
 - [Déploiement local, réseau local et production](./deployment.md)
+- [Reprise du VDS et de la veille TED](./reprise-vds-ted.md)
 - [Modèle de données PostgreSQL](./data-model.md)
 - [Authentification, rôles et secrets](./security.md)
 - [Décision CMS en base](../adr/0001-cms-contenu-en-base.md)

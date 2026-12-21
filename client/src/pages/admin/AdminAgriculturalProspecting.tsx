@@ -4,6 +4,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { AdminShell } from "./AdminDashboard";
+import AgriculturalReviewPanel from "./AgriculturalReviewPanel";
 import {
   AGRICULTURAL_REVIEW_STATES, AGRICULTURAL_SOURCES,
   readAgriculturalProgress, setAgriculturalProgress,
@@ -147,6 +148,7 @@ function AgriculturalSourceBoard({ accountId }: { accountId: string }) {
           ))}
         </ul>
       </section>
+      <AgriculturalReviewPanel />
     </section>
   );
 }
