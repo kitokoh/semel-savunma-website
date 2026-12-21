@@ -12,6 +12,7 @@ import { compress } from "hono/compress";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "../routers";
 import { startAgricultureTedWorker } from "../admin-agriculture-ted";
+import { startDefensePartsTedWorker } from "../admin-defense-parts-ted";
 import { startPosthogHealthWorker } from "../admin-posthog-health";
 import { enqueueSentrySignal } from "../sentry-monitoring";
 import { createContext } from "./context";
@@ -232,6 +233,7 @@ process.on("uncaughtException", (err) => {
 const server = serve({ fetch: app.fetch, port });
 server.once("listening", startPosthogHealthWorker);
 server.once("listening", startAgricultureTedWorker);
+server.once("listening", startDefensePartsTedWorker);
 // Un port déjà pris échouait silencieusement : `serve` lève de façon
 // asynchrone, et le garde-fou `uncaughtException` ci-dessus gardait le process
 // en vie SANS rien écouter — un `pnpm run dev` qui semble démarré mais dont

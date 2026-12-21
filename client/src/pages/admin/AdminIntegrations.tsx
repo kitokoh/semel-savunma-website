@@ -8,6 +8,7 @@ import LocalMailDraftSettings from "./LocalMailDraftSettings";
 import MailDraftEditorialSettings, { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
 import AgriculturalTedIntegration, { agriculturalTedTabLabel } from "./AgriculturalTedIntegration";
+import DefensePartsTedIntegration, { defensePartsTedTabLabel } from "./DefensePartsTedIntegration";
 import MonitoringIntegrationsPanel, { monitoringTabLabel } from "./MonitoringIntegrationsPanel";
 import {
   IntegrationChannelCard, IntegrationTabs, NotificationJumpLinks, integrationChannelGrid,
@@ -71,7 +72,7 @@ export default function AdminIntegrations() {
   const activeTab = resolveIntegrationTab(useSearch());
   const aiTab = mailDraftTabCopy(locale);
   const tabLabel = (tab:IntegrationTab) => tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab
-    : tab === "backups" ? productionBackupTabLabel(locale) : tab === "monitoring" ? monitoringTabLabel(locale) : tab === "agriculture" ? agriculturalTedTabLabel(locale) : aiTab.tab;
+    : tab === "backups" ? productionBackupTabLabel(locale) : tab === "monitoring" ? monitoringTabLabel(locale) : tab === "agriculture" ? agriculturalTedTabLabel(locale) : tab === "defense" ? defensePartsTedTabLabel(locale) : aiTab.tab;
   function setActiveTab(tab: IntegrationTab) {
     navigate(tab === "channels" ? "/admin/integrations" : `/admin/integrations?tab=${tab}`, { replace: true });
   }
@@ -114,7 +115,7 @@ export default function AdminIntegrations() {
       {activeTab === "ai-api" && <p className="mb-4 max-w-3xl text-sm leading-relaxed text-paper/70">{aiTab.top}</p>}
       {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} />
         : activeTab === "ai-api" ? <><MailDraftEditorialSettings /><LocalMailDraftSettings /></>
-        : activeTab === "monitoring" ? <MonitoringIntegrationsPanel /> : activeTab === "agriculture" ? <AgriculturalTedIntegration /> : (
+        : activeTab === "monitoring" ? <MonitoringIntegrationsPanel /> : activeTab === "agriculture" ? <AgriculturalTedIntegration /> : activeTab === "defense" ? <DefensePartsTedIntegration /> : (
         <div className="space-y-4">
           <p className="max-w-3xl text-sm leading-relaxed text-paper/70">{copy.intro}</p>
           {!status.isLoading && <NotificationJumpLinks locale={locale}

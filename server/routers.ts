@@ -2,6 +2,7 @@ import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
 import { agricultureTedRouter } from "./admin-agriculture-ted";
+import { defensePartsTedRouter } from "./admin-defense-parts-ted";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
 import { sentryMonitoringRouter } from "./sentry-monitoring-router";
 import { activity } from "./services/activity";
@@ -241,6 +242,23 @@ const productInput = z.object({
   sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
+const categoryInput = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(1, "L’identifiant est obligatoire.")
+    .max(60)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Identifiant : lettres minuscules, chiffres et tirets uniquement."),
+  nameTr: z.string().trim().min(1).max(120),
+  nameFr: z.string().trim().min(1).max(120),
+  nameEn: z.string().trim().min(1).max(120),
+  nameAr: z.string().trim().min(1).max(120),
+  nameRu: z.string().trim().max(120).nullish(),
+  nameUk: z.string().trim().max(120).nullish(),
+  imageKey: z.string().trim().max(300).nullish(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+});
+
 const productsRouter = router({
   list: publicProcedure.query(() => q.listActiveProducts()),
 
@@ -254,6 +272,72 @@ const productsRouter = router({
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
   categories: publicProcedure.query(() => q.listProductCategories()),
+
+  /** Édition des catégories (Admin → Catégories), avec le nombre de fiches. */
+  categoriesAdmin: adminProcedure.query(async () => {
+    const [rows, counts] = await Promise.all([q.listProductCategories(), q.countProductsByCategorySlug()]);
+    return rows.map((row) => ({ ...row, productCount: counts[row.slug] ?? 0 }));
+  }),
+
+  createCategory: adminProcedure.input(categoryInput).mutation(async ({ ctx, input }) => {
+    try {
+      const row = await q.createProductCategory(input);
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "category.create",
+        entity: "product_category",
+        entityId: row.id,
+        after: { slug: row.slug, nameTr: row.nameTr },
+      });
+      return row;
+    } catch (e) {
+      if (e instanceof q.DuplicateCategorySlugError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+      throw e;
+    }
+  }),
+
+  updateCategory: adminProcedure
+    .input(z.object({ id: z.uuid(), patch: categoryInput.partial() }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        const row = await q.updateProductCategory(input.id, input.patch);
+        if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Catégorie introuvable." });
+        await q.writeAudit({
+          actorId: ctx.user.id,
+          actorEmail: ctx.user.email,
+          action: "category.update",
+          entity: "product_category",
+          entityId: row.id,
+          after: { slug: row.slug, nameTr: row.nameTr },
+        });
+        invalidateSitemapCache();
+        return row;
+      } catch (e) {
+        if (e instanceof q.DuplicateCategorySlugError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+        throw e;
+      }
+    }),
+
+  deleteCategory: adminProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {
+    try {
+      const row = await q.deleteProductCategory(input.id);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Catégorie introuvable." });
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "category.delete",
+        entity: "product_category",
+        entityId: row.id,
+        before: { slug: row.slug, nameTr: row.nameTr },
+      });
+      invalidateSitemapCache();
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof q.CategoryInUseError) throw new TRPCError({ code: "CONFLICT", message: e.message });
+      throw e;
+    }
+  }),
 
   /** Page de catalogue : filtre par rameau, recherche NSN/P/N, pagination. */
   paged: publicProcedure
@@ -1317,6 +1401,7 @@ export const appRouter = router({
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
   agricultureTed: agricultureTedRouter,
+  defensePartsTed: defensePartsTedRouter,
   oauth: oauthAdminRouter,
   admin: adminRouter,
 });

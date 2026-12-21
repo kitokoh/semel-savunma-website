@@ -135,11 +135,11 @@ test("loading keeps existing routing reachable without dead quick links", () => 
 });
 
 test("tab arrow navigation wraps correctly in both text directions and supports Home/End", () => {
-  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("agriculture");
-  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("agriculture");
+  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("defense");
+  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("defense");
   expect(integrationTabFromKey("channels", "ArrowLeft", true)).toBe("login");
   expect(integrationTabFromKey("backups", "Home", false)).toBe("channels");
-  expect(integrationTabFromKey("login", "End", true)).toBe("agriculture");
+  expect(integrationTabFromKey("login", "End", true)).toBe("defense");
   expect(integrationTabFromKey("login", "Tab", true)).toBeUndefined();
 });
 
