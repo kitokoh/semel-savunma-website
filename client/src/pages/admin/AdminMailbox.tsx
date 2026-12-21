@@ -6,7 +6,7 @@ import { localAvailability, localReply } from "./browserMailAI";
 import { mailboxUi, signedBody } from "./mailbox-compose";
 import { MailboxSignatureEditor, MailboxSignatureForDraft, signatureCopy, useMailboxSignature } from "./MailboxSignature";
 import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
-import { mailDraftTabCopy } from "./MailDraftEditorialSettings";
+import { draftLanguages, mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import { Link, useLocation, useSearch } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -109,7 +109,8 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const [notes, setNotes] = useState("");
   const [draftEngine, setDraftEngine] = useState<MailDraftEngine>();
   const [externalConsent, setExternalConsent] = useState(false);
-  const lang = locale === "fr" ? "fr" : "en";
+  const [draftLanguage, setDraftLanguage] = useState<keyof typeof draftLanguages>();
+  const lang = (draftLanguage ?? locale) === "fr" ? "fr" : "en";
   const browserCheck = useQuery({queryKey:["mailBrowserAI",lang], queryFn:()=>localAvailability(lang), enabled:!contacts});
   const aiStatus = trpc.integrations.localMailDraftStatus.useQuery(undefined, {enabled:!contacts});
   const serverAI = trpc.integrations.localMailDraft.useMutation({retry:false,gcTime:0});
@@ -130,6 +131,7 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const visible = list.data?.data.filter(m => !normalized ||
     [m.subject,m.from,m.to?.join(" ")].some(text=>text?.toLocaleLowerCase(locale).includes(normalized)));
   function resetSuggestion() {
+    setDraftLanguage(undefined);
     setNotes(""); setExternalConsent(false); browserAI.reset(); serverAI.reset(); externalAI.reset();
   }
   const utils = trpc.useUtils();
@@ -331,6 +333,19 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
                   <option key={key} value={key} disabled={!externalStatus.data?.[key]}>{cloudProviders[key].label}</option>)}
               </select>
             </label>
+            <label className="my-2 block text-sm">{mailDraftTabCopy(locale).language}
+              <select className={field} disabled={draftBusy} value={engine==="browser" ? lang : draftLanguage ?? ""}
+                onChange={e=>{
+                  const value = e.currentTarget.value;
+                  setDraftLanguage(value ? value as keyof typeof draftLanguages : undefined);
+                  setExternalConsent(false);
+                  browserAI.reset(); serverAI.reset(); externalAI.reset();
+                }}>
+                {engine!=="browser" && <option value="">{t("adm.integrations")} · {mailDraftTabCopy(locale).tab}</option>}
+                {Object.entries(draftLanguages).filter(([key])=>engine!=="browser" || key==="fr" || key==="en")
+                  .map(([key,label])=><option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
             {external && <p className="my-2 text-sm text-amber-200">{cloud.rule}{" "}
               <a className="underline" href={external.privacy} target="_blank" rel="noopener noreferrer">{cloud.terms}</a>
             </p>}
@@ -356,9 +371,9 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
                 if (externalProvider) {
                   if (!externalConsent) return;
                   setExternalConsent(false);
-                  externalAI.mutate({notes,locale,provider:externalProvider,externalConsent:true});
+                  externalAI.mutate({notes,locale,draftLanguage,provider:externalProvider,externalConsent:true});
                 } else if (engine==="browser") browserAI.mutate(notes);
-                else serverAI.mutate({notes,locale});
+                else serverAI.mutate({notes,locale,draftLanguage});
               }}>
               <Sparkles size={15}/>{ai.isPending?t("adm.loading"):u.draftHelp}</button>
             {ai.error && <p role="alert" className="text-amber-200">{external ? (

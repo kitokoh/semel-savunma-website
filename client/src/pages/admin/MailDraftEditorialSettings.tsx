@@ -43,6 +43,7 @@ const COPY = {
 } as const;
 
 export function mailDraftTabCopy(locale: keyof typeof COPY) { return COPY[locale]; }
+export { LANGS as draftLanguages };
 
 const LANGS = { fr:"Français", en:"English", tr:"Türkçe", ar:"العربية", ru:"Русский", uk:"Українська" } as const;
 const field = "input mt-1 w-full border-paper/20 bg-ink text-paper";
