@@ -102,10 +102,9 @@ contrôlés.
 
 Pour un changement de configuration Android **externe** au code (par
 exemple Firebase), utiliser `force_android` dans un lancement manuel sur
-un tag, ou ajouter `[rebuild-android]` au corps d’une nouvelle release.
-Le marqueur `[deploy-production]` et les autorisations habituelles restent
-nécessaires pour publier la release en production. La vérification de la
-paire conservée sur le VDS contrôle les liens et les archives ZIP. Les
+un tag. Pour un déploiement expressément autorisé, sélectionner le tag publié,
+cocher `deploy_production` et saisir le même tag dans `confirm_tag`.
+La vérification de la paire conservée sur le VDS contrôle les liens et les archives ZIP. Les
 nouvelles livraisons Android contrôlent aussi la signature avant le transfert.
 
 Vérifications locales, sans secrets ni VDS :
@@ -115,7 +114,6 @@ node --test scripts/detect-apk-changes.test.mjs
 python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
 ```
 
-Pour une publication explicitement web, ajouter `[web-only]` aux notes de
-release en plus de `[deploy-production]`. Ce marqueur interdit la
-compilation APK : si la paire ne peut pas être conservée, la CI s’arrête,
-même si un marqueur de reconstruction Android a été ajouté par erreur.
+Pour un déploiement uniquement web, cocher `web_only`. Le traitement
+s’arrête si la paire ne peut pas être conservée, même si la reconstruction
+Android a également été demandée. Les notes de version ne pilotent aucune action.
