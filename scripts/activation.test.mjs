@@ -43,7 +43,7 @@ test("SSH cannot silently finish without the exact final release receipt", t => 
 // A fake Docker client deliberately drains stdin like an interactive Compose
 // process. Only the shell, gzip and ledger validator are real. All paths are
 // inside an ephemeral fixture, with no network or connection to a database.
-function fixture(t, changed = false) {
+function fixture(t, {changed = false, probeOnly = false} = {}) {
   const root = scratch(t);
   const dest = join(root, "releases", sha);
   const write = (file, content) => writeFileSync(join(dest, file), content);
@@ -113,6 +113,26 @@ function fixture(t, changed = false) {
     export -f docker python3 curl jq
     bash "releases/$1/activate.sh" "$1" "$CHANGED" v2026.12.21-11 "$PREVIOUS"
   `;
+  function runProbe() {
+    const probe = read("scripts/probe-production-ledger.sh")
+      .replaceAll("/opt/semel/backups", "./fixture-archives");
+    const script = [
+      'readlink(){ echo "/opt/semel/releases/' + sha + '"; }',
+      'docker(){ [[ "$*" == *"default_transaction_read_only=on"* ]] || return 1; cat before; }',
+      probe,
+    ].join("\n");
+    const measured = exec(dest, script);
+    assert.equal(measured.status, 0, measured.stderr);
+    assert.match(measured.stdout.trim(), /^62:[0-9a-f]{64}:unconfirmed$/);
+    for (const invalid of [false, true]) {
+      const report = invalid ? measured.stdout.replace(/:[a-f0-9]{64}:/, ":"+"0".repeat(64)+":") : measured.stdout;
+      const result = spawnSync(process.platform === "win32" ? "python" : "python3",
+        ["-I", "scripts/verify-production-ledger.py", "probe"], {cwd:dest,input:report,encoding:"utf8"});
+      assert.equal(result.status, invalid ? 1 : 0, result.stderr);
+      assert.doesNotMatch(result.stdout + result.stderr, /[0-9a-f]{64}/);
+    }
+  }
+  if (probeOnly) return runProbe;
   return fail => {
     const result = exec(root, driver, [sha], { FAIL:fail, CHANGED:String(changed), PREVIOUS:prior, PYTHON_BINARY:process.platform === "win32" ? "python" : "python3" });
     assert.ifError(result.error);
@@ -120,6 +140,8 @@ function fixture(t, changed = false) {
     return { ...result, root, events };
   };
 }
+
+test("production ledger probe", t => fixture(t, {probeOnly:true})());
 
 test("the entire release runs once, in order, even with a stdin consumer", t => {
   const result = fixture(t)("");
@@ -143,7 +165,7 @@ for (const [fail, last] of Object.entries({mismatch:"before",dump:"backup",empty
 
 for (const fail of ["", "rollout"]) {
   test("signed pair links " + (fail ? "both revert" : "both advance"), { skip:process.platform === "win32" }, t => {
-    const result = fixture(t, true)(fail);
+    const result = fixture(t, {changed:true})(fail);
     assert.equal(result.status, fail ? 1 : 0, result.stderr);
     assert.ok(result.events.includes("rollout"));
     for (const suffix of [".apk","-client.apk"]) {
