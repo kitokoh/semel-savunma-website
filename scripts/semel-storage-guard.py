@@ -1,4 +1,4 @@
-"""Bounded recovery of obsolete SEMEL *migration build images* only.
+"""Bounded recovery of verifiable obsolete SEMEL Docker images only.
 
 Run by the production workflow over SSH. No filesystem traversal or cleanup,
 no docker prune, no host diagnostics in public logs.
@@ -36,25 +36,35 @@ def docker(*args):
     return command("docker", "--host", "unix:///var/run/docker.sock", *args)
 
 
-def candidate(image, used, approved, now):
+def candidate(image, used, approved, now, receipts=None):
     ident = image["Id"]
     if not IMAGE.fullmatch(ident) or ident in used or image.get("RepoTags"):
         return None
-    if any(not re.fullmatch(r"(?:docker.io/library/)?semel-migrate@sha256:[0-9a-f]{64}", digest)
+    config = image["Config"]
+    record = (receipts or {}).get(ident)
+    role = "app" if record and record[1] == "app" else "migrate"
+    if any(not re.fullmatch(rf"(?:docker.io/library/)?semel-{role}@sha256:[0-9a-f]{{64}}", digest)
            for digest in image.get("RepoDigests") or []):
         return None
-    config = image["Config"]
-    if (config.get("WorkingDir") != "/app" or config.get("Cmd") != ["node"]
-            or config.get("Entrypoint") != ["docker-entrypoint.sh"]):
+    if config.get("WorkingDir") != "/app" or config.get("Entrypoint") != ["docker-entrypoint.sh"]:
         return None
     entries = config.get("Env") or []
     env = dict(item.split("=", 1) for item in entries)
-    rev = env.get("VITE_COMMIT_SHA")
-    if (len(env) != len(entries) or env.get("PNPM_HOME") != "/pnpm"
-            or not rev or rev not in approved or env.get("VITE_APP_VERSION") != approved[rev]):
+    if len(env) != len(entries):
         return None
+    if role == "app":
+        rev = record[0]
+        if (rev not in approved or config.get("Cmd") != ["node", "dist/index.js"]
+                or config.get("User") != "node" or env.get("NODE_ENV") != "production"):
+            return None
+    else:
+        rev = env.get("VITE_COMMIT_SHA")
+        if (config.get("Cmd") != ["node"] or env.get("PNPM_HOME") != "/pnpm"
+                or not rev or rev not in approved or env.get("VITE_APP_VERSION") != approved[rev]
+                or (record and record != [rev, "migrate"])):
+            return None
     created = dt.datetime.fromisoformat(image["Created"].replace("Z", "+00:00"))
-    if not created.tzinfo or now - created.timestamp() < 24 * 3600:
+    if not created.tzinfo or now - created.timestamp() < (12 if record else 24) * 3600:
         return None
     return (created.timestamp(), ident, rev)
 
@@ -78,7 +88,7 @@ def verify_site(active):
     return {app, docker("image", "inspect", "-f", "{{.Id}}", "semel-migrate:latest")}
 
 
-def plan(active, releases):
+def plan(active, releases, receipts):
     used = verify_site(active)
     containers = docker("ps", "-aq", "--no-trunc").splitlines()
     require(containers and all(re.fullmatch("[0-9a-f]{64}", i) for i in containers))
@@ -93,7 +103,7 @@ def plan(active, releases):
     images = json.loads(docker("image", "inspect", *sorted(ids)))
     require({i["Id"] for i in images} == ids)
     now = time.time()
-    return sorted(row for image in images if (row := candidate(image, used, available, now)))
+    return sorted(row for image in images if (row := candidate(image, used, available, now, receipts)))
 
 
 def protected_history(history, active):
@@ -104,33 +114,37 @@ def protected_history(history, active):
     return dict(history[3:])  # Protect latest confirmed production and two fallbacks.
 
 
-def main(mode, history):
+def main(mode, history, receipts=None):
     require(mode in {"check", "recover"})
+    require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
+                for key, (rev, role) in (receipts or {}).items()))
     with (ROOT / ".storage-guard.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         active = (ROOT / "current").resolve(strict=True).name
         require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
         observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
         approved = protected_history(observed, active)
-        inventory = plan(active, approved)
+        inventory = plan(active, approved, receipts)
         if mode == "recover":
             for entry in inventory[:LIMIT]:
                 if free_mib() >= GOAL:
                     break
-                require(entry in plan(active, approved))
+                require(entry in plan(active, approved, receipts))
                 docker("image", "rm", "--no-prune", entry[1])
                 verify_site(active)
         free = free_mib()
         if free >= GOAL:
             return "CAPACITY_READY"
+        eligible = bool(plan(active, approved, receipts))
         if free >= 5120:
             return "CAPACITY_LOW"
-        return "CAPACITY_BLOCKED_ELIGIBLE" if plan(active, approved) else "CAPACITY_BLOCKED"
+        return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
 
 
 if __name__ == "__main__":
     try:
-        print(main(sys.argv[1], json.loads(base64.b64decode(sys.argv[2], validate=True))))
+        payload = json.loads(base64.b64decode(sys.argv[2], validate=True))
+        print(main(sys.argv[1], payload["history"], payload["exports"]))
     except Exception:
         print("CAPACITY_UNAVAILABLE")
         sys.exit(1)
