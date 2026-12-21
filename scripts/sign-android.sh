@@ -38,8 +38,17 @@ for app in stock client; do
   [[ "$identity" == "package: name='$package' versionCode='$GITHUB_RUN_NUMBER' "* ]]
   signer="$("$tools/apksigner" verify --print-certs "$target")"
   if [[ "$mode" != candidate ]]; then
-    [[ "$(grep -c 'certificate SHA-256 digest:' <<< "$signer")" == 1 ]]
-    grep -Fxq "Signer #1 certificate SHA-256 digest: $pin" <<< "$signer"
+    # Build Tools 37 labels the signer by signature scheme (e.g. V3.0 Signer:).
+    # Keep exactly one certificate and compare the entire pinned digest.
+    mapfile -t certs < <(grep -F 'certificate SHA-256 digest:' <<< "$signer")
+    [[ ${#certs[@]} == 1 ]] || { echo "Expected one $app certificate" >&2; exit 1; }
+    case "${certs[0]}" in
+      "Signer #1 certificate SHA-256 digest: $pin" | \
+      "V2 Signer: certificate SHA-256 digest: $pin" | \
+      "V3.0 Signer: certificate SHA-256 digest: $pin" | \
+      "V3.1 Signer: certificate SHA-256 digest: $pin") ;;
+      *) echo "Unrecognized or mismatched $app certificate" >&2; exit 1 ;;
+    esac
   fi
   printf 'Verified Android %s (%s), build %s\n' "$app" "$mode" "$GITHUB_RUN_NUMBER"
 done
