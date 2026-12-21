@@ -2,6 +2,11 @@ name: Diagnostic de capacité des sauvegardes
 on:
   workflow_dispatch:
     inputs:
+      storage_breakdown:
+        description: "Mesurer le disque Docker et les volumes SEMEL au lieu du rapport de sauvegarde"
+        required: false
+        type: boolean
+        default: false
       recipient_public_key:
         description: Clé publique RSA 3072 pour cet essai (SPKI DER en base64, une ligne)
         required: true
@@ -28,6 +33,7 @@ jobs:
           VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
+          STORAGE_BREAKDOWN: ${{ inputs.storage_breakdown }}
         run: |
           set -Eeuo pipefail
           set +x
@@ -36,6 +42,7 @@ jobs:
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
           test -n "$VPS_SSH_PRIVATE_KEY"
           test -n "$VPS_KNOWN_HOSTS"
+          [[ "$STORAGE_BREAKDOWN" == true || "$STORAGE_BREAKDOWN" == false ]]
           umask 077
           sshdir="$(mktemp -d)"
           trap 'rm -rf -- "$sshdir"' EXIT
@@ -59,7 +66,7 @@ jobs:
               -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ClearAllForwardings=yes -o ConnectTimeout=12 -o ServerAliveInterval=5 \
               -o ServerAliveCountMax=2 -o UserKnownHostsFile="$sshdir/known_hosts" \
-              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY'" 2>/dev/null <<'REMOTE'
+              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY' '$STORAGE_BREAKDOWN'" 2>/dev/null <<'REMOTE'
           set -Eeuo pipefail
           set +x
           export LC_ALL=C
@@ -71,6 +78,49 @@ jobs:
           active="$(release)"
           [[ "$active" =~ ^/opt/semel/releases/[0-9a-f]{40}$ ]]
           [[ -f "$active/docker-compose.production.yml" ]]
+          storage_report() {
+            local root device free used size path key value current
+            root="$(docker info --format '{{.DockerRootDir}}')"
+            [[ "$root" == /var/lib/docker && -d "$root" && ! -L "$root" ]] || return 1
+            device="$(stat -c %d -- "$root")" || return 1
+            read -r size used free < <(df -B1 --output=size,used,avail -- "$root" | tail -1) || return 1
+            [[ "$size:$used:$free" =~ ^[0-9]{1,19}:[0-9]{1,19}:[0-9]{1,19}$ ]] || return 1
+            printf 'format=storage-v1\ntotal=%s\nused=%s\nfree=%s\n' "$size" "$used" "$free"
+            for key in staging releases apk dumps mail logs; do
+              case "$key" in
+                staging) path=/opt/semel/backup ;;
+                releases) path=/opt/semel/releases ;;
+                apk) path=/opt/semel/downloads/mobile ;;
+                dumps) path=/opt/semel/backups ;;
+                mail) path=/var/vmail/semel ;;
+                logs) path=/var/log ;;
+              esac
+              value=unknown
+              if [[ -d "$path" && "$(realpath -e -- "$path")" == "$path" ]] &&
+                 current="$(stat -c %d -- "$path")"; then
+                if [[ "$current" != "$device" ]]; then
+                  value=separate
+                elif value="$(timeout -k 1s 3s nice -n 19 du -sx -B1 -- "$path" | cut -f1)" &&
+                     [[ "$value" =~ ^[0-9]{1,19}$ ]]; then
+                  :
+                else
+                  value=unknown
+                fi
+              fi
+              printf '%s=%s\n' "$key" "$value"
+            done
+          }
+          seal_report() {
+            openssl pkeyutl -encrypt -pubin -keyform DER \
+              -inkey <(printf '%s' "$recipient" | base64 --decode) \
+              -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 |
+              base64 -w0
+          }
+          if [[ "${2:?}" == true ]]; then
+            storage_report | seal_report
+            [[ "$(release)" == "$active" ]]
+            exit 0
+          fi
           # Query the already-running, healthy production database by labels.
           # No compose config/env file, container restart, or new container.
           db="$(docker ps --no-trunc -q --filter 'label=com.docker.compose.project=semel' --filter 'label=com.docker.compose.service=db')"
@@ -122,10 +172,7 @@ jobs:
             "external_registry=$registry" \
             "staging_available_bytes=$available" \
             "staging_probe=$staging" |
-            openssl pkeyutl -encrypt -pubin -keyform DER \
-              -inkey <(printf '%s' "$recipient" | base64 --decode) \
-              -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 |
-            base64 -w0
+            seal_report
           REMOTE
           )"
           [[ "$sealed" =~ ^[A-Za-z0-9+/]{512}$ ]]
