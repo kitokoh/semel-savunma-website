@@ -10,6 +10,10 @@ import { useI18n } from "../i18n/I18nProvider";
 interface AuthContextValue {
   user: SessionUser | null;
   isLoading: boolean;
+  // Admin guards distinguish an unavailable check from an explicit signed-out result.
+  adminSessionUnavailable: boolean;
+  adminSessionChecking: boolean;
+  retryAdminSession: () => void;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -27,10 +31,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signupM = trpc.auth.signup.useMutation();
   const logoutM = trpc.auth.logout.useMutation();
 
+  // For the admin guard, even prior cached privileges are not sufficient
+  // after a failed/paused revalidation. Other auth consumers are unchanged.
+  const adminSessionUnavailable = me.isError || me.fetchStatus === "paused";
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: me.data ?? null,
       isLoading: me.isLoading,
+      adminSessionUnavailable,
+      adminSessionChecking: me.isFetching,
+      retryAdminSession: () => { void me.refetch(); },
       login: async (email, password) => {
         await requestStorageAccessIfEmbedded();
         await loginM.mutateAsync({ email, password });
@@ -47,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await utils.auth.me.invalidate();
       },
     }),
-    [me.data, me.isLoading, loginM, signupM, logoutM, utils, locale],
+    [me.data, me.isLoading, me.isFetching, me.refetch, adminSessionUnavailable, loginM, signupM, logoutM, utils, locale],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

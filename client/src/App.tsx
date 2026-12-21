@@ -1,8 +1,8 @@
 import { ADMIN_TERMINOLOGY_PATH } from "./pages/admin/admin-terminology-coverage";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Route, Switch, Redirect, Router, Link } from "wouter";
+import { Route, Switch, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
-import { useAuth } from "./_core/useAuth";
+import { AdminSessionGate } from "./pages/admin/AdminSessionGate";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
@@ -169,18 +169,11 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Admin routes: signed in AND role === "admin". */
+/** Admin routes use the shared gate with the existing loading and denied views. */
 function AdminOnly({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuth();
-  if (isLoading) return <Loading />;
-  if (!user) return <Redirect to="/giris" />;
-  if (user.role !== "admin")
-    return (
-      <Suspense fallback={<Loading />}>
-        <NotAdmin />
-      </Suspense>
-    );
-  return <>{children}</>;
+  return <AdminSessionGate loading={<Loading />} denied={
+    <Suspense fallback={<Loading />}><NotAdmin /></Suspense>
+  }>{children}</AdminSessionGate>;
 }
 
 function NotFound() {
