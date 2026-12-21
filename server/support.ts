@@ -5,6 +5,7 @@ import { orderItems, orders, orderSupport, users } from "../drizzle/schema";
 import { db, isUniqueViolation } from "./_core/db";
 import { adminProcedure, protectedProcedure, router } from "./_core/trpc";
 import { createProductReview } from "./db";
+import { sendPushToAdmins, sendPushToUser, supportReplyContent } from "./services/fcm";
 
 const base = z.object({ itemId: z.uuid(), message: z.string().trim().min(1).max(2000) });
 const request = z.discriminatedUnion("kind", [
@@ -43,6 +44,11 @@ export const supportRouter = router({
         itemId: input.itemId, kind:input.kind, message:input.message,
         quantity: input.kind === "return" ? input.quantity : null,
       }).returning({id:orderSupport.id});
+      await sendPushToAdmins({
+        title: "Semel",
+        body: "Siparişler bölümünde yeni bir müşteri talebi var.",
+        data: { kind: "support_request" },
+      }).catch(() => undefined);
       return row;
     } catch (error) {
       if (isUniqueViolation(error)) throw new TRPCError({code:"CONFLICT",message:"Retour déjà demandé."});
@@ -69,8 +75,20 @@ export const supportRouter = router({
       .where(and(eq(orderSupport.id,input.id),decision ? eq(orderSupport.kind,"return") : undefined,
         // Only active requests may be processed. Keep the original decision on closed cases.
         inArray(orderSupport.status, ["new","processing"])))
-      .returning({id:orderSupport.id});
+      .returning({id:orderSupport.id, itemId:orderSupport.itemId});
     if (!row) throw new TRPCError({code:"CONFLICT",message:"Demande déjà traitée ou statut incorrect."});
-    return row;
+    // The reply is already saved. Notification failures must not invite a
+    // duplicate submission or expose the text on a phone's lock screen.
+    try {
+      const [customer] = await db.select({ id: users.id, locale: users.locale })
+        .from(orderItems)
+        .innerJoin(orders, eq(orders.id, orderItems.orderId))
+        .innerJoin(users, eq(users.id, orders.userId))
+        .where(eq(orderItems.id, row.itemId)).limit(1);
+      if (customer) await sendPushToUser(customer.id, supportReplyContent(row.itemId, customer.locale));
+    } catch {
+      console.warn("[support] Notification de réponse indisponible.");
+    }
+    return {id: row.id};
   }),
 });
