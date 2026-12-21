@@ -51,7 +51,12 @@ test("the canonical entry is unique, under the existing admin gate and part of b
   const html = app.match(/<Route path="\/admin\/demandes-entrantes">([\s\S]*?)<\/Route>/g);
   expect(html).toHaveLength(1);
   expect(html?.[0]).toContain("<AdminOnly><AdminInboundRequests /></AdminOnly>");
-  expect(app).toContain('if (user.role !== "admin")');
+  const gate = readFileSync(new URL("./AdminSessionGate.tsx", import.meta.url), "utf8");
+  expect(app).toContain('import { AdminSessionGate } from "./pages/admin/AdminSessionGate"');
+  const adminOnly = app.match(/function AdminOnly\([\s\S]*?\n}/)?.[0];
+  expect(adminOnly).toMatch(/return <AdminSessionGate[\s\S]*?>\{children\}<\/AdminSessionGate>/);
+  expect(gate).toContain('if (user.role !== "admin") return <>{denied}</>;');
+  expect(gate.indexOf('if (user.role !== "admin")')).toBeLessThan(gate.indexOf('return <>{children}</>;'));
   expect(dashboard).toContain('href: "/admin/demandes-entrantes", key: "adm.inboundRequests"');
   expect(dashboard).toContain("{showAdminNav && <AdminNav overrides={overrides} />}");
   expect(dashboard).toContain("<AdminNav overrides={overrides} onNavigate={() => closeMobileNav(false)} />");
