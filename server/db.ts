@@ -22,6 +22,8 @@ import {
   products,
   productPrices,
   quoteRequests,
+  quoteMailQueue,
+  type RequestedPart,
   returnRequests,
   passwordResets,
   pushDevices,
@@ -670,21 +672,41 @@ export type QuoteInput = {
   locale: string;
 };
 
-export async function createQuote(input: QuoteInput) {
-  const [row] = await db
-    .insert(quoteRequests)
-    .values({
-      fullName: input.fullName,
-      company: input.company ?? null,
-      email: input.email.toLowerCase(),
-      phone: input.phone ?? null,
-      country: input.country ?? null,
-      productCode: input.productCode ?? null,
-      quantity: input.quantity ?? null,
-      message: input.message,
-      locale: input.locale,
-    })
-    .returning();
+/** Only canonical public references can trigger an automatic customer email. */
+export async function catalogueQuoteParts(
+  items: { productCode: string; quantity: number }[], locale: string,
+): Promise<RequestedPart[]> {
+  const codes = items.map(item => item.productCode);
+  if (new Set(codes).size !== codes.length) return [];
+  const names: Record<string, AnyColumn> = {
+    fr: products.nameFr, tr: products.nameTr, en: products.nameEn,
+    ar: products.nameAr, ru: products.nameRu, uk: products.nameUk,
+  };
+  const rows = await db.select({ id:products.id, code:products.code,
+    name:sql<string>`coalesce(nullif(${names[locale] ?? products.nameFr}, ''), ${products.nameFr})`,
+  }).from(products).where(and(eq(products.active, true), inArray(products.code, codes)));
+  if (rows.length !== items.length) return [];
+  const byCode = new Map(rows.map(row => [row.code, row]));
+  return items.map(item => ({ ...byCode.get(item.productCode)!, quantity:item.quantity }));
+}
+
+export async function createQuote(input: QuoteInput, parts: RequestedPart[] = []) {
+  const id = crypto.randomUUID();
+  const values = {
+    id, fullName: input.fullName, company: input.company ?? null,
+    email: input.email.toLowerCase(), phone: input.phone ?? null, country: input.country ?? null,
+    productCode: input.productCode ?? null, quantity: input.quantity ?? null,
+    message: input.message, locale: input.locale,
+  };
+  if (!parts.length) {
+    const [row] = await db.insert(quoteRequests).values(values).returning();
+    return row;
+  }
+  // Either both the request and its durable receipt exist, or neither does.
+  const [[row]] = await atomic(d => [
+    d.insert(quoteRequests).values(values).returning(),
+    d.insert(quoteMailQueue).values({ quoteId: id, items: parts }),
+  ]);
   return row;
 }
 
@@ -1458,10 +1480,15 @@ export async function listQuotesFiltered(query: { status?: string; term?: string
   if (query.status && query.status !== "all") filters.push(eq(quoteRequests.status, query.status));
   if (query.term?.trim()) {
     const t = `%${query.term.trim()}%`;
-    filters.push(or(ilike(quoteRequests.fullName, t), ilike(quoteRequests.email, t), ilike(quoteRequests.productCode, t), ilike(quoteRequests.company, t))!);
+    filters.push(or(ilike(quoteRequests.fullName, t), ilike(quoteRequests.email, t), ilike(quoteRequests.productCode, t), ilike(quoteRequests.company, t), ilike(quoteRequests.message, t))!);
   }
   const where = filters.length ? and(...filters) : undefined;
-  return db.select().from(quoteRequests).where(where).orderBy(desc(quoteRequests.createdAt)).limit(query.limit ?? 200);
+  const rows = await db.select({request:quoteRequests, followUp:{
+    items:quoteMailQueue.items, receiptAt:quoteMailQueue.receiptAt,
+    result:quoteMailQueue.result, dueAt:quoteMailQueue.dueAt, completedAt:quoteMailQueue.completedAt,
+  }}).from(quoteRequests).leftJoin(quoteMailQueue,eq(quoteMailQueue.quoteId,quoteRequests.id))
+    .where(where).orderBy(desc(quoteRequests.createdAt)).limit(query.limit ?? 200);
+  return rows.map(({request,followUp}) => ({...request,followUp}));
 }
 
 export async function listProductPriceHistory(term?: string) {

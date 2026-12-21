@@ -342,6 +342,20 @@ export const quoteRequests = pgTable(
   ],
 );
 
+export type RequestedPart = { id: string; code: string; name: string; quantity: number };
+export const quoteMailQueue = pgTable("quote_mail_queue", {
+  quoteId: uuid("quote_id").primaryKey().references(() => quoteRequests.id, { onDelete: "cascade" }),
+  items: jsonb("items").$type<RequestedPart[]>().notNull(),
+  stage: text("stage").notNull().default("receipt"),
+  dueAt: timestamp("due_at", { withTimezone: true }).notNull().defaultNow(),
+  attempts: integer("attempts").notNull().default(0),
+  lease: uuid("lease"),
+  receiptAt: timestamp("receipt_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  result: text("result"),
+  errorStage: text("error_stage"),
+}, t => [index("quote_mail_due_idx").on(t.dueAt).where(sql`${t.completedAt} is null`)]);
+
 /**
  * Demandes d'annulation / retour / panne, reprises du formulaire
  * `/iade-ve-iptal-formu` du site d'origine (e-mail + numéro de commande).

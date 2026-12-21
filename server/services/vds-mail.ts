@@ -13,14 +13,20 @@ export function localReady() {
   } catch { return false; }
 }
 
-type Message = { to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string };
+type Message = {
+  to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string;
+  quoteThread?: { id: string; stage: "receipt" | "reply" };
+};
 export function prepareMail(m: Message) {
   const address = z.email().max(254);
   const [to] = z.array(address).length(1).parse(m.to);
   const from = m.sales ? commercial : automatic;
   const reply = m.sales ? commercial : address.optional().parse(m.replyTo);
   if (/[\r\n\0]/.test(m.subject)) throw new Error("Objet incorrect");
-  const id = randomUUID() + "@semelsavunma.com.tr";
+  // Only server-issued UUIDs are permitted in threading headers.
+  const thread = m.quoteThread && z.object({ id:z.uuid(), stage:z.enum(["receipt","reply"]) }).parse(m.quoteThread);
+  const id = (thread ? "quote-" + thread.id + "-" + thread.stage : randomUUID()) + "@semelsavunma.com.tr";
+  const parent = thread?.stage === "reply" ? "<quote-" + thread.id + "-receipt@semelsavunma.com.tr>" : null;
   const parts = m.subject.match(/.{1,10}/gsu) ?? [];
   const subject = parts.map(p => "=?UTF-8?B?" + Buffer.from(p).toString("base64") + "?=").join("\r\n ");
   const boundary = "semel-" + randomUUID();
@@ -29,6 +35,7 @@ export function prepareMail(m: Message) {
     "From: Semel Savunma <" + from + ">", "To: " + to,
     ...(reply ? ["Reply-To: " + reply] : []),
     "Date: " + new Date().toUTCString(), "Message-ID: <" + id + ">",
+    ...(parent ? ["In-Reply-To: " + parent, "References: " + parent] : []),
     "Subject: " + subject, "MIME-Version: 1.0",
     ...(m.pdf ? ['Content-Type: multipart/mixed; boundary="'+boundary+'"', "", "--"+boundary] : []),
     "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "",
