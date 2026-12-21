@@ -248,13 +248,18 @@ test("a new protected web drafting provider stays web-only; shared integration r
 const reviewed55Blobs = new Map([
   ["server/routers.ts", "4d7145aa0a326ecba0e2ad3f3c59afb534af949a"],
   ["server/services/integration-settings.ts", "f3df94bc408c0904b792f9f03b94248d35af7281"],
+  ["server/_core/index.ts", "df02a038f6523a71c2f80b9abd40e11931fc5470"],
+  ["docker-compose.production.yml", "3b65e9ad3d0d4b87579bc4140dfd42306de2dc72"],
 ]);
+const readHistoricalBlob = blob => execFileSync("git", ["cat-file", "blob", blob], {
+  cwd: new URL("../", import.meta.url), encoding: "utf8",
+});
 function readReviewed55(path) {
   const blob = reviewed55Blobs.get(path);
-  // #55 and its tree are ancestors of this lot. Resolve its two exact fixtures
+  // #55 and its tree are ancestors of this lot. Resolve its exact fixtures
   // from Git history rather than accidentally retesting the newest admin edits.
   return blob
-    ? execFileSync("git", ["cat-file", "blob", blob], { cwd: new URL("../", import.meta.url), encoding: "utf8" })
+    ? readHistoricalBlob(blob)
     : readFileSync(new URL("../" + path, import.meta.url), "utf8");
 }
 test("exact monitoring integration keeps Android; any other shared/core/provider revision is guarded", t => {
@@ -303,7 +308,9 @@ test("only this exact internal editorial, signature, and inbound board lot retai
   const files = Object.fromEntries([
     routers, registry, storage, inbound, "server/admin-interface-labels-router.ts",
     "shared/admin-interface-labels.ts", "shared/mailboxSignatures.ts", "shared/admin-inbound-requests.ts",
-  ].map(path => [path, readFileSync(new URL("../" + path, import.meta.url), "utf8")]));
+  ].map(path => [path, path === routers
+    ? readHistoricalBlob("5a77bbf36c45b4911a98aae5a0353a0d9c4d400e")
+    : readFileSync(new URL("../" + path, import.meta.url), "utf8")]));
   const baseline = update({ [routers]: readReviewed55(routers), [registry]: readReviewed55(registry) });
   const reviewed = update(files);
   const production = { event: "release", production: true, deployed: baseline, requireRetain: true };
@@ -317,6 +324,34 @@ test("only this exact internal editorial, signature, and inbound board lot retai
     assert.notEqual(source, files[path], path);
     const drift = update({ ...files, [path]: source });
     assert.equal(decision(drift, production).apk, null, path);
+  }
+});
+
+test("only byte-exact admin TED changes are allowed to retain mobile builds", t => {
+  const { update, decision } = repo(t);
+  const historical = {
+    "server/_core/index.ts": "df02a038f6523a71c2f80b9abd40e11931fc5470",
+    "server/routers.ts": "5a77bbf36c45b4911a98aae5a0353a0d9c4d400e",
+    "docker-compose.production.yml": "3b65e9ad3d0d4b87579bc4140dfd42306de2dc72",
+  };
+  const baseline = update(Object.fromEntries(Object.entries(historical)
+    .map(([path, blob]) => [path, readHistoricalBlob(blob)])));
+  const files = Object.fromEntries([
+    ...Object.keys(historical), "server/admin-agriculture-ted.ts",
+    "server/services/civilian-agriculture-ted.ts", "server/services/civilian-agriculture-ted-runner.ts",
+  ].map(path => [path, readFileSync(new URL("../" + path, import.meta.url), "utf8")]));
+  const reviewed = update(files);
+  const opts = { event: "release", production: true, deployed: baseline, requireRetain: true };
+  assert.equal(decision(reviewed, opts).apk, false);
+  for (const [path, source] of Object.entries(files)) {
+    // Changing any exact transition must preserve the conservative fallback.
+    // Use meaningful shared router drift, not a comment removed by esbuild.
+    const drifted = path === "server/routers.ts"
+      ? source.replace("  auth: authRouter,", "  auth: adminRouter,")
+      : source + "\n# unaudited content drift\n";
+    assert.notEqual(drifted, source);
+    const drift = update({ ...files, [path]: drifted });
+    assert.equal(decision(drift, opts).apk, null, path);
   }
 });
 

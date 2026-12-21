@@ -38,6 +38,7 @@ vi.mock("@/_core/trpc", () => ({
       return { data: { overrides: mock.labels } };
     } } },
     activity: { useQuery: () => ({ data: [], isLoading: false, isError: false }) },
+    agricultureTed: { alerts: { useQuery: () => ({ data: { count: 0, latest: 0 }, isError: false }) } },
   },
 }));
 vi.mock("@/components/SiteHeader", () => ({ Brand: () => <span>SEMEL</span> }));

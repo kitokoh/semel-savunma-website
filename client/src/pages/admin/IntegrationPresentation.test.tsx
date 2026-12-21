@@ -5,7 +5,7 @@ import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import AdminIntegrations from "./AdminIntegrations";
 import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
 
-const fixtures = vi.hoisted(() => ({ search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
+const fixtures = vi.hoisted(() => ({ tedRead: vi.fn(), search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES } = await import("@/i18n/dictionary");
   return {
@@ -16,6 +16,8 @@ vi.mock("@/i18n/I18nProvider", async () => {
   };
 });
 vi.mock("wouter", () => ({ useLocation: () => ["/admin/integrations", vi.fn()], useSearch: () => fixtures.search }));
+vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({ user: { id: "fixture-admin", role: "admin" } }) }));
+vi.mock("./AdminAgricultureTedAlerts", () => ({ AgricultureTedSoundControls: () => <p>TED local sound fixture</p> }));
 vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("./SentryMonitoringPanel", () => ({ default: () => <p>Technical errors fixture</p> }));
 vi.mock("./PostHogHealthPanel", () => ({ default: () => <p>Service trends fixture</p> }));
@@ -34,6 +36,12 @@ vi.mock("@/_core/trpc", () => {
     trpc: {
       useUtils: () => ({}),
       campaignDraft: mutation,
+      agricultureTed: {
+        status: { useQuery: () => { fixtures.tedRead(); return { data: { state: "off", enabled: false, canManage: true, nextRunAt: null, lastRun: null } }; } },
+        history: { useQuery: () => ({ data: [] }) },
+        opportunities: { useQuery: () => ({ data: [] }) },
+        setEnabled: mutation,
+      },
       sentryMonitoring: { status: { useQuery: () => { fixtures.sentryRead(); return { isError: false }; } } },
       posthogMonitoring: { status: { useQuery: () => { fixtures.posthogRead(); return { isError: false }; } } },
       quotes: { deliveryStatus: { useQuery: () => ({ data: { configured: true }, isLoading: false }) } },
@@ -57,6 +65,7 @@ afterEach(() => {
   fixtures.search = "";
   fixtures.locale = "fr";
   fixtures.statusLoading = false;
+  fixtures.tedRead.mockClear();
   fixtures.sentryRead.mockClear();
   fixtures.posthogRead.mockClear();
   expect(fixtures.mutate).not.toHaveBeenCalled();
@@ -108,11 +117,11 @@ test("loading keeps existing routing reachable without dead quick links", () => 
 });
 
 test("tab arrow navigation wraps correctly in both text directions and supports Home/End", () => {
-  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("monitoring");
-  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("monitoring");
+  expect(integrationTabFromKey("channels", "ArrowLeft", false)).toBe("agriculture");
+  expect(integrationTabFromKey("channels", "ArrowRight", true)).toBe("agriculture");
   expect(integrationTabFromKey("channels", "ArrowLeft", true)).toBe("login");
   expect(integrationTabFromKey("backups", "Home", false)).toBe("channels");
-  expect(integrationTabFromKey("login", "End", true)).toBe("monitoring");
+  expect(integrationTabFromKey("login", "End", true)).toBe("agriculture");
   expect(integrationTabFromKey("login", "Tab", true)).toBeUndefined();
 });
 
@@ -155,4 +164,17 @@ test("the canonical Monitoring tab alone mounts both read-only status panels", (
   expect(html).not.toContain('id="integration-channel-firebase"');
   expect(fixtures.sentryRead).toHaveBeenCalledOnce();
   expect(fixtures.posthogRead).toHaveBeenCalledOnce();
+});
+
+test("the TED admin deep link mounts only the real watch view and local sound controls", () => {
+  expect(resolveIntegrationTab("?tab=agriculture")).toBe("agriculture");
+  expect(renderToStaticMarkup(<AdminIntegrations />)).not.toContain("TED local sound fixture");
+  expect(fixtures.tedRead).not.toHaveBeenCalled();
+  fixtures.search = "tab=agriculture";
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain('id="integration-tab-agriculture" aria-controls="integration-panel-agriculture" aria-selected="true"');
+  expect(html).toContain("Veille en pause");
+  expect(html).toContain("INRAE (France) et Teagasc (Irlande)");
+  expect(html).toContain("TED local sound fixture");
+  expect(fixtures.tedRead).toHaveBeenCalledTimes(1);
 });
