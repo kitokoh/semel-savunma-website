@@ -49,6 +49,7 @@ const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
 const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
+const AdminCategories = lazy(() => import("./pages/admin/AdminCategories"));
 const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
 const AdminContent = lazy(() => import("./pages/admin/cms/AdminContent"));
 const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
@@ -62,6 +63,7 @@ const AdminCommunication = lazy(() => import("./pages/admin/AdminCommunication")
 const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox"));
 const AdminInboundRequests = lazy(() => import("./pages/admin/AdminInboundRequests"));
 const AdminAgriculturalProspecting = lazy(() => import("./pages/admin/AdminAgriculturalProspecting"));
+const AdminDefensePartsProspecting = lazy(() => import("./pages/admin/AdminDefensePartsProspecting"));
 const AdminTerminology = lazy(() => import("./pages/admin/AdminTerminology"));
 const AdminLoginProviders = lazy(() => import("./pages/admin/AdminLoginProviders"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
@@ -369,6 +371,11 @@ function LocalizedRoutes() {
             <AdminProducts />
           </AdminOnly>
         </Route>
+        <Route path="/admin/categories">
+          <AdminOnly>
+            <AdminCategories />
+          </AdminOnly>
+        </Route>
         <Route path={ADMIN_TERMINOLOGY_PATH}>
           <AdminOnly><AdminTerminology /></AdminOnly>
         </Route>
@@ -438,6 +445,9 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/prospection-agricole">
           <AdminOnly><AdminAgriculturalProspecting /></AdminOnly>
+        </Route>
+        <Route path="/admin/prospection-pieces-detachees">
+          <AdminOnly><AdminDefensePartsProspecting /></AdminOnly>
         </Route>
         <Route path="/admin/integrations">
           <AdminOnly><AdminIntegrations /></AdminOnly>
