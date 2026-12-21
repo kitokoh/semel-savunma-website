@@ -50,7 +50,7 @@ export default function NewOrder() {
   const catalogue = search.get("quote") === "1";
   const [step, setStep] = useState<1 | 2>(catalogue ? 2 : 1);
   const [created, setCreated] = useState<{ id: string; reference: string } | null>(null);
-  const [request, setRequest] = useState<{ reference: string; emailSent: boolean } | null>(null);
+  const [request, setRequest] = useState<{ reference: string; email: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
@@ -149,7 +149,7 @@ export default function NewOrder() {
         onSuccess: (data) => {
           clearBasket();
           setLines([]);
-          setRequest({ reference: data.reference, emailSent: data.emailSent });
+          setRequest({ reference: data.reference, email: guestEmail.trim() });
         },
         onError: () => setGuestError(t("con.errorGeneric")),
       },
@@ -198,7 +198,7 @@ export default function NewOrder() {
           <h2 className="font-display text-2xl font-semibold text-ink">{t("acc.guestDone")}</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("acc.guestDoneBody")}</p>
           <p className="mt-4 font-mono text-sm font-medium text-brand" dir="ltr">{request.reference}</p>
-          <p className="mt-3 break-all text-sm font-medium text-ink" dir="ltr">{guestEmail.trim()}</p>
+          <p className="mt-3 break-all text-sm font-medium text-ink" dir="ltr">{request.email}</p>
           <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-muted-foreground">{t("acc.guestKeep")}</p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/urunler" className="btn btn--primary btn--sm">
@@ -218,17 +218,17 @@ export default function NewOrder() {
     <PageShell>
       <div className="mb-6">
         {user && <h2 className="font-display text-xl font-semibold text-ink">{quote ? t("detail.requestQuote") : t("acc.newOrderTitle")}</h2>}
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{quote ? t("cli.quoteNotice") : t("acc.newOrderSub")}</p>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{quote ? t("acc.reviewHint") : t("acc.newOrderSub")}</p>
         {offer && <aside className="mt-4 border-s-2 border-brand bg-white p-4 text-sm text-ink">
           <strong>{offer.reference} · {offer.productCode} × {offer.quantity ?? "—"}</strong>
           <p>{l.offer} · {offer.quotationUnitPrice} {offer.quotationCurrency} · {l.until} {offer.quotationValidUntil}</p>
           {offer.quotationNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{offer.quotationNote}</p>}
         </aside>}
-        <ol className="mt-5 grid max-w-xl grid-cols-2 border border-hairline bg-white text-xs" aria-label={t("acc.newOrderTitle")}>
+        <ol className="mt-5 grid max-w-xl grid-cols-2 border border-hairline bg-white text-xs" aria-label={quote ? t("detail.requestQuote") : t("acc.newOrderTitle")}>
           {[1, 2].map((n) => (
             <li key={n} aria-current={step === n ? "step" : undefined} className={`flex items-center gap-2 px-3 py-3 ${step === n ? "border-b-2 border-brand bg-brand/5 font-medium text-ink" : "text-muted-foreground"}`}>
               <span className={`flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[0.625rem] ${step === n ? "border-brand bg-brand text-white" : "border-hairline"}`}>{n}</span>
-              {n === 1 ? t("acc.orderStep1") : t("acc.orderStep2")}
+              {(n === 1 ? t("acc.orderStep1") : t("acc.orderStep2")).replace(/^[\d١٢]\s*·\s*/u, "")}
             </li>
           ))}
         </ol>
@@ -321,7 +321,7 @@ export default function NewOrder() {
               <span>{t("acc.basket")}</span>
               {selected.length > 0 && (
                 <span className="text-muted-foreground">
-                  {selected.length} {t("adm.results")} ·{" "}
+                  {selected.length} {t("adm.categoryProducts")} ·{" "}
                   {selected.reduce((n, l) => n + l.quantity, 0)} {t("acc.qty")}
                 </span>
               )}
@@ -396,7 +396,7 @@ export default function NewOrder() {
             {selected.length > 50 && <p className="mt-2 text-xs text-destructive" role="alert">{t("acc.orderLimit")}</p>}
 
             <p className="mt-3 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">
-              {t("acc.noPayment")}
+              {quote ? t("cli.quoteNotice") : t("acc.noPayment")}
             </p>
           </div>
         </div>
@@ -405,7 +405,7 @@ export default function NewOrder() {
           <section className="border border-hairline bg-white">
             <div className="border-b border-hairline p-4 sm:p-5">
               <h3 className="font-display text-lg font-semibold text-ink">{t("acc.reviewTitle")}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("acc.reviewHint")}</p>
+              {!quote && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("acc.reviewHint")}</p>}
             </div>
             {selected.length === 0 ? (
               <div className="p-6 text-sm text-muted-foreground">{!missing.length && t("acc.basketEmpty")} <Link href="/urunler" className="text-brand underline">{t("acc.browse")}</Link></div>
@@ -442,10 +442,10 @@ export default function NewOrder() {
           <aside className="h-fit border border-hairline bg-white p-5 lg:sticky lg:top-24">
             <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("acc.basket")}</p>
             <div className="mt-4 divide-y divide-hairline border-y border-hairline py-1 text-sm">
-              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.results")}</span><span className="font-medium text-ink">{selected.length}</span></div>
+              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.categoryProducts")}</span><span className="font-medium text-ink">{selected.length}</span></div>
               <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("acc.qty")}</span><span className="font-medium text-ink">{selected.reduce((n, line) => n + line.quantity, 0)}</span></div>
             </div>
-            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{t("acc.noPayment")}</p>
+            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{quote ? t("cli.quoteNotice") : t("acc.noPayment")}</p>
             {selected.length > 50 && <p role="alert">{t("acc.orderLimit")}</p>}
             {!quote ? (
               <>

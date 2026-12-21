@@ -72,13 +72,21 @@ assert.equal((await read(next.id)).result,"waiting");
 assert.match(messages[3].html,/Vérification en cours/);
 assert.doesNotMatch(messages[3].html,/EUR|TRY/);
 
+// A product may have been assigned a different code between messages.
+const changed = await createQuote(input,[parts[0]]);
+await deliverNextQuote(changed.id,capture);
+await query("UPDATE products SET code='QA-RENUMBERED' WHERE id=$1",[parts[0].id]);
+await now(changed.id);
+await deliverNextQuote(changed.id,capture);
+assert.equal((await read(changed.id)).result,"waiting");
+assert.doesNotMatch(messages[5].html,/EUR/);
 const handled = await createQuote(input,parts);
 await deliverNextQuote(handled.id,capture);
 await query("UPDATE quote_requests SET status='quoted' WHERE id=$1",[handled.id]);
 await now(handled.id);
 await deliverNextQuote(handled.id,capture);
 assert.equal((await read(handled.id)).result,"handled");
-assert.equal(messages.length,5);
+assert.equal(messages.length,7);
 const admin = await listQuotesFiltered({term:"semel@example.invalid"});
 assert.equal(admin.find(row=>row.id===id).followUp.result,"priced");
 assert.equal(admin.find(row=>row.id===next.id).followUp.items.length,3);

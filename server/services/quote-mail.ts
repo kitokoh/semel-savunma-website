@@ -90,7 +90,7 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
   const job = claimed.rows[0];
   if (!job) return false;
   const owned = sql`quote_id=${job.id}::uuid AND lease=${lease}::uuid AND completed_at IS NULL`;
-  if (job.handled) {
+  if (job.handled && job.stage === "reply") {
     await db.execute(sql`UPDATE quote_mail_queue SET completed_at=now(),result='handled',lease=null WHERE ${owned}`);
     return true;
   }
@@ -100,7 +100,7 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
     const prices = job.stage === "receipt" ? [] : (await db.execute<Price>(sql`
       SELECT DISTINCT ON (p.id) p.id, pp.amount::text, pp.currency
       FROM products p JOIN product_prices pp ON pp.product_id=p.id
-      WHERE p.active AND p.id IN (${sql.join(job.items.map(p=>sql`${p.id}::uuid`),sql`,`)})
+      WHERE p.active AND (p.id, p.code) IN (${sql.join(job.items.map(p=>sql`(${p.id}::uuid, ${p.code})`),sql`,`)})
         AND pp.valid_from <= (now() AT TIME ZONE 'Europe/Istanbul')::date
         AND (pp.valid_until IS NULL OR pp.valid_until >= (now() AT TIME ZONE 'Europe/Istanbul')::date)
       ORDER BY p.id,pp.valid_from DESC,pp.created_at DESC,pp.id`)).rows;
