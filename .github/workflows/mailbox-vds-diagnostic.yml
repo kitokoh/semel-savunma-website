@@ -125,6 +125,43 @@ jobs:
               req.end();
             });
           }
+          function notices() {
+            return new Promise(resolve => {
+              const body = JSON.stringify({action:'inboxNotices'});
+              let req, done = false;
+              const timer = setTimeout(() => finish('timeout'), 4000);
+              function finish(status) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                resolve(status);
+                req?.destroy();
+              }
+              req = http.request({
+                socketPath:'/bridge/mail.sock', method:'POST', path:'/',
+                headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}
+              }, res => {
+                res.on('error', () => finish('interrupted'));
+                res.on('aborted', () => finish('interrupted'));
+                if (res.statusCode !== 200) return finish(res.statusCode === 404 ? 'not_found' : 'http_error');
+                let raw = '';
+                res.setEncoding('utf8');
+                res.on('data', chunk => {
+                  if (raw.length + chunk.length > 4096) return finish('oversize');
+                  raw += chunk;
+                });
+                res.on('end', () => {
+                  let data;
+                  try { data = JSON.parse(raw); } catch { return finish('invalid_json'); }
+                  const valid = ['generation','info','contact'].every(key =>
+                    Number.isSafeInteger(data?.[key]) && data[key] >= 0);
+                  finish(valid ? 'ok' : 'invalid_counters');
+                });
+              });
+              req.on('error', () => finish('socket_error'));
+              req.end(body);
+            });
+          }
           function relay() {
             return new Promise(resolve => {
               const connection = net.createConnection('/run/semel-mail/smtp.sock');
@@ -148,11 +185,12 @@ jobs:
             if (process.env.SEMEL_MAIL_BRIDGE !== '/bridge/mail.sock') {
               console.log('app_bridge_config=not_ready'); process.exitCode = 1; return;
             }
-            const [local, smtp] = await Promise.all([bridge(), relay()]);
+            const [local, smtp, counts] = await Promise.all([bridge(), relay(), notices()]);
             // Fixed status labels; no mailbox messages or SMTP deliveries.
             console.log('app_bridge_http=' + local);
             console.log('app_smtp_noop=' + smtp);
-            if (local !== 'ok' || smtp !== 'ok') process.exitCode = 1;
+            console.log('app_inbox_notices=' + counts);
+            if (local !== 'ok' || smtp !== 'ok' || counts !== 'ok') process.exitCode = 1;
           })().catch(() => { console.log('diagnostic=failed'); process.exitCode = 1; });
           NODE
           REMOTE
