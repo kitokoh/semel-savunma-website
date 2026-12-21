@@ -347,17 +347,28 @@ test("only byte-exact admin TED changes are allowed to retain mobile builds", t 
   };
   const baseline = update(Object.fromEntries(Object.entries(historical)
     .map(([path, blob]) => [path, readHistoricalBlob(blob)])));
-  const files = Object.fromEntries([
-    ...Object.keys(historical), "server/admin-agriculture-ted.ts",
-    "server/services/civilian-agriculture-ted.ts", "server/services/civilian-agriculture-ted-runner.ts",
-  ].map(path => [path, path === "server/routers.ts"
-    ? readHistoricalBlob("95a5b03d3723ffea65a31e1608d7050dc33df211")
-    : path === "docker-compose.production.yml"
-      ? readHistoricalBlob("a98d2bbe4fea62a3c4fe01abaade39ac56edba11")
-      : fixtureSource(path)]));
+  // Reproduce the reviewed transition, even after unrelated server changes.
+  // The live entry point is checked separately against the same strict policy.
+  const approved = {
+    "server/_core/index.ts": "decc4edc5ba3036d0ae37ebef76e09231272e225",
+    "server/routers.ts": "95a5b03d3723ffea65a31e1608d7050dc33df211",
+    "docker-compose.production.yml": "a98d2bbe4fea62a3c4fe01abaade39ac56edba11",
+    "server/admin-agriculture-ted.ts": "6ac7c5ac9e44c8630fe4702a4fb1580f5dd28cdb",
+    "server/services/civilian-agriculture-ted.ts": "b8c82c8e9c4742374c5032e5bef881d89ef12413",
+    "server/services/civilian-agriculture-ted-runner.ts": "7cd098bfdb432056c939c7dab828b01920691f28",
+  };
+  const files = Object.fromEntries(Object.entries(approved)
+    .map(([path, blob]) => [path, readHistoricalBlob(blob)]));
   const reviewed = update(files);
   const opts = { event: "release", production: true, deployed: baseline, requireRetain: true };
   assert.equal(decision(reviewed, opts).apk, false);
+  const entry = "server/_core/index.ts";
+  const current = fixtureSource(entry);
+  if (current !== files[entry]) {
+    const changed = update({ ...files, [entry]: current });
+    assert.equal(decision(changed, opts).apk, null);
+    assert.equal(decision(changed, { ...opts, requireRetain: false }).apk, true);
+  }
   const mounted = update({ ...files, "docker-compose.production.yml": fixtureSource("docker-compose.production.yml") });
   assert.equal(decision(mounted, opts).apk, null);
   assert.equal(decision(mounted, { ...opts, requireRetain: false }).apk, true);
