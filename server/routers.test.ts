@@ -60,6 +60,33 @@ vi.mock("./db", () => ({
     createProduct: vi.fn(async () => ({ id: "p-1" })),
     updateProduct: vi.fn(async () => undefined),
     deleteProduct: vi.fn(async () => undefined),
+    listProductCategories: vi.fn(async () => [
+      {
+        id: "c-1",
+        slug: "m-1117-serisi",
+        nameTr: "M-1117 Serisi",
+        nameFr: "M-1117 Series",
+        nameEn: "M-1117 Series",
+        nameAr: "M-1117",
+        nameRu: null,
+        nameUk: null,
+        imageKey: null,
+        sortOrder: 0,
+      },
+    ]),
+    countProductsByCategorySlug: vi.fn(async () => ({ "m-1117-serisi": 3 })),
+    createProductCategory: vi.fn(async (input: Record<string, unknown>) => ({ id: "c-2", ...input })),
+    updateProductCategory: vi.fn(async (id: string, patch: Record<string, unknown>) => ({
+      id,
+      slug: patch.slug ?? "m-1117-serisi",
+      nameTr: patch.nameTr ?? "M-1117 Serisi",
+      nameFr: patch.nameFr ?? "M-1117 Series",
+      nameEn: patch.nameEn ?? "M-1117 Series",
+      nameAr: patch.nameAr ?? "M-1117",
+    })),
+    deleteProductCategory: vi.fn(async (id: string) => ({ id, slug: "m-1117-serisi", nameTr: "M-1117 Serisi" })),
+    DuplicateCategorySlugError: class DuplicateCategorySlugError extends Error {},
+    CategoryInUseError: class CategoryInUseError extends Error {},
   }));
 
 vi.mock("./services/integration-settings", () => ({
@@ -179,6 +206,64 @@ describe("products", () => {
     const err = await caller.products.adminList().catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("FORBIDDEN");
+  });
+});
+
+describe("products.categories (admin)", () => {
+  const CATEGORY = {
+    slug: "m-113",
+    nameTr: "M113 Serisi",
+    nameFr: "Série M113",
+    nameEn: "M113 Series",
+    nameAr: "سلسلة M113",
+  };
+
+  it("refuses a non-admin caller", async () => {
+    const err = await makeCaller(client).products.categoriesAdmin().catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("FORBIDDEN");
+  });
+
+  it("lists categories with their product count", async () => {
+    const rows = await makeCaller(admin).products.categoriesAdmin();
+    expect(rows[0]).toMatchObject({ slug: "m-1117-serisi", productCount: 3 });
+  });
+
+  it("rejects a slug that is not lowercase-with-hyphens", async () => {
+    const err = await makeCaller(admin)
+      .products.createCategory({ ...CATEGORY, slug: "M 113 Series!" })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("BAD_REQUEST");
+  });
+
+  it("maps a duplicate slug to CONFLICT", async () => {
+    const q = await import("./db");
+    vi.mocked(q.createProductCategory).mockRejectedValueOnce(new q.DuplicateCategorySlugError("déjà pris"));
+    const err = await makeCaller(admin).products.createCategory(CATEGORY).catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("CONFLICT");
+  });
+
+  it("maps a category that still holds products to CONFLICT", async () => {
+    const q = await import("./db");
+    vi.mocked(q.deleteProductCategory).mockRejectedValueOnce(new q.CategoryInUseError(12));
+    const err = await makeCaller(admin)
+      .products.deleteCategory({ id: "11111111-1111-4111-8111-111111111111" })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(TRPCError);
+    expect((err as TRPCError).code).toBe("CONFLICT");
+  });
+
+  it("saves an edited category and writes an audit line", async () => {
+    const q = await import("./db");
+    const row = await makeCaller(admin)
+      .products.updateCategory({ id: "11111111-1111-4111-8111-111111111111", patch: { nameFr: "Série M113" } })
+      .catch((e) => e);
+    expect(row).toMatchObject({ nameFr: "Série M113" });
+    expect(q.writeAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "category.update", entity: "product_category" }),
+    );
   });
 });
 

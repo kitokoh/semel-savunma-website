@@ -6,7 +6,7 @@ import AdminIntegrations from "./AdminIntegrations";
 import { readFirebaseCredential } from "./firebaseCredential";
 import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
 
-const fixtures = vi.hoisted(() => ({ tedRead: vi.fn(), search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
+const fixtures = vi.hoisted(() => ({ push: { pending: false, error: false, data: undefined as undefined | { configured: boolean; sent: number; failed: number; detail?: string } }, tedRead: vi.fn(), search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES } = await import("@/i18n/dictionary");
   return {
@@ -51,7 +51,14 @@ vi.mock("@/_core/trpc", () => {
           data: fixtures.statusLoading ? undefined : [{ provider: "firebase", configured: true }],
           isLoading: fixtures.statusLoading,
         }) },
-        save: mutation, testEmail: mutation, testWhatsApp: mutation, testPush: mutation,
+        save: mutation, testEmail: mutation, testWhatsApp: mutation,
+        testPush: { useMutation: () => ({
+          mutate: fixtures.mutate,
+          reset: vi.fn(),
+          isPending: fixtures.push.pending,
+          isError: fixtures.push.error,
+          data: fixtures.push.data,
+        }) },
       },
       cms: {
         adminSettings: { useQuery: () => ({ data: [], isLoading: false }) },
@@ -66,6 +73,7 @@ afterEach(() => {
   fixtures.search = "";
   fixtures.locale = "fr";
   fixtures.statusLoading = false;
+  fixtures.push = { pending: false, error: false, data: undefined };
   fixtures.tedRead.mockClear();
   fixtures.sentryRead.mockClear();
   fixtures.posthogRead.mockClear();
@@ -124,6 +132,52 @@ test("notifications present mobile and WhatsApp first, with real jump targets an
   expect(html).toContain("focus-visible:outline");
   const deferred = renderToStaticMarkup(<AdminIntegrations />);
   expect(deferred).not.toContain("Editorial settings fixture");
+});
+
+test.each(LOCALES)("Firebase test shows mixed counts without leaking service diagnostics in %s", (locale) => {
+  fixtures.locale = locale;
+  fixtures.push.data = { configured: true, sent: 3, failed: 2, detail: "private diagnostic" };
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain('role="status" aria-live="polite" aria-atomic="true"');
+  expect(html).toContain(`>${(3).toLocaleString(locale)}</dd>`);
+  expect(html).toContain(`>${(2).toLocaleString(locale)}</dd>`);
+  expect(html).not.toContain("private diagnostic");
+  expect(html).toContain({
+    fr: "Envoi partiel", tr: "Kısmi gönderim", en: "Partial success",
+    uk: "Частину запитів не надіслано", ru: "Часть запросов не отправлена", ar: "نجح الإرسال جزئيًا",
+  }[locale]);
+});
+
+test("Firebase distinguishes a missing device, configuration, rejection and acceptance", () => {
+  const render = (configured: boolean, sent: number, failed: number) => {
+    fixtures.push.data = { configured, sent, failed, detail: "private diagnostic" };
+    const html = renderToStaticMarkup(<AdminIntegrations />);
+    expect(html).not.toContain("private diagnostic");
+    return html;
+  };
+  expect(render(false, 0, 0)).toContain("Vérifiez la connexion Firebase");
+  const empty = render(true, 0, 0);
+  expect(empty).toContain("Aucun appareil inscrit pour ce compte");
+  expect(empty).toContain("même compte, autorisez les notifications Android");
+  expect(render(true, 0, 3)).toContain("Échec de l’envoi");
+  const accepted = render(true, 2, 0);
+  expect(accepted).toContain("Demande acceptée par Firebase");
+  expect(accepted).toContain("Vérifiez la réception sur le téléphone");
+});
+
+test("another attempt or a network error replaces the previous result and locks credential changes while sending", () => {
+  fixtures.push.data = { configured: true, sent: 1, failed: 0 };
+  fixtures.push.pending = true;
+  const sending = renderToStaticMarkup(<AdminIntegrations />);
+  expect(sending).toContain("Test en cours");
+  expect(sending).not.toContain("Demande acceptée");
+  expect(sending).toMatch(/type="file"[^>]*disabled/);
+  expect(sending).toMatch(/<button[^>]+disabled[^>]*>Envoyer un test/);
+  fixtures.push.pending = false;
+  fixtures.push.error = true;
+  const failed = renderToStaticMarkup(<AdminIntegrations />);
+  expect(failed).toContain("Test impossible");
+  expect(failed).not.toContain("Demande acceptée");
 });
 
 test("loading keeps existing routing reachable without dead quick links", () => {

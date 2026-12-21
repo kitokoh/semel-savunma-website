@@ -153,7 +153,7 @@ test("groups the existing admin destinations once in the same nav used by deskto
     ["adm.navCommunication", "/admin/communication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/emails"],
     ["adm.navMain", "/admin/talepler", "/admin/siparisler", "/admin/messages"],
     ["adm.navProspecting", "/admin/prospection-agricole"],
-    ["adm.navCatalog", "/admin/urunler", "/admin/prix", "/admin/terminoloji"],
+    ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/prix", "/admin/terminoloji"],
     ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
     ["adm.navAdministration", "/admin/kullanicilar", "/admin/reglages", "/admin/integrations", "/admin/analiz", "/admin/denetim", "/admin/historique"],
   ] as const;

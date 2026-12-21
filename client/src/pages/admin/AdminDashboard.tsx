@@ -33,6 +33,7 @@ import {
   X,
   PanelsTopLeft,
   Languages,
+  FolderTree,
   type LucideIcon,
 } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -91,6 +92,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     key: "adm.navCatalog",
     items: [
       { href: "/admin/urunler", key: "adm.products", icon: Package },
+      { href: "/admin/categories", key: "adm.categories", icon: FolderTree },
       { href: "/admin/prix", key: "adm.prices", icon: Tag },
       { href: ADMIN_TERMINOLOGY_PATH, key: "adm.quality", icon: Languages },
     ],

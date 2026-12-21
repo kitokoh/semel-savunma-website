@@ -269,6 +269,97 @@ export async function listProductCategories() {
   return db.select().from(productCategories).orderBy(asc(productCategories.sortOrder));
 }
 
+export class DuplicateCategorySlugError extends Error {}
+export class CategoryInUseError extends Error {
+  constructor(readonly productCount: number) {
+    super(`Cette catégorie contient encore ${productCount} référence(s). Déplacez-les avant de la supprimer.`);
+    this.name = "CategoryInUseError";
+  }
+}
+
+export type ProductCategoryInput = {
+  slug: string;
+  nameTr: string;
+  nameFr: string;
+  nameEn: string;
+  nameAr: string;
+  nameRu?: string | null;
+  nameUk?: string | null;
+  imageKey?: string | null;
+  sortOrder?: number;
+};
+
+export async function createProductCategory(input: ProductCategoryInput) {
+  try {
+    const [row] = await db
+      .insert(productCategories)
+      .values({
+        slug: input.slug,
+        nameTr: input.nameTr,
+        nameFr: input.nameFr,
+        nameEn: input.nameEn,
+        nameAr: input.nameAr,
+        nameRu: input.nameRu ?? null,
+        nameUk: input.nameUk ?? null,
+        imageKey: input.imageKey ?? null,
+        sortOrder: input.sortOrder ?? 0,
+      })
+      .returning();
+    return row;
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new DuplicateCategorySlugError("Cet identifiant de catégorie existe déjà.");
+    throw e;
+  }
+}
+
+export async function updateProductCategory(id: string, patch: Partial<ProductCategoryInput>) {
+  const [existing] = await db.select().from(productCategories).where(eq(productCategories.id, id)).limit(1);
+  if (!existing) return null;
+  const values: Record<string, unknown> = {};
+  if (patch.slug !== undefined) values.slug = patch.slug;
+  if (patch.nameTr !== undefined) values.nameTr = patch.nameTr;
+  if (patch.nameFr !== undefined) values.nameFr = patch.nameFr;
+  if (patch.nameEn !== undefined) values.nameEn = patch.nameEn;
+  if (patch.nameAr !== undefined) values.nameAr = patch.nameAr;
+  if (patch.nameRu !== undefined) values.nameRu = patch.nameRu;
+  if (patch.nameUk !== undefined) values.nameUk = patch.nameUk;
+  if (patch.imageKey !== undefined) values.imageKey = patch.imageKey;
+  if (patch.sortOrder !== undefined) values.sortOrder = patch.sortOrder;
+  if (Object.keys(values).length === 0) return existing;
+  try {
+    const slugChanged = patch.slug !== undefined && patch.slug !== existing.slug;
+    if (slugChanged) {
+      // Le renommage du slug répercute la catégorie sur les fiches qui la portent.
+      const [row] = await atomic((d) => [
+        d.update(productCategories).set(values).where(eq(productCategories.id, id)).returning(),
+        d
+          .update(products)
+          .set({ categorySlugs: sql`array_replace(${products.categorySlugs}, ${existing.slug}, ${patch.slug})` })
+          .where(sql`${products.categorySlugs} @> ARRAY[${existing.slug}]::text[]`),
+      ]);
+      return row.at(0) ?? null;
+    }
+    const [row] = await db.update(productCategories).set(values).where(eq(productCategories.id, id)).returning();
+    return row ?? null;
+  } catch (e) {
+    if (isUniqueViolation(e)) throw new DuplicateCategorySlugError("Cet identifiant de catégorie existe déjà.");
+    throw e;
+  }
+}
+
+export async function deleteProductCategory(id: string) {
+  const [existing] = await db.select().from(productCategories).where(eq(productCategories.id, id)).limit(1);
+  if (!existing) return null;
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(sql`${products.categorySlugs} @> ARRAY[${existing.slug}]::text[]`);
+  const count = row?.n ?? 0;
+  if (count > 0) throw new CategoryInUseError(count);
+  await db.delete(productCategories).where(eq(productCategories.id, id));
+  return existing;
+}
+
 export type ProductQuery = {
   /** Slug de rameau (`m-1117-serisi`) ; absent = tout le catalogue. */
   categorySlug?: string | null;
