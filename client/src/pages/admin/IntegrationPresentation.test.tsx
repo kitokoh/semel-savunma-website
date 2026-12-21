@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import AdminIntegrations from "./AdminIntegrations";
+import { readFirebaseCredential } from "./firebaseCredential";
 import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
 
 const fixtures = vi.hoisted(() => ({ tedRead: vi.fn(), search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
@@ -91,8 +92,25 @@ test("the API IA deep link opens both existing panels and exposes a single selec
   expect(html).not.toContain('id="integration-channel-firebase"');
 });
 
+test("Firebase file import rejects app configuration, unreadable files and oversized data", async () => {
+  const text = vi.fn();
+  expect(await readFirebaseCredential({ size: 8001, text })).toBeNull();
+  expect(text).not.toHaveBeenCalled();
+  text.mockRejectedValueOnce(new Error("read error"));
+  expect(await readFirebaseCredential({ size: 90, text })).toBeNull();
+  const raw = JSON.stringify({ type: "service_account", project_id: "demo",
+    client_email: "demo@demo.iam.gserviceaccount.com",
+    private_key: "-----BEGIN PRIVATE KEY-----\nZGVtbw==\n-----END PRIVATE KEY-----\n" });
+  for (const invalid of ["{", "null", '{"project_info":{}}', raw.replace("service_account","authorized_user"), raw.replace("BEGIN", "INVALID")]) {
+    expect(await readFirebaseCredential({ size: invalid.length, text: async () => invalid })).toBeNull();
+  }
+  expect(await readFirebaseCredential({ size: raw.length, text: async () => raw })).toBe(raw);
+});
+
 test("notifications present mobile and WhatsApp first, with real jump targets and literal status labels", () => {
   const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain('type="file" accept=".json,application/json"');
+  expect(html.split('id="integration-channel-whatsapp"')[0]).not.toContain("<textarea");
   const ids = [...html.matchAll(/<section id="integration-channel-([^"]+)"/g)].map(match => match[1]);
   expect(ids).toEqual(["firebase", "whatsapp", "email", "resend"]);
   for (const id of ids.slice(0, -1)) {
