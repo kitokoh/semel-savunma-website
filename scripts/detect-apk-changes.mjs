@@ -236,11 +236,12 @@ function androidRecipe(source) {
 
 function compatibilityChange(path, read, blob) {
   // This byte-exact change only redirects listed informational GET/HEAD URLs on the .com aliases.
-  // Retain Android only with the corresponding known Caddy configuration.
+  // Retain Android only with the corresponding known Caddy configuration
+  // and the original SEO blob or its reviewed robots sitemap-only revision.
   if (path === "server/_core/serve.ts")
     return blob(path, false) !== "2a7bddbeaf8da393c03370d4349d52364327e88f" ||
       blob(path, true) !== "113cce6ef1f155b5305050f351b87468fd0f2da2" ||
-      blob("server/seo.ts", true) !== "b7192e660c2074b459eeb216a0605c866dc7c01e" ||
+      !["b7192e660c2074b459eeb216a0605c866dc7c01e", "5e6741598400d2505b8fa345183e48a8dead9c7a"].includes(blob("server/seo.ts", true)) ||
       blob("Caddyfile.production", true) !== "4f33a677614a2996fd60e914095a68a8eee95fd1";
   if (path === "Caddyfile.production")
     return !reviewedCaddyTransitions.has(blob(path, false) + ":" + blob(path, true));

@@ -78,6 +78,25 @@ describe("which files the build hashed", () => {
 // serveStatic builds its Response before onFound runs, so a header set there
 // never reached the client. These read the response a browser gets.
 describe("informational sitemap", () => {
+  it("advertises only the informational sitemap through robots GET and serves both URLs on HEAD", async () => {
+    const app = appNow();
+    const headers = { host: "semelsavunma.com.tr" };
+    const robots = await app.request("/robots.txt", { headers });
+    expect(robots.status).toBe(200);
+    expect(robots.headers.get("content-type")).toMatch(/^text\/plain/);
+    const advertised = (await robots.text()).split(/\r?\n/).filter((line) => /^sitemap:/i.test(line));
+    expect(advertised).toEqual(["Sitemap: https://semelsavunma.com.tr/sitemap-informations.xml"]);
+
+    const paths = ["/robots.txt", new URL(advertised[0].slice("Sitemap: ".length)).pathname];
+    for (const [index, pathname] of paths.entries()) {
+      const head = await app.request(pathname, { headers, method: "HEAD" });
+      expect(head.status, pathname).toBe(200);
+      expect(head.headers.get("content-type"), pathname)
+        .toMatch(index === 0 ? /^text\/plain/ : /^application\/xml/);
+      expect(await head.text(), pathname).toBe("");
+    }
+  });
+
   it("serves only canonical privacy and data-protection pages", async () => {
     const res = await appNow().request("/sitemap-informations.xml", {
       headers: { host: "semelsavunma.com.tr" },
