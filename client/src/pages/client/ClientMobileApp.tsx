@@ -5,7 +5,16 @@ import { AccountShell } from "./ClientDashboard";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
-type Availability = { state: "checking" | "missing" | "error" } | { state: "ready"; size: number };
+import { apkStatus, type Availability } from "./apk-status";
+
+const access = {
+  fr: { login: "Reconnectez-vous pour télécharger l’application.", denied: "Ce compte n’a pas accès au téléchargement. Vérifiez votre compte ou contactez SEMEL." },
+  tr: { login: "Uygulamayı indirmek için yeniden oturum açın.", denied: "Bu hesapla indirme yapılamıyor. Hesabınızı kontrol edin veya SEMEL ile iletişime geçin." },
+  en: { login: "Sign in again to download the app.", denied: "This account cannot download the app. Check your account or contact SEMEL." },
+  ar: { login: "سجّل الدخول مجددًا لتنزيل التطبيق.", denied: "لا يملك هذا الحساب إذن التنزيل. تحقق من حسابك أو تواصل مع SEMEL." },
+  ru: { login: "Войдите снова, чтобы скачать приложение.", denied: "Этому аккаунту загрузка недоступна. Проверьте аккаунт или свяжитесь с SEMEL." },
+  uk: { login: "Увійдіть знову, щоб завантажити застосунок.", denied: "Завантаження недоступне для цього облікового запису. Перевірте його або зверніться до SEMEL." },
+};
 const APK_URL = "/api/mobile/client/latest.apk";
 
 function formatSize(bytes: number, locale: string) {
@@ -27,11 +36,7 @@ export default function ClientMobileApp() {
     fetch(APK_URL, { method: "HEAD", credentials: "same-origin", cache: "no-store", signal: controller.signal })
       .then((response) => {
         if (controller.signal.aborted) return;
-        const size = Number(response.headers.get("Content-Length"));
-        const apk = response.headers.get("Content-Type")?.split(";")[0] === "application/vnd.android.package-archive";
-        setAvailability(response.ok && apk && size > 0
-          ? { state: "ready", size }
-          : { state: response.status === 404 ? "missing" : "error" });
+        setAvailability(apkStatus(response));
       })
       .catch(() => { if (!controller.signal.aborted) setAvailability({ state: "error" }); })
       .finally(() => window.clearTimeout(timeout));
@@ -51,7 +56,11 @@ export default function ClientMobileApp() {
             <p className="mt-3 max-w-xl text-sm leading-7 text-white/80 sm:text-base">{t("acc.mobileBody")}</p>
             <div className={cn("mt-6 flex items-start gap-2.5 text-sm", availability.state === "ready" ? "text-emerald-200" : availability.state === "missing" ? "text-amber-200" : "text-white/80")} aria-live="polite">
               {availability.state === "ready" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : availability.state !== "checking" ? <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <span className="mt-0.5 h-4 w-4 shrink-0 motion-safe:animate-spin rounded-full border-2 border-white/20 border-t-white/75" aria-hidden="true" />}
-              <span>{availability.state === "ready" ? t("acc.mobileReady") : availability.state === "missing" ? t("acc.mobileMissing") : availability.state === "error" ? t("adm.error") : t("acc.mobileChecking")}</span>
+              <span>{({
+                ...access[locale],
+                ready: t("acc.mobileReady"), missing: t("acc.mobileMissing"),
+                error: t("adm.error"), checking: t("acc.mobileChecking"),
+              })[availability.state]}</span>
             </div>
             {availability.state === "ready" && availability.size > 0 && <p className="mt-2 ps-7 font-mono text-[0.65rem] text-white/75">{t("acc.mobileSize")}: {formatSize(availability.size, locale)}</p>}
             <p className="mt-4 text-xs text-white/75">{t("acc.mobileAndroid")}</p>
