@@ -6,6 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'stock_api.dart';
+import 'app_flavor.dart';
 
 @pragma('vm:entry-point')
 Future<void> semelFirebaseBackgroundHandler(RemoteMessage message) async {
@@ -15,10 +16,6 @@ Future<void> semelFirebaseBackgroundHandler(RemoteMessage message) async {
 class PushNotifications {
   PushNotifications._();
 
-  static const String _app = String.fromEnvironment(
-    'SEMEL_APP_FLAVOR',
-    defaultValue: 'stock',
-  );
   static final GlobalKey<ScaffoldMessengerState> messengerKey =
       GlobalKey<ScaffoldMessengerState>();
   static final ValueNotifier<RemoteMessage?> latestMessage =
@@ -121,7 +118,7 @@ class PushNotifications {
       await api.call(
         'auth.registerPushDevice',
         mutation: true,
-        input: {'token': token, 'app': _app == 'client' ? 'client' : 'stock'},
+        input: {'token': token, 'app': appAudience == 'client' ? 'client' : 'stock'},
       );
     } catch (_) {
       // A temporary network failure is retried on the next app start or token

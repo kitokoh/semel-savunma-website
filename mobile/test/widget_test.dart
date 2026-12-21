@@ -30,6 +30,8 @@ void main() {
     await tester.pumpWidget(const SemelStockApp());
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
+    const expected = String.fromEnvironment('EXPECTED_APP');
+    if (expected.isNotEmpty) expect(clientBuild, expected == 'client');
     expect(find.text('Semel Client'), clientBuild ? findsOneWidget : findsNothing);
   });
 

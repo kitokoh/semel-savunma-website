@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'stock_api.dart';
+import 'push_notifications.dart';
 import 'app_strings.dart';
 
 class ItemSupport extends StatefulWidget {
@@ -31,10 +32,20 @@ class _ItemSupportState extends State<ItemSupport> {
   void initState() {
     super.initState();
     history = load();
+    PushNotifications.latestMessage.addListener(onPush);
+  }
+
+  void onPush() {
+    final data = PushNotifications.latestMessage.value?.data;
+    if (data?['kind'] == 'support_reply' &&
+        data?['itemId'] == widget.item['id']) {
+      refresh();
+    }
   }
 
   @override
   void dispose() {
+    PushNotifications.latestMessage.removeListener(onPush);
     message.dispose();
     qty.dispose();
     super.dispose();

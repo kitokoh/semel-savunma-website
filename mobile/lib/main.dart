@@ -21,6 +21,7 @@ import 'item_support.dart';
 import 'app_strings.dart';
 import 'app_update.dart';
 import 'push_notifications.dart';
+import 'app_flavor.dart';
 
 const _navy = Color(0xFF14264B);
 const _blue = Color(0xFF2588D8);
@@ -37,7 +38,7 @@ const _appBuildNumber = String.fromEnvironment(
 );
 const _uuid = Uuid();
 
-const clientBuild = String.fromEnvironment('SEMEL_APP_FLAVOR') == 'client';
+const clientBuild = appAudience == 'client';
 void main() => runApp(const SemelStockApp());
 
 @pragma('vm:entry-point')

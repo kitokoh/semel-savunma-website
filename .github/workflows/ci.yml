@@ -203,7 +203,9 @@ jobs:
 
       - name: Run Flutter tests
         working-directory: mobile
-        run: flutter test
+        run: |
+          flutter test --flavor stock --dart-define=EXPECTED_APP=stock
+          flutter test --flavor client --dart-define=EXPECTED_APP=client
 
       - name: Build Stock APK
         working-directory: mobile

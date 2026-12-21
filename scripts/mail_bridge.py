@@ -746,8 +746,12 @@ class Handler(BaseHTTPRequestHandler):
         self.json_response(200, result)
 
 
-class MailServer(socketserver.UnixStreamServer):
+# Keep the Maildir parser and scanner importable on Windows for offline tests.
+# Never fall back to a TCP listener when Unix sockets are unavailable.
+class MailServer(getattr(socketserver, "UnixStreamServer", object)):
     def __init__(self, *args):
+        if not hasattr(socketserver, "UnixStreamServer"):
+            raise RuntimeError("The Semel mail bridge requires Unix sockets")
         super().__init__(*args)
         self.scans = {}
         self.next_scan = {account: 0 for account in ACCOUNTS}
@@ -805,6 +809,8 @@ def database():
 
 
 if __name__ == "__main__":
+    if os.name != "posix" or not hasattr(socketserver, "UnixStreamServer"):
+        raise SystemExit("The Semel mail bridge requires POSIX and Unix sockets")
     os.umask(0o077)
     owner = (MAIL / "info").stat()
     os.chown(STATE, owner.st_uid, owner.st_gid)
