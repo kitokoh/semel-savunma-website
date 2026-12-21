@@ -41,21 +41,38 @@ echo "Base : $BASE"
 [ "$FILE_HOST" = "$BASE" ] || echo "Fichiers lus sur : $FILE_HOST (SITE_URL)"
 echo
 
-# ── 1. Les trois portes d'entrée de l'indexation ─────────────────────────────
+# ── 1. Fichier annoncé et index multilingue ─────────────────────────────────
 echo "Portes d'entrée"
-for p in /robots.txt /sitemap.xml /llms.txt; do
+for p in /robots.txt /sitemap-informations.xml /sitemap.xml /llms.txt; do
   code=$(curl -s -o "$TMP/head" -w '%{http_code}' "$BASE$p")
   if [ "$code" = "200" ]; then ok "$p → 200"; else ko "$p → $code (attendu 200)"; fi
 done
-# Le `Sitemap:` de robots.txt pointe toujours l'hôte canonique (SITE_URL), même
-# quand on interroge une préversion locale : on contrôle qu'il désigne bien
-# l'index, pas qu'il reprend l'hôte testé.
-robots_sitemap=$(curl -s "$BASE/robots.txt" | sed -n 's/^Sitemap: *//p' | head -1)
-case "$robots_sitemap" in
-  */sitemap.xml) ok "robots.txt déclare $robots_sitemap" ;;
-  "")            ko "robots.txt ne déclare aucun Sitemap:" ;;
-  *)             ko "robots.txt déclare $robots_sitemap (attendu …/sitemap.xml)" ;;
-esac
+# Examiner toutes les directives, y compris une éventuelle seconde annonce.
+canonical="${CANONICAL_ORIGIN:-https://semelsavunma.com.tr}"
+canonical="${canonical%/}"
+expected_map="$canonical/sitemap-informations.xml"
+robots_sitemap=$(curl -fsS "$BASE/robots.txt" | tr -d '\r' | awk '
+  tolower($0) ~ /^[[:space:]]*sitemap[[:space:]]*:/ {
+    sub(/^[^:]*:[[:space:]]*/, "")
+    sub(/[[:space:]]+$/, "")
+    print length($0) ? $0 : "invalid"
+  }')
+if [ "$robots_sitemap" = "$expected_map" ]; then
+  ok "robots.txt déclare uniquement $expected_map"
+else
+  ko "robots.txt doit déclarer uniquement $expected_map"
+fi
+curl -fsS "$BASE/sitemap-informations.xml" | grep -o '<loc>[^<]*</loc>' | LC_ALL=C sort > "$TMP/information.txt"
+for locale in ar en fr ru tr uk; do
+  for slug in gizlilik-ve-guvenlik kisisel-veriler-politikasi; do
+    printf '<loc>%s/%s/yasal/%s</loc>\n' "$canonical" "$locale" "$slug"
+  done
+done | LC_ALL=C sort > "$TMP/expected.txt"
+if cmp -s "$TMP/information.txt" "$TMP/expected.txt"; then
+  ok "12 pages d'information canoniques dans les six langues"
+else
+  ko "Liste inattendue dans /sitemap-informations.xml"
+fi
 echo
 
 # ── 2. L'index ───────────────────────────────────────────────────────────────
