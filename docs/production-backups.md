@@ -194,3 +194,18 @@ base PostgreSQL 17 jetable, deux dépôts Restic locaux et des données de
 test, puis vérifier la restauration hors production après le premier
 vrai transfert autorisé. Aucun de ces tests ne doit activer la sauvegarde
 de production.
+
+Pour cet exercice, exécuter sur un hôte Linux jetable et non privilégié,
+capable d’ouvrir une socket Unix privée, avec PostgreSQL 17 et Restic :
+
+```bash
+bash scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
+```
+
+Ce test facultatif exécute le script de sauvegarde réel dans une racine
+temporaire. Il utilise un serveur PostgreSQL jetable sans écoute TCP et deux
+dépôts Restic locaux, avec des données synthétiques. Il modifie la base
+source après l’export de l’instantané, vérifie l’intégrité des archives, et
+restaure les deux composants dans une base de test distincte. Docker et
+rclone sont simulés ; le VDS, le planificateur et le stockage distant ne
+sont ni utilisés ni validés. Ne pas lancer ce test sur le VDS.
