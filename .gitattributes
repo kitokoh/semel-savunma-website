@@ -6,3 +6,4 @@ scripts/test-backup-restore-local.sh text eol=lf
 scripts/test-backup-production.sh text eol=lf
 scripts/sign-android.sh text eol=lf
 scripts/activate-release.sh text eol=lf
+scripts/probe-production-ledger.sh text eol=lf
