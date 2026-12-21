@@ -176,3 +176,21 @@ essai et vérifier « Terminée » ainsi qu’une restauration hors production.
 Mettre en pause arrête les futurs transferts ; une copie dont le transfert
 a déjà commencé n’est pas interrompue. Les détails techniques sont sur le
 VDS dans /opt/semel/backup/last-run.log ; ne pas publier ce fichier.
+
+## Test hors ligne avant une modification du script
+
+Depuis un poste de développement Linux, exécuter
+`bash scripts/test-backup-production.sh`. Le test utilise le vrai script
+d’orchestration avec une racine temporaire et des commandes Docker,
+rclone et Restic simulées. Il ne lit aucun secret, n’utilise ni le VDS
+ni le compte B2, et ne transfère aucune donnée. Il vérifie notamment les
+deux points d’arrêt par la pause, les gardes de stockage externe et de
+budget, l’absence de purge après l’échec d’un transfert, la balise commune
+et le passage des paramètres de rétention de 30 jours à Restic.
+
+Ce test ne valide ni PostgreSQL ni la restauration Restic de bout en bout.
+Avant la mise en service, exécuter également un exercice complet avec une
+base PostgreSQL 17 jetable, deux dépôts Restic locaux et des données de
+test, puis vérifier la restauration hors production après le premier
+vrai transfert autorisé. Aucun de ces tests ne doit activer la sauvegarde
+de production.

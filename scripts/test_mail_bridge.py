@@ -300,6 +300,43 @@ class MailTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             self.call("downloadAttachment", id=summary["id"], index=1)
 
+    def test_quoted_printable_utf8_attachment_within_decoded_limit_round_trips(self):
+        # A normal mail client may encode a non-ASCII text attachment with
+        # quoted-printable. The wire size is not the attachment file size.
+        text = "é" * (mail.ATTACHMENT_BYTES * 11 // 30)
+        expected = text.encode("utf-8") + b"\r\n"
+        msg = mail.EmailMessage(policy=mail.policy.SMTP)
+        msg["From"], msg["To"], msg["Subject"] = "office@example.org", "info" + mail.DOMAIN, "Meeting notes"
+        msg.set_content("Please see the fixture notes.")
+        msg.add_attachment(text, subtype="plain", filename="notes.txt", cte="quoted-printable")
+        wire = msg.as_bytes()
+        [attachment] = list(msg.iter_attachments())
+        self.assertGreater(len(attachment.get_payload()), mail.ATTACHMENT_BYTES * 2)
+        self.assertLess(len(wire), mail.MAIL_READ_BYTES)
+        self.assertLess(len(expected), mail.ATTACHMENT_BYTES)
+
+        (mail.MAIL / "info/new/quoted-printable-notes").write_bytes(wire)
+        [summary] = self.call()["data"]
+        self.assertNotIn("attachments", summary)
+        detail = self.call("read", id=summary["id"])
+        self.assertEqual(detail["text"].strip(), "Please see the fixture notes.")
+        self.assertEqual(detail["attachments"], [{"index": 0, "name": "notes.txt",
+                                                   "mime": "text/plain", "size": len(expected)}])
+        self.assertFalse(detail["attachments_limited"])
+        file = self.call("downloadAttachment", id=summary["id"], index=0)
+        self.assertTrue(base64.b64decode(file["base64"], validate=True) == expected)
+
+    def test_quoted_printable_decoded_size_limit_still_applies(self):
+        msg = mail.EmailMessage(policy=mail.policy.SMTP)
+        msg.set_content("Fixture body")
+        msg.add_attachment("é" * 25, subtype="plain", filename="notes.txt", cte="quoted-printable")
+        raw = msg.as_bytes()
+        with patch.object(mail, "ATTACHMENT_BYTES", 50):
+            detail = mail.contents(raw, True)
+        self.assertEqual(detail["attachments"], [])
+        self.assertTrue(detail["attachments_limited"])
+        self.assertEqual(detail["text"].strip(), "Fixture body")
+
     def test_named_text_part_without_disposition_is_not_forwarded_as_message_body(self):
         raw = b"From: fixture@example.org\r\nContent-Type: text/plain; name=agenda.txt\r\n\r\nLocal file"
         parsed = mail.contents(raw, True)
@@ -359,6 +396,27 @@ class MailTests(unittest.TestCase):
         self.assertEqual(first["size"]+second["size"], mail.ATTACHMENT_TOTAL)
         self.assertEqual(self.call("downloadAttachment", folder="sent", id=fields["nonce"], index=0)["base64"],
                          attachments[0]["base64"])
+
+    @patch("mail_bridge.Relay")
+    def test_ambiguous_smtp_attachment_stays_unknown_and_nonce_does_not_resubmit(self, mock):
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.esmtp_features = {}
+        relay.send_message.side_effect = mail.smtplib.SMTPServerDisconnected("fixture disconnect")
+        nonce = str(mail.uuid.uuid4())
+        content = base64.b64encode(b"Meeting at 09:00").decode()
+        fields = dict(to="office@example.org", subject="Meeting", body="Fixture message", nonce=nonce,
+                      attachments=[{"name": "notes.txt", "base64": content}])
+        with self.assertRaises(mail.smtplib.SMTPServerDisconnected):
+            self.call("send", **fields)
+        [sent] = self.call(folder="sent")["data"]
+        self.assertEqual(sent["last_event"], "unknown")
+        self.assertNotIn("attachments", sent)
+        self.assertEqual(self.call("downloadAttachment", folder="sent", id=nonce, index=0)["base64"], content)
+        self.assertEqual(self.call("contactsList")["data"], [])
+        with self.assertRaises(ValueError):
+            self.call("send", **fields)
+        relay.send_message.assert_called_once()
 
     @patch("mail_bridge.Relay")
     def test_advertised_smtp_size_rejects_before_queue_or_database_write(self, mock):

@@ -92,13 +92,17 @@ directement à Internet. Les octets de la médiathèque CMS résident en base.
 Le domaine canonique reste `https://semelsavunma.com.tr` pour ce site
 multilingue : ne pas changer `SITE_URL`, les liens canoniques ni l’adresse
 utilisée par les APK. Sur `semelsavunma.com` et `www.semelsavunma.com`,
-la redirection permanente vers le domaine canonique ne s’applique qu’à
+l’application applique la redirection permanente vers le domaine canonique,
+uniquement aux requêtes GET et HEAD visant
 `/sitemap-informations.xml` et aux pages de confidentialité et de protection
 des données dans les six langues. Elle ne transmet pas les chaînes de requête
-et ne modifie pas les autres routes. Ces règles n’ajoutent pas une seconde
+et ne modifie pas les autres routes. Caddy conserve son proxy et ses certificats
+sans règle de redirection applicative dupliquée. Ces règles n’ajoutent pas une seconde
 propriété ou seconde copie indexable dans le sitemap d’information.
 
-Après déploiement, vérifier les certificats HTTPS des deux alias, leurs
+Après déploiement, utiliser `python3 scripts/verify-informational-alias.py --check-live`
+pour vérifier les 52 réponses HTTPS attendues sur les alias et le sitemap
+canonique. Vérifier également les certificats HTTPS des deux alias, leurs
 redirections 301 sur ces chemins, et la réponse HTTP 200 XML du [sitemap
 d’information](https://semelsavunma.com.tr/sitemap-informations.xml) sur le
 domaine canonique. Ses douze URL doivent toutes appartenir à `.com.tr`.

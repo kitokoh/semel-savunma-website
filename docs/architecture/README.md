@@ -6,6 +6,7 @@ données, les contrôles d’accès et les modes de déploiement.
 ## Documents
 
 - [Production Verinox, messagerie et notifications](./communications-production.md)
+- [Recette opérateur : Mailbox et Supervision](./communications-production.md#recette-opérateur--mailbox-et-supervision)
 
 - [Vue système et flux applicatifs](./system.md)
 - [Déploiement local, réseau local et production](./deployment.md)

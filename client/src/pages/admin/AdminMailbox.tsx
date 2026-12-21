@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
@@ -13,6 +13,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
 import { mailCopy } from "./mailCopy";
+import { MailboxBackButton, MailboxIssue, mailboxNavigationCopy, mailboxPane, type MailboxPane } from "./MailboxNavigation";
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { MailboxContacts, contactCopy } from "./MailboxContacts";
 import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
@@ -36,6 +37,7 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const {locale,t} = useI18n();
   const c = mailCopy[locale];
   const u = mailboxUi[locale];
+  const nav = mailboxNavigationCopy[locale];
   const attachmentsText = attachmentCopy(locale);
   const [encodingFiles,setEncodingFiles] = useState(false);
   const [attachmentError,setAttachmentError] = useState(false);
@@ -53,14 +55,40 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const ready = remote ? status.data?.configured : status.data?.local;
   const [folder,setFolder] = useState<Folder>("inbox");
   const [pages,setPages] = useState<string[]>([]);
-  const [id,select] = useState("");
+  const [pane,setPane] = useState<MailboxPane>("list");
   const [draft,edit] = useState<Draft>();
   const [notice,notify] = useState("");
   const list = trpc.mailbox.list.useQuery({account,folder,after:pages.at(-1)},
     {enabled:!!ready && !contacts,retry:false,refetchInterval:60000,gcTime:0});
-  const selected = list.data?.data.find(m=>m.id===id);
+  // Reading uses a snapshot of the selected summary. A background refresh
+  // can displace that row from this page without closing the reader.
+  const [selected,select] = useState<NonNullable<typeof list.data>["data"][number]>();
+  const id = selected?.id ?? "";
+  const view = mailboxPane(pane, !!selected, !!draft);
+  const focusNext = useRef<"list" | "work" | undefined>(undefined);
+  const focusReturn = useRef<HTMLElement | undefined>(undefined);
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  const workTitle = useRef<HTMLHeadingElement>(null);
+  const listId = useId();
+  const workId = useId();
+  const filterInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (contacts) return;
+    const next = focusNext.current;
+    const activated = next === "work" && view !== "list";
+    const returned = next === "list" && view === "list";
+    if (!activated && !returned) return;
+    focusNext.current = undefined;
+    if (activated) workTitle.current?.focus();
+    else {
+      const target = focusReturn.current;
+      if (target?.isConnected && target.getClientRects().length) target.focus();
+      else listTitle.current?.focus();
+      focusReturn.current = undefined;
+    }
+  }, [contacts, view, id]);
   const read = trpc.mailbox.read.useQuery({account,folder,id},
-    {enabled:!contacts && !!selected && !selected.logOnly,retry:false,gcTime:0});
+    {enabled:!contacts && view==="reader" && !!selected && !selected.logOnly,retry:false,gcTime:0});
   const [filter, setFilter] = useState("");
   const [signatureOpen, setSignatureOpen] = useState(false);
   const signatureId = useId();
@@ -106,7 +134,9 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   }
   const utils = trpc.useUtils();
   const send = trpc.mailbox.send.useMutation({retry:false,gcTime:0,onSuccess:()=>{
-    edit(undefined); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); select(""); setPages([]); setFolder("sent");
+    edit(undefined); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); select(undefined); setPane("list"); setPages([]); setFolder("sent");
+    focusReturn.current = undefined;
+    focusNext.current = "list";
     notify("Postfix · "+c.queued);
     void utils.mailbox.list.invalidate();
     void utils.mailbox.contactsList.invalidate();
@@ -117,12 +147,16 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const rejectedAttachment = attachmentErrorCode(send.error?.message) ?? (rejectedSize ? "ATTACHMENT_GATEWAY_LIMIT" : undefined);
   function leave() {
     if (busy || (draft && !window.confirm(c.discard))) return false;
-    edit(undefined); setAttachmentError(false); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(""); notify("");
+    edit(undefined); setAttachmentError(false); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(undefined); setPane("list"); notify("");
     return true;
   }
-  function compose(reply:boolean, body = "") {
+  function compose(reply:boolean, body = "", trigger?: HTMLElement) {
     if (!leave()) return;
     const subject = selected?.subject || "";
+    if (trigger) focusReturn.current = trigger;
+    setSignatureOpen(false);
+    setPane("composer");
+    focusNext.current = "work";
     edit({to:reply ? read.data?.reply || "" : "",subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject) : "",
       body,nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
       withSignature:!!signature.current.text,signatureText:signature.current.text,files:[]});
@@ -144,17 +178,47 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
     finally {preparingFiles.current=false;setEncodingFiles(false);}
   }
   function changeScope() { setFilter(""); setPages([]); }
+  function backToMessages() {
+    if (busy) return;
+    // Park rather than discard: the existing draft, attachments, signature,
+    // validation state and nonce remain intact until a deliberate close.
+    select(undefined);
+    setSignatureOpen(false);
+    focusNext.current = "list";
+    setPane("list");
+  }
+  function openMessage(message: NonNullable<typeof selected>, opener: HTMLElement) {
+    if (busy) return;
+    focusReturn.current = opener;
+    if (view === "reader" && id === message.id) {
+      workTitle.current?.focus();
+      return;
+    }
+    focusNext.current = "work";
+    setSignatureOpen(false);
+    select(message);
+    setPane("reader");
+  }
+  function resumeDraft(opener: HTMLElement) {
+    if (busy || !draft) return;
+    focusNext.current = "work";
+    focusReturn.current = opener;
+    select(undefined);
+    setPane("composer");
+  }
   function showContacts(value:boolean) {
-    if (value === contacts || (value && !leave())) return;
+    if (value === contacts || busy) return;
     const params = new URLSearchParams(search);
-    if (value) { setSignatureOpen(false); params.set("tab","contacts"); }
+    if (value) { select(undefined); setPane("list"); setSignatureOpen(false); params.set("tab","contacts"); }
     else params.delete("tab");
     navigate(location + (params.size ? "?" + params.toString() : ""));
   }
+  const showNavigation = contacts || view === "list";
+  const toolbar = showNavigation ? "flex" : "hidden lg:flex";
   return <AdminShell>
-    {!contacts && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5">
+    {!contacts && <div className={toolbar+" mb-4 flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5"}>
       <p className="text-sm text-paper/70">{u.intro}</p>
-      <select className={field+" sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
+      <select className={field+" min-w-0 max-w-full sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
         onChange={e=>{if(leave()){setSignatureOpen(false);choose(e.target.value as Account);changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
         <option value="contact">contact@semelsavunma.com.tr</option>
@@ -163,25 +227,33 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
       <div className="flex flex-wrap items-center gap-2">
         {!remote && owner && <button ref={signatureTrigger} type="button" className={plain} aria-expanded={signatureOpen}
           aria-controls={signatureId} onClick={event=>signatureOpen ? closeSignature() : openSignature(event.currentTarget)}>{signatureCopy[locale][0]}</button>}
-        <button className={primary} disabled={!ready || busy || remote} onClick={()=>compose(false)}><PenLine size={16}/>{c.write}</button>
+        {view !== "composer" && <button type="button" className={primary} disabled={busy || remote || (!draft && !ready)}
+          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose(false, "", event.currentTarget)}>
+          <PenLine size={16} aria-hidden="true"/>{draft ? nav.resume : c.write}
+        </button>}
       </div>
     </div>}
-    <div className="mb-4 flex flex-wrap gap-2">
+    <div className={toolbar+" mb-4 flex-wrap gap-2"}>
       <button type="button" className={contacts?plain:primary} aria-pressed={!contacts}
         onClick={()=>showContacts(false)}>{t("adm.mailbox")}</button>
       <button type="button" className={contacts?primary:plain} aria-pressed={contacts}
         onClick={()=>showContacts(true)}>{contactCopy[locale].title}</button>
     </div>
     {contacts ? <MailboxContacts /> : <>
-    <div className="mb-4 flex flex-wrap items-center gap-2">
+    <div className={toolbar+" mb-4 flex-wrap items-center gap-2"}>
       {(["inbox","sent"] as const).map(f=><button key={f} className={folder===f?primary:plain}
-        aria-pressed={folder===f} onClick={()=>{if(leave()){setFolder(f);changeScope()}}}>
+        aria-pressed={folder===f} onClick={()=>{
+          if (busy || folder === f) return;
+          backToMessages(); setFolder(f); changeScope();
+        }}>
         {f==="inbox"?<Inbox size={16}/>:<Send size={16}/>}{c[f]}</button>)}
-      <button className={plain} disabled={!ready || list.isFetching} onClick={()=>void list.refetch()}><RefreshCw size={16}/>{c.refresh}</button>
+      <button type="button" className={plain} disabled={!ready || list.isFetching} onClick={()=>void list.refetch()}>
+        <RefreshCw size={16} aria-hidden="true"/>{c.refresh}
+      </button>
       <Link className="ms-auto text-sm text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
     </div>
-    {remote && <p className="mb-3 text-sm text-paper/70">{c.setup}</p>}
-    {!remote && <details className="mb-4 text-sm text-paper/75">
+    {remote && view === "list" && <p className="mb-3 text-sm text-paper/70">{c.setup}</p>}
+    {!remote && <details className={((view === "list") ? "" : "hidden lg:block ")+"mb-4 text-sm text-paper/75"}>
       <summary className="cursor-pointer text-brand-soft">IMAP · Outlook / Thunderbird</summary>
       <p className="my-2">{c.direct}</p>
       <p className="break-words font-mono" dir="ltr">{from} · mail.semelsavunma.com.tr · 993 · SSL/TLS</p>
@@ -189,35 +261,55 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
     {!remote && owner && <MailboxSignatureEditor key={account} controller={signature} id={signatureId} open={signatureOpen}
       address={from ?? ""} disabled={busy} close={closeSignature} />}
     {notice && <p role="status" className="mb-3 text-emerald-300">{notice}</p>}
-    {(status.error || list.error || read.error || (status.data && !ready)) &&
-      <p role="alert" className="mb-3 text-amber-200">{remote?c.error:c.offline} {list.error?.message || read.error?.message}</p>}
+    {view !== "list" && <MailboxBackButton locale={locale} disabled={busy} onBack={backToMessages}/>}
+    {(status.isError || (status.data && !ready)) && <div className="mb-3">
+      <MailboxIssue text={remote ? c.setup : c.offline} locale={locale}
+        pending={status.isFetching} retry={()=>void status.refetch()} />
+    </div>}
     <div className="grid items-start gap-4 text-paper lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <section className="min-w-0 overflow-hidden rounded-xl border border-paper/15 bg-steel">
-        {(status.isLoading || list.isLoading) && <p className="p-5">{t("adm.loading")}</p>}
-        {list.data?.data.length===0 && <p className="p-5 text-paper/60">{c.empty}</p>}
-        {!!list.data?.data.length && <label className="block border-b border-paper/15 px-4 py-3 text-sm text-paper/75">{u.filter}
-          <input type="search" className={field+" mt-1"} value={filter} maxLength={180} onChange={e=>setFilter(e.target.value)}/>
-        </label>}
-        {!!normalized && visible?.length===0 && <p className="px-4 py-3 text-paper/70">{u.noMatch}</p>}
-        <div className="max-h-80 overflow-y-auto lg:max-h-[60vh]">
-          {visible?.map(m=><button key={m.id} aria-pressed={id===m.id}
-            className="block w-full border-b border-paper/10 p-4 text-start hover:bg-paper/5 aria-pressed:bg-brand/20"
-            onClick={()=>{if(leave()) select(m.id)}}>
-            <span className="block truncate text-xs text-paper/65">{folder==="sent"?m.to?.join(", "):m.from}</span>
-            <strong className="my-1 block truncate" dir="auto">{m.logOnly?c.log:m.subject || "—"}</strong>
-            <span className="text-xs text-paper/60">{new Date(m.created_at).toLocaleString(locale)} · {m.last_event || c.inbox}</span>
-          </button>)}
-        </div>
+      <section aria-labelledby={listId} className={(view === "list" ? "" : "hidden lg:block ")+"min-w-0 overflow-hidden rounded-xl border border-paper/15 bg-steel"}>
+        <header className="border-b border-paper/15 px-4 py-3">
+          <h2 tabIndex={-1} ref={listTitle} id={listId} className="font-display text-lg font-semibold">{c[folder]}</h2>
+        </header>
+        {(status.isLoading || list.isLoading) && <p role="status" className="p-5 text-sm">{t("adm.loading")}</p>}
+        {list.isError && <div className="px-4 py-3">
+          <MailboxIssue text={nav.list} locale={locale} pending={list.isFetching} retry={()=>void list.refetch()}/>
+        </div>}
+        {!list.isError && list.data?.data.length===0 && <p className="flex items-center gap-2 p-5 text-sm text-paper/65">
+          <Inbox size={17} aria-hidden="true"/>{c.empty}
+        </p>}
+        {!!list.data?.data.length && <div className="flex flex-wrap items-end gap-2 border-b border-paper/15 px-4 py-3">
+          <label className="min-w-0 flex-1 basis-40 text-sm text-paper/75">{u.filter}
+            <input ref={filterInput} type="search" className={field+" mt-1"} value={filter} maxLength={180} onChange={e=>setFilter(e.target.value)}/>
+          </label>
+          {filter && <button type="button" className={plain} onClick={()=>{setFilter("");filterInput.current?.focus();}}>
+            {nav.clear}
+          </button>}
+        </div>}
+        {!!normalized && visible?.length===0 && <p className="px-4 py-3 text-sm text-paper/70">{u.noMatch}</p>}
+        <ul className="divide-y divide-paper/10 lg:max-h-[60vh] lg:overflow-y-auto">
+          {visible?.map(m=><li key={m.id} className="min-w-0">
+            <button type="button" disabled={busy} aria-pressed={view==="reader" && id===m.id}
+              className="block w-full px-4 py-3 text-start hover:bg-paper/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft aria-pressed:bg-brand/20"
+              onClick={event=>openMessage(m, event.currentTarget)}>
+              <span className="block truncate text-xs text-paper/65" dir="auto">{folder==="sent"?m.to?.join(", "):m.from}</span>
+              <strong className="my-1 block truncate" dir="auto">{m.logOnly?c.log:m.subject || "—"}</strong>
+              <span className="text-xs text-paper/60"><time dateTime={m.created_at}>{new Date(m.created_at).toLocaleString(locale)}</time> · {m.last_event || c.inbox}</span>
+            </button>
+          </li>)}
+        </ul>
         {(pages.length>0 || list.data?.has_more) && <div className="flex justify-between gap-2 p-2">
-          <button className={plain} disabled={!pages.length} onClick={()=>{if(leave())setPages(pages.slice(0,-1))}}>{c.prev}</button>
-          <button className={plain} disabled={!list.data?.has_more} onClick={()=>{const last=list.data?.data.at(-1);if(last && leave())setPages([...pages,last.id])}}>{c.next}</button>
+          <button type="button" className={plain} disabled={busy || !pages.length}
+            onClick={()=>{select(undefined);setPane("list");setPages(pages.slice(0,-1));}}>{c.prev}</button>
+          <button type="button" className={plain} disabled={busy || !list.data?.has_more}
+            onClick={()=>{const last=list.data?.data.at(-1);if(last){select(undefined);setPane("list");setPages([...pages,last.id]);}}}>{c.next}</button>
         </div>}
       </section>
-      {draft ? <form className={card+" space-y-4"} onSubmit={e=>{
+      {view === "composer" && draft ? <form aria-labelledby={workId} className={card+" space-y-4"} onSubmit={e=>{
         e.preventDefault();
         void submitDraft();
       }}>
-        <h3 className="font-display text-xl">{draft.messageId?c.reply:c.write}</h3><p className="break-all text-sm text-paper/70">{from}</p>
+        <h2 tabIndex={-1} ref={workTitle} id={workId} className="font-display text-xl">{draft.messageId?c.reply:c.write}</h2><p className="break-all text-sm text-paper/70">{from}</p>
         <fieldset disabled={busy} className="space-y-3">
           <label className="block">{c.to}<input type="email" required className={field} value={draft.to} onChange={e=>update({to:e.target.value})}/></label>
           <label className="block">{c.subject}<input required maxLength={500} className={field} value={draft.subject} onChange={e=>update({subject:e.target.value})}/></label>
@@ -302,23 +394,23 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
           : attachmentError ? <p role="alert" className="text-amber-200">{attachmentsText.invalid}</p>
             : send.error && <p role="alert">{attachmentsText.unknown}</p>}
         <button type="submit" className={primary} disabled={busy || !!attachmentSelectionIssue || bodyToSend.length > 50000 || !draft.body.trim() || !draft.subject.trim()}>{send.isPending?t("adm.loading"):c.send}</button>
-        <button type="button" className={plain} disabled={busy} onClick={leave}>{c.close}</button>
-      </form> : selected ? <article className={card+" space-y-4 [overflow-wrap:anywhere]"}>
-        <h3 className="text-xl font-semibold" dir="auto">{selected.subject || "—"}</h3>
+        <button type="button" className={plain} disabled={busy}
+          onClick={()=>{if(leave()) focusNext.current="list";}}>{c.close}</button>
+      </form> : view === "reader" && selected ? <article aria-labelledby={workId} className={card+" space-y-4 [overflow-wrap:anywhere]"}>
+        <h2 tabIndex={-1} ref={workTitle} id={workId} className="text-xl font-semibold" dir="auto">{selected.subject || "—"}</h2>
         <p className="text-sm text-paper/75" dir="auto">{selected.from} → {selected.to?.join(", ")}</p>
         <time className="block text-xs text-paper/65">{new Date(selected.created_at).toLocaleString(locale)}</time>
         {selected.logOnly && <p>{c.log}</p>}
-        {read.isLoading && <p>{t("adm.loading")}</p>}
-        {read.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-200">
-          <span>{c.error}</span><button type="button" className={plain} disabled={read.isFetching} onClick={()=>void read.refetch()}>{c.refresh}</button>
-        </div>}
-        {read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
+        {read.isLoading && <p role="status">{t("adm.loading")}</p>}
+        {read.isError && <MailboxIssue text={nav.read} locale={locale}
+          pending={read.isFetching} retry={()=>void read.refetch()} />}
+        {!read.isError && read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
           {folder==="inbox" && !remote && <button className={primary} onClick={()=>compose(true)}>{c.reply}</button>}
           {!remote && <MailboxAttachmentList key={account+"/"+folder+"/"+id} items={read.data.attachments}
             limited={read.data.attachmentsLimited} account={account} folder={folder} id={id} />}
           {!remote && <LocalMailboxContextPanel key={account+"/"+folder+"/"+id+"/"+locale} body={read.data.body}
             onReply={folder==="inbox" ? body=>compose(true,body) : undefined}/>}</>}
-      </article> : <div className={card+" text-sm text-paper/60"}>{c.pick}</div>}
+      </article> : <div className={card+" hidden text-sm text-paper/60 lg:block"}>{c.pick}</div>}
     </div>
     </>}
   </AdminShell>;

@@ -39,10 +39,11 @@ une absence peut signaler une panne, une désactivation ou un échec réseau.
    l’adresse du serveur ne doit jamais atteindre un tiers, laisser coupé.
 2. Avec le gestionnaire de déploiement, autoriser explicitement
    `SEMEL_POSTHOG_HEALTH_ALLOWED=true` dans **l’environnement du processus
-   web de production**. Ce dépôt ne modifie pas la configuration Compose
-   existante ; tant que l’option n’est pas fournie au processus, l’envoi est
-   impossible. Aucune clé de secours dans les variables d’environnement.
-3. Dans **Administration → Intégrations → Surveillance → PostHog**,
+   web de production**. Le fichier Compose transmet ce verrou, qui
+   vaut `false` s’il n’est pas fourni. Tant que le processus n’est pas
+   explicitement autorisé, l’envoi est impossible. Aucune clé de secours
+   dans les variables d’environnement.
+3. Dans **Administration → Intégrations → Supervision → PostHog**,
    le super-administrateur sélectionne la région du projet et enregistre
    le jeton d’ingestion `phc_`. Il est chiffré dans le stockage des
    intégrations et n’est pas renvoyé au navigateur. L’enregistrement

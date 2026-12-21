@@ -39,6 +39,12 @@ ATTACHMENT_TOTAL = 5 * 1024 * 1024
 REQUEST_BYTES = 7_800_000
 OTHER_REQUEST_BYTES = 3_500_000
 MAIL_READ_BYTES = 12_000_000
+# RFC 2045 §6.7: quoted-printable may use three characters per raw byte
+# plus soft line breaks. Give common 72–76-column encoders room within
+# the existing whole-message cap; actual file limits are on decoded bytes.
+QUOTED_PRINTABLE_PART_BYTES = min(
+    MAIL_READ_BYTES, 3 * ATTACHMENT_BYTES + ((3 * ATTACHMENT_BYTES + 71) // 72) * 3 + 2,
+)
 MIME_PARTS_LIMIT = 64
 ATTACHMENT_TYPES = {".pdf": "application/pdf", ".png": "image/png",
                     ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".txt": "text/plain"}
@@ -391,12 +397,17 @@ def received_attachments(msg):
         filename = part.get_filename()
         if disposition == "attachment" or (disposition is None and filename):
             try:
+                if len(items) >= ATTACHMENT_COUNT or used >= ATTACHMENT_TOTAL:
+                    raise AttachmentError()
                 name, mime = safe_attachment_name(filename)
                 plain = part.get_payload(decode=False)
-                if not isinstance(plain, str) or len(plain) > ATTACHMENT_BYTES * 2:
+                transfer_encoding = str(part.get("Content-Transfer-Encoding", "")).strip().lower()
+                part_limit = (QUOTED_PRINTABLE_PART_BYTES if transfer_encoding == "quoted-printable"
+                              else ATTACHMENT_BYTES * 2)
+                if not isinstance(plain, str) or len(plain) > part_limit:
                     raise AttachmentError()
                 raw = part.get_payload(decode=True)
-                if not allowed_attachment(raw, mime) or len(items) >= ATTACHMENT_COUNT or used + len(raw) > ATTACHMENT_TOTAL:
+                if not allowed_attachment(raw, mime) or used + len(raw) > ATTACHMENT_TOTAL:
                     raise AttachmentError()
                 # Reject broken base64 MIME attachment framing.
                 if part.defects:

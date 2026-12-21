@@ -2110,6 +2110,17 @@ export async function sitemapUrls(): Promise<string[]> {
 /** Informational policies only. Keep this list explicit and independent of the catalog. */
 const INFORMATIONAL_POLICY_PATHS = [kisiselVeriler.slug, gizlilik.slug].map((slug) => "/yasal/" + slug);
 
+const INFORMATIONAL_ALIAS_PATHS = new Set([
+  "/sitemap-informations.xml",
+  ...CONTENT_LOCALES.flatMap((locale) => INFORMATIONAL_POLICY_PATHS.map((path) => "/" + locale + path)),
+]);
+
+/** Exact paths shared by the informational sitemap and alias redirect. */
+export function informationalAliasPath(pathname: string): string | null {
+  const normalized = pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  return INFORMATIONAL_ALIAS_PATHS.has(normalized) ? normalized : null;
+}
+
 export function informationalSitemapXml(): string {
   const urls = INFORMATIONAL_POLICY_PATHS.flatMap((path) =>
     sitemapEntry(path, CONTENT_LOCALES, { fallback: "fr" }),

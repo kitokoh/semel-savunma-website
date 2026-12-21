@@ -25,6 +25,16 @@ const adminImports = new Set([
 // maildraft rows request tolerance. The proxy change is mailbox.send-only,
 // and the compose change adds only drafting variables. Do not extend this
 // exception to other revisions of any of these shared files.
+// The deployed APK source has an older, already-reviewed workflow. Keep
+// that byte-exact history edge, but require BOTH the reviewed workflow and
+// its read-only helper. Any other edition requesting this helper fails closed.
+const vdsPreflightHelper = "scripts/semel-docker-preflight.sh";
+const vdsPreflightSource = "e6a04649708d14f78bcc055bbdb52f7bba06a32f";
+const vdsPreflightWorkflow = "94138d256019beddf0f3c6001e430571e498b99e";
+const vdsPreflightPriorWorkflows = new Set([
+  "709baea4b3285086a07910e9792997af7487155d",
+  "af0c0293568f1819b379d963ae42af4a83a471d5",
+]);
 const reviewedWebOnly = new Map([
   [workflow, [
     "709baea4b3285086a07910e9792997af7487155d", "af0c0293568f1819b379d963ae42af4a83a471d5",
@@ -42,6 +52,8 @@ const reviewedWebOnly = new Map([
 // Deployed APKs can still point to the older build revision, so compare
 // either audited prior Caddy blob to the exact updated Mailbox-only cap.
 const reviewedCaddyTransitions = new Set([
+  // Remove the ineffective edge alias rules; the exact web handler below owns the redirects.
+  "9aecf3c03ff42ef5ffd18710df6a7b9901c022b1:4f33a677614a2996fd60e914095a68a8eee95fd1",
   // Privacy/data-protection redirects on the secondary .com host only.
   "c24e1059b0855e8bd73485b6831be051dd2e25d0:9aecf3c03ff42ef5ffd18710df6a7b9901c022b1",
   "4f33a677614a2996fd60e914095a68a8eee95fd1:9aecf3c03ff42ef5ffd18710df6a7b9901c022b1",
@@ -197,10 +209,28 @@ function androidRecipe(source) {
 }
 
 function compatibilityChange(path, read, blob) {
+  // This byte-exact change only redirects listed informational GET/HEAD URLs on the .com aliases.
+  // Retain Android only with the corresponding known Caddy configuration.
+  if (path === "server/_core/serve.ts")
+    return blob(path, false) !== "2a7bddbeaf8da393c03370d4349d52364327e88f" ||
+      blob(path, true) !== "113cce6ef1f155b5305050f351b87468fd0f2da2" ||
+      blob("server/seo.ts", true) !== "b7192e660c2074b459eeb216a0605c866dc7c01e" ||
+      blob("Caddyfile.production", true) !== "4f33a677614a2996fd60e914095a68a8eee95fd1";
   if (path === "Caddyfile.production")
     return !reviewedCaddyTransitions.has(blob(path, false) + ":" + blob(path, true));
   if (reviewedMonitoringTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
   if (reviewedAdminEditorialTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
+  if (path === vdsPreflightHelper) {
+    return blob(path, false) !== "" || blob(path, true) !== vdsPreflightSource ||
+      blob(workflow, true) !== vdsPreflightWorkflow;
+  }
+  if (path === workflow && (
+    blob(path, false) === vdsPreflightWorkflow || blob(path, true) === vdsPreflightWorkflow ||
+    read(path, true).includes(vdsPreflightHelper)
+  )) {
+    return !vdsPreflightPriorWorkflows.has(blob(path, false)) ||
+      blob(path, true) !== vdsPreflightWorkflow || blob(vdsPreflightHelper, true) !== vdsPreflightSource;
+  }
   const audited = reviewedWebOnly.get(path);
   if (audited && audited.every((expected, index) => expected === blob(path, !!index))) return false;
   if (path === "server/services/integration-settings.ts" &&
