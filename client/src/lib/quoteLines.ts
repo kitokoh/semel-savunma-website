@@ -1,39 +1,46 @@
-// Lecture des lignes d'une sélection dans le message d'une demande de devis.
-//
-// Une demande partie du catalogue (sans compte) n'a pas de colonne par ligne :
-// `quotes.submit` ajoute la sélection au message, une ligne par référence,
-// sous la forme « CODE x N » (voir `server/routers.ts`). L'administration les
-// relit ici pour afficher la liste et ouvrir la fiche de chaque pièce, au lieu
-// de laisser la sélection noyée dans le texte libre.
+// Les demandes récentes enregistrent une sélection structurée. Seules les
+// anciennes demandes issues du catalogue nécessitent de relire le message.
+export type QuoteLine = { productCode: string; quantity: number; name?: string };
+type Part = { code: string; quantity: number; name: string };
+type Tariff = { code: string; validFrom: string; validUntil: string | null; currency: string; amount: string;
+  createdAt: string | Date; id: string };
 
-export type QuoteLine = { productCode: string; quantity: number };
-
-/** Ligne « CODE x N » telle qu'écrite dans le message. */
 const LINE = /^([A-Za-z0-9][A-Za-z0-9._\-/]{0,79})\s+x\s+(\d{1,4})$/;
 
-/**
- * Lignes de la sélection, dans l'ordre du message. Vide quand la demande ne
- * vient pas d'une sélection (formulaire de contact, une seule référence déjà
- * rangée dans ses colonnes).
- */
-export function quoteLines(message: string): QuoteLine[] {
-  const out: QuoteLine[] = [];
-  for (const raw of message.split(/\r?\n/)) {
-    const m = LINE.exec(raw.trim());
-    if (!m) continue;
-    const quantity = Number(m[2]);
-    if (!Number.isInteger(quantity) || quantity < 1) continue;
-    out.push({ productCode: m[1], quantity });
+export function quoteSummary({ message, productCode, followUp }: {
+  message: string; productCode?: string | null; followUp?: {items: Part[]} | null;
+}): {body: string; lines: QuoteLine[]} {
+  const text = message.replace(/\r\n/g, "\n").trim();
+  if (followUp?.items.length) {
+    const lines = followUp.items.map(({code, quantity, name}) => ({productCode: code, quantity, name}));
+    const suffix = followUp.items.map(p => `${p.code} x ${p.quantity} — ${p.name}`).join("\n").trim();
+    // Match the exact block written by quotes.submit, never the customer's own notes.
+    const body = text === suffix ? "" : text.endsWith("\n" + suffix)
+      ? text.slice(0, -suffix.length).trim() : text;
+    return { body, lines };
   }
-  return out;
+  if (productCode) return { body: text, lines: [] };
+  const rows = text.split("\n");
+  const lines: QuoteLine[] = [];
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const match = LINE.exec(rows[i].trim());
+    if (!match || Number(match[2]) === 0) break;
+    lines.unshift({productCode: match[1], quantity: Number(match[2])});
+  }
+  return {body: rows.slice(0, rows.length - lines.length).join("\n").trim(), lines};
 }
 
-/** Texte de la demande sans le bloc de sélection ajouté à l'envoi. */
-export function quoteMessageBody(message: string): string {
-  const kept: string[] = [];
-  for (const raw of message.split(/\r?\n/)) {
-    if (LINE.test(raw.trim())) continue;
-    kept.push(raw);
-  }
-  return kept.join("\n").trim();
+export const quoteLines = (message: string) => quoteSummary({message}).lines;
+export const quoteMessageBody = (message: string) => quoteSummary({message}).body;
+
+// Use the same precedence as the automatic quote, before comparing currencies.
+export function currentTariff(prices: Tariff[], code: string | null, today: string) {
+  return prices.filter(p => p.code === code && p.validFrom <= today && (!p.validUntil || p.validUntil >= today))
+    .sort((a,b) => b.validFrom.localeCompare(a.validFrom)
+      || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      || a.id.localeCompare(b.id))[0];
+}
+
+export function quoteAmount(drafts: Record<string,string>, id: string, currency: string, price?: Tariff) {
+  return drafts[id + ":" + currency] ?? (price?.currency === currency ? price.amount : "");
 }
