@@ -6,7 +6,7 @@ import { useSupportCopy } from "../client/supportCopy";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
-import { quoteLines, quoteMessageBody } from "@/lib/quoteLines";
+import { currentTariff, quoteAmount, quoteSummary } from "@/lib/quoteLines";
 
 const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
@@ -62,28 +62,32 @@ export default function AdminQuotes() {
     onError: (error) => setQuotationFeedback(error.message),
   });
 
-  const rows = quotes.data ?? [];
+  const rows = (quotes.data ?? []).map(row => ({ ...row, summary: quoteSummary(row) }));
   const open = rows.find((r) => r.id === openId) ?? null;
   const selectedRows = rows.filter((r) => selected.includes(r.id));
-  const today = new Date().toISOString().slice(0, 10);
-  function suggestedAmount(code: string | null) {
-    const price = (priceHistory.data ?? []).find((p) => p.code === code && p.validFrom <= today && (!p.validUntil || p.validUntil >= today));
-    return price?.amount ?? "";
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
+  const priceFor = (code: string | null) => currentTariff(priceHistory.data ?? [], code, today);
+  const amountFor = (row: typeof rows[number]) => quoteAmount(amounts, row.id, currency, priceFor(row.productCode));
+  function startQuote(row: typeof rows[number]) {
+    setQuotationFeedback(null);
+    setQuotationNote("");
+    setCurrency((priceFor(row.productCode)?.currency ?? "EUR") as typeof currency);
+    setOpenId(row.id);
   }
   function prepareBatch() {
     setQuotationFeedback(null);
-    const firstPrice = priceHistory.data?.find((p) => selectedRows.some((r) => r.productCode === p.code) && p.validFrom <= today && (!p.validUntil || p.validUntil >= today));
-    if (firstPrice) setCurrency(firstPrice.currency as typeof currency);
-    setAmounts((old) => Object.fromEntries(selectedRows.map((row) => [row.id, old[row.id] ?? suggestedAmount(row.productCode)])));
+    setQuotationNote("");
+    const firstPrice = selectedRows.map(row => priceFor(row.productCode)).find(Boolean);
+    setCurrency((firstPrice?.currency ?? "EUR") as typeof currency);
     setBatchOpen(true);
   }
   function sendSelected() {
     setQuotationFeedback(null);
-    if (selectedRows.some((row) => !/^\d{1,12}(?:\.\d{1,2})?$/.test(amounts[row.id] ?? "") || Number(amounts[row.id]) <= 0)) {
+    if (selectedRows.some((row) => !/^\d{1,12}(?:\.\d{1,2})?$/.test(amountFor(row)) || Number(amountFor(row)) <= 0)) {
       setQuotationFeedback(t("adm.priceMissing"));
       return;
     }
-    sendBatch.mutate({ items: selectedRows.map((row) => ({ id: row.id, amount: amounts[row.id] ?? "", currency, validUntil, note: quotationNote || undefined })) });
+    sendBatch.mutate({ items: selectedRows.map((row) => ({ id: row.id, amount: amountFor(row), currency, validUntil, note: quotationNote || undefined })) });
   }
 
   return (
@@ -176,30 +180,24 @@ export default function AdminQuotes() {
                     {r.company && <p className="text-[0.6875rem] text-paper/40">{r.company}</p>}
                   </td>
                   <td className="max-w-[16rem]">
-                    <p className="truncate text-sm text-paper/80">{quoteMessageBody(r.message) || r.message}</p>
-                    {r.followUp && !r.productCode && <div className="flex flex-wrap gap-x-3">
-                      {r.followUp.items.map(part => <button key={part.id} type="button" dir="ltr"
-                        className="font-mono text-xs text-brand-soft hover:underline" onClick={()=>setProductCode(part.code)}>
-                        {part.code} × {part.quantity}
-                      </button>)}
-                    </div>}
+                    {r.summary.body && <p className="truncate text-sm text-paper/80">{r.summary.body}</p>}
                     {r.productCode && (
                       <button type="button" onClick={() => setProductCode(r.productCode)} className="font-mono text-start text-[0.625rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${r.productCode}`}>
                         {r.productCode}{r.quantity ? ` × ${r.quantity}` : ""}
                       </button>
                     )}
-                    {!r.productCode && !r.followUp && quoteLines(r.message).length > 0 && (
+                    {!r.productCode && r.summary.lines.length > 0 && (
                       <ul className="mt-1 space-y-0.5">
-                        {quoteLines(r.message).slice(0, 3).map((line) => (
+                        {r.summary.lines.slice(0, 3).map((line) => (
                           <li key={line.productCode}>
                             <button type="button" onClick={() => setProductCode(line.productCode)} className="font-mono text-start text-[0.625rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${line.productCode}`}>
                               {line.productCode} × {line.quantity}
                             </button>
                           </li>
                         ))}
-                        {quoteLines(r.message).length > 3 && (
+                        {r.summary.lines.length > 3 && (
                           <li className="font-mono text-[0.625rem] text-paper/40">
-                            +{quoteLines(r.message).length - 3}
+                            +{r.summary.lines.length - 3}
                           </li>
                         )}
                       </ul>
@@ -227,7 +225,7 @@ export default function AdminQuotes() {
                   <td className="text-end">
                     <button
                       type="button"
-                      onClick={() => setOpenId(r.id)}
+                      onClick={() => startQuote(r)}
                       className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline"
                     >
                       {t("acc.detail")} →
@@ -283,21 +281,26 @@ export default function AdminQuotes() {
                 ))}
             </dl>
 
-            <div className="mt-4 border-t border-paper/15 pt-4">
-              <p className="mb-1.5 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">{t("adm.message")}</p>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-paper/85">{quoteMessageBody(open.message) || open.message}</p>
-            </div>
+            {open.summary.body && (
+              <div className="mt-4 border-t border-paper/15 pt-4">
+                <p className="mb-1.5 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">{t("adm.message")}</p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-paper/85">{open.summary.body}</p>
+              </div>
+            )}
 
-            {quoteLines(open.message).length > 0 && (
+            {open.summary.lines.length > 0 && (
               <div className="mt-4 border-t border-paper/15 pt-4">
                 <p className="mb-1.5 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">
-                  {t("adm.quoteLines")} · {quoteLines(open.message).length}
+                  {t("adm.quoteLines")} · {open.summary.lines.length}
                 </p>
                 <ul className="divide-y divide-paper/10 border border-paper/15">
-                  {quoteLines(open.message).map((line) => (
+                  {open.summary.lines.map((line) => (
                     <li key={line.productCode} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <button type="button" onClick={() => setProductCode(line.productCode)} className="font-mono text-start text-[0.6875rem] text-brand hover:underline" dir="ltr" aria-label={`${t("detail.open")} ${line.productCode}`}>
-                        {line.productCode}
+                      <button type="button" onClick={() => setProductCode(line.productCode)}
+                        className="min-w-0 flex-1 break-words text-start text-sm text-paper hover:text-brand-soft"
+                        aria-label={`${t("detail.open")} ${line.productCode}`}>
+                        {line.name && <span className="block" dir="auto">{line.name}</span>}
+                        <span className="font-mono text-xs text-brand-soft underline underline-offset-4" dir="ltr">{line.productCode}</span>
                       </button>
                       <span className="font-mono text-[0.6875rem] text-paper/60">× {line.quantity}</span>
                     </li>
@@ -330,9 +333,9 @@ export default function AdminQuotes() {
             </form>
             <form className="mt-5 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2" onSubmit={(event) => {
               event.preventDefault();
-              sendBatch.mutate({ items: [{ id: open.id, amount: amounts[open.id] || suggestedAmount(open.productCode), currency, validUntil, note: quotationNote || undefined }] });
+              sendBatch.mutate({ items: [{ id: open.id, amount: amountFor(open), currency, validUntil, note: quotationNote || undefined }] });
             }}>
-              <label className="text-xs text-paper/55">{t("adm.quotePrice")}<input required type="number" min="0.01" step="0.01" value={amounts[open.id] ?? suggestedAmount(open.productCode)} onChange={(e) => setAmounts((v) => ({ ...v, [open.id]: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
+              <label className="text-xs text-paper/55">{t("adm.quotePrice")}<input required type="number" min="0.01" step="0.01" value={amountFor(open)} onChange={(e) => setAmounts((v) => ({ ...v, [open.id + ":" + currency]: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
               <label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label>
               <label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input required type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
               <label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
@@ -386,7 +389,7 @@ export default function AdminQuotes() {
         </div>
       )}
 
-      {batchOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="batch-quote-title"><div className="absolute inset-0 bg-ink/80" onClick={() => setBatchOpen(false)} aria-hidden="true" /><div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-5 text-paper"><div className="mb-4 flex justify-between gap-4"><div><p className="eyebrow">{t("adm.selectedCount")}: {selectedRows.length}</p><h3 id="batch-quote-title" className="font-display text-xl">{t("adm.sendSelected")}</h3></div><button type="button" onClick={() => setBatchOpen(false)} aria-label={t("adm.close")} className="text-2xl">×</button></div><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label><label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label></div><div className="my-4 divide-y divide-paper/10">{selectedRows.map((row) => <label key={row.id} className="grid items-center gap-2 py-3 sm:grid-cols-[1fr_10rem]"><span className="text-sm">{row.productCode || t("adm.priceMissing")}<span className="block text-xs text-paper/45">{row.fullName} · {row.quantity || "—"}</span></span><input required type="number" min="0.01" step="0.01" value={amounts[row.id] ?? suggestedAmount(row.productCode)} onChange={(e) => setAmounts((v) => ({ ...v, [row.id]: e.target.value }))} aria-label={`${t("adm.quotePrice")} ${row.productCode ?? ""}`} className="input w-full border-paper/20 bg-ink text-paper" /></label>)}</div><label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>{quotationFeedback && <p role="status" className="mt-3 text-sm text-brand-soft">{quotationFeedback}</p>}<div className="mt-5 flex justify-end"><button type="button" disabled={sendBatch.isPending} onClick={sendSelected} className="btn btn--primary">{sendBatch.isPending ? t("adm.saving") : t("adm.sendSelected")}</button></div></div></div>}
+      {batchOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="batch-quote-title"><div className="absolute inset-0 bg-ink/80" onClick={() => setBatchOpen(false)} aria-hidden="true" /><div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-5 text-paper"><div className="mb-4 flex justify-between gap-4"><div><p className="eyebrow">{t("adm.selectedCount")}: {selectedRows.length}</p><h3 id="batch-quote-title" className="font-display text-xl">{t("adm.sendSelected")}</h3></div><button type="button" onClick={() => setBatchOpen(false)} aria-label={t("adm.close")} className="text-2xl">×</button></div><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label><label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label></div><div className="my-4 divide-y divide-paper/10">{selectedRows.map((row) => <label key={row.id} className="grid items-center gap-2 py-3 sm:grid-cols-[1fr_10rem]"><span className="text-sm">{row.productCode || t("adm.priceMissing")}<span className="block text-xs text-paper/45">{row.fullName} · {row.quantity || "—"}</span></span><input required type="number" min="0.01" step="0.01" value={amountFor(row)} onChange={(e) => setAmounts((v) => ({ ...v, [row.id + ":" + currency]: e.target.value }))} aria-label={`${t("adm.quotePrice")} ${row.productCode ?? ""}`} className="input w-full border-paper/20 bg-ink text-paper" /></label>)}</div><label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>{quotationFeedback && <p role="status" className="mt-3 text-sm text-brand-soft">{quotationFeedback}</p>}<div className="mt-5 flex justify-end"><button type="button" disabled={sendBatch.isPending} onClick={sendSelected} className="btn btn--primary">{sendBatch.isPending ? t("adm.saving") : t("adm.sendSelected")}</button></div></div></div>}
       <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AdminShell>
   );
