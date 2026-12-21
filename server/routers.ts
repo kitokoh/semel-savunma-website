@@ -1,6 +1,7 @@
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
+import { agricultureTedRouter } from "./admin-agriculture-ted";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
 import { sentryMonitoringRouter } from "./sentry-monitoring-router";
 import { activity } from "./services/activity";
@@ -1314,6 +1315,7 @@ export const appRouter = router({
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
+  agricultureTed: agricultureTedRouter,
   oauth: oauthAdminRouter,
   admin: adminRouter,
 });

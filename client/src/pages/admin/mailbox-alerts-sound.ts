@@ -23,7 +23,7 @@ export function mailboxSoundReady() { return context?.state === "running"; }
 
 // Do not resume or queue any sound from an asynchronous notification if
 // the browser has suspended audio; a fresh explicit gesture is required.
-export function playMailboxSound() {
+export function playMailboxSound(pattern: "mailbox" | "priority" = "mailbox") {
   const audio = context;
   if (!audio || audio.state !== "running" || document.visibilityState !== "visible") return false;
   try {
@@ -33,13 +33,18 @@ export function playMailboxSound() {
     oscillator.type = "sine";
     oscillator.frequency.setValueAtTime(720, start);
     oscillator.frequency.setValueAtTime(950, start + 0.09);
+    if (pattern === "priority") {
+      oscillator.frequency.setValueAtTime(710, start);
+      oscillator.frequency.setValueAtTime(920, start + 0.18);
+      oscillator.frequency.setValueAtTime(810, start + 0.34);
+    }
     gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.21);
+    gain.gain.exponentialRampToValueAtTime(pattern === "priority" ? 0.24 : 0.12, start + (pattern === "priority" ? 0.025 : 0.02));
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + (pattern === "priority" ? 0.62 : 0.21));
     oscillator.connect(gain).connect(audio.destination);
     oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
     oscillator.start(start);
-    oscillator.stop(start + 0.22);
+    oscillator.stop(start + (pattern === "priority" ? 0.64 : 0.22));
     return true;
   } catch {
     return false;
