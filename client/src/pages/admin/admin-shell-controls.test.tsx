@@ -148,35 +148,57 @@ test("profile supplies a return-focus target and never suppresses the consent no
 });
 
 
-test("groups the existing admin destinations once in the same nav used by desktop and the drawer", () => {
-  const groups = [
-    ["adm.navCommunication", "/admin/communication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/emails"],
-    ["adm.navMain", "/admin/talepler", "/admin/siparisler", "/admin/messages"],
-    ["adm.navProspecting", "/admin/prospection-agricole"],
-    ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/prix", "/admin/terminoloji"],
-    ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
-    ["adm.navAdministration", "/admin/kullanicilar", "/admin/reglages", "/admin/integrations", "/admin/analiz", "/admin/denetim", "/admin/historique"],
-  ] as const;
+const menuGroups = [
+  ["adm.navCommunication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/communication", "/admin/emails"],
+  ["adm.navMain", "/admin/siparisler", "/admin/talepler", "/admin/messages"],
+  ["adm.navProspecting", "/admin/prospection-agricole"],
+  ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/prix", "/admin/terminoloji"],
+  ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
+  ["adm.navAdministration", "/admin/reglages", "/admin/integrations", "/admin/kullanicilar", "/admin/analiz", "/admin/denetim", "/admin/historique"],
+] as const;
+const defaultOpen = new Set(["adm.navCommunication", "adm.navMain", "adm.navProspecting"]);
+const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+
+test("the same compact menu uses logical navigation in every language; Prospection stays separate and visible", () => {
+  mock.location = "/admin";
   for (const locale of LOCALES) {
     mock.locale = locale;
     const dictionary = DICTIONARIES[locale];
     const html = renderToStaticMarkup(<AdminNav />);
-    const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-    expect(hrefs).toEqual(["/admin", ...groups.flatMap(([, ...routes]) => routes)]);
+    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([key]) => defaultOpen.has(key)).flatMap(([, ...routes]) => routes)]);
     const sections = html.match(/<section[\s\S]+?<\/section>/g) ?? [];
-    expect(sections).toHaveLength(groups.length);
-    for (const [i, [label, ...routes]] of groups.entries()) {
+    expect(sections).toHaveLength(menuGroups.length);
+    for (const [i, [label, ...routes]] of menuGroups.entries()) {
       const section = sections[i] ?? "";
       const headingId = section.match(/aria-labelledby="([^"]+)"/)?.[1];
       expect(headingId).toBeTruthy();
       expect(section).toContain('id="' + headingId + '"');
       expect(section).toContain(dictionary[label]);
-      expect([...section.matchAll(/href="([^"]+)"/g)].map(match => match[1])).toEqual(routes);
+      expect(hrefs(section)).toEqual(defaultOpen.has(label) ? routes : []);
+      if (routes.length > 1) {
+        const controlled = section.match(/aria-controls="([^"]+)"/)?.[1];
+        expect(controlled).toBeTruthy();
+        expect(section).toContain('id="' + controlled + '"');
+        expect(section).toContain('aria-expanded="' + defaultOpen.has(label) + '"');
+        expect(section).toMatch(/<button type="button"/);
+      }
+      expect(section).toMatch(defaultOpen.has(label) ? /<ul id="[^"]+" class=/ : /<ul id="[^"]+" hidden=""/);
     }
-    expect(html).toContain(dictionary["adm.communicationCenter"]);
-    expect(html).toContain(dictionary["adm.emailPreviews"]);
     expect(html).toContain("focus-visible:outline-2");
   }
+});
+
+test("a deep active route expands its own section and is visible exactly once, even in compact mode", () => {
+  const seen = new Set<string>();
+  for (const [group, ...routes] of menuGroups) {
+    mock.location = routes[0] + "?fixture=1";
+    const html = renderToStaticMarkup(<AdminNav />);
+    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([key]) => defaultOpen.has(key) || key === group).flatMap(([, ...groupRoutes]) => groupRoutes)]);
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html).toContain('href="' + routes[0] + '" aria-current="page"');
+    routes.forEach((route) => seen.add(route));
+  }
+  expect(seen.size).toBe(menuGroups.flatMap(([, ...routes]) => routes).length);
 });
 
 test("highlights only the real current route and uses its label for the top bar", () => {
