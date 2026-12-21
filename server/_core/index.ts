@@ -22,6 +22,7 @@ import { getJob } from "./jobs";
 import { mountClient } from "./serve";
 import { env } from "./env";
 import { databaseHealth } from "./health";
+import { warnOnMigrationLag } from "./migration-watch";
 import { authProvider } from "./auth";
 import { registerOAuthRoutes } from "./oauth-routes";
 
@@ -38,9 +39,14 @@ app.use("*", compress());
 // processus, `db.status` décrit les données (ok | unconfigured | unreachable |
 // migrations_pending). Les deux sont nécessaires — un 503 ici ferait redémarrer
 // un serveur dont les pages publiques fonctionnent très bien.
-app.get("/api/health", async (c) => {
-  c.header("Cache-Control", "no-store");
-  return c.json({
+/**
+ * Réponse de `/api/health`, isolée de la construction de l'application pour
+ * être testée telle quelle : c'est la seule chose qu'un opérateur regarde
+ * quand le catalogue tombe en 500, et elle doit rester un 200 qui décrit
+ * l'état de la base (ok | unconfigured | unreachable | migrations_pending).
+ */
+export async function healthPayload(): Promise<Record<string, unknown>> {
+  return {
     ok: true,
     uptime: Math.round(process.uptime()),
     version: {
@@ -48,7 +54,12 @@ app.get("/api/health", async (c) => {
       commit: process.env.COMMIT_SHA ?? "local",
     },
     db: await databaseHealth(),
-  });
+  };
+}
+
+app.get("/api/health", async (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json(await healthPayload());
 });
 
 // Les APK restent hors du répertoire public ; chaque paquet a sa propre règle d'accès.
@@ -231,7 +242,12 @@ process.on("uncaughtException", (err) => {
 });
 
 const server = serve({ fetch: app.fetch, port });
-server.once("listening", startPosthogHealthWorker);
+server.once("listening", () => {
+  startPosthogHealthWorker();
+  // Base en retard de migrations ou injoignable : on le dit ici, une fois, au
+  // lieu de laisser un 500 sur `products.list` servir de diagnostic.
+  void warnOnMigrationLag();
+});
 server.once("listening", startAgricultureTedWorker);
 server.once("listening", startDefensePartsTedWorker);
 // Un port déjà pris échouait silencieusement : `serve` lève de façon
