@@ -18,6 +18,7 @@ for (const [label, body, status, expected] of [
   ['oversize', 'x'.repeat(4097), 200, 'oversize'],
   ['unsupported', '', 404, 'not_found'],
   ['internal error', '', 500, 'http_error'],
+  ['bridge exception', '', 502, 'bridge_error_502'],
   ['no response', null, 0, 'timeout']
 ]) {
   test('mailbox diagnostic / ' + label, async () => {
@@ -39,5 +40,21 @@ for (const [label, body, status, expected] of [
     });
     assert.equal(result, expected);
     assert.ok(destroyed);
+  });
+}
+
+const health = workflow.match(/function bridge\(\) \{[\s\S]*?(?=function notices\()/)[0];
+for (const [statusCode, expected] of [[204,'ok'], [501,'head_unsupported'], [503,'not_ready'], [404,'unexpected_http_404']]) {
+  test('private health endpoint / ' + statusCode, async () => {
+    const http = { request(options, respond) {
+      assert.equal(options.method, 'HEAD');
+      assert.equal(options.path, '/health');
+      assert.equal(options.socketPath, '/bridge/mail.sock');
+      return Object.assign(new EventEmitter(), {
+        setTimeout() {},
+        end() { respond({statusCode, resume() {}}); }
+      });
+    }};
+    assert.equal(await runInNewContext(health + '\nbridge()', {http}), expected);
   });
 }

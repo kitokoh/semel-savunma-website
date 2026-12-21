@@ -49,6 +49,16 @@ jobs:
           check current_mail_log test -f /var/log/mail.log
           release="$(readlink -f /opt/semel/current || true)"
           if [[ "$release" =~ ^/opt/semel/releases/[0-9a-f]{40}$ && -f "$release/docker-compose.production.yml" ]]; then
+            if [[ "$box" =~ ^[a-f0-9]{12,64}$ ]]; then
+              source_file="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/mail_bridge.py"}}{{.Source}}{{end}}{{end}}' "$box" 2>/dev/null || true)"
+              if [[ -z "$source_file" ]]; then
+                echo 'bridge_mount=unknown'
+              elif [[ "$source_file" == "$release/scripts/mail_bridge.py" ]]; then
+                echo 'bridge_mount=current'
+              else
+                echo 'bridge_mount=different'
+              fi
+            fi
             if docker compose --project-name semel --env-file /opt/semel/.env -f "$release/docker-compose.production.yml" config --services 2>/dev/null | grep -Fx mailbox >/dev/null; then
               echo 'deployed_compose_mailbox=present'
             else
@@ -114,11 +124,13 @@ jobs:
           }
           function bridge() {
             return new Promise(resolve => {
-              // The old Python bridge implements only POST. A 501 HEAD response
-              // proves the process and socket respond; it cannot read a mailbox.
-              const req = http.request({socketPath:'/bridge/mail.sock', method:'HEAD', path:'/'}, res => {
+              // Use the same readiness contract as scripts/rollout.sh.
+              const req = http.request({socketPath:'/bridge/mail.sock', method:'HEAD', path:'/health'}, res => {
                 res.resume();
-                resolve(res.statusCode === 501 ? 'ok' : 'unexpected_http_' + res.statusCode);
+                if (res.statusCode === 204) return resolve('ok');
+                if (res.statusCode === 501) return resolve('head_unsupported');
+                if (res.statusCode === 503) return resolve('not_ready');
+                resolve('unexpected_http_' + res.statusCode);
               });
               req.on('error', error => resolve(code(error)));
               req.setTimeout(4000, () => { req.destroy(); resolve('timeout'); });
@@ -143,6 +155,7 @@ jobs:
               }, res => {
                 res.on('error', () => finish('interrupted'));
                 res.on('aborted', () => finish('interrupted'));
+                if (res.statusCode === 502) return finish('bridge_error_502');
                 if (res.statusCode !== 200) return finish(res.statusCode === 404 ? 'not_found' : 'http_error');
                 let raw = '';
                 res.setEncoding('utf8');
