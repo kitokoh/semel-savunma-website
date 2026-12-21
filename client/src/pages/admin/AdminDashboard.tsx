@@ -1,4 +1,5 @@
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
+import AdminAgricultureTedAlerts from "./AdminAgricultureTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
 import { openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
 import { Activity as ActivityFeed } from "@/components/Activity";
@@ -291,6 +292,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span>{t("adm.backToSite")}</span><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             {user?.role === "admin" && <AdminMailboxAlerts key={user.id} adminId={user.id} />}
+            {user?.role === "admin" && <AdminAgricultureTedAlerts key={`ted-${user.id}`} adminId={user.id} />}
             <ActivityFeed toolbar />
           </div>
         </header>

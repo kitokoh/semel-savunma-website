@@ -115,6 +115,27 @@ const reviewedAdminEditorialTransitions = new Map([
   ["server/admin-inbound-requests.ts", new Set([":b43a04210d870bc06f33fef0e9cdd960a3f75053"])],
   ["shared/admin-inbound-requests.ts", new Set([":d9c9b958fb3ec681927513bb40ff7888affcc2e1"])],
 ]);
+// This exact web-admin-only TED lot starts a default-off civil notice worker,
+// registers only its admin namespace and passes one default-off environment
+// flag. Keep both the current web base and the verified retained-APK base.
+// Any future modification to these shared runtime files is classified anew.
+const reviewedAgricultureTedTransitions = new Map([
+  ["server/_core/index.ts", new Set([
+    "49b680766ae3e26cf0e22aaba511059b1a97fd10:decc4edc5ba3036d0ae37ebef76e09231272e225",
+    "df02a038f6523a71c2f80b9abd40e11931fc5470:decc4edc5ba3036d0ae37ebef76e09231272e225",
+  ])],
+  ["server/routers.ts", new Set([
+    "1b5f5d3110310dd337ac54b6f4d8a2a8c925e471:95a5b03d3723ffea65a31e1608d7050dc33df211",
+    "5a77bbf36c45b4911a98aae5a0353a0d9c4d400e:95a5b03d3723ffea65a31e1608d7050dc33df211",
+  ])],
+  ["docker-compose.production.yml", new Set([
+    "fe1456f1f39cf15ccc6a398a6645593580db4b9d:a98d2bbe4fea62a3c4fe01abaade39ac56edba11",
+    "3b65e9ad3d0d4b87579bc4140dfd42306de2dc72:a98d2bbe4fea62a3c4fe01abaade39ac56edba11",
+  ])],
+  ["server/admin-agriculture-ted.ts", new Set([":6ac7c5ac9e44c8630fe4702a4fb1580f5dd28cdb"])],
+  ["server/services/civilian-agriculture-ted.ts", new Set([":b8c82c8e9c4742374c5032e5bef881d89ef12413"])],
+  ["server/services/civilian-agriculture-ted-runner.ts", new Set([":b5a9503fd947065db58d15dab08f512d4c8dc9c4"])],
+]);
 const adminOnlyFiles = new Set([
   "server/admin-communication.ts", "server/admin-communication-probes.ts",
   "server/admin-communication-storage.ts", "server/admin-communication-worker.ts", "shared/admin-communication.ts",
@@ -220,6 +241,7 @@ function compatibilityChange(path, read, blob) {
     return !reviewedCaddyTransitions.has(blob(path, false) + ":" + blob(path, true));
   if (reviewedMonitoringTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
   if (reviewedAdminEditorialTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
+  if (reviewedAgricultureTedTransitions.get(path)?.has(blob(path, false) + ":" + blob(path, true))) return false;
   if (path === vdsPreflightHelper) {
     return blob(path, false) !== "" || blob(path, true) !== vdsPreflightSource ||
       blob(workflow, true) !== vdsPreflightWorkflow;
