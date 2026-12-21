@@ -332,6 +332,14 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain("<h1>Чтобы найти нужную деталь, начните с точного описания.</h1>");
   });
 
+  it.each(["fr", "tr", "en", "ar", "ru", "uk"])("publishes the working contact address in %s", async (lang) => {
+    for (const path of ["iletisim", "yasal/kisisel-veriler-politikasi", "yasal/mesafeli-satis-sozlesmesi"]) {
+      const html = await seo.renderPageAsync({ pathname: `/${lang}/${path}`, html: SHELL });
+      expect(html).toContain("info@semelsavunma.com.tr");
+      expect(html).not.toMatch(/info@semelsavunma\.com(?!\.tr)|\.com\.tr\.tr/iu);
+    }
+  });
+
   it("légal : titre, description, canonical et corps complet depuis le contenu", async () => {
     const html = await seo.renderPageAsync({ pathname: "/tr/yasal/mesafeli-satis-sozlesmesi", html: SHELL });
 
@@ -541,7 +549,8 @@ describe("robots.txt et llms.txt", () => {
   it("llms.txt donne le contact, le catalogue et la règle de prix", () => {
     const txt = seo.llmsTxt();
     expect(txt.startsWith("# Semel Savunma")).toBe(true);
-    expect(txt).toContain("info@semelsavunma.com");
+    expect(txt).toContain("info@semelsavunma.com.tr ·");
+    expect(txt).toContain("Ukrainian (uk)");
     expect(txt).toContain("/en/urunler");
     expect(txt).toContain("/sitemap.xml");
     // La règle commerciale ne doit jamais être omise : pas de prix publiés.

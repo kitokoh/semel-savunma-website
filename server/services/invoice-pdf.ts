@@ -9,6 +9,7 @@
 // Les libellés viennent de `email-i18n.ts` : une seule source pour l'e-mail et
 // la pièce jointe.
 
+import { COMPANY } from "../../client/src/content/legal";
 import {
   invoiceLabel,
   orderStatusLabel,
@@ -261,7 +262,7 @@ export function buildInvoicePages(data: InvoiceData): Block[][] {
   y -= 18;
   text("TEKNOLOJI SANAYI VE TICARET LIMITED SIRKETI", { size: 8.5, gray: 0.35 });
   text("Tatlicak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Turkiye", { size: 8.5, gray: 0.35 });
-  text(`Tel: +90 532 345 18 74 · E-mail: info@semelsavunma.com · NCAGE: TN127`, { size: 8.5, gray: 0.35 });
+  text(`Tel: ${COMPANY.phone} · E-mail: ${COMPANY.email} · NCAGE: ${COMPANY.ncage}`, { size: 8.5, gray: 0.35 });
   gap(10);
   rule();
 

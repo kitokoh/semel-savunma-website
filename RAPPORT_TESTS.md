@@ -1,6 +1,18 @@
 # Rapport de vérification SEMEL
 
-## 21 décembre 2026
+## 21 décembre 2026 · contrôles de la mi-journée
+
+| Contrôle | Résultat et limite |
+|---|---|
+| [Déploiement du site](https://github.com/kitokoh/semel-savunma-website/actions/runs/50757780015) | Version `v2026.12.21-5`, commit `a47ba22`. L’API confirme 62 migrations sur 62. La paire Android existante est conservée. |
+| [CI de main](https://github.com/kitokoh/semel-savunma-website/actions/runs/50769558268) et [répétition signée](https://github.com/kitokoh/semel-savunma-website/actions/runs/50769638468) | `v2026.12.21-8` à `ceadb1c`. 636 tests web et API, 24 Flutter, 19 contrôles de publication et 5 tests des métadonnées. Configurations Firebase vérifiées. Les deux signatures de la compilation 238 ont été vérifiées. Aucun déploiement. |
+| Accès sans session | Réponse 200 sur les pages web de la vitrine et le cadre de l’administration. Réponse 401 sur les trois routes de téléchargement. Les pages HTML ne démontrent pas l’accès aux données protégées. |
+| Firebase | Connexion confirmée après rechargement. Le test signale qu’aucun appareil n’est inscrit pour ce compte. Aucune réception démontrée. |
+| Contact et indexation | Le site en place indiquait encore l’ancienne adresse sur la page Contact et dans `llms.txt`. En local, contrôle TypeScript et 94 tests ciblés réussis, dont le rendu des coordonnées en six langues. Six PDF générés en mémoire avec données fictives ont conservé le contact client et affiché la nouvelle adresse publique. Revérifier en ligne après diffusion. |
+
+Les nombres correspondent à des révisions précises. Les tests ciblés ne sont pas à ajouter à ceux de la répétition signée.
+
+## 21 décembre 2026 · premier passage
 
 | Contrôle | Résultat et limite |
 |---|---|

@@ -49,7 +49,7 @@ export const COMPANY = {
   addressShort: "Tatlıcak Mah., Mesnevi-1 Sk., A Blok No: 43 B, Karatay / Konya",
   phone: "+90 532 345 18 74",
   phoneHref: "+905323451874",
-  email: "info@semelsavunma.com",
+  email: "info@semelsavunma.com.tr",
   taxOffice: "Selçuk (Konya)",
   taxNumber: "6191302258",
   // NCAGE TN127 (fiche NCAGE du 20.11.2025) — pas TL832, qui était le code de
@@ -61,3 +61,19 @@ export const COMPANY = {
   mersis: "",
   sicil: "",
 } as const;
+
+// Only the legacy public inbox moved. Never rewrite user IDs or archived records.
+export function publicContactEmail(value?: string | null): string {
+  const email = value?.trim();
+  return !email || email.toLowerCase() === "info@semelsavunma.com" ? COMPANY.email : email;
+}
+
+// Keep the original translations intact. Render the current contact in both HTML and React.
+export function legalContact(block: LegalBlock, email: string): LegalBlock {
+  const contact = publicContactEmail(email);
+  const update = (text: string) =>
+    text.replace(/\binfo@semelsavunma\.com(?:\.tr)?\b(?!\.[a-z0-9-])/gi, () => contact);
+  return block.kind === "list"
+    ? { ...block, items: block.items.map(update) }
+    : { ...block, text: update(block.text) };
+}
