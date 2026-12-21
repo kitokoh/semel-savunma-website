@@ -104,6 +104,7 @@ jobs:
         run: |
           node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
+          python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
 
       - name: Typecheck
         run: pnpm typecheck
@@ -324,6 +325,7 @@ jobs:
           mkdir mobile-artifact
           node scripts/android-artifact.mjs open signed sealed mobile-artifact
           bash scripts/sign-android.sh verify
+          python3 -B scripts/android_manifests.py record
 
       - name: Configure SSH
         env:
@@ -445,8 +447,11 @@ jobs:
               test -s "$apk"
               unzip -t "$apk" >/dev/null
             done
-            scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA.apk"
-            scp "${scp_options[@]}" mobile-artifact/semel-client-test.apk "$VPS_USER@$VPS_HOST:/opt/semel/downloads/mobile/releases/$GITHUB_SHA-client.apk"
+            # Stage outside the published filenames. Interrupted transfers are retryable.
+            incoming="/opt/semel/downloads/mobile/releases/.incoming-$GITHUB_SHA"
+            ssh "${ssh_options[@]}" "$destination" "mkdir -p -m 700 '$incoming' && test ! -L '$incoming'"
+            scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk mobile-artifact/semel-client-test.apk \
+              mobile-artifact/verified.android.json "$destination:$incoming/"
           else
             echo "Aucun impact mobile : les APK vérifiés ($APK_RETAINED) sont conservés."
           fi
@@ -476,8 +481,11 @@ jobs:
           else
             [[ "$apk_changed" == "true" ]]
           fi
-          python3 "/opt/semel/releases/$release_sha/scripts/persist-production-release.py" "$release_tag" "$release_sha"
           cd "/opt/semel/releases/$release_sha"
+          android_source="$apk_retained"
+          if [[ "$apk_changed" == "true" ]]; then android_source="$release_sha"; fi
+          python3 -B scripts/android_manifests.py prepare "$android_source" "$apk_changed"
+          python3 "/opt/semel/releases/$release_sha/scripts/persist-production-release.py" "$release_tag" "$release_sha"
           compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
           mkdir -p /opt/semel/backups
           mkdir -p /opt/semel/downloads/mobile/releases
@@ -489,6 +497,7 @@ jobs:
             stock="/opt/semel/downloads/mobile/releases/$release_sha.apk"
             client="/opt/semel/downloads/mobile/releases/$release_sha-client.apk"
             test -s "$stock" && test -s "$client"
+            chmod 644 "$stock" "$client"
             python3 -c 'import sys,zipfile; [zipfile.ZipFile(p).testzip() is None or sys.exit(1) for p in sys.argv[1:]]' "$stock" "$client"
             cd /opt/semel/downloads/mobile
             old_stock="$(readlink latest.apk 2>/dev/null || true)"
