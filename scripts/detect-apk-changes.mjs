@@ -134,7 +134,11 @@ const reviewedAgricultureTedTransitions = new Map([
   ])],
   ["server/admin-agriculture-ted.ts", new Set([":6ac7c5ac9e44c8630fe4702a4fb1580f5dd28cdb"])],
   ["server/services/civilian-agriculture-ted.ts", new Set([":b8c82c8e9c4742374c5032e5bef881d89ef12413"])],
-  ["server/services/civilian-agriculture-ted-runner.ts", new Set([":b5a9503fd947065db58d15dab08f512d4c8dc9c4"])],
+  ["server/services/civilian-agriculture-ted-runner.ts", new Set([
+    ":b5a9503fd947065db58d15dab08f512d4c8dc9c4",
+    "b5a9503fd947065db58d15dab08f512d4c8dc9c4:7cd098bfdb432056c939c7dab828b01920691f28",
+    ":7cd098bfdb432056c939c7dab828b01920691f28",
+  ])],
 ]);
 const adminOnlyFiles = new Set([
   "server/admin-communication.ts", "server/admin-communication-probes.ts",

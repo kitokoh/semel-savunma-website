@@ -355,6 +355,18 @@ test("only byte-exact admin TED changes are allowed to retain mobile builds", t 
   }
 });
 
+test("only the exact Istanbul weekday change to the current TED runner retains Android", t => {
+  const { update, decision } = repo(t);
+  const runner = "server/services/civilian-agriculture-ted-runner.ts";
+  const before = update({ [runner]: readHistoricalBlob("b5a9503fd947065db58d15dab08f512d4c8dc9c4") });
+  const next = readFileSync(new URL("../" + runner, import.meta.url), "utf8");
+  const exact = update({ [runner]: next });
+  assert.equal(decision(exact, { before, event: "pull_request" }).apk, false);
+  const drift = update({ [runner]: next + "\n// Unreviewed behavior\n" });
+  assert.equal(decision(drift, { before, event: "pull_request" }).apk, true);
+  assert.equal(decision(drift, { event: "release", production: true, deployed: before, requireRetain: true }).apk, null);
+});
+
 test("only the exact VDS preflight workflow and its helper retain the existing Android pair", t => {
   const { update, decision } = repo(t);
   const ci = ".github/workflows/ci.yml";

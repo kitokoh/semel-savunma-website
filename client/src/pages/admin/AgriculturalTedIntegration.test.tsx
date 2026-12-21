@@ -7,7 +7,7 @@ const baseline = {
   locale: "fr", configuration: { state: "off", enabled: false, canManage: true, nextRunAt: null, lastRun: null },
   activity: [], refresh: vi.fn(), changeEnabled: vi.fn(),
 } as const;
-const startedAt = Date.UTC(2026, 11, 21, 6);
+const startedAt = Date.UTC(2026, 11, 21, 2);
 const run = { day: "2026-12-21", status: "found" as const, count: 1, startedAt, finishedAt: startedAt + 1000, failureCode: null };
 const pub = "20022754-2026";
 const good = { publicationNumber: pub, deadline: "2026-12-30", officialNoticeUrl: `https://ted.europa.eu/fr/notice/${pub}/html` };
@@ -18,6 +18,8 @@ test("all locales have a distinct tab label and retain the same fixed pilot scop
     expect(html).toContain(agriculturalTedTabLabel(locale));
     expect(html).toContain("INRAE");
     expect(html).toContain("Teagasc");
+    expect(html).toMatch(/05(?::00|\.00| h 00)/);
+    expect(html).not.toContain("06:00 UTC");
     return agriculturalTedTabLabel(locale);
   });
   expect(new Set(translations).size).toBe(6);
@@ -45,7 +47,10 @@ test("zero, failed and pending outcomes cannot be confused; stale notices never 
   expect(bad).not.toContain("Contrôle terminé : aucun avis retenu");
   expect(bad).not.toContain(good.officialNoticeUrl);
   expect(bad).toContain("Prochain contrôle");
-  expect(bad).toContain("UTC");
+  expect(bad).toContain("heure d’Istanbul");
+  expect(bad).toContain("05:00");
+  expect(bad).toContain("2026-12-21T02:00:00.000Z");
+  expect(bad).not.toContain("02:00 UTC");
   const initial = renderToStaticMarkup(<View {...baseline} statusLoading historyLoading noticesLoading />);
   expect(initial).toContain("Chargement du statut");
 });
