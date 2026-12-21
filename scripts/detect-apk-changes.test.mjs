@@ -352,10 +352,15 @@ test("only byte-exact admin TED changes are allowed to retain mobile builds", t 
     "server/services/civilian-agriculture-ted.ts", "server/services/civilian-agriculture-ted-runner.ts",
   ].map(path => [path, path === "server/routers.ts"
     ? readHistoricalBlob("95a5b03d3723ffea65a31e1608d7050dc33df211")
-    : fixtureSource(path)]));
+    : path === "docker-compose.production.yml"
+      ? readHistoricalBlob("a98d2bbe4fea62a3c4fe01abaade39ac56edba11")
+      : fixtureSource(path)]));
   const reviewed = update(files);
   const opts = { event: "release", production: true, deployed: baseline, requireRetain: true };
   assert.equal(decision(reviewed, opts).apk, false);
+  const mounted = update({ ...files, "docker-compose.production.yml": fixtureSource("docker-compose.production.yml") });
+  assert.equal(decision(mounted, opts).apk, null);
+  assert.equal(decision(mounted, { ...opts, requireRetain: false }).apk, true);
   for (const [path, source] of Object.entries(files)) {
     // Changing any exact transition must preserve the conservative fallback.
     // Use meaningful shared router drift, not a comment removed by esbuild.
