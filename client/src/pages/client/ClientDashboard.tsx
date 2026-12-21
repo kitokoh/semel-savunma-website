@@ -1,5 +1,4 @@
 import { Activity } from "@/components/Activity";
-import { clientApkPath, purchaseStatuses } from "@shared/mobile";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -154,15 +153,15 @@ export default function ClientDashboard() {
 
   return (
     <AccountShell>
-      {user?.role === "user" && rows.some(order => purchaseStatuses.includes(order.status)) && (
+      {user?.role === "user" && (
         <section className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-hairline bg-white p-5">
           <div className="max-w-xl">
             <h2 className="font-display text-xl font-semibold text-ink">Semel Client · Android</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t("acc.mobileHint")}</p>
           </div>
-          <a href={clientApkPath} download className="btn btn--primary btn--sm">
+          <Link href="/hesabim/mobil" className="btn btn--primary btn--sm">
             {t("acc.mobileDownload")} <span aria-hidden="true">↓</span>
-          </a>
+          </Link>
         </section>
       )}
       {/* Prochaine étape : une phrase, une action. */}

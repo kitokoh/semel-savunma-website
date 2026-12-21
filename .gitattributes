@@ -1,3 +1,6 @@
 scripts/semel-mail.sh text eol=lf
 scripts/semel-inbound.sh text eol=lf
 scripts/rollout.sh text eol=lf
+scripts/backup-production.sh text eol=lf
+scripts/test-backup-restore-local.sh text eol=lf
+scripts/test-backup-production.sh text eol=lf

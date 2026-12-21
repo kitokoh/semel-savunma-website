@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { updateAudienceMeasurement } from "./audienceMeasurement";
 import { useI18n } from "@/i18n/I18nProvider";
 
 const COOKIE = "semel_cookie_consent";
 // Bump this when optional tracking purposes or providers change so old choices
 // are asked again under the updated notice.
-const CONSENT_VERSION = 1;
+const CONSENT_VERSION = 2;
 const MAX_AGE = 60 * 60 * 24 * 180;
 
 const COOKIE_PREFERENCES_EVENT = "semel:cookie-preferences";
@@ -46,12 +47,12 @@ type Copy = {
 };
 
 const COPY: Record<string, Copy> = {
-  tr: { title:"Çerez tercihleri", body:"Sitenin çalışması için gerekli çerezleri kullanıyoruz. İsteğe bağlı çerezler yalnızca izninizle etkinleştirilir. Tercihinizi daha sonra değiştirebilirsiniz.", necessary:"Zorunlu", necessaryText:"Güvenlik, oturum ve temel site işlevleri. Her zaman etkin.", analytics:"Analitik", analyticsText:"Site kullanımını ölçmemize yardımcı olur. Şu anda analitik izleyici etkin değildir.", marketing:"Pazarlama", marketingText:"Kampanya ve reklam ölçümü. Şu anda pazarlama izleyicisi etkin değildir.", accept:"Tümünü kabul et", reject:"İsteğe bağlıları reddet", customize:"Tercihleri yönet", save:"Seçimimi kaydet", reopen:"Çerez tercihleri", privacy:"Gizlilik ve güvenlik" },
-  fr: { title:"Préférences cookies", body:"Nous utilisons les cookies nécessaires au fonctionnement du site. Les cookies facultatifs ne sont activés qu’avec votre accord. Vous pourrez modifier votre choix à tout moment.", necessary:"Nécessaires", necessaryText:"Sécurité, session et fonctions essentielles du site. Toujours actifs.", analytics:"Mesure d’audience", analyticsText:"Aide à comprendre l’utilisation du site. Aucun outil de mesure n’est actuellement actif.", marketing:"Marketing", marketingText:"Mesure des campagnes et publicités. Aucun outil marketing n’est actuellement actif.", accept:"Tout accepter", reject:"Tout refuser sauf nécessaire", customize:"Personnaliser", save:"Enregistrer mon choix", reopen:"Préférences cookies", privacy:"Confidentialité et sécurité" },
-  en: { title:"Cookie preferences", body:"We use cookies required for the site to work. Optional cookies are enabled only with your permission. You can change your choice at any time.", necessary:"Necessary", necessaryText:"Security, session and core site functions. Always active.", analytics:"Analytics", analyticsText:"Helps us understand site usage. No analytics tracker is currently active.", marketing:"Marketing", marketingText:"Campaign and advertising measurement. No marketing tracker is currently active.", accept:"Accept all", reject:"Reject optional", customize:"Manage preferences", save:"Save my choice", reopen:"Cookie preferences", privacy:"Privacy and security" },
-  ar: { title:"تفضيلات ملفات تعريف الارتباط", body:"نستخدم ملفات تعريف الارتباط اللازمة لعمل الموقع. لا تُفعّل الملفات الاختيارية إلا بموافقتكم، ويمكنكم تغيير اختياركم في أي وقت.", necessary:"ضرورية", necessaryText:"الأمان والجلسة والوظائف الأساسية للموقع. فعّالة دائمًا.", analytics:"التحليلات", analyticsText:"تساعدنا على فهم استخدام الموقع. لا توجد أداة تحليل مفعّلة حاليًا.", marketing:"التسويق", marketingText:"قياس الحملات والإعلانات. لا توجد أداة تسويق مفعّلة حاليًا.", accept:"قبول الكل", reject:"رفض الاختيارية", customize:"إدارة التفضيلات", save:"حفظ اختياري", reopen:"تفضيلات ملفات تعريف الارتباط", privacy:"الخصوصية والأمان" },
-  ru: { title:"Настройки файлов cookie", body:"Мы используем cookie, необходимые для работы сайта. Необязательные cookie включаются только с вашего согласия. Вы можете изменить выбор в любое время.", necessary:"Обязательные", necessaryText:"Безопасность, сеанс и основные функции сайта. Всегда включены.", analytics:"Аналитика", analyticsText:"Помогает понять использование сайта. Сейчас аналитические средства не активны.", marketing:"Маркетинг", marketingText:"Измерение рекламных кампаний. Сейчас маркетинговые средства не активны.", accept:"Принять все", reject:"Отклонить необязательные", customize:"Настроить", save:"Сохранить выбор", reopen:"Настройки cookie", privacy:"Конфиденциальность и безопасность" },
-  uk: { title:"Налаштування файлів cookie", body:"Ми використовуємо файли cookie, потрібні для роботи сайту. Необов’язкові файли вмикаються лише за вашою згодою. Ви можете змінити вибір у будь-який час.", necessary:"Обов’язкові", necessaryText:"Безпека, сеанс і основні функції сайту. Завжди активні.", analytics:"Аналітика", analyticsText:"Допомагає зрозуміти використання сайту. Зараз аналітичні засоби не активні.", marketing:"Маркетинг", marketingText:"Вимірювання рекламних кампаній. Зараз маркетингові засоби не активні.", accept:"Прийняти всі", reject:"Відхилити необов’язкові", customize:"Налаштувати", save:"Зберегти вибір", reopen:"Налаштування файлів cookie", privacy:"Конфіденційність і безпека" },
+  tr: { title:"Çerez tercihleri", body:"Sitenin çalışması için gerekli çerezleri kullanıyoruz. İsteğe bağlı çerezler yalnızca izninizle etkinleştirilir. Tercihinizi daha sonra değiştirebilirsiniz.", necessary:"Zorunlu", necessaryText:"Güvenlik, oturum ve temel site işlevleri. Her zaman etkin.", analytics:"Analitik", analyticsText:"Google Analytics, herkese açık sayfaların nasıl kullanıldığını ölçer. Reklam özellikleri kapalıdır.", marketing:"Pazarlama", marketingText:"Kampanya ve reklam ölçümü. Şu anda pazarlama izleyicisi etkin değildir.", accept:"Tümünü kabul et", reject:"İsteğe bağlıları reddet", customize:"Tercihleri yönet", save:"Seçimimi kaydet", reopen:"Çerez tercihleri", privacy:"Gizlilik ve güvenlik" },
+  fr: { title:"Préférences cookies", body:"Nous utilisons les cookies nécessaires au fonctionnement du site. Les cookies facultatifs ne sont activés qu’avec votre accord. Vous pourrez modifier votre choix à tout moment.", necessary:"Nécessaires", necessaryText:"Sécurité, session et fonctions essentielles du site. Toujours actifs.", analytics:"Mesure d’audience", analyticsText:"Google Analytics mesure les visites des pages publiques. Les fonctions publicitaires sont désactivées.", marketing:"Marketing", marketingText:"Mesure des campagnes et publicités. Aucun outil marketing n’est actuellement actif.", accept:"Tout accepter", reject:"Tout refuser sauf nécessaire", customize:"Personnaliser", save:"Enregistrer mon choix", reopen:"Préférences cookies", privacy:"Confidentialité et sécurité" },
+  en: { title:"Cookie preferences", body:"We use cookies required for the site to work. Optional cookies are enabled only with your permission. You can change your choice at any time.", necessary:"Necessary", necessaryText:"Security, session and core site functions. Always active.", analytics:"Analytics", analyticsText:"Google Analytics measures visits to public pages. Advertising features are disabled.", marketing:"Marketing", marketingText:"Campaign and advertising measurement. No marketing tracker is currently active.", accept:"Accept all", reject:"Reject optional", customize:"Manage preferences", save:"Save my choice", reopen:"Cookie preferences", privacy:"Privacy and security" },
+  ar: { title:"تفضيلات ملفات تعريف الارتباط", body:"نستخدم ملفات تعريف الارتباط اللازمة لعمل الموقع. لا تُفعّل الملفات الاختيارية إلا بموافقتكم، ويمكنكم تغيير اختياركم في أي وقت.", necessary:"ضرورية", necessaryText:"الأمان والجلسة والوظائف الأساسية للموقع. فعّالة دائمًا.", analytics:"التحليلات", analyticsText:"يقيس Google Analytics الزيارات إلى الصفحات العامة. ميزات الإعلانات معطّلة.", marketing:"التسويق", marketingText:"قياس الحملات والإعلانات. لا توجد أداة تسويق مفعّلة حاليًا.", accept:"قبول الكل", reject:"رفض الاختيارية", customize:"إدارة التفضيلات", save:"حفظ اختياري", reopen:"تفضيلات ملفات تعريف الارتباط", privacy:"الخصوصية والأمان" },
+  ru: { title:"Настройки файлов cookie", body:"Мы используем cookie, необходимые для работы сайта. Необязательные cookie включаются только с вашего согласия. Вы можете изменить выбор в любое время.", necessary:"Обязательные", necessaryText:"Безопасность, сеанс и основные функции сайта. Всегда включены.", analytics:"Аналитика", analyticsText:"Google Analytics измеряет посещаемость общедоступных страниц. Рекламные функции отключены.", marketing:"Маркетинг", marketingText:"Измерение рекламных кампаний. Сейчас маркетинговые средства не активны.", accept:"Принять все", reject:"Отклонить необязательные", customize:"Настроить", save:"Сохранить выбор", reopen:"Настройки cookie", privacy:"Конфиденциальность и безопасность" },
+  uk: { title:"Налаштування файлів cookie", body:"Ми використовуємо файли cookie, потрібні для роботи сайту. Необов’язкові файли вмикаються лише за вашою згодою. Ви можете змінити вибір у будь-який час.", necessary:"Обов’язкові", necessaryText:"Безпека, сеанс і основні функції сайту. Завжди активні.", analytics:"Аналітика", analyticsText:"Google Analytics вимірює відвідування загальнодоступних сторінок. Рекламні функції вимкнено.", marketing:"Маркетинг", marketingText:"Вимірювання рекламних кампаній. Зараз маркетингові засоби не активні.", accept:"Прийняти всі", reject:"Відхилити необов’язкові", customize:"Налаштувати", save:"Зберегти вибір", reopen:"Налаштування файлів cookie", privacy:"Конфіденційність і безпека" },
 };
 
 function readConsent(): Consent | null {
@@ -61,7 +62,7 @@ function readConsent(): Consent | null {
   try {
     const value = JSON.parse(decodeURIComponent(raw)) as Consent;
     if (value.version !== CONSENT_VERSION || typeof value.analytics !== "boolean" || typeof value.marketing !== "boolean" || !Number.isFinite(value.savedAt)) return null;
-    if (Date.now() - value.savedAt > MAX_AGE * 1000) return null;
+    if (value.savedAt > Date.now() || Date.now() - value.savedAt >= MAX_AGE * 1000) return null;
     return value;
   } catch { return null; }
 }
@@ -81,6 +82,28 @@ export default function CookieConsent({ showFloatingShortcut = true }: { showFlo
   const [expanded, setExpanded] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
+  const [path] = useLocation();
+
+  useEffect(() => {
+    let expiry: number | undefined;
+    function refresh() {
+      window.clearTimeout(expiry);
+      const saved = readConsent();
+      updateAudienceMeasurement(saved?.analytics === true, window.location);
+      if (saved) {
+        const remaining = saved.savedAt + MAX_AGE * 1000 - Date.now();
+        expiry = window.setTimeout(refresh, Math.min(remaining, 24 * 60 * 60 * 1000));
+      }
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      window.clearTimeout(expiry);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [path, consent]);
 
   useEffect(() => {
     const saved = readConsent();
@@ -130,6 +153,7 @@ export default function CookieConsent({ showFloatingShortcut = true }: { showFlo
     const value: Consent = { version: CONSENT_VERSION, analytics: nextAnalytics, marketing: nextMarketing, savedAt: Date.now() };
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(value))}; Path=/; Max-Age=${MAX_AGE}; SameSite=Lax${secure}`;
+    updateAudienceMeasurement(nextAnalytics && readConsent()?.analytics === true, window.location);
     setConsent(value);
     setVisible(false);
     setExpanded(false);

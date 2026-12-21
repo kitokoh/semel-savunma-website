@@ -1,57 +1,24 @@
-# Plan d’exécution SEMEL Savunma
+# Suivi de livraison SEMEL — 21 décembre 2026
 
-## Priorités et critères de sortie
+## Point de reprise
 
-### P0 — Alignement et sûreté des données
+Production contrôlée sur [le domaine turc](https://semelsavunma.com.tr/api/health), version `v2026.12.21-1`, révision `e5a23e6`, base saine, 62 migrations sur 62. Le domaine .com attend toujours la décision de bascule. Toujours relire ces valeurs au redémarrage.
 
-- `main` local et `origin/main` sont alignés sur `43fd8b2` après revue/fusion des branches.
-- La CI protège les migrations ; aucun reset ni écrasement par seeder en production.
-- Avant release : dump validé, migration examinée, chemin de retour défini et health check effectué.
-- **À prouver :** restauration d’une sauvegarde hors production et réussite réelle d’un déploiement tagué. Le run CI observé a ignoré le job deploy.
-- Corriger l’écart live `.com.tr` : admin `v2026.12.19-2` / `ef116a17e90e`, API health `dev/local`, release `v2026.12.19-3` disponible. Le workflow a maintenant un script de persistance à valider en CI puis à appliquer lors d’une release.
+| Étape | Preuve obtenue | Suite |
+|---|---|---|
+| Réconciliation du dépôt | Les PR #52 et #53 couvraient des changements Mailbox repris dans les fusions suivantes. Les PR #58 et #59 ont rejoint main, CI verte sur `5d3b196`. | Conserver le travail local non publié. Comparer main et la production avant de choisir un tag inédit. |
+| Accès administrateur | Les deux boîtes du VDS ont chargé dans Chrome. Le catalogue a ouvert une fiche puis le zoom. | Vérifier la reprise de session après livraison de #58 et le changement de langue. |
+| Restauration | Exercice avec deux dépôts Restic locaux, PostgreSQL 17 et données synthétiques réussi. | Dépôt B2 et plafonds à vérifier, accès de sauvegarde séparé à configurer, essai manuel puis restauration externe contrôlée. La programmation est en pause. |
+| Confidentialité et catalogue | Suppression du chargement initial de Google Analytics, accès à la fiche commune depuis le panier et le récapitulatif. | Vérifier le navigateur en production après publication, avec refus puis acceptation. |
+| Client Android | Le raccourci client mène à la page authentifiée. Le dernier déploiement web a conservé les APK de `76c8da5`. | Vérifier le téléchargement avec chaque rôle et l’installation sur un téléphone. Vérifier la continuité de signature avant remplacement des APK. |
+| Stock | Le solde liste les mouvements déjà enregistrés. Le catalogue liste les références actives. | Tester compte opérateur, filtre de référence, localisation, premier mouvement, photo et scan. Vérifier la navigation au-delà des 200 soldes. |
+| Notifications | Le courrier VDS est connecté. FCM et WhatsApp sont à configurer dans l’administration. | Confirmer une réception sur chaque canal autorisé. |
+| Prospection | La PR #59 fournit une veille agricole civile manuelle. | Le suivi par navigateur ne constitue pas un CRM partagé. Étudier les sources et les permissions avant le raccordement des dossiers et campagnes. |
+| Gestion commerciale | Commandes, devis et historique existent. | Poursuivre les contrôles de proforma, signature, fabrication, export et SAV. Décision attendue concernant la facturation fiscale. |
 
-### P1 — Parcours produit, client et stock
+## Mode de reprise
 
-- Fiche produit/zoom accessibles depuis chaque liste de commandes, devis et tarifs web ; changements de cette branche : quatre listes.
-- Reproduire le chargement des stocks sur téléphone avec dernière APK, rôle stock, API `.com.tr` et données réelles de test.
-- Valider création de produit, photo/vidéo, galerie/caméra, emplacement, quantité entrante/sortante, code barre et mouvement historisé.
-- Ficher les versions des deux APK et l’accès de téléchargement selon le rôle.
-
-### P2 — Livraison des notifications
-
-- Configurer et tester réception d’e-mail VDS ; examiner SPF/DKIM/DMARC et retour d’erreur.
-- Enregistrer les appareils FCM puis envoyer une notification de test à chaque flavor ; confirmer réception foreground/background.
-- Compléter WhatsApp Cloud API, modèles approuvés, consentement et retour d’état.
-- Le relais e-mail VDS est marqué connecté et le fondateur rapporte des envois réussis. Si un message précis manque, examiner son événement dans l’admin ; Resend marketing est un canal séparé.
-- Une valeur « connecté » ne remplace pas la preuve sur destinataire test.
-
-### P3 — Administration et releases
-
-- Améliorer la densité, cohérence, erreurs et navigation des pages admin selon `ADMIN_UX_REDESIGN.md`.
-- Conserver la version déployée/commit/dernière release dans le dashboard.
-- Si l’on ajoute un bouton de mise à jour admin : authentification super-admin, release GitHub publiée/validée, maintenance, sauvegarde, migrations additives, APK si modifiés, health check et rollback. Ne pas accepter un SHA arbitraire.
-- Ne pas confondre merge `main`, création de release, compilation APK, publication d’APK et mise en production.
-
-### P4 — Prospection, conformité et visibilité
-
-- Intégrer `services/semel_ai` seulement après préproduction et revue permissions/consentement.
-- Décider e-Fatura vs export comptable et paiement carte vs virement.
-- Vérifier Google Business/Search Console dans le compte autorisé ; confirmer avant publication et mesurer après.
-- Essayer le déclenchement d’avis sans bloquer ni harceler l’utilisateur ; vérifier consentement cookies en réseau.
-
-## État de ce passage
-
-- Branche de travail : `codex/product-details-all-lists`, créée depuis `main` aligné.
-- Ajout en cours des ouvertures de fiche produit dans quatre listes (voir `CHANGELOG_IMPLEMENTATION.md`).
-- TypeScript et 377 tests passent ; build frontend et serveur validés. Le build frontend conserve un avertissement existant sur le bundle principal >500 Ko.
-- Flutter : 22 tests réussis ; i18n : 6 langues / 1 032 clés. Le catalogue distant est à 0/3 564 pour UK.
-- `.com.tr` vérifié dans Chrome : vitrine/admin accessibles, base `ok`, 62/62 migrations. L’API et l’admin ne concordent pas sur la version. E-mail VDS connecté ; FCM et WhatsApp à configurer.
-- Aucun déploiement, changement de base, DNS ou secret de production n’a été effectué.
-
-## Ordre restant
-
-1. Valider le script de version persistante en CI, intégrer la branche, puis livrer une release `.com.tr` et vérifier `/api/health`.
-2. Tester les quatre ouvertures produit en local et en production après livraison.
-3. Reproduire le chargement des stocks sur le téléphone avec un compte magasin ; valider photo, emplacement, détails et mouvements.
-4. Configurer FCM/WhatsApp et confirmer une notification reçue sur chaque canal.
-5. Restaurer une sauvegarde dans un environnement isolé, puis fermer les décisions finance/conformité de l’audit.
+1. Relever la branche, les changements non validés et les opérations GitHub en cours. Si un déploiement est déjà lancé, le suivre sans le relancer.
+2. Comparer la révision exacte de la version publique, le tag et le dernier commit vérifié. Ne jamais livrer une ancienne version à cause d’une note datée.
+3. Utiliser une release autorisée. Les changements web conservent la paire Android vérifiée. Contrôler les migrations, la sauvegarde avant déploiement, les permissions et la santé après bascule.
+4. Consigner chaque résultat dans [le rapport](RAPPORT_TESTS.md), conserver les obstacles externes et avancer sur les tâches indépendantes.
