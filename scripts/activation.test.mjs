@@ -124,6 +124,15 @@ function fixture(t, {changed = false, probeOnly = false} = {}) {
     const measured = exec(dest, script);
     assert.equal(measured.status, 0, measured.stderr);
     assert.match(measured.stdout.trim(), /^62:[0-9a-f]{64}:unconfirmed$/);
+    if (process.platform === "linux") {
+      const diagnostic = script.replaceAll("$release/drizzle/migrations", "./drizzle/migrations");
+      const checked = exec(dest, diagnostic.replace("cat before", "cat after"));
+      assert.equal(checked.status, 0, checked.stderr);
+      assert.match(checked.stdout.trim(), /:unconfirmed:unmatched0$/);
+      const mismatch = exec(dest, diagnostic.replace("cat before", "sed '1s/|.*/|changed/' after"));
+      assert.equal(mismatch.status, 0, mismatch.stderr);
+      assert.match(mismatch.stdout.trim(), /:unconfirmed:changed1,unmatched1$/);
+    }
     for (const invalid of [false, true]) {
       const report = invalid ? measured.stdout.replace(/:[a-f0-9]{64}:/, ":"+"0".repeat(64)+":") : measured.stdout;
       const result = spawnSync(process.platform === "win32" ? "python" : "python3",
