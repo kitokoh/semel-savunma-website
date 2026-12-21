@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-import mail_bridge as mail
+from mail_test_support import mail, windows_fixture_flags
 
 
 class MailTests(unittest.TestCase):
@@ -15,6 +15,7 @@ class MailTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
+        windows_fixture_flags(self, mail, root)
         for key, value in {"MAIL": root, "STATE": root, "LOGS": [root / "mail.log"]}.items():
             p = patch.object(mail, key, value)
             p.start()

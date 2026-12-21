@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import mail_bridge as mail
+from mail_test_support import mail, windows_fixture_flags
 
 
 class InboxNoticeTests(unittest.TestCase):
@@ -12,6 +12,7 @@ class InboxNoticeTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
+        windows_fixture_flags(self, mail, root)
         for key in ("MAIL", "STATE"):
             replacement = patch.object(mail, key, root)
             replacement.start()

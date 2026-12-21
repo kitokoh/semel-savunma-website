@@ -1680,14 +1680,15 @@ export async function unregisterPushDevice(userId: string, token: string) {
   return { ok: true };
 }
 
-export async function listPushDevicesForUser(userId: string) {
+export async function listPushDevicesForUser(userId: string, app?: "client" | "stock") {
   return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
-    .where(eq(pushDevices.userId, userId));
+    .where(and(eq(pushDevices.userId, userId), app ? eq(pushDevices.app, app) : undefined));
 }
 
 export async function listAdminPushDevices() {
   return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
-    .innerJoin(users, eq(pushDevices.userId, users.id)).where(eq(users.role, "admin"));
+    .innerJoin(users, eq(pushDevices.userId, users.id))
+    .where(and(eq(users.role, "admin"), eq(pushDevices.app, "stock")));
 }
 
 export async function removePushDevicesById(ids: string[]) {

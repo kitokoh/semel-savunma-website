@@ -142,7 +142,8 @@ async function variantePropre(urlOrigine: string): Promise<string> {
   const connu = taillesParOrigine.get(urlOrigine);
   if (connu) return connu;
   let choix = urlOrigine;
-  for (let essai = 0; essai < 3 && choix === urlOrigine; essai++) {
+  await pause(300);
+  for (let essai = 0; essai < 6 && choix === urlOrigine; essai++) {
     try {
       const base = (urlOrigine.split("/").pop() ?? "").replace(/\.[a-z0-9]+$/i, "");
       const r = await fetch(
@@ -164,7 +165,7 @@ async function variantePropre(urlOrigine: string): Promise<string> {
     } catch {
       /* nouvel essai */
     }
-    if (choix === urlOrigine) await pause(500 * (essai + 1));
+    if (choix === urlOrigine) await pause(1000 * (essai + 1));
   }
   // seul un vrai résultat est mis en cache : un échec sera retenté au prochain passage
   if (choix !== urlOrigine) {
@@ -254,7 +255,7 @@ async function principal() {
   mkdirSync(tmp, { recursive: true });
 
   let fait = 0;
-  const CONCURRENCE = 4;
+  const CONCURRENCE = 2;
   async function traiter(nsn: string) {
     const fiches = parNsn.get(nsn) ?? [];
     const page = pages.get(nsn)!;
@@ -278,6 +279,7 @@ async function principal() {
       noms.push(url);
       if (!REFAIRE && existsSync(cheminPublic)) continue;
       if (REFAIRE && !existsSync(cheminPublic)) continue;
+      if (REFAIRE && existsSync(cheminPublic) && taillesParOrigine.get(photos[i])) continue;
       const propre = await variantePropre(photos[i]);
       if (DRY) {
         console.log(`[dry] ${nsn} → ${url} (${propre})`);

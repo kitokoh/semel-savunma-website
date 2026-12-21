@@ -1,3 +1,4 @@
+import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
@@ -338,6 +339,27 @@ const productsRouter = router({
       throw e;
     }
   }),
+
+  /**
+   * Parité avec le site fournisseur kkairis.com : liste ce que kkairis publie
+   * et que notre catalogue ne contient pas encore, et pré-remplit la fiche.
+   * Lecture seule — aucune fiche n'est créée ici.
+   */
+  kkairisComparer: adminProcedure
+    .input(z.object({ limite: z.number().int().min(0).max(5000).optional() }))
+    .query(({ input }) => comparerAvecKkairis(input.limite ?? 0)),
+
+  kkairisBrouillon: adminProcedure
+    .input(z.object({ url: z.string().url().max(300) }))
+    .query(async ({ input }) => {
+      const url = input.url;
+      if (!/^https:\/\/kkairis\.com\/product\//i.test(url)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Page kkairis attendue (/product/…)." });
+      }
+      const resultat = await brouillonDepuisKkairis(url);
+      if (!resultat) throw new TRPCError({ code: "NOT_FOUND", message: "Page kkairis illisible." });
+      return resultat;
+    }),
 
   /** Page de catalogue : filtre par rameau, recherche NSN/P/N, pagination. */
   paged: publicProcedure
