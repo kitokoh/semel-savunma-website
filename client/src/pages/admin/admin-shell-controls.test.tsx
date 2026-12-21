@@ -151,7 +151,8 @@ test("profile supplies a return-focus target and never suppresses the consent no
 test("groups the existing admin destinations once in the same nav used by desktop and the drawer", () => {
   const groups = [
     ["adm.navCommunication", "/admin/communication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/emails"],
-    ["adm.navMain", "/admin/prospection-agricole", "/admin/talepler", "/admin/siparisler", "/admin/messages"],
+    ["adm.navMain", "/admin/talepler", "/admin/siparisler", "/admin/messages"],
+    ["adm.navProspecting", "/admin/prospection-agricole"],
     ["adm.navCatalog", "/admin/urunler", "/admin/prix", "/admin/terminoloji"],
     ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
     ["adm.navAdministration", "/admin/kullanicilar", "/admin/reglages", "/admin/integrations", "/admin/analiz", "/admin/denetim", "/admin/historique"],

@@ -4,6 +4,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { integrationSurface } from "./IntegrationPresentation";
+import AgriculturalTenderSources from "./AgriculturalTenderSources";
 import { AgricultureTedSoundControls } from "./AdminAgricultureTedAlerts";
 
 const labels = {
@@ -90,12 +91,6 @@ function safeTedNotice(row: TedOpportunity): boolean {
     row.officialNoticeUrl === "https://ted.europa.eu/fr/notice/" + row.publicationNumber + "/html";
 }
 
-const MANUAL_REGIONS = [
-  { label: "France · BOAMP", href: "https://www.boamp.fr/pages/donnees-ouvertes-et-api/" },
-  { label: "UK · Find a Tender", href: "https://www.gov.uk/government/publications/open-contracting" },
-  { label: "Canada · CanadaBuys", href: "https://canadabuys.canada.ca/en/procurement-and-contracting-data" },
-] as const;
-
 type TedStatus = {
   state: "off" | "ready" | "blocked";
   enabled: boolean; canManage: boolean; nextRunAt: number | null; lastRun: TedRun | null;
@@ -174,12 +169,7 @@ export function AgriculturalTedIntegrationView({
               </li>
             )}</ul>}
     </div>
-    <details className="border-t border-paper/15 pt-4 text-sm">
-      <summary className="cursor-pointer font-semibold">{copy.manual}</summary>
-      <ul className="mt-2 flex flex-wrap gap-3">
-        {MANUAL_REGIONS.map(({ label, href }) => <li key={href}><a href={href} target="_blank" rel="noopener noreferrer" className="text-brand-soft underline">{label}</a></li>)}
-      </ul>
-    </details>
+    <AgriculturalTenderSources locale={locale} />
   </section>;
 }
 

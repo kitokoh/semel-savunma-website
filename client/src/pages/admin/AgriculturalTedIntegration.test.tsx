@@ -63,7 +63,7 @@ test("retained notice links match the fixed TED adapter and manual references ca
   ];
   const html = renderToStaticMarkup(<View {...baseline} configuration={{ ...baseline.configuration, enabled: true, state: "ready", lastRun: run }} activity={[run]} notices={notices} />);
   expect(html).toContain(good.officialNoticeUrl);
-  expect(html).toContain("Sources manuelles hors veille");
+  expect(html).toContain("Consultation manuelle · non connectée");
   expect(html).toContain("/admin/prospection-agricole#agricultural-tenders-title");
   expect(html).not.toContain("example.invalid");
 });

@@ -440,6 +440,7 @@ export const ukStrings = {
   "adm.statsError": "Не вдалося завантажити статистику.",
   "adm.quoteVsOrder": "Запити та замовлення",
   "adm.navMain": "Операції",
+  "adm.navProspecting": "Пошук можливостей",
   "adm.navCatalog": "Каталог",
   "adm.navContent": "Вміст сайту",
   "adm.navSystem": "Система",
