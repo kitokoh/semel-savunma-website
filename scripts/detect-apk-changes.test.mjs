@@ -143,7 +143,9 @@ test("web dependencies and unrelated workflow edits differ from APK build/toolch
   assert.equal(decision(apiDependency, { before: workflowChange }).apk, true);
   const transfer = update({ ".github/workflows/ci.yml": workflow.replace("stock.apk", "stock-new.apk") });
   assert.equal(decision(transfer, { before: apiDependency }).apk, true);
-  assert.equal(decision(update({ "scripts/rollout.sh": "changed artifact policy" }), { before: transfer }).apk, true);
+  const rollout = update({ "scripts/rollout.sh": "changed artifact policy" });
+  assert.equal(decision(rollout, { before: transfer }).apk, true);
+  assert.equal(decision(update({ "scripts/activate-release.sh": "changed pair activation" }), { before: rollout }).apk, true);
 });
 
 test("production release and dispatch retain only the real verified unchanged APK source", t => {

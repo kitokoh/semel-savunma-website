@@ -124,9 +124,10 @@ jobs:
 
       - name: Verify Android deployment policy
         run: |
-          node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs
+          node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs scripts/activation.test.mjs scripts/mailbox-diagnostic.test.mjs
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
+          python3 -B -m unittest discover -s scripts -p 'test_mailbox_notices.py'
 
       - name: Typecheck
         run: pnpm typecheck
@@ -470,7 +471,7 @@ jobs:
           }
 
           ssh "${ssh_options[@]}" "$VPS_USER@$VPS_HOST" \
-            "set -e; tar -xzf '$remote_archive' -C '$release'; test -s '$release/docker-compose.production.yml'; test -s '$release/scripts/rollout.sh'; rm -f '$remote_archive'"
+            "set -e; tar -xzf '$remote_archive' -C '$release'; test -s '$release/docker-compose.production.yml'; test -s '$release/scripts/rollout.sh'; test -s '$release/scripts/activate-release.sh'; rm -f '$remote_archive'"
 
           if [[ "$APK_CHANGED" == "true" ]]; then
             for apk in mobile-artifact/semel-stock-test.apk mobile-artifact/semel-client-test.apk; do
@@ -494,134 +495,16 @@ jobs:
           APK_CHANGED: ${{ needs.build-and-test.outputs.apk }}
           APK_RETAINED: ${{ needs.build-and-test.outputs.retained }}
         run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$GITHUB_REF_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$ ]]
           [[ "$APK_CHANGED" == "true" || "$APK_CHANGED" == "false" ]]
           [[ -z "$APK_RETAINED" || "$APK_RETAINED" =~ ^[0-9a-f]{40}$ ]]
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA' '$APK_CHANGED' '$GITHUB_REF_NAME' '$APK_RETAINED'" <<'REMOTE'
-          set -euo pipefail
-          release_sha="$1"
-          apk_changed="$2"
-          release_tag="$3"
-          apk_retained="$4"
-          [[ "$release_sha" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$release_tag" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$ ]]
-          if [[ "$apk_changed" == "false" ]]; then
-            [[ "$apk_retained" =~ ^[0-9a-f]{40}$ ]]
-            active="$(python3 "/opt/semel/releases/$release_sha/scripts/check-retained-apks.py" /opt/semel/downloads/mobile)"
-            [[ "$active" == "$apk_retained" ]] || { echo "The verified APK pair changed before activation." >&2; exit 1; }
-          else
-            [[ "$apk_changed" == "true" ]]
-          fi
-          cd "/opt/semel/releases/$release_sha"
-          android_source="$apk_retained"
-          if [[ "$apk_changed" == "true" ]]; then android_source="$release_sha"; fi
-          python3 -B scripts/android_manifests.py prepare "$android_source" "$apk_changed"
-          python3 "/opt/semel/releases/$release_sha/scripts/persist-production-release.py" "$release_tag" "$release_sha"
-          compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
-          mkdir -p /opt/semel/backups
-          mkdir -p /opt/semel/downloads/mobile/releases
-          # The app runs as an unprivileged user and only needs to traverse
-          # these directories to resolve the two fixed APK symlinks. Do not
-          # grant directory listing access to other local users on the VDS.
-          chmod 711 /opt/semel/downloads/mobile /opt/semel/downloads/mobile/releases
-          if [[ "$apk_changed" == "true" ]]; then
-            stock="/opt/semel/downloads/mobile/releases/$release_sha.apk"
-            client="/opt/semel/downloads/mobile/releases/$release_sha-client.apk"
-            test -s "$stock" && test -s "$client"
-            chmod 644 "$stock" "$client"
-            python3 -c 'import sys,zipfile; [zipfile.ZipFile(p).testzip() is None or sys.exit(1) for p in sys.argv[1:]]' "$stock" "$client"
-            cd /opt/semel/downloads/mobile
-            old_stock="$(readlink latest.apk 2>/dev/null || true)"
-            old_client="$(readlink latest-client.apk 2>/dev/null || true)"
-            restore_apks() {
-              if [[ -n "$old_stock" ]]; then ln -sfn "$old_stock" latest.apk.restore && mv -Tf latest.apk.restore latest.apk; else rm -f latest.apk; fi
-              if [[ -n "$old_client" ]]; then ln -sfn "$old_client" latest-client.apk.restore && mv -Tf latest-client.apk.restore latest-client.apk; else rm -f latest-client.apk; fi
-            }
-            trap 'status=$?; if [[ $status -ne 0 ]]; then restore_apks; fi; exit "$status"' EXIT
-            ln -sfn "releases/$release_sha.apk" latest.apk.next && mv -Tf latest.apk.next latest.apk
-            ln -sfn "releases/$release_sha-client.apk" latest-client.apk.next && mv -Tf latest-client.apk.next latest-client.apk
-          else
-            test -s /opt/semel/downloads/mobile/latest.apk
-            test -s /opt/semel/downloads/mobile/latest-client.apk
-          fi
-          cd "/opt/semel/releases/$release_sha"
-          export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
-          "${compose[@]}" up -d db
-          docker image inspect semel-app:latest semel-migrate:latest >/dev/null
-          "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
-          "${compose[@]}" --profile tools run --rm migrate
-          bash scripts/rollout.sh "$release_sha"
-          echo "Deployment target host: $(hostname -f)"
-          echo "Deployment target addresses: $(hostname -I)"
-          echo "Active release: $(readlink -f /opt/semel/current)"
-          echo "App port health: $(curl --silent --show-error http://127.0.0.1:3000/api/health)"
-          echo "IP HTTPS health: $(curl --silent --insecure --show-error https://193.111.76.178/api/health)"
-          echo "Domain HTTPS health: $(curl --silent --insecure --show-error --resolve semelsavunma.com.tr:443:127.0.0.1 https://semelsavunma.com.tr/api/health)"
-          if [[ "$apk_changed" == "true" ]]; then trap - EXIT; fi
-          REMOTE
-      - name: Apply and confirm database migrations
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-        run: |
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA'" <<'REMOTE'
-          set -euo pipefail
-          cd "/opt/semel/releases/$1"
-          compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
-          echo "Applying ordered PostgreSQL migrations from $(pwd)"
-          "${compose[@]}" --profile tools run --rm migrate
-          echo "Migration ledger after run:"
-          "${compose[@]}" exec -T db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM drizzle.__drizzle_migrations"'
-          REMOTE
-
-      - name: Ensure the delivered release is the active app
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-        run: |
-          ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -s -- '$GITHUB_SHA' '$GITHUB_REF_NAME'" <<'REMOTE'
-          set -euo pipefail
-          release_sha="$1"
-          release_tag="$2"
-          export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
-          cd "/opt/semel/releases/$release_sha"
-          compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
-          "${compose[@]}" up -d --no-deps --force-recreate app
-          # Check as the actual application user, not as root on the host.
-          # This catches missing APKs and host/container permission drift.
-          "${compose[@]}" exec -T app sh -lc '
-            set -eu
-            for apk in /opt/semel/downloads/mobile/latest.apk /opt/semel/downloads/mobile/latest-client.apk; do
-              test -r "$apk" && test -s "$apk" || { echo "APK missing or unreadable by app: $apk" >&2; exit 1; }
-              echo "Readable APK: $apk -> $(readlink -f "$apk")"
-            done
-          '
-          ready=false
-          for attempt in $(seq 1 45); do
-            health_status=$(curl --silent --output /tmp/semel-health.json --write-out '%{http_code}' http://127.0.0.1:3000/api/health || true)
-            client_status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/api/admin/mobile/client/latest.apk || true)
-            if [[ "$health_status" == "200" ]] && grep -q '"status":"ok"' /tmp/semel-health.json && [[ "$client_status" == "401" ]]; then
-              ready=true
-              break
-            fi
-            sleep 2
-          done
-          [[ "$ready" == "true" ]] || { cat /tmp/semel-health.json || true; echo "New app release failed local health or client APK route."; exit 1; }
-          curl --silent --show-error http://127.0.0.1:3000/api/health | jq -e --arg sha "$release_sha" '.ok == true and .db.status == "ok" and .version.commit == $sha'
-          expected_release="/opt/semel/releases/$release_sha"
-          [[ -d "$expected_release" && ! -L "$expected_release" ]] || { echo "Release directory is missing or is not a real directory: $expected_release" >&2; exit 1; }
-          rm -f /opt/semel/current.next
-          ln -sT "$expected_release" /opt/semel/current.next
-          mv -Tf /opt/semel/current.next /opt/semel/current
-          active_link="$(readlink /opt/semel/current)"
-          [[ "$active_link" == "$expected_release" ]] || { echo "Active release symlink mismatch: $active_link" >&2; exit 1; }
-          active_release="$(readlink -f /opt/semel/current)"
-          [[ "$active_release" == "$expected_release" ]] || { echo "Active release mismatch: $active_release" >&2; exit 1; }
-          echo "Active release: $active_release"
-          echo "Local app health: $(cat /tmp/semel-health.json)"
-          echo "Local client APK route: HTTP $client_status"
-          REMOTE
+          # Never pipe shell source through SSH to a command running Compose.
+          # Even a zero exit status must have the final proof for this commit.
+          ssh -n -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" "bash '/opt/semel/releases/$GITHUB_SHA/scripts/activate-release.sh' '$GITHUB_SHA' '$APK_CHANGED' '$GITHUB_REF_NAME' '$APK_RETAINED'" |
+            awk -v expected="SEMEL_ACTIVATED=$GITHUB_SHA" '{print; last=$0} END {if (last != expected) exit 1}'
 
       - name: Inspect deployed VDS and local routes
         env:
@@ -637,14 +520,6 @@ jobs:
             echo "VDS host: $(hostname -f)"
             echo "VDS addresses: $(hostname -I)"
             [[ -d "$expected_release" && ! -L "$expected_release" ]] || { echo "Expected release directory is missing: $expected_release" >&2; exit 1; }
-            active_release="$(readlink -f /opt/semel/current)"
-            active_link="$(readlink /opt/semel/current)"
-            if [[ "$active_link" != "$expected_release" || "$active_release" != "$expected_release" ]]; then
-              echo "Reconciling active release pointer: link=$active_link resolved=$active_release expected=$expected_release"
-              rm -f /opt/semel/current.next
-              ln -sT "$expected_release" /opt/semel/current.next
-              mv -Tf /opt/semel/current.next /opt/semel/current
-            fi
             for attempt in $(seq 1 10); do
               active_link="$(readlink /opt/semel/current)"
               active_release="$(readlink -f /opt/semel/current)"

@@ -22,15 +22,34 @@ wait_ready() {
 wait_mailbox() {
   local container=$1
   for i in {1..15}; do
-    # Probe from the actual unprivileged app container, not the host. The
-    # Unix endpoint emits only a status and never reads or sends any mail.
+    # Exercise readiness and the actual counters as the unprivileged app.
+    # Never read messages, send mail or print the response body.
     if docker exec "$container" node -e '
-      const req=require("node:http").request({socketPath:"/bridge/mail.sock",path:"/health",method:"HEAD"},res=>{
-        res.resume(); process.exitCode=res.statusCode===204?0:1;
-      });
-      req.on("error",()=>{process.exitCode=1;});
-      req.setTimeout(2500,()=>{req.destroy();process.exitCode=1;});
-      req.end();
+      const http = require("node:http");
+      const timer = setTimeout(() => process.exit(1), 5000);
+      function probe(method, path, body) {
+        return new Promise((resolve, reject) => {
+          const headers = body ? {"Content-Type":"application/json","Content-Length":Buffer.byteLength(body)} : {};
+          const req = http.request({socketPath:"/bridge/mail.sock", method, path, headers}, res => {
+            if (res.statusCode !== (body ? 200 : 204)) { res.destroy(); reject(); return; }
+            let data = "";
+            res.on("data", chunk => {
+              data += chunk;
+              if (data.length > 4096) { res.destroy(); reject(); }
+            });
+            res.on("error", reject);
+            res.on("end", () => resolve(data));
+          });
+          req.on("error", reject);
+          req.end(body);
+        });
+      }
+      (async () => {
+        await probe("HEAD", "/health");
+        const counts = JSON.parse(await probe("POST", "/", JSON.stringify({action:"inboxNotices"})));
+        if (!["generation","info","contact"].every(k => Number.isSafeInteger(counts[k]) && counts[k] >= 0)) throw Error();
+        clearTimeout(timer);
+      })().catch(() => process.exit(1));
     '; then return 0; fi
     sleep 2
   done
@@ -51,6 +70,11 @@ api_caddyfile="${PWD}/Caddyfile.production"
 bash scripts/ensure-leopardo-api-caddy-route.sh prepare "${api_caddyfile}"
 if [[ ! -f /var/log/mail.log.1 ]]; then export SEMEL_PREVIOUS_MAIL_LOG=/dev/null; fi
 dc up -d --no-deps --force-recreate mailbox
+bridge_source="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/mail_bridge.py"}}{{.Source}}{{end}}{{end}}' "$(dc ps -q mailbox)")"
+[[ "$bridge_source" == "/opt/semel/releases/$sha/scripts/mail_bridge.py" ]] || {
+  echo "Mailbox is not running from the selected release." >&2
+  exit 1
+}
 if [[ -n "$(dc ps -q caddy)" ]]; then
   candidate="semel-next-${sha:0:12}-$$"
   echo "Starting candidate $candidate for release $sha"
