@@ -43,8 +43,10 @@ PostgreSQL/médias ne les couvre pas ; ne pas les transférer implicitement.
   viennent de la base restaurée. Ne pas éditer les lignes à la main. Les
   préférences de lecture/son propres à un navigateur ne sont pas un état serveur
   à restaurer ; réautoriser le son dans l’onglet de l’administration si nécessaire.
-- **Cadence** : un passage par jour UTC à partir de 06 h 00 UTC, sans rattrapage
-  des jours manqués ni relance du même jour après un échec. L’historique permet
+- **Cadence** : un passage du lundi au vendredi à 05 h 00, heure d’Istanbul
+  (`Europe/Istanbul`), sans calendrier férié. La clé de date UTC en base est
+  conservée ; aucun passage le week-end, ni rattrapage des jours manqués ou
+  nouvelle tentative le même jour après échec. L’historique permet
   de distinguer des avis retenus, un résultat vide et un échec ; la réussite
   du site ou d’un test de son ne prouve pas la réussite du contrôle TED.
 
@@ -82,7 +84,7 @@ concurrente ; réserver aussi ce créneau pour la bascule et les vérifications.
    l’ancien travailleur ; garder sa veille fermée et ses écritures suspendues.
 5. **Réactiver uniquement sur l’hôte choisi.** Comparer le dernier jour TED
    réclamé avec la copie finale ; si un passage du jour n’est pas vérifiable,
-   attendre le prochain jour UTC à 06 h avant de réactiver. Après autorisation,
+   attendre le prochain lundi à vendredi à 05 h 00 (heure d’Istanbul) avant de réactiver. Après autorisation,
    ouvrir le verrou hôte, vérifier l’application et cliquer **Activer la
    veille TED** avec le compte super-administrateur. Contrôler le prochain
    passage, puis son résultat dans l’historique ; ne pas créer un envoi ou
@@ -110,7 +112,7 @@ sur les deux hôtes avant d’intervenir. Ne jamais repointer vers une base
 obsolète après acceptation d’écritures sur la cible : figer les écritures,
 réconcilier/restaurer la base faisant autorité, puis vérifier l’hôte de retour
 avant d’y rouvrir la veille. Si le dernier jour TED n’est pas attesté, attendre le
-prochain jour UTC à 06 h. Conserver la source de retour intacte et ne supprimer
+prochain passage éligible à 05 h 00, heure d’Istanbul. Conserver la source de retour intacte et ne supprimer
 aucune copie jusqu’à validation de la reprise.
 
 Voir aussi le [périmètre et la recette TED](./civilian-agriculture-ted-proof.md)

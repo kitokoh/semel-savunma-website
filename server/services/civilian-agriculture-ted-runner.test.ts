@@ -4,7 +4,7 @@ import {
   tedHistory, type TedState, type TedStore,
 } from "./civilian-agriculture-ted-runner";
 const day = "2026-12-21";
-const utc = Date.parse(day + "T06:00:00Z");
+const utc = Date.parse(day + "T02:00:00Z");
 const buyers = [{ registryId: "000123456", country: "FRA" }];
 const row = {
   "publication-number": "00123-2026", "buyer-identifier": ["000123456"], "buyer-country": "FRA",
@@ -44,7 +44,7 @@ it("fetches only fixed official metadata, with no credentials, redirect or raw e
   expect(opts!.body).not.toMatch(/buyer-email|buyer-name|buyer-contact/);
 });
 
-it("fails closed for off before reading store, unarmed setting, invalid recipients or time before 06:00 UTC", async () => {
+it("fails closed for off before reading store, unarmed setting, invalid recipients or time before 05:00 Istanbul", async () => {
   const store = new MemoryStore(false);
   const watch = vi.spyOn(store, "read");
   const request = fixture(row);
@@ -148,4 +148,73 @@ it("pause while reading discards results and a crashed slot shows interrupted wi
   expect(await job()).toBe("recorded");
   expect(request).toHaveBeenCalledTimes(2);
   expect(store.state.history).toHaveLength(2);
+});
+
+it("skips all weekend ticks in Istanbul (even while it is still Friday in UTC), and lists Monday 05:00 next", async () => {
+  const store = new MemoryStore();
+  const read = vi.spyOn(store, "read");
+  const request = fixture();
+  const monday = Date.parse("2026-12-21T02:00:00Z");
+  for (const timestamp of ["2026-12-18T21:01:00Z", "2026-12-19T02:00:00Z", "2026-12-20T18:00:00Z", "2026-12-20T23:59:00Z"]) {
+    const now = Date.parse(timestamp);
+    expect(nextTedRunAt(store.state, now)).toBe(monday);
+    expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now: () => now, request })()).toBe("skipped");
+  }
+  expect(read).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+  expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now: () => monday, request })()).toBe("recorded");
+  expect(store.state.history.map(run => run.day)).toEqual(["2026-12-21"]);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("catches up before local midnight only, never starts a Friday request after Istanbul midnight", async () => {
+  const store = new MemoryStore();
+  const request = fixture();
+  const fridayLate = Date.parse("2026-12-18T20:59:30Z");
+  const saturday = Date.parse("2026-12-18T21:00:00Z");
+  const monday = Date.parse("2026-12-21T02:00:00Z");
+  const now = vi.fn().mockReturnValue(fridayLate).mockReturnValueOnce(fridayLate).mockReturnValueOnce(saturday);
+  expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now, request })()).toBe("skipped");
+  expect(store.state.history).toEqual([]);
+  expect(request).not.toHaveBeenCalled();
+  expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now: () => fridayLate, request })()).toBe("recorded");
+  expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now: () => saturday, request })()).toBe("skipped");
+  expect(nextTedRunAt(store.state, fridayLate)).toBe(monday);
+  expect(nextTedRunAt(store.state, saturday)).toBe(monday);
+  expect(store.state.history[0].day).toBe("2026-12-18");
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["2026-12-21T06:00:00Z", "2026-12-21"], // old morning schedule
+  ["2026-12-20T22:00:00Z", "2026-12-20"], // old Sunday UTC slot that already ran on Istanbul Monday
+])("preserves same-day leases after rollout: %s", async (legacyTime, oldKey) => {
+  const store = new MemoryStore();
+  const request = fixture();
+  const startedAt = Date.parse(legacyTime);
+  store.state = { ...store.state, version: 2, history: [{
+    day: oldKey, status: "empty", startedAt, finishedAt: startedAt + 1000,
+    sourceCount: 0, count: 0, newCount: 0, failureCode: null,
+  }] };
+  const monday = Math.max(utc, startedAt + 1000);
+  expect(nextTedRunAt(store.state, monday)).toBe(utc + DAY_MS);
+  expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now: () => monday, request })()).toBe("skipped");
+  expect(store.state.version).toBe(2);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("uses historical Europe/Istanbul offsets, not the host clock or a fixed UTC+3", () => {
+  const friday2015 = Date.parse("2015-01-16T01:00:00Z");
+  expect(nextTedRunAt(EMPTY_TED_STATE, friday2015)).toBe(Date.parse("2015-01-16T03:00:00Z"));
+});
+
+it("does not start an external request after the day changes during a persistent lease claim", async () => {
+  const store = new MemoryStore();
+  const request = fixture();
+  const fridayLate = Date.parse("2026-12-18T20:59:59Z");
+  const saturday = Date.parse("2026-12-18T21:00:00Z");
+  const now = vi.fn().mockReturnValue(saturday).mockReturnValueOnce(fridayLate).mockReturnValueOnce(fridayLate);
+  expect(await makeCivilianTedRunner({ store, permitted: () => true, buyers, now, request })()).toBe("recorded");
+  expect(request).not.toHaveBeenCalled();
+  expect(store.state.history[0]).toMatchObject({ day: "2026-12-18", status: "failed", failureCode: "paused" });
 });

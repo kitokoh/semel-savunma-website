@@ -3,7 +3,7 @@ import {
   type VerifiedAgricultureBuyer,
 } from "./civilian-agriculture-ted";
 
-export const DAILY_HOUR_UTC = 6;
+const ISTANBUL_HOUR = 5;
 export const DAY_MS = 86_400_000;
 export const RUN_TIMEOUT_MS = 8_000;
 const RUN_STALE_MS = 5 * 60_000;
@@ -55,7 +55,32 @@ function withCalendarDeadline(row: Record<string, unknown>) {
 }
 
 export const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const openTime = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS + DAILY_HOUR_UTC * 3_600_000;
+// UTC is still the durable lease key. Only the eligibility window uses Istanbul.
+const istanbulClock = new Intl.DateTimeFormat("en-GB-u-ca-gregory-nu-latn", {
+  timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+function istanbulWallClock(ms: number): number {
+  const parts = Object.fromEntries(istanbulClock.formatToParts(ms).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+}
+function weekday(day: number): boolean {
+  const weekday = new Date(day).getUTCDay(); // day is an Istanbul civil calendar date, encoded at UTC midnight
+  return weekday >= 1 && weekday <= 5;
+}
+function istanbulOpen(day: number): number | null {
+  const wallClockTarget = day + ISTANBUL_HOUR * 3_600_000;
+  let actual = wallClockTarget;
+  // Resolve the locale date to an instant without using host timezone or a fixed UTC offset.
+  // If a timezone change ever skips 05:00 itself, do not run for that civil day.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const difference = wallClockTarget - istanbulWallClock(actual);
+    if (difference === 0) return actual;
+    actual += difference;
+  }
+  return null;
+}
+const istanbulDay = (now: number) => Math.floor(istanbulWallClock(now) / DAY_MS) * DAY_MS;
 
 export function tedHistory(state: TedState, now: number): readonly TedRun[] {
   return state.history.map(run => run.status === "running" && now - run.startedAt >= RUN_STALE_MS
@@ -63,11 +88,21 @@ export function tedHistory(state: TedState, now: number): readonly TedRun[] {
     : run);
 }
 
-export function nextTedRunAt(state: TedState, now: number): number {
-  const today = dayOf(now);
-  const due = openTime(now);
-  if (state.history[0]?.day >= today) return due + DAY_MS;
-  return Math.max(now, due);
+export function nextTedRunAt(state: TedState, now: number): number | null {
+  const today = istanbulDay(now);
+  const recorded = state.history[0];
+  const lastClaimedDay = recorded ? Date.parse(recorded.day + "T00:00:00Z") : NaN;
+  const lastLocalDay = recorded && recorded.startedAt > 0 && recorded.startedAt < 8.64e15
+    ? istanbulDay(recorded.startedAt) : NaN;
+  const firstDay = Math.max(today, Number.isFinite(lastClaimedDay) ? lastClaimedDay + DAY_MS : today,
+    Number.isFinite(lastLocalDay) ? lastLocalDay + DAY_MS : today);
+  for (let offset = 0; offset < 7; offset++) {
+    const day = firstDay + offset * DAY_MS;
+    if (!weekday(day)) continue;
+    const due = istanbulOpen(day);
+    if (due !== null && (!recorded || dayOf(due) > recorded.day)) return Math.max(now, due);
+  }
+  return null;
 }
 
 export async function searchCivilAgricultureTed(
@@ -138,10 +173,17 @@ export function makeCivilianTedRunner(args: {
     try {
       if (!args.permitted() || !buildCivilianAgricultureTedRequest(args.buyers)) return "skipped";
       const now = args.now();
-      const day = dayOf(now);
-      if (now < openTime(now)) return "skipped";
+      const localDay = istanbulDay(now);
+      if (!weekday(localDay)) return "skipped";
+      const due = istanbulOpen(localDay);
+      if (due === null || now < due) return "skipped";
+      const day = dayOf(now); // Preserve the format/key of attempts made before this schedule change.
       const previous = await args.store.read();
-      if (!previous.enabled || (previous.history[0] && previous.history[0].day >= day)) return "skipped";
+      const last = previous.history[0];
+      // A legacy UTC-day slot could already have run between Istanbul midnight
+      // and 05:00 under the previous schedule. Keep that local day's check too.
+      if (!previous.enabled || (last && (last.day >= day || istanbulDay(last.startedAt) >= localDay))
+          || istanbulDay(args.now()) !== localDay) return "skipped";
       const run: TedRun = {
         day, startedAt: now, finishedAt: null, status: "running",
         count: 0, sourceCount: null, newCount: 0, failureCode: null,
@@ -153,7 +195,9 @@ export function makeCivilianTedRunner(args: {
       };
       if (!await args.store.compareAndSet(previous.version, claim)) return "busy";
       const current = await args.store.read();
-      let result = args.permitted() && current.enabled && current.version === claim.version
+      const beforeFetch = args.now();
+      let result = args.permitted() && current.enabled && current.version === claim.version && beforeFetch >= due
+        && istanbulDay(beforeFetch) === localDay
         ? await searchCivilAgricultureTed(day, args.buyers, args.request)
         : failure("paused");
       // A concurrent pause/change cancels publication. Do not re-run today's request.
