@@ -4,7 +4,7 @@ import { AccountShell } from "./ClientDashboard";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
-type Availability = { state: "checking" } | { state: "ready"; size: number } | { state: "missing" };
+type Availability = { state: "checking" | "missing" | "error" } | { state: "ready"; size: number };
 const APK_URL = "/api/mobile/client/latest.apk";
 
 function formatSize(bytes: number) {
@@ -14,16 +14,28 @@ function formatSize(bytes: number) {
 export default function ClientMobileApp() {
   const { t } = useI18n();
   const [availability, setAvailability] = useState<Availability>({ state: "checking" });
+  const [attempt, retry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setAvailability({ state: "checking" });
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setAvailability({ state: "error" });
+    }, 15000);
     fetch(APK_URL, { method: "HEAD", credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then((response) => setAvailability(response.ok
-        ? { state: "ready", size: Number(response.headers.get("Content-Length") ?? 0) }
-        : { state: "missing" }))
-      .catch(() => { if (!controller.signal.aborted) setAvailability({ state: "missing" }); });
-    return () => controller.abort();
-  }, []);
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        const size = Number(response.headers.get("Content-Length"));
+        const apk = response.headers.get("Content-Type")?.split(";")[0] === "application/vnd.android.package-archive";
+        setAvailability(response.ok && apk && size > 0
+          ? { state: "ready", size }
+          : { state: response.status === 404 ? "missing" : "error" });
+      })
+      .catch(() => { if (!controller.signal.aborted) setAvailability({ state: "error" }); })
+      .finally(() => window.clearTimeout(timeout));
+    return () => { window.clearTimeout(timeout); controller.abort(); };
+  }, [attempt]);
 
   return (
     <AccountShell>
@@ -38,17 +50,17 @@ export default function ClientMobileApp() {
             <p className="mt-3 max-w-xl text-sm leading-7 text-white/65 sm:text-base">{t("acc.mobileBody")}</p>
             <div className={cn("mt-6 flex items-start gap-2.5 text-sm", availability.state === "ready" ? "text-emerald-200" : availability.state === "missing" ? "text-amber-200" : "text-white/55")} aria-live="polite">
               {availability.state === "ready" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : availability.state === "missing" ? <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> : <span className="mt-0.5 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/20 border-t-white/75" aria-hidden="true" />}
-              <span>{availability.state === "ready" ? t("acc.mobileReady") : availability.state === "missing" ? t("acc.mobileMissing") : t("acc.mobileChecking")}</span>
+              <span>{availability.state === "ready" ? t("acc.mobileReady") : availability.state === "missing" ? t("acc.mobileMissing") : availability.state === "error" ? t("adm.error") : t("acc.mobileChecking")}</span>
             </div>
             {availability.state === "ready" && availability.size > 0 && <p className="mt-2 ps-7 font-mono text-[0.65rem] text-white/40">{t("acc.mobileSize")}: {formatSize(availability.size)}</p>}
             <p className="mt-4 text-xs text-white/40">{t("acc.mobileAndroid")}</p>
           </div>
           <div className="flex flex-col gap-3 lg:min-w-56 lg:items-end">
-            <a href={APK_URL} download="semel-client.apk" aria-disabled={availability.state !== "ready"}
-              className={cn("inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg px-5 text-sm font-semibold transition", availability.state === "ready" ? "bg-white text-[#101b33] shadow-lg shadow-black/15 hover:-translate-y-0.5 hover:bg-sky-50" : "pointer-events-none bg-white/10 text-white/40")}
-              onClick={(event) => { if (availability.state !== "ready") event.preventDefault(); }}>
+            {availability.state === "ready" ? <a href={APK_URL} download="semel-client.apk"
+              className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg bg-white px-5 text-sm font-semibold text-[#101b33] shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:bg-sky-50">
               <ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> {t("acc.mobileDownload")}
-            </a>
+            </a> : availability.state !== "checking" && <button type="button" onClick={() => retry(n => n + 1)}
+              className="min-h-12 rounded-lg border border-white/50 px-5 text-sm font-semibold hover:bg-white/10">{t("adm.retry")}</button>}
           </div>
         </div>
         <div className="h-1 w-full bg-gradient-to-r from-violet-500 via-blue-500 to-sky-400" aria-hidden="true" />

@@ -7,6 +7,7 @@ import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Spinner } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { addToBasket, clearBasket, getBasket, removeFromBasket, setQuantity, type BasketLine } from "@/lib/basket";
+import { ProductQuickView } from "@/components/ProductQuickView";
 import { ProductVisual } from "@/components/ProductVisual";
 
 export default function NewOrder() {
@@ -19,7 +20,6 @@ export default function NewOrder() {
   const [step, setStep] = useState<1 | 2>(1);
   const [created, setCreated] = useState<{ id: string; reference: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [assetIndex, setAssetIndex] = useState(0);
 
   const offerId = new URLSearchParams(useSearch()).get("offer");
   const { user } = useAuth();
@@ -36,7 +36,6 @@ export default function NewOrder() {
   const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: 24 });
   const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
   const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
-  const publicMedia = trpc.cms.publicMedia.useQuery(undefined, { enabled: Boolean(detailId), staleTime: 10 * 60 * 1000 });
   const create = trpc.orders.create.useMutation();
   const utils = trpc.useUtils();
 
@@ -53,24 +52,11 @@ export default function NewOrder() {
   }, [term]);
 
   useEffect(() => setPickPage(1), [searchTerm]);
-  useEffect(() => {
-    if (!detailId) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setDetailId(null); };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [detailId]);
 
   const byId = useMemo(() => new Map([...(selectedProducts.data ?? []), ...(products.data?.items ?? [])].map((p) => [p.id, p])), [products.data?.items, selectedProducts.data]);
 
   const available = products.data?.items ?? [];
-  const detailProduct = available.find((product) => product.id === detailId) ?? null;
-  const detailFolder = detailProduct ? `produit-${detailProduct.stockCode ?? detailProduct.code}` : "";
-  const detailAssets = detailProduct ? [
-    ...(detailProduct.imageKey ? [{ url: detailProduct.imageKey, contentType: "image/jpeg", filename: pickLocalized(detailProduct, "name", locale) }] : []),
-    ...(publicMedia.data ?? []).filter((media) => media.folder === detailFolder && media.url !== detailProduct.imageKey),
-  ] : [];
-  const detailAsset = detailAssets[assetIndex] ?? detailAssets[0];
-  const isVideoAsset = detailAsset?.contentType === "video/mp4";
+  const detailProduct = detailId ? byId.get(detailId) : undefined;
   const productAction = ({
     tr: { details: "Ürün detayları", close: "Kapat" }, fr: { details: "Détails du produit", close: "Fermer" },
     en: { details: "Product details", close: "Close" }, ar: { details: "تفاصيل المنتج", close: "إغلاق" },
@@ -197,7 +183,7 @@ export default function NewOrder() {
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
-                    <button type="button" onClick={() => { setAssetIndex(0); setDetailId(p.id); }} className="btn btn--ghost btn--sm text-ink">
+                    <button type="button" onClick={() => { setDetailId(p.id); }} className="btn btn--ghost btn--sm text-ink">
                       {productAction.details}
                     </button>
                     <button
@@ -253,7 +239,7 @@ export default function NewOrder() {
                     <li key={l.productId} className="px-4 py-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-ink">{pickLocalized(p, "name", locale)}</p>
+                          <button type="button" onClick={() => setDetailId(p.id)} className="line-clamp-2 text-start text-sm font-medium text-brand underline-offset-4 hover:underline">{pickLocalized(p, "name", locale)}</button>
                           <p className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
                             {p.code}
                           </p>
@@ -329,7 +315,7 @@ export default function NewOrder() {
                         <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="line-clamp-2 text-sm font-medium text-ink">{pickLocalized(p, "name", locale)}</p>
+                        <button type="button" onClick={() => setDetailId(p.id)} className="line-clamp-2 text-start text-sm font-medium text-brand underline-offset-4 hover:underline">{pickLocalized(p, "name", locale)}</button>
                         <p className="mt-1 font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{p.stockCode ?? p.code} · NSN {p.nsn ?? "—"}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
@@ -363,55 +349,15 @@ export default function NewOrder() {
           </aside>
         </div>
       )}
-      {detailProduct && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/75 p-3 backdrop-blur-sm sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailId(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="client-product-detail-title" className="max-h-[92vh] w-full max-w-4xl overflow-y-auto border border-hairline bg-paper shadow-2xl">
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-hairline bg-paper/95 p-4 backdrop-blur sm:p-6">
-              <div className="min-w-0">
-                <p className="eyebrow">{t("detail.identity")}</p>
-                <h2 id="client-product-detail-title" className="mt-1 font-display text-xl font-semibold text-ink sm:text-2xl">{pickLocalized(detailProduct, "name", locale)}</h2>
-                <p className="mt-1 font-mono text-xs text-muted-foreground" dir="ltr">{detailProduct.stockCode ?? detailProduct.code} · NSN {detailProduct.nsn ?? "—"}</p>
-              </div>
-              <button type="button" onClick={() => setDetailId(null)} className="btn btn--ghost btn--sm shrink-0 text-ink" autoFocus>{productAction.close}</button>
-            </div>
-            <div className="grid gap-5 p-4 sm:grid-cols-[1fr_1fr] sm:p-6">
-              <div>
-                <div className="aspect-[4/3] overflow-hidden border border-hairline bg-white">
-                  {detailAsset && isVideoAsset ? <video key={detailAsset.url} src={detailAsset.url} controls playsInline preload="metadata" className="h-full w-full object-contain" />
-                    : <ProductVisual src={detailAsset?.url ?? detailProduct.imageKey} alt={pickLocalized(detailProduct, "name", locale)} category={detailProduct.category} code={detailProduct.stockCode ?? detailProduct.code} />}
-                </div>
-                {detailAssets.length > 1 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
-                  {detailAssets.map((asset, index) => <button type="button" key={`${asset.url}-${index}`} onClick={() => setAssetIndex(index)} aria-pressed={assetIndex === index}
-                    className={`h-14 w-16 overflow-hidden border bg-white p-1 ${assetIndex === index ? "border-brand" : "border-hairline"}`}>
-                    {asset.contentType === "video/mp4" ? <span className="flex h-full items-center justify-center font-mono text-[0.5625rem] text-ink">▶ MP4</span> : <img src={asset.url} alt="" className="h-full w-full object-contain" />}
-                  </button>)}
-                </div>}
-              </div>
-              <div>
-                {pickLocalized(detailProduct, "spec", locale) && <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{pickLocalized(detailProduct, "spec", locale)}</p>}
-                <dl className="divide-y divide-hairline border-y border-hairline">
-                  {[
-                    { label: "NSN", value: detailProduct.nsn },
-                    { label: "P/N", value: detailProduct.partNumber },
-                    { label: t("detail.stockCode"), value: detailProduct.stockCode ?? detailProduct.code },
-                    { label: t("feat.platform"), value: detailProduct.platform },
-                    { label: t("detail.family"), value: t(`cat.cat.${detailProduct.category}` as "cat.cat.mecanique") },
-                    { label: t("adm.material"), value: detailProduct.material },
-                  ].filter((row) => row.value).map((row) => <div key={row.label} className="flex flex-wrap justify-between gap-2 py-2.5 text-sm"><dt className="text-muted-foreground">{row.label}</dt><dd className="font-medium text-ink" dir="auto">{row.value}</dd></div>)}
-                </dl>
-                {!!detailProduct.attributes?.length && <div className="mt-5"><h3 className="eyebrow mb-2">{t("detail.attributes")}</h3><dl className="space-y-2">{detailProduct.attributes.map((attribute, index) => <div key={`${attribute.label}-${index}`} className="flex flex-wrap justify-between gap-2 border-b border-hairline py-2 text-sm"><dt className="text-muted-foreground">{attribute.label}</dt><dd className="text-ink" dir="auto">{attribute.value}</dd></div>)}</dl></div>}
-                {!!detailProduct.alternates?.length && <div className="mt-5"><h3 className="eyebrow mb-2">{t("detail.alternates")}</h3><div className="flex flex-wrap gap-2">{detailProduct.alternates.map((reference) => <span key={reference} className="border border-hairline bg-white px-2 py-1 font-mono text-xs text-ink" dir="ltr">{reference}</span>)}</div></div>}
-              </div>
-            </div>
-            <div className="flex flex-col-reverse gap-2 border-t border-hairline p-4 sm:flex-row sm:justify-end sm:p-6">
-              <button type="button" onClick={() => setDetailId(null)} className="btn btn--ghost text-ink">{productAction.close}</button>
-              <button type="button" onClick={() => { add(detailProduct.id); setDetailId(null); }} disabled={!lines.some((line) => line.productId === detailProduct.id) && lines.length >= 50} className="btn btn--primary">
-                {lines.some((line) => line.productId === detailProduct.id) ? t("acc.added") : t("acc.add")}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
+      {detailProduct && <ProductQuickView code={detailProduct.code} onClose={() => setDetailId(null)}
+        actions={<div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setDetailId(null)} className="btn btn--ghost text-ink">{productAction.close}</button>
+          {!lines.some(line => line.productId === detailProduct.id) && (
+            <button type="button" onClick={() => { add(detailProduct.id); setDetailId(null); }} disabled={lines.length >= 50} className="btn btn--primary">
+              {t("acc.add")}
+            </button>
+          )}
+        </div>} />}
     </AccountShell>
   );
 }

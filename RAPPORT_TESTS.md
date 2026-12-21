@@ -1,8 +1,22 @@
-# Rapport de vérification
+# Rapport de vérification SEMEL
 
-**Date :** 19 décembre 2026
-**Commit de base :** `43fd8b2c7bab3066b2fd2dbd1a8e96e37bf3e7b1`
-**Branche :** `codex/product-details-all-lists`
+## 21 décembre 2026
+
+| Contrôle | Résultat et limite |
+|---|---|
+| [Déploiement de la version 1 du 21 décembre](https://github.com/kitokoh/semel-savunma-website/actions/runs/50724793649) | Compilation web et déploiement réussis. Android conservé après vérification de la paire issue de `76c8da5`. |
+| [API en production](https://semelsavunma.com.tr/api/health) | `v2026.12.21-1` à `e5a23e64344690f5a69525a26b008019d95a267e`, 62 migrations sur 62 attendues. |
+| [Transport e-mail](https://github.com/kitokoh/semel-savunma-website/actions/runs/50738713740) | MX de priorité 10. IMAPS NOOP OK, STARTTLS 220, deux destinataires acceptés, adresse inconnue et relais tiers refusés. Aucune commande DATA envoyée. |
+| Chrome sur .com.tr | Listes info et contact chargées dans Mailbox. Une fiche de la liste Produits a ouvert le zoom, bouton + actif et retour à la fiche. Commandes d’ouverture présentes dans les tarifs et les devis. |
+| [CI #58](https://github.com/kitokoh/semel-savunma-website/actions/runs/50738179176) et [CI #59](https://github.com/kitokoh/semel-savunma-website/actions/runs/50738829214) | Deux contrôles main réussis. Sur ce poste, 7 tests ciblés session et demandes, 42 tests de messagerie et 16 tests sur consentement, navigation et APK ont réussi. |
+| Restauration | `scripts/test-backup-restore-local.sh` exécuté sans réseau avec PostgreSQL 17 et Restic dans Docker. Deux dépôts vérifiés, instantané commun conservé malgré une écriture concurrente et restauration dans une autre base. Données de test exclusivement. Le premier essai en CRLF a échoué, la copie LF a réussi. |
+| Sauvegarde externe | L’administration indique « Programmation en pause ». Le serveur doit valider les dépôts et plafonds. La variable de planification et la clé SSH dédiée ne figurent pas dans les paramètres GitHub contrôlés. |
+| Firebase et WhatsApp | État « À configurer » constaté en production. Aucun test de réception sur téléphone. |
+| Vérification mobile | L’installation, la caméra et les mouvements sur un téléphone physique restent à vérifier. |
+
+Le premier passage complet du lot web a réussi sur 66 fichiers, soit 578 tests. Vérifier la CI sur le commit fusionné pour le résultat final, y compris les changements intégrés entre-temps.
+
+## Historique du 19 décembre
 
 | Vérification | Résultat | Portée / limite |
 |---|---|---|
@@ -14,6 +28,8 @@
 | i18n | Réussi : 6 langues, 1 032 clés vérifiées | TR / FR / EN / AR / RU / UK ; le catalogue réel affiche toutefois 0 traduction UK sur 3 564 références. |
 | `git diff --check` | Réussi | Aucun espace d’erreur dans le diff. |
 | CI post-fusion #50486531736 | Réussi selon historique examiné | Build/tests et APK ; job deploy ignoré, donc aucune preuve de release VDS. |
+| CI PR #41 · run `50493208736` | Réussi | Build/tests, contrôle du script de version et compilation des deux APK ; job VDS ignoré car c’était une PR. |
+| CI sur `main` · run `50494050291` | Réussi | Déclenché après fusion de la PR #41 ; valide `d4401af6a2ca3fbcce30eb6c2ab72b1b63965b73`. |
 | Vitrine `.com.tr` | Ouverte en production | La vitrine turque et l’administration sont accessibles dans Chrome. |
 | API santé / base `.com.tr` | Réponse live : DB `ok`, 62 appliquées / 62 attendues | L’API annonce toutefois `app=dev`, `commit=local`, en désaccord avec la version visible dans l’admin. |
 | Version admin | `v2026.12.19-2`, commit `ef116a17e90e` | Le dashboard annonce `v2026.12.19-3` disponible. Aucun déploiement n’a été lancé. |
@@ -22,17 +38,8 @@
 | FCM / WhatsApp | L’admin affiche « configuration nécessaire » ; test FCM désactivé | La réception de push/WhatsApp n’est pas encore démontrée pour cette instance. |
 | APK stock/client sur appareils | Non retesté sur téléphone pendant ce passage | Le problème de chargement de stock signalé demeure à reproduire. |
 | Sauvegarde/restauration VDS | Non prouvée pendant ce passage | Workflow conditionné par variable/secrets ; exercice de restauration restant. |
-| Persistance des versions release | Correctif ajouté dans cette branche | À valider par CI puis par une release `.com.tr` avant de le considérer actif sur VDS. |
+| Persistance des versions release | Contrôle CI réussi dans le run `50493208736` | Le changement est fusionné dans `main`; il deviendra actif sur VDS à la prochaine release `.com.tr`. |
 
 ## Incident d’environnement de test
 
 `pnpm typecheck` / `pnpm test` ont tenté un contrôle automatique d’installation et se sont arrêtés avec `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`, avant d’exécuter les commandes. Les outils déjà installés ont ensuite été invoqués directement ; aucun répertoire de dépendances n’a été remplacé.
-
-## Points restants
-
-- Aligner la version API de `/api/health` sur la version et le commit admin lors de la prochaine release `.com.tr`.
-- Reproduire le chargement mobile du stock avec l’APK la plus récente et un compte autorisé, puis vérifier photo, emplacement et détails.
-- Si un e-mail précis manque, vérifier son événement et statut dans l’admin ; le bon fonctionnement antérieur du relais VDS est confirmé par le fondateur.
-- Configurer puis vérifier FCM et WhatsApp sur un destinataire de test avant de les annoncer comme opérationnels.
-- ID du workflow release/tag et preuve que le job VDS a fini en succès, ou raison explicite d’un déploiement ignoré.
-- Résultat de restauration PostgreSQL dans un environnement isolé.

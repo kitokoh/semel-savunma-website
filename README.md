@@ -5,8 +5,7 @@ Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU / UK
 devis avec envoi d'e-mail réel, espace client (commandes + suivi) et espace
 d'administration.
 
-Refonte moderne actuellement publiée sur [semelsavunma.com.tr](https://www.semelsavunma.com.tr/) — le transfert de `semelsavunma.com` est encore en cours. MES Arge Savunma
-Yatırım Sanayi Ticaret Ltd. Şti., Konya (Turquie).
+Refonte moderne actuellement publiée sur [semelsavunma.com.tr](https://www.semelsavunma.com.tr/) — le transfert de `semelsavunma.com` est encore en cours. Semel Savunma Teknoloji Sanayi ve Ticaret Limited Şirketi, Konya (Turquie).
 
 > **Contenu** : textes, coordonnées, NSN et certifications proviennent du site public
 > messavunma.com. Aucune donnée n'est inventée ; les références du catalogue sont
@@ -108,6 +107,9 @@ professionnel sur la fiche produit. Ils ont leur propre suivi (issue #20) :
 [`docs/visuels-produit.md`](./docs/visuels-produit.md) pour l'état du catalogue et
 [`docs/visuels-produit.csv`](./docs/visuels-produit.csv) pour la liste référence par
 référence (3 533 lignes, état de chaque image).
+
+Ouvrez [Messagerie](https://semelsavunma.com.tr/fr/admin/mailbox) pour accéder aux boîtes info et contact. Le guide de connexion IMAP figure dans
+[`docs/acces-messagerie.md`](./docs/acces-messagerie.md).
 
 ---
 

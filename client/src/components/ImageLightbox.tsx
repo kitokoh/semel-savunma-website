@@ -43,54 +43,69 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
   const clamp = useCallback((value: number, limit: number) => Math.max(-limit, Math.min(limit, value)), []);
 
   /** Bornes de déplacement : la moitié du débordement de l'image zoomée. */
-  const limits = useCallback(() => {
+  const limits = useCallback((next = scale) => {
     const box = stage.current?.getBoundingClientRect();
     if (!box) return { x: 0, y: 0 };
-    const extrait = (scale - 1) / 2;
-    return { x: (box.width * extrait) / scale, y: (box.height * extrait) / scale };
+    const image = stage.current?.querySelector("img");
+    if (!image) return { x: 0, y: 0 };
+    return { x: Math.max(0, (image.clientWidth * next - box.width) / 2),
+      y: Math.max(0, (image.clientHeight * next - box.height) / 2) };
   }, [scale]);
 
   const appliquer = useCallback(
-    (nextScale: number) => {
+    (nextScale: number, pointer?: { clientX: number; clientY: number }) => {
       const borne = Math.max(MIN, Math.min(MAX, Number(nextScale.toFixed(2))));
       setScale(borne);
       if (borne === 1) setOffset({ x: 0, y: 0 });
       else {
-        const lim = limits();
-        setOffset((o) => ({ x: clamp(o.x, lim.x), y: clamp(o.y, lim.y) }));
+        const lim = limits(borne);
+        const box = stage.current?.getBoundingClientRect();
+        const x = pointer && box ? pointer.clientX - box.left - box.width / 2 : 0;
+        const y = pointer && box ? pointer.clientY - box.top - box.height / 2 : 0;
+        const ratio = borne / scale;
+        setOffset((o) => ({ x: clamp(x + (o.x - x) * ratio, lim.x), y: clamp(y + (o.y - y) * ratio, lim.y) }));
       }
     },
-    [clamp, limits],
+    [clamp, limits, scale],
   );
 
   // Échap ferme, + / − zooment, 0 remet à zéro : les mêmes gestes que dans une
   // visionneuse de photo classique.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") { event.stopPropagation(); onClose(); }
       else if (event.key === "+" || event.key === "=") appliquer(scale + 0.5);
       else if (event.key === "-") appliquer(scale - 0.5);
       else if (event.key === "0") appliquer(1);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [appliquer, onClose, scale]);
 
   // Le fond ne défile plus pendant l'examen, et le focus revient au bouton
   // d'ouverture à la fermeture (le parent le fait déjà, on ne le double pas).
   useEffect(() => {
     const previous = document.body.style.overflow;
+    const opener = document.activeElement;
     document.body.style.overflow = "hidden";
     closeButton.current?.focus();
     return () => {
       document.body.style.overflow = previous;
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     };
   }, []);
 
-  const onWheel = (event: React.WheelEvent) => {
-    event.preventDefault();
-    appliquer(scale + (event.deltaY < 0 ? 0.25 : -0.25));
-  };
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      appliquer(scale + (event.deltaY < 0 ? 0.25 : -0.25), event);
+    };
+    element.addEventListener("wheel", wheel, { passive: false });
+    return () => element.removeEventListener("wheel", wheel);
+  }, [appliquer, scale]);
 
   const onPointerDown = (event: React.PointerEvent) => {
     if (scale === 1) return;
@@ -140,13 +155,12 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
         ref={stage}
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4"
         onClick={(event) => event.stopPropagation()}
-        onWheel={onWheel}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onDoubleClick={() => appliquer(scale > 1 ? 1 : 2)}
-        style={{ cursor: scale > 1 ? "grab" : "zoom-in" }}
+        onDoubleClick={event => appliquer(scale > 1 ? 1 : 2, event)}
+        style={{ cursor: scale > 1 ? "grab" : "zoom-in", touchAction: scale > 1 ? "pinch-zoom" : "manipulation" }}
       >
         <img
           src={src}
@@ -173,7 +187,7 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
         <button type="button" onClick={() => appliquer(1)} disabled={scale === 1} aria-label={labels.reset} className="flex h-10 w-10 items-center justify-center border border-white/20 transition-colors hover:bg-white/10 disabled:opacity-40">
           <RotateCcw aria-hidden="true" className="h-5 w-5" />
         </button>
-        <p className="w-full text-center font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/45">{labels.hint}</p>
+        <p className="hidden w-full text-center font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/70 [@media(min-height:520px)]:block">{labels.hint}</p>
       </div>
     </div>
   );
