@@ -142,6 +142,9 @@ export default function ProductDetail() {
       .filter((m) => m.folder === folder && m.url !== product.imageKey)
       .map((m) => ({ url: m.url, label: pickLocalized(m.alt, "alt", locale) || m.filename }))),
   ];
+  for (const url of product.otherPhotos ?? []) {
+    if (!gallery.some(item => item.url === url)) gallery.push({url, label:pickLocalized(product, "name", locale)});
+  }
   const shown = photo ?? gallery[0]?.url ?? null;
 
   const video = (url: string|null) => media.data?.some(m=>m.url===url && m.contentType==="video/mp4");

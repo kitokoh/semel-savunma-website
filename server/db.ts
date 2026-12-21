@@ -1,3 +1,4 @@
+import { detailPhotos, displayPhoto } from "./catalogue-photos";
 import { purchaseStatuses } from "../shared/mobile";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
@@ -85,11 +86,12 @@ function inventorySearch(term?: string) {
 
 export async function listInventoryProducts(term?: string, limit = 50, offset = 0) {
   const search = inventorySearch(term);
-  return db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
+  const rows = await db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
     barcode: products.barcode, partNumber: products.partNumber, alternates: products.alternates,
     nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, nameUk: products.nameUk, imageKey: products.imageKey })
     .from(products).where(and(eq(products.active, true), search?.filter))
     .orderBy(...(search ? [search.exactFirst] : []), asc(products.code)).limit(limit).offset(offset);
+  return rows.map(displayPhoto);
 }
 
 export async function listInventoryBalances(term?: string, limit = 150, offset = 0) {
@@ -97,7 +99,7 @@ export async function listInventoryBalances(term?: string, limit = 150, offset =
   const filters = search ? or(search.filter,
     ilike(inventoryBalances.lotCode, search.like), ilike(inventoryBalances.serialCode, search.like),
     ilike(inventoryLocations.code, search.like), ilike(inventoryLocations.name, search.like)) : undefined;
-  return db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
+  const rows = await db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
     barcode: products.barcode, nameUk: products.nameUk, specUk: products.specUk,
     stockCode: products.stockCode, nsn: products.nsn, partNumber: products.partNumber, imageKey: products.imageKey,
     category: products.category, platform: products.platform, material: products.material,
@@ -110,6 +112,7 @@ export async function listInventoryBalances(term?: string, limit = 150, offset =
     .leftJoin(inventoryLocations, eq(inventoryLocations.id, inventoryBalances.locationId))
     .where(filters).orderBy(...(search ? [search.exactFirst] : []),
       desc(inventoryBalances.updatedAt), asc(inventoryBalances.id)).limit(limit).offset(offset);
+  return rows.map(displayPhoto);
 }
 
 export async function getInventorySummary() {
@@ -218,12 +221,13 @@ export type ProductInput = {
  * version paginée ci-dessous.
  */
 export async function listActiveProducts(limit = 200) {
-  return db
+  const rows = await db
     .select()
     .from(products)
     .where(eq(products.active, true))
     .orderBy(asc(products.sortOrder), asc(products.code))
     .limit(limit);
+  return rows.map(displayPhoto);
 }
 
 export async function listAllProducts() {
@@ -442,7 +446,7 @@ export async function listProductsPaged(query: ProductQuery) {
     db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
   ]);
 
-  return { items, total: counted?.n ?? 0, page, pageSize };
+  return { items: items.map(displayPhoto), total: counted?.n ?? 0, page, pageSize };
 }
 
 /**
@@ -478,7 +482,7 @@ export async function countProductsByFamily(): Promise<Record<string, number>> {
 
 export async function searchActiveProducts(term: string, limit = 100) {
   const t = `%${term}%`;
-  return db
+  const rows = await db
     .select()
     .from(products)
     .where(
@@ -501,6 +505,7 @@ export async function searchActiveProducts(term: string, limit = 100) {
     )
     .orderBy(asc(products.sortOrder), asc(products.code))
     .limit(limit);
+  return rows.map(displayPhoto);
 }
 
 /**
@@ -517,7 +522,7 @@ export async function getProductByCode(code: string) {
     .from(products)
     .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
     .limit(1);
-  if (row) return row;
+  if (row) return detailPhotos(row);
 
   // Adresses d'origine : le site publiait `/urun/<nom-du-produit>-nsn-<NSN>`
   // (ex. `muhafaza-ve-vana-grubu-nsn-1015-00-566-3825`). On extrait le NSN du
@@ -529,7 +534,7 @@ export async function getProductByCode(code: string) {
       .from(products)
       .where(and(eq(products.active, true), eq(products.nsn, nsn[0])))
       .limit(1);
-    if (legacy) return legacy;
+    if (legacy) return detailPhotos(legacy);
   }
   // Adresses d'origine de la forme `/urun/<nom>-pn-<P/N>-<id>` : le P/N est
   // publié dans `part_number` (souvent une liste « 3912004, 12713754 »).
@@ -550,7 +555,7 @@ export async function getProductByCode(code: string) {
           ),
         )
         .limit(1);
-      if (legacy) return legacy;
+      if (legacy) return detailPhotos(legacy);
     }
   }
 
@@ -566,7 +571,7 @@ export async function getProductByCode(code: string) {
         ),
       )
       .limit(1);
-    if (legacy) return legacy;
+    if (legacy) return detailPhotos(legacy);
   }
   return null;
 }
@@ -575,12 +580,13 @@ export async function getProductByCode(code: string) {
 export async function listRelatedProducts(categorySlug: string | null, excludeCode: string, limit = 4) {
   const filters = [eq(products.active, true), sql`${products.code} <> ${excludeCode}`];
   if (categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${categorySlug}]::text[]`);
-  return db
+  const rows = await db
     .select()
     .from(products)
     .where(and(...filters))
     .orderBy(asc(products.sortOrder), asc(products.code))
     .limit(limit);
+  return rows.map(displayPhoto);
 }
 
 export async function createProduct(input: ProductInput) {
@@ -1279,7 +1285,7 @@ export async function listFavoriteProductIds(userId: string) {
 }
 
 export async function listFavoritesWithProducts(userId: string) {
-  return db
+  const rows = await db
     .select({
       id: products.id,
       code: products.code,
@@ -1298,6 +1304,7 @@ export async function listFavoritesWithProducts(userId: string) {
     .innerJoin(products, eq(products.id, favorites.productId))
     .where(eq(favorites.userId, userId))
     .orderBy(desc(favorites.createdAt));
+  return rows.map(displayPhoto);
 }
 
 export async function addFavorite(userId: string, productId: string) {
@@ -1377,7 +1384,9 @@ export async function listProductsAdminPaged(query: {
     db.select().from(products).where(where).orderBy(asc(products.sortOrder), asc(products.code)).limit(pageSize).offset((page - 1) * pageSize),
     db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
   ]);
-  return { items, total: counted?.n ?? 0, page, pageSize };
+  // The editor must keep the stored value, including null, when saving other fields.
+  return { items: items.map(item => ({ ...item, previewImageKey: displayPhoto(item).imageKey })),
+    total: counted?.n ?? 0, page, pageSize };
 }
 
 /** Fiches du catalogue portant un nom dans chaque langue (écran admin). */

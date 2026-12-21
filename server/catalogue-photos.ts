@@ -1,0 +1,50 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+type ProductImage = { nsn: string | null; imageKey: string | null };
+let index: ReadonlySet<string> | undefined;
+
+// Build the index once per process, with the files shipped in this release.
+// In development Vite serves client/public directly.
+function publishedFiles() {
+  if (index) return index;
+  const root = process.env.NODE_ENV === "production" ? "dist" : "client";
+  try {
+    index = new Set(readdirSync(join(root, "public", "images", "products"), { withFileTypes: true })
+      .filter(entry => entry.isFile() && entry.name.startsWith("kkairis-nsn-"))
+      .map(entry => entry.name));
+  } catch {
+    index = new Set<string>();
+  }
+  return index;
+}
+
+export function matchingPhotos(product: ProductImage, files = publishedFiles()): string[] {
+  const nsn = product.nsn?.trim();
+  if (!nsn || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(nsn)) return [];
+  const stem = "kkairis-nsn-" + nsn;
+  const primary = stem + ".jpg";
+  if (!files.has(primary)) return [];
+  const base = "/images/products/";
+  // A custom primary also owns its gallery. Never add supplier photos to it.
+  if (product.imageKey?.trim() && product.imageKey !== base + primary) return [];
+  const result = [base + primary];
+  for (let i = 2; i <= 6; i++) {
+    const filename = stem + "-" + i + ".jpg";
+    if (files.has(filename)) result.push(base + filename);
+  }
+  return result;
+}
+
+type DisplayProduct<T> = Omit<T, "imageKey"> & { imageKey: string | null };
+
+export function displayPhoto<T extends ProductImage>(row: T): DisplayProduct<T> {
+  if (row.imageKey?.trim()) return row;
+  const imageKey = matchingPhotos(row)[0];
+  return imageKey ? { ...row, imageKey } : row;
+}
+
+export function detailPhotos<T extends ProductImage>(row: T): DisplayProduct<T> & { otherPhotos: string[] } {
+  const [first, ...otherPhotos] = matchingPhotos(row);
+  return { ...row, imageKey: first ?? row.imageKey, otherPhotos };
+}

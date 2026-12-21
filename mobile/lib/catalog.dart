@@ -112,12 +112,13 @@ class _Catalog extends State<Catalog> {
               itemCount: rows.length,
               itemBuilder: (_, i) {
                 final p = rows[i] as Map;
+                final image = _displayPhoto(p);
                 return ListTile(
-                  leading: p['imageKey']?.toString().isNotEmpty == true
+                  leading: image != null
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: Image.network(
-                            widget.api.absoluteUrl(p['imageKey'].toString()),
+                            widget.api.absoluteUrl(image),
                             width: 48,
                             height: 48,
                             fit: BoxFit.cover,
@@ -191,6 +192,14 @@ class ProductPage extends StatefulWidget {
   final Map<String, dynamic> data;
   @override
   State<ProductPage> createState() => _ProductPage();
+}
+
+// Never copy a server-provided preview into the editable image field.
+String? _displayPhoto(Map product) {
+  final image = product['imageKey']?.toString();
+  if (image != null && image.trim().isNotEmpty) return image;
+  final preview = product['previewImageKey']?.toString();
+  return preview == null || preview.isEmpty ? null : preview;
 }
 
 class _ProductPage extends State<ProductPage> {
@@ -383,7 +392,7 @@ class _ProductPage extends State<ProductPage> {
                       ],
                       const SizedBox(height: 14),
                       _ProductPhoto(
-                        url: p['imageKey']?.toString(),
+                        url: _displayPhoto(p),
                         api: widget.api,
                         height: 260,
                       ),
@@ -401,7 +410,7 @@ class _ProductPage extends State<ProductPage> {
                       for (final m in snapshot.data as List)
                         if (m['folder'] ==
                                 'produit-${p['stockCode'] ?? p['code']}' &&
-                            m['url'] != p['imageKey'])
+                            m['url'] != _displayPhoto(p))
                           m['contentType'] == 'video/mp4'
                               ? ClipPlayer(widget.api.absoluteUrl(m['url']))
                               : Padding(
