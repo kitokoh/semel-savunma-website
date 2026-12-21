@@ -152,6 +152,49 @@ function fixture(t, {changed = false, probeOnly = false} = {}) {
 
 test("production ledger probe", t => fixture(t, {probeOnly:true})());
 
+test("accept only complete reviewed histories, with exact receipts for new migrations", t => {
+  const cwd = scratch(t);
+  const folder = join(cwd, "drizzle/migrations");
+  mkdirSync(join(folder, "meta"), {recursive:true});
+  const journal = read("drizzle/migrations/meta/_journal.json");
+  writeFileSync(join(folder, "meta/_journal.json"), journal);
+  writeFileSync(join(cwd, "verify.py"), read("scripts/verify-production-ledger.py"));
+  const sha256 = s => createHash("sha256").update(s).digest("hex");
+  const canonical = [];
+  const legacy = JSON.parse(journal).entries.map(({tag,when}, i) => {
+    const name = tag + ".sql";
+    const sql = read("drizzle/migrations/" + name);
+    writeFileSync(join(folder, name), sql);
+    canonical.push(when + "|" + sha256(sql));
+    let old = sql;
+    if ([1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,28].includes(i+1))
+      old = sql.replaceAll("\n", "\r\n");
+    if (/^005[78]_/.test(tag)) old = sql.replace(/^-- DATA-SAFETY-REVIEWED: [^\n]*\n/, "");
+    return when + "|" + sha256(old);
+  });
+  function check(phase, rows, valid) {
+    const payload = [...rows].reverse().join("\n") + "\n";
+    const input = phase === "probe" ? rows.length + ":" + sha256([...rows].sort().join("\n")+"\n") + ":verified\n" : payload;
+    const result = spawnSync(process.platform === "win32" ? "python" : "python3",
+      ["-I", "verify.py", phase], {cwd, input, encoding:"utf8"});
+    assert.equal(result.status, valid ? 0 : 1, phase + " " + result.stderr);
+  }
+  for (const rows of [canonical, legacy]) {
+    check("before", rows.slice(0,62), true);
+    check("probe", rows.slice(0,62), true);
+    check("after", rows, true);
+    check("after", rows.slice(0,62), false);
+    check("after", [...rows.slice(0,-1), rows.at(-2)], false);
+    check("before", [rows[0].replace(/^\d+/, "0"), ...rows.slice(1)], false);
+  }
+  check("before", [canonical[0], ...legacy.slice(1)], false);
+  check("probe", legacy.with(58, canonical[58]), false);
+  check("after", legacy.with(62, legacy[62] + "a"), false);
+  const annotation = join(folder, "0058_rameaux_francais.sql");
+  writeFileSync(annotation, readFileSync(annotation, "utf8").replace("REVIEWED: ", "REVIEWED: altered "));
+  check("after", legacy, false);
+});
+
 test("the entire release runs once, in order, even with a stdin consumer", t => {
   const result = fixture(t)("");
   assert.equal(result.status, 0, result.stderr);

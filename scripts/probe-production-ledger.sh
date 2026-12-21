@@ -31,12 +31,16 @@ for i, item in enumerate(entries, 1):
     stamp = str(item["when"]) + "|"
     key = stamp + sha256(raw).hexdigest()
     win = stamp + sha256(raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")).hexdigest()
+    original = stamp + sha256(raw.partition(b"\n")[2]).hexdigest()
     if actual[key]:
         actual[key] -= 1
         continue
     if actual[win]:
         flags.append("crlf" + str(i))
         actual[win] -= 1
+    elif i in (59, 60) and raw.startswith(b"-- DATA-SAFETY-REVIEWED: ") and actual[original]:
+        flags.append("annotation" + str(i))
+        actual[original] -= 1
     elif any(k.startswith(stamp) and n for k,n in actual.items()):
         flags.append("changed" + str(i))
     else:
