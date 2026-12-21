@@ -155,6 +155,52 @@ boutons + / − / reset, déplacement par glisser quand on est zoomé, double-cl
 
 Les 1 462 fichiers du dossier pèsent 34 Mo au total, 22 Ko en médiane, 69 Ko au maximum : **aucun ne dépasse la limite de 250 Ko** de l'issue. Le format est JPEG partout. Une conversion WebP allégerait d'environ un tiers, mais elle n'est pas nécessaire ici et toucherait 1 462 fichiers : elle attend votre accord.
 
+## Photos NSN manquantes : reprise chez kkairis.com
+
+`scripts/source-kkairis-images.ts` rapproche les fiches sans image de leur page
+produit chez kkairis.com (sitemaps du fournisseur, appariement par NSN),
+télécharge la photo, la passe par la charte (`scripts/python/visuel_upload.py` :
+carré 760 px, fond commun, filigrane, détourage prudent), puis la publie :
+
+- la première photo devient `products.image_key` (`/images/products/kkairis-nsn-<NSN>.jpg`) ;
+- les photos suivantes vont dans la galerie de la fiche (`media`, dossier
+  `produit-<code stock>`, comme un envoi depuis Admin → Produits) ; la fiche
+  publique affiche alors plusieurs vignettes, images ou vidéos MP4.
+
+Rien n'est écrasé : seules les fiches dont `image_key` est vide sont touchées.
+Le script est rejouable : un fichier déjà présent n'est pas retéléchargé.
+
+Filigrane kkairis : le fichier « original » (`.../photo.jpg`) porte une
+mosaïque du logo « KK AIRIS PARTS ». Les tailles intermédiaires générées par
+WordPress (768, 1024, 1038 px…) sont propres. Le script lit donc l'API média
+de kkairis (`/wp-json/wp/v2/media?search=...`) et télécharge la plus grande
+variante non « full » de 600 à 1100 px de large (cache :
+`kkairis-media-cache.json` dans le dossier temporaire). Le NSN noir imprimé en
+bas de photo reste : il est dans toutes les tailles.
+
+Pour reprendre en propre des photos déjà publiées (mêmes noms de fichiers, la
+base n'est pas touchée) :
+
+```bash
+./node_modules/.bin/tsx scripts/source-kkairis-images.ts --limite 10   # essai
+./node_modules/.bin/tsx scripts/source-kkairis-images.ts               # tout
+./node_modules/.bin/tsx scripts/source-kkairis-images.ts --refaire     # sans filigrane
+```
+
+Résultat sur la base de développement (21 décembre 2026) :
+
+| Contrôle | Avant | Après |
+|---|---:|---:|
+| Fiches du catalogue | 3 564 | 3 564 |
+| Fiches sans image | 2 426 | **1 590** |
+| Fiches NSN sans image | 1 053 | **217** |
+| Fiches avec photo kkairis | 0 | **836** |
+
+819 NSN avaient une page chez kkairis (836 fiches, un NSN pouvant servir
+plusieurs fiches) : 819 photos principales et 18 deuxièmes photos de galerie,
+837 fichiers au total (52 Mo). Les 217 fiches NSN restantes n'ont pas de page
+kkairis : elles gardent le visuel de secours.
+
 ## Comment reprendre
 
 1. Ouvrir `visuels-produit.csv`, filtrer sur `etat`.

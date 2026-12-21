@@ -15,3 +15,7 @@ package-lock.json
 
 # Outils et sauvegardes locaux du bot
 .abacusai-bot/
+
+# Caches Python
+__pycache__/
+*.pyc
