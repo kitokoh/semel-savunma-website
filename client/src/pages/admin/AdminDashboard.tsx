@@ -10,6 +10,7 @@ import { Link, useLocation } from "wouter";
 import {
   ExternalLink,
   BarChart3,
+  ChevronDown,
   ChevronRight,
   ClipboardList,
   FileText,
@@ -50,8 +51,10 @@ import { isAdminPageActive } from "./admin-route-title";
 import { ADMIN_TERMINOLOGY_PATH } from "./admin-terminology-coverage";
 
 type NavItem = { href: string; key: TranslationKey; icon: LucideIcon };
+type NavGroupKey = "adm.navCommunication" | "adm.navMain" | "adm.navProspecting" | "adm.navCatalog" | "adm.navContent" | "adm.navAdministration";
 type NavGroup = {
-  key: "adm.navCommunication" | "adm.navMain" | "adm.navProspecting" | "adm.navCatalog" | "adm.navContent" | "adm.navAdministration";
+  key: NavGroupKey;
+  icon: LucideIcon;
   items: readonly NavItem[];
 };
 
@@ -69,29 +72,33 @@ const DASHBOARD: NavItem = { href: "/admin", key: "adm.dashboard", icon: LayoutD
 const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: "adm.navCommunication",
+    icon: Mail,
     items: [
-      { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
       { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
       { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
+      { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
       { href: "/admin/emails", key: "adm.emailPreviews", icon: MailOpen },
     ],
   },
   {
     key: "adm.navMain",
+    icon: ListChecks,
     items: [
-      { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
+      { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
       { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
     key: "adm.navProspecting",
+    icon: Tractor,
     items: [
       { href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting", icon: Tractor },
     ],
   },
   {
     key: "adm.navCatalog",
+    icon: Package,
     items: [
       { href: "/admin/urunler", key: "adm.products", icon: Package },
       { href: "/admin/categories", key: "adm.categories", icon: FolderTree },
@@ -102,6 +109,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     key: "adm.navContent",
+    icon: PanelsTopLeft,
     items: [
       { href: "/admin/pages", key: "adm.pages", icon: PanelsTopLeft },
       { href: "/admin/contenu", key: "adm.content", icon: FileText },
@@ -111,11 +119,12 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     key: "adm.navAdministration",
+    icon: Settings,
     items: [
-      { href: "/admin/kullanicilar", key: "adm.users", icon: Users },
       { href: "/admin/reglages", key: "adm.settings", icon: Settings },
       // Les modes de connexion client sont un onglet de la page Intégrations.
       { href: "/admin/integrations", key: "adm.integrations", icon: Plug },
+      { href: "/admin/kullanicilar", key: "adm.users", icon: Users },
       { href: "/admin/analiz", key: "adm.analytics", icon: BarChart3 },
       { href: "/admin/denetim", key: "adm.audit", icon: ShieldCheck },
       { href: "/admin/historique", key: "adm.history", icon: History },
@@ -130,49 +139,82 @@ export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" |
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
+const primaryGroups = new Set<NavGroupKey>(["adm.navCommunication", "adm.navMain"]);
+
 export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();
   const [location] = useLocation();
   const navId = useId();
+  const nav = useRef<HTMLElement>(null);
+  const [choices, setChoices] = useState<Partial<Record<NavGroupKey, boolean>>>({});
+  const currentLabel = (key: TranslationKey) => getAdminLabelOverride(overrides, key) ?? t(key);
+
+  useEffect(() => {
+    const scroller = nav.current;
+    const activeLink = scroller?.querySelector('[aria-current="page"]');
+    if (!scroller || !activeLink || scroller.clientHeight === 0) return;
+    const visible = scroller.getBoundingClientRect();
+    const link = activeLink.getBoundingClientRect();
+    // Keep a deeply-linked active item visible without moving document focus/scroll.
+    if (link.top < visible.top + 6) scroller.scrollTop += link.top - visible.top - 6;
+    else if (link.bottom > visible.bottom - 6) scroller.scrollTop += link.bottom - visible.bottom + 6;
+  }, [location]);
 
   function renderItem(item: NavItem) {
     const Icon = item.icon;
     const active = isAdminPageActive(location, item.href);
     return (
-      <Link
-        key={item.href}
-        href={item.href}
-        aria-current={active ? "page" : undefined}
-        onClick={onNavigate ? (event) => {
-          if (isAdminNavSelection(event)) onNavigate();
-        } : undefined}
-        className={cn(
-          "group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[0.8rem] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft",
-          active
-            ? "bg-white/[0.11] text-white shadow-inner shadow-white/[0.03]"
-            : "text-white/70 hover:bg-white/[0.06] hover:text-white",
-        )}
-      >
-        {active && <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-brand-soft" aria-hidden="true" />}
-        <Icon className={cn("h-4 w-4 shrink-0 transition-colors", active ? "text-brand-soft" : "text-white/50 group-hover:text-white/75")} strokeWidth={1.8} aria-hidden="true" />
-        <span className="min-w-0 flex-1">{getAdminLabelOverride(overrides, item.key) ?? t(item.key)}</span>
-        {active && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/55 rtl:rotate-180" aria-hidden="true" />}
-      </Link>
+      <li key={item.href}>
+        <Link
+          href={item.href}
+          aria-current={active ? "page" : undefined}
+          onClick={onNavigate ? (event) => {
+            if (isAdminNavSelection(event)) onNavigate();
+          } : undefined}
+          className={cn(
+            "group relative flex min-h-11 items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-[0.8rem] font-medium leading-snug transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft lg:min-h-10",
+            active
+              ? "border-white/15 bg-white/[0.12] font-semibold text-white"
+              : "border-transparent text-white/75 hover:bg-white/[0.07] hover:text-white",
+          )}
+        >
+          {active && <span className="absolute inset-y-2 start-0 w-[3px] rounded-full bg-brand-soft" aria-hidden="true" />}
+          <Icon className={cn("size-4 shrink-0", active ? "text-brand-soft" : "text-white/55 group-hover:text-white/75")} strokeWidth={1.8} aria-hidden="true" />
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{currentLabel(item.key)}</span>
+          {active && <ChevronRight className="size-3.5 shrink-0 text-white/70 rtl:rotate-180" aria-hidden="true" />}
+        </Link>
+      </li>
     );
   }
 
   return (
-    <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-4" aria-label={t("adm.title")}>
-      <div className="space-y-4">
-        {renderItem(DASHBOARD)}
+    <nav ref={nav} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3" aria-label={t("adm.title")}>
+      <ul className="mb-2 rounded-xl border border-white/10 bg-white/[0.04] p-1">{renderItem(DASHBOARD)}</ul>
+      <div className="space-y-1.5">
         {NAV_GROUPS.map((group) => {
           const labelId = navId + "-" + group.key;
+          const listId = labelId + "-links";
+          const active = group.items.some((item) => isAdminPageActive(location, item.href));
+          const fixed = active || group.items.length === 1;
+          const open = fixed || (choices[group.key] ?? primaryGroups.has(group.key));
+          const GroupIcon = group.icon;
+          const heading = <><GroupIcon aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{currentLabel(group.key)}</span></>;
+          const headingClass = "flex min-h-11 w-full items-center gap-2 px-2.5 py-1.5 text-start text-xs font-semibold leading-snug lg:min-h-9";
           return (
-            <section key={group.key} aria-labelledby={labelId}>
-              <h2 id={labelId} className="mb-1 px-3 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-white/60">
-                {getAdminLabelOverride(overrides, group.key) ?? t(group.key)}
+            <section key={group.key} aria-labelledby={labelId}
+              className={cn("rounded-xl border", active ? "border-brand-soft/30 bg-white/[0.05]" : "border-white/10")}>
+              <h2 id={labelId}>
+                {fixed ? <span className={cn(headingClass, active ? "text-brand-soft" : "text-white/80")}>{heading}</span>
+                  : <button type="button" aria-expanded={open} aria-controls={listId}
+                      onClick={() => setChoices((previous) => ({ ...previous, [group.key]: !(previous[group.key] ?? primaryGroups.has(group.key)) }))}
+                      className={cn(headingClass, "rounded-lg text-white/85 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft")}>
+                      {heading}<ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-white/65", open && "rotate-180")} />
+                    </button>}
               </h2>
-              <div className="space-y-0.5">{group.items.map(renderItem)}</div>
+              <ul id={listId} hidden={!open} className="space-y-0.5 px-1 pb-1">
+                {open && group.items.map(renderItem)}
+              </ul>
             </section>
           );
         })}
