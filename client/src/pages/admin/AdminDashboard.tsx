@@ -47,7 +47,7 @@ import { ADMIN_TERMINOLOGY_PATH } from "./admin-terminology-coverage";
 
 type NavItem = { href: string; key: TranslationKey; icon: LucideIcon };
 type NavGroup = {
-  key: "adm.navCommunication" | "adm.navMain" | "adm.navCatalog" | "adm.navContent" | "adm.navAdministration";
+  key: "adm.navCommunication" | "adm.navMain" | "adm.navProspecting" | "adm.navCatalog" | "adm.navContent" | "adm.navAdministration";
   items: readonly NavItem[];
 };
 
@@ -75,10 +75,15 @@ const NAV_GROUPS: readonly NavGroup[] = [
   {
     key: "adm.navMain",
     items: [
-      { href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting", icon: Tractor },
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
       { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
+    ],
+  },
+  {
+    key: "adm.navProspecting",
+    items: [
+      { href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting", icon: Tractor },
     ],
   },
   {

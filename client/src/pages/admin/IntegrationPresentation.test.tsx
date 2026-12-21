@@ -194,5 +194,8 @@ test("the TED admin deep link mounts only the real watch view and local sound co
   expect(html).toContain("Veille en pause");
   expect(html).toContain("INRAE (France) et Teagasc (Irlande)");
   expect(html).toContain("TED local sound fixture");
+  expect(html).toContain("Sources officielles par région");
+  expect(html).toContain("Consultation manuelle · non connectée");
+  expect(html).toContain("https://www.fao.org/unfao/procurement/en");
   expect(fixtures.tedRead).toHaveBeenCalledTimes(1);
 });

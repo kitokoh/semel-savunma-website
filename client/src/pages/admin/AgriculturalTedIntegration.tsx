@@ -4,12 +4,13 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { integrationSurface } from "./IntegrationPresentation";
+import AgriculturalTenderSources from "./AgriculturalTenderSources";
 import { AgricultureTedSoundControls } from "./AdminAgricultureTedAlerts";
 
 const labels = {
   fr: {
     schedule: "Contrôle du lundi au vendredi à 05 h 00, heure d’Istanbul.",
-    opportunities: "Avis TED retenus par le pilote", noticesUnavailable: "Liste des avis indisponible.", noticesEmpty: "Aucun avis à afficher pour le dernier contrôle.", deadline: "Échéance", manual: "Sources manuelles hors veille",
+    opportunities: "Avis TED retenus par le pilote", noticesUnavailable: "Liste des avis indisponible.", noticesEmpty: "Aucun avis à afficher pour le dernier contrôle.", deadline: "Échéance",
     title: "Veille agricole", intro: "Contrôle des avis TED pour le machinisme agricole civil. Aucun contact n’est collecté et aucun message n’est envoyé.",
     coverage: "Pilote TED : INRAE (France) et Teagasc (Irlande). La langue de l’interface ne change pas ce périmètre.", guide: "Voir la prospection agricole et ses sources manuelles",
     loading: "Chargement du statut…", unavailable: "Statut indisponible ; aucune conclusion sur les résultats.", retry: "Actualiser",
@@ -20,7 +21,7 @@ const labels = {
   },
   en: {
     schedule: "Scheduled Monday to Friday at 05:00 Istanbul time.",
-    opportunities: "TED notices retained by the pilot", noticesUnavailable: "Notice list unavailable.", noticesEmpty: "No notices to show for the last check.", deadline: "Deadline", manual: "Manual sources outside the watch",
+    opportunities: "TED notices retained by the pilot", noticesUnavailable: "Notice list unavailable.", noticesEmpty: "No notices to show for the last check.", deadline: "Deadline",
     title: "Agricultural tender watch", intro: "TED notice checks for civilian agricultural machinery. No contacts are collected and no messages are sent.",
     coverage: "TED pilot: INRAE (France) and Teagasc (Ireland). The interface language does not change this scope.", guide: "Open agricultural prospecting and its manual sources",
     loading: "Loading status…", unavailable: "Status unavailable; results are unknown.", retry: "Refresh",
@@ -31,7 +32,7 @@ const labels = {
   },
   tr: {
     schedule: "Pazartesiden cumaya İstanbul saatiyle 05.00’te çalışır.",
-    opportunities: "Pilot uygulamada tutulan TED ilanları", noticesUnavailable: "İlan listesi alınamadı.", noticesEmpty: "Son kontrolden gösterilecek ilan yok.", deadline: "Son tarih", manual: "Takip dışı manuel kaynaklar",
+    opportunities: "Pilot uygulamada tutulan TED ilanları", noticesUnavailable: "İlan listesi alınamadı.", noticesEmpty: "Son kontrolden gösterilecek ilan yok.", deadline: "Son tarih",
     title: "Tarım ihalesi takibi", intro: "Sivil tarım makineleri için TED ilan kontrolü. İletişim bilgileri toplanmaz ve mesaj gönderilmez.",
     coverage: "TED pilotu: INRAE (Fransa) ve Teagasc (İrlanda). Arayüz dili kapsamı değiştirmez.", guide: "Tarımsal fırsatlara ve manuel kaynaklara git",
     loading: "Durum yükleniyor…", unavailable: "Durum alınamadı; sonuçlar bilinmiyor.", retry: "Yenile",
@@ -42,7 +43,7 @@ const labels = {
   },
   ar: {
     schedule: "مجدول من الاثنين إلى الجمعة الساعة 05:00 بتوقيت إسطنبول.",
-    opportunities: "إعلانات TED التي احتفظ بها البرنامج التجريبي", noticesUnavailable: "قائمة الإعلانات غير متاحة.", noticesEmpty: "لا توجد إعلانات للعرض من الفحص الأخير.", deadline: "الموعد النهائي", manual: "مصادر يدوية خارج المتابعة",
+    opportunities: "إعلانات TED التي احتفظ بها البرنامج التجريبي", noticesUnavailable: "قائمة الإعلانات غير متاحة.", noticesEmpty: "لا توجد إعلانات للعرض من الفحص الأخير.", deadline: "الموعد النهائي",
     title: "متابعة المناقصات الزراعية", intro: "فحص إعلانات TED للآلات الزراعية المدنية. لا تُجمع جهات اتصال ولا تُرسل رسائل.",
     coverage: "برنامج TED التجريبي: INRAE (فرنسا) وTeagasc (أيرلندا). لا تغير لغة الواجهة هذا النطاق.", guide: "افتح البحث الزراعي ومصادره اليدوية",
     loading: "جارٍ تحميل الحالة…", unavailable: "الحالة غير متاحة؛ النتائج غير معروفة.", retry: "تحديث",
@@ -53,7 +54,7 @@ const labels = {
   },
   ru: {
     schedule: "Проверка с понедельника по пятницу в 05:00 по стамбульскому времени.",
-    opportunities: "Объявления TED, отобранные пилотом", noticesUnavailable: "Список объявлений недоступен.", noticesEmpty: "Нет объявлений по итогам последней проверки.", deadline: "Срок подачи", manual: "Ручные источники вне мониторинга",
+    opportunities: "Объявления TED, отобранные пилотом", noticesUnavailable: "Список объявлений недоступен.", noticesEmpty: "Нет объявлений по итогам последней проверки.", deadline: "Срок подачи",
     title: "Мониторинг сельхозтендеров", intro: "Проверка объявлений TED по гражданской сельхозтехнике. Контакты не собираются, сообщения не отправляются.",
     coverage: "Пилот TED: INRAE (Франция) и Teagasc (Ирландия). Язык интерфейса не меняет охват.", guide: "Открыть раздел сельхозпоиска и ручные источники",
     loading: "Загрузка статуса…", unavailable: "Статус недоступен; результаты неизвестны.", retry: "Обновить",
@@ -64,7 +65,7 @@ const labels = {
   },
   uk: {
     schedule: "Перевірка з понеділка по п’ятницю о 05:00 за стамбульським часом.",
-    opportunities: "Оголошення TED, відібрані пілотом", noticesUnavailable: "Список оголошень недоступний.", noticesEmpty: "За останньою перевіркою немає оголошень для показу.", deadline: "Кінцевий строк", manual: "Ручні джерела поза моніторингом",
+    opportunities: "Оголошення TED, відібрані пілотом", noticesUnavailable: "Список оголошень недоступний.", noticesEmpty: "За останньою перевіркою немає оголошень для показу.", deadline: "Кінцевий строк",
     title: "Моніторинг аграрних тендерів", intro: "Перевірка оголошень TED щодо цивільної сільгосптехніки. Контакти не збираються, повідомлення не надсилаються.",
     coverage: "Пілот TED: INRAE (Франція) і Teagasc (Ірландія). Мова інтерфейсу не змінює охоплення.", guide: "Відкрити аграрний пошук і ручні джерела",
     loading: "Завантаження стану…", unavailable: "Стан недоступний; результати невідомі.", retry: "Оновити",
@@ -89,12 +90,6 @@ function safeTedNotice(row: TedOpportunity): boolean {
   return /^(?!0+-)[0-9]{1,8}-20[0-9]{2}$/.test(row.publicationNumber) && /^\d{4}-\d{2}-\d{2}$/.test(row.deadline) &&
     row.officialNoticeUrl === "https://ted.europa.eu/fr/notice/" + row.publicationNumber + "/html";
 }
-
-const MANUAL_REGIONS = [
-  { label: "France · BOAMP", href: "https://www.boamp.fr/pages/donnees-ouvertes-et-api/" },
-  { label: "UK · Find a Tender", href: "https://www.gov.uk/government/publications/open-contracting" },
-  { label: "Canada · CanadaBuys", href: "https://canadabuys.canada.ca/en/procurement-and-contracting-data" },
-] as const;
 
 type TedStatus = {
   state: "off" | "ready" | "blocked";
@@ -174,12 +169,7 @@ export function AgriculturalTedIntegrationView({
               </li>
             )}</ul>}
     </div>
-    <details className="border-t border-paper/15 pt-4 text-sm">
-      <summary className="cursor-pointer font-semibold">{copy.manual}</summary>
-      <ul className="mt-2 flex flex-wrap gap-3">
-        {MANUAL_REGIONS.map(({ label, href }) => <li key={href}><a href={href} target="_blank" rel="noopener noreferrer" className="text-brand-soft underline">{label}</a></li>)}
-      </ul>
-    </details>
+    <AgriculturalTenderSources locale={locale} />
   </section>;
 }
 
