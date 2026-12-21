@@ -5,7 +5,7 @@ import { AdminVersionStatus, compareRelease } from "./AdminVersionStatus";
 
 const tag = "v2026.12.21-10";
 const deployedCommit = "a".repeat(40);
-const release = { tag, url: "https://github.com/kitokoh/semel-savunma-website/releases/tag/" + tag };
+const release = { tag, commit:deployedCommit, url: "https://github.com/kitokoh/semel-savunma-website/releases/tag/" + tag };
 
 it.each([
   [tag, tag, "same"],
@@ -28,9 +28,28 @@ it.each(LOCALES)("shows the deployed release independently from main in %s", (lo
     deployedVersion={tag} deployedCommit={deployedCommit} main={main} release={release} />);
   expect(html).toContain(dict["adm.upToDate"]);
   expect(html).toContain("/commit/" + main);
+  expect(html).toContain("/compare/" + deployedCommit + "..." + main);
   expect(html).not.toContain("text-amber-200");
   expect(html).not.toContain("undefined");
   if (locale === "fr") expect(html).toContain("Code différent");
+});
+
+it.each(LOCALES)("distinguishes a released branch from both the VDS and main in %s", locale => {
+  const main = "d".repeat(40), published = "c".repeat(40);
+  const html = renderToStaticMarkup(<AdminVersionStatus locale={locale} t={key => DICTIONARIES[locale][key]}
+    deployedVersion="v2026.12.21-9" deployedCommit={deployedCommit} main={main} release={{...release, commit:published}} />);
+  expect(html).toContain("/compare/" + deployedCommit + "..." + published);
+  expect(html).toContain("/compare/" + published + "..." + main);
+  expect(html).not.toContain(DICTIONARIES[locale]["adm.upToDate"]);
+  if (locale === "fr") expect(html).toContain("Cette version diffère du code de main.");
+});
+
+it.each([null, "../other", "f".repeat(40)])("never reports a matching version number alone as current", commit => {
+  const html = renderToStaticMarkup(<AdminVersionStatus locale="fr" t={key => DICTIONARIES.fr[key]}
+    deployedVersion={tag} deployedCommit={deployedCommit} main={deployedCommit} release={{...release, commit}} />);
+  expect(html).not.toContain(DICTIONARIES.fr["adm.upToDate"]);
+  expect(html).not.toContain("../other");
+  expect(html).toContain(commit?.length === 40 ? "Même numéro de version, code différent" : "Comparaison indisponible");
 });
 
 it("does not present an older release or a missing comparison as an update", () => {
