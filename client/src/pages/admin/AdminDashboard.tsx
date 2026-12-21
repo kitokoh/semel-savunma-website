@@ -1,4 +1,5 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
+import { AdminVersionStatus } from "./AdminVersionStatus";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
 import AdminAgricultureTedAlerts from "./AdminAgricultureTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
@@ -360,7 +361,7 @@ export function NotAdmin() {
 }
 
 export default function AdminDashboard() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const deployedVersion = import.meta.env.VITE_APP_VERSION || "dev";
   const deployedCommit = import.meta.env.VITE_COMMIT_SHA || "local";
   const stats = trpc.admin.stats.useQuery();
@@ -371,9 +372,10 @@ export default function AdminDashboard() {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const updateAvailable = Boolean(
-    latestRelease.data && latestRelease.data.tag !== deployedVersion,
-  );
+  const mainRevision = trpc.admin.mainRevision.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
   const q = stats.data?.quotes;
   const o = stats.data?.orders;
@@ -504,23 +506,14 @@ export default function AdminDashboard() {
 
       <AdminDownloads />
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[0.65rem] text-paper/40">
-        <span>{t("adm.deployedVersion")}: <strong className="font-mono text-paper/65">{deployedVersion}</strong></span>
-        <span className="font-mono">{t("adm.commit")}: {deployedCommit.slice(0, 12)}</span>
-        <span className={cn("font-mono", updateAvailable ? "text-amber-200" : "text-paper/45")}>
-          {latestRelease.data
-            ? `${t("adm.latestRelease")}: ${latestRelease.data.tag} · ${t(updateAvailable ? "adm.updateAvailable" : "adm.upToDate")}`
-            : t("adm.releaseCheckUnavailable")}
-        </span>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href={latestRelease.data?.url ?? "https://github.com/kitokoh/semel-savunma-website/releases"} target="_blank" rel="noreferrer">
-            {t("adm.viewReleases")}
-          </a>
-          <a className="underline decoration-paper/20 underline-offset-4 hover:text-paper/75" href="https://github.com/kitokoh/semel-savunma-website/actions/workflows/ci.yml" target="_blank" rel="noreferrer">
-            {t("adm.deployRelease")}
-          </a>
-        </div>
-      </div>
+      <AdminVersionStatus
+        locale={locale}
+        t={t}
+        deployedVersion={deployedVersion}
+        deployedCommit={deployedCommit}
+        release={latestRelease.isError ? null : latestRelease.data}
+        main={mainRevision.isError ? null : mainRevision.data}
+      />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {/* dernières demandes */}
