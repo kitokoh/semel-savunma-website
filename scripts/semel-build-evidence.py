@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 
-def exports(log, sha):
+def deployment_lines(log):
     lines = []
     for row in log.splitlines():
         job, _, rest = row.partition("\t")
@@ -19,6 +19,11 @@ def exports(log, sha):
         _, _, message = rest.partition("\t")
         if re.match(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ", message):
             lines.append(message.split(" ", 1)[1])
+    return lines
+
+
+def exports(log, sha):
+    lines = deployment_lines(log)
     if f"Active release: /opt/semel/releases/{sha}" not in lines:
         return {}
     receipt = {}
@@ -35,23 +40,63 @@ def exports(log, sha):
     return receipt
 
 
-def collect(history):
-    result = {}
-    for sha, tag, run in history[:15]:
-        if not (re.fullmatch(r"[0-9a-f]{40}", sha) and type(run) is int and run > 0):
-            raise ValueError("invalid history")
-        try:
-            body = subprocess.check_output(
-                ["gh", "run", "view", str(run), "--repo", os.environ["GITHUB_REPOSITORY"], "--log"],
-                timeout=12, stderr=subprocess.DEVNULL, encoding="utf8", errors="replace",
-            )
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+def read_log(run):
+    return subprocess.check_output(
+        ["gh", "run", "view", str(run), "--repo", os.environ["GITHUB_REPOSITORY"], "--log"],
+        timeout=12, stderr=subprocess.DEVNULL, encoding="utf8", errors="replace",
+    )
+
+
+def manual_delivery(lines, sha):
+    if not lines:  # CI-only dispatch without the production job
+        return False
+    receipts = [line for line in lines if line.startswith("SEMEL_ACTIVATED=")]
+    pointers = [line for line in lines if line.startswith("Active release: ")]
+    if receipts != ["SEMEL_ACTIVATED=" + sha] or pointers != ["Active release: /opt/semel/releases/" + sha]:
+        raise ValueError("Cannot confirm manual delivery")
+    if lines.index(receipts[0]) >= lines.index(pointers[0]):
+        raise ValueError("Unexpected delivery order")
+    return True
+
+
+def collect(runs, fetch=read_log):
+    history, result, seen = [], {}, set()
+    attempts = 0
+    for event, sha, tag, run, finished, status in sorted(runs, key=lambda r: (r[4], r[3]), reverse=True):
+        if (event not in ("release", "workflow_dispatch") or status != "success"
+                or not isinstance(tag, str) or not re.fullmatch(r"v\d{4}\.\d\d\.\d\d-[1-9]\d*", tag)):
             continue
+        if not (re.fullmatch(r"[0-9a-f]{40}", sha) and type(run) is int and run > 0):
+            raise ValueError("Invalid release history")
+        if sha in seen:
+            continue
+        # Bound total log requests. Never skip over an unverified manual
+        # activation to select an older fallback or cleanup candidate.
+        body = ""
+        if attempts < 15:
+            attempts += 1
+            try:
+                body = fetch(run)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                if event == "workflow_dispatch":
+                    raise ValueError("Manual delivery log unavailable") from None
+        elif event == "workflow_dispatch":
+            break
+        if event == "workflow_dispatch":
+            if not body.strip():
+                raise ValueError("Empty manual delivery log")
+            if not manual_delivery(deployment_lines(body), sha):
+                continue
+        seen.add(sha)
+        history.append([sha, tag])
         for ident, role in exports(body, sha).items():
             result[ident] = None if ident in result else [sha, role]
-    return {i: record for i, record in result.items() if record is not None}
+        if len(history) == 100:
+            break
+    if len(history) < 4:
+        raise ValueError("Insufficient verified delivery history")
+    return {"history": history, "exports": {i: record for i, record in result.items() if record is not None}}
 
 
 if __name__ == "__main__":
-    history = json.load(sys.stdin)
-    json.dump({"history": [[r, t] for r, t, _ in history], "exports": collect(history)}, sys.stdout)
+    json.dump(collect([json.loads(line) for line in sys.stdin if line.strip()]), sys.stdout)
