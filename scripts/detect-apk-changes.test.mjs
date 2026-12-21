@@ -339,7 +339,8 @@ test("only the exact VDS preflight workflow and its helper retain the existing A
   const { update, decision } = repo(t);
   const ci = ".github/workflows/ci.yml";
   const helper = "scripts/semel-docker-preflight.sh";
-  const updated = fixtureSource(ci);
+  const updated = execFileSync("git", ["cat-file", "blob", "94138d256019beddf0f3c6001e430571e498b99e"],
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" });
   const probe = fixtureSource(helper);
   const production = { event: "release", production: true, requireRetain: true };
   for (const blob of [
@@ -351,6 +352,10 @@ test("only the exact VDS preflight workflow and its helper retain the existing A
     const base = update({ [ci]: previous });
     const exact = update({ [ci]: updated, [helper]: probe });
     assert.equal(decision(exact, { ...production, deployed: base }).apk, false);
+    const signing = update({ [ci]: fixtureSource(ci) });
+    assert.equal(decision(signing, { ...production, deployed: base }).apk, null);
+    assert.equal(decision(signing, { ...production, deployed: base, requireRetain: false }).apk, true);
+    update({ [ci]: updated });
     const changed = update({ [helper]: probe + "\n# unaudited helper drift\n" });
     assert.equal(decision(changed, { ...production, deployed: base }).apk, null);
     const missing = update({ [helper]: null });
