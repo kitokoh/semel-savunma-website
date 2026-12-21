@@ -1,3 +1,4 @@
+import { AdminDownloads } from "@/components/AndroidDownloads";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
 import AdminAgricultureTedAlerts from "./AdminAgricultureTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
@@ -494,26 +495,7 @@ export default function AdminDashboard() {
       {/* Rappel : une demande n'est pas une commande. */}
       <p className="mt-3 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
 
-      <section className="mt-5 grid gap-3 lg:grid-cols-2" aria-label={t("adm.mobileAppTitle")}>
-        <div className="flex flex-col justify-between gap-5 rounded-xl border border-brand/30 bg-gradient-to-br from-[#1c3154] to-steel p-5 sm:flex-row sm:items-center">
-          <div className="max-w-sm">
-            <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-brand-soft">{t("adm.mobileAppTitle")}</p>
-            <p className="mt-2 text-sm leading-relaxed text-paper/65">{t("adm.mobileAppHint")}</p>
-          </div>
-          <a href="/api/admin/mobile/latest.apk" download="semel-stock.apk" className="btn btn--primary btn--sm shrink-0">
-            {t("adm.mobileAppDownload")} <span aria-hidden="true">↓</span>
-          </a>
-        </div>
-        <div className="flex flex-col justify-between gap-5 rounded-xl border border-paper/15 bg-white/[0.035] p-5 sm:flex-row sm:items-center">
-          <div className="max-w-sm">
-            <p className="font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper/70">{t("adm.mobileClientDownload")}</p>
-            <p className="mt-2 text-sm leading-relaxed text-paper/50">{t("acc.mobileBody")}</p>
-          </div>
-          <a href="/api/admin/mobile/client/latest.apk" download="semel-client.apk" className="btn btn--ghost btn--sm shrink-0 text-paper">
-            {t("adm.mobileClientDownload")} <span aria-hidden="true">↓</span>
-          </a>
-        </div>
-      </section>
+      <AdminDownloads />
 
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[0.65rem] text-paper/40">
         <span>{t("adm.deployedVersion")}: <strong className="font-mono text-paper/65">{deployedVersion}</strong></span>
