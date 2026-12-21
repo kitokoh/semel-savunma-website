@@ -715,7 +715,11 @@ class _StockHomeState extends State<StockHome> {
         ],
       ),
     );
-    if (!mounted || action == null) return;
+    if (!mounted) return;
+    if (action == null) {
+      setState(() => revision++);
+      return;
+    }
     if (action == 'details') {
       openTab(2);
       await Navigator.of(context).push(
@@ -738,9 +742,12 @@ class _StockHomeState extends State<StockHome> {
         ),
       ),
     );
+    if (!mounted) return;
     if (saved == true) {
       openTab(0);
       await refreshQueue();
+    } else {
+      setState(() => revision++);
     }
   }
 
@@ -1206,8 +1213,12 @@ class BalancesScreen extends StatefulWidget {
 
 class _BalancesScreenState extends State<BalancesScreen> {
   final search = TextEditingController();
-  List<dynamic> rows = [];
+  static const pageSize = 50;
+  final rows = <Map<String, dynamic>>[];
+  int request = 0, offset = 0;
+  String appliedTerm = '';
   bool busy = true;
+  bool hasMore = false, paging = false;
   String? error;
   @override
   void initState() {
@@ -1216,23 +1227,45 @@ class _BalancesScreenState extends State<BalancesScreen> {
     load();
   }
 
-  Future<void> load() async {
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  Future<void> load({bool append = false}) async {
+    if (append && (busy || paging || !hasMore)) return;
+    final term = search.text.trim();
+    final more = append && term == appliedTerm;
+    final start = more ? offset : 0;
+    final current = ++request;
     setState(() {
-      busy = true;
+      busy = !more;
+      paging = more;
       error = null;
     });
     try {
-      rows = await widget.api.call(
+      final result = await widget.api.call(
         'inventory.balances',
-        input: {
-          'term': search.text.trim(),
-          'limit': 200,
-        },
+        input: {'term': term, 'limit': pageSize, 'offset': start},
       ) as List;
+      if (!mounted || current != request) return;
+      final page = result.map((r) => Map<String, dynamic>.from(r as Map)).toList();
+      if (!more) rows.clear();
+      final known = rows.map((row) => row['id']).toSet();
+      final before = rows.length;
+      for (final row in page) {
+        if (row['id'] == null || known.add(row['id'])) rows.add(row);
+      }
+      hasMore = page.length == pageSize && rows.length > before;
+      offset = start + page.length;
+      appliedTerm = term;
     } catch (e) {
+      if (!mounted || current != request) return;
+      if (!more) rows.clear();
       error = e.toString();
     }
-    if (mounted) setState(() => busy = false);
+    if (mounted && current == request) setState(() => busy = paging = false);
   }
 
   @override
@@ -1242,7 +1275,10 @@ class _BalancesScreenState extends State<BalancesScreen> {
         AppStrings.of(context)['stockTitle'],
         style: TextStyle(fontWeight: FontWeight.w800),
       ),
-      actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
+      actions: [
+        CatalogButton(api: widget.api, edit: widget.role != 'viewer'),
+        IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
+      ],
     ),
     body: Column(
       children: [
@@ -1250,8 +1286,11 @@ class _BalancesScreenState extends State<BalancesScreen> {
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
           child: TextField(
             controller: search,
+            textInputAction: TextInputAction.search,
+            maxLength: 100,
             onSubmitted: (_) => load(),
             decoration: InputDecoration(
+              counterText: '',
               hintText: AppStrings.of(context)['searchPlaceholder'],
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
@@ -1264,10 +1303,10 @@ class _BalancesScreenState extends State<BalancesScreen> {
         Expanded(
           child: busy
               ? const Center(child: CircularProgressIndicator())
-              : error != null
+              : error != null && rows.isEmpty
               ? _errorCard(error!, load)
               : rows.isEmpty
-              ? Center(
+              ? SingleChildScrollView(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -1278,7 +1317,7 @@ class _BalancesScreenState extends State<BalancesScreen> {
                           text: AppStrings.of(context)['noStock'],
                         ),
                         Text(
-                          AppStrings.of(context)['noStockHelp'],
+                          AppStrings.of(context)[appliedTerm.isEmpty ? 'noStockHelp' : 'stockNoMatch'],
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: _muted,
@@ -1325,13 +1364,19 @@ class _BalancesScreenState extends State<BalancesScreen> {
                   onRefresh: load,
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                    itemCount: rows.length,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: rows.length + (hasMore ? 1 : 0),
                     separatorBuilder: (_, _) => const SizedBox(height: 7),
-                    itemBuilder: (_, i) => _balanceTile(
-                      context,
-                      Map<String, dynamic>.from(rows[i] as Map),
-                      widget.api,
-                    ),
+                    itemBuilder: (_, i) {
+                      if (i < rows.length) return _balanceTile(context, rows[i], widget.api);
+                      if (paging) return const Center(child: CircularProgressIndicator());
+                      if (error != null) return _errorCard(error!, () => load(append: true));
+                      return OutlinedButton.icon(
+                        icon: const Icon(Icons.expand_more),
+                        label: Text(AppStrings.of(context)['loadMoreStock']),
+                        onPressed: () => load(append: true),
+                      );
+                    },
                   ),
                 ),
         ),
@@ -1429,7 +1474,7 @@ class _MovementScreenState extends State<MovementScreen> {
             );
           })
           .toList();
-      if (!mounted) return;
+      if (!mounted || product != null) return;
       if (matches.length == 1) {
         setState(() => product = matches.first);
       } else {
@@ -1448,7 +1493,12 @@ class _MovementScreenState extends State<MovementScreen> {
         initialTerm: widget.initialIdentifier,
       ),
     );
-    if (mounted && result != null) setState(() => product = result);
+    if (mounted && result != null) {
+      setState(() {
+        product = result;
+        scanLookupError = null;
+      });
+    }
   }
 
   Future<void> generateSerials() async {
@@ -1718,9 +1768,9 @@ class _MovementScreenState extends State<MovementScreen> {
     ValueChanged<String?> changed,
   ) {
     final items = <DropdownMenuItem<String?>>[
-      const DropdownMenuItem<String?>(
+      DropdownMenuItem<String?>(
         value: null,
-        child: Text('Non renseigné'),
+        child: Text(AppStrings.of(context)['notSpecified']),
       ),
       ...locations.map(
         (l) => DropdownMenuItem<String?>(
@@ -1938,6 +1988,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 alignment: Alignment.center,
                 children: [
                   MobileScanner(
+                    key: ObjectKey(controller),
                     controller: controller,
                     onDetect: (capture) {
                       if (handled) return;
@@ -2772,31 +2823,33 @@ Widget _balanceTile(
     ),
     subtitle: Text(
       [
-            if (b['serialCode'] != null) 'Série ${b['serialCode']}',
-            if (b['lotCode'] != null) 'Lot ${b['lotCode']}',
-            if (b['locationCode'] != null)
-              '${b['locationCode']} · ${b['locationName']}',
-          ].join('  •  ').isEmpty
-          ? 'Traçabilité non renseignée'
-          : [
-              if (b['serialCode'] != null) 'Série ${b['serialCode']}',
-              if (b['lotCode'] != null) 'Lot ${b['lotCode']}',
-              if (b['locationCode'] != null)
-                '${b['locationCode']} · ${b['locationName']}',
-            ].join('  •  '),
+        if (b['locationCode'] != null)
+          [b['locationCode'], b['locationName']].whereType<String>().join(' · ')
+        else
+          "${AppStrings.of(context)['location']} · ${AppStrings.of(context)['notSpecified']}",
+        if (b['serialCode'] != null) "${AppStrings.of(context)['serialNumber']} ${b['serialCode']}",
+        if (b['lotCode'] != null) "${AppStrings.of(context)['lotNumber']} ${b['lotCode']}",
+      ].join('  •  '),
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
     ),
-    trailing: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          '${b['quantity']}',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: _navy,
-          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${b['quantity']}',
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: _navy,
+              ),
+            ),
+            Text(AppStrings.of(context)['pcs'], style: const TextStyle(fontSize: 10, color: _muted)),
+          ],
         ),
-        const Text('pcs', style: TextStyle(fontSize: 10, color: _muted)),
         IconButton(
           tooltip: AppStrings.of(context)['printLabel'],
           visualDensity: VisualDensity.compact,

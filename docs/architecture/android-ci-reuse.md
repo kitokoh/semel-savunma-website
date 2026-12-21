@@ -1,5 +1,48 @@
 # Quand la CI Android reconstruit les APK
 
+## Signature et première transition
+
+Le contrôle Android s'exécute sur GitHub, même lorsque le poste du développeur
+est éteint. Une demande de fusion vérifie les deux applications et ne diffuse
+aucun APK. Sur un tag publié issu de `main`, le job séparé `sign-android`
+vérifie les identifiants de paquet et le numéro de compilation, puis appose
+une signature propre à chaque application. Les certificats attendus sont
+fixés dans `scripts/sign-android.sh`. Les fichiers intermédiaires transportés
+entre les jobs sont chiffrés et authentifiés par compilation et par application.
+Durée de conservation sur GitHub pour ces fichiers chiffrés, un jour.
+
+1. Préparer une release sur un tag `vAAAA.MM.JJ-N` sans demander le déploiement.
+   Vérifier la réussite des tests Flutter et des deux signatures. Si la compilation
+   ne se déclenche pas, lancer CI sur ce tag avec `force_android=true` et
+   `deploy_production=false`. Aucun fichier n'est alors activé sur le VDS.
+2. Avant la première bascule, vérifier **sur chaque téléphone de magasin**
+   que la file d'attente des mouvements hors ligne est vide. Synchroniser les
+   mouvements restants et contrôler leur présence dans l'historique serveur.
+   Prévoir les moyens de reconnexion. Ne jamais effacer les données d'une
+   application qui conserve encore des mouvements en attente.
+3. Obtenir la confirmation du responsable du magasin. Seulement ensuite,
+   passer la variable `ANDROID_ROLLOUT_ENABLED` à `true` dans l'environnement
+   GitHub `semel-android-signing`. Choisir le tag validé dans CI et demander
+   explicitement le déploiement de production. Ce contrôle bloque aussi la
+   livraison du serveur si une nouvelle paire Android est obligatoire.
+4. Les anciens binaires de test utilisent des signatures temporaires.
+   Si Android refuse la mise à jour, confirmer la synchronisation avant
+   de désinstaller l'ancienne application et de réinstaller depuis le portail.
+   Reconnecter le bon compte et tester les autorisations, le scan et la
+   réception des notifications après la réinstallation.
+5. Conserver les deux clés durablement. Une copie de récupération protégée
+   par le profil Windows existe sur le poste de préparation. Une copie de
+   secours indépendante, dans un coffre d'entreprise choisi par le responsable,
+   est à prévoir avant tout changement de poste ou réinitialisation du profil.
+   Ne jamais placer les secrets de signature dans le dépôt ni dans les logs.
+
+En cas de remplacement du fournisseur de compilation, conserver un numéro
+Android strictement croissant pour chaque application. La documentation
+[Android sur la signature](https://developer.android.com/studio/publish/app-signing)
+explique pourquoi il faut conserver les clés.
+
+## Détection des changements
+
 Une modification limitée au web (y compris les écrans Mailbox et sa
 passerelle privée) conserve les APK Stock et Client. Les tests, la validation
 des migrations et la compilation web/API restent exécutés dans tous les cas.
@@ -38,11 +81,9 @@ Pour un changement de configuration Android **externe** au code (par
 exemple Firebase), utiliser `force_android` dans un lancement manuel sur
 un tag, ou ajouter `[rebuild-android]` au corps d’une nouvelle release.
 Le marqueur `[deploy-production]` et les autorisations habituelles restent
-nécessaires pour publier la release en production. La règle ne change ni
-la signature ni le numéro Android des nouvelles compilations. Le test
-d’intégrité du ZIP ne vérifie pas la continuité du certificat : avant de
-forcer une recompilation pour un parc déjà installé, vérifier la signature
-Android avec le responsable des publications.
+nécessaires pour publier la release en production. La vérification de la
+paire conservée sur le VDS contrôle les liens et les archives ZIP. Les
+nouvelles livraisons Android contrôlent aussi la signature avant le transfert.
 
 Vérifications locales, sans secrets ni VDS :
 

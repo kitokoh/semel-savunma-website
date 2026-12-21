@@ -6,6 +6,7 @@ import 'package:semel_stock/stock_api.dart';
 
 class ScreenApi extends StockApi {
   Object? balances;
+  Future<List<dynamic>> Function(Map)? fetchBalances;
   Object? submitted;
   final order = {'id': '1', 'reference': 'SEM-01', 'status': 'shipped'};
 
@@ -18,6 +19,15 @@ class ScreenApi extends StockApi {
     switch (path) {
       case 'inventory.balances':
         balances = input;
+        if (fetchBalances != null) return fetchBalances!(input as Map);
+        return [];
+      case 'inventory.products':
+        return [
+          {'code': 'REF-ABC', 'nameFr': 'Produit', 'barcode': 'BAR-XYZ'},
+        ];
+      case 'inventory.settings':
+        return {};
+      case 'inventory.locations':
         return [];
       case 'orders.mine':
         return [order];
@@ -162,7 +172,55 @@ void main() {
       MaterialApp(home: BalancesScreen(api: api, role: 'viewer')),
     );
     await tester.pumpAndSettle();
-    expect(api.balances, {'term': '', 'limit': 200});
+    expect(api.balances, {'term': '', 'limit': 50, 'offset': 0});
+  });
+
+  testWidgets('stock shows a second page, then searches and displays a location and barcode', (tester) async {
+    final api = ScreenApi();
+    final offsets = <int>[];
+    api.fetchBalances = (input) async {
+      final index = input['offset'] as int;
+      offsets.add(index);
+      final filtered = input['term'] != '';
+      return List.generate(filtered || index == 50 ? 1 : 50, (i) => {
+        'id': i + index,
+        'code': filtered ? 'FILTRE' : 'REF-${index+i}',
+        'barcode': 'BAR-XYZ',
+        'locationName': 'Rayon nord',
+        'locationCode': 'A1',
+        'lotCode': 'LOT-7',
+        'quantity': 10,
+      });
+    };
+    await tester.pumpWidget(MaterialApp(home: BalancesScreen(api: api, role: 'viewer')));
+    await tester.pumpAndSettle();
+    final more = find.text('Afficher plus de stocks');
+    await tester.scrollUntilVisible(more, 440, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(more);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(offsets, [0, 50]);
+    expect(more, findsNothing);
+    await tester.enterText(find.byType(TextField), 'BAR-XYZ');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(offsets, [0, 50, 0]);
+    await tester.tap(find.textContaining('FILTRE'));
+    await tester.pumpAndSettle();
+    // Only the details sheet counts, not the matching search field behind it.
+    expect(find.descendant(of: find.byType(BottomSheet), matching: find.text('BAR-XYZ')), findsOneWidget);
+    expect(find.text('A1 · Rayon nord'), findsOneWidget);
+    expect(find.text('LOT-7'), findsOneWidget);
+  });
+
+  testWidgets('a barcode resolves to the product in the receipt form', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MovementScreen(api: ScreenApi(), initialIdentifier: 'bar-xyz'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('REF-ABC'), findsOneWidget);
   });
 
   testWidgets('customer can track an order and submit a new one', (

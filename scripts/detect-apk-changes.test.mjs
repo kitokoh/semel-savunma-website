@@ -53,6 +53,7 @@ function repo(t) {
     return git("rev-parse", "HEAD");
   };
   git("init", "-q", "-b", "main");
+  git("config", "core.autocrlf", "false");
   git("config", "user.name", "CI Fixture");
   git("config", "user.email", "ci-fixture@example.test");
   const old = update({
@@ -187,7 +188,13 @@ test("renaming a mobile input into a web-only path is still a native deletion", 
   assert.equal(decision(now).apk, true);
 });
 
-const caddyOrigin = () => readFileSync(new URL("../Caddyfile.production", import.meta.url), "utf8");
+// Fixtures reproduce the tracked bytes, including the existing CRLF Compose
+// file, independently of the developer's Windows checkout preferences.
+function fixtureSource(path) {
+  const text = readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  return path === "docker-compose.production.yml" ? text : text.replaceAll("\r\n", "\n");
+}
+const caddyOrigin = () => fixtureSource("Caddyfile.production");
 const historicalAliasCaddy = () => execFileSync(
   "git", ["cat-file", "blob", "9aecf3c03ff42ef5ffd18710df6a7b9901c022b1"],
   { cwd: new URL("../", import.meta.url), encoding: "utf8" },
@@ -260,7 +267,7 @@ function readReviewed55(path) {
   // from Git history rather than accidentally retesting the newest admin edits.
   return blob
     ? readHistoricalBlob(blob)
-    : readFileSync(new URL("../" + path, import.meta.url), "utf8");
+    : fixtureSource(path);
 }
 test("exact monitoring integration keeps Android; any other shared/core/provider revision is guarded", t => {
   const { update, decision } = repo(t);
@@ -310,11 +317,15 @@ test("only this exact internal editorial, signature, and inbound board lot retai
     "shared/admin-interface-labels.ts", "shared/mailboxSignatures.ts", "shared/admin-inbound-requests.ts",
   ].map(path => [path, path === routers
     ? readHistoricalBlob("5a77bbf36c45b4911a98aae5a0353a0d9c4d400e")
-    : readFileSync(new URL("../" + path, import.meta.url), "utf8")]));
+    : fixtureSource(path)]));
+  const inventoryRouter = fixtureSource(routers);
   const baseline = update({ [routers]: readReviewed55(routers), [registry]: readReviewed55(registry) });
   const reviewed = update(files);
   const production = { event: "release", production: true, deployed: baseline, requireRetain: true };
   assert.equal(decision(reviewed, production).apk, false);
+  const inventory = update({ ...files, [routers]: inventoryRouter });
+  assert.equal(decision(inventory, production).apk, null);
+  assert.equal(decision(inventory, { ...production, requireRetain: false }).apk, true);
   for (const [path, source] of [
     [routers, files[routers].replace("  inboundRequests: inboundRequestsRouter,", "  inboundRequests: authRouter,")],
     [registry, files[registry] + "\nexport const unauditedRegistryChange = true;\n"],
@@ -339,7 +350,9 @@ test("only byte-exact admin TED changes are allowed to retain mobile builds", t 
   const files = Object.fromEntries([
     ...Object.keys(historical), "server/admin-agriculture-ted.ts",
     "server/services/civilian-agriculture-ted.ts", "server/services/civilian-agriculture-ted-runner.ts",
-  ].map(path => [path, readFileSync(new URL("../" + path, import.meta.url), "utf8")]));
+  ].map(path => [path, path === "server/routers.ts"
+    ? readHistoricalBlob("95a5b03d3723ffea65a31e1608d7050dc33df211")
+    : fixtureSource(path)]));
   const reviewed = update(files);
   const opts = { event: "release", production: true, deployed: baseline, requireRetain: true };
   assert.equal(decision(reviewed, opts).apk, false);
@@ -359,8 +372,9 @@ test("only the exact VDS preflight workflow and its helper retain the existing A
   const { update, decision } = repo(t);
   const ci = ".github/workflows/ci.yml";
   const helper = "scripts/semel-docker-preflight.sh";
-  const updated = readFileSync(new URL("../" + ci, import.meta.url), "utf8");
-  const probe = readFileSync(new URL("../" + helper, import.meta.url), "utf8");
+  const updated = execFileSync("git", ["cat-file", "blob", "94138d256019beddf0f3c6001e430571e498b99e"],
+    { cwd: new URL("../", import.meta.url), encoding: "utf8" });
+  const probe = fixtureSource(helper);
   const production = { event: "release", production: true, requireRetain: true };
   for (const blob of [
     "709baea4b3285086a07910e9792997af7487155d", "af0c0293568f1819b379d963ae42af4a83a471d5",
@@ -371,6 +385,10 @@ test("only the exact VDS preflight workflow and its helper retain the existing A
     const base = update({ [ci]: previous });
     const exact = update({ [ci]: updated, [helper]: probe });
     assert.equal(decision(exact, { ...production, deployed: base }).apk, false);
+    const signing = update({ [ci]: fixtureSource(ci) });
+    assert.equal(decision(signing, { ...production, deployed: base }).apk, null);
+    assert.equal(decision(signing, { ...production, deployed: base, requireRetain: false }).apk, true);
+    update({ [ci]: updated });
     const changed = update({ [helper]: probe + "\n# unaudited helper drift\n" });
     assert.equal(decision(changed, { ...production, deployed: base }).apk, null);
     const missing = update({ [helper]: null });
@@ -386,7 +404,7 @@ test("only the exact app-owned alias redirect and allowlist retain the Android p
   const serving = "server/_core/serve.ts";
   const seo = "server/seo.ts";
   const proxy = "Caddyfile.production";
-  const source = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+  const source = fixtureSource;
   const readHistorical = blob => execFileSync("git", ["cat-file", "blob", blob], {
     cwd: new URL("../", import.meta.url), encoding: "utf8",
   });

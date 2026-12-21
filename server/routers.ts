@@ -449,8 +449,9 @@ const inventoryRouter = router({
     .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(100).default(50), offset: z.number().int().min(0).max(100000).default(0) }))
     .query(({ input }) => q.listInventoryProducts(input.term, input.limit, input.offset)),
   balances: inventoryProcedure
-    .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(200).default(150) }))
-    .query(({ input }) => q.listInventoryBalances(input.term, input.limit)),
+    .input(z.object({ term: z.string().max(100).optional(), limit: z.number().int().min(1).max(200).default(150),
+      offset: z.number().int().min(0).max(2147483647).default(0) }))
+    .query(({ input }) => q.listInventoryBalances(input.term, input.limit, input.offset)),
   summary: inventoryProcedure.query(() => q.getInventorySummary()),
   movements: inventoryProcedure.input(z.object({ limit: z.number().int().min(1).max(100).default(50) }))
     .query(({ input }) => q.listInventoryMovements(input.limit)),
