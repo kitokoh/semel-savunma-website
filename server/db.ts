@@ -62,27 +62,41 @@ export async function saveInventorySettings(input: {
   return row;
 }
 
-export async function listInventoryProducts(term?: string, limit = 50, offset = 0) {
-  const filters = [eq(products.active, true)];
-  const normalized = term?.trim();
-  if (normalized) {
-    const like = `%${normalized}%`;
-    filters.push(or(ilike(products.code, like), ilike(products.stockCode, like), ilike(products.nsn, like),
-      ilike(products.nameTr, like), ilike(products.nameFr, like), ilike(products.nameEn, like))!);
-  }
-  return db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
-    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, imageKey: products.imageKey })
-    .from(products).where(and(...filters)).orderBy(asc(products.code)).limit(limit).offset(offset);
+function inventorySearch(term?: string) {
+  const value = term?.trim();
+  if (!value) return undefined;
+  // A barcode can contain an underscore or a percent. Match them literally.
+  const literal = value.replace(/[\\%_]/g, "\\$&");
+  const like = "%" + literal + "%";
+  const identifier = (pattern: string) => or(
+    ilike(products.code, pattern), ilike(products.stockCode, pattern), ilike(products.nsn, pattern),
+    ilike(products.partNumber, pattern), ilike(products.barcode, pattern),
+    sql`exists (select 1 from unnest(${products.alternates}) as a(ref) where a.ref ilike ${pattern})`,
+  )!;
+  return {
+    like,
+    exactFirst: sql`case when ${identifier(literal)} then 0 else 1 end`,
+    filter: or(identifier(like), ilike(products.nameTr, like), ilike(products.nameFr, like),
+      ilike(products.nameEn, like), ilike(products.nameUk, like)),
+  };
 }
 
-export async function listInventoryBalances(term?: string, limit = 150) {
-  const normalized = term?.trim();
-  const filters = normalized ? or(ilike(products.code, `%${normalized}%`), ilike(products.nameTr, `%${normalized}%`),
-    ilike(products.stockCode, `%${normalized}%`), ilike(products.nsn, `%${normalized}%`),
-    ilike(products.nameFr, `%${normalized}%`), ilike(products.nameEn, `%${normalized}%`),
-    ilike(inventoryBalances.lotCode, `%${normalized}%`), ilike(inventoryBalances.serialCode, `%${normalized}%`),
-    ilike(inventoryLocations.code, `%${normalized}%`)) : undefined;
+export async function listInventoryProducts(term?: string, limit = 50, offset = 0) {
+  const search = inventorySearch(term);
+  return db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
+    barcode: products.barcode, partNumber: products.partNumber, alternates: products.alternates,
+    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, nameUk: products.nameUk, imageKey: products.imageKey })
+    .from(products).where(and(eq(products.active, true), search?.filter))
+    .orderBy(...(search ? [search.exactFirst] : []), asc(products.code)).limit(limit).offset(offset);
+}
+
+export async function listInventoryBalances(term?: string, limit = 150, offset = 0) {
+  const search = inventorySearch(term);
+  const filters = search ? or(search.filter,
+    ilike(inventoryBalances.lotCode, search.like), ilike(inventoryBalances.serialCode, search.like),
+    ilike(inventoryLocations.code, search.like), ilike(inventoryLocations.name, search.like)) : undefined;
   return db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
+    barcode: products.barcode, nameUk: products.nameUk, specUk: products.specUk,
     stockCode: products.stockCode, nsn: products.nsn, partNumber: products.partNumber, imageKey: products.imageKey,
     category: products.category, platform: products.platform, material: products.material,
     specFr: products.specFr, specEn: products.specEn, specTr: products.specTr,
@@ -92,7 +106,8 @@ export async function listInventoryBalances(term?: string, limit = 150) {
     quantity: inventoryBalances.quantity, updatedAt: inventoryBalances.updatedAt })
     .from(inventoryBalances).innerJoin(products, eq(products.id, inventoryBalances.productId))
     .leftJoin(inventoryLocations, eq(inventoryLocations.id, inventoryBalances.locationId))
-    .where(filters).orderBy(desc(inventoryBalances.updatedAt)).limit(limit);
+    .where(filters).orderBy(...(search ? [search.exactFirst] : []),
+      desc(inventoryBalances.updatedAt), asc(inventoryBalances.id)).limit(limit).offset(offset);
 }
 
 export async function getInventorySummary() {
