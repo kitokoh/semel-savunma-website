@@ -407,7 +407,10 @@ test("only the exact app-owned alias redirect and allowlist retain the Android p
   const exact = update({ [serving]: source(serving), [seo]: source(seo), [proxy]: source(proxy) });
   const opts = { event: "release", production: true, deployed: retained, requireRetain: true };
   assert.equal(git("rev-parse", exact + ":" + serving), "113cce6ef1f155b5305050f351b87468fd0f2da2");
+  assert.equal(git("rev-parse", exact + ":" + seo), "5e6741598400d2505b8fa345183e48a8dead9c7a");
   assert.deepEqual(decision(exact, opts), { apk: false, retained, reason: "no Android or mobile compatibility change" });
+  const original = update({ [seo]: readHistorical("b7192e660c2074b459eeb216a0605c866dc7c01e") });
+  assert.equal(decision(original, opts).apk, false);
   const otherPolicy = update({ [seo]: source(seo) + "\n// unreviewed path list\n" });
   assert.equal(decision(otherPolicy, opts).apk, null);
   const otherRule = update({ [seo]: source(seo), [serving]: source(serving) + "\n// unreviewed shared route\n" });

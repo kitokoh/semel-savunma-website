@@ -2175,7 +2175,7 @@ export function robotsTxt(): string {
       ),
       "",
     ]),
-    `Sitemap: ${SITE_URL}/sitemap.xml`,
+    `Sitemap: ${SITE_URL}/sitemap-informations.xml`,
     "",
   ].join("\n");
   // (index des sitemaps : un fichier par langue et par nature de page)
