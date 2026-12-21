@@ -19,6 +19,7 @@ import 'package:uuid/uuid.dart';
 import 'stock_api.dart';
 import 'item_support.dart';
 import 'app_strings.dart';
+import 'app_update.dart';
 import 'push_notifications.dart';
 
 const _navy = Color(0xFF14264B);
@@ -2283,6 +2284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ),
+              const Card(child: AppUpdateCheck()),
               const SizedBox(height: 26),
               Center(
                 child: Text(
@@ -3879,6 +3881,7 @@ class _ClientHomeState extends State<ClientHome> {
                   applicationVersion:
                       '$_appVersion · ${s['buildNumber']} $_appBuildNumber',
                   applicationLegalese: 'Semel Savunma',
+                  children: const [AppUpdateCheck()],
                 );
               }
             },
