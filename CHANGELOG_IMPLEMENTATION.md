@@ -1,6 +1,14 @@
 # Journal d’implémentation
 
-## 21 décembre 2026
+## 21 décembre 2026 · contrôles et applications
+
+- **Stock et Client**. #62 complète les recherches et la pagination dans `server/db.ts`, `server/routers.ts` et `mobile/lib/main.dart`. #67 sépare les téléchargements par espace dans `AndroidDownloads.tsx`.
+- **Signature Android**. #68 et #70 adaptent la lecture des certificats Android. #71 contrôle la paire d’APK et les versions avec `scripts/android_manifests.py`, le workflow CI et `scripts/rollout.sh`. Les applications restent protégées par connexion.
+- **Notifications**. #65 ajoute l’import des paramètres Firebase par le superadministrateur. La vérification sur téléphone reste ouverte.
+- **Coordonnées publiques**. `client/src/content/legal.ts`, `Legal.tsx`, `server/cms-router.ts`, `server/seo.ts`, `scripts/seed-cms.mjs` et `server/services/invoice-pdf.ts` utilisent l’adresse de contact en `.com.tr`. Seule l’ancienne boîte générique est redirigée à l’affichage. Les autres adresses, les comptes et les archives sont conservés. Aucune migration ni exécution de données initiales.
+- [Résultats et réserves](RAPPORT_TESTS.md) pour le site, les applications et les coordonnées.
+
+## 21 décembre 2026 · premier passage
 
 - Reprise depuis `v2026.12.21-1` et vérification du déploiement GitHub 50724793649. L’API annonce la version et la révision de production. Les deux APK sont conservés.
 - Comparaison des brouillons Mailbox #52 et #53 avec main. Les limites de pièces jointes et les options de rédaction y sont déjà reprises. Clôture sans réintroduire les versions plus anciennes.

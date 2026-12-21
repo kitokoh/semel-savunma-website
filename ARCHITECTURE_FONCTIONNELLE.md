@@ -56,13 +56,23 @@ flowchart LR
   CI --> Release["Release/tag GitHub"]
   Release --> Choice{"Déploiement demandé ?"}
   Choice -- "non" --> Wait["Production inchangée"]
-  Choice -- "oui, marqueur explicite" --> Backup["Sauvegarde PostgreSQL"]
+  Choice -- "oui, sur tag" --> Mobile{"Nouvel APK requis ?"}
+  Mobile -- "oui" --> Sign["Vérifier les deux signatures et les versions"]
+  Sign --> Enabled{"Diffusion autorisée ?"}
+  Enabled -- "non" --> Wait
+  Enabled -- "oui" --> Backup["Sauvegarde PostgreSQL"]
+  Mobile -- "non" --> Reuse["Contrôler la paire déjà en service"]
+  Reuse --> Backup
   Backup --> Migrate["Migrations versionnées"]
   Migrate --> Rollout["Rollout Docker + health check"]
   Rollout --> Verify["Contrôles API, pages, rôles et APK"]
 ```
 
 Le domaine actif de référence reste `semelsavunma.com.tr` jusqu’à l’achèvement du transfert de `.com`. Le `.com` ne doit pas être présenté comme opérationnel avant contrôle DNS/TLS et HTTP après transfert.
+
+### Contrôle des versions Android
+
+Stock et Client comparent la version installée aux métadonnées de leur application. Les fichiers de version sont distincts des APK. Les liens de téléchargement exigent toujours une session et le rôle prévu. Avant la première transition de signature, chaque opérateur doit synchroniser ses mouvements sur chaque appareil. Voir [les règles de diffusion](docs/architecture/android-ci-reuse.md) et le [rapport de vérification](RAPPORT_TESTS.md).
 
 ## Limites à respecter
 
