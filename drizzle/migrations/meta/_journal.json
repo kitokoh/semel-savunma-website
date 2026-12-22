@@ -491,6 +491,13 @@
       "when": 1802600400000,
       "tag": "0067_fusion_doublons_nsn",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1802600500000,
+      "tag": "0068_photos_kkairis_manquantes",
+      "breakpoints": true
     }
   ]
 }

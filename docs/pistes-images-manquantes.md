@@ -1,0 +1,122 @@
+# Trouver les photos manquantes — toutes les pistes testées
+
+Relevé du 22 décembre 2026 (base locale, `products`, fiches actives).
+
+| Point | Nombre |
+|---|---|
+| Fiches actives | 5 495 |
+| Avec photo | 3 724 |
+| Sans photo | 1 771 |
+| dont fiches kkairis (`sort_order >= 3479`) | 225 |
+| dont avec un NSN | 399 |
+| dont avec un P/N seulement | 1 496 |
+| dont sans NSN ni P/N | 62 |
+
+## Ce qui a été testé, et ce que ça donne
+
+### 1. Sitemap kkairis (les 4 `product-sitemap*.xml`)
+
+3 821 pages produit, 3 819 avec une image, **1 606 NSN → image**.
+
+Résultat sur nos 407 fiches sans photo qui ont un NSN :
+**8 vraies photos**, 255 renvoient vers un **placeholder `KAIRIS-PARTS-Depot-noImage-*.jpg`**
+(photo générique « image non disponible » du fournisseur, sans valeur), 206 n'ont pas de page.
+
+➜ Les 8 photos ont été récupérées, passées par la charte du catalogue et publiées
+(`/images/products/kkairis-nsn-<NSN>.jpg`). Les 225 fiches kkairis restantes n'ont,
+chez kkairis, **aucune photo** : leur page porte le placeholder `noImage`.
+
+### 2. API WordPress de kkairis (`/wp-json/wp/v2/product`)
+
+3 820 produits, `featured_media` par produit. Même résultat que le sitemap :
+la photo du produit est soit une vraie photo, soit `noImage-*.jpg`.
+Aucune photo « cachée » dans les galeries ou les médias attachés.
+➜ Source épuisée.
+
+### 3. Recherche par NSN dans l'API kkairis
+
+La recherche renvoie parfois un produit **voisin** (NSN différent dans le slug) :
+ex. chercher `0330-00-936-7175` renvoie `beltv-nsn-3030-00-936-7175`.
+➜ Tout rapprochement par NSN doit être **vérifié sur le slug**, sinon on attribue
+la photo d'une autre pièce.
+
+### 4. Sitemap defencosa.com (12 sitemaps, 2 266 pages, 340 images)
+
+1 605 NSN → image, mais **aucun recoupement** avec nos 407 fiches sans photo.
+➜ Source inutile pour ce besoin.
+
+### 5. aerobasegroup.com (75 sitemaps, pages `/nsn/<NSN>`)
+
+Les pages NSN existent, mais **aucune image produit** dans le HTML
+(uniquement le logo, les badges et les icônes du site).
+➜ Source inutile.
+
+### 6. dodparts.com, nationalstocknumber.info
+
+Réponse **403** (protection anti-robot Cloudflare). Non exploitable sans compte.
+
+### 7. Recherche d'images Bing / Google / DuckDuckGo / Yandex / Startpage / Mojeek
+
+- Bing : renvoie des images **sans rapport** (résultats hors sujet).
+- Google : page de résultats sans image exploitable.
+- DuckDuckGo : `ETIMEDOUT` (accès bloqué depuis ce réseau).
+- Yandex : HTTP 302 sans contenu.
+- Startpage et Mojeek : pages sans lien image.
+
+➜ Aucune de ces voies n'est utilisable en l'état.
+
+### 8. SearXNG (`searxng.world`, sortie JSON) — la seule piste qui marche
+
+Pour un NSN, la recherche renvoie des sites qui portent le NSN : `kkairis.com`,
+`teknoyaman.com.tr`, `secretguardian.com`, `alkanteknoloji.com`, `bmg-parts.com`,
+`mvpdefensetech.com`, `erdemasavunma.com`, `idessavunma.com`, `aerobasegroup.com`.
+
+Test sur 30 fiches sans photo avec NSN, **filtre strict** (le nom du fichier image
+doit contenir le NSN exact) : **1 photo exploitable**.
+Sans filtre strict : 4 « photos » mais 3 faux positifs (logo, `nopic_image.png`,
+`stock.jpg` d'un autre produit, image portant un **autre NSN**).
+
+➜ Rendement réel ≈ **3 %** des fiches, et chaque photo doit être vue à l'œil
+avant publication (la photo trouvée pour `1015-01-010-3284` porte le filigrane
+du concurrent `TEKNOYAMAN DEFENSE` : à valider côté droit d'usage).
+
+### 9. Recherche par P/N (1 496 fiches sans photo)
+
+SearXNG sur un P/N nu renvoie des résultats **sans rapport**
+(`11084401` → site du gouvernement britannique, PubMed, TASS…).
+➜ Inexploitable : un P/N n'est pas unique, contrairement à un NSN.
+
+### 10. Fiches sans NSN ni P/N (62 fiches)
+
+Ce sont des lignes créées à la main (logiciels `SSW-*`, `STK-*`, noms génériques
+`HALKA`, `COMPRESSOR`…). Aucune référence exploitable pour chercher une photo.
+➜ À traiter au cas par cas par le client (photo fournisseur ou photo maison).
+
+## Ce qui a été publié
+
+| Fiche | Photo | Source |
+|---|---|---|
+| `2910-00-073-3010` | `kkairis-nsn-2910-00-073-3010.jpg` | kkairis |
+| `2540-12-300-8968` | `kkairis-nsn-2540-12-300-8968.jpg` | kkairis |
+| `5330-12-323-6303` | `kkairis-nsn-5330-12-323-6303.jpg` | kkairis |
+| `2520-12-306-9371` | `kkairis-nsn-2520-12-306-9371.jpg` | kkairis |
+| `5995-00-084-0793` | `kkairis-nsn-5995-00-084-0793.jpg` | kkairis |
+| `5340-12-191-7315` | `kkairis-nsn-5340-12-191-7315.jpg` | kkairis |
+| `4720-01-210-0484` | `kkairis-nsn-4720-01-210-0484.jpg` | kkairis |
+| `2920-01-483-2291` | `kkairis-nsn-2920-01-483-2291.jpg` | kkairis |
+| `1015-01-010-3284` | `web-nsn-1015-01-010-3284.jpg` | teknoyaman.com.tr (SearXNG) |
+
+Toutes passées par `scripts/python/visuel_upload.py` (carré 760 px, fond du
+catalogue, filigrane Semel). **9 fiches** gagnent une photo : 1 780 → 1 771 sans photo.
+
+## Ce qu'il reste à faire
+
+1. **SearXNG avec filtre strict**, sur les 399 fiches qui ont un NSN :
+   rendement attendu ≈ 3 %, soit une dizaine de photos, **chacune à valider à l'œil**
+   (filigranes de concurrents, droit d'usage).
+2. **Les 1 496 fiches à P/N seul** : aucune recherche automatique fiable.
+   Piste à ouvrir avec le client : demander les photos aux fournisseurs, ou
+   photographier les pièces en stock.
+3. **Les 62 fiches sans référence** : traitement manuel.
+4. **Les 225 fiches kkairis sans photo** : la source est épuisée (placeholder
+   `noImage` chez kkairis). Même conclusion que les relevés précédents.

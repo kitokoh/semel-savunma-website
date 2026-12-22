@@ -137,7 +137,10 @@ for (const [label, value] of [
 const footer = read("client/src/components/SiteFooter.tsx");
 check("WhatsApp", "wa.me/<téléphone>", footer.includes("wa.me/") ? "présent" : "absent", footer.includes("wa.me/"));
 const contact = read("client/src/pages/Contact.tsx");
-check("Lien Google Maps", "présent", contact.includes("google.com/maps") ? "présent" : "absent", contact.includes("google.com/maps"));
+// Le lien est construit dans company-contact.ts (mapsHref) et posé par Contact.tsx.
+const mapsLink =
+  contact.includes("google.com/maps") || read("client/src/lib/company-contact.ts").includes("google.com/maps");
+check("Lien Google Maps", "présent", mapsLink ? "présent" : "absent", mapsLink);
 check("NSPA eProcurement", "présent", `${footer.includes('footer.nspa') && settings.includes("contact.nspa") ? "présent" : "absent"}`, footer.includes("footer.nspa") && settings.includes("contact.nspa"));
 
 // ── Médias ──────────────────────────────────────────────────────────────────
