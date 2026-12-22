@@ -108,24 +108,12 @@ export default function OrderTracking() {
 
           <OrderSupport key={order.data.id} order={order.data} />
 
-          {(order.data.customerNote || order.data.adminNote) && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              {order.data.customerNote && (
-                <div className="border border-hairline bg-white p-4">
-                  <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
-                    {t("acc.note")}
-                  </h4>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{order.data.customerNote}</p>
-                </div>
-              )}
-              {order.data.adminNote && (
-                <div className="border-s-2 border-brand bg-paper-2 p-4">
-                  <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">
-                    {t("acc.adminNote")}
-                  </h4>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{order.data.adminNote}</p>
-                </div>
-              )}
+          {order.data.customerNote && (
+            <div className="border border-hairline bg-white p-4">
+              <h4 className="mb-1.5 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                {t("acc.note")}
+              </h4>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{order.data.customerNote}</p>
             </div>
           )}
 

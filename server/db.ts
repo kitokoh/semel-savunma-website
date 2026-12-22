@@ -875,7 +875,7 @@ export async function createOrder(input: {
             status: "submitted",
             customerNote: input.customerNote ?? null,
           })
-          .returning(),
+          .returning(customerOrderColumns),
         d.insert(orderItems).values(lines.map((l) => ({ orderId, ...l }))).returning(),
         d.insert(orderEvents).values({ orderId, status: "submitted", note: null }).returning(),
       ]);
@@ -907,9 +907,20 @@ export async function hasClientPurchase(userId: string) {
   return rows.length > 0;
 }
 
+// The client sees the public event notes. Keep the internal admin note and
+// any future back-office fields out of every customer-facing order query.
+const customerOrderColumns = {
+  id: orders.id,
+  reference: orders.reference,
+  status: orders.status,
+  customerNote: orders.customerNote,
+  createdAt: orders.createdAt,
+  updatedAt: orders.updatedAt,
+};
+
 export async function listOrdersByUser(userId: string) {
   const rows = await db
-    .select()
+    .select(customerOrderColumns)
     .from(orders)
     .where(eq(orders.userId, userId))
     .orderBy(desc(orders.createdAt));
@@ -918,7 +929,7 @@ export async function listOrdersByUser(userId: string) {
 
 export async function getOrderForUser(id: string, userId: string) {
   const [row] = await db
-    .select()
+    .select(customerOrderColumns)
     .from(orders)
     .where(and(eq(orders.id, id), eq(orders.userId, userId)))
     .limit(1);
@@ -1014,7 +1025,7 @@ export async function updateOrderStatus(input: {
       UPDATE orders
       SET status = ${input.status}, updated_at = ${changedAt},
           admin_note = CASE WHEN ${input.adminNote !== undefined} THEN ${input.adminNote ?? null} ELSE admin_note END
-      WHERE id = ${input.orderId}::uuid AND status = ANY(${previousAllowed[input.status]}::text[])
+      WHERE id = ${input.orderId}::uuid AND ${inArray(orders.status, previousAllowed[input.status])}
       RETURNING *
     ),
     recorded AS (
@@ -1435,7 +1446,7 @@ export async function listOrdersByUserPaged(userId: string, query: { status?: st
   }
   const where = and(...filters);
   const [rows, [counted]] = await Promise.all([
-    db.select().from(orders).where(where).orderBy(desc(orders.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
+    db.select(customerOrderColumns).from(orders).where(where).orderBy(desc(orders.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
     db.select({ n: sql<number>`count(*)::int` }).from(orders).where(where),
   ]);
   const withItems = await attachItems(rows);

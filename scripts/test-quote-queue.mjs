@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import pg from "pg";
 assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
 assert.equal(process.env.VDS_MAIL_ENABLED, "false");
-const { catalogueQuoteParts, createQuote, listQuotesFiltered } = await import("../server/db.ts");
+const { catalogueQuoteParts, createQuote, listQuotesFiltered, listAccountQuotes, createOrder,
+  getOrderForUser, listOrdersByUserPaged, listOrdersByUser, updateOrderStatus, createOrderPhoto,
+  getOrderById, OrderStatusTransitionError } = await import("../server/db.ts");
 const { deliverNextQuote, quoteMessage } = await import("../server/services/quote-mail.ts");
 const { prepareMail } = await import("../server/services/vds-mail.ts");
 
@@ -34,6 +36,57 @@ const claims = await Promise.all([deliverNextQuote(id,capture), deliverNextQuote
 assert.equal(claims.filter(Boolean).length,1);
 const queued = await read(id);
 assert.equal(queued.stage,"reply");
+
+// Use the same isolated PostgreSQL instance as the mail rehearsal. Only the
+// data layer is invoked, without a real upload, notification or customer.
+async function checkCustomerAccess() {
+  const [{id:owner}] = await query("INSERT INTO users(email) VALUES ($1) RETURNING id",[input.email.toUpperCase()]);
+  const [{id:other}] = await query("INSERT INTO users(email) VALUES ('other@example.invalid') RETURNING id");
+  const [{id:staff}] = await query("INSERT INTO users(email, role) VALUES ('staff@example.invalid', 'admin') RETURNING id");
+  const quotes = await listAccountQuotes(owner);
+  assert.equal(quotes.length,2);
+  assert.deepEqual(quotes.find(q=>q.id===id).items,parts);
+  assert.equal(quotes.find(q=>q.id===ordinary.id).items,null);
+  assert.deepEqual(await listAccountQuotes(other),[]);
+  const items = parts.map(p=>({productId:p.id, quantity:p.quantity}));
+  const order = await createOrder({userId:owner,items,customerNote:"Customer comment"});
+  assert.ok(!("adminNote" in order));
+  const orderId = order.id;
+  const move = (status,extra={})=>updateOrderStatus({orderId,status,...extra});
+  await assert.rejects(move("submitted"),OrderStatusTransitionError);
+  await assert.rejects(move("delivered"),OrderStatusTransitionError);
+  await move("review",{adminNote:"Internal only",note:"Customer update"});
+  await move("production");
+  await move("shipped");
+  const storageKey = `orders/${orderId}/test-photo.jpg`;
+  await createOrderPhoto({orderId,storageKey,uploadedBy:staff,title:"Delivery",fileName:"test-photo.jpg",
+    contentType:"image/jpeg",size:100,locale:"fr"});
+  await move("delivered");
+  await assert.rejects(move("cancelled"),OrderStatusTransitionError);
+  const detail = await getOrderForUser(orderId,owner);
+  assert.equal(detail.customerNote,"Customer comment");
+  assert.deepEqual(detail.events.map(e=>e.status),["submitted","review","production","shipped","delivered"]);
+  assert.equal(detail.events[1].note,"Customer update");
+  assert.deepEqual(detail.documents.map(d=>d.url),["/app-storage/"+storageKey]);
+  assert.equal((await getOrderById(orderId)).adminNote,"Internal only");
+  const page = {term:order.reference,status:"delivered"};
+  const mine = await listOrdersByUserPaged(owner,page);
+  assert.equal(mine.total,1);
+  for(const row of [detail, mine.items[0], (await listOrdersByUser(owner))[0]]) {
+    assert.ok(!("adminNote" in row));
+    assert.ok(!JSON.stringify(row).includes("Internal only"));
+    assert.deepEqual(row.items.map(i=>[i.productCode,i.quantity]).sort(),parts.map(p=>[p.code,p.quantity]).sort());
+  }
+  assert.equal(await getOrderForUser(orderId,other),null);
+  assert.deepEqual(await listOrdersByUser(other),[]);
+  assert.equal((await listOrdersByUserPaged(other,page)).total,0);
+  const second = await createOrder({userId:other,items:items.slice(0,1)});
+  await updateOrderStatus({orderId:second.id,status:"cancelled"});
+  assert.equal((await getOrderForUser(second.id,other)).status,"cancelled");
+  assert.equal(await getOrderForUser(second.id,owner),null);
+  console.log("Customer orders OK: distinct owners, quote lines, lifecycle, cancellation, event notes and photo metadata.");
+}
+await checkCustomerAccess();
 assert.ok(+queued.wait >= 300 && +queued.wait <= 600);
 assert.equal(await deliverNextQuote(id,capture),false);
 assert.equal(messages.length,1);
