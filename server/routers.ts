@@ -628,6 +628,7 @@ const inventoryRouter = router({
 // ── Demandes de devis ───────────────────────────────────────────────────────
 startQuoteMailWorker();
 const quoteInput = z.object({
+  contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
   company: z.string().max(160).nullish(),
   email: z.email("Adresse e-mail invalide.").max(254),
@@ -731,9 +732,10 @@ const quotesRouter = router({
       quantity: only ? String(only.quantity) : null,
       message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}`)].filter(Boolean).join("\n"),
     } : input;
-    const row = await q.createQuote(request, parts);
-    if (parts.length) kickQuoteMail(row.id);
-    const reference = `DEV-${new Date().getFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
+    const receiptOnly = !parts.length && input.contactReceipt === true;
+    const row = await q.createQuote(request, parts, receiptOnly);
+    if (parts.length || receiptOnly) kickQuoteMail(row.id);
+    const reference = `DEV-${(row.createdAt ?? new Date()).getUTCFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
 
     const outcome = await sendQuoteNotification({ ...request, reference })
       .catch(() => ({sent:false as const, reason:"provider_error" as const, detail:"Notification interne indisponible."}));

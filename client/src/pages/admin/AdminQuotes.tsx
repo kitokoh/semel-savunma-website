@@ -214,7 +214,8 @@ export default function AdminQuotes() {
                     </span>
                     {r.followUp && <p className={cn("mt-1 text-xs", r.followUp.result==="failed" ? "text-red-200" :
                       r.followUp.result==="waiting" ? "text-amber-200" : "text-paper/80")}>
-                      {mail[1]} · {r.followUp.result === "priced" ? mail[4] : r.followUp.result === "waiting" ? mail[5]
+                      {mail[1]} · {r.followUp.result === "received" ? t("adm.mailSent")
+                        : r.followUp.result === "priced" ? mail[4] : r.followUp.result === "waiting" ? mail[5]
                         : r.followUp.result === "handled" ? mail[6] : r.followUp.result === "failed" ? mail[7]
                         : !r.followUp.receiptAt ? mail[2] : mail[3]+" "+r.followUp.dueAt.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}
                     </p>}

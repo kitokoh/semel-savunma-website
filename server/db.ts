@@ -696,7 +696,7 @@ export async function catalogueQuoteParts(
   return items.map(item => ({ ...byCode.get(item.productCode)!, quantity:item.quantity }));
 }
 
-export async function createQuote(input: QuoteInput, parts: RequestedPart[] = []) {
+export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false) {
   const id = crypto.randomUUID();
   const values = {
     id, fullName: input.fullName, company: input.company ?? null,
@@ -704,7 +704,7 @@ export async function createQuote(input: QuoteInput, parts: RequestedPart[] = []
     productCode: input.productCode ?? null, quantity: input.quantity ?? null,
     message: input.message, locale: input.locale,
   };
-  if (!parts.length) {
+  if (!parts.length && !contactReceipt) {
     const [row] = await db.insert(quoteRequests).values(values).returning();
     return row;
   }

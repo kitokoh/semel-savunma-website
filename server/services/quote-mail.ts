@@ -31,6 +31,26 @@ export function quoteMessage(job:Job, prices:Price[]) {
   const [subject,received,ack,offer,description,pending,wait,unit,amount,total,footer] = copy[locale];
   const ref = "DEV-" + job.year + "-" + job.id.slice(0,6).toUpperCase();
   const receipt = job.stage === "receipt";
+  // The contact form accepts free text. Acknowledge only the generated
+  // reference, never relay unverified names, links, messages or prices.
+  if (!job.items.length) {
+    const confirmation = {
+      fr: "Merci pour votre message. Notre équipe va examiner votre demande et vous répondra par e-mail.",
+      tr: "Mesajınız için teşekkür ederiz. Ekibimiz talebinizi inceleyip size e-posta ile yanıt verecek.",
+      en: "Thank you for contacting us. Our team will review your request and reply by email.",
+      ru: "Спасибо за обращение. Наша команда рассмотрит ваш запрос и ответит по электронной почте.",
+      uk: "Дякуємо за звернення. Наша команда розгляне ваш запит і відповість електронною поштою.",
+      ar: "شكرًا لتواصلك معنا. سيراجع فريقنا طلبك ويرد عليك عبر البريد الإلكتروني.",
+    }[locale];
+    return { result: "received", message: {
+      to: [job.email], sales: true, subject: `${received} · ${ref}`,
+      html: `<div lang="${locale}" dir="${dirOf(locale)}" style="max-width:600px;margin:auto;color:#162b49;font:15px/1.5 Arial,sans-serif">
+        <div style="padding:18px;background:#102e59;color:white"><b>SEMEL SAVUNMA</b> · <span dir="ltr">${ref}</span></div>
+        <div style="padding:18px;border:1px solid #dfe6ef"><h1 style="font-size:22px">${received}</h1>
+        <p>${confirmation}</p><p style="color:#526579">${footer}</p></div></div>`,
+      quoteThread: { id: job.id, stage: job.stage },
+    } };
+  }
   const byId = new Map(prices.filter(p => /^\d{1,12}(?:\.\d{1,2})?$/.test(p.amount)
     && cents(p.amount)>0n && /^(EUR|TRY|USD|GBP)$/.test(p.currency)).map(p=>[p.id,p]));
   const priced = !receipt && job.items.length > 0 && job.items.every(p=>byId.has(p.id));
@@ -90,7 +110,7 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
   const job = claimed.rows[0];
   if (!job) return false;
   const owned = sql`quote_id=${job.id}::uuid AND lease=${lease}::uuid AND completed_at IS NULL`;
-  if (job.handled && job.stage === "reply") {
+  if ((job.handled || !job.items.length) && job.stage === "reply") {
     await db.execute(sql`UPDATE quote_mail_queue SET completed_at=now(),result='handled',lease=null WHERE ${owned}`);
     return true;
   }
@@ -116,7 +136,10 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
     console.warn(failed ? "quote.mail.failed" : "quote.mail.retry", job.stage);
     return true;
   }
-  if (job.stage === "receipt") {
+  if (result === "received") {
+    await db.execute(sql`UPDATE quote_mail_queue SET receipt_at=now(),completed_at=now(),
+      result='received',lease=null,error_stage=null WHERE ${owned}`);
+  } else if (job.stage === "receipt") {
     await db.execute(sql`UPDATE quote_mail_queue SET stage='reply',attempts=0,lease=null,error_stage=null,
       receipt_at=now(),due_at=now()+(${randomInt(300,596)}::int * interval '1 second') WHERE ${owned}`);
   } else {
