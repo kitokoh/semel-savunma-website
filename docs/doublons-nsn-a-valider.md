@@ -1,10 +1,11 @@
 # Doublons de NSN — à valider
 
 Source : base locale `products` (5 494 fiches actives). Un même NSN porté par
-plusieurs fiches : **98 groupes, 198 fiches**, dont **100 codes à retrouver localement**.
+plusieurs fiches : **98 groupes, 198 fiches**, dont **100 fiches reconstituées localement**.
 
 Chaque groupe est listé avec ses codes, ses libellés et la présence d'une photo.
 Le 22 décembre à 14 h 29, 100 codes manquaient dans la base de travail locale.
+Les 100 codes sont à nouveau présents. La revue porte sur les 198 fiches.
 Conserver toutes les fiches. La migration 0067 est en lecture seule.
 Le fichier `doublons-nsn-fusion.csv` contient les 198 codes et une colonne de revue.
 Comparer le numéro fabricant, la référence interne, les photos, les emplacements,

@@ -1,5 +1,7 @@
 # Audit SEO et lisible par les IA — 5394 fiches
 
+> Ce relevé précède la reprise des 100 fiches locales. Les deux listes CSV sont des pistes de révision manuelle pour ce périmètre. Ne pas les utiliser comme import automatique. Voir [l’état du catalogue](./etat-catalogue.md).
+
 Passé sur la base locale (`products`, fiches actives), le 2026-12-22.
 Ce qui est déjà en place : rendu HTML serveur complet (titre, description, canonical,
 hreflang, Open Graph, JSON-LD), sitemap par langue, `llms.txt`.
@@ -23,7 +25,7 @@ hreflang, Open Graph, JSON-LD), sitemap par langue, `llms.txt`.
 
 | Point | Fiches | Effet |
 |---|---|---|
-| Titre au-delà de 60 caractères | 1996 | Google coupe le titre ; le NSN sort du résultat |
+| Titre au-delà de 60 caractères | 1996 | Le NSN risque d’être tronqué dans les résultats |
 | Nom réduit à une référence | 233 | La fiche n'a pas de nom lisible (« NSN:2463452003 ») |
 | NSN recopié en tête du nom | 143 | Le titre commence par des chiffres |
 | Nom mêlé de grec | 72 | Libellé illisible pour un moteur |

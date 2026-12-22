@@ -10,10 +10,12 @@ dans le dossier du projet après avoir vérifié la base sélectionnée. Le rapp
 laisse les fiches intactes. Le mode `--apply` remplit les champs vides et ignore
 une fiche qui change pendant le traitement. Refaire le rapport pour ces fiches.
 
-## Écart local à examiner
+## Reprise locale du 22 décembre
 
 Un second relevé du 22 décembre à 14 h 29 a compté 5 394 fiches locales.
-Les 100 codes absents figurent dans [le relevé des 98 groupes](./doublons-nsn-fusion.csv).
+Après sauvegarde du catalogue, les 100 fiches manquantes ont été reconstituées localement par code exact à partir des données publiques du .com.tr et du relevé local pour le NSN et la photo. Les codes, noms turcs et rangs ont été comparés. Les identifiants locaux ont été régénérés. Cette opération ne reconstitue pas les anciennes relations ou modifications absentes des sources. Les quatre lignes de commande locales avaient et conservent un produit associé.
+
+Le [relevé des 98 groupes](./doublons-nsn-fusion.csv) distingue les 100 fiches reconstituées des 98 conservées. Les 198 codes et NSN ont été vérifiés après insertion. Les 5 494 fiches sont actives.
 La migration 0067 compte les groupes sans toucher aux données. Le tableau suivant
 conserve le relevé initial comme référence de travail.
 

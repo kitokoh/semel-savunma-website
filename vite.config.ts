@@ -87,6 +87,12 @@ export default defineConfig({
       ],
     },
     proxy: {
+      // Local read requests must fail in time for the catalogue's retry action.
+      // Keep long uploads, writes and APK downloads on their original timeouts.
+      "^/trpc/(?:[^?]*,)?products[.](?:paged|facets|categories)(?:,|[?]|$)": {
+        ...apiProxy,
+        proxyTimeout: 15000,
+      },
       "/trpc": apiProxy,
       "/app-storage": {
         ...apiProxy,
