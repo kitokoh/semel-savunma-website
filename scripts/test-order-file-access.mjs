@@ -15,7 +15,8 @@ export async function checkOrderFileAccess({query,owner,other,staff,storageKey})
   assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
   assert.equal(process.env.NODE_ENV,"test");
   const { authProvider } = await import("../server/_core/auth.ts");
-  const { serveMedia } = await import("../server/media-service.ts");
+  const { serveMedia, decodeShipmentPhoto } = await import("../server/media-service.ts");
+  const { createOrderPhoto, listOrderDocuments } = await import("../server/db.ts");
   const password = randomBytes(24).toString("hex");
   const encoded = await hash(password, 4);
   // Exercise the regular login and session cookie on synthetic accounts.
@@ -40,6 +41,53 @@ export async function checkOrderFileAccess({query,owner,other,staff,storageKey})
   app.get("/media/:id",serveMedia);
   app.all("/app-storage/*",c=>{reads++;return c.text("fixture");});
   app.get("/ready",c=>c.text("ok"));
+  const orderId = storageKey.split("/")[1];
+  const jpeg = readFileSync(new URL("../client/public/images/apc.jpg",import.meta.url));
+  const image = decodeShipmentPhoto(jpeg.toString("base64"));
+  assert.deepEqual(image,jpeg);
+  assert.equal(decodeShipmentPhoto(jpeg.subarray(0,500).toString("base64")),null);
+  assert.equal(decodeShipmentPhoto(Buffer.from("not a photo").toString("base64")),null);
+  const photo = await createOrderPhoto({orderId,storageKey,jpeg:image,uploadedBy:staff,
+    title:"Private",fileName:"proof.jpg",size:jpeg.length,contentType:"image/jpeg",locale:"tr"});
+  assert.equal(photo.url,"/media/order-photo-"+photo.id);
+  assert.equal(photo.storageKey,null);
+  assert.ok(!("privateJpeg" in photo));
+  const listed = (await listOrderDocuments(orderId)).find(doc=>doc.id === photo.id);
+  assert.equal(listed.url,photo.url);
+  assert.ok(!("privateJpeg" in listed));
+  async function checkPhoto(cookie,status) {
+    const response = await app.request(photo.url,{headers:cookie?{cookie}:{}});
+    assert.equal(response.status,status);
+    assert.match(response.headers.get("cache-control")??"",/no-store/);
+    const result = Buffer.from(await response.arrayBuffer());
+    if (status === 200) {
+      assert.equal(response.headers.get("content-type"),"image/jpeg");
+      assert.deepEqual(result,jpeg);
+    } else assert.equal(result.length,0);
+  }
+  await checkPhoto(null,401);
+  await checkPhoto(ownerCookie,200);
+  await checkPhoto(otherCookie,404);
+  await checkPhoto(staffCookie,200);
+  console.log("Private shipment photo OK: authenticated byte-for-byte read, private listing and access isolation.");
+  // Docker Desktop doesn't share Windows loopback with Linux containers.
+  // The Linux CI below additionally runs the actual production Caddy rule.
+  if (process.platform === "win32" && !process.env.CI) {
+    const direct = async (cookie,status) => {
+      const r = await app.request("/media/order-file-access",{headers:{
+        "X-Forwarded-Uri":"/app-storage/"+storageKey,"X-Forwarded-Method":"GET",...(cookie?{cookie}:{})}});
+      assert.equal(r.status,status);
+    };
+    await direct(null,401);
+    await direct(ownerCookie,204);
+    await direct(otherCookie,404);
+    await direct(staffCookie,204);
+    await query("UPDATE users SET role='user' WHERE id=$1",[staff]);
+    await checkPhoto(staffCookie,404);
+    await direct(staffCookie,404);
+    console.log("Windows: checked the authorization endpoint directly. Run Linux CI to verify Caddy.");
+    return;
+  }
   const server = serve({fetch:app.fetch,hostname:"127.0.0.1",port:0});
   const name = "semel-file-test-"+randomBytes(8).toString("hex");
   const docker = (...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:30000}).trim();
@@ -98,6 +146,7 @@ export async function checkOrderFileAccess({query,owner,other,staff,storageKey})
     await check(staffCookie,404,path+".missing");
     await check(ownerCookie,404,path,"POST");
     await query("UPDATE users SET role='user' WHERE id=$1",[staff]);
+    await checkPhoto(staffCookie,404);
     await check(staffCookie,404);
     console.log("Order attachments OK: Caddy, sessions, owner, other customer, administrator, revoked role and missing file.");
   } finally {
