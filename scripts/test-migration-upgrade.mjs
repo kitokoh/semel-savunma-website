@@ -132,7 +132,7 @@ async function verify(pool, folder, legacy = false) {
         (SELECT name_fr FROM product_categories WHERE id=$2) AS fr,
         (SELECT name_uk FROM product_categories WHERE id=$2) AS uk,
         (SELECT value FROM site_settings WHERE key='qa.keep') AS setting,
-        (SELECT json_build_array(id, code, barcode, name_fr, name_tr, name_ar, category_slugs)
+        (SELECT json_build_array(id, code, barcode, name_fr, name_tr, name_ar, name_en, category_slugs)
            FROM products WHERE code='QA-NEW') AS created
     `, [products[0].id, categories[0].id]);
   }
@@ -140,7 +140,7 @@ async function verify(pool, folder, legacy = false) {
   assert.ok(expected[0].created && expected[0].edited && expected[0].setting);
   const beforeFormat = journal.entries.findIndex(row => row.tag === "0062_virgule_libelles");
   assert.equal(beforeFormat, 64);
-  for (const count of new Set([62, ...(legacy ? [beforeFormat] : []), journal.entries.length])) {
+  for (const count of new Set([62, ...(legacy ? [beforeFormat, 66] : []), journal.entries.length])) {
     await upgrade(count);
     assert.deepEqual(await snapshot(), expected, "The upgrade changed operator-managed data");
     if (!legacy && count === 62) {
@@ -156,7 +156,30 @@ async function verify(pool, folder, legacy = false) {
     if (legacy && count === beforeFormat) {
       await query("UPDATE products SET name_fr = 'Avant,vente' WHERE code='0330009367175'");
     }
+    if (legacy && count === 66) {
+      await query("UPDATE products SET name_en='Custom English' WHERE code='0005454906'");
+      await query("UPDATE products SET name_tr='Manual title' WHERE code='0021548506'");
+      await query("UPDATE products SET updated_at=created_at+interval '1 hour' WHERE code='1005006072402'");
+      await query("UPDATE products SET name_tr='CABLE' WHERE code='2590009711556'");
+    }
   }
+  const names = await query(`
+    SELECT code, name_en FROM products WHERE code IN
+      ('0005454906','0021548506','0085425717','0330009367175','1005006072402',
+       '2590009711556','3020123484395','4730009374264','QA-NEW')
+  `);
+  assert.deepEqual(Object.fromEntries(names.map(row => [row.code, row.name_en])), {
+    '0005454906': legacy ? 'Custom English' : 'SWITCH GENUINE',
+    '0021548506': legacy ? null : 'ALTERNATOR GENERATOR',
+    '0085425717': null,
+    '0330009367175': 'BELT,V',
+    '1005006072402': legacy ? null : 'CABLE ASSEMBLY,SPECIAL PURPOSE,E',
+    '2590009711556': legacy ? null : 'CABLEASSEMBLY,SPEC',
+    '3020123484395': null,
+    '4730009374264': 'ELBOW,AIR VENTILATOR',
+    'QA-NEW': null,
+  }, "English names must match the untouched catalogue import");
+  console.log("English catalogue OK: eligible names, operator edits and ambiguous labels verified.");
   const [imported] = await query("SELECT name_fr FROM products WHERE code='0330009367175'");
   assert.equal(imported.name_fr, legacy ? "Avant,vente" : "BELT, V");
   assert.deepEqual(await query("SELECT 1 FROM pg_trigger WHERE tgname='semel_keep_operator_text'"), []);

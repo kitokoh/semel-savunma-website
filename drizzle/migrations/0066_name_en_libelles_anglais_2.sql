@@ -1,24 +1,26 @@
--- DATA-SAFETY-REVIEWED: products.name_en (nullable, aucune contrainte) rempli à partir de products.name_tr pour 12 libellés anglais que la migration 0065 avait laissés de côté parce qu'ils contiennent un mot allemand. Aucune colonne existante n'est écrasée (WHERE name_en IS NULL). Retour arrière = UPDATE products SET name_en = NULL WHERE name_tr ~ ... (sauvegarde pg_dump predeploy).
--- ── Nom anglais : les 12 libellés anglais écartés à tort par 0065 ───────────
--- La migration 0065 excluait tout libellé contenant un mot allemand. Douze
--- fiches portent un libellé anglais qui contient un seul mot allemand
--- (`VENTILATOR`, `SCHEIBE`, `GERILLT`) : elles sont anglaises et doivent
--- recevoir leur `name_en`.
---
--- Ne sont PAS traitées ici :
---   · les 11 références (10 « CABLE ASSY NSN:… » et 1 « ELECTRIC CABLE P/N:… ») :
---     une référence ne se traduit pas, `name_en` reste NULL ;
---   · les 2 libellés mixtes anglais + grec (« ELBOW HOSE (ΑΝΑΘΥΜΙΑΣΤΙΚΟ) »,
---     « PULLEY,GROOVE (AΠΛO) ») : ils restent dans la liste à valider.
-
-UPDATE products
-SET name_en = replace(
-      replace(
-        replace(name_tr, '&#8221;', '”'),
-        '&#8211;', '–'),
-      '&#8243;', '″')
-WHERE name_en IS NULL
-  AND name_tr !~ '[^\x00-\x7F]'
-  AND name_tr !~ 'NSN:'
-  AND name_tr !~ 'P/N'
-  AND name_tr ~ '(CABLE|CLAMP|ELBOW|ELECTRIC|PULLEY)';
+-- DATA-SAFETY-REVIEWED: Only unchanged 0061 rows with an empty English name.
+-- Use the pre-deploy dump in a separate database to compare IDs and values
+-- before any rollback. Never clear names with a catalogue-wide UPDATE.
+-- Frozen list of 11 original (code, sort_order, name_tr) tuples from 0061.
+-- No guesses based on ASCII, language fragments or a customer-entered name.
+UPDATE products AS p
+SET name_en = replace(replace(replace(p.name_tr, '&#8221;', '”'), '&#8211;', '–'), '&#8243;', '″')
+FROM (VALUES
+  ('1005006072402', 3485, 'CABLE ASSEMBLY,SPECIAL PURPOSE,E'),
+  ('2590009711556', 3958, 'CABLEASSEMBLY,SPEC'),
+  ('4730009374264', 4829, 'ELBOW,AIR VENTILATOR'),
+  ('5935011836492', 5202, 'CLAMP,CABLE,ELECTRICAL CONNECTOR'),
+  ('5995010249296', 5246, 'CABLE ASSEMBLY,SPECIAL PURPOSE,E'),
+  ('5995010934307', 5247, 'CABLE ASSEMBLY,POWER'),
+  ('6145231125328', 5276, 'CABLE.'),
+  ('6150011117786', 5283, 'CABLE ASSEMBLY-SWITCH,ELECTRICAL'),
+  ('6150121782211', 5289, 'CABLE ASSEMBLY,POWER,ELECTRICAL'),
+  ('6150123377703', 5293, 'CABLE'),
+  ('6760012577297', 5368, 'CABLE ASSY,CAMERA')
+) AS imported(code, original_order, source_label)
+WHERE p.name_en IS NULL
+  AND p.code = imported.code
+  AND p.stock_code = imported.code
+  AND p.sort_order = imported.original_order
+  AND p.name_tr = imported.source_label
+  AND p.updated_at = p.created_at;

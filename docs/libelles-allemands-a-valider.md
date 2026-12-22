@@ -1,16 +1,25 @@
 # Libellés allemands sans nom anglais — à valider
 
-Source : base locale `products` (5 494 fiches actives).
+Ce relevé partiel vient de la base locale `products` de 5 494 fiches actives.
+Il décrivait les essais locaux avant la revue des migrations 0065 et 0066.
+Les quantités en production peuvent différer.
 
 Ces **35 fiches** portent un libellé source allemand et n'ont donc **pas** de `name_en` :
 la règle du projet interdit de recopier un libellé qui n'est pas dans la langue demandée.
 Elles s'affichent aujourd'hui en anglais par repli sur `name_tr`, et en français/russe
 via `name_fr`/`name_ru` (déjà présents, souvent partiellement traduits par le lexique).
 
-Mise à jour : les **12 fiches anglaises** qui étaient dans cette liste (`CABLE`, `CABLE ASSEMBLY,POWER`,
-`CLAMP,CABLE,ELECTRICAL CONNECTOR`, `ELBOW,AIR VENTILATOR`, `PULLEY, SCHEIBE, GERILLT`…) ont reçu
-leur `name_en` par la migration 0066. Les **11 références** (`CABLE ASSY NSN:…`, `ELECTRIC CABLE P/N:…`)
-restent avec `name_en` NULL : une référence ne se traduit pas.
+Après revue, les migrations 0065 et 0066 utilisent deux listes fermées de
+1 573 et 11 lignes de l’import 0061. Une fiche doit conserver son code, son
+code stock, son rang et son libellé d’origine. Sa date de modification doit
+correspondre à sa création et `name_en` doit être NULL. Les deux listes
+fixent un maximum de 1 584 fiches. Aucun changement n’est prévu pour les
+noms anglais déjà saisis, y compris ceux de la base d’essai.
+
+Le libellé mixte `PULLEY, SCHEIBE, GERILLT` (3020123484395) reste à vérifier
+en plus du tableau ci-dessous. Les 11 références contenant un numéro NSN ou
+P/N restent également hors de la sélection. Le test PostgreSQL vérifie aussi
+le cas de `GEBER`, que le premier filtre avait classé à tort en anglais.
 
 Trois issues possibles, à choisir ligne par ligne :
 
