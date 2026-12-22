@@ -4,7 +4,7 @@ Généré par `node scripts/parity-report.mjs` (issue #15). Chaque ligne est lue
 dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre saisi
 à la main. Relancer le script après un import ou une modification de contenu.
 
-**Résultat : 33/35 points conformes.**
+**Résultat : 35/35 points conformes.**
 
 | | Point | Attendu (site d'origine) | Constaté |
 |---|---|---|---|
@@ -30,8 +30,8 @@ dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre sa
 | ✅ | E-mail | info@semelsavunma.com | présent |
 | ✅ | Vergi no | 6191302258 | présent |
 | ✅ | NCAGE | TN127 | présent |
-| ❌ | MERSİS | 0619118706600001 | à fournir (absent des documents) |
-| ❌ | Sicil | 64584 | à fournir (absent des documents) |
+| ✅ | MERSİS | 0619118706600001 | présent |
+| ✅ | Sicil | 64584 | présent |
 | ✅ | WhatsApp | wa.me/<téléphone> | présent |
 | ✅ | Lien Google Maps | présent | présent |
 | ✅ | NSPA eProcurement | présent | présent |

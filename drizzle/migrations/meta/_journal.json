@@ -463,6 +463,13 @@
       "when": 1802600000000,
       "tag": "0063_private_shipment_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1802600100000,
+      "tag": "0064_identite_mersis_sicil",
+      "breakpoints": true
     }
   ]
 }

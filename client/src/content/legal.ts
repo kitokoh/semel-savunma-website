@@ -55,11 +55,11 @@ export const COMPANY = {
   // NCAGE TN127 (fiche NCAGE du 20.11.2025) — pas TL832, qui était le code de
   // l'ancienne société.
   ncage: "TN127",
-  // Identifiants de la plaque fiscale du 28.11.2024. MERSİS et sicil ne sont
-  // pas sur les documents fournis : laissés vides plutôt qu'inventés, et la
-  // page ne les affiche pas tant qu'ils sont vides.
-  mersis: "",
-  sicil: "",
+  // Identifiants de la plaque fiscale du 28.11.2024. MERSİS et sicil ont été
+  // confirmés par la société le 22.12.2026 (migration 0064) ; ils restent des
+  // réglages éditables depuis Admin → Réglages, ceci est la valeur de repli.
+  mersis: "0619118706600001",
+  sicil: "64584",
 } as const;
 
 // Only the legacy public inbox moved. Never rewrite user IDs or archived records.
