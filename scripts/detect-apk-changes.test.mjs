@@ -325,12 +325,19 @@ test("only this exact internal editorial, signature, and inbound board lot retai
     "shared/admin-interface-labels.ts", "shared/mailboxSignatures.ts", "shared/admin-inbound-requests.ts",
   ].map(path => [path, path === routers
     ? readHistoricalBlob("5a77bbf36c45b4911a98aae5a0353a0d9c4d400e")
+    : path === registry
+    // Freeze the registry reviewed with the inbound board, before catalogue.openai.
+    ? readHistoricalBlob("3093602c4917bf549911fb9e2d9e5928336d6e1c")
     : fixtureSource(path)]));
   const inventoryRouter = fixtureSource(routers);
   const baseline = update({ [routers]: readReviewed55(routers), [registry]: readReviewed55(registry) });
   const reviewed = update(files);
   const production = { event: "release", production: true, deployed: baseline, requireRetain: true };
   assert.equal(decision(reviewed, production).apk, false);
+  // A new service provider is not covered by the historical exception.
+  const catalogue = update({ ...files, [registry]: readHistoricalBlob("8c16bb946e2aab050a3e9df15f48f70eccae6425") });
+  assert.equal(decision(catalogue, production).apk, null);
+  assert.equal(decision(catalogue, { ...production, requireRetain: false }).apk, true);
   const inventory = update({ ...files, [routers]: inventoryRouter });
   assert.equal(decision(inventory, production).apk, null);
   assert.equal(decision(inventory, { ...production, requireRetain: false }).apk, true);
@@ -344,6 +351,15 @@ test("only this exact internal editorial, signature, and inbound board lot retai
     const drift = update({ ...files, [path]: source });
     assert.equal(decision(drift, production).apk, null, path);
   }
+});
+
+test("the shorthand catalogue baseline requires both Android builds", t => {
+  const { update, decision } = repo(t);
+  const path = "server/routers.ts";
+  const before = update({ [path]: readHistoricalBlob("b74fc72b753d2200bfdc7ce0124569ac4973e1d1") });
+  const current = update({ [path]: fixtureSource(path) });
+  assert.equal(decision(current, { before }).apk, true);
+  assert.equal(decision(current, { before, requireRetain: true }).apk, null);
 });
 
 test("only byte-exact admin TED changes are allowed to retain mobile builds", t => {

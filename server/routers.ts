@@ -38,7 +38,7 @@ import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
-import { catalogueStudio } from "./catalogue-studio";
+import { catalogueStudio as catalogueStudioRouter } from "./catalogue-studio";
 import { getLatestRelease, getMainRevision } from "./services/github-release";
 import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
@@ -1442,7 +1442,7 @@ export const appRouter = router({
   cms: cmsRouter,
   blog: blogRouter,
   products: productsRouter,
-  catalogueStudio,
+  catalogueStudio: catalogueStudioRouter,
   inventory: inventoryRouter,
   quotes: quotesRouter,
   commercialPrices: commercialPricesRouter,

@@ -235,6 +235,9 @@ function androidRecipe(source) {
 }
 
 function compatibilityChange(path, read, blob) {
+  // 1c89067 used a shorthand appRouter property. Its baseline cannot be
+  // projected by the strict parser. Always rebuild when leaving that router.
+  if (path === router && blob(path, false) === "b74fc72b753d2200bfdc7ce0124569ac4973e1d1") return true;
   // This byte-exact change only redirects listed informational GET/HEAD URLs on the .com aliases.
   // Retain Android only with the corresponding known Caddy configuration
   // and the original SEO blob or its reviewed robots sitemap-only revision.
