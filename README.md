@@ -465,6 +465,14 @@ pnpm run db:migrate       # schéma + catalogue + contenu CMS
 pnpm run dev
 ```
 
+Utiliser **`pnpm run db:migrate`** pour les mises à niveau. La même commande
+est utilisée par le service de migration sur le VDS. La correction des
+virgules ne concerne que les références créées pendant l’import en cours.
+Une référence existante garde ses libellés et sa description, même si un
+opérateur les a modifiés entre deux mises à niveau. Un échec annule le lot.
+La [procédure de livraison](docs/architecture/deployment.md) décrit le contrôle
+du journal et les essais sur une base jetable.
+
 Les migrations de données (`0001`, `0002`, `0004`–`0017`) insèrent le catalogue
 réel et les 2 275 lignes de contenu : la base est utilisable immédiatement,
 sans seed séparé.

@@ -9,6 +9,12 @@ const journal = JSON.parse(await readFile(journalPath, "utf8"));
 const files = (await readdir(migrationsDir)).filter((name) => name.endsWith(".sql")).sort();
 const tags = journal.entries.map((entry) => `${entry.tag}.sql`);
 const errors = checkMigrationOrder(journal.entries);
+const manifest = JSON.parse(await readFile("package.json", "utf8"));
+const production = await readFile("docker-compose.production.yml", "utf8");
+if (manifest.scripts["db:migrate"] !== "node scripts/migrate-catalogue-safely.mjs" ||
+    !/^  migrate:\r?\n(?:^    .*\r?\n)*?^    command: \["pnpm", "run", "db:migrate"\]\s*$/m.test(production)) {
+  errors.push("Le chemin de migration doit préserver les fiches existantes en local et sur le VDS.");
+}
 
 if (new Set(tags).size !== tags.length) errors.push("Le journal référence plusieurs fois une même migration.");
 for (const tag of tags) if (!files.includes(tag)) errors.push(`Fichier manquant pour le journal : ${tag}`);

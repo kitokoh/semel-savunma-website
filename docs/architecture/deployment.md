@@ -174,13 +174,28 @@ Avant le rechargement de Caddy, `scripts/rollout.sh` conserve aussi la route
 ce réseau. Le déploiement Semel garde ainsi la route de l’API sur les releases
 suivantes, sans modifier les routes des sites Semel.
 
-La VDS utilise `DB_DRIVER=tcp`. `drizzle-kit migrate` se connecte en TCP ; le
+La VDS utilise `DB_DRIVER=tcp`. `pnpm run db:migrate` se connecte en TCP. Le
 service de migration du fichier `docker-compose.production.yml` partage le
 réseau Docker de PostgreSQL. Ne remplacez jamais l’URL de production par celle
 de la base locale.
 
-Si l’intégration Resend est activée, configurez sa clé dans `/opt/semel/.env`
-sur la VDS. Ne copiez jamais les secrets dans Git ou dans ce document.
+Le service exécute `scripts/migrate-catalogue-safely.mjs`. Avant l’import
+`0061_catalogue_kkairis`, il mémorise temporairement les identifiants présents.
+Pendant `0062_virgule_libelles`, les lignes existantes sont protégées.
+Si le premier import a eu lieu lors d’une livraison antérieure, toutes les
+fiches présentes restent inchangées. Les protections et le journal font partie
+de la même transaction. Le journal et les empreintes des fichiers historiques
+restent inchangés. Éviter toute exécution directe des fichiers SQL.
+
+Exécuter `node scripts/check-migrations.mjs` puis, avec Docker disponible,
+`node scripts/test-migration-upgrade.mjs` dans la copie de test. Le scénario
+reproduit les deux historiques sur PostgreSQL 17, force une erreur de mise en
+forme puis vérifie l’annulation et la reprise. Avant la mise en service,
+contrôler la sauvegarde et comparer le journal réel à celui de la version cible.
+
+Les e-mails de commande passent par la passerelle locale du VDS. Contrôler
+`VDS_MAIL_ENABLED`, le montage du socket et la réception sur une boîte de test.
+Ne copiez jamais les secrets dans Git ou dans ce document.
 
 ### Variables par environnement
 
