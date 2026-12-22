@@ -5,7 +5,7 @@ assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48
 assert.equal(process.env.VDS_MAIL_ENABLED, "false");
 const { catalogueQuoteParts, createQuote, listQuotesFiltered, listAccountQuotes, createOrder,
   getOrderForUser, listOrdersByUserPaged, listOrdersByUser, updateOrderStatus, createOrderPhoto,
-  getOrderById, OrderStatusTransitionError } = await import("../server/db.ts");
+  getOrderById, OrderNotFoundError, OrderStatusTransitionError } = await import("../server/db.ts");
 const { deliverNextQuote, quoteMessage } = await import("../server/services/quote-mail.ts");
 const { prepareMail } = await import("../server/services/vds-mail.ts");
 
@@ -55,7 +55,9 @@ async function checkCustomerAccess() {
   const move = (status,extra={})=>updateOrderStatus({orderId,status,...extra});
   await assert.rejects(move("submitted"),OrderStatusTransitionError);
   await assert.rejects(move("delivered"),OrderStatusTransitionError);
-  await move("review",{adminNote:"Internal only",note:"Customer update"});
+  const review = await move("review",{adminNote:"Internal only",note:"Customer update"});
+  assert.equal(review.reference,order.reference);
+  assert.equal(review.adminNote,"Internal only");
   await move("production");
   await move("shipped");
   const storageKey = `orders/${orderId}/test-photo.jpg`;
@@ -81,9 +83,14 @@ async function checkCustomerAccess() {
   assert.deepEqual(await listOrdersByUser(other),[]);
   assert.equal((await listOrdersByUserPaged(other,page)).total,0);
   const second = await createOrder({userId:other,items:items.slice(0,1)});
-  await updateOrderStatus({orderId:second.id,status:"cancelled"});
-  assert.equal((await getOrderForUser(second.id,other)).status,"cancelled");
+  const concurrent = await Promise.allSettled([1,2].map(()=>updateOrderStatus({orderId:second.id,status:"cancelled"})));
+  assert.equal(concurrent.filter(r=>r.status==="fulfilled").length,1);
+  assert.ok(concurrent.find(r=>r.status==="rejected")?.reason instanceof OrderStatusTransitionError);
+  const cancelled = await getOrderForUser(second.id,other);
+  assert.equal(cancelled.status,"cancelled");
+  assert.deepEqual(cancelled.events.map(e=>e.status),["submitted","cancelled"]);
   assert.equal(await getOrderForUser(second.id,owner),null);
+  await assert.rejects(updateOrderStatus({orderId:staff,status:"review"}),OrderNotFoundError);
   console.log("Customer orders OK: distinct owners, quote lines, lifecycle, cancellation, event notes and photo metadata.");
 }
 await checkCustomerAccess();

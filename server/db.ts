@@ -1017,28 +1017,33 @@ export async function updateOrderStatus(input: {
     cancelled: ["submitted", "review", "production"],
   };
   const changedAt = new Date();
+  // Make the update depend on the locked row. Independent CTEs can otherwise
+  // run the UPDATE before the SELECT FOR UPDATE and report a missing order
+  // even though the status and event were written.
   const result = await db.execute(sql`
     WITH before AS MATERIALIZED (
-      SELECT id, status FROM orders WHERE id = ${input.orderId}::uuid FOR UPDATE
+      SELECT id FROM orders WHERE id = ${input.orderId}::uuid FOR UPDATE
     ),
     updated AS (
       UPDATE orders
       SET status = ${input.status}, updated_at = ${changedAt},
           admin_note = CASE WHEN ${input.adminNote !== undefined} THEN ${input.adminNote ?? null} ELSE admin_note END
-      WHERE id = ${input.orderId}::uuid AND ${inArray(orders.status, previousAllowed[input.status])}
-      RETURNING *
+      FROM before
+      WHERE orders.id = before.id AND ${inArray(orders.status, previousAllowed[input.status])}
+      RETURNING orders.*
     ),
     recorded AS (
       INSERT INTO order_events (order_id, status, note)
       SELECT id, ${input.status}, ${input.note ?? null} FROM updated
       RETURNING order_id
     )
-    SELECT updated.*, before.status AS previous_status, true AS transitioned
-      FROM updated JOIN before ON before.id = updated.id JOIN recorded ON recorded.order_id = updated.id
-    UNION ALL
-    SELECT current_order.*, before.status AS previous_status, false AS transitioned
-      FROM before JOIN orders AS current_order ON current_order.id = before.id
-      WHERE NOT EXISTS (SELECT 1 FROM updated)
+    SELECT updated.id, updated.reference, updated.status, updated.user_id AS "userId",
+           updated.customer_note AS "customerNote", updated.admin_note AS "adminNote",
+           updated.created_at AS "createdAt", updated.updated_at AS "updatedAt",
+           recorded.order_id IS NOT NULL AS transitioned
+      FROM before
+      LEFT JOIN updated ON updated.id = before.id
+      LEFT JOIN recorded ON recorded.order_id = before.id
   `);
   const rows = (result as { rows?: Array<Record<string, unknown>> }).rows ?? [];
   const row = rows[0];
@@ -1046,7 +1051,7 @@ export async function updateOrderStatus(input: {
   if (row.transitioned !== true) {
     throw new OrderStatusTransitionError("Étape invalide : passez d’abord à l’étape suivante du parcours de commande.");
   }
-  const { previous_status: _previousStatus, transitioned: _transitioned, ...updated } = row;
+  const { transitioned: _transitioned, ...updated } = row;
   return updated as typeof orders.$inferSelect;
 }
 
