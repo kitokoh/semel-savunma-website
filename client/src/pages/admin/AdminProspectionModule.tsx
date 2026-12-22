@@ -1,0 +1,648 @@
+import { useMemo, useRef, useState } from "react";
+import { Check, Globe, Inbox, Mail, Send, Sparkles, Upload, X } from "lucide-react";
+import { useI18n } from "@/i18n/I18nProvider";
+import { trpc } from "@/_core/trpc";
+import { AdminShell } from "./AdminDashboard";
+import { guessColumns, mapRows, parseSpreadsheet, type ImportRow, type ParsedSheet } from "./prospection-import";
+
+const COPY = {
+  fr: {
+    title: "Prospection",
+    intro: "Importez une liste de contacts, laissez l'IA rédiger un e-mail personnalisé pour chacun, validez, puis envoyez. Vous pouvez aussi laisser le module rechercher des contacts en ligne.",
+    campaigns: "Campagnes",
+    newCampaign: "Nouvelle campagne",
+    campaignName: "Nom de la campagne",
+    brief: "Contexte / offre (facultatif)",
+    create: "Créer",
+    selectCampaign: "Choisissez une campagne pour commencer.",
+    tabImport: "Importer un fichier",
+    tabDiscover: "Recherche en ligne",
+    tabReview: "Brouillons à valider",
+    tabSend: "Envoi et suivi",
+    dropFile: "Fichier Excel ou CSV (adresse e-mail, propriétaire, domaine d'intérêt)",
+    mapping: "Correspondance des colonnes",
+    colEmail: "Colonne e-mail",
+    colOwner: "Colonne propriétaire",
+    colInterest: "Colonne domaine d'intérêt",
+    preview: "Aperçu",
+    importBtn: "Importer les contacts",
+    imported: "contacts importés",
+    invalidRows: "lignes ignorées (e-mail invalide)",
+    duplicates: "doublons",
+    discoverQuery: "Recherche (ex. « distributeurs pièces industrielles Turquie »)",
+    discoverInterest: "Domaine d'intérêt à associer",
+    discoverBtn: "Rechercher des contacts",
+    discoverHint: "Le module parcourt des pages publiques et extrait les adresses e-mail visibles. Les contacts trouvés arrivent en « candidats » : acceptez-les avant de rédiger.",
+    found: "adresses trouvées",
+    added: "nouvelles",
+    acceptCandidates: "Accepter les candidats",
+    accepted: "candidats acceptés",
+    generate: "Rédiger les brouillons avec l'IA",
+    generating: "Rédaction en cours…",
+    drafted: "brouillons rédigés",
+    language: "Langue des e-mails",
+    noContacts: "Aucun contact pour le moment.",
+    status: "Statut",
+    subject: "Objet",
+    body: "Message",
+    save: "Enregistrer",
+    approve: "Valider",
+    approveAll: "Tout valider",
+    reject: "Rejeter",
+    sendApproved: "Envoyer les e-mails validés",
+    sendHint: "Seuls les contacts au statut « validé » sont envoyés. Rien n'est envoyé sans votre validation.",
+    sent: "envoyés",
+    attempted: "tentés",
+    st_candidate: "Candidat",
+    st_pending: "À rédiger",
+    st_drafted: "Brouillon",
+    st_approved: "Validé",
+    st_sent: "Envoyé",
+    st_failed: "Échec",
+    st_skipped: "Rejeté",
+    owner: "Propriétaire",
+    interest: "Domaine",
+    source: "Source",
+    error: "Erreur",
+    loading: "Chargement…",
+    errorGeneric: "L'opération a échoué. Réessayez.",
+  },
+  en: {
+    title: "Prospecting",
+    intro: "Import a contact list, let AI draft a personalized email for each one, review and approve, then send. You can also let the module find contacts online.",
+    campaigns: "Campaigns",
+    newCampaign: "New campaign",
+    campaignName: "Campaign name",
+    brief: "Context / offer (optional)",
+    create: "Create",
+    selectCampaign: "Choose a campaign to start.",
+    tabImport: "Import a file",
+    tabDiscover: "Online search",
+    tabReview: "Drafts to review",
+    tabSend: "Sending & tracking",
+    dropFile: "Excel or CSV file (email, owner, area of interest)",
+    mapping: "Column mapping",
+    colEmail: "Email column",
+    colOwner: "Owner column",
+    colInterest: "Interest column",
+    preview: "Preview",
+    importBtn: "Import contacts",
+    imported: "contacts imported",
+    invalidRows: "rows skipped (invalid email)",
+    duplicates: "duplicates",
+    discoverQuery: "Search (e.g. \"industrial parts distributors Turkey\")",
+    discoverInterest: "Area of interest to attach",
+    discoverBtn: "Find contacts",
+    discoverHint: "The module scans public pages and extracts visible email addresses. Found contacts arrive as \"candidates\": accept them before drafting.",
+    found: "addresses found",
+    added: "new",
+    acceptCandidates: "Accept candidates",
+    accepted: "candidates accepted",
+    generate: "Draft emails with AI",
+    generating: "Drafting…",
+    drafted: "drafts written",
+    language: "Email language",
+    noContacts: "No contacts yet.",
+    status: "Status",
+    subject: "Subject",
+    body: "Message",
+    save: "Save",
+    approve: "Approve",
+    approveAll: "Approve all",
+    reject: "Reject",
+    sendApproved: "Send approved emails",
+    sendHint: "Only contacts with status \"approved\" are sent. Nothing is sent without your approval.",
+    sent: "sent",
+    attempted: "attempted",
+    st_candidate: "Candidate",
+    st_pending: "To draft",
+    st_drafted: "Draft",
+    st_approved: "Approved",
+    st_sent: "Sent",
+    st_failed: "Failed",
+    st_skipped: "Rejected",
+    owner: "Owner",
+    interest: "Area",
+    source: "Source",
+    error: "Error",
+    loading: "Loading…",
+    errorGeneric: "The operation failed. Please try again.",
+  },
+  tr: {
+    title: "Prospeksiyon",
+    intro: "Kişi listesi içe aktarın, yapay zekâ her biri için kişiselleştirilmiş e-posta hazırlasın, onaylayın ve gönderin. Modül çevrimiçi kişi de bulabilir.",
+    campaigns: "Kampanyalar",
+    newCampaign: "Yeni kampanya",
+    campaignName: "Kampanya adı",
+    brief: "Bağlam / teklif (isteğe bağlı)",
+    create: "Oluştur",
+    selectCampaign: "Başlamak için bir kampanya seçin.",
+    tabImport: "Dosya içe aktar",
+    tabDiscover: "Çevrimiçi arama",
+    tabReview: "İncelenecek taslaklar",
+    tabSend: "Gönderim ve takip",
+    dropFile: "Excel veya CSV dosyası (e-posta, sahip, ilgi alanı)",
+    mapping: "Sütun eşleme",
+    colEmail: "E-posta sütunu",
+    colOwner: "Sahip sütunu",
+    colInterest: "İlgi alanı sütunu",
+    preview: "Önizleme",
+    importBtn: "Kişileri içe aktar",
+    imported: "kişi içe aktarıldı",
+    invalidRows: "satır atlandı (geçersiz e-posta)",
+    duplicates: "yinelenen",
+    discoverQuery: "Arama (örn. \"endüstriyel parça distribütörleri Türkiye\")",
+    discoverInterest: "Eklenecek ilgi alanı",
+    discoverBtn: "Kişi bul",
+    discoverHint: "Modül herkese açık sayfaları tarar ve görünen e-posta adreslerini çıkarır. Bulunan kişiler \"aday\" olarak gelir: taslak öncesi kabul edin.",
+    found: "adres bulundu",
+    added: "yeni",
+    acceptCandidates: "Adayları kabul et",
+    accepted: "aday kabul edildi",
+    generate: "Taslakları yapay zekâ ile yaz",
+    generating: "Yazılıyor…",
+    drafted: "taslak yazıldı",
+    language: "E-posta dili",
+    noContacts: "Henüz kişi yok.",
+    status: "Durum",
+    subject: "Konu",
+    body: "Mesaj",
+    save: "Kaydet",
+    approve: "Onayla",
+    approveAll: "Tümünü onayla",
+    reject: "Reddet",
+    sendApproved: "Onaylanan e-postaları gönder",
+    sendHint: "Yalnızca \"onaylandı\" durumundaki kişilere gönderilir. Onayınız olmadan hiçbir şey gönderilmez.",
+    sent: "gönderildi",
+    attempted: "denendi",
+    st_candidate: "Aday",
+    st_pending: "Yazılacak",
+    st_drafted: "Taslak",
+    st_approved: "Onaylandı",
+    st_sent: "Gönderildi",
+    st_failed: "Başarısız",
+    st_skipped: "Reddedildi",
+    owner: "Sahip",
+    interest: "Alan",
+    source: "Kaynak",
+    error: "Hata",
+    loading: "Yükleniyor…",
+    errorGeneric: "İşlem başarısız oldu. Tekrar deneyin.",
+  },
+  ar: {
+    title: "استكشاف الفرص",
+    intro: "استورد قائمة جهات اتصال، ودع الذكاء الاصطناعي يكتب بريدًا مخصصًا لكل منها، ثم راجع ووافق وأرسل. يمكن للموديول أيضًا البحث عن جهات اتصال عبر الإنترنت.",
+    campaigns: "الحملات",
+    newCampaign: "حملة جديدة",
+    campaignName: "اسم الحملة",
+    brief: "السياق / العرض (اختياري)",
+    create: "إنشاء",
+    selectCampaign: "اختر حملة للبدء.",
+    tabImport: "استيراد ملف",
+    tabDiscover: "بحث عبر الإنترنت",
+    tabReview: "مسودات للمراجعة",
+    tabSend: "الإرسال والمتابعة",
+    dropFile: "ملف Excel أو CSV (البريد، المالك، مجال الاهتمام)",
+    mapping: "مطابقة الأعمدة",
+    colEmail: "عمود البريد",
+    colOwner: "عمود المالك",
+    colInterest: "عمود مجال الاهتمام",
+    preview: "معاينة",
+    importBtn: "استيراد جهات الاتصال",
+    imported: "جهة اتصال مستوردة",
+    invalidRows: "صفوف متجاهلة (بريد غير صالح)",
+    duplicates: "مكررة",
+    discoverQuery: "بحث (مثال: «موزعو قطع صناعية تركيا»)",
+    discoverInterest: "مجال الاهتمام المرتبط",
+    discoverBtn: "ابحث عن جهات اتصال",
+    discoverHint: "يفحص الموديول الصفحات العامة ويستخرج عناوين البريد الظاهرة. تصل النتائج كـ«مرشحين»: اقبلها قبل كتابة المسودات.",
+    found: "عنوانًا تم العثور عليه",
+    added: "جديد",
+    acceptCandidates: "قبول المرشحين",
+    accepted: "مرشحًا مقبولًا",
+    generate: "اكتب المسودات بالذكاء الاصطناعي",
+    generating: "جارٍ الكتابة…",
+    drafted: "مسودة مكتوبة",
+    language: "لغة البريد",
+    noContacts: "لا توجد جهات اتصال بعد.",
+    status: "الحالة",
+    subject: "الموضوع",
+    body: "الرسالة",
+    save: "حفظ",
+    approve: "موافقة",
+    approveAll: "الموافقة على الكل",
+    reject: "رفض",
+    sendApproved: "إرسال الرسائل الموافق عليها",
+    sendHint: "تُرسل فقط جهات الاتصال بحالة «موافق عليه». لا يُرسل شيء دون موافقتك.",
+    sent: "أُرسلت",
+    attempted: "محاولة",
+    st_candidate: "مرشح",
+    st_pending: "للكتابة",
+    st_drafted: "مسودة",
+    st_approved: "موافق عليه",
+    st_sent: "أُرسل",
+    st_failed: "فشل",
+    st_skipped: "مرفوض",
+    owner: "المالك",
+    interest: "المجال",
+    source: "المصدر",
+    error: "خطأ",
+    loading: "جارٍ التحميل…",
+    errorGeneric: "فشلت العملية. حاول مرة أخرى.",
+  },
+  ru: {
+    title: "Поиск возможностей",
+    intro: "Импортируйте список контактов, ИИ подготовит персональное письмо для каждого, проверьте и утвердите, затем отправьте. Модуль также может сам искать контакты в интернете.",
+    campaigns: "Кампании",
+    newCampaign: "Новая кампания",
+    campaignName: "Название кампании",
+    brief: "Контекст / предложение (необязательно)",
+    create: "Создать",
+    selectCampaign: "Выберите кампанию, чтобы начать.",
+    tabImport: "Импорт файла",
+    tabDiscover: "Поиск в интернете",
+    tabReview: "Черновики на проверку",
+    tabSend: "Отправка и учёт",
+    dropFile: "Файл Excel или CSV (почта, владелец, сфера интереса)",
+    mapping: "Сопоставление столбцов",
+    colEmail: "Столбец почты",
+    colOwner: "Столбец владельца",
+    colInterest: "Столбец сферы интереса",
+    preview: "Предпросмотр",
+    importBtn: "Импортировать контакты",
+    imported: "контактов импортировано",
+    invalidRows: "строк пропущено (неверная почта)",
+    duplicates: "дубликатов",
+    discoverQuery: "Запрос (напр. «дистрибьюторы промышленных деталей Турция»)",
+    discoverInterest: "Сфера интереса",
+    discoverBtn: "Найти контакты",
+    discoverHint: "Модуль просматривает публичные страницы и извлекает видимые адреса почты. Найденные контакты приходят как «кандидаты»: примите их перед подготовкой писем.",
+    found: "адресов найдено",
+    added: "новых",
+    acceptCandidates: "Принять кандидатов",
+    accepted: "кандидатов принято",
+    generate: "Подготовить черновики с ИИ",
+    generating: "Подготовка…",
+    drafted: "черновиков готово",
+    language: "Язык писем",
+    noContacts: "Контактов пока нет.",
+    status: "Статус",
+    subject: "Тема",
+    body: "Сообщение",
+    save: "Сохранить",
+    approve: "Утвердить",
+    approveAll: "Утвердить все",
+    reject: "Отклонить",
+    sendApproved: "Отправить утверждённые письма",
+    sendHint: "Отправляются только контакты со статусом «утверждён». Без вашего утверждения ничего не отправляется.",
+    sent: "отправлено",
+    attempted: "попыток",
+    st_candidate: "Кандидат",
+    st_pending: "К подготовке",
+    st_drafted: "Черновик",
+    st_approved: "Утверждён",
+    st_sent: "Отправлен",
+    st_failed: "Ошибка",
+    st_skipped: "Отклонён",
+    owner: "Владелец",
+    interest: "Сфера",
+    source: "Источник",
+    error: "Ошибка",
+    loading: "Загрузка…",
+    errorGeneric: "Операция не удалась. Повторите попытку.",
+  },
+  uk: {
+    title: "Пошук можливостей",
+    intro: "Імпортуйте список контактів, ШІ підготує персональний лист для кожного, перевірте й затвердіть, потім надішліть. Модуль також може сам шукати контакти в інтернеті.",
+    campaigns: "Кампанії",
+    newCampaign: "Нова кампанія",
+    campaignName: "Назва кампанії",
+    brief: "Контекст / пропозиція (необов'язково)",
+    create: "Створити",
+    selectCampaign: "Виберіть кампанію, щоб почати.",
+    tabImport: "Імпорт файлу",
+    tabDiscover: "Пошук в інтернеті",
+    tabReview: "Чернетки на перевірку",
+    tabSend: "Надсилання та облік",
+    dropFile: "Файл Excel або CSV (пошта, власник, сфера інтересу)",
+    mapping: "Зіставлення стовпців",
+    colEmail: "Стовпець пошти",
+    colOwner: "Стовпець власника",
+    colInterest: "Стовпець сфери інтересу",
+    preview: "Попередній перегляд",
+    importBtn: "Імпортувати контакти",
+    imported: "контактів імпортовано",
+    invalidRows: "рядків пропущено (недійсна пошта)",
+    duplicates: "дублікатів",
+    discoverQuery: "Запит (напр. «дистриб'ютори промислових деталей Туреччина»)",
+    discoverInterest: "Сфера інтересу",
+    discoverBtn: "Знайти контакти",
+    discoverHint: "Модуль переглядає публічні сторінки та витягує видимі адреси пошти. Знайдені контакти надходять як «кандидати»: прийміть їх перед підготовкою листів.",
+    found: "адрес знайдено",
+    added: "нових",
+    acceptCandidates: "Прийняти кандидатів",
+    accepted: "кандидатів прийнято",
+    generate: "Підготувати чернетки з ШІ",
+    generating: "Підготовка…",
+    drafted: "чернеток готово",
+    language: "Мова листів",
+    noContacts: "Контактів поки немає.",
+    status: "Статус",
+    subject: "Тема",
+    body: "Повідомлення",
+    save: "Зберегти",
+    approve: "Затвердити",
+    approveAll: "Затвердити всі",
+    reject: "Відхилити",
+    sendApproved: "Надіслати затверджені листи",
+    sendHint: "Надсилаються лише контакти зі статусом «затверджено». Без вашого затвердження нічого не надсилається.",
+    sent: "надіслано",
+    attempted: "спроб",
+    st_candidate: "Кандидат",
+    st_pending: "До підготовки",
+    st_drafted: "Чернетка",
+    st_approved: "Затверджено",
+    st_sent: "Надіслано",
+    st_failed: "Помилка",
+    st_skipped: "Відхилено",
+    owner: "Власник",
+    interest: "Сфера",
+    source: "Джерело",
+    error: "Помилка",
+    loading: "Завантаження…",
+    errorGeneric: "Операція не вдалася. Спробуйте ще раз.",
+  },
+} as const;
+
+type Tab = "import" | "discover" | "review" | "send";
+const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
+
+const inputClass = "min-h-10 w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
+const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-brand-soft/50 bg-brand-soft/15 px-4 text-sm font-medium text-paper transition-colors hover:bg-brand-soft/25 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
+
+export default function AdminProspectionModule() {
+  const { locale } = useI18n();
+  const copy = COPY[locale];
+  const utils = trpc.useUtils();
+  const [tab, setTab] = useState<Tab>("import");
+  const [campaignId, setCampaignId] = useState<string>("");
+  const [name, setName] = useState("");
+  const [brief, setBrief] = useState("");
+  const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
+  const [sheet, setSheet] = useState<ParsedSheet | null>(null);
+  const [mapping, setMapping] = useState({ email: "", owner: "", interest: "" });
+  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number } | null>(null);
+  const [query, setQuery] = useState("");
+  const [interest, setInterest] = useState("");
+  const [discoverResult, setDiscoverResult] = useState<{ found: number; added: number } | null>(null);
+  const [draftResult, setDraftResult] = useState<{ drafted: number; total: number } | null>(null);
+  const [sendResult, setSendResult] = useState<{ sent: number; attempted: number } | null>(null);
+  const [edits, setEdits] = useState<Record<string, { subject: string; body: string }>>({});
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const campaigns = trpc.prospection.listCampaigns.useQuery();
+  const contacts = trpc.prospection.listContacts.useQuery({ campaignId }, { enabled: !!campaignId });
+  const createCampaign = trpc.prospection.createCampaign.useMutation({
+    onSuccess: (row) => { setCampaignId(row.id); setName(""); setBrief(""); void utils.prospection.listCampaigns.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const importContacts = trpc.prospection.importContacts.useMutation({
+    onSuccess: (result) => { setImportResult({ ...result, invalid: 0 }); void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const discover = trpc.prospection.discover.useMutation({
+    onSuccess: (result) => { setDiscoverResult(result); void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const acceptCandidates = trpc.prospection.acceptCandidates.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const generateDrafts = trpc.prospection.generateDrafts.useMutation({
+    onSuccess: (result) => { setDraftResult(result); void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const editDraft = trpc.prospection.editDraft.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const approve = trpc.prospection.approve.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const reject = trpc.prospection.reject.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const sendApproved = trpc.prospection.sendApproved.useMutation({
+    onSuccess: (result) => { setSendResult(result); void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+
+  const rows = contacts.data ?? [];
+  const mapped = useMemo(() => (sheet ? mapRows(sheet.rows, mapping) : null), [sheet, mapping]);
+  const candidates = rows.filter((r) => r.status === "candidate");
+  const drafts = rows.filter((r) => r.status === "drafted");
+  const approved = rows.filter((r) => r.status === "approved");
+  const sent = rows.filter((r) => r.status === "sent");
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setImportResult(null);
+    try {
+      const parsed = await parseSpreadsheet(file);
+      setSheet(parsed);
+      setMapping(guessColumns(parsed.headers));
+    } catch { setError(copy.errorGeneric); }
+  }
+
+  function submitImport() {
+    if (!campaignId || !mapped) return;
+    setError(null);
+    importContacts.mutate({
+      campaignId,
+      rows: mapped.contacts.map((row: ImportRow) => ({ email: row.email, ownerName: row.ownerName, interest: row.interest })),
+    });
+  }
+
+  const tabs: { id: Tab; label: string; icon: typeof Upload }[] = [
+    { id: "import", label: copy.tabImport, icon: Upload },
+    { id: "discover", label: copy.tabDiscover, icon: Globe },
+    { id: "review", label: copy.tabReview, icon: Sparkles },
+    { id: "send", label: copy.tabSend, icon: Send },
+  ];
+
+  return (
+    <AdminShell>
+      <section aria-labelledby="prospection-title" className="mx-auto max-w-5xl space-y-5">
+        <div className="space-y-2">
+          <h2 id="prospection-title" className="font-display text-2xl font-semibold text-paper sm:text-3xl">{copy.title}</h2>
+          <p className="max-w-3xl text-sm leading-relaxed text-paper/75 sm:text-base">{copy.intro}</p>
+        </div>
+
+        {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-paper">{error}</p>}
+
+        <div className="grid gap-4 rounded-xl border border-paper/20 bg-steel p-4 sm:grid-cols-2">
+          <label className="space-y-1 text-sm text-paper">
+            <span className="block font-medium">{copy.campaigns}</span>
+            <select className={inputClass} value={campaignId} onChange={(e) => { setCampaignId(e.currentTarget.value); setImportResult(null); setDiscoverResult(null); setDraftResult(null); setSendResult(null); }}>
+              <option value="">—</option>
+              {(campaigns.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <div className="space-y-2">
+            <span className="block text-sm font-medium text-paper">{copy.newCampaign}</span>
+            <div className="flex flex-wrap gap-2">
+              <input className={inputClass + " flex-1"} placeholder={copy.campaignName} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+              <input className={inputClass + " flex-1"} placeholder={copy.brief} value={brief} onChange={(e) => setBrief(e.currentTarget.value)} />
+              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null })}>{copy.create}</button>
+            </div>
+          </div>
+        </div>
+
+        {!campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
+          <>
+            <div role="tablist" className="flex flex-wrap gap-2">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                  className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm " + (tab === id ? "border-brand-soft/60 bg-brand-soft/15 text-paper" : "border-paper/20 text-paper/75 hover:bg-white/5")}>
+                  <Icon aria-hidden="true" className="size-4" />{label}
+                </button>
+              ))}
+            </div>
+
+            {tab === "import" && (
+              <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
+                <label className="block space-y-1 text-sm text-paper">
+                  <span className="font-medium">{copy.dropFile}</span>
+                  <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="block w-full text-sm text-paper/80" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
+                </label>
+                {sheet && (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {(["email", "owner", "interest"] as const).map((key) => (
+                        <label key={key} className="space-y-1 text-sm text-paper">
+                          <span>{key === "email" ? copy.colEmail : key === "owner" ? copy.colOwner : copy.colInterest}</span>
+                          <select className={inputClass} value={mapping[key]} onChange={(e) => setMapping((m) => ({ ...m, [key]: e.currentTarget.value }))}>
+                            <option value="">—</option>
+                            {sheet.headers.map((h) => <option key={h} value={h}>{h}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                    {mapped && (
+                      <div className="space-y-2 text-sm text-paper/80">
+                        <p>{copy.preview} : {mapped.contacts.length} · {copy.invalidRows} : {mapped.invalid} · {copy.duplicates} : {mapped.duplicates}</p>
+                        <div className="max-h-48 overflow-auto rounded-lg border border-paper/15">
+                          <table className="w-full text-start text-xs">
+                            <thead className="bg-white/5 text-paper/70"><tr><th className="p-2 text-start">E-mail</th><th className="p-2 text-start">{copy.owner}</th><th className="p-2 text-start">{copy.interest}</th></tr></thead>
+                            <tbody>{mapped.contacts.slice(0, 20).map((c) => <tr key={c.email} className="border-t border-paper/10"><td className="p-2">{c.email}</td><td className="p-2">{c.ownerName ?? "—"}</td><td className="p-2">{c.interest ?? "—"}</td></tr>)}</tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                    <button type="button" className={buttonClass} disabled={!mapped?.contacts.length || importContacts.isPending} onClick={submitImport}>{copy.importBtn}</button>
+                    {importResult && <p role="status" className="text-sm text-paper/80">{importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates}</p>}
+                  </>
+                )}
+              </div>
+            )}
+
+            {tab === "discover" && (
+              <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
+                <p className="text-sm leading-relaxed text-paper/75">{copy.discoverHint}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1 text-sm text-paper"><span>{copy.discoverQuery}</span>
+                    <input className={inputClass} value={query} onChange={(e) => setQuery(e.currentTarget.value)} /></label>
+                  <label className="space-y-1 text-sm text-paper"><span>{copy.discoverInterest}</span>
+                    <input className={inputClass} value={interest} onChange={(e) => setInterest(e.currentTarget.value)} /></label>
+                </div>
+                <button type="button" className={buttonClass} disabled={query.trim().length < 3 || discover.isPending} onClick={() => { setError(null); discover.mutate({ campaignId, query: query.trim(), interest: interest.trim() || null }); }}>{copy.discoverBtn}</button>
+                {discoverResult && <p role="status" className="text-sm text-paper/80">{discoverResult.found} {copy.found} · {discoverResult.added} {copy.added}</p>}
+                {candidates.length > 0 && (
+                  <div className="space-y-2">
+                    <ul className="max-h-56 space-y-1 overflow-auto text-sm text-paper/85">
+                      {candidates.map((c) => <li key={c.id} className="flex flex-wrap gap-2"><span className="font-medium">{c.email}</span><span className="text-paper/60">{c.ownerName ?? "—"}</span></li>)}
+                    </ul>
+                    <button type="button" className={buttonClass} disabled={acceptCandidates.isPending} onClick={() => acceptCandidates.mutate({ campaignId, ids: candidates.map((c) => c.id) })}>{copy.acceptCandidates}</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {tab === "review" && (
+              <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="space-y-1 text-sm text-paper"><span>{copy.language}</span>
+                    <select className={inputClass} value={language} onChange={(e) => setLanguage(e.currentTarget.value as (typeof LOCALES)[number])}>
+                      {LOCALES.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+                    </select></label>
+                  <button type="button" className={buttonClass} disabled={generateDrafts.isPending} onClick={() => { setError(null); generateDrafts.mutate({ campaignId, locale: language }); }}>
+                    <Sparkles aria-hidden="true" className="size-4" />{generateDrafts.isPending ? copy.generating : copy.generate}
+                  </button>
+                  {draftResult && <p role="status" className="text-sm text-paper/80">{draftResult.drafted} {copy.drafted}</p>}
+                </div>
+                {!rows.length ? <p className="text-sm text-paper/75">{copy.noContacts}</p> : (
+                  <ul className="space-y-3">
+                    {rows.filter((r) => ["pending", "drafted", "failed", "approved"].includes(r.status)).map((c) => {
+                      const edit = edits[c.id] ?? { subject: c.subject ?? "", body: c.body ?? "" };
+                      return (
+                        <li key={c.id} className="space-y-2 rounded-lg border border-paper/15 bg-black/10 p-3">
+                          <div className="flex flex-wrap items-center gap-2 text-sm text-paper">
+                            <Mail aria-hidden="true" className="size-4 text-brand-soft" />
+                            <span className="font-medium">{c.email}</span>
+                            <span className="text-paper/60">{c.ownerName ?? "—"}</span>
+                            <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy[("st_" + c.status) as keyof typeof copy]}</span>
+                          </div>
+                          {c.status === "drafted" || c.status === "approved" ? (
+                            <>
+                              <input className={inputClass} aria-label={copy.subject} value={edit.subject} onChange={(e) => setEdits((prev) => ({ ...prev, [c.id]: { ...edit, subject: e.currentTarget.value } }))} />
+                              <textarea className={inputClass + " min-h-28 py-2"} aria-label={copy.body} value={edit.body} onChange={(e) => setEdits((prev) => ({ ...prev, [c.id]: { ...edit, body: e.currentTarget.value } }))} />
+                              <div className="flex flex-wrap gap-2">
+                                <button type="button" className={buttonClass} disabled={editDraft.isPending} onClick={() => editDraft.mutate({ id: c.id, subject: edit.subject, body: edit.body })}>{copy.save}</button>
+                                {c.status === "drafted" && <button type="button" className={buttonClass} disabled={approve.isPending} onClick={() => approve.mutate({ ids: [c.id] })}><Check aria-hidden="true" className="size-4" />{copy.approve}</button>}
+                                <button type="button" className={buttonClass} disabled={reject.isPending} onClick={() => reject.mutate({ ids: [c.id] })}><X aria-hidden="true" className="size-4" />{copy.reject}</button>
+                              </div>
+                            </>
+                          ) : <p className="text-sm text-paper/60">{c.error ?? copy[("st_" + c.status) as keyof typeof copy]}</p>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {drafts.length > 0 && (
+                  <button type="button" className={buttonClass} disabled={approve.isPending} onClick={() => approve.mutate({ ids: drafts.map((d) => d.id) })}>{copy.approveAll}</button>
+                )}
+              </div>
+            )}
+
+            {tab === "send" && (
+              <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
+                <p className="text-sm leading-relaxed text-paper/75">{copy.sendHint}</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="button" className={buttonClass} disabled={!approved.length || sendApproved.isPending} onClick={() => { setError(null); sendApproved.mutate({ campaignId, locale: language }); }}>
+                    <Send aria-hidden="true" className="size-4" />{copy.sendApproved} ({approved.length})
+                  </button>
+                  {sendResult && <p role="status" className="text-sm text-paper/80">{sendResult.sent} {copy.sent} / {sendResult.attempted} {copy.attempted}</p>}
+                </div>
+                <ul className="space-y-1 text-sm text-paper/80">
+                  {rows.filter((r) => ["approved", "sent", "failed", "skipped"].includes(r.status)).map((c) => (
+                    <li key={c.id} className="flex flex-wrap items-center gap-2 border-t border-paper/10 py-1.5">
+                      <Inbox aria-hidden="true" className="size-4 text-brand-soft" />
+                      <span className="font-medium">{c.email}</span>
+                      <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs">{copy[("st_" + c.status) as keyof typeof copy]}</span>
+                      {c.error && <span className="text-xs text-red-300">{copy.error} : {c.error}</span>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs text-paper/50">{sent.length} {copy.sent}</p>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </AdminShell>
+  );
+}

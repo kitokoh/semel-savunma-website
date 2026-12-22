@@ -105,6 +105,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     key: "adm.navProspecting",
     icon: Tractor,
     items: [
+      { href: "/admin/prospection", key: "adm.prospectionModule", icon: Mail },
       { href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting", icon: Tractor },
     ],
   },
@@ -151,7 +152,7 @@ export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" |
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
-const primaryGroups = new Set<NavGroupKey>(["adm.navCommunication", "adm.navMain"]);
+const primaryGroups = new Set<NavGroupKey>(["adm.navCommunication", "adm.navMain", "adm.navProspecting"]);
 
 export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();

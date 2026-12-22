@@ -930,3 +930,40 @@ export const productPlatforms = pgTable(
   },
   (t) => [uniqueIndex("product_platforms_source_uq").on(t.source)],
 );
+
+// ── Module de prospection ────────────────────────────────────────────────────
+export const prospectCampaigns = pgTable("prospect_campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  brief: text("brief"),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const prospectContacts = pgTable(
+  "prospect_contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    campaignId: uuid("campaign_id").notNull().references(() => prospectCampaigns.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    ownerName: text("owner_name"),
+    interest: text("interest"),
+    source: text("source").notNull().default("import"),
+    sourceUrl: text("source_url"),
+    status: text("status").notNull().default("pending"),
+    subject: text("subject"),
+    body: text("body"),
+    error: text("error"),
+    approvedBy: uuid("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    messageId: text("message_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("prospect_contacts_campaign_email_uq").on(t.campaignId, sql`lower(${t.email})`),
+    index("prospect_contacts_campaign_status_idx").on(t.campaignId, t.status),
+  ],
+);

@@ -26,3 +26,14 @@ La documentation du service interdit de le traiter comme un système déjà racc
 ## Critère d’acceptation
 
 Une campagne n’est « opérationnelle » qu’après import contrôlé, revue du texte, consentement vérifié, livraison réelle en préproduction, trace consultable et désinscription effective. Jusque-là, le moteur reste un pilote à intégration partielle.
+
+## Module de prospection (implémentation)
+
+Le module est accessible dans **Administration → Prospection → Module de prospection** (`/admin/prospection`), à côté des pages de prospection existantes.
+
+- **Import** : fichier Excel/CSV lu dans le navigateur (`xlsx`), correspondance des colonnes e-mail / propriétaire / domaine d'intérêt, aperçu, déduplication et validation côté serveur.
+- **Recherche en ligne** : requête + domaine d'intérêt, pages publiques parcourues via `outboundFetch`, adresses e-mail extraites et ajoutées comme `candidate` ; l'opérateur les accepte avant toute rédaction.
+- **Rédaction IA** : `server/services/prospection-draft.ts` réutilise les fournisseurs open source configurés dans « Intégrations → API IA » (OpenRouter, Groq, Cloudflare Workers AI, IBM Granite) puis le modèle local Ollama, avec un gabarit de repli. Les identifiants sont retirés avant l'appel ; le HTML final est échappé et porte signature + mention de désinscription.
+- **Validation** : statuts `candidate → pending → drafted → approved → sent` (plus `failed`, `skipped`). L'opérateur modifie, valide ou rejette chaque brouillon.
+- **Envoi** : `sendApproved` ne sélectionne que les contacts au statut `approved`, via le pont de messagerie local ou Resend. Aucun envoi sans validation explicite.
+- **Données** : tables `prospect_campaigns` et `prospect_contacts` (migration `0064_prospection_module.sql`).
