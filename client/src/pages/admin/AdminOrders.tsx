@@ -6,6 +6,7 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { ShipmentPhotos } from "@/components/ShipmentPhotos";
 
 const STATUSES = ["submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
 const NEXT_STATUSES: Record<string, readonly string[]> = {
@@ -216,6 +217,7 @@ export default function AdminOrders() {
                   </tbody>
                 </table>
 
+                <ShipmentPhotos key={detail.data.id} documents={detail.data.documents} />
                 {detail.data.customerNote && (
                   <div className="mt-4 border-s-2 border-brand bg-ink/40 p-3">
                     <p className="mb-1 text-[0.625rem] uppercase tracking-[0.08em] text-paper/40">{t("adm.customerNote")}</p>

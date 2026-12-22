@@ -1048,12 +1048,11 @@ const adminRouter = router({
         let email: { sent: boolean; detail: string | null } = { sent: false, detail: "Le client a désactivé les e-mails." };
         let whatsapp: { sent: boolean; detail: string | null } = { sent: false, detail: "WhatsApp non activé par le client." };
         if (customer && preferences?.emailEnabled) {
-          const result = await sendOrderPhotoNotification({ to: customer.email, customerName: customer.name, reference: document.orderReference, title: input.title, photoPath: path, locale: input.locale });
+          const result = await sendOrderPhotoNotification({ to: customer.email, customerName: customer.name, reference: document.orderReference, orderId: document.orderId, locale: customer.locale || input.locale });
           email = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail ?? "Échec e-mail." : "Échec e-mail.") };
         }
         if (customer && preferences?.whatsappEnabled && preferences.whatsappPhone) {
-          const origin = process.env.SITE_URL || "https://semelsavunma.com.tr";
-          const result = await sendCustomerPhotoWhatsApp({ to: preferences.whatsappPhone, reference: document.orderReference, photoUrl: `${origin.replace(/\/$/, "")}${path}`, locale: input.locale });
+          const result = await sendCustomerPhotoWhatsApp({ to: preferences.whatsappPhone, reference: document.orderReference, jpeg, locale: customer.locale || input.locale });
           whatsapp = { sent: result.sent, detail: result.sent ? null : ("detail" in result ? result.detail : "Échec WhatsApp.") };
         }
         if (customer) {
