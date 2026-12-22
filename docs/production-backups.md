@@ -12,6 +12,14 @@ commun avec PostgreSQL. Ne pas modifier la source de production.
 Ce workflow ne mesure ni ne copie les boîtes aux lettres du VDS ; leur
 récupération doit être traitée séparément, sans transfert implicite.
 
+Les photos d’expédition envoyées par la nouvelle application Stock sont dans
+`order_documents.private_jpeg`. Elles augmentent la taille du dépôt de base
+de données. Réserver jusqu’à 8 Mio par nouvelle pièce jointe avant compression
+et déduplication. Une restauration de la seule médiathèque ne les récupère pas.
+Sur une machine isolée, vérifier l’accès du propriétaire et le refus pour un
+autre client. Les anciens fichiers du stockage externe gardent leur procédure
+de restauration distincte.
+
 ## Destination à privilégier sans frais
 
 - Backblaze B2 : deux dépôts Restic séparés dans un bucket privé dédié,
@@ -201,6 +209,11 @@ capable d’ouvrir une socket Unix privée, avec PostgreSQL 17 et Restic :
 ```bash
 bash scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
 ```
+
+Le test applique la migration de la photo privée sur une table fictive et
+compare ses octets après restauration du premier dépôt, avant de restaurer
+la médiathèque. Une réussite locale ne prouve ni le dépôt externe ni son accès
+depuis une autre machine.
 
 Ce test facultatif exécute le script de sauvegarde réel dans une racine
 temporaire. Il utilise un serveur PostgreSQL jetable sans écoute TCP et deux

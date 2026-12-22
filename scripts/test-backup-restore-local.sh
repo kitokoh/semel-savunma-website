@@ -59,15 +59,21 @@ ln -s -- "$release" "$t/semel/current"
   -l "$t/postgres.log" -w start >/dev/null || { cat "$t/postgres.log" >&2; exit 1; }
 "$PGBIN/createdb" fixture
 "$PGBIN/createdb" recovered
-# Use the real backup-control migration, but no other application schema or data.
+# Apply the backup control and shipment photo migrations to synthetic tables.
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0055_backup_administration.sql"
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.files (id integer PRIMARY KEY);
+CREATE TABLE public.order_documents (id integer PRIMARY KEY, storage_key text, content_type text);
 CREATE TABLE public.app_state (id integer PRIMARY KEY, generation text NOT NULL);
 CREATE TABLE public.media_blobs (id integer PRIMARY KEY REFERENCES public.app_state(id), octets bytea NOT NULL);
 INSERT INTO public.app_state VALUES (1, 'before');
 INSERT INTO public.media_blobs VALUES (1, decode('000102ff', 'hex'));
 UPDATE public.production_backup_control SET enabled = true WHERE id = 1;
+SQL
+"$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0063_private_shipment_photo.sql"
+"$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.order_documents (id, content_type, private_jpeg)
+VALUES (1, 'image/jpeg', decode('ffd81234ffd9','hex'));
 SQL
 
 printf '%s\n' 'B2_CAPS_CONFIRMED=1' 'B2_BACKUP_BUCKET=test-backup' > "$t/semel/backup/config.sh"
@@ -133,6 +139,8 @@ done
 sql() { "$PGBIN/psql" -XAt -v ON_ERROR_STOP=1 -d "$1" -c "$2"; }
 restore() { "$PGBIN/pg_restore" --exit-on-error --no-owner --no-privileges --dbname recovered "$1"; }
 restore "$t/restore/database/database/postgresql.dump"
+# Private shipment bytes live with the order, not in the public media dump.
+[[ "$(sql recovered "SELECT encode(private_jpeg,'hex') FROM public.order_documents WHERE id=1 AND storage_key IS NULL")" == 'ffd81234ffd9' ]]
 [[ "$(sql recovered 'SELECT COUNT(*) FROM public.media_blobs')" == 0 ]]
 restore "$t/restore/media/media/media-blobs.dump"
 generation="SELECT generation || ':' || encode(octets,'hex') FROM public.app_state JOIN public.media_blobs USING (id)"
@@ -140,4 +148,5 @@ generation="SELECT generation || ':' || encode(octets,'hex') FROM public.app_sta
 [[ "$(sql fixture "$generation")" == 'after:deadbeef' ]]
 [[ "$(sql fixture 'SELECT status FROM public.production_backup_activity')" == success ]]
 echo 'PASS: consistent synthetic database/media snapshot, verified Restic archives and independent PostgreSQL restore.'
+echo 'PASS: private shipment bytes recovered from the database archive alone.'
 TEST
