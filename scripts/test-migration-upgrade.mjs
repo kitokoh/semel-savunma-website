@@ -171,6 +171,28 @@ async function verify(pool, folder, legacy = false) {
       await query("UPDATE products SET name_tr='CABLE' WHERE code='2590009711556'");
     }
   }
+  // Simulate a later faulty migration only in the disposable PostgreSQL container.
+  // The same NSN belongs to two active products and one inactive product.
+  const tag = "9999_qa_catalogue_loss";
+  const previous = journal.entries.at(-1);
+  const trial = { ...previous, tag, idx: previous.idx + 1, when: previous.when + 1 };
+  const trialFile = join(folder, tag + ".sql");
+  const history = readFileSync(journalFile);
+  try {
+    writeFileSync(journalFile, JSON.stringify({ ...journal, entries: [...journal.entries, trial] }));
+    for (const code of ["QA-NSN-1", "QA-NSN-3"]) {
+      writeFileSync(trialFile, `DELETE FROM products WHERE code='${code}';`);
+      await assert.rejects(migrateSafely(db, { migrationsFolder: folder }),
+        error => error.cause?.code === "P7501");
+      assert.deepEqual(await snapshot(), expected);
+      assert.equal((await query("SELECT count(*)::int n FROM drizzle.__drizzle_migrations"))[0].n,
+        journal.entries.length);
+    }
+    console.log("Catalogue deletion blocked for active and inactive products. Receipts preserved.");
+  } finally {
+    writeFileSync(journalFile, history);
+    unlinkSync(trialFile);
+  }
   const names = await query(`
     SELECT code, name_en FROM products WHERE code IN
       ('0005454906','0021548506','0085425717','0330009367175','1005006072402',

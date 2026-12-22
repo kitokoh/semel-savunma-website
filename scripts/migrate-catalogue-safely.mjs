@@ -35,6 +35,29 @@ const release = `
   DROP FUNCTION pg_temp.semel_keep_operator_text();
 `;
 
+// A shared NSN is not proof of a duplicate. Keep the IDs of active AND inactive
+// products across each pending upgrade. A missing ID aborts Drizzle's transaction,
+// including cascading changes and the receipt. A retry starts with a fresh baseline.
+const rememberProducts = `
+  LOCK TABLE public.products IN SHARE ROW EXCLUSIVE MODE;
+  CREATE TEMP TABLE semel_product_ids_before_upgrade ON COMMIT DROP
+    AS SELECT id FROM public.products;
+`;
+const requireProducts = `
+  DO $guard$
+  BEGIN
+    IF EXISTS (
+      SELECT 1 FROM pg_temp.semel_product_ids_before_upgrade original
+      WHERE NOT EXISTS (SELECT 1 FROM public.products p WHERE p.id = original.id)
+    ) THEN
+      RAISE EXCEPTION 'Catalogue migration would remove an existing product'
+        USING ERRCODE = 'P7501';
+    END IF;
+  END
+  $guard$;
+  DROP TABLE pg_temp.semel_product_ids_before_upgrade;
+`;
+
 export async function migrateSafely(db, { migrationsFolder }) {
   const { entries } = JSON.parse(readFileSync(join(migrationsFolder, "meta", "_journal.json"), "utf8"));
   const errors = checkMigrationOrder(entries);
@@ -50,6 +73,13 @@ export async function migrateSafely(db, { migrationsFolder }) {
     files[start].sql.unshift(snapshot);
     files[position].sql.unshift(snapshot, protect);
     files[position].sql.push(release);
+  }
+  const baseline = entries.findIndex(entry => entry.tag === "0066_name_en_libelles_anglais_2");
+  if (baseline >= 0) {
+    for (const file of files.slice(baseline + 1)) {
+      file.sql.unshift(rememberProducts);
+      file.sql.push(requireProducts);
+    }
   }
   // Same PostgreSQL dialect as drizzle-orm/node-postgres/migrator. Its single
   // transaction covers guards, original statements and original file receipts.
