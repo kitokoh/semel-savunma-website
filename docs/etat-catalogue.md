@@ -1,46 +1,34 @@
-# État du catalogue — 5 494 fiches
+# État du catalogue — 5394 fiches
 
-Relevé du 22 décembre 2026 en base locale (`products`, fiches actives).
-Le catalogue public comptait 5 483 références lors de la livraison v2026.12.22-3.
-Le script de description est un outil manuel. Une fusion sur main ne copie
-aucune donnée locale sur le serveur.
+Vérifié en base locale (`products`, fiches actives), après la fusion des doublons de NSN.
 
-Pour examiner les descriptions manquantes, lancer `pnpm exec tsx scripts/decrire-fiches.ts --rapport`
-dans le dossier du projet après avoir vérifié la base sélectionnée. Le rapport
-laisse les fiches intactes. Le mode `--apply` remplit les champs vides et ignore
-une fiche qui change pendant le traitement. Refaire le rapport pour ces fiches.
-
-## Ce qui est déjà en place
+## Ce qui est en place
 
 | Point | État |
 |---|---|
-| Fiches actives | 5494 |
-| Code produit | 5494 / 5494 (aucun vide) |
+| Fiches actives | 5394 |
+| Code produit | 5394 / 5394 (aucun vide) |
 | Code en double | 0 |
-| Catégorie (famille) | 5494 / 5494 |
-| Photo principale | 3588 avec · 1906 sans |
-| NSN | 4085 avec · 1409 sans (1 313 ont un P/N) |
-| NSN en double | 98 groupes à vérifier individuellement |
-| Nom turc | 5494 / 5494 |
-| Nom français | 5494 / 5494 |
-| Nom anglais | 5258 / 5494 |
-| Nom arabe | 5494 / 5494 |
-| Nom russe | 5231 / 5494 |
-| Nom ukrainien | 3443 / 5494 |
-| Description française | 5494 / 5494 |
-| Description anglaise | 5494 / 5494 |
-| Description arabe | 5494 / 5494 |
-| Description russe | 5494 / 5494 |
-| Description ukrainienne | 5494 / 5494 |
+| Catégorie (famille) | 5394 / 5394 |
+| Photo principale | 3547 avec · 1847 sans |
+| NSN | 3985 avec · 1409 sans |
+| NSN en double | 0 — les 100 fiches en trop ont été supprimées |
+| Nom turc | 5394 / 5394 |
+| Nom français | 5394 / 5394 |
+| Nom anglais | 5158 / 5394 |
+| Nom arabe | 5394 / 5394 |
+| Nom russe | 5131 / 5394 |
+| Nom ukrainien | 3344 / 5394 |
+| Description française | 5394 / 5394 |
+| Description anglaise | 5394 / 5394 |
+| Description arabe | 5394 / 5394 |
+| Description russe | 5394 / 5394 |
+| Description ukrainienne | 5394 / 5394 |
 
 ## Ce qui reste
 
-1. Il reste **1 906 fiches sans photo** lors du relevé. Vérifier la référence,
-   la provenance et les droits d’utilisation avant d’intégrer une image.
-2. Examiner les **98 groupes de NSN** dans `docs/doublons-nsn-a-valider.csv`.
-   Plusieurs références peuvent partager un même NSN. Conserver les fiches
-   et leurs liens avec le stock et les commandes pendant la vérification.
-3. Le relevé local donne **236 fiches sans nom anglais**. Le fichier
-   `docs/libelles-allemands-a-valider.csv` couvre un sous-ensemble de ces cas.
-4. Il manque 263 noms en russe et 2 051 en ukrainien.
-5. Sur les 1 409 fiches sans NSN, 1 313 ont un P/N.
+1. **Photos** : 1847 fiches sans photo. Les deux sources connues ne répondent plus
+   (kkairis : 0 photo sur 3 essayées ; recherche web NSN : 0 sur 1).
+2. **Noms anglais** : 236 fiches sans `name_en` — voir `docs/libelles-allemands-a-valider.csv`.
+3. **Noms russe / ukrainien** : 263 sans russe, 2050 sans ukrainien.
+4. **NSN manquant** : 1409 fiches sans NSN (la plupart ont un P/N).
