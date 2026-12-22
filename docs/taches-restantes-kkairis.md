@@ -37,7 +37,7 @@ Chiffres lus en base locale (`messavunma`, 127.0.0.1:5433) au moment de la réda
 
 ```sh
 node scripts/veille-kkairis.mjs --sortie <fichier>      # veille → migration SQL
-./node_modules/.bin/drizzle-kit migrate                 # appliquer
+pnpm run db:migrate                                     # appliquer avec protection des fiches existantes
 ./node_modules/.bin/tsx scripts/source-kkairis-images.ts --limite N --dry-run
 node scripts/classer-familles-kkairis.mjs --rapport|--apply
 ./node_modules/.bin/tsx scripts/localiser-catalogue.ts --rapport|--apply

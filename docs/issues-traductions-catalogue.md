@@ -46,7 +46,7 @@ name_tr@@@name_en@@@name_ru
 3. Ajouter `0028_traductions_catalogue` au journal Drizzle — **seulement quand
    le TSV est complet** : une migration déjà appliquée ne se rejoue pas, donc
    l'enregistrer trop tôt fige une traduction partielle.
-4. `bun x drizzle-kit migrate`, puis vérifier `/api/health`
+4. `pnpm run db:migrate`, puis vérifier `/api/health`
    (`expected` = `applied`).
 
 ## Reste à faire

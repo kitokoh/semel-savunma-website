@@ -10,7 +10,7 @@
 //   node scripts/build-product-translations.mjs --report (affiche la couverture)
 //
 // Pour continuer la traduction : ajouter des lignes au TSV, relancer le
-// script, puis `pnpm run db:migrate` (ou `bun x drizzle-kit migrate`).
+// script, puis `pnpm run db:migrate` pour conserver les saisies des opérateurs.
 import { readFileSync, writeFileSync } from "node:fs";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
