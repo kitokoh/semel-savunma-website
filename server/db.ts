@@ -1475,13 +1475,17 @@ export async function listAllOrdersPaged(query: { status?: string; term?: string
 // ── Devis / avis / virements filtrés (ADM-03) ───────────────────────────────
 
 /** Demandes de devis d'une adresse e-mail (espace client). */
-export async function listQuotesByEmail(email: string) {
-  return db
-    .select()
+export async function listAccountQuotes(accountId: string) {
+  // Multi-part requests keep their original lines in the receipt, while
+  // older contact requests may have neither a receipt nor a product code.
+  const rows = await db
+    .select({ request: quoteRequests, items: quoteMailQueue.items })
     .from(quoteRequests)
-    .where(eq(quoteRequests.email, email.toLowerCase()))
+    .innerJoin(users, and(eq(users.id, accountId), eq(quoteRequests.email, sql`lower(${users.email})`)))
+    .leftJoin(quoteMailQueue, eq(quoteMailQueue.quoteId, quoteRequests.id))
     .orderBy(desc(quoteRequests.createdAt))
     .limit(100);
+  return rows.map(({request, items}) => ({...request, items}));
 }
 
 export async function listQuotesFiltered(query: { status?: string; term?: string; limit?: number }) {

@@ -22,15 +22,18 @@ export default function ClientRequests() {
   const { user } = useAuth();
   const [productCode, setProductCode] = useState<string | null>(null);
 
-  // `quotes.adminList` est réservée aux administrateurs : un client ne peut pas
-  // l'appeler. On interroge donc la route publique de suivi par e-mail, qui
-  // renvoie uniquement les demandes de cette adresse.
+  // The server checks the authenticated account and returns only its own lines.
   const mine = trpc.quotes.mineByEmail.useQuery(
     { email: user?.email ?? "" },
     { enabled: Boolean(user?.email), refetchInterval: 30000 },
   );
 
-  const rows = mine.data ?? [];
+  // A cached single-item response can still come from the preceding release.
+  const rows = (mine.data ?? []).map(row => ({
+    ...row,
+    items: row.items ?? (row.productCode
+      ? [{productCode: row.productCode, name: null, quantity: row.quantity}] : []),
+  }));
 
   return (
     <AccountShell>
@@ -66,49 +69,60 @@ export default function ClientRequests() {
         />
       )}
 
-      {rows.length > 0 && (
-        <div className="overflow-x-auto border border-hairline bg-white">
-          <table className="dtable">
-            <thead>
-              <tr>
-                <th>{t("cli.ref")}</th>
-                <th>{t("cli.received")}</th>
-                <th>{t("cli.product")}</th>
-                <th>{t("cli.qty")}</th>
-                <th>{t("cli.status")}</th>
-                <th>{l.offer}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="whitespace-nowrap font-mono text-[0.75rem] font-medium text-ink" dir="ltr">
-                    {r.reference}
-                  </td>
-                  <td className="whitespace-nowrap text-muted-foreground">
-                    {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
-                  </td>
-                  <td className="font-mono text-[0.6875rem] text-ink" dir="ltr">
-                    {r.productCode ? <button type="button" onClick={() => setProductCode(r.productCode)} className="hover:text-brand hover:underline" aria-label={`${t("detail.open")} ${r.productCode}`}>{r.productCode}</button> : "—"}
-                  </td>
-                  <td className="text-muted-foreground">{r.quantity ?? "—"}</td>
-                  <td>
-                    <StatusPill status={r.status} />
-                  </td>
-                  <td className="min-w-56 whitespace-normal">
-                    {r.quotationUnitPrice == null ? "—" : <>
-                      <strong dir="ltr">{r.quotationUnitPrice} {r.quotationCurrency}</strong>
-                      <p>{l.until} {r.quotationValidUntil}</p>
-                      {r.quotationNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{r.quotationNote}</p>}
-                      {r.expired ? <span>{l.expired}</span> : r.productCode && <Link className="btn btn--primary btn--sm mt-2" href={"/hesabim/yeni-siparis?offer="+r.id}>{l.order}</Link>}
-                    </>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <div className="space-y-4">
+        {rows.map(r => (
+          <article key={r.id} aria-label={r.reference} className="overflow-hidden rounded-xl border border-hairline bg-white text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-paper-2 px-4 py-3">
+              <div className="min-w-0">
+                <h3 dir="ltr" className="font-mono text-sm font-semibold text-ink">{r.reference}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("cli.received")} · {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), {dateStyle:"medium"})}
+                </p>
+              </div>
+              <StatusPill status={r.status} />
+            </div>
+
+            {r.items.length > 0 && (
+              <ul className="divide-y divide-hairline" aria-label={t("cli.product")}>
+                {r.items.map(item => (
+                  <li key={item.productCode}>
+                    <button type="button" onClick={() => setProductCode(item.productCode)}
+                      aria-label={[`${t("detail.open")} ${item.productCode}`, item.name,
+                        item.quantity != null && `${t("cli.qty")} ${item.quantity}`].filter(Boolean).join(" · ")}
+                      className="group flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 text-start transition-colors hover:bg-brand/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                      <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                        <bdi dir="ltr" className="font-mono text-xs font-bold text-brand">{item.productCode}</bdi>
+                        {item.name && <span dir="auto" className="mt-1 block font-medium text-ink">{item.name}</span>}
+                      </span>
+                      {item.quantity != null && (
+                        <span className="max-w-full rounded-md bg-brand/10 px-3 py-1 font-semibold tabular-nums text-brand [overflow-wrap:anywhere]">
+                          <span className="sr-only">{t("cli.qty")} </span>× <bdi>{item.quantity}</bdi>
+                        </span>
+                      )}
+                      <span className="flex items-center gap-2 text-xs font-semibold text-brand group-hover:underline">
+                        {t("detail.open")} <span aria-hidden="true" className="rtl:rotate-180">→</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {r.quotationUnitPrice != null && (
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline px-4 py-3">
+                <div className="min-w-0">
+                  <strong>{l.offer} · <bdi dir="ltr">{r.quotationUnitPrice} {r.quotationCurrency}</bdi></strong>
+                  {r.quotationValidUntil && <p>{l.until} {r.quotationValidUntil}</p>}
+                  {r.quotationNote && <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{r.quotationNote}</p>}
+                </div>
+                {r.expired ? <span>{l.expired}</span> : r.productCode && (
+                  <Link className="btn btn--primary btn--sm" href={"/hesabim/yeni-siparis?offer="+r.id}>{l.order}</Link>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
       <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AccountShell>
   );

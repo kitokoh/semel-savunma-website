@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:semel_stock/main.dart';
@@ -5,6 +7,9 @@ import 'package:semel_stock/item_support.dart';
 import 'package:semel_stock/stock_api.dart';
 
 class ScreenApi extends StockApi {
+  List<Map<String, dynamic>>? quotes;
+  String? openedCode;
+  Completer<dynamic>? pendingDetail;
   Object? balances;
   Future<List<dynamic>> Function(Map)? fetchBalances;
   Object? submitted;
@@ -35,7 +40,7 @@ class ScreenApi extends StockApi {
         submitted = input;
         return {'reference': 'DEV-01', 'emailSent': true};
       case 'quotes.mineByEmail':
-        return [
+        return quotes ?? [
           {
             'reference': 'DEV-01',
             'productCode': 'REF-01',
@@ -48,6 +53,14 @@ class ScreenApi extends StockApi {
             'expired': false,
           },
         ];
+      case 'products.detail':
+        openedCode = (input as Map)['code'].toString();
+        if (pendingDetail != null) return pendingDetail!.future;
+        return {
+          'product': {'id': 'p2', 'code': openedCode, 'nameFr': 'Fiche de la pièce'}
+        };
+      case 'cms.publicMedia':
+        return [];
       case 'orders.byId':
         return order;
       case 'products.search':
@@ -79,6 +92,51 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('quote lines open their own product and return to the same request', (tester) async {
+    final api = ScreenApi()..quotes = [
+      {
+        'reference': 'DEV-MULTI',
+        'status': 'new',
+        'items': [
+          {'productCode': 'REF-01', 'name': 'Produit A', 'quantity': 3},
+          {'productCode': 'REF-02', 'name': 'Produit B', 'quantity': 7},
+        ],
+      }
+    ];
+    await home(tester, api);
+    final second = find.text('REF-02 × 7');
+    await tester.scrollUntilVisible(second, 170, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('REF-01 × 3'), findsOneWidget);
+    expect(find.text('Produit B'), findsOneWidget);
+    expect(find.text('Demande reçue'), findsOneWidget);
+    expect(find.text('Préparer la commande'), findsNothing);
+    await tester.tap(second);
+    await tester.pumpAndSettle();
+    expect(api.openedCode, 'REF-02');
+    expect(find.text('Fiche de la pièce'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(second, findsOneWidget);
+    expect(api.submitted, isNull);
+  });
+
+  testWidgets('a late product response cannot close the portal after Back', (tester) async {
+    final api = ScreenApi()..pendingDetail = Completer<dynamic>();
+    await home(tester, api);
+    final line = find.text('REF-01 × 4');
+    await tester.scrollUntilVisible(line, 180, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(line);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    api.pendingDetail!.complete({'product': {'id': 'p1', 'code': 'REF-01'}});
+    await tester.pumpAndSettle();
+    expect(line, findsOneWidget);
+    expect(find.text('DEV-01'), findsOneWidget);
+  });
 
   testWidgets('a client can submit a quote request after entering a message', (
     tester,
