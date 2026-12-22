@@ -3879,24 +3879,21 @@ class _ClientHomeState extends State<ClientHome> {
   }
 
   Future<void> _openOrderedProduct(Map<String, dynamic> item) async {
-    var loadingDialogOpen = false;
-    showDialog<void>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final loading = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
-    loadingDialogOpen = true;
+    unawaited(navigator.push(loading));
     try {
       final result = await widget.api.call(
         'products.detail',
         input: {'code': item['productCode']},
       ) as Map?;
       final product = result?['product'];
-      if (!mounted) return;
-      if (loadingDialogOpen) {
-        Navigator.of(context, rootNavigator: true).pop();
-        loadingDialogOpen = false;
-      }
+      if (!mounted || !loading.isCurrent) return;
+      navigator.removeRoute(loading);
       if (product is! Map) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppStrings.of(context)['productUnavailable'])),
@@ -3913,14 +3910,82 @@ class _ClientHomeState extends State<ClientHome> {
         ),
       );
     } catch (e) {
-      if (mounted) {
-        if (loadingDialogOpen) {
-          Navigator.of(context, rootNavigator: true).pop();
-        }
+      if (mounted && loading.isCurrent) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
       }
+    } finally {
+      if (navigator.mounted && loading.isActive) navigator.removeRoute(loading);
     }
+  }
+
+  Widget _quoteCard(Map<String, dynamic> quote) {
+    final s = AppStrings.of(context);
+    final items = [
+      for (final row in (quote['items'] as List? ?? const []))
+        if (row is Map && row['productCode'] is String)
+          Map<String, dynamic>.from(row),
+    ];
+    // Older API versions return just one product on the request itself.
+    if (items.isEmpty && quote['productCode'] != null) {
+      items.add({'productCode': quote['productCode'], 'quantity': quote['quantity']});
+    }
+    final status = switch (quote['status']) {
+      'new' => s['requestNew'],
+      'read' => s['requestRead'],
+      'quoted' => s['requestQuoted'],
+      'closed' => s['requestClosed'],
+      _ => quote['status']?.toString() ?? '',
+    };
+    final offered = quote['quotationUnitPrice'] != null;
+    final canOrder = offered && quote['expired'] != true && items.length == 1 &&
+        quote['productCode'] == items.single['productCode'];
+    void prepare() => _push(_CustomerOrderComposer(api: widget.api, quote: quote));
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.description_outlined)),
+            title: Text('${quote['reference']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(status),
+            onTap: canOrder ? prepare : null,
+          ),
+          for (final item in items) ...[
+            const Divider(height: 1),
+            ListTile(
+              title: Text(
+                "${item['productCode']} × ${item['quantity'] ?? '—'}",
+                style: const TextStyle(fontWeight: FontWeight.w700, color: _blue),
+              ),
+              subtitle: item['name'] == null ? null : Text('${item['name']}'),
+              trailing: Tooltip(message: s['productDetails'], child: const Icon(Icons.chevron_right)),
+              onTap: () => _openOrderedProduct(item),
+            ),
+          ],
+          if (offered)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: Text([
+                "${s['svc_offer']} · ${quote['quotationUnitPrice']} ${quote['quotationCurrency']}",
+                if (quote['quotationValidUntil'] != null) "${s['validUntil']} ${quote['quotationValidUntil']}",
+                if (quote['quotationNote'] != null) quote['quotationNote'].toString(),
+                if (quote['expired'] == true) s['svc_expired'],
+              ].join('\n')),
+            ),
+          if (canOrder)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: OutlinedButton.icon(
+                onPressed: prepare,
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: Text(s['svc_order']),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _push(Widget page) async {
@@ -4108,33 +4173,7 @@ class _ClientHomeState extends State<ClientHome> {
             ),
             if (!loading && quotes.isEmpty)
               _Empty(icon: Icons.request_quote_outlined, text: s['noQuotes']),
-            ...quotes.map(
-              (quote) => Card(
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.description_outlined),
-                  ),
-                  title: Text(
-                    '${quote['reference']}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  subtitle: Text(
-                    [
-                      "${quote['productCode'] ?? '—'} × ${quote['quantity'] ?? '—'} · ${quote['status']}",
-                      if (quote['quotationUnitPrice'] != null) ...[
-                        "${s['svc_offer']} · ${quote['quotationUnitPrice']} ${quote['quotationCurrency']}",
-                        "${s['validUntil']} ${quote['quotationValidUntil']}",
-                        if (quote['quotationNote'] != null) quote['quotationNote'].toString(),
-                        s[quote['expired'] == true ? 'svc_expired' : 'svc_order'],
-                      ],
-                    ].join('\n'),
-                  ),
-                  isThreeLine: true,
-                  onTap: quote['quotationUnitPrice'] == null || quote['expired'] == true ? null :
-                    () => _push(_CustomerOrderComposer(api: widget.api, quote: quote)),
-                ),
-              ),
-            ),
+            ...quotes.map(_quoteCard),
           ],
         ),
       ),

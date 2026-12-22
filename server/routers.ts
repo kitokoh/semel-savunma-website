@@ -770,20 +770,23 @@ const quotesRouter = router({
       if (!ctx.user.email || ctx.user.email.toLowerCase() !== input.email.toLowerCase()) {
         return [];
       }
-      const rows = await q.listQuotesByEmail(input.email);
+      const rows = await q.listAccountQuotes(ctx.user.id);
       return rows.map((r) => ({
         id: r.id,
         reference: `DEV-${new Date(r.createdAt).getFullYear()}-${r.id.slice(0, 6).toUpperCase()}`,
         createdAt: r.createdAt,
         productCode: r.productCode,
         quantity: r.quantity,
+        items: r.items?.length
+          ? r.items.map(({code, name, quantity}) => ({productCode: code, name, quantity}))
+          : r.productCode ? [{productCode: r.productCode, name: null, quantity: r.quantity}] : [],
         status: r.status,
-        quotationUnitPrice: r.quotationUnitPrice,
-        quotationCurrency: r.quotationCurrency,
-        quotationValidUntil: r.quotationValidUntil,
+        quotationUnitPrice: r.quotationSentAt ? r.quotationUnitPrice : null,
+        quotationCurrency: r.quotationSentAt ? r.quotationCurrency : null,
+        quotationValidUntil: r.quotationSentAt ? r.quotationValidUntil : null,
         quotationSentAt: r.quotationSentAt,
         quotationNote: r.quotationSentAt ? r.quotationAdminNote : null,
-        expired: !!r.quotationValidUntil && r.quotationValidUntil < new Date().toISOString().slice(0, 10),
+        expired: !!r.quotationSentAt && !!r.quotationValidUntil && r.quotationValidUntil < new Date().toISOString().slice(0, 10),
       }));
     }),
 

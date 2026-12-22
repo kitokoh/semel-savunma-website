@@ -30,11 +30,13 @@ vi.mock("./services/email", () => ({
 }));
 
 const inventoryRole = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
+const accountRequests = vi.hoisted(() => vi.fn());
 
 // A full mock (no importActual): the real ./db pulls in _core/env, which
 // validates DATABASE_URL at module load and would break the suite.
 vi.mock("./db", () => ({
   inventoryRoleForUser: inventoryRole,
+  listAccountQuotes: accountRequests,
   listInventoryBalances: vi.fn(async () => []),
   listInventoryAccess: vi.fn(async () => []),
   applyInventoryOperation: vi.fn(async () => ({movementId: "11111111-1111-4111-8111-111111111111"})),
@@ -177,6 +179,53 @@ describe("inventory permissions on mobile", () => {
     await expect(api.me()).resolves.toMatchObject({role:"operator"});
     await expect(api.record(movement)).rejects.toMatchObject({code:"FORBIDDEN"});
     expect(db.applyInventoryOperation).not.toHaveBeenCalled();
+  });
+});
+
+describe("customer quote history", () => {
+  const email = "buyer@example.org";
+  const owner = { ...client, user: { id: "customer", email, role: "user" } as never };
+  const basic = {
+    id: "11111111-1111-4111-8111-111111111111",
+    createdAt: new Date("2026-02-01T12:00:00Z"), status: "new",
+    productCode: null, quantity: null, quotationSentAt: null,
+    quotationUnitPrice: "12.00", quotationCurrency: "EUR", quotationValidUntil: "2000-01-01",
+    quotationAdminNote: "Private draft",
+  };
+
+  it("returns every requested line without unpublished offer data or internal ids", async () => {
+    accountRequests.mockResolvedValueOnce([{...basic, items: [
+      {id:"internal-a",code:"A",name:"First",quantity:3,price:"12.00"},
+      {id:"internal-b",code:"B",name:"Second",quantity:2},
+    ]}]);
+    const result = await makeCaller(owner).quotes.mineByEmail({email:email.toUpperCase()});
+    expect(accountRequests).toHaveBeenCalledWith("customer");
+    expect(result).toHaveLength(1);
+    expect(result[0].items).toEqual([
+      {productCode:"A",name:"First",quantity:3},
+      {productCode:"B",name:"Second",quantity:2},
+    ]);
+    expect(result[0]).toMatchObject({
+      productCode:null, quantity:null, quotationUnitPrice:null, quotationCurrency:null,
+      quotationValidUntil:null, quotationNote:null, expired:false,
+    });
+  });
+
+  it("retains free-form requests and legacy published single-line offers", async () => {
+    accountRequests.mockResolvedValueOnce([
+      {...basic, items:null},
+      {...basic, items:null, productCode:"OLD-1", quantity:"4", quotationSentAt:new Date(), quotationAdminNote:"Published"},
+    ]);
+    const [contact,offer] = await makeCaller(owner).quotes.mineByEmail({email});
+    expect(contact.items).toEqual([]);
+    expect(offer.items).toEqual([{productCode:"OLD-1",name:null,quantity:"4"}]);
+    expect(offer).toMatchObject({quotationNote:"Published", quotationUnitPrice:"12.00", expired:true});
+  });
+
+  it("does not query another customer's requests or allow access without a session", async () => {
+    await expect(makeCaller(owner).quotes.mineByEmail({email:"other@example.org"})).resolves.toEqual([]);
+    await expect(makeCaller(anonymous).quotes.mineByEmail({email})).rejects.toMatchObject({code:"UNAUTHORIZED"});
+    expect(accountRequests).not.toHaveBeenCalled();
   });
 });
 
