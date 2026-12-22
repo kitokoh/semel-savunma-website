@@ -665,7 +665,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           children: [
                             Text(
-                              s['loginFooter'],
+                              clientBuild
+                                  ? "${s['clientPortal'].toUpperCase()}  •  SEMEL SAVUNMA"
+                                  : s['loginFooter'],
                               style: const TextStyle(
                                 letterSpacing: 1,
                                 color: _muted,

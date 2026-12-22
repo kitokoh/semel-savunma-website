@@ -1,6 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/main.dart';
 import 'package:semel_stock/stock_api.dart';
 
@@ -56,6 +57,32 @@ class _SessionApi extends StockApi {
 }
 
 void main() {
+  for (final locale in AppStrings.supportedLocales) {
+    final code = locale.languageCode;
+    testWidgets('Login footer matches the installed app in $code', (
+      tester,
+    ) async {
+      final api = _SessionApi()
+        ..language = code
+        ..saved = false;
+      await tester.pumpWidget(SemelStockApp(api: api));
+      await tester.pumpAndSettle();
+      final s = AppStrings(code);
+      final clientFooter =
+          "${s['clientPortal'].toUpperCase()}  •  SEMEL SAVUNMA";
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(
+        find.text(s['loginFooter']),
+        clientBuild ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text(clientFooter),
+        clientBuild ? findsOneWidget : findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('An unreadable session can recover without logging out', (
     tester,
   ) async {
