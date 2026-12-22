@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/migrate-catalogue-safely.mjs",
     "db:seed": "node scripts/seed-cms.mjs",
     "content:manifest": "node scripts/build-content-manifest.mjs",
     "db:seed-test": "node scripts/seed-test-accounts.mjs",

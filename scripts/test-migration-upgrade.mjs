@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { migrateSafely } from "./migrate-catalogue-safely.mjs";
 import pg from "pg";
 import { checkMigrationOrder } from "./migration-order.mjs";
 
@@ -82,7 +83,8 @@ async function verify(pool, folder, legacy = false) {
   let reviewed = [];
   const upgrade = async (count) => {
     writeFileSync(journalFile, JSON.stringify({ ...journal, entries: journal.entries.slice(0, count) }));
-    await migrate(db, { migrationsFolder: folder });
+    const apply = count < 62 ? migrate : migrateSafely;
+    await apply(db, { migrationsFolder: folder });
     const records = await query("SELECT hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id");
     const expected = readMigrationFiles({ migrationsFolder: folder });
     if (count === 62) {
@@ -114,18 +116,18 @@ async function verify(pool, folder, legacy = false) {
   assert.equal(categories.length, 1);
   await query("INSERT INTO site_settings(key, value) VALUES ('qa.keep', 'Edited locally')");
   const products = await query(
-    "UPDATE products SET name_fr = 'Édition manuelle' WHERE id = (SELECT id FROM products ORDER BY id LIMIT 1) RETURNING id",
+    "UPDATE products SET name_fr = 'Édition,manuelle', name_en='Keep,manual', name_ru='R,U', name_ar='أ,ب', spec_fr='A,B' WHERE id = (SELECT id FROM products ORDER BY id LIMIT 1) RETURNING id",
   );
   assert.equal(products.length, 1);
   await query(`
     INSERT INTO products(code, barcode, category, platform, name_fr, name_tr, name_ar, category_slugs)
-    VALUES ('QA-NEW', 'QA-BARCODE', 'qa', 'QA', 'Essai', 'Deneme', 'تجربة', ARRAY['diger-urunler'])
+    VALUES ('QA-NEW', 'QA-BARCODE', 'qa', 'QA', 'Essai,manuel', 'Deneme', 'أ,ب', ARRAY['diger-urunler'])
   `);
   const checkInventory = await prepareInventory(query);
   async function snapshot() {
     return query(`
       SELECT
-        (SELECT name_fr FROM products WHERE id=$1) AS edited,
+        (SELECT json_build_array(name_fr, name_en, name_ru, name_ar, spec_fr) FROM products WHERE id=$1) AS edited,
         (SELECT name_fr FROM product_categories WHERE id=$2) AS fr,
         (SELECT name_uk FROM product_categories WHERE id=$2) AS uk,
         (SELECT value FROM site_settings WHERE key='qa.keep') AS setting,
@@ -135,11 +137,31 @@ async function verify(pool, folder, legacy = false) {
   }
   const expected = await snapshot();
   assert.ok(expected[0].created && expected[0].edited && expected[0].setting);
-  for (const count of new Set([62, journal.entries.length])) {
+  const beforeFormat = journal.entries.findIndex(row => row.tag === "0062_virgule_libelles");
+  assert.equal(beforeFormat, 64);
+  for (const count of new Set([62, ...(legacy ? [beforeFormat] : []), journal.entries.length])) {
     await upgrade(count);
     assert.deepEqual(await snapshot(), expected, "The upgrade changed operator-managed data");
+    if (!legacy && count === 62) {
+      // Fail specifically during formatting, after the catalogue import.
+      await query("ALTER TABLE products ADD CONSTRAINT qa_abort_format CHECK (code <> '0330009367175' OR name_fr <> 'BELT, V')");
+      await assert.rejects(upgrade(journal.entries.length), error => error.cause?.constraint === "qa_abort_format");
+      assert.equal((await query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations"))[0].n, 62);
+      assert.deepEqual(await query("SELECT 1 FROM products WHERE code='0330009367175'"), []);
+      assert.deepEqual(await query("SELECT 1 FROM pg_trigger WHERE tgname='semel_keep_operator_text'"), []);
+      assert.deepEqual(await snapshot(), expected);
+      await query("ALTER TABLE products DROP CONSTRAINT qa_abort_format");
+    }
+    if (legacy && count === beforeFormat) {
+      await query("UPDATE products SET name_fr = 'Avant,vente' WHERE code='0330009367175'");
+    }
   }
+  const [imported] = await query("SELECT name_fr FROM products WHERE code='0330009367175'");
+  assert.equal(imported.name_fr, legacy ? "Avant,vente" : "BELT, V");
+  assert.deepEqual(await query("SELECT 1 FROM pg_trigger WHERE tgname='semel_keep_operator_text'"), []);
+  assert.equal((await query("UPDATE products SET name_fr='Après,test' WHERE code='0330009367175' RETURNING id")).length, 1);
   await upgrade(journal.entries.length);
+  assert.equal((await query("SELECT name_fr FROM products WHERE code='0330009367175'"))[0].name_fr, "Après,test");
   assert.deepEqual(await snapshot(), expected, "The second upgrade changed operator-managed data");
   await checkInventory();
   console.log("PostgreSQL 17 upgrade OK:", prefix, "to", journal.entries.length,
