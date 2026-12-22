@@ -118,6 +118,18 @@ vi.mock("./services/github-release", () => ({
   getLatestRelease: vi.fn(async () => null),
 }));
 
+it("restricts catalogue labels, photos and settings to authorized roles", async () => {
+  for (const context of [anonymous, client]) {
+    const studio = makeCaller(context).catalogueStudio;
+    const code = context.user ? "FORBIDDEN" : "UNAUTHORIZED";
+    await expect(studio.labels()).rejects.toMatchObject({ code });
+    await expect(studio.lookup(["2520010615766"])).rejects.toMatchObject({ code });
+    await expect(studio.status()).rejects.toMatchObject({ code });
+    await expect(studio.prepare({image:"A".repeat(80),codes:["2520010615766"],labels:false,mode:"ai"})).rejects.toMatchObject({code});
+  }
+  await expect(makeCaller(admin).catalogueStudio.configure({model:"gpt-image-2",remove:true})).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
 it("reads public version metadata only for authenticated administrators", async () => {
   const { getMainRevision, getLatestRelease } = await import("./services/github-release");
   for (const context of [anonymous, client]) {

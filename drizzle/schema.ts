@@ -543,6 +543,17 @@ export const sitePages = pgTable(
 );
 
 /** Médiathèque : images du site, avec texte alternatif par langue. */
+export const catalogueLabels = pgTable("catalogue_labels", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+  code: text("code").notNull(),
+  nsn: text("nsn").notNull(),
+  title: text("title").notNull(),
+  template: text("template").$type<"semel" | "compact" | "technical">().notNull(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("catalogue_labels_by_product").on(t.productId, t.createdAt.desc())]);
+
 export const media = pgTable(
   "media",
   {

@@ -498,6 +498,13 @@
       "when": 1802600500000,
       "tag": "0068_photos_kkairis_manquantes",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1802600600000,
+      "tag": "0069_catalogue_labels",
+      "breakpoints": true
     }
   ]
 }

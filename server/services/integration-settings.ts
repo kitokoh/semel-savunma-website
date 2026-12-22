@@ -11,7 +11,7 @@ import { normalizeMailboxSignature, type MailboxSignatureAccount, type MailboxSi
  */
 export type MessagingProvider = "resend" | "whatsapp" | "firebase";
 export type MailDraftIntegrationProvider = "maildraft.openrouter" | "maildraft.groq" | "maildraft.cloudflare" | "maildraft.ibm" | "maildraft.editorial";
-export type IntegrationProvider = MessagingProvider | MailDraftIntegrationProvider | "openrouter" | "monitoring.sentry" | "monitoring.posthog" | `oauth.${string}`;
+export type IntegrationProvider = MessagingProvider | MailDraftIntegrationProvider | "catalogue.openai" | "openrouter" | "monitoring.sentry" | "monitoring.posthog" | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {

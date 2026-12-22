@@ -8,6 +8,7 @@ import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { StudioButtons } from "./CatalogueStudio";
 
 type Draft = {
   code: string;
@@ -177,6 +178,7 @@ export default function AdminProducts() {
               : "…"}
           </p>
         </div>
+        <StudioButtons />
         <button
           type="button"
           onClick={() => {

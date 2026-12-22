@@ -177,5 +177,33 @@ for (const locale of ["fr","tr","en","ar","uk","ru"]) {
   assert.ok(receipt.message.html.includes(locale==="ar"?'dir="rtl"':'dir="ltr"'));
 }
 assert.throws(()=>prepareMail({...messages[0],to:[input.email],quoteThread:{id:"bad\r\nBcc: test@example.org",stage:"reply"}}));
+// Exercise both products in one transaction against the disposable test DB.
+const { catalogueStudio } = await import("../server/catalogue-studio.ts");
+const [operator] = await query("INSERT INTO users(email,role) VALUES ('studio@example.invalid','admin') RETURNING id,role,email");
+const studio = catalogueStudio.createCaller({user:operator,c:{},db:{}});
+const [primary] = await query(`INSERT INTO products (code,nsn,name_tr,name_ar,name_fr,category,platform,image_key)
+  VALUES ('QA-KEEP','9999-01-888-9998','örnek','ب','test','mecanique','QA','/keep.jpg') RETURNING id`);
+const existing = {id:primary.id,nsn:'9999-01-888-9998',category:'mecanique',nameTr:'',nameAr:'',nameEn:'',nameFr:'',nameRu:'',nameUk:''};
+const fresh = {...existing,id:null,nsn:'9999-01-888-9999',nameTr:'test2',nameFr:'test2',nameAr:'ب'};
+const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNg+M/wHwAEAQH/69f9WQAAAABJRU5ErkJggg==";
+const request = {image,approved:true,items:[existing,fresh]};
+assert.equal((await studio.findProduct("QA-KEEP"))[0].id,existing.id);
+await assert.rejects(studio.publish({...request,approved:false}));
+await assert.rejects(studio.publish({...request,items:[{...fresh,nsn:existing.nsn},fresh]}));
+assert.equal((await studio.lookup([fresh.nsn]))[0].matches.length,0);
+assert.equal((await studio.publish(request)).added,2);
+const [one,two] = await studio.lookup([existing.nsn, fresh.nsn]);
+assert.equal(one.matches[0].imageKey,'/keep.jpg');
+assert.equal(one.matches[0].nameTr,'örnek');
+assert.equal(two.matches.length,1);
+assert.match(two.matches[0].imageKey,/^\/media\//);
+const supplied = {...fresh,id:two.matches[0].id};
+assert.equal((await studio.publish({...request,items:[existing,supplied]})).added,0);
+assert.equal((await query("SELECT id FROM media WHERE filename LIKE 'semel-999901888999%'")).length,2);
+await assert.rejects(studio.saveLabel({id:existing.id,nsn:fresh.nsn,template:'semel'}));
+await studio.saveLabel({id:existing.id,nsn:existing.nsn,template:'compact'});
+assert.equal((await studio.labels())[0].title,'örnek');
+assert.equal((await studio.labels())[0].template,'compact');
+console.log("Studio OK: two NSNs, approval, cover preservation, idempotent media, label snapshot.");
 await client.end();
 console.log("Quote queue OK: concurrent claims, receipt, delay, current prices, currencies, threading, SMTP retry, missing price, manual intervention, six languages.");
