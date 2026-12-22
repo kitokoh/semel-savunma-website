@@ -259,6 +259,36 @@ describe("fiche produit", () => {
       ...overrides,
     }) as never;
 
+  it("uses one square product JPEG for chats, preserving the original and the canonical URL", async () => {
+    const id = "4ef77fcb-7f0b-4826-868e-c0414c122b86";
+    vi.mocked(getProductByCode).mockResolvedValue(product({imageKey:"/media/"+id}));
+    const html=await seo.renderPageAsync({pathname:"/tr/urun/STK-42",html:SHELL});
+    expect(html.match(/property="og:image"/g)).toHaveLength(1);
+    const url="https://semelsavunma.com.tr/media/share-"+id+".jpg";
+    expect(html).toContain('property="og:image" content="'+url+'"');
+    expect(html).toContain('name="twitter:image" content="'+url+'"');
+    expect(html).toContain('property="og:image:width" content="900"');
+    expect(html).toContain('property="og:image:height" content="900"');
+    expect(html).toContain('property="og:url" content="https://semelsavunma.com.tr/tr/urun/STK-42"');
+    expect(html).toContain('<img src="https://semelsavunma.com.tr/media/'+id+'"');
+  });
+
+  it("does not offer the logo alongside a static part or publish private media", async () => {
+    for (const [image,expected] of [
+      ["/images/products/part.jpg","/images/products/part.jpg"],
+      ["/media/order-photo-123","/images/components.jpg"],
+      [null,"/images/components.jpg"],
+    ]){
+      seo.invalidateSitemapCache();
+      vi.mocked(getProductByCode).mockResolvedValue(product({imageKey:image}));
+      const html=await seo.renderPageAsync({pathname:"/en/urun/STK-42",html:SHELL});
+      expect(html.match(/property="og:image"/g)).toHaveLength(1);
+      expect(html).toContain('property="og:image" content="https://semelsavunma.com.tr'+expected+'"');
+      expect(html).not.toContain("og:image:width");
+      expect(html).not.toContain("order-photo-123");
+    }
+  });
+
   it("titre, description, canonical et JSON-LD viennent de la base", async () => {
     vi.mocked(getProductByCode).mockResolvedValue(product({}));
 

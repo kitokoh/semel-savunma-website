@@ -1236,6 +1236,8 @@ function verificationMeta(identity: Record<string, string>): string {
 
 function renderHead(h: HeadInput): string {
   const meta = LOCALE_META[h.locale];
+  const product = h.ogType === "product";
+  const isRendition = product && /\/media\/share-[0-9a-f-]{36}\.jpg$/i.test(h.ogImage);
   return [
     `<title>${esc(h.title)}</title>`,
     `<meta name="description" content="${esc(h.description)}" />`,
@@ -1248,17 +1250,17 @@ function renderHead(h: HeadInput): string {
     `<meta property="og:title" content="${esc(h.title)}" />`,
     `<meta property="og:description" content="${esc(h.description)}" />`,
     `<meta property="og:url" content="${h.canonical}" />`,
-    `<meta property="og:image" content="${h.ogImage}" />`,
-    // Format carré du logo : WhatsApp, Slack et les cartes compactes le
-    // préfèrent à l'image large, qui reste l'aperçu principal.
-    `<meta property="og:image" content="${SITE_URL}/images/logo-semel-icon-512.png" />`,
-    `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image" content="${esc(h.ogImage)}" />`,
+    product && /\.jpe?g$/i.test(h.ogImage) ? '<meta property="og:image:type" content="image/jpeg" />' : "",
+    isRendition ? '<meta property="og:image:width" content="900" />' : "",
+    isRendition ? '<meta property="og:image:height" content="900" />' : "",
     h.ogImageAlt ? `<meta property="og:image:alt" content="${esc(h.ogImageAlt)}" />` : "",
+    // Do not offer chat clients a competing logo on product cards.
+    product ? "" : `<meta property="og:image" content="${SITE_URL}/images/logo-semel-icon-512.png" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(h.title)}" />`,
     `<meta name="twitter:description" content="${esc(h.description)}" />`,
-    `<meta name="twitter:image" content="${h.ogImage}" />`,
+    `<meta name="twitter:image" content="${esc(h.ogImage)}" />`,
     `<script type="application/ld+json">${h.jsonLd}</script>`,
   ].join("\n    ");
 }
@@ -1570,7 +1572,12 @@ function renderProductPage(
   const canonicalCode = productCanonicalCode(product);
   const productPath = `/urun/${encodeURIComponent(canonicalCode)}`;
   const canonical = localizedUrl(locale, productPath);
-  const ogImage = product.imageKey ? `${SITE_URL}${product.imageKey}` : `${SITE_URL}/images/components.jpg`;
+  const path = product.imageKey?.trim() ?? "";
+  const mediaId = /^\/media\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(path)?.[1];
+  const publicImage = /^\/(?:images|app-storage\/cms)\/[^\\<>"?#]+$/i.test(path)
+    && !path.includes("..") && !/\.mp4$/i.test(path);
+  const ogImage = SITE_URL + (mediaId || publicImage ? path : "/images/components.jpg");
+  const preview = mediaId ? `${SITE_URL}/media/share-${mediaId}.jpg` : ogImage;
 
   const alternates = alternatesFor(productPath, LOCALES, DEFAULT_LOCALE);
 
@@ -1641,7 +1648,7 @@ function renderProductPage(
     description,
     canonical,
     alternates,
-    ogImage,
+    ogImage: preview,
     ogImageAlt: name,
     ogType: "product",
     verificationMeta: verificationMeta(identity),
@@ -1786,6 +1793,7 @@ const fileCache = new Map<string, Cached>();
  * mise à jour.
  */
 export function invalidateSitemapCache(): void {
+  productCache.clear();
   sitemapCache = null;
   fileCache.clear();
 }

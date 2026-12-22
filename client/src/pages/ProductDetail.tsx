@@ -8,6 +8,7 @@ import { INC_TRANSLATIONS, translateTrDate } from "@/content/inc-translations";
 import { PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { ProductZoom } from "@/components/ProductZoom";
 import { SelectionButton } from "@/components/SelectionButton";
+import { MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { COMPANY } from "@/content/legal";
 import { ProductVisual } from "@/components/ProductVisual";
@@ -146,6 +147,15 @@ export default function ProductDetail() {
     if (!gallery.some(item => item.url === url)) gallery.push({url, label:pickLocalized(product, "name", locale)});
   }
   const shown = photo ?? gallery[0]?.url ?? null;
+  const shareTitle = pickLocalized(product, "name", locale);
+  const shareLabel = t("blog.shareWhatsapp");
+  const sharePath = `/${locale}/urun/${encodeURIComponent(product.stockCode || product.code)}`;
+  const shareUrl = new URL(sharePath, typeof window === "undefined" ? "https://semelsavunma.com.tr" : window.location.origin);
+  // A stable URL per cover lets a new photo refresh old previews. The
+  // canonical URL remains independent of this sharing-only query string.
+  const version = (product.imageKey || "catalogue").split("/").pop()?.split(/[?#]/)[0];
+  shareUrl.searchParams.set("photo", version || "catalogue");
+  const shareText = [shareTitle, product.nsn ? "NSN " + product.nsn : product.code, shareUrl.href].join("\n");
 
   const video = (url: string|null) => media.data?.some(m=>m.url===url && m.contentType==="video/mp4");
   const rows: { k: string; v: string }[] = [
@@ -210,7 +220,13 @@ export default function ProductDetail() {
               </div>
             )}
 
-            <p className="eyebrow mb-4">{t("detail.identity")}</p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="eyebrow">{t("detail.identity")}</p>
+              <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank"
+                rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-emerald-700/30 px-3 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2">
+                <MessageCircle aria-hidden="true" size={17}/>{shareLabel}
+              </a>
+            </div>
             <dl className="divide-y divide-hairline border-y border-hairline">
               {rows.map((r) => (
                 <div key={r.k} className="flex flex-wrap items-baseline justify-between gap-3 py-3">

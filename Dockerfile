@@ -43,6 +43,7 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/scripts/python/visuel_upload.py ./scripts/python/visuel_upload.py
+COPY --from=build /app/scripts/python/share_preview.py ./scripts/python/share_preview.py
 COPY --from=build /app/client/public/images/logo-semel-mark.png /app/client/public/images/logo-semel.png ./client/public/images/
 COPY --from=build /app/drizzle/migrations ./drizzle/migrations
 USER node

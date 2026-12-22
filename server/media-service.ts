@@ -1,4 +1,5 @@
 import { clientApkPath } from "../shared/mobile";
+import { sharePreview } from "./share-preview";
 import { serveClientApk } from "./client-apk";
 import { authProvider } from "./_core/auth";
 import { canReadOrderFile, privateOrderPhoto } from "./db";
@@ -174,17 +175,28 @@ export async function serveMedia(c: Context): Promise<Response> {
     return c.body(null, granted ? 204 : 404);
   }
   if (c.req.path === clientApkPath) return serveClientApk(c);
-  const id = c.req.param("id") ?? "";
+  const requested = c.req.param("id") ?? "";
+  const share = /^share-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})\.jpg$/i.exec(requested);
+  const id = share?.[1] ?? requested;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return c.text("Not found", 404);
   const row = await cms.getMediaById(id);
   if (!row) return c.text("Not found", 404);
   const blob = await cms.getMediaBlob(id);
   if (!blob) return c.text("Not found", 404);
 
-  const bytes = Buffer.from(blob.dataBase64, "base64");
+  let bytes = Buffer.from(blob.dataBase64, "base64");
+  if (share) {
+    try {
+      const jpeg = await sharePreview(bytes, blob.contentType);
+      if (!jpeg) return c.text("Not found", 404);
+      bytes = Buffer.from(jpeg);
+    } catch {
+      return new Response(null, {status:503, headers:{"Cache-Control":"no-store","Retry-After":"15"}});
+    }
+  }
   const etag = '"' + createHash("sha256").update(bytes).digest("hex") + '"';
   const headers = new Headers({
-    "Content-Type": blob.contentType || "application/octet-stream",
+    "Content-Type": share ? "image/jpeg" : blob.contentType || "application/octet-stream",
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",
     "Cache-Control": "public, max-age=31536000, immutable",
