@@ -125,6 +125,12 @@ async function verify(pool, folder, legacy = false) {
     VALUES ('QA-NEW', 'QA-BARCODE', 'qa', 'QA', 'Essai,manuel', 'Deneme', 'أ,ب', ARRAY['diger-urunler'])
   `);
   const checkInventory = await prepareInventory(query);
+  // A common NSN alone never authorizes merging or hiding distinct parts.
+  await query(`
+    INSERT INTO products(code, nsn, active, category, platform, name_tr, name_fr, name_ar, sort_order)
+    SELECT 'QA-NSN-' || i, 'QA-Shared-NSN', i <> 3, 'qa', 'qa', 'QA ' || i, 'QA ' || i, 'QA ' || i, i
+    FROM generate_series(1,3) i
+  `);
   async function snapshot() {
     return query(`
       SELECT
@@ -132,6 +138,8 @@ async function verify(pool, folder, legacy = false) {
         (SELECT name_fr FROM product_categories WHERE id=$2) AS fr,
         (SELECT name_uk FROM product_categories WHERE id=$2) AS uk,
         (SELECT value FROM site_settings WHERE key='qa.keep') AS setting,
+        (SELECT json_agg(json_build_array(id,code,active,nsn) ORDER BY code)
+           FROM products WHERE code LIKE 'QA-NSN-%') AS shared_nsn,
         (SELECT json_build_array(id, code, barcode, name_fr, name_tr, name_ar, name_en, category_slugs)
            FROM products WHERE code='QA-NEW') AS created
     `, [products[0].id, categories[0].id]);
