@@ -285,33 +285,40 @@ async function principal() {
       noms.push(url);
       if (!REFAIRE && existsSync(cheminPublic)) continue;
       if (REFAIRE && !existsSync(cheminPublic)) continue;
-      const propre = await variantePropre(photos[i]);
-      if (DRY) {
-        console.log(`[dry] ${nsn} → ${url} (${propre})`);
-        noms[noms.length - 1] = url;
-        continue;
-      }
-      const brut = (await telecharger(propre)) ?? (propre === photos[i] ? null : await telecharger(photos[i]));
-      if (!brut) {
-        noms.pop();
-        if (i === 0 && !REFAIRE) echecs.push({ nsn, raison: "téléchargement refusé" });
-        continue;
-      }
-      const entree = join(tmp, `${nsn.replace(/-/g, "")}-${i}.img`);
-      writeFileSync(entree, brut);
-      const fini = uniformiser(entree);
       try {
-        unlinkSync(entree);
-      } catch {
-        /* rien */
-      }
-      if (!fini) {
+        const propre = await variantePropre(photos[i]);
+        if (DRY) {
+          console.log(`[dry] ${nsn} → ${url} (${propre})`);
+          noms[noms.length - 1] = url;
+          continue;
+        }
+        const brut = (await telecharger(propre)) ?? (propre === photos[i] ? null : await telecharger(photos[i]));
+        if (!brut) {
+          noms.pop();
+          if (i === 0 && !REFAIRE) echecs.push({ nsn, raison: "téléchargement refusé" });
+          continue;
+        }
+        mkdirSync(tmp, { recursive: true });
+        const entree = join(tmp, `${nsn.replace(/-/g, "")}-${i}.img`);
+        writeFileSync(entree, brut);
+        const fini = uniformiser(entree);
+        try {
+          unlinkSync(entree);
+        } catch {
+          /* rien */
+        }
+        if (!fini) {
+          noms.pop();
+          if (i === 0 && !REFAIRE) echecs.push({ nsn, raison: "image refusée par la charte" });
+          continue;
+        }
+        writeFileSync(cheminPublic, fini.jpeg);
+        if (REFAIRE) await pause(60);
+      } catch (e) {
         noms.pop();
-        if (i === 0 && !REFAIRE) echecs.push({ nsn, raison: "image refusée par la charte" });
+        echecs.push({ nsn, raison: e instanceof Error ? e.message : String(e) });
         continue;
       }
-      writeFileSync(cheminPublic, fini.jpeg);
-      if (REFAIRE) await pause(60);
     }
     if (noms.length === 0) return;
 
