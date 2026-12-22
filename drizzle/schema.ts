@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb, primaryKey, numeric, date } from "drizzle-orm/pg-core";
+import { customType, pgTable, uuid, text, timestamp, index, bigint, integer, boolean, uniqueIndex, jsonb, primaryKey, numeric, date } from "drizzle-orm/pg-core";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SYSTEM TABLE — managed by the scaffold. The Agent MUST NOT redefine or drop
@@ -440,8 +440,9 @@ export const orderDocuments = pgTable(
     /** Nom lisible par le client, dans sa langue. */
     title: text("title").notNull(),
     fileName: text("file_name").notNull(),
-    /** Le fichier vit dans le stockage de l'application, pas en base. */
+    /** Les fichiers historiques restent dans le stockage de l'application. */
     storageKey: text("storage_key"),
+    privateJpeg: customType<{ data: Buffer }>({ dataType: () => "bytea" })("private_jpeg"),
     size: bigint("size", { mode: "number" }),
     contentType: text("content_type"),
     /** true = produit par le site (récapitulatif PDF), false = déposé par l'admin. */

@@ -12,7 +12,7 @@ import { kickQuoteMail, startQuoteMailWorker } from "./services/quote-mail";
 import { validPdf } from "./services/vds-mail";
 import { sendDeskReply } from "./services/email";
 import { notifySignup } from "./services/email";
-import {uploadImage,UploadError} from "./media-service";
+import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
@@ -1008,12 +1008,13 @@ const adminRouter = router({
     return order;
   }),
 
-  prepareOrderPhotoUpload: adminProcedure.input(z.object({ orderId: z.uuid(), fileName: z.string().trim().min(1).max(120) }))
+  prepareOrderPhotoUpload: adminProcedure.input(z.object({ orderId: z.uuid(), fileName: z.string().trim().min(1).max(120), privatePhoto: z.boolean().optional() }))
     .mutation(async ({ ctx, input }) => {
       const order = await q.getOrderById(input.orderId);
       if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
       const suffix = randomBytes(18).toString("hex");
       const storageKey = `orders/${input.orderId}/${suffix}.jpg`;
+      if (input.privatePhoto) return { storageKey, privatePhoto: true, uploadUrl: null };
       try {
         const upload = await storagePutUrl(storageKey, "image/jpeg", { ownerId: ctx.user.id });
         return { storageKey, uploadUrl: upload.uploadUrl };
@@ -1023,21 +1024,24 @@ const adminRouter = router({
       }
     }),
 
-  commitOrderPhoto: adminProcedure.input(z.object({ orderId: z.uuid(), storageKey: z.string().min(1).max(500), fileName: z.string().trim().min(1).max(120), title: z.string().trim().min(1).max(160), locale: z.enum(["fr", "en", "tr", "ar", "ru", "uk"]).default("tr") }))
+  commitOrderPhoto: adminProcedure.input(z.object({ orderId: z.uuid(), storageKey: z.string().min(1).max(500), photoBase64: z.string().min(1).max(11184812).base64().optional(), fileName: z.string().trim().min(1).max(120), title: z.string().trim().min(1).max(160), locale: z.enum(["fr", "en", "tr", "ar", "ru", "uk"]).default("tr") }))
     .mutation(async ({ ctx, input }) => {
       if (!input.storageKey.startsWith(`orders/${input.orderId}/`)) throw new TRPCError({ code: "FORBIDDEN", message: "Fichier hors de cette commande." });
       try {
-        const file = await storageCommit(input.storageKey, { ownerId: ctx.user.id, name: input.fileName });
+        const jpeg = input.photoBase64 ? decodeShipmentPhoto(input.photoBase64) : undefined;
+        if (jpeg === null) throw new TRPCError({ code: "BAD_REQUEST", message: "JPEG invalide ou trop volumineux." });
+        const file = jpeg ? { contentType: "image/jpeg", size: jpeg.length }
+          : await storageCommit(input.storageKey, { ownerId: ctx.user.id, name: input.fileName });
         if (!file.contentType?.startsWith("image/") || file.size > 8 * 1024 * 1024) {
           await storageDeleteOwned(ctx.user.id, input.storageKey);
           throw new TRPCError({ code: "BAD_REQUEST", message: "La photo doit être une image de 8 Mo maximum." });
         }
         const document = await q.createOrderPhoto({ orderId: input.orderId, title: input.title, fileName: input.fileName,
-          storageKey: input.storageKey, size: file.size, contentType: file.contentType, locale: input.locale, uploadedBy: ctx.user.id });
+          storageKey: input.storageKey, jpeg, size: file.size, contentType: file.contentType, locale: input.locale, uploadedBy: ctx.user.id });
         if (!document) throw new TRPCError({ code: "NOT_FOUND", message: "Commande introuvable." });
         await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "order.photo", entity: "order", entityId: input.orderId, after: { fileName: input.fileName } });
         const customer = await q.getOrderCustomerEmail(input.orderId);
-        const path = `/app-storage/${document.storageKey}`;
+        const path = document.url;
         const preferences = customer ? await q.getNotificationPreferences(customer.id) : null;
         // Le détail dit la vérité au moment de l'envoi : null = parti, sinon
         // la raison exacte (clé absente, adresse refusée…). Le type l'admet.

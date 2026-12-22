@@ -960,24 +960,37 @@ export async function canReadOrderFile(key: string, user: { id: string; role: st
   return rows.length > 0;
 }
 
+export async function privateOrderPhoto(id: string, user: { id: string; role: string }) {
+  const [row] = await db.select({ bytes: orderDocuments.privateJpeg })
+    .from(orderDocuments).innerJoin(orders, eq(orders.id, orderDocuments.orderId))
+    .where(and(eq(orderDocuments.id, id), user.role === "admin" ? undefined : eq(orders.userId, user.id)))
+    .limit(1);
+  return row?.bytes ?? null;
+}
+
 export async function listOrderDocuments(orderId: string) {
   const rows = await db.select({ id: orderDocuments.id, orderId: orderDocuments.orderId, kind: orderDocuments.kind,
+    hasPhoto: sql<boolean>`${orderDocuments.privateJpeg} IS NOT NULL`,
     title: orderDocuments.title, fileName: orderDocuments.fileName, storageKey: orderDocuments.storageKey,
     size: orderDocuments.size, contentType: orderDocuments.contentType, locale: orderDocuments.locale,
     createdAt: orderDocuments.createdAt })
     .from(orderDocuments).where(eq(orderDocuments.orderId, orderId)).orderBy(asc(orderDocuments.createdAt));
-  return rows.map(({ storageKey, ...document }) => ({ ...document, url: storageKey ? `/app-storage/${storageKey}` : null }));
+  return rows.map(({ storageKey, hasPhoto, ...document }) => ({ ...document,
+    url: hasPhoto ? `/media/order-photo-${document.id}` : storageKey ? `/app-storage/${storageKey}` : null }));
 }
 
-export async function createOrderPhoto(input: { orderId: string; title: string; fileName: string; storageKey: string; size: number; contentType: string; locale: string; uploadedBy: string }) {
+export async function createOrderPhoto(input: { orderId: string; title: string; fileName: string; storageKey: string; size: number; contentType: string; locale: string; uploadedBy: string; jpeg?: Buffer }) {
   const [order] = await db.select({ id: orders.id, reference: orders.reference }).from(orders).where(eq(orders.id, input.orderId)).limit(1);
   if (!order) return null;
   const [row] = await db.insert(orderDocuments).values({ orderId: input.orderId, kind: "transport",
-    title: input.title, fileName: input.fileName, storageKey: input.storageKey, size: input.size,
-    contentType: input.contentType, locale: input.locale, uploadedBy: input.uploadedBy }).returning();
-  // `storageKey` est facultatif en base (un document généré n'en a pas) : la
-  // photo déposée, elle, en a toujours un, et son URL en découle.
-  return { ...row, storageKey: row.storageKey ?? input.storageKey, orderReference: order.reference };
+    title: input.title, fileName: input.fileName, storageKey: input.jpeg ? null : input.storageKey,
+    privateJpeg: input.jpeg, size: input.size, contentType: input.contentType, locale: input.locale, uploadedBy: input.uploadedBy })
+    .returning({ id: orderDocuments.id, orderId: orderDocuments.orderId, kind: orderDocuments.kind,
+      title: orderDocuments.title, fileName: orderDocuments.fileName, storageKey: orderDocuments.storageKey,
+      size: orderDocuments.size, contentType: orderDocuments.contentType, locale: orderDocuments.locale,
+      createdAt: orderDocuments.createdAt, generated: orderDocuments.generated, uploadedBy: orderDocuments.uploadedBy });
+  return { ...row, orderReference: order.reference,
+    url: input.jpeg ? `/media/order-photo-${row.id}` : `/app-storage/${input.storageKey}` };
 }
 
 export async function listAllOrders(status?: string) {

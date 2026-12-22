@@ -1,7 +1,7 @@
 import { clientApkPath } from "../shared/mobile";
 import { serveClientApk } from "./client-apk";
 import { authProvider } from "./_core/auth";
-import { canReadOrderFile } from "./db";
+import { canReadOrderFile, privateOrderPhoto } from "./db";
 import { validMp4, byteRange } from "./video";
 // ── AGENT-OWNED: médiathèque ─────────────────────────────────────────────────
 // Les images sont stockées en base (voir `media_blobs` dans le schéma) et
@@ -136,8 +136,30 @@ export async function uploadImage(input: UploadInput, actor: { id: string; email
   return updated ?? { ...row, url };
 }
 
-/** Sert les octets d'un média avec cache navigateur. */
+export function decodeShipmentPhoto(base64: string) {
+  const photo = Buffer.from(base64, "base64");
+  if (photo.length > 8 * 1024 * 1024 || photo.length < 12 ||
+      photo.readUInt16BE(0) !== 0xffd8 || photo.readUInt16BE(photo.length - 2) !== 0xffd9) return null;
+  const { width, height } = imageSize(photo);
+  if (!width || !height || width > 8192 || height > 8192 || width * height > 24_000_000) return null;
+  return photo;
+}
+
+/** Les documents de commande sont privés, les photos du catalogue publiques. */
 export async function serveMedia(c: Context): Promise<Response> {
+  if (c.req.path.startsWith("/media/order-photo-")) {
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Cross-Origin-Resource-Policy", "same-origin");
+    const id = /^\/media\/order-photo-([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(c.req.path)?.[1];
+    if (!id) return c.body(null, 404);
+    const user = await authProvider().getSession(c);
+    if (!user) return c.body(null, 401);
+    const bytes = await privateOrderPhoto(id, user);
+    if (!bytes) return c.body(null, 404);
+    c.header("Content-Type", "image/jpeg");
+    return c.body(new Uint8Array(bytes));
+  }
   if (c.req.path === "/media/order-file-access") {
     // Only an authorization decision, never a URL, file, or customer record.
     c.header("Cache-Control", "private, no-store");

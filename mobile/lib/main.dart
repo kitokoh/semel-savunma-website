@@ -2,6 +2,7 @@ import 'activity.dart';
 import "catalog.dart";
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:image_picker/image_picker.dart';
@@ -3413,21 +3414,29 @@ class _AdminCommercialScreenState extends State<AdminCommercialScreen>
       final prepared = Map<String, dynamic>.from(
         await widget.api.call(
           'admin.prepareOrderPhotoUpload',
-          input: {'orderId': order['id'], 'fileName': image.name},
+          input: {
+            'orderId': order['id'],
+            'fileName': image.name,
+            'privatePhoto': true,
+          },
           mutation: true,
         ) as Map,
       );
-      await widget.api.uploadBinary(
-        prepared['uploadUrl'] as String,
-        bytes,
-        contentType: 'image/jpeg',
-      );
+      final privatePhoto = prepared['privatePhoto'] == true;
+      if (!privatePhoto) {
+        await widget.api.uploadBinary(
+          prepared['uploadUrl'] as String,
+          bytes,
+          contentType: 'image/jpeg',
+        );
+      }
       final result = Map<String, dynamic>.from(
         await widget.api.call(
           'admin.commitOrderPhoto',
           input: {
             'orderId': order['id'],
             'storageKey': prepared['storageKey'],
+            if (privatePhoto) 'photoBase64': base64Encode(bytes),
             'fileName': image.name,
             'title': strings['shipmentPhotoTitle'],
             'locale': locale,
