@@ -108,17 +108,20 @@ export async function sendIntegrationTestEmail(to: string): Promise<EmailOutcome
   });
 }
 
-export async function sendOrderPhotoNotification(input: { to: string; customerName?: string | null; reference: string; title: string; photoPath: string; locale?: string | null }): Promise<EmailOutcome> {
+export async function sendOrderPhotoNotification(input: { to: string; customerName?: string | null; reference: string; orderId: string; locale?: string | null }): Promise<EmailOutcome> {
   const locale = toEmailLocale(input.locale);
   const origin = env.config("SITE_URL", "https://semelsavunma.com.tr").replace(/\/$/, "");
-  const photoUrl = `${origin}${input.photoPath}`;
-  const labels = locale === "fr"
-    ? { hi: `Bonjour ${input.customerName || ""},`, intro: "Une nouvelle photo accompagne le suivi de votre commande.", open: "Voir la photo", title: "Mise à jour de commande" }
-    : locale === "tr"
-    ? { hi: `Merhaba ${input.customerName || ""},`, intro: "Sipariş takibinize yeni bir fotoğraf eklendi.", open: "Fotoğrafı görüntüle", title: "Sipariş güncellemesi" }
-    : { hi: `Hello ${input.customerName || ""},`, intro: "A new photo has been added to your order updates.", open: "View photo", title: "Order update" };
-  const html = wrapHtml(locale, `<h1 style="font-size:22px">${escapeHtml(labels.hi)}</h1><p>${escapeHtml(labels.intro)}</p><p><strong>${escapeHtml(input.reference)}</strong> · ${escapeHtml(input.title)}</p><p><a href="${escapeHtml(photoUrl)}" style="display:inline-block;padding:12px 18px;background:#2457a7;color:#fff;text-decoration:none">${escapeHtml(labels.open)}</a></p><p><img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(input.title)}" style="display:block;width:100%;max-width:560px;height:auto;border-radius:8px" /></p>`);
-  return send({ to: [input.to], subject: `${labels.title} — ${input.reference}`, html });
+  const url = `${origin}/${locale}/hesabim/siparisler/${encodeURIComponent(input.orderId)}`;
+  const [hello, title, text, open] = {
+    fr: ["Bonjour", "Nouvelle photo d’expédition", "Connectez-vous à votre espace client pour consulter la photo de votre commande.", "Voir la commande"],
+    tr: ["Merhaba", "Yeni sevkiyat fotoğrafı", "Sipariş fotoğrafını görmek için müşteri hesabınıza giriş yapın.", "Siparişi görüntüle"],
+    en: ["Hello", "New shipment photo", "Sign in to your account to view the photo attached to your order.", "View order"],
+    ar: ["مرحبًا", "صورة جديدة للشحنة", "سجّل الدخول إلى حسابك لعرض الصورة المرفقة بطلبك.", "عرض الطلب"],
+    ru: ["Здравствуйте", "Новое фото отправления", "Войдите в личный кабинет, чтобы увидеть фотографию заказа.", "Открыть заказ"],
+    uk: ["Вітаємо", "Нове фото відправлення", "Увійдіть до свого облікового запису, щоб переглянути фото замовлення.", "Переглянути замовлення"],
+  }[locale];
+  const html = wrapHtml(locale, `<h1 style="font-size:22px">${escapeHtml([hello, input.customerName].filter(Boolean).join(" "))}</h1><p>${text}</p><p><strong>${escapeHtml(input.reference)}</strong></p><p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 18px;background:#2457a7;color:#fff;text-decoration:none">${open}</a></p>`);
+  return send({ to: [input.to], subject: `${title} — ${input.reference}`, html });
 }
 
 export type QuoteEmailData = {

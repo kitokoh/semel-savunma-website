@@ -7,6 +7,7 @@ import { ErrorNote, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { ShipmentPhotos } from "@/components/ShipmentPhotos";
 
 const FLOW = ["submitted", "review", "production", "shipped", "delivered"] as const;
 
@@ -106,6 +107,7 @@ export default function OrderTracking() {
             </table>
           </div>
 
+          <ShipmentPhotos key={order.data.id} documents={order.data.documents} />
           <OrderSupport key={order.data.id} order={order.data} />
 
           {order.data.customerNote && (
