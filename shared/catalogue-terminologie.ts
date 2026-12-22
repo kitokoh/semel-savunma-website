@@ -137,7 +137,16 @@ export function translateTerm(
     return token;
   });
 
-  const result = out.join("").replace(/\s+/g, " ").replace(/\s+,/g, ",").trim();
+  // Ponctuation du libellé source : « GOVERNOR,DIESEL ENGINE » garde sa
+  // virgule collée au mot. Un mot traduit en français ne doit pas hériter de
+  // cette soudure (« Régulateur,Diesel ») : on rétablit une espace après la
+  // virgule quand elle suit une lettre, et une seule espace avant.
+  const result = out
+    .join("")
+    .replace(/\s+/g, " ")
+    .replace(/\s+,/g, ",")
+    .replace(/([\p{L}]),([\p{L}])/gu, "$1, $2")
+    .trim();
   if (replaced === 0) return { text, coverage: "none", untranslated };
   return { text: result, coverage: "partial", untranslated };
 }
