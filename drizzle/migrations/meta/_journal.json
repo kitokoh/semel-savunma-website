@@ -477,6 +477,13 @@
       "when": 1802600200000,
       "tag": "0065_name_en_libelles_anglais",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1802600300000,
+      "tag": "0066_name_en_libelles_anglais_2",
+      "breakpoints": true
     }
   ]
 }
