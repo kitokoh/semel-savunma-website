@@ -102,7 +102,7 @@ export default defineConfig({
             signal: AbortSignal.timeout(5000),
           }).then(r => r.status === 204).catch(() => false);
           if (authorized) return;
-          res.setHeader("Cache-Control", "private, no-store");
+          res?.setHeader("Cache-Control", "private, no-store");
           return false;
         },
       },
