@@ -1,4 +1,4 @@
--- Approved pair. Preserve each existing cover. CMS galleries are keyed by
+-- Approved pair. Replace only the old 5766 supplier cover. CMS galleries are keyed by
 -- stock code, so each attachment has its own row with the same image bytes.
 -- Input is a single webp image validated by its SHA-256 below.
 SET LOCAL lock_timeout = '4s';
@@ -82,11 +82,16 @@ BEGIN
     INSERT INTO public.media_blobs(media_id,data_base64,content_type) VALUES(media_id_new,payload,'image/webp');
     media_id_new := gen_random_uuid();
   END IF;
-  -- Blank in SQL, but catalogue-photos.ts already resolves an existing cover.
-  -- Only restore this derived cover if it is blank or our exact upload.
-  UPDATE public.products SET image_key='/images/products/kkairis-nsn-2520-01-061-5766.jpg', updated_at=now()
-    WHERE id = upper_product.id AND (nullif(btrim(image_key),'') IS NULL OR
-      image_key = (SELECT url FROM public.media WHERE storage_key=upper_key));
+  -- A non-empty SEMEL cover also suppresses fallback photos. ProductDetail
+  -- omits any gallery entry with that same URL. Keep unrelated assets intact.
+  SELECT * INTO STRICT media_row FROM public.media WHERE storage_key=upper_key;
+  IF nullif(btrim(upper_product.image_key),'') IS NULL OR
+      upper_product.image_key='/images/products/kkairis-nsn-2520-01-061-5766.jpg' THEN
+    UPDATE public.products SET image_key=media_row.url, updated_at=now()
+      WHERE id=upper_product.id;
+  ELSIF upper_product.image_key IS DISTINCT FROM media_row.url THEN
+    RAISE EXCEPTION 'Upper cover was edited separately, review required';
+  END IF;
   SELECT * INTO media_row FROM public.media WHERE storage_key = file_key;
   IF FOUND THEN
     IF media_row.folder IS DISTINCT FROM gallery OR media_row.url <> '/media/'||media_row.id::text OR
