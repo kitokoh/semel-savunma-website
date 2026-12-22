@@ -91,6 +91,8 @@ async function checkCustomerAccess() {
   assert.deepEqual(cancelled.events.map(e=>e.status),["submitted","cancelled"]);
   assert.equal(await getOrderForUser(second.id,owner),null);
   await assert.rejects(updateOrderStatus({orderId:staff,status:"review"}),OrderNotFoundError);
+  const { checkOrderFileAccess } = await import("./test-order-file-access.mjs");
+  await checkOrderFileAccess({query,owner,other,staff,storageKey});
   console.log("Customer orders OK: distinct owners, quote lines, lifecycle, cancellation, event notes and photo metadata.");
 }
 await checkCustomerAccess();

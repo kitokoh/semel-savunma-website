@@ -1,0 +1,108 @@
+// Only called from the disposable PostgreSQL rehearsal. All HTTP listeners
+// bind to loopback. The file endpoint is a counter, not a real storage service.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import { hash } from "bcryptjs";
+
+export async function checkOrderFileAccess({query,owner,other,staff,storageKey}) {
+  assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
+  assert.equal(process.env.NODE_ENV,"test");
+  const { authProvider } = await import("../server/_core/auth.ts");
+  const { serveMedia } = await import("../server/media-service.ts");
+  const password = randomBytes(24).toString("hex");
+  const encoded = await hash(password, 4);
+  // Exercise the regular login and session cookie on synthetic accounts.
+  async function session(id) {
+    const [{email}] = await query(
+      "UPDATE users SET email=lower(email), password_hash=$1 WHERE id=$2 RETURNING email", [encoded,id]);
+    const login = new Hono().post("/",async c=>{
+      await authProvider().login(c,email,password);
+      return c.body(null,204);
+    });
+    const result = await login.request("/",{method:"POST"});
+    assert.equal(result.status,204);
+    const cookie = result.headers.get("set-cookie")?.split(";")[0];
+    assert.ok(cookie);
+    return cookie;
+  }
+  const ownerCookie = await session(owner);
+  const otherCookie = await session(other);
+  const staffCookie = await session(staff);
+  const app = new Hono();
+  let reads = 0;
+  app.get("/media/:id",serveMedia);
+  app.all("/app-storage/*",c=>{reads++;return c.text("fixture");});
+  app.get("/ready",c=>c.text("ok"));
+  const server = serve({fetch:app.fetch,hostname:"127.0.0.1",port:0});
+  const name = "semel-file-test-"+randomBytes(8).toString("hex");
+  const docker = (...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:30000}).trim();
+  let started = false;
+  try {
+    if (!server.listening) await once(server,"listening");
+    const backend = "127.0.0.1:"+server.address().port;
+    const reserve = createServer().listen(0,"127.0.0.1");
+    await once(reserve,"listening");
+    const edge = "127.0.0.1:"+reserve.address().port;
+    await new Promise(resolve=>reserve.close(resolve));
+    const config = readFileSync(new URL("../Caddyfile.production",import.meta.url),"utf8").replaceAll("\r\n","\n");
+    const snippet = config.match(/^\(order_file_access\) \{[\s\S]*?^\}/m)?.[0];
+    assert.ok(snippet);
+    for(const host of ["semelsavunma.com, www.semelsavunma.com","www.semelsavunma.com.tr, semelsavunma.com.tr","193.111.76.178"]) {
+      assert.ok(config.split(host+" {\n")[1]?.split("\n}")[0].includes("import order_file_access"));
+    }
+    const rollout = readFileSync(new URL("./rollout.sh",import.meta.url),"utf8");
+    assert.ok(rollout.includes("s/forward_auth @stored_files app:3000/forward_auth @stored_files $candidate:3000/"));
+    const local = `{
+      admin off
+      auto_https off
+    }
+    ${snippet.replaceAll("app:3000",backend)}
+    http://${edge} {
+      bind 127.0.0.1
+      import order_file_access
+      reverse_proxy ${backend}
+    }`;
+    const image = readFileSync(new URL("../docker-compose.production.yml",import.meta.url),"utf8")
+      .match(/image: (caddy:[\d.]+-alpine)\b/)?.[1];
+    assert.ok(image);
+    docker("run","--rm","--detach","--network","host","--name",name,"--env","CONFIG="+local,
+      image,"sh","-c",'printf "%s\\n" "$CONFIG" | caddy run --config - --adapter caddyfile');
+    started = true;
+    const url = "http://"+edge;
+    for(let i=0;i<40;i++){
+      if(await fetch(url+"/ready").then(r=>r.ok,()=>false))break;
+      await delay(100);
+    }
+    const path = "/app-storage/"+storageKey;
+    async function check(cookie,status,route=path,method="GET") {
+      const previous = reads;
+      const response = await fetch(url+route,{method,headers:cookie?{cookie}:{},redirect:"manual"});
+      assert.equal(response.status,status);
+      assert.equal(reads-previous,status===200?1:0);
+      if(status!==200)assert.match(response.headers.get("cache-control")??"",/no-store/);
+      await response.arrayBuffer();
+    }
+    await check(null,401);
+    await check(ownerCookie,200);
+    await check(otherCookie,404);
+    await check(otherCookie,404,path,"HEAD");
+    await check(staffCookie,200,path,"HEAD");
+    await check(ownerCookie,404,path+".missing");
+    await check(staffCookie,404,path+".missing");
+    await check(ownerCookie,404,path,"POST");
+    await query("UPDATE users SET role='user' WHERE id=$1",[staff]);
+    await check(staffCookie,404);
+    console.log("Order attachments OK: Caddy, sessions, owner, other customer, administrator, revoked role and missing file.");
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    if (started) docker("stop","--time","2",name);
+  }
+}

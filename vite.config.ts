@@ -88,7 +88,24 @@ export default defineConfig({
     },
     proxy: {
       "/trpc": apiProxy,
-      "/app-storage": apiProxy,
+      "/app-storage": {
+        ...apiProxy,
+        // Mirror the Caddy authorization check on the local SPA origin.
+        async bypass(req, res) {
+          const authorized = await fetch(apiProxy.target + "/media/order-file-access", {
+            headers: {
+              Cookie: req.headers.cookie ?? "",
+              "X-Forwarded-Uri": req.url ?? "",
+              "X-Forwarded-Method": req.method ?? "",
+            },
+            redirect: "manual",
+            signal: AbortSignal.timeout(5000),
+          }).then(r => r.status === 204).catch(() => false);
+          if (authorized) return;
+          res?.setHeader("Cache-Control", "private, no-store");
+          return false;
+        },
+      },
       "/api": apiProxy,
       "/media": apiProxy,
     },
