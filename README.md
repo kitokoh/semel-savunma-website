@@ -539,6 +539,22 @@ UPDATE users SET role = 'admin' WHERE email = 'vous@exemple.com';
 
 ## Développement
 
+### Dépôt local de référence
+
+Sur le poste Windows de développement, ouvrez toujours le dépôt
+`%USERPROFILE%\semel-savunma-website` dans votre terminal ou dans Codex.
+`origin/main` est la référence partagée. Pour une nouvelle tâche, partez
+de la branche principale à jour et travaillez sur une branche dédiée du
+même dépôt. Évitez de créer un second clone pour chaque tâche.
+
+Si plusieurs travaux doivent avancer en parallèle, utilisez les worktrees
+du même dépôt plutôt que des clones indépendants. Avant de fermer une copie
+existante, vérifiez ses commits, ses modifications locales et ses remises
+Git. Intégrez seulement les changements utiles absents de `main` ; ne
+recopiez pas les fichiers `.env`, les sauvegardes, les dépendances ni les
+binaires générés. Gardez les anciennes copies intactes tant que la reprise
+et le push ne sont pas vérifiés.
+
 ```bash
 pnpm install
 pnpm dev        # API :3001 + Vite :3000
