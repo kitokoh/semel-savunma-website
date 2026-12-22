@@ -66,6 +66,10 @@ verify_android_metadata() {
   done
 }
 reload() { dc exec -T caddy caddy reload --config - --adapter caddyfile; }
+candidate_routes() {
+  sed -e "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" \
+      -e "s/forward_auth @stored_files app:3000/forward_auth @stored_files $candidate:3000/" Caddyfile.production
+}
 api_caddyfile="${PWD}/Caddyfile.production"
 bash scripts/ensure-leopardo-api-caddy-route.sh prepare "${api_caddyfile}"
 if [[ ! -f /var/log/mail.log.1 ]]; then export SEMEL_PREVIOUS_MAIL_LOG=/dev/null; fi
@@ -81,7 +85,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   grep -q 'reverse_proxy app:3000' Caddyfile.production
   dc run -d --no-deps --name "$candidate" app
   if ! wait_ready "$candidate" "$sha" || ! wait_mailbox "$candidate" || ! verify_android_metadata "$candidate"; then docker rm -f "$candidate"; exit 1; fi
-  sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
+  candidate_routes | reload
   # Leave the candidate serving traffic if replacing the stable service fails.
   # The stable service uses the same Compose project and image tag across
   # release directories. Force recreation so it cannot keep serving the image
@@ -94,7 +98,7 @@ if [[ -n "$(dc ps -q caddy)" ]]; then
   verify_android_metadata "$stable"
   reload < Caddyfile.production
   if ! verify_public_routes; then
-    sed "s/reverse_proxy app:3000/reverse_proxy $candidate:3000/" Caddyfile.production | reload
+    candidate_routes | reload
     echo "Stable Caddy routes failed; the validated candidate remains in service."
     exit 1
   fi

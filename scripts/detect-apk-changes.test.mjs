@@ -197,6 +197,12 @@ function fixtureSource(path) {
   return path === "docker-compose.production.yml" ? text : text.replaceAll("\r\n", "\n");
 }
 const caddyOrigin = () => fixtureSource("Caddyfile.production");
+// Use the exact previously reviewed file for historical retention checks.
+// A change to attachment routing must be evaluated as a new compatibility change.
+const mailboxCaddy = () => execFileSync(
+  "git", ["cat-file", "blob", "4f33a677614a2996fd60e914095a68a8eee95fd1"],
+  { cwd: new URL("../", import.meta.url), encoding: "utf8" },
+);
 const historicalAliasCaddy = () => execFileSync(
   "git", ["cat-file", "blob", "9aecf3c03ff42ef5ffd18710df6a7b9901c022b1"],
   { cwd: new URL("../", import.meta.url), encoding: "utf8" },
@@ -212,7 +218,7 @@ test("the production edge delegates neutral redirects to the app", () => {
 test("the exact informational redirect retains Android artifacts from either reviewed base", t => {
   const { git, update, decision } = repo(t);
   const config = historicalAliasCaddy();
-  const mailboxCap = caddyOrigin();
+  const mailboxCap = mailboxCaddy();
   const activeApkBase = mailboxCap.replace(/^# Apply only to Mailbox[\s\S]*?^}\n\n/m, "").replaceAll("  import mailbox_upload_limit\n","");
   const retained = update({"Caddyfile.production":activeApkBase});
   assert.equal(git("rev-parse",retained+":Caddyfile.production"),"c24e1059b0855e8bd73485b6831be051dd2e25d0");
@@ -229,7 +235,7 @@ test("the exact informational redirect retains Android artifacts from either rev
 
 test("only exact reviewed Mailbox upload limits retain Android artifacts", t => {
   const { git, update, decision } = repo(t);
-  const newCaddy = caddyOrigin();
+  const newCaddy = mailboxCaddy();
   const oldCaddy = newCaddy.replace("max_size 7800000","max_size 3500000");
   assert.match(newCaddy, /mailbox_send path_regexp mailbox_send \^\/trpc\//);
   assert.equal(newCaddy.split(oldCaddy.replace("max_size 3500000","max_size 7800000")).length, 2);
@@ -452,16 +458,19 @@ test("only the exact app-owned alias redirect and allowlist retain the Android p
   // The original redirect's exception is byte-exact. A later contact edit
   // must not silently redefine which historical transition was reviewed.
   const approvedPolicy = readHistorical("b7192e660c2074b459eeb216a0605c866dc7c01e");
-  const exact = update({ [serving]: source(serving), [seo]: approvedPolicy, [proxy]: source(proxy) });
+  const exact = update({ [serving]: source(serving), [seo]: approvedPolicy, [proxy]: mailboxCaddy() });
   const opts = { event: "release", production: true, deployed: retained, requireRetain: true };
   assert.equal(git("rev-parse", exact + ":" + serving), "113cce6ef1f155b5305050f351b87468fd0f2da2");
   assert.deepEqual(decision(exact, opts), { apk: false, retained, reason: "no Android or mobile compatibility change" });
+  const protectedDownloads = update({ [proxy]: source(proxy) });
+  assert.equal(decision(protectedDownloads, opts).apk, null);
+  assert.equal(decision(protectedDownloads, {before:exact}).apk, true);
   const livePolicy = source(seo);
   if (livePolicy !== approvedPolicy) {
-    const current = update({ [seo]: livePolicy });
+    const current = update({ [seo]: livePolicy, [proxy]: mailboxCaddy() });
     assert.equal(decision(current, opts).apk, null);
   }
-  const otherPolicy = update({ [seo]: approvedPolicy + "\n// unreviewed path list\n" });
+  const otherPolicy = update({ [seo]: approvedPolicy + "\n// unreviewed path list\n", [proxy]: mailboxCaddy() });
   assert.equal(decision(otherPolicy, opts).apk, null);
   const otherRule = update({ [seo]: approvedPolicy, [serving]: source(serving) + "\n// unreviewed shared route\n" });
   assert.equal(decision(otherRule, opts).apk, null);

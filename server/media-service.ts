@@ -1,5 +1,7 @@
 import { clientApkPath } from "../shared/mobile";
 import { serveClientApk } from "./client-apk";
+import { authProvider } from "./_core/auth";
+import { canReadOrderFile } from "./db";
 import { validMp4, byteRange } from "./video";
 // ── AGENT-OWNED: médiathèque ─────────────────────────────────────────────────
 // Les images sont stockées en base (voir `media_blobs` dans le schéma) et
@@ -136,6 +138,19 @@ export async function uploadImage(input: UploadInput, actor: { id: string; email
 
 /** Sert les octets d'un média avec cache navigateur. */
 export async function serveMedia(c: Context): Promise<Response> {
+  if (c.req.path === "/media/order-file-access") {
+    // Only an authorization decision, never a URL, file, or customer record.
+    c.header("Cache-Control", "private, no-store");
+    const uri = c.req.header("X-Forwarded-Uri")?.split("?", 1)[0];
+    const method = c.req.header("X-Forwarded-Method");
+    if ((method !== "GET" && method !== "HEAD") || !uri?.startsWith("/app-storage/orders/")) {
+      return c.body(null, 404);
+    }
+    const user = await authProvider().getSession(c);
+    if (!user) return c.body(null, 401);
+    const granted = await canReadOrderFile(uri.slice("/app-storage/".length), user);
+    return c.body(null, granted ? 204 : 404);
+  }
   if (c.req.path === clientApkPath) return serveClientApk(c);
   const id = c.req.param("id") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return c.text("Not found", 404);

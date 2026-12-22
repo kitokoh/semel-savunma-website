@@ -4,6 +4,15 @@
   default_sni 193.111.76.178
 }
 
+# The SDK storage redirect does not check sessions. Ask the same application
+# instance to authorize the original path before it can issue a signed URL.
+(order_file_access) {
+  @stored_files path /app-storage/*
+  forward_auth @stored_files app:3000 {
+    uri /media/order-file-access
+  }
+}
+
 # Apply only to Mailbox send requests, including batched tRPC procedure paths.
 # Leave catalogue/media and other upload routes at their existing limits.
 (mailbox_upload_limit) {
@@ -14,12 +23,14 @@
 }
 
 semelsavunma.com, www.semelsavunma.com {
+  import order_file_access
   import mailbox_upload_limit
   encode zstd gzip
   reverse_proxy app:3000
 }
 
 www.semelsavunma.com.tr, semelsavunma.com.tr {
+  import order_file_access
   import mailbox_upload_limit
   reverse_proxy app:3000
 }
@@ -29,6 +40,7 @@ mail.semelsavunma.com.tr {
 }
 
 193.111.76.178 {
+  import order_file_access
   import mailbox_upload_limit
   tls {
     issuer acme {

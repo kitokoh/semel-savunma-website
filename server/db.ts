@@ -944,6 +944,22 @@ export async function getOrderForUser(id: string, userId: string) {
   return { ...withItems, events, documents };
 }
 
+// A path alone cannot prove ownership. Check both the exact indexed object
+// and the owning order in one query, including for administrator downloads.
+export async function canReadOrderFile(key: string, user: { id: string; role: string }) {
+  const parts = /^orders\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/[a-z0-9][a-z0-9._-]{0,180}$/i.exec(key);
+  if (!parts || parts[0] !== key) return false;
+  const rows = await db.select({ id: orderDocuments.id })
+    .from(orderDocuments)
+    .innerJoin(orders, eq(orderDocuments.orderId, orders.id))
+    .where(and(
+      eq(orders.id, parts[1]),
+      eq(orderDocuments.storageKey, key),
+      user.role === "admin" ? undefined : eq(orders.userId, user.id),
+    )).limit(1);
+  return rows.length > 0;
+}
+
 export async function listOrderDocuments(orderId: string) {
   const rows = await db.select({ id: orderDocuments.id, orderId: orderDocuments.orderId, kind: orderDocuments.kind,
     title: orderDocuments.title, fileName: orderDocuments.fileName, storageKey: orderDocuments.storageKey,
