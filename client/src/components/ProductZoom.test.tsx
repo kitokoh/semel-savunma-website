@@ -26,11 +26,15 @@ test("le visuel porte une loupe au survol : le cadre est un bouton de zoom", () 
   expect(html).toContain("Cliquez pour agrandir");
   // La photo est rendue dans son cadre commun.
   expect(html).toContain('src="/test.png"');
+  expect(html).toContain("data-magnifiable");
+  expect(html).toContain('aria-haspopup="dialog"');
 });
 
 test("sans photo, le cadre de secours s'affiche et il n'y a pas de loupe", () => {
   const html = render(null);
   expect(html).toContain("Pièce");
   expect(html).not.toContain("product-lens");
+  expect(html).not.toContain("data-magnifiable");
+  expect(html).not.toContain("<button");
   expect(html).not.toContain("Cliquez pour agrandir");
 });

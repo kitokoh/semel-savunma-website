@@ -1,3 +1,4 @@
+import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, ImageOff, ZoomIn } from "lucide-react";
@@ -42,9 +43,9 @@ export function ShipmentPhotos({ documents = [] }: { documents?: Document[] }) {
               className="group overflow-hidden rounded-lg border border-hairline text-start transition hover:border-brand focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70">
               <span className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-paper-2">
                 {unavailable ? <span className="grid justify-items-center gap-2 text-sm"><ImageOff aria-hidden />{t("cat.retry")}</span> : <>
-                  <img loading="lazy" src={photo.url} alt={photo.title} onError={() => setFailed(ids => [...ids, photo.id])}
-                    className="absolute inset-0 size-full object-contain motion-safe:transition-transform motion-safe:group-hover:scale-105" />
-                  <ZoomIn aria-hidden className="absolute bottom-2 end-2 size-8 rounded-full bg-ink/80 p-2 text-white" />
+                  <MagnifiedPhoto loading="lazy" src={photo.url} alt={photo.title} onError={() => setFailed(ids => [...ids, photo.id])}
+                    className="absolute inset-0 size-full cursor-zoom-in object-contain" />
+                  <ZoomIn aria-hidden className="pointer-events-none absolute bottom-2 end-2 size-8 rounded-full bg-ink/80 p-2 text-white" />
                 </>}
               </span>
               <span className="block truncate px-3 pt-2 text-sm font-semibold">{photo.title}</span>

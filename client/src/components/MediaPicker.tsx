@@ -1,3 +1,4 @@
+import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import { useRef, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -83,7 +84,7 @@ export function MediaPicker({
       <div className="flex items-center gap-3">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-paper/20 bg-ink/60">
           {value ? (
-            <img src={value} alt="" className="h-full w-full object-contain" loading="lazy" />
+            <MagnifiedPhoto src={value} alt="" className="h-full w-full object-contain" loading="lazy" />
           ) : (
             <span className="font-mono text-[0.5625rem] uppercase text-paper/30">—</span>
           )}
@@ -189,7 +190,7 @@ export function MediaPicker({
                   title={m.filename}
                 >
                   <span className="block aspect-square overflow-hidden bg-ink/60">
-                    <img src={m.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    <MagnifiedPhoto src={m.url} alt="" className="h-full w-full object-contain" loading="lazy" />
                   </span>
                   <span className="mt-1 block truncate font-mono text-[0.5625rem] text-paper/45" dir="ltr">
                     {m.filename}

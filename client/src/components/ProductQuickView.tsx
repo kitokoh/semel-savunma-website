@@ -1,3 +1,4 @@
+import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Link } from "wouter";
@@ -101,7 +102,7 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
                   {gallery.map((item, index) => <button type="button" key={item.url} aria-pressed={item.url === current?.url}
                     onClick={() => setChosen(item.url)} aria-label={`${item.contentType === "video/mp4" ? "MP4" : t("detail.gallery")} ${index+1}`}
                     className="size-14 overflow-hidden rounded-lg border border-hairline bg-paper-2 text-xs aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand">
-                    {item.contentType === "video/mp4" ? "▶ MP4" : <img src={item.url} alt="" className="size-full object-contain" loading="lazy" />}
+                    {item.contentType === "video/mp4" ? "▶ MP4" : <MagnifiedPhoto src={item.url} alt="" className="size-full object-contain" loading="lazy" />}
                   </button>)}
                 </div>}
               </div>

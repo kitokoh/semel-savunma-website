@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MagnifiedPhoto } from "./MagnifiedPhoto";
 import { Maximize2, Minus, Plus, RotateCcw, X } from "lucide-react";
 
 type Props = {
@@ -19,33 +20,10 @@ type Props = {
 
 const MIN = 1;
 const MAX = 5;
-/** Diamètre du hublot de la loupe, en pixels CSS. */
-const LENS_SIZE = 220;
-/** Grossissement de la loupe au survol. */
-const LENS = 2.4;
-
-/**
- * Visionneuse d'image en plein écran, façon « loupe produit ».
- *
- * Ce qu'elle apporte par rapport à un simple agrandissement :
- *   - **loupe au survol** (souris) : la zone sous le curseur est montrée
- *     agrandie ×2,4 dans un hublot rond, comme le zoom de la fiche produit de
- *     référence ; le moindre déplacement suit le pointeur ;
- *   - molette de la souris pour zoomer sous le curseur, ou boutons + / − ;
- *   - glisser pour déplacer l'image quand elle est zoomée ;
- *   - pincer à deux doigts sur écran tactile ;
- *   - double-clic pour alterner entre vue entière et zoom ×2 ;
- *   - touches + / − / 0 / Échap au clavier ;
- *   - bornes de déplacement calculées pour ne jamais perdre l'image.
- *
- * L'image reste celle du catalogue (format carré commun) : le cadre et le
- * filigrane font partie de la photo, ils restent nets en zoomant.
- */
+/** La loupe suit la photo transformée, y compris après zoom et déplacement. */
 export function ImageLightbox({ src, alt, labels, onClose }: Props) {
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [lens, setLens] = useState(false);
-  const [lensPos, setLensPos] = useState({ x: 0, y: 0 });
   const dragging = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const pinch = useRef<{ d: number; s: number } | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -118,21 +96,13 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
     return () => element.removeEventListener("wheel", wheel);
   }, [appliquer, scale]);
 
-  /**
-   * La loupe ne vit que sur les appareils à souris : sur téléphone, le pincer
-   * et le double-tap font déjà le travail. Elle ne s'affiche qu'en vue
-   * entière (×1), quand l'image n'est pas déjà déplacée.
-   */
-  const showLens = lens && scale === 1;
-
   const onPointerDown = (event: React.PointerEvent) => {
-    if (event.pointerType === "touch") setLens(false);
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), s: scale };
       dragging.current = null;
-      setLens(false);
       return;
     }
     if (scale === 1) return;
@@ -168,15 +138,6 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
     dragging.current = null;
   };
 
-  const onLensMove = (event: React.MouseEvent) => {
-    const box = stage.current?.getBoundingClientRect();
-    if (!box) return;
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
-    setLensPos({ x, y });
-    if (!("ontouchstart" in window)) setLens(true);
-  };
-
   return (
     <div
       className="product-lightbox fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur-sm"
@@ -203,48 +164,25 @@ export function ImageLightbox({ src, alt, labels, onClose }: Props) {
 
       <div
         ref={stage}
+        data-lens-stage=""
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4"
         onClick={(event) => event.stopPropagation()}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        onMouseMove={onLensMove}
-        onMouseLeave={() => setLens(false)}
         onDoubleClick={event => appliquer(scale > 1 ? 1 : 2, event)}
-        style={{ cursor: scale > 1 ? "grab" : "zoom-in", touchAction: scale > 1 ? "none" : "manipulation" }}
+        style={{ cursor: scale > 1 ? "grab" : "zoom-in", touchAction: "none" }}
       >
-        <img
+        <MagnifiedPhoto
+          key={src}
           src={src}
           alt={alt}
           draggable={false}
-          className="product-lightbox__image max-h-full max-w-full select-none object-contain transition-transform duration-150 ease-out"
+          className="product-lightbox__image max-h-full max-w-full select-none object-contain"
           style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
         />
 
-        {/* Loupe : la même image, agrandie, calée sur le pointeur. Le masque
-            rond et le filet clair la détachent du fond sombre. */}
-        {showLens && (
-          <div
-            aria-hidden="true"
-            className="product-lens pointer-events-none absolute z-10 overflow-hidden rounded-full border border-white/70 shadow-[0_10px_40px_rgba(0,0,0,0.55)]"
-            style={{
-              width: LENS_SIZE,
-              height: LENS_SIZE,
-              left: lensPos.x - LENS_SIZE / 2,
-              top: lensPos.y - LENS_SIZE / 2,
-              backgroundImage: `url("${src}")`,
-              backgroundRepeat: "no-repeat",
-              // La photo est dessinée en « cover » dans le hublot, puis
-              // agrandie ×2,4 autour du point visé : le pointeur reste au
-              // centre du hublot.
-              backgroundSize: "cover",
-              backgroundPosition: `${lensPos.x}px ${lensPos.y}px`,
-              transform: `scale(${LENS})`,
-              transformOrigin: "center",
-            }}
-          />
-        )}
       </div>
 
       <div

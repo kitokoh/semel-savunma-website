@@ -1,3 +1,4 @@
+import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner } from "@/components/ui-kit";
@@ -71,9 +72,9 @@ export default function ClientFavorites() {
                 toggle.isPending && toggle.variables?.productId === p.id && "opacity-60",
               )}
             >
-              <div className="flex h-32 items-center justify-center border-b border-hairline bg-paper-2">
+              <div className="flex h-32 items-center justify-center border-b border-hairline bg-paper-2 p-2">
                 {p.imageKey ? (
-                  <img src={p.imageKey} alt={pickLocalized(p, "name", locale)} className="h-full w-full object-contain p-2" loading="lazy" />
+                  <MagnifiedPhoto src={p.imageKey} alt={pickLocalized(p, "name", locale)} className="h-full w-full cursor-zoom-in object-contain" loading="lazy" />
                 ) : (
                   <span className="font-mono text-[0.5625rem] uppercase text-muted-foreground">—</span>
                 )}

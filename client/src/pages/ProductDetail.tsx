@@ -1,3 +1,4 @@
+import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import { useMemo, useState } from "react";
 import { addToBasket, isInBasket } from "@/lib/basket";
 import { Link, useRoute } from "wouter";
@@ -214,7 +215,7 @@ export default function ProductDetail() {
                       shown === g.url ? "border-brand" : "border-hairline hover:border-ink/40",
                     )}
                   >
-                    {video(g.url) ? <span>▶ MP4</span> : <img src={g.url} alt="" className="h-full w-full object-contain" loading="lazy" />}
+                    {video(g.url) ? <span>▶ MP4</span> : <MagnifiedPhoto src={g.url} alt="" className="h-full w-full object-contain" loading="lazy" />}
                   </button>
                 ))}
               </div>

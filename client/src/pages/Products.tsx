@@ -410,7 +410,6 @@ export default function Products() {
                             {t(`cat.cat.${p.category}` as "cat.cat.hydraulique")}
                           </span>
                           <ProductVisual
-                            magnify
                             key={p.imageKey}
                             src={p.imageKey}
                             alt={pickLocalized(p, "name", locale)}

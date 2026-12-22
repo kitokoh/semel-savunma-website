@@ -1,3 +1,4 @@
+import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import {useEffect,useRef,useState} from "react";
 import {Camera,Printer,ScanLine,Sparkles,Upload,X} from "lucide-react";
 import {trpc} from "@/_core/trpc";
@@ -140,7 +141,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
        <span>{g.matches.length?(choices?.[i]?isPhoto?m[13]:"✓":m[34]):isPhoto?m[12]:m[35]}</span>
      </div>
      {g.matches.length>0?<div className="mt-2 flex flex-wrap items-center gap-3">
-        {choices?.[i]?.imageKey&&<img src={choices[i]?.imageKey??""} className="size-14 rounded bg-white object-contain" alt=""/>}
+        {choices?.[i]?.imageKey&&<MagnifiedPhoto src={choices[i]?.imageKey??""} className="size-14 rounded bg-white object-contain" alt=""/>}
         <select aria-label={m[23]} className={field+" min-w-0 flex-1"} value={choices?.[i]?.id??""}
           onChange={e=>{const copy=[...selected];copy[i]=e.target.value;setSelected(copy);setLabel(null);setApproved(false)}}>
           <option value="">{m[23]}</option>
@@ -167,7 +168,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
      {original&&<>
        <div className="grid gap-3 sm:grid-cols-2">{[original,edited].map((src,i)=>src&&<figure key={i}>
          <figcaption className="mb-2 text-white/70">{m[8+i]}</figcaption>
-         <img className="max-h-80 w-full rounded-md bg-black/15 object-contain" src={src} alt={m[8+i]}/>
+         <MagnifiedPhoto className="max-h-80 w-full rounded-md bg-black/15 object-contain" src={src} alt={m[8+i]}/>
        </figure>)}</div>
        <label className="flex items-center gap-2"><input type="checkbox" checked={mark} onChange={e=>{invalidate(false);setMark(e.target.checked)}}/>{m[22]}</label>
        <p className="text-xs text-sky-100">{m[21]}</p>
