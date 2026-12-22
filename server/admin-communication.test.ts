@@ -134,3 +134,63 @@ test("inactive process drafts can be accessed and mutated only by their authenti
   expect(planCommunicationProbe).not.toHaveBeenCalled();
   expect(createCommunicationPlan).not.toHaveBeenCalled();
 });
+
+test("web notification proof requires the same admin and tab, a read, then exactly one acknowledgment", async () => {
+  const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
+  const otherTab = "ce9c5376-47ad-4c5e-81a9-90d376da79f9";
+  const owner = caller({ id:"web-proof-owner", role:"admin" });
+  const other = caller({ id:"web-proof-other", role:"admin" });
+  await expect(caller(null).startWebNotificationProof({ tab })).rejects.toMatchObject({ code:"UNAUTHORIZED" });
+  await expect(caller({ id:"web-proof-user", role:"user" }).startWebNotificationProof({tab})).rejects.toMatchObject({ code:"FORBIDDEN" });
+  await expect(owner.startWebNotificationProof({ tab, recipient:"elsewhere" } as { tab:string })).rejects.toMatchObject({ code:"BAD_REQUEST" });
+  const { id } = await owner.startWebNotificationProof({ tab });
+  await expect(owner.startWebNotificationProof({ tab:otherTab })).rejects.toMatchObject({ code:"TOO_MANY_REQUESTS" });
+  expect(await other.readWebNotificationProof({ tab, id })).toEqual({ received:false });
+  expect(await owner.readWebNotificationProof({ tab:otherTab, id })).toEqual({ received:false });
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id })).toEqual({ acknowledged:false });
+  expect(await owner.readWebNotificationProof({ tab, id })).toEqual({ received:true });
+  expect(await owner.readWebNotificationProof({ tab, id })).toEqual({ received:false });
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id })).toEqual({ acknowledged:true });
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id })).toEqual({ acknowledged:false });
+  expect(probeCommunicationTransports).not.toHaveBeenCalled();
+  expect(auditCommunication).not.toHaveBeenCalled();
+});
+
+test("web notification proof expires and never replays across a later attempt", async () => {
+  vi.useFakeTimers();
+  try {
+    const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
+    const owner = caller({ id:"web-proof-expiry", role:"admin" });
+    const prior = await owner.startWebNotificationProof({ tab });
+    vi.advanceTimersByTime(45_001);
+    expect(await owner.readWebNotificationProof({ tab, id:prior.id })).toEqual({ received:false });
+    const current = await owner.startWebNotificationProof({ tab });
+    expect(current.id).not.toBe(prior.id);
+    expect(await owner.readWebNotificationProof({ tab, id:current.id })).toEqual({ received:true });
+  } finally { vi.useRealTimers(); }
+});
+
+test("real HTTP adapter returns acceptance, receipt and acknowledgment on separate synthetic requests", async () => {
+  const { fetchRequestHandler } = await import("@trpc/server/adapters/fetch");
+  const { createTRPCClient, httpLink } = await import("@trpc/client");
+  const { default: superjson } = await import("superjson");
+  const paths: string[] = [];
+  const browser = createTRPCClient<typeof adminCommunicationRouter>({
+    links: [httpLink({
+      url:"https://fixture.invalid/trpc", transformer:superjson,
+      fetch: async (url, init) => {
+        const request = new Request(url, init);
+        paths.push(new URL(request.url).pathname);
+        return fetchRequestHandler({
+          req:request, endpoint:"/trpc", router:adminCommunicationRouter,
+          createContext: async () => ({ user:{ id:"web-proof-http", role:"admin" } } as AppContext),
+        });
+      },
+    })],
+  });
+  const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
+  const { id } = await browser.startWebNotificationProof.mutate({ tab });
+  expect(await browser.readWebNotificationProof.mutate({ tab, id })).toEqual({ received:true });
+  expect(await browser.acknowledgeWebNotificationProof.mutate({ tab, id })).toEqual({ acknowledged:true });
+  expect(paths).toEqual(["/trpc/startWebNotificationProof", "/trpc/readWebNotificationProof", "/trpc/acknowledgeWebNotificationProof"]);
+});
