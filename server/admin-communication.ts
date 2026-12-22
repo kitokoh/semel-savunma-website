@@ -1,11 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
 import { isSuperAdmin, superAdminProcedure } from "./permissions";
-import { getCommunicationTemplate, planInput, planStatusInput, previewInput, schedulerSwitchInput, scheduleProbeInput } from "@shared/admin-communication";
+import { getCommunicationTemplate, planInput, planStatusInput, previewInput, processDraftScope, processDraftChange, schedulerSwitchInput, scheduleProbeInput } from "@shared/admin-communication";
 import { probeCommunicationTransports } from "./admin-communication-probes";
 import {
   auditCommunication, changeCommunicationPlan, createCommunicationPlan, listCommunication,
   communicationSchedulerEnabled, setCommunicationScheduler, planCommunicationProbe,
+  readCommunicationProcessDraft, changeCommunicationProcessDraft,
 } from "./admin-communication-storage";
 
 import { canRunCommunicationScheduler, startCommunicationWorker } from "./admin-communication-worker";
@@ -34,6 +35,21 @@ export const adminCommunicationRouter = router({
       return { canManage: isSuperAdmin(ctx.user.id), ...(await listCommunication()), schedulerAvailable,
         schedulerEnabled: schedulerAvailable && await communicationSchedulerEnabled() };
     } catch { throw unavailable(); }
+  }),
+  processDraft: adminProcedure.input(processDraftScope).query(async ({ ctx, input }) => {
+    // account keys the browser cache, never authorizes a different owner.
+    if (input.account !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN" });
+    ctx.c?.header("Cache-Control", "private, no-store");
+    try { return await readCommunicationProcessDraft(ctx.user.id); }
+    catch { throw unavailable(); }
+  }),
+  saveProcessDraft: adminProcedure.input(processDraftChange).mutation(async ({ ctx, input }) => {
+    if (input.account !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN" });
+    let result;
+    try { result = await changeCommunicationProcessDraft(ctx.user.id, input.revision, input.draft); }
+    catch { throw unavailable(); }
+    if (!result) throw new TRPCError({ code: "CONFLICT", message: "COMMUNICATION_DRAFT_CHANGED" });
+    return result;
   }),
   simulate: superAdminProcedure.input(previewInput).mutation(async ({ ctx, input }) => {
     try {

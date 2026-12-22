@@ -15,6 +15,16 @@ export const planState = z.enum(["pending", "done", "cancelled", "running", "pro
 export const planMode = z.enum(["manual", "transport"]);
 export const scheduleProbeInput = z.strictObject({ dueAt: z.iso.datetime(), confirmNoSend: z.literal(true) });
 export const schedulerSwitchInput = z.strictObject({ enabled: z.boolean(), confirmNoSend: z.literal(true) });
+export const processDraftTimings = ["manualReview", "eventExample"] as const;
+export const processDraftRecord = z.strictObject({
+  status: z.literal("draft"), model: communicationModel, channel: communicationChannel,
+  timing: z.enum(processDraftTimings),
+});
+export const processDraftScope = z.strictObject({ account: z.uuid() });
+export const processDraftChange = processDraftScope.extend({ revision: z.uuid().nullable(), draft: processDraftRecord.nullable() });
+export const storedProcessDraft = z.strictObject({ revision: z.uuid(), draft: processDraftRecord.nullable() });
+export type ProcessDraft = z.infer<typeof processDraftRecord>;
+export type ProcessDraftState = Readonly<{ revision: string | null; draft: ProcessDraft | null }>;
 export const planStatusInput = z.strictObject({ id: z.uuid(), status: z.enum(["done", "cancelled"]) });
 export type PlannedCommunication = z.infer<typeof planInput> & { id: string; status: z.infer<typeof planState>; mode?: z.infer<typeof planMode> };
 

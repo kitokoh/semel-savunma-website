@@ -5,6 +5,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { communicationModels, communicationChannels, communicationLocales, getCommunicationTemplate,
   type CommunicationChannel, type CommunicationLocale, type CommunicationModel } from "@shared/admin-communication";
 import { AdminShell } from "./AdminDashboard";
+import CommunicationProcessPreview from "./CommunicationProcessPreview";
 import { playMailboxSound, unlockMailboxSound } from "./mailbox-alerts-sound";
 
 const copy = {
@@ -242,6 +243,7 @@ export default function AdminCommunication() {
     {tab==="procedures" && <section className={panel}>
       <ol className="list-decimal space-y-2 ps-5">{c.guide.map(text=><li key={text}>{text}</li>)}</ol>
       <p className="mt-4 text-sm text-paper/70">{c.manual}</p>
+      <CommunicationProcessPreview locale={locale} />
     </section>}
     {tab==="plans" && <section className={panel}>
       <p className="mb-4 text-sm text-paper/75">{c.manual}</p>

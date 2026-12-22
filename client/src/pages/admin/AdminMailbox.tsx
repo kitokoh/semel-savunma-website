@@ -15,6 +15,7 @@ import { AdminShell } from "./AdminDashboard";
 import { mailCopy } from "./mailCopy";
 import { MailboxBackButton, MailboxIssue, mailboxNavigationCopy, mailboxPane, type MailboxPane } from "./MailboxNavigation";
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
+import { filterMailboxPage, MailboxPageFilter } from "./MailboxPageFilter";
 import { MailboxContacts, contactCopy } from "./MailboxContacts";
 import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
 import { attachmentErrorCode, type AttachmentIssue } from "@shared/mailboxAttachments";
@@ -71,7 +72,6 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const workTitle = useRef<HTMLHeadingElement>(null);
   const listId = useId();
   const workId = useId();
-  const filterInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (contacts) return;
     const next = focusNext.current;
@@ -127,9 +127,8 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const draftBusy = serverAI.isPending || browserAI.isPending || externalAI.isPending;
   // Persisted preference changes never rewrite the suffix of an existing draft.
   const bodyToSend = draft ? signedBody(draft.body,draft.withSignature ? draft.signatureText : "") : "";
-  const normalized = filter.trim().toLocaleLowerCase(locale);
-  const visible = list.data?.data.filter(m => !normalized ||
-    [m.subject,m.from,m.to?.join(" ")].some(text=>text?.toLocaleLowerCase(locale).includes(normalized)));
+  const page = list.data?.data;
+  const visible = page ? filterMailboxPage(page, filter, locale) : undefined;
   function resetSuggestion() {
     setDraftLanguage(undefined);
     setNotes(""); setExternalConsent(false); browserAI.reset(); serverAI.reset(); externalAI.reset();
@@ -280,15 +279,8 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
         {!list.isError && list.data?.data.length===0 && <p className="flex items-center gap-2 p-5 text-sm text-paper/65">
           <Inbox size={17} aria-hidden="true"/>{c.empty}
         </p>}
-        {!!list.data?.data.length && <div className="flex flex-wrap items-end gap-2 border-b border-paper/15 px-4 py-3">
-          <label className="min-w-0 flex-1 basis-40 text-sm text-paper/75">{u.filter}
-            <input ref={filterInput} type="search" className={field+" mt-1"} value={filter} maxLength={180} onChange={e=>setFilter(e.target.value)}/>
-          </label>
-          {filter && <button type="button" className={plain} onClick={()=>{setFilter("");filterInput.current?.focus();}}>
-            {nav.clear}
-          </button>}
-        </div>}
-        {!!normalized && visible?.length===0 && <p className="px-4 py-3 text-sm text-paper/70">{u.noMatch}</p>}
+        {!!page?.length && <MailboxPageFilter locale={locale} filter={filter} onFilter={setFilter}
+          shown={visible?.length ?? 0} total={page.length} />}
         <ul className="divide-y divide-paper/10 lg:max-h-[60vh] lg:overflow-y-auto">
           {visible?.map(m=><li key={m.id} className="min-w-0">
             <button type="button" disabled={busy} aria-pressed={view==="reader" && id===m.id}

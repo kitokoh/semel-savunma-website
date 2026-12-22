@@ -4,6 +4,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
+import SelfPasswordForm from "@/components/SelfPasswordForm";
 
 export default function ClientProfile() {
   const { t } = useI18n();
@@ -12,10 +13,7 @@ export default function ClientProfile() {
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState("");
   const [company, setCompany] = useState("");
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
   const [infoMsg, setInfoMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const profile = trpc.auth.updateProfile.useMutation({
     onSuccess: () => {
@@ -23,14 +21,6 @@ export default function ClientProfile() {
       utils.auth.me.invalidate();
     },
     onError: (e) => setInfoMsg({ ok: false, text: e.message }),
-  });
-  const password = trpc.auth.changePassword.useMutation({
-    onSuccess: () => {
-      setPwdMsg({ ok: true, text: t("profile.passwordChanged") });
-      setCurrent("");
-      setNext("");
-    },
-    onError: (e) => setPwdMsg({ ok: false, text: e.message }),
   });
 
   if (!user) return null;
@@ -91,30 +81,7 @@ export default function ClientProfile() {
           </button>
         </form>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPwdMsg(null);
-            password.mutate({ current, next });
-          }}
-          className="border border-hairline bg-white p-5"
-        >
-          <h3 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("profile.password")}</h3>
-          <div className="mt-4 space-y-3">
-            <div className="field">
-              <label htmlFor="p-current">{t("profile.current")}</label>
-              <input id="p-current" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} className="input" autoComplete="current-password" />
-            </div>
-            <div className="field">
-              <label htmlFor="p-next">{t("profile.next")}</label>
-              <input id="p-next" type="password" value={next} onChange={(e) => setNext(e.target.value)} className="input" autoComplete="new-password" />
-            </div>
-          </div>
-          {note(pwdMsg)}
-          <button type="submit" disabled={password.isPending || !current || !next} className="btn btn--dark mt-5">
-            {password.isPending ? t("cms.saving") : t("profile.change")}
-          </button>
-        </form>
+        <SelfPasswordForm key={user.id} />
       </div>
     </AccountShell>
   );

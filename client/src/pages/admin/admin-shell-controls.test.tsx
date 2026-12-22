@@ -244,3 +244,22 @@ test("only scoped persisted admin label overrides reach the sidebar or its match
   expect(denied).not.toContain("Pages internes");
   expect(mock.labelsQuery).toHaveBeenLastCalledWith({ locale:"fr" }, expect.objectContaining({ enabled:false }));
 });
+
+test("the desktop sidebar has a named, keyboard-native disclosure without changing the mobile dialog", () => {
+  const labels = new Set<string>();
+  for (const locale of LOCALES) {
+    mock.locale = locale;
+    const html = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
+    const control = html.match(/<button type="button" aria-label="([^"]+)" aria-expanded="true" aria-controls="([^"]+)"[^>]+lg:inline-flex/);
+    expect(control?.[1]).toBeTruthy();
+    expect(control?.[2]).toBeTruthy();
+    expect(html).toContain('<aside id="' + control?.[2] + '"');
+    expect(html).toContain("lg:ps-[264px]");
+    expect(html).toContain('aria-haspopup="dialog" aria-expanded="false"');
+    labels.add(control?.[1] ?? "");
+  }
+  expect(labels.size).toBe(LOCALES.length);
+  mock.role = "user";
+  const denied = renderToStaticMarkup(<AdminShell>Not an admin</AdminShell>);
+  expect(denied).not.toMatch(/<button type="button" aria-label="[^"]+" aria-expanded="true" aria-controls="[^"]+"[^>]+lg:inline-flex/);
+});

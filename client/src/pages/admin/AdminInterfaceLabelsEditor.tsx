@@ -8,6 +8,8 @@ import {
 } from "@shared/admin-interface-labels";
 import { labelEditorCopy } from "./admin-interface-label-editor-copy";
 
+export const TERMINOLOGY_EDITOR_ID = "admin-terminology-editor";
+
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300";
 const field = `mt-1 min-h-11 w-full min-w-0 rounded-lg border border-paper/25 bg-ink px-3 text-sm text-paper ${focus}`;
 const action = `min-h-11 rounded-lg border border-paper/25 bg-ink px-3 text-sm font-medium text-paper disabled:opacity-45 ${focus}`;
@@ -79,7 +81,8 @@ export default function AdminInterfaceLabelsEditor() {
     } finally { setPending(false); }
   }
 
-  return <section aria-labelledby={headingId} className="min-w-0 rounded-xl border border-sky-300/40 bg-steel p-4 text-paper sm:p-5">
+  return <section id={TERMINOLOGY_EDITOR_ID} tabIndex={-1} aria-labelledby={headingId}
+    className={`min-w-0 scroll-mt-24 rounded-xl border border-sky-300/40 bg-steel p-4 text-paper sm:p-5 ${focus}`}>
     <h2 id={headingId} className="flex items-start gap-2 text-lg font-semibold">
       <PencilLine size={18} aria-hidden="true" className="mt-1 shrink-0 text-sky-200" />{labels.title}
     </h2>

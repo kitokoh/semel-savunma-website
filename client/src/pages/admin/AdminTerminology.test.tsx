@@ -90,3 +90,16 @@ test("missing database results never present an editable or successful state", (
   expect(html).not.toContain("Libellé enregistré");
   expect(html).not.toContain('type="submit"');
 });
+
+test("Terminology links to separate editable and searchable regions with focus targets", () => {
+  const html = renderToStaticMarkup(<AdminTerminology />);
+  const editorId = "admin-terminology-editor";
+  const glossaryId = "admin-terminology-glossary";
+  expect(html).toContain('href="#' + editorId + '"');
+  expect(html).toContain('href="#' + glossaryId + '"');
+  expect(html).toContain('<section id="' + editorId + '" tabindex="-1"');
+  expect(html).toContain('<section id="' + glossaryId + '" tabindex="-1"');
+  expect(html.indexOf('href="#' + editorId + '"')).toBeLessThan(html.indexOf('<section id="' + editorId + '"'));
+  expect(html).toContain("Seul le super-administrateur peut modifier");
+  expect(labelFixture.save).not.toHaveBeenCalled();
+});
