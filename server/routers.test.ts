@@ -29,9 +29,15 @@ vi.mock("./services/email", () => ({
   })),
 }));
 
+const inventoryRole = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
+
 // A full mock (no importActual): the real ./db pulls in _core/env, which
 // validates DATABASE_URL at module load and would break the suite.
 vi.mock("./db", () => ({
+  inventoryRoleForUser: inventoryRole,
+  listInventoryBalances: vi.fn(async () => []),
+  listInventoryAccess: vi.fn(async () => []),
+  applyInventoryOperation: vi.fn(async () => ({movementId: "11111111-1111-4111-8111-111111111111"})),
   getQuoteById: vi.fn(async (id:string) => ({id,email:"buyer@example.org",fullName:"Buyer",productCode:"REF-01"})),
   saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
   markQuotationEmail: vi.fn(),
@@ -122,6 +128,56 @@ it("reads public version metadata only for authenticated administrators", async 
   expect(getLatestRelease).not.toHaveBeenCalled();
   await expect(makeCaller(admin).admin.mainRevision()).resolves.toBe("a".repeat(40));
   await expect(makeCaller(admin).admin.releaseStatus()).resolves.toBeNull();
+});
+
+describe("inventory permissions on mobile", () => {
+  const movement = {
+    operationId: "55555555-5555-4555-8555-555555555555",
+    productId: "66666666-6666-4666-8666-666666666666",
+    action: "receipt" as const, quantity: 10,
+  };
+
+  it.each([
+    ["anonymous", anonymous, null, "UNAUTHORIZED"],
+    ["customer", client, null, "FORBIDDEN"],
+    ["viewer", client, "viewer", null],
+    ["operator", client, "operator", null],
+    ["manager", client, "manager", null],
+    ["admin", admin, null, null],
+  ] as const)("checks access to balances, movements and grants for %s", async (name, context, role, denied) => {
+    const db = await import("./db");
+    inventoryRole.mockResolvedValue(role);
+    const api = makeCaller(context).inventory;
+    if (denied) {
+      await expect(api.balances({})).rejects.toMatchObject({code:denied});
+      expect(db.listInventoryBalances).not.toHaveBeenCalled();
+    } else {
+      await expect(api.balances({offset:200})).resolves.toEqual([]);
+      expect(db.listInventoryBalances).toHaveBeenCalledWith(undefined, 150, 200);
+    }
+    if (denied || role === "viewer") {
+      await expect(api.record(movement)).rejects.toMatchObject({code:denied ?? "FORBIDDEN"});
+      expect(db.applyInventoryOperation).not.toHaveBeenCalled();
+    } else {
+      await expect(api.record(movement)).resolves.toHaveProperty("movementId");
+      expect(db.applyInventoryOperation).toHaveBeenCalledWith({...movement,serialCodes:[]}, name === "admin" ? "admin-1" : "user-1");
+    }
+    if (role === "manager" || name === "admin") {
+      await expect(api.access()).resolves.toEqual([]);
+    } else {
+      await expect(api.access()).rejects.toMatchObject({code:denied ?? "FORBIDDEN"});
+      expect(db.listInventoryAccess).not.toHaveBeenCalled();
+    }
+  });
+
+  it("checks the current role again before replaying a movement", async () => {
+    const db = await import("./db");
+    inventoryRole.mockResolvedValueOnce("operator").mockResolvedValue(null);
+    const api = makeCaller(client).inventory;
+    await expect(api.me()).resolves.toMatchObject({role:"operator"});
+    await expect(api.record(movement)).rejects.toMatchObject({code:"FORBIDDEN"});
+    expect(db.applyInventoryOperation).not.toHaveBeenCalled();
+  });
 });
 
 const VALID_QUOTE = {

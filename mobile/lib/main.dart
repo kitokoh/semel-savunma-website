@@ -657,25 +657,32 @@ class StockHome extends StatefulWidget {
 
 class _StockHomeState extends State<StockHome> {
   int tab = 0;
-  int queued = 0;
+  int? queued;
+  String? queueWarning;
+  int queueRequest = 0;
   int revision = 0;
   @override
   void initState() {
     super.initState();
     refreshQueue();
-    widget.api.hasLegacyOperations().then((exists) {
-      if (mounted && exists) _toast(context, AppStrings.of(context)['legacyQueue']);
-    }).catchError((Object error) {
-      if (mounted) _toast(context, error.toString());
-    });
   }
 
   Future<void> refreshQueue() async {
+    final request = ++queueRequest;
     try {
       final n = (await widget.api.pendingOperations()).length;
-      if (mounted) setState(() => queued = n);
-    } catch (error) {
-      if (mounted) _toast(context, error.toString());
+      final legacy = await widget.api.hasLegacyOperations();
+      if (!mounted || request != queueRequest) return;
+      setState(() {
+        queued = legacy && n == 0 ? null : n;
+        queueWarning = legacy ? 'legacyQueue' : null;
+      });
+    } catch (_) {
+      if (!mounted || request != queueRequest) return;
+      setState(() {
+        queued = null;
+        queueWarning = 'queueUnavailable';
+      });
     }
   }
 
@@ -762,6 +769,7 @@ class _StockHomeState extends State<StockHome> {
         role: widget.role,
         isAdmin: (widget.identity['user'] as Map?)?['role'] == 'admin',
         queued: queued,
+        queueWarning: queueWarning,
         onTab: openTab,
         onQueueChanged: refreshQueue,
       ),
@@ -831,13 +839,15 @@ class Dashboard extends StatefulWidget {
     required this.role,
     required this.isAdmin,
     required this.queued,
+    this.queueWarning,
     required this.onTab,
     required this.onQueueChanged,
   });
   final StockApi api;
   final String role;
   final bool isAdmin;
-  final int queued;
+  final int? queued;
+  final String? queueWarning;
   final ValueChanged<int> onTab;
   final Future<void> Function() onQueueChanged;
   @override
@@ -916,7 +926,9 @@ class _DashboardState extends State<Dashboard> {
         if (mounted) await resolveRejection(error, error.operation);
         return;
       }
-      if (mounted) _toast(context, 'Toutes les opérations ont été synchronisées.');
+      if (mounted && widget.queueWarning == null) {
+        _toast(context, AppStrings.of(context)['syncDone']);
+      }
     } catch (error) {
       if (mounted) _toast(context, error.toString());
     } finally {
@@ -930,7 +942,9 @@ class _DashboardState extends State<Dashboard> {
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: load,
+    onRefresh: () async {
+      await Future.wait([widget.onQueueChanged(), load()]);
+    },
     child: CustomScrollView(
       slivers: [
         SliverAppBar(
@@ -940,26 +954,19 @@ class _DashboardState extends State<Dashboard> {
             children: [
               Image.asset('assets/brand/mark.png', width: 36, height: 36),
               const SizedBox(width: 11),
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SEМEL STOCK',
+              const Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'SEMEL STOCK',
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
-                      fontSize: 13,
+                      fontSize: 14,
                       letterSpacing: 1.2,
                     ),
                   ),
-                  Text(
-                    'MAGASIN & TRAÇABILITÉ',
-                    style: TextStyle(
-                      fontSize: 9,
-                      color: _muted,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
@@ -967,7 +974,13 @@ class _DashboardState extends State<Dashboard> {
             ActivityButton(api: widget.api),
             if (widget.role != 'viewer')
               CatalogButton(api: widget.api, edit: true),
-            IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
+            IconButton(
+              tooltip: AppStrings.of(context)['refresh'],
+              onPressed: () async {
+                await Future.wait([widget.onQueueChanged(), load()]);
+              },
+              icon: const Icon(Icons.refresh),
+            ),
           ],
         ),
         SliverPadding(
@@ -1090,14 +1103,32 @@ class _DashboardState extends State<Dashboard> {
                   Expanded(
                     child: _metric(
                       AppStrings.of(context)['pending'],
-                      '${widget.queued}',
+                      widget.queued?.toString() ?? '—',
                       Icons.cloud_upload_outlined,
-                      widget.queued > 0 ? Colors.deepOrange : _blue,
+                      widget.queued == 0 ? _blue : Colors.deepOrange,
                     ),
                   ),
                 ],
               ),
-              if (widget.queued > 0 && widget.role != 'viewer')
+              if (widget.queueWarning != null)
+                Card(
+                  color: const Color(0xFFFFF4DA),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(AppStrings.of(context)[widget.queueWarning!]),
+                        TextButton.icon(
+                          onPressed: syncing ? null : widget.onQueueChanged,
+                          icon: const Icon(Icons.refresh),
+                          label: Text(AppStrings.of(context)['refresh']),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if ((widget.queued ?? 0) > 0 && widget.role != 'viewer')
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: OutlinedButton.icon(
@@ -1113,8 +1144,10 @@ class _DashboardState extends State<Dashboard> {
                   ),
                 ),
               const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
                 children: [
                   Text(
                     AppStrings.of(context)['lastMovements'],

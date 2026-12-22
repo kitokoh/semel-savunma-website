@@ -2,7 +2,7 @@
 // .env loader, bind mounts, external database, seeder or production credentials.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -24,6 +24,44 @@ const docker = (...args) => execFileSync("docker", args, {
   env: { ...process.env, POSTGRES_PASSWORD: password },
   encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 120_000,
 }).trim();
+
+// Exercise real SQL writes only in the disposable databases below. An
+// operator's phone can lose the reply and retry after a server upgrade.
+async function prepareInventory(query) {
+  const [{id: productId}] = await query("SELECT id FROM products WHERE code='QA-NEW'");
+  const [{id: actorId}] = await query("INSERT INTO users(email) VALUES ('qa-stock@example.invalid') RETURNING id");
+  const locations = await query("INSERT INTO inventory_locations(code,name) VALUES ('A','Rack A'),('B','Rack B') RETURNING code,id");
+  const { A, B } = Object.fromEntries(locations.map(row => [row.code,row.id]));
+  async function record(payload) {
+    const [row] = await query("SELECT apply_inventory_operation($1::jsonb, $2::uuid) AS result",
+      [{operationId:randomUUID(), productId, ...payload}, actorId]);
+    return row.result;
+  }
+  const receipt = {action:"receipt", quantity:10, operationId:randomUUID()};
+  const accepted = await record(receipt);
+  assert.equal(accepted.duplicate, false);
+  assert.match(accepted.movementId, /^[0-9a-f-]{36}$/);
+  return async () => {
+    assert.deepEqual(await record(receipt), {duplicate:true, movementId:accepted.movementId});
+    const serials = {quantity:2, serialCodes:["QA-S1","QA-S2"], lotCode:"QA-LOT"};
+    assert.equal((await record({...serials,action:"production",toLocationId:A})).duplicate,false);
+    assert.equal((await record({...serials,action:"transfer",fromLocationId:A,toLocationId:B})).duplicate,false);
+    assert.equal((await record({...serials,action:"issue",quantity:1,serialCodes:["QA-S1"],fromLocationId:B})).duplicate,false);
+    const issue = {action:"issue", quantity:5, operationId:randomUUID()};
+    const issued = await record(issue);
+    assert.equal(issued.duplicate,false);
+    assert.deepEqual(await record(issue),{duplicate:true,movementId:issued.movementId});
+    assert.equal((await record({action:"issue",quantity:6})).error,"STOCK_INSUFFICIENT");
+    const balances = await query("SELECT quantity,lot_code,serial_code,location_id FROM inventory_balances WHERE product_id=$1 ORDER BY quantity", [productId]);
+    assert.deepEqual(balances, [
+      {quantity:1,lot_code:"QA-LOT",serial_code:"QA-S2",location_id:B},
+      {quantity:5,lot_code:null,serial_code:null,location_id:null},
+    ]);
+    const [{count}] = await query("SELECT count(*)::int AS count FROM inventory_movements WHERE product_id=$1 AND actor_id=$2", [productId,actorId]);
+    assert.equal(count,5, "Duplicate or rejected movement changed the audit log");
+    console.log("Stock replay OK: offline receipt and issue, lot, serials, location, rollback and movement log.");
+  };
+}
 
 async function verify(pool, folder, legacy = false) {
   const db = drizzle(pool);
@@ -83,6 +121,7 @@ async function verify(pool, folder, legacy = false) {
     INSERT INTO products(code, barcode, category, platform, name_fr, name_tr, name_ar, category_slugs)
     VALUES ('QA-NEW', 'QA-BARCODE', 'qa', 'QA', 'Essai', 'Deneme', 'تجربة', ARRAY['diger-urunler'])
   `);
+  const checkInventory = await prepareInventory(query);
   async function snapshot() {
     return query(`
       SELECT
@@ -102,6 +141,7 @@ async function verify(pool, folder, legacy = false) {
   }
   await upgrade(journal.entries.length);
   assert.deepEqual(await snapshot(), expected, "The second upgrade changed operator-managed data");
+  await checkInventory();
   console.log("PostgreSQL 17 upgrade OK:", prefix, "to", journal.entries.length,
     "entries, hashes, dates, operator edits, new product and repeat run verified.",
     legacy ? "Original VDS history." : "Canonical history.");
