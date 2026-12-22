@@ -35,10 +35,25 @@ class StockApi {
   void identifyOperator(String id) => _operatorId = id;
 
   String get _queueKey {
-    if (_operatorId == null)
+    if (_operatorId == null || _operatorId!.trim().isEmpty) {
       throw const ApiException('Session magasin requise.');
+    }
     return 'semel_pending_operations_v1_$_operatorId';
   }
+
+  // Capture the owner when the UI asks for work, before waiting for prior
+  // requests. An acknowledgement can arrive after an operator change.
+  Future<T> _withQueue<T>(Future<T> Function(String key) work) {
+    final owner = _operatorId;
+    return _serialized(() {
+      if (owner != _operatorId) throw const ApiException('Session modifiée.');
+      return work(_queueKey);
+    });
+  }
+
+  static final _receiptId = RegExp(
+    r'^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$',
+  );
 
   static const _cookieName = String.fromEnvironment(
     'SESSION_COOKIE_NAME',
@@ -203,10 +218,24 @@ class StockApi {
   });
 
   Future<List<Map<String, dynamic>>> pendingOperations() async {
-    final raw = await _storage.read(key: _queueKey);
+    return _readPending(_queueKey);
+  }
+
+  Future<List<Map<String, dynamic>>> _readPending(String key) async {
+    final raw = await _storage.read(key: key);
     if (raw == null) return [];
     try {
-      return (jsonDecode(raw) as List).cast<Map<String, dynamic>>().toList();
+      final rows = (jsonDecode(raw) as List)
+          .cast<Map<String, dynamic>>()
+          .toList();
+      final seen = <String>{};
+      for (final row in rows) {
+        final id = row['operationId'];
+        if (id is! String || id.trim().isEmpty || !seen.add(id)) {
+          throw const FormatException();
+        }
+      }
+      return rows;
     } catch (_) {
       throw const ApiException(
         'File locale illisible. Les données sont conservées.',
@@ -214,10 +243,14 @@ class StockApi {
     }
   }
 
-  Future<int> recordMovement(
-    Map<String, dynamic> operation,
-  ) => _serialized(() async {
-    final pending = await pendingOperations();
+  Future<int> recordMovement(Map<String, dynamic> operation) => _withQueue((
+    key,
+  ) async {
+    final id = operation['operationId'];
+    if (id is! String || id.trim().isEmpty) {
+      throw const ApiException('Identifiant de mouvement manquant.');
+    }
+    final pending = await _readPending(key);
     if (pending.any(
       (item) => item['operationId'] == operation['operationId'],
     )) {
@@ -225,33 +258,35 @@ class StockApi {
     }
     // Persist the id before sending so an interrupted request can be replayed.
     pending.add(operation);
-    await _storage.write(key: _queueKey, value: jsonEncode(pending));
+    await _storage.write(key: key, value: jsonEncode(pending));
     if (pending.length > 1) return pending.length;
     try {
-      await _sendMovement(operation);
+      await _sendMovement(operation, key);
     } on AccessDenied {
-      await _storage.write(key: _queueKey, value: '[]');
+      await _storage.write(key: key, value: '[]');
       rethrow;
     } on MovementRejected {
       // The form is still open and the operator can correct the input.
-      await _storage.write(key: _queueKey, value: '[]');
+      await _storage.write(key: key, value: '[]');
       rethrow;
     } on DioException {
       return pending.length;
     } on ApiException {
       return pending.length;
     }
-    await _storage.write(key: _queueKey, value: '[]');
+    await _storage.write(key: key, value: '[]');
     return 0;
   });
 
-  Future<void> _sendMovement(Map<String, dynamic> operation) async {
+  Future<void> _sendMovement(Map<String, dynamic> operation, String key) async {
+    if (key != _queueKey) throw const ApiException('Session modifiée.');
     final result = await call(
       'inventory.record',
       input: operation,
       mutation: true,
     );
-    if (result is! Map || result['movementId'] == null) {
+    final receipt = result is Map ? result['movementId'] : null;
+    if (receipt is! String || !_receiptId.hasMatch(receipt)) {
       throw const ApiException('Mouvement non confirmé.');
     }
   }
@@ -261,20 +296,20 @@ class StockApi {
     return raw != null && raw != '[]';
   }
 
-  Future<void> discardRejected(String operationId) => _serialized(() async {
-    final pending = await pendingOperations();
+  Future<void> discardRejected(String operationId) => _withQueue((key) async {
+    final pending = await _readPending(key);
     if (pending.isEmpty || pending.first['operationId'] != operationId) return;
     pending.removeAt(0);
-    await _storage.write(key: _queueKey, value: jsonEncode(pending));
+    await _storage.write(key: key, value: jsonEncode(pending));
   });
 
-  Future<int> syncOperations() => _serialized(() async {
-    final pending = await pendingOperations();
+  Future<int> syncOperations() => _withQueue((key) async {
+    final pending = await _readPending(key);
     while (pending.isNotEmpty) {
       // Preserve dependencies (e.g. receipt before issue), even on a timeout.
-      await _sendMovement(pending.first);
+      await _sendMovement(pending.first, key);
       pending.removeAt(0);
-      await _storage.write(key: _queueKey, value: jsonEncode(pending));
+      await _storage.write(key: key, value: jsonEncode(pending));
     }
     return pending.length;
   });
