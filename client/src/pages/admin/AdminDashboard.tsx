@@ -3,6 +3,7 @@ import { AdminVersionStatus } from "./AdminVersionStatus";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
 import AdminAgricultureTedAlerts from "./AdminAgricultureTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
+import AdminAccountSecurity from "./AdminAccountSecurity";
 import { openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
 import { Activity as ActivityFeed } from "@/components/Activity";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
@@ -34,6 +35,8 @@ import {
   Users,
   X,
   PanelsTopLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   Languages,
   FolderTree,
   type LucideIcon,
@@ -65,6 +68,15 @@ const skipToPage = {
   ru: "Перейти к основному содержанию",
   uk: "Перейти до основного вмісту",
 } satisfies Record<Locale, string>;
+
+const desktopMenuCopy = {
+  fr: { show: "Ouvrir le menu latéral", hide: "Réduire le menu latéral" },
+  en: { show: "Open sidebar", hide: "Collapse sidebar" },
+  tr: { show: "Yan menüyü aç", hide: "Yan menüyü daralt" },
+  ar: { show: "فتح القائمة الجانبية", hide: "طيّ القائمة الجانبية" },
+  ru: { show: "Открыть боковое меню", hide: "Свернуть боковое меню" },
+  uk: { show: "Відкрити бічне меню", hide: "Згорнути бічне меню" },
+} satisfies Record<Locale, { show: string; hide: string }>;
 
 const DASHBOARD: NavItem = { href: "/admin", key: "adm.dashboard", icon: LayoutDashboard };
 
@@ -234,13 +246,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const utils = trpc.useUtils();
   const [location, navigate] = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [security, setSecurity] = useState<{ userId: string; restoreFocus: HTMLButtonElement } | null>(null);
   const mobileNavId = useId();
   const pageHeadingId = useId();
   const pageContentId = useId();
   const pageContent = useRef<HTMLElement>(null);
   const mobileTrigger = useRef<HTMLButtonElement>(null);
+  const restoreMobileFocus = useRef(false);
   const mobileClose = useRef<HTMLButtonElement>(null);
   const mobilePanel = useRef<HTMLElement>(null);
+  const desktopMenuId = useId();
+  const desktopSidebar = useRef<HTMLElement>(null);
+  const [desktopNavOpen, setDesktopNavOpen] = useState(true);
+  const desktopMenuLabel = desktopMenuCopy[locale][desktopNavOpen ? "hide" : "show"];
   const showAdminNav = user?.role === "admin";
   const adminLabels = trpc.adminInterfaceLabels.labels.useQuery({ locale }, {
     enabled: showAdminNav, retry: false, staleTime: 30_000,
@@ -250,6 +268,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const titleKey = activePage?.key ?? "adm.dashboard";
   const pageTitle = getAdminLabelOverride(overrides, titleKey) ?? t(titleKey);
   useProfileCookiePreferences(!!user);
+
+  useEffect(() => {
+    if (mobileNavOpen || !restoreMobileFocus.current) return;
+    restoreMobileFocus.current = false;
+    // Wait for the content surface to lose inert after the drawer is removed.
+    mobileTrigger.current?.focus();
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     if (!showAdminNav || !mobileNavOpen) return;
@@ -268,9 +293,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     };
   }, [mobileNavOpen, showAdminNav]);
 
+  function openSecurity(restoreFocus: HTMLButtonElement) {
+    if (user?.role === "admin") setSecurity({ userId: user.id, restoreFocus });
+  }
+
+  function closeSecurity() {
+    setSecurity(null);
+    window.requestAnimationFrame(() => security?.restoreFocus.focus());
+  }
+
   function closeMobileNav(restoreFocus = true) {
+    restoreMobileFocus.current = restoreFocus;
     setMobileNavOpen(false);
-    if (restoreFocus) window.requestAnimationFrame(() => mobileTrigger.current?.focus());
   }
 
   function onMobileKeyboard(event: KeyboardEvent<HTMLDivElement>) {
@@ -309,17 +343,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:max-w-[calc(100vw-1.5rem)] focus:rounded-lg focus:bg-slate-950 focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-brand-soft">
         {skipToPage[locale]}
       </a>
-      <aside className="fixed inset-y-0 start-0 z-30 hidden w-[264px] flex-col border-e border-white/5 bg-[#101b33] text-paper shadow-2xl shadow-ink/20 lg:flex">
+      <aside id={desktopMenuId} ref={desktopSidebar} hidden={showAdminNav && !desktopNavOpen}
+        className={cn("fixed inset-y-0 start-0 z-30 hidden w-[264px] flex-col border-e border-white/5 bg-[#101b33] text-paper shadow-2xl shadow-ink/20",
+          (!showAdminNav || desktopNavOpen) && "lg:flex")}>
         <div className="flex h-[76px] items-center border-b border-white/[0.08] px-5">
           <Brand light />
         </div>
         {showAdminNav && <AdminNav overrides={overrides} />}
         {user && <div className="mt-auto border-t border-white/[0.08] p-4">
-          <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} />
+          <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} onSecurity={openSecurity} />
         </div>}
       </aside>
 
-      <div className="min-h-screen lg:ps-[264px]" inert={(showAdminNav && mobileNavOpen) || undefined}>
+      <div className={cn("min-h-screen", (!showAdminNav || desktopNavOpen) && "lg:ps-[264px]")} inert={(showAdminNav && mobileNavOpen) || undefined}>
         <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between gap-2 border-b border-slate-200/80 bg-white/95 px-3 py-1.5 shadow-sm shadow-slate-900/[0.025] backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             {showAdminNav && <button
@@ -333,6 +369,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>}
+            {showAdminNav && <button
+              type="button"
+              onClick={event => {
+                setDesktopNavOpen(!desktopNavOpen);
+                if (!desktopNavOpen && event.detail === 0) window.requestAnimationFrame(() => {
+                  const item = desktopSidebar.current?.querySelector<HTMLElement>('nav [aria-current="page"]')
+                    ?? desktopSidebar.current?.querySelector<HTMLElement>('nav a[href]');
+                  item?.focus();
+                });
+              }}
+              aria-label={desktopMenuLabel}
+              aria-expanded={desktopNavOpen}
+              aria-controls={desktopMenuId}
+              title={desktopMenuLabel}
+              className="hidden min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand lg:inline-flex">
+              {desktopNavOpen ? <PanelLeftClose className="size-5 rtl:rotate-180" aria-hidden="true" />
+                : <PanelLeftOpen className="size-5 rtl:rotate-180" aria-hidden="true" />}
+              <span className="hidden text-xs font-semibold xl:inline">{desktopMenuLabel}</span>
             </button>}
             <h1 id={pageHeadingId} className="min-w-0 break-words font-display text-base font-semibold leading-tight tracking-tight text-[#152541] sm:text-xl">
               {pageTitle}
@@ -372,6 +427,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             {user && <div className="border-t border-white/[0.08] p-4">
               <AdminAccountMenu key={user.id} user={user} onLogout={onLogout}
                 onLeave={() => closeMobileNav()}
+                onSecurity={source => {
+                  closeMobileNav(false);
+                  openSecurity(mobileTrigger.current ?? source);
+                }}
                 onCookies={source => {
                   const returnTo = mobileTrigger.current ?? source;
                   closeMobileNav(false);
@@ -381,6 +440,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </aside>
         </div>
       )}
+      {security && user?.role === "admin" && security.userId === user.id &&
+        <AdminAccountSecurity name={user.name} email={user.email} onDismiss={closeSecurity} />}
     </main>
   );
 }

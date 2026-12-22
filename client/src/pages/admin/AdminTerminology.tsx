@@ -1,9 +1,10 @@
 import { useId, useRef, useState } from "react";
-import { BookOpen, ChevronDown, Languages, Search } from "lucide-react";
+import { BookOpen, ChevronDown, Languages, PencilLine, Search } from "lucide-react";
 import { DICTIONARIES, LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
-import AdminInterfaceLabelsEditor from "./AdminInterfaceLabelsEditor";
+import AdminInterfaceLabelsEditor, { TERMINOLOGY_EDITOR_ID } from "./AdminInterfaceLabelsEditor";
+import { labelEditorCopy } from "./admin-interface-label-editor-copy";
 import { interfaceCoverage, searchInterfaceLabels, type TerminologyFilter } from "./admin-terminology-coverage";
 import { explorationCopy } from "./admin-terminology-labels";
 
@@ -57,6 +58,7 @@ const coverage = Object.fromEntries(LOCALES.map(locale =>
 ));
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300";
 const pageSize = 12;
+const glossaryId = "admin-terminology-glossary";
 
 export function LanguageDetails({ language, interfaceLocale }: { language: Locale; interfaceLocale: Locale }) {
   const labels = explorationCopy[interfaceLocale];
@@ -153,9 +155,20 @@ export default function AdminTerminology() {
           <BookOpen size={18} aria-hidden="true" />{labels.purpose}
         </h2>
         <p className="mt-2 max-w-3xl text-sm text-paper/75">{labels.description}</p>
+        <ul className="mt-3 flex flex-wrap gap-2">
+          <li><a href={`#${TERMINOLOGY_EDITOR_ID}`}
+            className={`flex min-h-11 items-center gap-2 rounded-lg border border-sky-300/40 px-3 text-sm font-semibold text-sky-200 hover:bg-sky-400/10 ${focus}`}>
+            <PencilLine className="size-4 shrink-0" aria-hidden="true" />{labelEditorCopy[locale].title}
+          </a></li>
+          <li><a href={`#${glossaryId}`}
+            className={`flex min-h-11 items-center gap-2 rounded-lg border border-paper/25 px-3 text-sm text-paper hover:bg-white/5 ${focus}`}>
+            <Languages className="size-4 shrink-0" aria-hidden="true" />{labels.languages}
+          </a></li>
+        </ul>
       </section>
       <AdminInterfaceLabelsEditor />
-      <section aria-labelledby="terminology-languages" className="rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5">
+      <section id={glossaryId} tabIndex={-1} aria-labelledby="terminology-languages"
+        className={`scroll-mt-24 rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5 ${focus}`}>
         <h2 id="terminology-languages" className="flex items-center gap-2 text-lg font-semibold">
           <Languages size={18} aria-hidden="true" />{labels.languages}
         </h2>
