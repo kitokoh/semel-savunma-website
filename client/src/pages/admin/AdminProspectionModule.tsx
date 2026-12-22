@@ -374,6 +374,183 @@ const COPY = {
   },
 } as const;
 
+const EXTRA = {
+  fr: {
+    colQualification: "Colonne qualification (client, en cours, prospect, ne pas contacter)",
+    qualification: "Qualification",
+    q_client: "Client",
+    q_in_progress: "En cours",
+    q_prospect: "Prospect",
+    q_do_not_contact: "Ne pas contacter",
+    q_none: "Non qualifié",
+    scheduleAt: "Date et heure d'envoi planifiées",
+    scheduleHint: "Laissez vide pour envoyer dès validation. Sinon, l'envoi part automatiquement à la date choisie.",
+    approveScheduled: "Valider et planifier",
+    scheduledFor: "Planifié le",
+    reschedule: "Reprogrammer",
+    clearSchedule: "Envoyer dès que possible",
+    markReply: "Réponse reçue",
+    replyInterested: "Intéressé",
+    replyNotInterested: "Pas intéressé",
+    replyConverted: "Converti en client",
+    unsubscribe: "Désinscrire",
+    followUp: "Relance",
+    step: "Étape",
+    blocked: "Bloqué",
+    blockedHint: "Les clients, contacts en cours de conversion, désinscrits et contacts déjà joints récemment ne reçoivent aucun message.",
+    nextFollowUp: "Prochaine relance",
+    replied: "Réponse enregistrée",
+    unsubscribed: "Contact désinscrit",
+    scheduled: "planifiés",
+    qualificationUpdated: "Qualification mise à jour",
+  },
+  en: {
+    colQualification: "Qualification column (client, in progress, prospect, do not contact)",
+    qualification: "Qualification",
+    q_client: "Client",
+    q_in_progress: "In progress",
+    q_prospect: "Prospect",
+    q_do_not_contact: "Do not contact",
+    q_none: "Unqualified",
+    scheduleAt: "Scheduled send date and time",
+    scheduleHint: "Leave empty to send right after approval. Otherwise the email goes out automatically at the chosen time.",
+    approveScheduled: "Approve and schedule",
+    scheduledFor: "Scheduled for",
+    reschedule: "Reschedule",
+    clearSchedule: "Send as soon as possible",
+    markReply: "Reply received",
+    replyInterested: "Interested",
+    replyNotInterested: "Not interested",
+    replyConverted: "Converted to client",
+    unsubscribe: "Unsubscribe",
+    followUp: "Follow-up",
+    step: "Step",
+    blocked: "Blocked",
+    blockedHint: "Clients, contacts in conversion, unsubscribed and recently contacted addresses receive no message.",
+    nextFollowUp: "Next follow-up",
+    replied: "Reply recorded",
+    unsubscribed: "Contact unsubscribed",
+    scheduled: "scheduled",
+    qualificationUpdated: "Qualification updated",
+  },
+  tr: {
+    colQualification: "Nitelik sütunu (müşteri, devam eden, aday, iletişim kurmayın)",
+    qualification: "Nitelik",
+    q_client: "Müşteri",
+    q_in_progress: "Devam ediyor",
+    q_prospect: "Aday",
+    q_do_not_contact: "İletişim kurmayın",
+    q_none: "Niteliksiz",
+    scheduleAt: "Planlanan gönderim tarihi ve saati",
+    scheduleHint: "Onaydan hemen sonra göndermek için boş bırakın. Aksi halde seçilen saatte otomatik gönderilir.",
+    approveScheduled: "Onayla ve planla",
+    scheduledFor: "Planlandı",
+    reschedule: "Yeniden planla",
+    clearSchedule: "En kısa sürede gönder",
+    markReply: "Yanıt alındı",
+    replyInterested: "İlgili",
+    replyNotInterested: "İlgilenmiyor",
+    replyConverted: "Müşteriye dönüştü",
+    unsubscribe: "Abonelikten çıkar",
+    followUp: "Takip",
+    step: "Adım",
+    blocked: "Engellendi",
+    blockedHint: "Müşteriler, dönüşümdeki kişiler, abonelikten çıkanlar ve yakın zamanda iletişim kurulanlar mesaj almaz.",
+    nextFollowUp: "Sonraki takip",
+    replied: "Yanıt kaydedildi",
+    unsubscribed: "Kişi abonelikten çıkarıldı",
+    scheduled: "planlandı",
+    qualificationUpdated: "Nitelik güncellendi",
+  },
+  ar: {
+    colQualification: "عمود التصنيف (عميل، قيد التحويل، محتمل، لا تتواصل)",
+    qualification: "التصنيف",
+    q_client: "عميل",
+    q_in_progress: "قيد التحويل",
+    q_prospect: "محتمل",
+    q_do_not_contact: "لا تتواصل",
+    q_none: "غير مصنف",
+    scheduleAt: "تاريخ ووقت الإرسال المجدول",
+    scheduleHint: "اتركه فارغًا للإرسال فور الموافقة. وإلا يُرسل تلقائيًا في الوقت المحدد.",
+    approveScheduled: "موافقة وجدولة",
+    scheduledFor: "مجدول في",
+    reschedule: "إعادة الجدولة",
+    clearSchedule: "أرسل في أقرب وقت",
+    markReply: "تم استلام رد",
+    replyInterested: "مهتم",
+    replyNotInterested: "غير مهتم",
+    replyConverted: "تحوّل إلى عميل",
+    unsubscribe: "إلغاء الاشتراك",
+    followUp: "متابعة",
+    step: "الخطوة",
+    blocked: "محظور",
+    blockedHint: "العملاء والجهات قيد التحويل والملغاة اشتراكها والمتواصل معها مؤخرًا لا تتلقى أي رسالة.",
+    nextFollowUp: "المتابعة التالية",
+    replied: "تم تسجيل الرد",
+    unsubscribed: "تم إلغاء اشتراك الجهة",
+    scheduled: "مجدول",
+    qualificationUpdated: "تم تحديث التصنيف",
+  },
+  ru: {
+    colQualification: "Столбец квалификации (клиент, в работе, потенциальный, не связываться)",
+    qualification: "Квалификация",
+    q_client: "Клиент",
+    q_in_progress: "В работе",
+    q_prospect: "Потенциальный",
+    q_do_not_contact: "Не связываться",
+    q_none: "Без квалификации",
+    scheduleAt: "Дата и время запланированной отправки",
+    scheduleHint: "Оставьте пустым для отправки сразу после утверждения. Иначе письмо уйдёт автоматически в выбранное время.",
+    approveScheduled: "Утвердить и запланировать",
+    scheduledFor: "Запланировано на",
+    reschedule: "Перенести",
+    clearSchedule: "Отправить как можно скорее",
+    markReply: "Получен ответ",
+    replyInterested: "Заинтересован",
+    replyNotInterested: "Не заинтересован",
+    replyConverted: "Стал клиентом",
+    unsubscribe: "Отписать",
+    followUp: "Напоминание",
+    step: "Шаг",
+    blocked: "Заблокирован",
+    blockedHint: "Клиенты, контакты в процессе конверсии, отписавшиеся и недавно получившие письмо не получают сообщений.",
+    nextFollowUp: "Следующее напоминание",
+    replied: "Ответ записан",
+    unsubscribed: "Контакт отписан",
+    scheduled: "запланировано",
+    qualificationUpdated: "Квалификация обновлена",
+  },
+  uk: {
+    colQualification: "Стовпець кваліфікації (клієнт, у роботі, потенційний, не зв'язуватися)",
+    qualification: "Кваліфікація",
+    q_client: "Клієнт",
+    q_in_progress: "У роботі",
+    q_prospect: "Потенційний",
+    q_do_not_contact: "Не зв'язуватися",
+    q_none: "Без кваліфікації",
+    scheduleAt: "Дата й час запланованого надсилання",
+    scheduleHint: "Залиште порожнім для надсилання одразу після затвердження. Інакше лист піде автоматично у вибраний час.",
+    approveScheduled: "Затвердити й запланувати",
+    scheduledFor: "Заплановано на",
+    reschedule: "Перенести",
+    clearSchedule: "Надіслати якнайшвидше",
+    markReply: "Отримано відповідь",
+    replyInterested: "Зацікавлений",
+    replyNotInterested: "Не зацікавлений",
+    replyConverted: "Став клієнтом",
+    unsubscribe: "Відписати",
+    followUp: "Нагадування",
+    step: "Крок",
+    blocked: "Заблоковано",
+    blockedHint: "Клієнти, контакти в процесі конверсії, відписані та нещодавно отримали лист не отримують повідомлень.",
+    nextFollowUp: "Наступне нагадування",
+    replied: "Відповідь записано",
+    unsubscribed: "Контакт відписано",
+    scheduled: "заплановано",
+    qualificationUpdated: "Кваліфікацію оновлено",
+  },
+} as const;
+
 type Tab = "import" | "discover" | "review" | "send";
 const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 
@@ -382,7 +559,7 @@ const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 roun
 
 export default function AdminProspectionModule() {
   const { locale } = useI18n();
-  const copy = COPY[locale];
+  const copy = { ...COPY[locale], ...EXTRA[locale] };
   const utils = trpc.useUtils();
   const [tab, setTab] = useState<Tab>("import");
   const [campaignId, setCampaignId] = useState<string>("");
@@ -390,7 +567,9 @@ export default function AdminProspectionModule() {
   const [brief, setBrief] = useState("");
   const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
-  const [mapping, setMapping] = useState({ email: "", owner: "", interest: "" });
+  const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
+  const [scheduleAt, setScheduleAt] = useState("");
+  const [scheduleEdits, setScheduleEdits] = useState<Record<string, string>>({});
   const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number } | null>(null);
   const [query, setQuery] = useState("");
   const [interest, setInterest] = useState("");
@@ -435,6 +614,18 @@ export default function AdminProspectionModule() {
     onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
   });
+  const schedule = trpc.prospection.schedule.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const markReply = trpc.prospection.markReply.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const unsubscribe = trpc.prospection.unsubscribe.useMutation({
+    onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
   const sendApproved = trpc.prospection.sendApproved.useMutation({
     onSuccess: (result) => { setSendResult(result); void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
@@ -463,7 +654,7 @@ export default function AdminProspectionModule() {
     setError(null);
     importContacts.mutate({
       campaignId,
-      rows: mapped.contacts.map((row: ImportRow) => ({ email: row.email, ownerName: row.ownerName, interest: row.interest })),
+      rows: mapped.contacts.map((row: ImportRow) => ({ email: row.email, ownerName: row.ownerName, interest: row.interest, qualification: row.qualification })),
     });
   }
 
@@ -522,9 +713,9 @@ export default function AdminProspectionModule() {
                 {sheet && (
                   <>
                     <div className="grid gap-3 sm:grid-cols-3">
-                      {(["email", "owner", "interest"] as const).map((key) => (
+                      {(["email", "owner", "interest", "qualification"] as const).map((key) => (
                         <label key={key} className="space-y-1 text-sm text-paper">
-                          <span>{key === "email" ? copy.colEmail : key === "owner" ? copy.colOwner : copy.colInterest}</span>
+                          <span>{key === "email" ? copy.colEmail : key === "owner" ? copy.colOwner : key === "interest" ? copy.colInterest : copy.colQualification}</span>
                           <select className={inputClass} value={mapping[key]} onChange={(e) => setMapping((m) => ({ ...m, [key]: e.currentTarget.value }))}>
                             <option value="">—</option>
                             {sheet.headers.map((h) => <option key={h} value={h}>{h}</option>)}
@@ -537,8 +728,8 @@ export default function AdminProspectionModule() {
                         <p>{copy.preview} : {mapped.contacts.length} · {copy.invalidRows} : {mapped.invalid} · {copy.duplicates} : {mapped.duplicates}</p>
                         <div className="max-h-48 overflow-auto rounded-lg border border-paper/15">
                           <table className="w-full text-start text-xs">
-                            <thead className="bg-white/5 text-paper/70"><tr><th className="p-2 text-start">E-mail</th><th className="p-2 text-start">{copy.owner}</th><th className="p-2 text-start">{copy.interest}</th></tr></thead>
-                            <tbody>{mapped.contacts.slice(0, 20).map((c) => <tr key={c.email} className="border-t border-paper/10"><td className="p-2">{c.email}</td><td className="p-2">{c.ownerName ?? "—"}</td><td className="p-2">{c.interest ?? "—"}</td></tr>)}</tbody>
+                            <thead className="bg-white/5 text-paper/70"><tr><th className="p-2 text-start">E-mail</th><th className="p-2 text-start">{copy.owner}</th><th className="p-2 text-start">{copy.interest}</th><th className="p-2 text-start">{copy.qualification}</th></tr></thead>
+                            <tbody>{mapped.contacts.slice(0, 20).map((c) => <tr key={c.email} className="border-t border-paper/10"><td className="p-2">{c.email}</td><td className="p-2">{c.ownerName ?? "—"}</td><td className="p-2">{c.interest ?? "—"}</td><td className="p-2">{c.qualification ?? "—"}</td></tr>)}</tbody>
                           </table>
                         </div>
                       </div>
@@ -584,10 +775,18 @@ export default function AdminProspectionModule() {
                   </button>
                   {draftResult && <p role="status" className="text-sm text-paper/80">{draftResult.drafted} {copy.drafted}</p>}
                 </div>
+                <div className="space-y-2 rounded-lg border border-paper/15 bg-black/10 p-3">
+                  <label className="block space-y-1 text-sm text-paper"><span>{copy.scheduleAt}</span>
+                    <input type="datetime-local" className={inputClass} value={scheduleAt} onChange={(e) => setScheduleAt(e.currentTarget.value)} /></label>
+                  <p className="text-xs text-paper/60">{copy.scheduleHint}</p>
+                </div>
                 {!rows.length ? <p className="text-sm text-paper/75">{copy.noContacts}</p> : (
                   <ul className="space-y-3">
                     {rows.filter((r) => ["pending", "drafted", "failed", "approved"].includes(r.status)).map((c) => {
                       const edit = edits[c.id] ?? { subject: c.subject ?? "", body: c.body ?? "" };
+                      const scheduledIso = scheduleAt ? new Date(scheduleAt).toISOString() : null;
+                      const qual = c.qualification ? copy[("q_" + c.qualification) as keyof typeof copy] ?? c.qualification : copy.q_none;
+                      const blocked = ["client", "in_progress", "do_not_contact"].includes(c.qualification ?? "");
                       return (
                         <li key={c.id} className="space-y-2 rounded-lg border border-paper/15 bg-black/10 p-3">
                           <div className="flex flex-wrap items-center gap-2 text-sm text-paper">
@@ -595,14 +794,25 @@ export default function AdminProspectionModule() {
                             <span className="font-medium">{c.email}</span>
                             <span className="text-paper/60">{c.ownerName ?? "—"}</span>
                             <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy[("st_" + c.status) as keyof typeof copy]}</span>
+                            <span className={"rounded-full border px-2 py-0.5 text-xs " + (blocked ? "border-red-400/40 text-red-200" : "border-brand-soft/40 text-paper/80")}>{qual}</span>
+                            {c.sequenceStep > 0 && <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy.followUp} · {copy.step} {c.sequenceStep}</span>}
+                            {c.scheduledAt && <span className="text-xs text-paper/60">{copy.scheduledFor} {new Date(c.scheduledAt).toLocaleString()}</span>}
                           </div>
+                          {c.qualificationNote && <p className="text-xs text-paper/50">{c.qualificationNote}</p>}
                           {c.status === "drafted" || c.status === "approved" ? (
                             <>
                               <input className={inputClass} aria-label={copy.subject} value={edit.subject} onChange={(e) => setEdits((prev) => ({ ...prev, [c.id]: { ...edit, subject: e.currentTarget.value } }))} />
                               <textarea className={inputClass + " min-h-28 py-2"} aria-label={copy.body} value={edit.body} onChange={(e) => setEdits((prev) => ({ ...prev, [c.id]: { ...edit, body: e.currentTarget.value } }))} />
                               <div className="flex flex-wrap gap-2">
                                 <button type="button" className={buttonClass} disabled={editDraft.isPending} onClick={() => editDraft.mutate({ id: c.id, subject: edit.subject, body: edit.body })}>{copy.save}</button>
-                                {c.status === "drafted" && <button type="button" className={buttonClass} disabled={approve.isPending} onClick={() => approve.mutate({ ids: [c.id] })}><Check aria-hidden="true" className="size-4" />{copy.approve}</button>}
+                                {c.status === "drafted" && <button type="button" className={buttonClass} disabled={approve.isPending || blocked} onClick={() => approve.mutate({ ids: [c.id], scheduledAt: scheduledIso })}><Check aria-hidden="true" className="size-4" />{scheduledIso ? copy.approveScheduled : copy.approve}</button>}
+                                {c.status === "approved" && (
+                                  <>
+                                    <input type="datetime-local" className={inputClass + " max-w-56"} aria-label={copy.scheduleAt} value={scheduleEdits[c.id] ?? ""} onChange={(e) => setScheduleEdits((prev) => ({ ...prev, [c.id]: e.currentTarget.value }))} />
+                                    <button type="button" className={buttonClass} disabled={schedule.isPending || !scheduleEdits[c.id]} onClick={() => schedule.mutate({ ids: [c.id], scheduledAt: new Date(scheduleEdits[c.id]).toISOString() })}>{copy.reschedule}</button>
+                                    {c.scheduledAt && <button type="button" className={buttonClass} disabled={schedule.isPending} onClick={() => schedule.mutate({ ids: [c.id], scheduledAt: null })}>{copy.clearSchedule}</button>}
+                                  </>
+                                )}
                                 <button type="button" className={buttonClass} disabled={reject.isPending} onClick={() => reject.mutate({ ids: [c.id] })}><X aria-hidden="true" className="size-4" />{copy.reject}</button>
                               </div>
                             </>
@@ -613,7 +823,7 @@ export default function AdminProspectionModule() {
                   </ul>
                 )}
                 {drafts.length > 0 && (
-                  <button type="button" className={buttonClass} disabled={approve.isPending} onClick={() => approve.mutate({ ids: drafts.map((d) => d.id) })}>{copy.approveAll}</button>
+                  <button type="button" className={buttonClass} disabled={approve.isPending} onClick={() => approve.mutate({ ids: drafts.map((d) => d.id), scheduledAt: scheduleAt ? new Date(scheduleAt).toISOString() : null })}>{scheduleAt ? copy.approveScheduled : copy.approveAll}</button>
                 )}
               </div>
             )}
@@ -627,13 +837,29 @@ export default function AdminProspectionModule() {
                   </button>
                   {sendResult && <p role="status" className="text-sm text-paper/80">{sendResult.sent} {copy.sent} / {sendResult.attempted} {copy.attempted}</p>}
                 </div>
+                <p className="text-xs text-paper/60">{copy.blockedHint}</p>
                 <ul className="space-y-1 text-sm text-paper/80">
                   {rows.filter((r) => ["approved", "sent", "failed", "skipped"].includes(r.status)).map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-center gap-2 border-t border-paper/10 py-1.5">
-                      <Inbox aria-hidden="true" className="size-4 text-brand-soft" />
-                      <span className="font-medium">{c.email}</span>
-                      <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs">{copy[("st_" + c.status) as keyof typeof copy]}</span>
-                      {c.error && <span className="text-xs text-red-300">{copy.error} : {c.error}</span>}
+                    <li key={c.id} className="space-y-1 border-t border-paper/10 py-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Inbox aria-hidden="true" className="size-4 text-brand-soft" />
+                        <span className="font-medium">{c.email}</span>
+                        <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs">{copy[("st_" + c.status) as keyof typeof copy]}</span>
+                        {c.qualification && <span className="rounded-full border border-brand-soft/40 px-2 py-0.5 text-xs">{copy[("q_" + c.qualification) as keyof typeof copy] ?? c.qualification}</span>}
+                        {c.scheduledAt && c.status === "approved" && <span className="text-xs text-paper/60">{copy.scheduledFor} {new Date(c.scheduledAt).toLocaleString()}</span>}
+                        {c.nextFollowUpAt && <span className="text-xs text-paper/60">{copy.nextFollowUp} {new Date(c.nextFollowUpAt).toLocaleDateString()}</span>}
+                        {c.error && <span className="text-xs text-red-300">{copy.error} : {c.error}</span>}
+                      </div>
+                      {c.status === "sent" && !c.repliedAt && !c.unsubscribedAt && (
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" className={buttonClass} disabled={markReply.isPending} onClick={() => markReply.mutate({ id: c.id, outcome: "interested" })}>{copy.replyInterested}</button>
+                          <button type="button" className={buttonClass} disabled={markReply.isPending} onClick={() => markReply.mutate({ id: c.id, outcome: "not_interested" })}>{copy.replyNotInterested}</button>
+                          <button type="button" className={buttonClass} disabled={markReply.isPending} onClick={() => markReply.mutate({ id: c.id, outcome: "converted" })}>{copy.replyConverted}</button>
+                          <button type="button" className={buttonClass} disabled={unsubscribe.isPending} onClick={() => unsubscribe.mutate({ id: c.id })}>{copy.unsubscribe}</button>
+                        </div>
+                      )}
+                      {c.repliedAt && <p className="text-xs text-paper/60">{copy.replied} · {c.replyOutcome}</p>}
+                      {c.unsubscribedAt && <p className="text-xs text-paper/60">{copy.unsubscribed}</p>}
                     </li>
                   ))}
                 </ul>

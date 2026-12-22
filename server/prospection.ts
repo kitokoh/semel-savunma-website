@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
 import { db } from "./_core/db";
 import { outboundFetch } from "./_core/fetch";
-import { prospectCampaigns, prospectContacts } from "../drizzle/schema";
+import { prospectCampaigns, prospectContacts, prospectSuppressions, quoteRequests, users } from "../drizzle/schema";
 import { readIntegration } from "./services/integration-settings";
 import { commercial } from "./services/vds-mail";
 import { env } from "./_core/env";
@@ -14,6 +14,10 @@ import {
   generateProspectionDraft, renderProspectionHtml, prospectionLocales,
   type ProspectionLocale,
 } from "./services/prospection-draft";
+import {
+  isSendable, nextFollowUpDate, qualifyContact, sequenceStepFor,
+  replyOutcomes, type Qualification,
+} from "./services/prospection-qualification";
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
 const localeSchema = z.enum(prospectionLocales);
@@ -23,6 +27,8 @@ const contactInput = z.object({
   ownerName: z.string().trim().max(160).optional().nullable(),
   interest: z.string().trim().max(200).optional().nullable(),
   sourceUrl: z.string().trim().max(500).optional().nullable(),
+  /** Qualification déclarée dans la liste importée (client, en cours, prospect, ne pas contacter). */
+  qualification: z.string().trim().max(80).optional().nullable(),
 });
 
 const campaignInput = z.object({
@@ -32,6 +38,53 @@ const campaignInput = z.object({
 
 function unavailable() {
   return new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "PROSPECTION_UNAVAILABLE" });
+}
+
+/**
+ * Rassemble, pour une liste d'adresses, les signaux de qualification :
+ * comptes clients, devis/commandes en cours, suppressions, historique de
+ * prospection toutes campagnes confondues.
+ */
+async function loadQualificationContext(emails: string[]) {
+  const lowered = [...new Set(emails.map((e) => e.toLowerCase()))];
+  if (!lowered.length) return new Map<string, {
+    isCustomer: boolean; hasOpenBusiness: boolean; suppressed: boolean;
+    lastContactedAt: Date | null; repliedAt: Date | null; replyOutcome: string | null; unsubscribedAt: Date | null;
+  }>();
+  const [customerRows, quoteRows, suppressedRows, historyRows] = await Promise.all([
+    db.select({ email: users.email }).from(users).where(inArray(sql`lower(${users.email})`, lowered)),
+    db.select({ email: quoteRequests.email, status: quoteRequests.status }).from(quoteRequests)
+      .where(inArray(sql`lower(${quoteRequests.email})`, lowered)),
+    db.select({ email: prospectSuppressions.email }).from(prospectSuppressions)
+      .where(inArray(sql`lower(${prospectSuppressions.email})`, lowered)),
+    db.select({
+      email: prospectContacts.email, lastContactedAt: prospectContacts.lastContactedAt,
+      repliedAt: prospectContacts.repliedAt, replyOutcome: prospectContacts.replyOutcome,
+      unsubscribedAt: prospectContacts.unsubscribedAt,
+    }).from(prospectContacts).where(inArray(sql`lower(${prospectContacts.email})`, lowered)),
+  ]);
+  const customers = new Set(customerRows.map((r) => r.email.toLowerCase()));
+  const openBusiness = new Set(quoteRows.filter((r) => !["closed", "cancelled"].includes(r.status)).map((r) => r.email.toLowerCase()));
+  const suppressed = new Set(suppressedRows.map((r) => r.email.toLowerCase()));
+  const map = new Map<string, {
+    isCustomer: boolean; hasOpenBusiness: boolean; suppressed: boolean;
+    lastContactedAt: Date | null; repliedAt: Date | null; replyOutcome: string | null; unsubscribedAt: Date | null;
+  }>();
+  for (const email of lowered) {
+    const history = historyRows.filter((r) => r.email.toLowerCase() === email);
+    const lastContactedAt = history.reduce<Date | null>((latest, r) => {
+      if (!r.lastContactedAt) return latest;
+      return !latest || r.lastContactedAt > latest ? r.lastContactedAt : latest;
+    }, null);
+    const replied = history.find((r) => r.repliedAt);
+    const unsub = history.find((r) => r.unsubscribedAt);
+    map.set(email, {
+      isCustomer: customers.has(email), hasOpenBusiness: openBusiness.has(email), suppressed: suppressed.has(email),
+      lastContactedAt, repliedAt: replied?.repliedAt ?? null, replyOutcome: replied?.replyOutcome ?? null,
+      unsubscribedAt: unsub?.unsubscribedAt ?? null,
+    });
+  }
+  return map;
 }
 
 async function requireCampaign(id: string) {
@@ -215,14 +268,27 @@ export const prospectionRouter = router({
         .where(eq(prospectContacts.campaignId, input.campaignId));
       const known = new Set(existing.map((r) => r.email.toLowerCase()));
       const fresh = [...unique.values()].filter((row) => !known.has(row.email));
-      if (fresh.length) {
-        await db.insert(prospectContacts).values(fresh.map((row) => ({
+      const context = await loadQualificationContext(fresh.map((row) => row.email));
+      const qualified = fresh.map((row) => {
+        const signal = context.get(row.email);
+        const result = qualifyContact({
+          email: row.email, declared: row.qualification ?? null,
+          isCustomer: signal?.isCustomer, hasOpenBusiness: signal?.hasOpenBusiness, suppressed: signal?.suppressed,
+          lastContactedAt: signal?.lastContactedAt, repliedAt: signal?.repliedAt,
+          replyOutcome: signal?.replyOutcome, unsubscribedAt: signal?.unsubscribedAt,
+        });
+        return { row, result };
+      });
+      if (qualified.length) {
+        await db.insert(prospectContacts).values(qualified.map(({ row, result }) => ({
           campaignId: input.campaignId, email: row.email,
           ownerName: row.ownerName ?? null, interest: row.interest ?? null,
           source: "import" as const, status: "pending" as const,
+          qualification: result.qualification, qualificationNote: result.reason,
         }))).onConflictDoNothing();
       }
-      return { imported: fresh.length, duplicates: input.rows.length - fresh.length };
+      const blocked = qualified.filter(({ result }) => result.blocked).length;
+      return { imported: qualified.length, duplicates: input.rows.length - qualified.length, blocked };
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
@@ -276,15 +342,38 @@ export const prospectionRouter = router({
         input.contactIds?.length ? inArray(prospectContacts.id, input.contactIds) : undefined,
         inArray(prospectContacts.status, ["pending", "drafted", "failed"]),
       )).limit(200);
+      // Un contact client, en cours de conversion, désinscrit ou déjà joint
+      // récemment ne reçoit pas de nouveau premier message.
+      const context = await loadQualificationContext(rows.map((r) => r.email));
       let drafted = 0;
+      let skipped = 0;
       for (const [index, row] of rows.entries()) {
+        const signal = context.get(row.email.toLowerCase());
+        const check = qualifyContact({
+          email: row.email, declared: row.qualification,
+          isCustomer: signal?.isCustomer, hasOpenBusiness: signal?.hasOpenBusiness, suppressed: signal?.suppressed,
+          lastContactedAt: signal?.lastContactedAt, repliedAt: signal?.repliedAt,
+          replyOutcome: signal?.replyOutcome, unsubscribedAt: signal?.unsubscribedAt,
+        });
+        if (check.blocked) {
+          await db.update(prospectContacts).set({
+            qualification: check.qualification, qualificationNote: check.reason, updatedAt: new Date(),
+          }).where(eq(prospectContacts.id, row.id));
+          skipped += 1;
+          continue;
+        }
         if (index > 0) await new Promise((resolve) => setTimeout(resolve, 1_200));
+        const step = sequenceStepFor({ lastContactedAt: signal?.lastContactedAt ?? null, followUpCount: row.followUpCount });
         try {
           const draft = await generateProspectionDraft({
-            ownerName: row.ownerName, interest: row.interest, brief: campaign.brief, locale: input.locale as ProspectionLocale,
+            ownerName: row.ownerName, interest: row.interest, brief: campaign.brief,
+            locale: input.locale as ProspectionLocale, step,
+            previousSubject: step > 0 ? row.subject : null,
           });
           await db.update(prospectContacts).set({
-            subject: draft.subject, body: draft.body, status: "drafted", error: null, updatedAt: new Date(),
+            subject: draft.subject, body: draft.body, status: "drafted", error: null,
+            sequenceStep: step, qualification: check.qualification, qualificationNote: check.reason,
+            updatedAt: new Date(),
           }).where(eq(prospectContacts.id, row.id));
           drafted += 1;
         } catch {
@@ -292,7 +381,7 @@ export const prospectionRouter = router({
             .where(eq(prospectContacts.id, row.id));
         }
       }
-      return { drafted, total: rows.length };
+      return { drafted, total: rows.length, skipped };
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
@@ -310,13 +399,73 @@ export const prospectionRouter = router({
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
-  approve: adminProcedure.input(z.object({ ids: z.array(z.uuid()).min(1).max(500) })).mutation(async ({ ctx, input }) => {
+  approve: adminProcedure.input(z.object({
+    ids: z.array(z.uuid()).min(1).max(500),
+    /** Date/heure d'envoi planifiée (ISO). Absente = envoi immédiat après validation. */
+    scheduledAt: z.string().datetime().optional().nullable(),
+  })).mutation(async ({ ctx, input }) => {
     try {
+      const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
+      if (scheduledAt && scheduledAt.getTime() < Date.now() - 60_000) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "PROSPECTION_SCHEDULE_PAST" });
+      }
       const rows = await db.update(prospectContacts).set({
-        status: "approved", approvedBy: ctx.user.id, approvedAt: new Date(), updatedAt: new Date(),
+        status: "approved", approvedBy: ctx.user.id, approvedAt: new Date(),
+        scheduledAt, updatedAt: new Date(),
       }).where(and(inArray(prospectContacts.id, input.ids), eq(prospectContacts.status, "drafted"))).returning({ id: prospectContacts.id });
       return { approved: rows.length };
-    } catch { throw unavailable(); }
+    } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
+  }),
+
+  /** Modifie la date d'envoi planifiée d'un contact déjà validé. */
+  schedule: adminProcedure.input(z.object({
+    ids: z.array(z.uuid()).min(1).max(500),
+    scheduledAt: z.string().datetime().nullable(),
+  })).mutation(async ({ input }) => {
+    try {
+      const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : null;
+      if (scheduledAt && scheduledAt.getTime() < Date.now() - 60_000) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "PROSPECTION_SCHEDULE_PAST" });
+      }
+      const rows = await db.update(prospectContacts).set({ scheduledAt, updatedAt: new Date() })
+        .where(and(inArray(prospectContacts.id, input.ids), eq(prospectContacts.status, "approved")))
+        .returning({ id: prospectContacts.id });
+      return { scheduled: rows.length };
+    } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
+  }),
+
+  /** Enregistre une réponse reçue : arrête les relances et met à jour la qualification. */
+  markReply: adminProcedure.input(z.object({
+    id: z.uuid(),
+    outcome: z.enum(replyOutcomes),
+    note: z.string().trim().max(500).optional().nullable(),
+  })).mutation(async ({ input }) => {
+    try {
+      const qualification: Qualification = input.outcome === "converted" ? "client" : "prospect";
+      const [row] = await db.update(prospectContacts).set({
+        repliedAt: new Date(), replyOutcome: input.outcome, qualification,
+        qualificationNote: input.note ?? ("replied_" + input.outcome),
+        nextFollowUpAt: null, updatedAt: new Date(),
+      }).where(eq(prospectContacts.id, input.id)).returning();
+      if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+      if (input.outcome === "converted") {
+        await db.insert(prospectSuppressions).values({ email: row.email.toLowerCase(), reason: "client" }).onConflictDoNothing();
+      }
+      return row;
+    } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
+  }),
+
+  /** Désinscription : plus aucun message, toutes campagnes confondues. */
+  unsubscribe: adminProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => {
+    try {
+      const [row] = await db.update(prospectContacts).set({
+        unsubscribedAt: new Date(), qualification: "do_not_contact", qualificationNote: "unsubscribed",
+        nextFollowUpAt: null, updatedAt: new Date(),
+      }).where(eq(prospectContacts.id, input.id)).returning();
+      if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+      await db.insert(prospectSuppressions).values({ email: row.email.toLowerCase(), reason: "unsubscribe" }).onConflictDoNothing();
+      return row;
+    } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
   reject: adminProcedure.input(z.object({ ids: z.array(z.uuid()).min(1).max(500) })).mutation(async ({ input }) => {
@@ -333,28 +482,100 @@ export const prospectionRouter = router({
   })).mutation(async ({ input }) => {
     try {
       await requireCampaign(input.campaignId);
-      // Seuls les contacts explicitement validés par l'opérateur sont envoyés.
-      const rows = await db.select().from(prospectContacts).where(and(
-        eq(prospectContacts.campaignId, input.campaignId),
-        eq(prospectContacts.status, "approved"),
-      )).limit(input.limit);
-      let sent = 0;
-      for (const row of rows) {
-        if (!row.subject || !row.body) continue;
-        try {
-          const html = renderProspectionHtml(row.body, input.locale as ProspectionLocale);
-          const messageId = await sendProspectionMail(row.email, row.subject, html);
-          await db.update(prospectContacts).set({
-            status: "sent", sentAt: new Date(), messageId, error: null, updatedAt: new Date(),
-          }).where(eq(prospectContacts.id, row.id));
-          sent += 1;
-        } catch (error) {
-          await db.update(prospectContacts).set({
-            status: "failed", error: error instanceof Error ? error.message.slice(0, 120) : "send_failed", updatedAt: new Date(),
-          }).where(eq(prospectContacts.id, row.id));
-        }
-      }
-      return { sent, attempted: rows.length };
+      return await sendDueApproved({ campaignId: input.campaignId, locale: input.locale as ProspectionLocale, limit: input.limit });
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 });
+
+/**
+ * Envoie les contacts validés dont la date planifiée est échue et qui ne sont
+ * ni clients, ni en cours de conversion, ni désinscrits, ni déjà joints
+ * récemment. Utilisé par l'action manuelle et par le worker planifié.
+ */
+export async function sendDueApproved(input: { campaignId?: string; locale?: ProspectionLocale; limit?: number }) {
+  const now = new Date();
+  const rows = await db.select().from(prospectContacts).where(and(
+    input.campaignId ? eq(prospectContacts.campaignId, input.campaignId) : undefined,
+    eq(prospectContacts.status, "approved"),
+    or(isNull(prospectContacts.scheduledAt), lte(prospectContacts.scheduledAt, now)),
+  )).limit(input.limit ?? 20);
+  const context = await loadQualificationContext(rows.map((r) => r.email));
+  let sent = 0;
+  let deferred = 0;
+  for (const row of rows) {
+    if (!row.subject || !row.body) continue;
+    const signal = context.get(row.email.toLowerCase());
+    const check = qualifyContact({
+      email: row.email, declared: row.qualification,
+      isCustomer: signal?.isCustomer, hasOpenBusiness: signal?.hasOpenBusiness, suppressed: signal?.suppressed,
+      lastContactedAt: signal?.lastContactedAt, repliedAt: signal?.repliedAt,
+      replyOutcome: signal?.replyOutcome, unsubscribedAt: signal?.unsubscribedAt,
+    });
+    if (check.blocked || !isSendable(row, now)) {
+      await db.update(prospectContacts).set({
+        qualification: check.qualification, qualificationNote: check.reason, updatedAt: new Date(),
+      }).where(eq(prospectContacts.id, row.id));
+      deferred += 1;
+      continue;
+    }
+    try {
+      const html = renderProspectionHtml(row.body, input.locale ?? "fr");
+      const messageId = await sendProspectionMail(row.email, row.subject, html);
+      const sentAt = new Date();
+      const followUpCount = row.sequenceStep > 0 ? row.followUpCount + 1 : row.followUpCount;
+      await db.update(prospectContacts).set({
+        status: "sent", sentAt, lastContactedAt: sentAt, messageId, error: null,
+        followUpCount, nextFollowUpAt: nextFollowUpDate(sentAt, followUpCount), updatedAt: sentAt,
+      }).where(eq(prospectContacts.id, row.id));
+      sent += 1;
+    } catch (error) {
+      await db.update(prospectContacts).set({
+        status: "failed", error: error instanceof Error ? error.message.slice(0, 120) : "send_failed", updatedAt: new Date(),
+      }).where(eq(prospectContacts.id, row.id));
+    }
+  }
+  return { sent, attempted: rows.length, deferred };
+}
+
+/**
+ * Prépare les relances dues : contacts déjà joints, sans réponse, dont la date
+ * de relance est échue. Le brouillon est créé avec une étape différente
+ * (message plus court, angle nouveau) et attend la validation de l'opérateur.
+ */
+export async function draftDueFollowUps(input: { locale?: ProspectionLocale; limit?: number } = {}) {
+  const now = new Date();
+  const rows = await db.select().from(prospectContacts).where(and(
+    eq(prospectContacts.status, "sent"),
+    isNull(prospectContacts.repliedAt),
+    isNull(prospectContacts.unsubscribedAt),
+    lte(prospectContacts.nextFollowUpAt, now),
+  )).limit(input.limit ?? 20);
+  let drafted = 0;
+  for (const row of rows) {
+    if (row.qualification === "client" || row.qualification === "in_progress" || row.qualification === "do_not_contact") {
+      await db.update(prospectContacts).set({ nextFollowUpAt: null, updatedAt: new Date() }).where(eq(prospectContacts.id, row.id));
+      continue;
+    }
+    const step = sequenceStepFor({ lastContactedAt: row.lastContactedAt, followUpCount: row.followUpCount });
+    if (step === 0 || step > 3) {
+      await db.update(prospectContacts).set({ nextFollowUpAt: null, updatedAt: new Date() }).where(eq(prospectContacts.id, row.id));
+      continue;
+    }
+    const campaign = await requireCampaign(row.campaignId).catch(() => null);
+    try {
+      const draft = await generateProspectionDraft({
+        ownerName: row.ownerName, interest: row.interest, brief: campaign?.brief ?? null,
+        locale: input.locale ?? "fr", step, previousSubject: row.subject,
+      });
+      await db.update(prospectContacts).set({
+        subject: draft.subject, body: draft.body, status: "drafted", sequenceStep: step,
+        nextFollowUpAt: null, error: null, updatedAt: new Date(),
+      }).where(eq(prospectContacts.id, row.id));
+      drafted += 1;
+    } catch {
+      await db.update(prospectContacts).set({ nextFollowUpAt: null, error: "follow_up_draft_failed", updatedAt: new Date() })
+        .where(eq(prospectContacts.id, row.id));
+    }
+  }
+  return { drafted, due: rows.length };
+}

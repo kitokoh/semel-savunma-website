@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 
-export type ImportRow = { email: string; ownerName: string | null; interest: string | null };
+export type ImportRow = { email: string; ownerName: string | null; interest: string | null; qualification: string | null };
 
 export type ParsedSheet = {
   headers: string[];
@@ -28,19 +28,20 @@ export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
 }
 
 /** Devine la colonne e-mail, propriétaire et domaine d'intérêt à partir des en-têtes. */
-export function guessColumns(headers: string[]): { email: string; owner: string; interest: string } {
+export function guessColumns(headers: string[]): { email: string; owner: string; interest: string; qualification: string } {
   const find = (pattern: RegExp) => headers.find((header) => pattern.test(header)) ?? "";
   return {
     email: find(/mail|courriel|e-?mail/i),
     owner: find(/propri|owner|nom|name|contact|soci[eé]t|company|entreprise|destinataire/i),
     interest: find(/domaine|domain|int[eé]r[eê]t|interest|secteur|sector|activit|besoin|need/i),
+    qualification: find(/qualif|statut|status|client|customer|type|cat[eé]gorie|category/i),
   };
 }
 
 /** Transforme les lignes mappées en contacts valides, dédupliqués par e-mail. */
 export function mapRows(
   rows: Record<string, string>[],
-  mapping: { email: string; owner: string; interest: string },
+  mapping: { email: string; owner: string; interest: string; qualification?: string },
 ): { contacts: ImportRow[]; invalid: number; duplicates: number } {
   const seen = new Set<string>();
   const contacts: ImportRow[] = [];
@@ -55,6 +56,7 @@ export function mapRows(
       email,
       ownerName: (row[mapping.owner] ?? "").trim().slice(0, 160) || null,
       interest: (row[mapping.interest] ?? "").trim().slice(0, 200) || null,
+      qualification: mapping.qualification ? (row[mapping.qualification] ?? "").trim().slice(0, 80) || null : null,
     });
   }
   return { contacts, invalid, duplicates };

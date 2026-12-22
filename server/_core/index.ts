@@ -14,6 +14,7 @@ import { appRouter } from "../routers";
 import { startAgricultureTedWorker } from "../admin-agriculture-ted";
 import { startDefensePartsTedWorker } from "../admin-defense-parts-ted";
 import { startPosthogHealthWorker } from "../admin-posthog-health";
+import { startProspectionWorker } from "../prospection-worker";
 import { enqueueSentrySignal } from "../sentry-monitoring";
 import { createContext } from "./context";
 import { serveAppStorage } from "./storage";
@@ -250,6 +251,7 @@ server.once("listening", () => {
 });
 server.once("listening", startAgricultureTedWorker);
 server.once("listening", startDefensePartsTedWorker);
+server.once("listening", startProspectionWorker);
 // Un port déjà pris échouait silencieusement : `serve` lève de façon
 // asynchrone, et le garde-fou `uncaughtException` ci-dessus gardait le process
 // en vie SANS rien écouter — un `pnpm run dev` qui semble démarré mais dont

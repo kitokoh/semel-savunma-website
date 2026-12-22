@@ -5,9 +5,10 @@ import { guessColumns, mapRows } from "../client/src/pages/admin/prospection-imp
 describe("prospection — import", () => {
   test("devine les colonnes e-mail, propriétaire et domaine", () => {
     expect(guessColumns(["Adresse e-mail", "Propriétaire", "Domaine d'intérêt"])).toEqual({
-      email: "Adresse e-mail", owner: "Propriétaire", interest: "Domaine d'intérêt",
+      email: "Adresse e-mail", owner: "Propriétaire", interest: "Domaine d'intérêt", qualification: "",
     });
-    expect(guessColumns(["Email", "Company", "Sector"])).toEqual({ email: "Email", owner: "Company", interest: "Sector" });
+    expect(guessColumns(["Email", "Company", "Sector"])).toEqual({ email: "Email", owner: "Company", interest: "Sector", qualification: "" });
+    expect(guessColumns(["Email", "Nom", "Secteur", "Statut"]).qualification).toBe("Statut");
   });
 
   test("déduplique et rejette les e-mails invalides", () => {
@@ -19,8 +20,8 @@ describe("prospection — import", () => {
     ];
     const result = mapRows(rows, { email: "mail", owner: "nom", interest: "dom" });
     expect(result.contacts).toEqual([
-      { email: "a@example.com", ownerName: "Alice", interest: "Pièces" },
-      { email: "bob@example.org", ownerName: null, interest: null },
+      { email: "a@example.com", ownerName: "Alice", interest: "Pièces", qualification: null },
+      { email: "bob@example.org", ownerName: null, interest: null, qualification: null },
     ]);
     expect(result.invalid).toBe(1);
     expect(result.duplicates).toBe(1);

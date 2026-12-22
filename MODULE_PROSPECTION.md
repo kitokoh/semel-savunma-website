@@ -37,3 +37,11 @@ Le module est accessible dans **Administration → Prospection → Module de pro
 - **Validation** : statuts `candidate → pending → drafted → approved → sent` (plus `failed`, `skipped`). L'opérateur modifie, valide ou rejette chaque brouillon.
 - **Envoi** : `sendApproved` ne sélectionne que les contacts au statut `approved`, via le pont de messagerie local ou Resend. Aucun envoi sans validation explicite.
 - **Données** : tables `prospect_campaigns` et `prospect_contacts` (migration `0064_prospection_module.sql`).
+
+### Planification, qualification et relances (migration `0065`)
+
+- **Planification** : après validation, l'opérateur peut fixer une date/heure d'envoi (`approve` avec `scheduledAt`, ou `schedule` sur un contact déjà validé). Le worker planifié (`server/prospection-worker.ts`, toutes les 5 min, activé en production ou avec `PROSPECTION_WORKER=1`) envoie les contacts validés dont la date est échue via `sendDueApproved`, et prépare les relances dues via `draftDueFollowUps` — les relances arrivent en brouillons et attendent toujours la validation de l'opérateur.
+- **Qualification** : `server/services/prospection-qualification.ts` croise la colonne qualification de la liste importée (client, en cours, prospect, ne pas contacter) avec les comptes clients, devis/commandes ouverts, la liste de suppression `prospect_suppressions` et l'historique de prospection toutes campagnes. Un client, un contact en cours de conversion, un désinscrit ou une adresse contactée depuis moins de 14 jours est bloqué (`blocked`), avec un motif affiché à l'opérateur.
+- **Suivi des réponses** : `markReply` (intéressé / pas intéressé / converti en client) arrête les relances ; « converti » ajoute l'adresse à la liste de suppression. `unsubscribe` fait de même.
+- **Relances** : séquence à 3 étapes (J+4, J+10, J+21) avec un message différent à chaque étape (angle nouveau, plus court), généré par le même service de rédaction IA. La séquence s'arrête après la 3e relance ou dès qu'une réponse est enregistrée.
+- **Interface** : colonne qualification à l'import, champ date/heure de planification, badge de qualification, reprogrammation, boutons de réponse/désinscription dans l'onglet « Envoi et suivi », textes dans les 6 langues.

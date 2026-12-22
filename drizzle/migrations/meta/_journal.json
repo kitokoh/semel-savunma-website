@@ -470,6 +470,13 @@
       "when": 1802700000000,
       "tag": "0064_prospection_module",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1802800000000,
+      "tag": "0065_prospection_schedule_qualification",
+      "breakpoints": true
     }
   ]
 }

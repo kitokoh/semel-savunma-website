@@ -28,6 +28,9 @@ vi.mock("@/_core/trpc", () => {
         approve: { useMutation: mutation },
         reject: { useMutation: mutation },
         sendApproved: { useMutation: mutation },
+        schedule: { useMutation: mutation },
+        markReply: { useMutation: mutation },
+        unsubscribe: { useMutation: mutation },
       },
     },
   };

@@ -959,11 +959,30 @@ export const prospectContacts = pgTable(
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
     messageId: text("message_id"),
+    qualification: text("qualification"), // client | prospect | in_progress | do_not_contact | null
+    qualificationNote: text("qualification_note"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    sequenceStep: integer("sequence_step").notNull().default(0),
+    lastContactedAt: timestamp("last_contacted_at", { withTimezone: true }),
+    repliedAt: timestamp("replied_at", { withTimezone: true }),
+    replyOutcome: text("reply_outcome"), // interested | not_interested | converted | null
+    nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
+    followUpCount: integer("follow_up_count").notNull().default(0),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex("prospect_contacts_campaign_email_uq").on(t.campaignId, sql`lower(${t.email})`),
     index("prospect_contacts_campaign_status_idx").on(t.campaignId, t.status),
+    index("prospect_contacts_scheduled_idx").on(t.status, t.scheduledAt),
+    index("prospect_contacts_email_idx").on(sql`lower(${t.email})`),
   ],
 );
+
+/** Adresses à ne plus jamais prospecter (désinscription, client, demande explicite). */
+export const prospectSuppressions = pgTable("prospect_suppressions", {
+  email: text("email").primaryKey(),
+  reason: text("reason").notNull().default("unsubscribe"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
