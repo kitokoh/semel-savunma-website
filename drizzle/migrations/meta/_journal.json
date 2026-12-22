@@ -470,6 +470,13 @@
       "when": 1802600100000,
       "tag": "0064_identite_mersis_sicil",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1802600200000,
+      "tag": "0065_name_en_libelles_anglais",
+      "breakpoints": true
     }
   ]
 }
