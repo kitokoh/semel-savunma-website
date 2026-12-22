@@ -38,3 +38,19 @@ forcée. La santé de SEMEL et de la base est relue après chaque retrait.
 Un résultat sous le seuil d'alerte après récupération ne veut pas dire que
 l'opération a été annulée. Mesurer de nouveau et ne jamais réduire le seuil
 de livraison pour contourner une alerte.
+
+## Estimer l’espace des APK
+
+Le diagnostic chiffré de capacité en mode `storage_breakdown` lit les
+métadonnées des fichiers. `apk` mesure le répertoire entier. `pairs`
+compte les paires Stock et Client non vides, sans liens ni partage
+d’inode, sur le même disque. `older` et `older_bytes` donnent le
+nombre et l’espace alloué des paires de plus de 72 heures, après
+exclusion de la paire active et des deux autres paires les plus récentes.
+Les liens actifs doivent viser la même révision. Si ces conditions ne
+peuvent pas être vérifiées, `pairs=unknown` remplace les estimations.
+
+Le rapport ne contient aucun nom de fichier ni identifiant de version.
+La date d’un fichier ne prouve ni sa signature ni sa disponibilité dans
+une sauvegarde. Vérifier ces éléments et les dépendances de retour arrière
+avant toute décision d’archivage. Ce contrôle ne modifie aucun APK.

@@ -79,7 +79,7 @@ jobs:
           [[ "$active" =~ ^/opt/semel/releases/[0-9a-f]{40}$ ]]
           [[ -f "$active/docker-compose.production.yml" ]]
           storage_report() {
-            local root device free used size path key value current
+            local root device free used size path key value current budget pairs mobile=''
             root="$(docker info --format '{{.DockerRootDir}}')"
             [[ "$root" == /var/lib/docker && -d "$root" && ! -L "$root" ]] || return 1
             device="$(stat -c %d -- "$root")" || return 1
@@ -87,9 +87,10 @@ jobs:
             [[ "$size:$used:$free" =~ ^[0-9]{1,19}:[0-9]{1,19}:[0-9]{1,19}$ ]] || return 1
             printf 'format=storage-v1\ntotal=%s\nused=%s\nfree=%s\n' "$size" "$used" "$free"
             for key in staging releases apk dumps mail logs; do
+              budget=3s
               case "$key" in
                 staging) path=/opt/semel/backup ;;
-                releases) path=/opt/semel/releases ;;
+                releases) path=/opt/semel/releases; budget=12s ;;
                 apk) path=/opt/semel/downloads/mobile ;;
                 dumps) path=/opt/semel/backups ;;
                 mail) path=/var/vmail/semel ;;
@@ -100,15 +101,57 @@ jobs:
                  current="$(stat -c %d -- "$path")"; then
                 if [[ "$current" != "$device" ]]; then
                   value=separate
-                elif value="$(timeout -k 1s 3s nice -n 19 du -sx -B1 -- "$path" | cut -f1)" &&
+                elif value="$(timeout -k 1s "$budget" nice -n 19 du -sx -B1 -- "$path" | cut -f1)" &&
                      [[ "$value" =~ ^[0-9]{1,19}$ ]]; then
-                  :
+                  if [[ "$key" == apk ]]; then mobile="$path"; fi
                 else
                   value=unknown
                 fi
               fi
               printf '%s=%s\n' "$key" "$value"
             done
+            # Read metadata only. An old pair is an estimate, never a removal order.
+            pairs=unknown
+            if [[ -n "$mobile" ]]; then
+              pairs="$(command timeout 4s python3 -I - "$mobile" <<'PY'
+          import os, re, stat, sys, time
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          store = root / "releases"
+          device = root.stat().st_dev
+          if not store.is_dir() or store.resolve(strict=True) != store or store.stat().st_dev != device:
+              sys.exit(1)
+          if not all((root / name).is_symlink() for name in ("latest.apk", "latest-client.apk")):
+              sys.exit(1)
+          active = re.fullmatch(r"releases/([a-f0-9]{40})\.apk", os.readlink(root / "latest.apk"))
+          if not active or os.readlink(root / "latest-client.apk") != f"releases/{active[1]}-client.apk":
+              sys.exit(1)
+          groups = {}
+          for entry in store.iterdir():
+              name = re.fullmatch(r"([a-f0-9]{40})(-client)?\.apk", entry.name)
+              if not name:
+                  continue
+              meta = entry.lstat()
+              if (stat.S_ISREG(meta.st_mode) and meta.st_size > 0 and meta.st_nlink == 1
+                      and meta.st_dev == device):
+                  groups.setdefault(name[1], []).append(meta)
+          if len(groups.get(active[1], [])) != 2:
+              sys.exit(1)
+          others = sorted(((max(m.st_mtime for m in pair), sum(m.st_blocks * 512 for m in pair))
+                           for revision, pair in groups.items() if revision != active[1] and len(pair) == 2),
+                          reverse=True)
+          # Keep the active pair and at least the two most recent alternatives.
+          cutoff = time.time() - 72 * 3600
+          old = [size for touched, size in others[2:] if touched < cutoff]
+          print(len(others) + 1, len(old), sum(old))
+          PY
+              )" || pairs=unknown
+            fi
+            if [[ "$pairs" =~ ^([0-9]{1,6})\ ([0-9]{1,6})\ ([0-9]{1,19})$ ]]; then
+              printf 'pairs=%s\nolder=%s\nolder_bytes=%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+            else
+              printf 'pairs=unknown\n'
+            fi
           }
           seal_report() {
             openssl pkeyutl -encrypt -pubin -keyform DER \
