@@ -261,6 +261,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const desktopSidebar = useRef<HTMLElement>(null);
   const [desktopNavOpen, setDesktopNavOpen] = useState(true);
   const desktopMenuLabel = desktopMenuCopy[locale][desktopNavOpen ? "hide" : "show"];
+  const [hideDesktopTooltip, setHideDesktopTooltip] = useState(false);
   const showAdminNav = user?.role === "admin";
   const adminLabels = trpc.adminInterfaceLabels.labels.useQuery({ locale }, {
     enabled: showAdminNav, retry: false, staleTime: 30_000,
@@ -372,25 +373,40 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>}
-            {showAdminNav && <button
-              type="button"
-              onClick={event => {
-                setDesktopNavOpen(!desktopNavOpen);
-                if (!desktopNavOpen && event.detail === 0) window.requestAnimationFrame(() => {
-                  const item = desktopSidebar.current?.querySelector<HTMLElement>('nav [aria-current="page"]')
-                    ?? desktopSidebar.current?.querySelector<HTMLElement>('nav a[href]');
-                  item?.focus();
-                });
-              }}
-              aria-label={desktopMenuLabel}
-              aria-expanded={desktopNavOpen}
-              aria-controls={desktopMenuId}
-              title={desktopMenuLabel}
-              className="hidden min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand lg:inline-flex">
-              {desktopNavOpen ? <PanelLeftClose className="size-5 rtl:rotate-180" aria-hidden="true" />
-                : <PanelLeftOpen className="size-5 rtl:rotate-180" aria-hidden="true" />}
-              <span className="hidden text-xs font-semibold xl:inline">{desktopMenuLabel}</span>
-            </button>}
+            {showAdminNav && <div className="group relative hidden shrink-0 lg:block"
+              onPointerEnter={() => setHideDesktopTooltip(false)}>
+              <button
+                type="button"
+                onClick={event => {
+                  setHideDesktopTooltip(true);
+                  setDesktopNavOpen(!desktopNavOpen);
+                  if (!desktopNavOpen && event.detail === 0) window.requestAnimationFrame(() => {
+                    const item = desktopSidebar.current?.querySelector<HTMLElement>('nav [aria-current="page"]')
+                      ?? desktopSidebar.current?.querySelector<HTMLElement>('nav a[href]');
+                    item?.focus();
+                  });
+                }}
+                onFocus={() => setHideDesktopTooltip(false)}
+                onKeyDown={event => {
+                  if (event.key === "Escape") setHideDesktopTooltip(true);
+                }}
+                aria-label={desktopMenuLabel}
+                aria-expanded={desktopNavOpen}
+                aria-controls={desktopMenuId}
+                className={cn("peer grid size-11 place-items-center rounded-xl border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                  desktopNavOpen
+                    ? "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-100"
+                    : "border-slate-800 bg-[#172747] text-white hover:bg-[#263f67]")}>
+                {desktopNavOpen ? <PanelLeftClose className="size-5 rtl:rotate-180" aria-hidden="true" />
+                  : <PanelLeftOpen className="size-5 rtl:rotate-180" aria-hidden="true" />}
+              </button>
+              {!hideDesktopTooltip && <span aria-hidden="true"
+                className="invisible absolute start-0 top-full z-10 w-max max-w-56 pt-1.5 group-hover:visible peer-focus-visible:visible">
+                <span className="block rounded-lg bg-[#172747] px-2.5 py-1.5 text-start text-xs font-medium leading-snug text-white shadow-md">
+                  {desktopMenuLabel}
+                </span>
+              </span>}
+            </div>}
             <h1 id={pageHeadingId} className="min-w-0 break-words font-display text-base font-semibold leading-tight tracking-tight text-[#152541] sm:text-xl">
               {pageTitle}
             </h1>

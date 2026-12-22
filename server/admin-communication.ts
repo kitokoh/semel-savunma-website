@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
 import { isSuperAdmin, superAdminProcedure } from "./permissions";
@@ -28,7 +30,46 @@ function checkDate(dueAt: string) {
 // without an explicitly scheduled, due, successfully claimed transport plan.
 startCommunicationWorker();
 
+// Deliberately ephemeral: no job, history, account disclosure, broadcasts or egress.
+const WEB_PROOF_TTL = 45_000;
+const WEB_PROOF_MAX = 100;
+const webProofStart = z.strictObject({ tab: z.uuidv4() });
+const webProofScope = webProofStart.extend({ id: z.uuidv4() });
+const webProofs = new Map<string, { id: string; tab: string; expiry: number; read: boolean }>();
+
+function findProof(owner: string, input: z.infer<typeof webProofScope>) {
+  const proof = webProofs.get(owner);
+  if (proof && proof.expiry <= Date.now()) webProofs.delete(owner);
+  return proof && proof.expiry > Date.now() && proof.tab === input.tab && proof.id === input.id ? proof : undefined;
+}
+
 export const adminCommunicationRouter = router({
+  startWebNotificationProof: adminProcedure.input(webProofStart).mutation(({ ctx, input }) => {
+    ctx.c?.header("Cache-Control", "private, no-store");
+    const now = Date.now();
+    for (const [owner, item] of webProofs) if (item.expiry <= now) webProofs.delete(owner);
+    if (webProofs.has(ctx.user.id) || webProofs.size >= WEB_PROOF_MAX)
+      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "WEB_NOTIFICATION_PROOF_BUSY" });
+    const id = randomUUID();
+    webProofs.set(ctx.user.id, { id, tab: input.tab, expiry: now + WEB_PROOF_TTL, read: false });
+    return { id };
+  }),
+  readWebNotificationProof: adminProcedure.input(webProofScope).mutation(({ ctx, input }) => {
+    ctx.c?.header("Cache-Control", "private, no-store");
+    const proof = findProof(ctx.user.id, input);
+    if (!proof || proof.read) return { received: false };
+    proof.read = true;
+    return { received: true };
+  }),
+  acknowledgeWebNotificationProof: adminProcedure.input(webProofScope).mutation(({ ctx, input }) => {
+    ctx.c?.header("Cache-Control", "private, no-store");
+    const proof = findProof(ctx.user.id, input);
+    if (!proof?.read) return { acknowledged: false };
+    // Keep a short cooldown until expiry, but consume the proof immediately.
+    proof.id = "";
+    return { acknowledged: true };
+  }),
+
   overview: adminProcedure.query(async ({ ctx }) => {
     try {
       const schedulerAvailable = canRunCommunicationScheduler();

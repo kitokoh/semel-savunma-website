@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronDown, Cookie, ExternalLink, KeyRound, Languages, LogOut } from "lucide-react";
+import { ChevronDown, Cookie, Copy, ExternalLink, KeyRound, Languages, LogOut } from "lucide-react";
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
@@ -12,6 +12,25 @@ const accountLabels = {
   ru: "Параметры аккаунта",
   uk: "Параметри облікового запису",
 };
+
+const copyEmailLabels = {
+  tr: { action: "Hesap e-postasını kopyala", unavailable: "Kopyalamak için e-posta adresini seçin." },
+  fr: { action: "Copier mon adresse e-mail", unavailable: "Sélectionnez l’adresse pour la copier." },
+  en: { action: "Copy my email address", unavailable: "Select the address to copy it." },
+  ar: { action: "نسخ عنوان بريدي الإلكتروني", unavailable: "حدّد العنوان لنسخه." },
+  ru: { action: "Скопировать мой адрес почты", unavailable: "Выделите адрес, чтобы скопировать его." },
+  uk: { action: "Скопіювати мою адресу пошти", unavailable: "Виділіть адресу, щоб скопіювати її." },
+} satisfies Record<Locale, { action: string; unavailable: string }>;
+
+export async function copyOwnEmail(email: string, clipboard: Pick<Clipboard, "writeText"> | undefined) {
+  if (!email || !clipboard) return false;
+  try {
+    await clipboard.writeText(email);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 type Profile = { name?: string | null; email?: string | null; role?: string | null };
 
@@ -33,16 +52,20 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, o
 }) {
   const { t, locale, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
+  const [copyResult, setCopyResult] = useState<"copied" | "unavailable">();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const firstAction = useRef<HTMLButtonElement>(null);
   const securityAction = useRef<HTMLButtonElement>(null);
+  const copyAction = useRef<HTMLButtonElement>(null);
   const groupId = useId();
-  const name = user.name || user.email || accountLabels[locale];
+  const email = user.email?.trim();
+  const name = user.name || email || accountLabels[locale];
+  const copyLabels = copyEmailLabels[locale];
 
   useEffect(() => {
     if (!open) return;
-    (securityAction.current ?? firstAction.current)?.focus();
+    (securityAction.current ?? copyAction.current ?? firstAction.current)?.focus();
     function onOutside(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
     }
@@ -63,7 +86,10 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, o
     }}>
     <button ref={trigger} type="button" aria-expanded={open} aria-controls={groupId}
       aria-label={`${accountLabels[locale]} : ${name}`}
-      onClick={() => setOpen(value => !value)}
+      onClick={() => {
+        setCopyResult(undefined);
+        setOpen(value => !value);
+      }}
       className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-white/[0.08] px-3 py-2 text-start text-paper transition hover:bg-white/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-soft">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand/30 text-xs font-bold text-white" aria-hidden="true">
         {name.slice(0, 1).toUpperCase()}
@@ -84,6 +110,19 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, o
         <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{t("profile.change")}</span>
       </button>}
+      {email && <div className="mb-1 border-b border-white/10 pb-1">
+        <p dir="ltr" className="select-text break-all px-2.5 py-1 text-start text-xs text-white/75 rtl:text-end">{email}</p>
+        <button ref={copyAction} type="button" className={action}
+          onClick={async () => {
+            setCopyResult(await copyOwnEmail(email, navigator.clipboard) ? "copied" : "unavailable");
+          }}>
+          <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{copyLabels.action}</span>
+        </button>
+        <p role="status" className={copyResult ? "px-2.5 pb-1 text-xs text-white/85" : "sr-only"}>
+          {copyResult === "copied" ? t("adm.copied") : copyResult === "unavailable" ? copyLabels.unavailable : ""}
+        </p>
+      </div>}
       <button ref={firstAction} type="button" className={action} onClick={() => {
         setOpen(false);
         if (trigger.current) onCookies(trigger.current);

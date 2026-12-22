@@ -1,3 +1,4 @@
+import AdminWebNotificationProof from "./AdminWebNotificationProof";
 import { useState, type FormEvent } from "react";
 import { Bell, CalendarDays, ClipboardList, FlaskConical, Mail, ScrollText } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -301,6 +302,7 @@ export default function AdminCommunication() {
         </ul>}
       </div>
       {showError(probe.error)}
+      <AdminWebNotificationProof />
     </section>}
     {tab==="history" && <section className={panel}>
       <ul className="space-y-2 text-sm">

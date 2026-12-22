@@ -63,3 +63,26 @@ plus toutes les 15 minutes et enregistre la prise avant tout contrôle.
 Un contrôle interrompu après cette prise n’est pas rejoué automatiquement.
 Aucun mode n’envoie, ne lit ou ne livre de courrier ou de notification
 externe. Les résultats se limitent au statut des connexions dans l’historique.
+
+## Recette web : serveur → onglet
+
+Dans **Administration → Communication → Tests**, choisir **Lancer le
+test dans cet onglet**. Garder cet onglet actif. La recette distingue :
+
+1. **Test accepté par le serveur** : le serveur a réservé un test purement
+   fictif, valable 45 secondes.
+2. **Notification de test reçue dans cet onglet** : une autre requête
+   authentifiée a effectivement reçu le signal du serveur. Le clic a
+   autorisé une tentative sonore ; seul l’utilisateur peut confirmer
+   qu’il a entendu le son sur son équipement.
+3. **Confirmation reçue par le serveur** : l’onglet a renvoyé un
+   acquittement accepté. Un résultat incomplet ne vaut pas confirmation.
+
+Le test appartient au compte administrateur connecté et à l’identifiant
+éphémère de cet onglet. Il n’accepte ni destinataire ni texte, ne
+déclenche aucun mécanisme Mailbox, ne contacte aucun fournisseur et ne
+touche ni les alertes mobiles ni les réglages. Aucun stockage durable,
+aucune diffusion à d’autres onglets ni envoi quand le navigateur est
+fermé. Une tentative maximum par compte pendant 45 secondes ; un
+redémarrage ou changement de processus pendant la recette l’interrompt.
+Ce contrôle ne prouve ni un flux WebSocket, ni SMTP, ni Firebase.

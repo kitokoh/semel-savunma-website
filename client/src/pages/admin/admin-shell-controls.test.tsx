@@ -3,7 +3,7 @@ import type { AnchorHTMLAttributes } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import { cookieConsentPresentation, openCookiePreferences } from "@/components/CookieConsent";
-import AdminAccountMenu, { dismissAccountOnEscape } from "./AdminAccountMenu";
+import AdminAccountMenu, { copyOwnEmail, dismissAccountOnEscape } from "./AdminAccountMenu";
 import { AdminNav, AdminShell, adminDrawerTabTarget, isAdminNavSelection } from "./AdminDashboard";
 
 const mock = vi.hoisted(() => ({
@@ -107,6 +107,37 @@ test("account disclosure exposes localized cookie, language and logout controls 
     expect(html).toContain(dictionary["nav.logout"]);
     expect(html.match(/<option\b/g)).toHaveLength(6);
   }
+});
+
+test("the optional account action displays and copies only the signed-in address", async () => {
+  const choices = new Set<string>();
+  for (const locale of LOCALES) {
+    mock.locale = locale;
+    const html = renderToStaticMarkup(<AdminAccountMenu
+      user={{ name: "Fixture office", email: "owner@example.test", role: "admin" }}
+      onLogout={mock.logout} onCookies={vi.fn()} onSecurity={vi.fn()} />);
+    const address = html.indexOf("owner@example.test");
+    const status = html.indexOf('role="status"');
+    const action = html.slice(address, status).match(/<span[^>]*>([^<]+)<\/span>/)?.[1];
+    expect(address).toBeGreaterThan(-1);
+    expect(action).toBeTruthy();
+    expect(html).toContain(DICTIONARIES[locale]["profile.change"]);
+    choices.add(action!);
+  }
+  expect(choices.size).toBe(LOCALES.length);
+
+  const noAddress = renderToStaticMarkup(<AdminAccountMenu user={{ name: "Fixture office" }}
+    onLogout={mock.logout} onCookies={vi.fn()} />);
+  expect(noAddress).not.toContain('role="status"');
+
+  const writeText = vi.fn(async () => {});
+  await expect(copyOwnEmail("", { writeText })).resolves.toBe(false);
+  expect(writeText).not.toHaveBeenCalled();
+  await expect(copyOwnEmail("owner@example.test", { writeText })).resolves.toBe(true);
+  expect(writeText).toHaveBeenCalledExactlyOnceWith("owner@example.test");
+  writeText.mockRejectedValueOnce(new Error("synthetic denied"));
+  await expect(copyOwnEmail("owner@example.test", { writeText })).resolves.toBe(false);
+  await expect(copyOwnEmail("owner@example.test", undefined)).resolves.toBe(false);
 });
 
 test("Escape dismisses an open profile without cascading to the drawer", () => {
@@ -250,9 +281,13 @@ test("the desktop sidebar has a named, keyboard-native disclosure without changi
   for (const locale of LOCALES) {
     mock.locale = locale;
     const html = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
-    const control = html.match(/<button type="button" aria-label="([^"]+)" aria-expanded="true" aria-controls="([^"]+)"[^>]+lg:inline-flex/);
+    const control = html.match(/<button type="button" aria-label="([^"]+)" aria-expanded="true" aria-controls="([^"]+)"[^>]+>([\s\S]*?)<\/button>/);
     expect(control?.[1]).toBeTruthy();
     expect(control?.[2]).toBeTruthy();
+    expect(control?.[3]).toMatch(/^<svg[^>]+aria-hidden="true"[\s\S]*<\/svg>$/);
+    expect(control?.[3]).not.toContain(control?.[1]);
+    expect(html).toContain("peer-focus-visible:visible");
+    expect(html).toContain(`>${control?.[1]}</span>`);
     expect(html).toContain('<aside id="' + control?.[2] + '"');
     expect(html).toContain("lg:ps-[264px]");
     expect(html).toContain('aria-haspopup="dialog" aria-expanded="false"');
@@ -261,5 +296,5 @@ test("the desktop sidebar has a named, keyboard-native disclosure without changi
   expect(labels.size).toBe(LOCALES.length);
   mock.role = "user";
   const denied = renderToStaticMarkup(<AdminShell>Not an admin</AdminShell>);
-  expect(denied).not.toMatch(/<button type="button" aria-label="[^"]+" aria-expanded="true" aria-controls="[^"]+"[^>]+lg:inline-flex/);
+  expect(denied).not.toMatch(/<button type="button" aria-label="[^"]+" aria-expanded="true" aria-controls="[^"]+"/);
 });
