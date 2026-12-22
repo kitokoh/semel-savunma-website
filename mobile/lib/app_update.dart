@@ -3,10 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:material_ui/material_ui.dart';
 
 import 'app_strings.dart';
 import 'app_update_policy.dart';
+import 'stock_api.dart';
 
 const _updateChannel = MethodChannel('com.semelsavunma/app_update');
 const _maxMetadata = 4096;
@@ -43,18 +45,33 @@ Future<Object?> _readManifest(String flavor) async {
   }
 }
 
-Future<AppUpdateStatus> _check() async {
+typedef _Update = ({AppUpdateStatus status, String? flavor, int? version});
+
+Future<_Update> _check() async {
+  const invalid = (
+    status: AppUpdateStatus.incompatible,
+    flavor: null,
+    version: null,
+  );
   try {
     final installed = await _updateChannel.invokeMapMethod<Object?, Object?>(
       'installed',
     );
-    if (installed == null) return AppUpdateStatus.incompatible;
+    if (installed == null) return invalid;
     final package = installed['package'];
     final flavor = updateFlavor(package is String ? package : null);
-    if (flavor == null) return AppUpdateStatus.incompatible;
-    return evaluateAppUpdate(installed, await _readManifest(flavor));
+    if (flavor == null) return invalid;
+    final manifest = await _readManifest(flavor);
+    final status = evaluateAppUpdate(installed, manifest);
+    return (
+      status: status,
+      flavor: flavor,
+      version: status == AppUpdateStatus.available
+          ? (manifest as Map)['versionCode'] as int
+          : null,
+    );
   } catch (_) {
-    return AppUpdateStatus.unavailable;
+    return (status: AppUpdateStatus.unavailable, flavor: null, version: null);
   }
 }
 
@@ -66,24 +83,38 @@ class AppUpdateCheck extends StatefulWidget {
 }
 
 class _AppUpdateCheckState extends State<AppUpdateCheck> {
+  static bool transferring = false;
+  CancelToken? cancel;
+  int? percent;
+  String? message;
   bool busy = false;
   AppUpdateStatus? status;
 
+  @override
+  void dispose() {
+    cancel?.cancel();
+    super.dispose();
+  }
+
   Future<void> _run() async {
     final s = AppStrings.of(context);
-    setState(() => busy = true);
+    setState(() {
+      busy = true;
+      message = null;
+      percent = null;
+    });
     final result = await _check();
     if (!mounted) return;
     setState(() {
       busy = false;
-      status = result;
+      status = result.status;
     });
-    if (result != AppUpdateStatus.available) return;
+    if (result.status != AppUpdateStatus.available) return;
     final open = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(s['updateAvailable']),
-        content: Text(s['updateBrowserExplanation']),
+        content: Text(s['updateExplanation']),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -91,42 +122,89 @@ class _AppUpdateCheckState extends State<AppUpdateCheck> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(s['updateOpenBrowser']),
+            child: Text(s['updateInstall']),
           ),
         ],
       ),
     );
-    if (open != true || !mounted) return;
+    if (open != true || !mounted || transferring) return;
+    transferring = true;
+    final token = CancelToken();
+    cancel = token;
+    setState(() {
+      busy = true;
+      percent = 0;
+    });
     try {
-      if (await _updateChannel.invokeMethod<bool>('openOfficialDownload') ==
-          true) {
-        return;
-      }
+      final path = await _updateChannel.invokeMethod<String>('updateCache');
+      if (path == null) throw const UpdateFailure('updateUnavailable');
+      if (!mounted) return;
+      await StockApi().downloadUpdate(
+        flavor: result.flavor!,
+        target: File(path),
+        cancel: token,
+        progress: (value) {
+          final next = (value * 100).floor();
+          if (mounted && percent != next) setState(() => percent = next);
+        },
+      );
+      if (!mounted || token.isCancelled) return;
+      final outcome = await _updateChannel.invokeMethod<String>(
+        'installVerified',
+        result.version,
+      );
+      message = switch (outcome) {
+        'opened' => 'updateOpened',
+        'permission' => 'updatePermission',
+        'incompatible' => 'updateIncompatible',
+        _ => 'updateUnavailable',
+      };
+    } on UpdateFailure catch (e) {
+      message = e.key;
     } catch (_) {
-      // No available browser; never try another origin or launch an installer.
+      message = 'updateUnavailable';
+    } finally {
+      transferring = false;
+      cancel = null;
+      if (mounted) {
+        setState(() {
+          busy = false;
+          percent = null;
+        });
+      }
     }
-    if (mounted) setState(() => status = AppUpdateStatus.unavailable);
   }
 
   @override
   Widget build(BuildContext context) {
     if (!Platform.isAndroid) return const SizedBox.shrink();
     final s = AppStrings.of(context);
-    final key = switch (status) {
-      AppUpdateStatus.unavailable => 'updateUnavailable',
-      AppUpdateStatus.current => 'updateCurrent',
-      AppUpdateStatus.incompatible => 'updateIncompatible',
-      AppUpdateStatus.available => 'updateAvailable',
-      null => null,
-    };
+    final key =
+        message ??
+        switch (status) {
+          AppUpdateStatus.unavailable => 'updateUnavailable',
+          AppUpdateStatus.current => 'updateCurrent',
+          AppUpdateStatus.incompatible => 'updateIncompatible',
+          AppUpdateStatus.available => 'updateAvailable',
+          null => null,
+        };
     return ListTile(
       leading: const Icon(Icons.system_update_outlined),
       title: Text(s['updateCheck']),
-      subtitle: key == null ? null : Text(s[key]),
+      subtitle: percent != null
+          ? Text("${s['updateInstall']} · $percent %")
+          : key == null
+          ? null
+          : Text(s[key]),
       trailing: busy
-          ? const SizedBox.square(
+          ? SizedBox.square(
               dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                value: percent == null || percent == 100
+                    ? null
+                    : percent! / 100,
+              ),
             )
           : const Icon(Icons.chevron_right),
       enabled: !busy,

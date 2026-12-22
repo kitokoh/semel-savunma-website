@@ -4,6 +4,12 @@ Les variantes Android partagent le projet Flutter et utilisent des identifiants 
 - **Client** — une fois connecté au [portail client](https://semelsavunma.com.tr/fr/hesabim/mobil), télécharger l’application via `/api/mobile/client/latest.apk`. Le compte du site permet de passer et suivre les commandes.
 - **Stock** — le [tableau de bord administrateur](https://semelsavunma.com.tr/fr/admin) propose Stock via `/api/admin/mobile/latest.apk` et Client via `/api/admin/mobile/client/latest.apk`. L’accès aux données du magasin dépend du rôle attribué dans l’administration.
 
+### Mises à jour depuis une application déjà installée
+
+La version 341 ouvre encore le navigateur. Installer une première fois la version signée qui inclut la mise à jour intégrée, sans désinstaller l’ancienne. Pour les mises à jour suivantes, ouvrir **Version** dans Client ou **Paramètres** dans Stock, puis **Rechercher des mises à jour**. La session de l’application suffit. Le téléchargement de Stock exige toujours un compte administrateur, celui de Client un compte client.
+
+Une fois le téléchargement confirmé, le fichier est enregistré dans le cache privé de l’application. Android vérifie le paquet, la signature et le numéro de version avant de proposer l’installation. Si le téléphone demande une autorisation pour cette source, la confirmer pour cette application puis valider l’installation. En cas de refus, vérifier les droits du compte. Si la session a expiré, se reconnecter dans l’application. Un fichier incomplet ou une réponse HTML ne peut pas lancer l’installation.
+
 Avant une mise à niveau, synchroniser les mouvements en attente sur chaque appareil. Les anciennes files sans identifiant de compte sont conservées mais ne sont pas envoyées automatiquement. Les nouvelles files sont propres à chaque opérateur. Après reconnexion, lancer la synchronisation depuis l’accueil. En cas de refus métier, vérifier la référence et la quantité avant de retirer le mouvement et de le saisir à nouveau.
 
 Chaque mouvement est enregistré dans la file chiffrée avant son envoi. Si l’application se ferme ou si la réponse se perd, synchroniser depuis l’accueil sans ressaisir le mouvement. Le même identifiant est réutilisé et les mouvements suivants restent dans leur ordre de saisie.

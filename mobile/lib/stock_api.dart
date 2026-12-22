@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'app_update_policy.dart';
 
 class StockApi {
   StockApi({String? baseUrl})
@@ -62,6 +64,41 @@ class StockApi {
   final Dio _dio;
 
   Future<bool> hasSession() => _storage.containsKey(key: _cookieKey);
+
+  Future<void> downloadUpdate({
+    required String flavor,
+    required File target,
+    required CancelToken cancel,
+    required void Function(double) progress,
+  }) async {
+    if (baseUrl != 'https://$canonicalUpdateHost') {
+      throw const UpdateFailure('updateUnavailable');
+    }
+    final path = switch (flavor) {
+      'client' => '/api/mobile/client/latest.apk',
+      'stock' => '/api/admin/mobile/latest.apk',
+      _ => throw const UpdateFailure('updateIncompatible'),
+    };
+    final opts = Options(
+      responseType: ResponseType.stream,
+      followRedirects: false,
+      headers: {'Accept': 'application/vnd.android.package-archive'},
+    );
+    await _attachCookie(opts);
+    if (opts.headers?['Cookie'] == null) {
+      throw const UpdateFailure('updateLogin');
+    }
+    final response = await _dio.get<ResponseBody>(path, options: opts, cancelToken: cancel);
+    final body = response.data;
+    if (body == null) throw const UpdateFailure('updateUnavailable');
+    try {
+      await saveUpdate(body, target, progress);
+    } catch (_) {
+      // Drop the HTTP response even for a rejected status before the first byte.
+      cancel.cancel();
+      rethrow;
+    }
+  }
 
   String get baseUrl => _dio.options.baseUrl;
   String absoluteUrl(String path) =>
@@ -313,6 +350,44 @@ class StockApi {
     }
     return pending.length;
   });
+}
+
+class UpdateFailure implements Exception {
+  const UpdateFailure(this.key);
+  final String key;
+}
+
+// Write only to the app's private cache. A partial transfer is never handed
+// to the Android package installer, even if another version was cached.
+Future<void> saveUpdate(ResponseBody body, File target, void Function(double) progress) async {
+  if (body.statusCode == 401) throw const UpdateFailure('updateLogin');
+  if (body.statusCode == 403) throw const UpdateFailure('updateDenied');
+  final headers = Headers.fromMap(body.headers);
+  final type = headers.value('content-type')?.split(';').first.trim().toLowerCase();
+  final length = int.tryParse(headers.value('content-length') ?? '') ?? 0;
+  if (body.statusCode != 200 || type != 'application/vnd.android.package-archive' ||
+      length < 1 || length > 192 * 1024 * 1024) {
+    throw const UpdateFailure('updateUnavailable');
+  }
+  final partial = File('${target.path}.part');
+  int received = 0;
+  try {
+    final file = await partial.open(mode: FileMode.write);
+    try {
+      await for (final bytes in body.stream.timeout(const Duration(seconds: 30))) {
+        received += bytes.length;
+        if (received > length) throw const UpdateFailure('updateUnavailable');
+        await file.writeFrom(bytes);
+        progress(received / length);
+      }
+    } finally {
+      await file.close();
+    }
+    if (received != length) throw const UpdateFailure('updateUnavailable');
+    await partial.rename(target.path);
+  } finally {
+    if (await partial.exists()) await partial.delete();
+  }
 }
 
 class AccessDenied extends ApiException {
