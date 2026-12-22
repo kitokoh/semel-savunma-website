@@ -38,6 +38,46 @@ const FSG = {
   6650: "electronique", 6680: "electronique", 6695: "electronique",
   // 12 : optique / visée
   1240: "electronique", 1260: "electronique",
+  // ── Extension du 22/12/2026 : FSG restés sans famille après le premier lot ──
+  // 53 : fixations, joints, roulements (complément du groupe)
+  5305: "mecanique", 5306: "mecanique", 5315: "mecanique", 5325: "mecanique",
+  5331: "mecanique", 5342: "mecanique", 5350: "mecanique", 5355: "mecanique",
+  5360: "mecanique", 5380: "mecanique", 5430: "mecanique",
+  // 30-31 : transmission, arbres, accouplements, courroies
+  3010: "mecanique", 3020: "mecanique", 3030: "mecanique", 3040: "mecanique",
+  3110: "mecanique", 3120: "mecanique", 3130: "mecanique", 3310: "mecanique",
+  // 12-14 : instruments de bord, visée, optique
+  1220: "electronique", 1285: "electronique", 1290: "electronique",
+  1377: "electronique", 1460: "mecanique", 1467: "mecanique",
+  // 24-26 : véhicules et matériel de servitude
+  2460: "mecanique", 2461: "mecanique", 2463: "mecanique", 2464: "mecanique",
+  2465: "mecanique", 2466: "mecanique", 2640: "mecanique",
+  // 42-48 : fluides, filtres, tuyauterie, moteurs hydrauliques
+  4140: "hydraulique", 4210: "hydraulique", 4240: "hydraulique", 4310: "hydraulique",
+  4320: "hydraulique", 4332: "hydraulique", 4520: "hydraulique", 4540: "hydraulique",
+  4610: "hydraulique", 4621: "hydraulique", 4810: "hydraulique",
+  // 58-63 : composants électriques et électroniques
+  5820: "electromecanique", 5835: "electromecanique", 5840: "electromecanique",
+  5855: "electromecanique", 5910: "electromecanique", 5925: "electromecanique",
+  5935: "electromecanique", 5945: "electromecanique", 5950: "electromecanique",
+  5961: "electromecanique", 5965: "electromecanique", 5970: "electromecanique",
+  5977: "electromecanique", 5980: "electromecanique", 5985: "electromecanique",
+  5990: "electromecanique", 5995: "electromecanique", 6010: "electromecanique",
+  6012: "electromecanique", 6020: "electromecanique", 6039: "electromecanique",
+  6105: "electromecanique", 6130: "electromecanique", 6210: "electronique",
+  6330: "electromecanique",
+  // 66 : instruments de mesure
+  6605: "electronique", 6620: "electronique", 6625: "electronique",
+  6635: "electronique", 6685: "electronique",
+  // divers (outillage, quincaillerie, matières)
+  5130: "mecanique", 5350: "mecanique", 8115: "structure", 8465: "structure",
+  9320: "structure", 9330: "structure", 9390: "structure", 9540: "structure",
+  1680: "mecanique", 1730: "mecanique", 2835: "moteur", 2915: "moteur",
+  2925: "moteur", 2935: "moteur", 3830: "mecanique", 4010: "mecanique",
+  // 10-12 : armes, munitions, instruments de bord (libellés relevés en base)
+  1005: "mecanique", 1015: "mecanique", 1025: "mecanique", 1040: "mecanique",
+  1090: "mecanique", 1265: "electronique", "0021": "electromecanique",
+  "0085": "electronique", "0330": "mecanique",
 };
 
 /** Libellés qui tranchent quand le FSG ne dit rien (mot-clé → famille). */
