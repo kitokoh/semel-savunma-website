@@ -4,7 +4,7 @@ import { auditLog, integrationSettings } from "../drizzle/schema";
 import { atomic, db } from "./_core/db";
 import {
   communicationAudit, planInput, planState, planMode, planStatusInput,
-  type CommunicationAudit, type PlannedCommunication,
+  storedProcessDraft, type CommunicationAudit, type PlannedCommunication, type ProcessDraft, type ProcessDraftState,
 } from "@shared/admin-communication";
 import type { z } from "zod";
 
@@ -172,4 +172,36 @@ export async function finishCommunicationProbe(id: string, event: Extract<Commun
     insert into ${auditLog} (action, entity, entity_id, after)
     select ${entry.action}, ${entry.entity}, ${id}, ${JSON.stringify(entry.after)}::jsonb from changed
   `);
+}
+
+// Separate owner-scoped namespace: scheduler claims only comm-plan:% + transport mode.
+// There is no date, active status, text or recipient. Retain a reset tombstone so
+// a stale tab cannot replace a restored/cleared draft using an old revision.
+const processDraftKey = (ownerId: string) => "comm-process-draft:" + ownerId;
+export async function readCommunicationProcessDraft(ownerId: string): Promise<ProcessDraftState> {
+  const result = await db.execute(sql`
+    select settings from ${integrationSettings}
+    where provider = ${processDraftKey(ownerId)} and updated_by = ${ownerId}::uuid
+  `);
+  if (result.rows.length === 0) return { draft: null, revision: null };
+  return storedProcessDraft.parse(result.rows[0].settings);
+}
+
+export async function changeCommunicationProcessDraft(
+  ownerId: string, expected: string | null, draft: ProcessDraft | null,
+): Promise<ProcessDraftState | null> {
+  const next = storedProcessDraft.parse({ revision: randomUUID(), draft });
+  const key = processDraftKey(ownerId);
+  const result = expected === null ? await db.execute(sql`
+    insert into ${integrationSettings} (provider, settings, updated_by)
+    values (${key}, ${JSON.stringify(next)}::jsonb, ${ownerId}::uuid)
+    on conflict (provider) do nothing returning provider
+  `) : await db.execute(sql`
+    update ${integrationSettings}
+    set settings = ${JSON.stringify(next)}::jsonb, updated_at = now()
+    where provider = ${key} and updated_by = ${ownerId}::uuid
+      and settings->>'revision' = ${expected}
+    returning provider
+  `);
+  return result.rows.length === 1 ? next : null;
 }

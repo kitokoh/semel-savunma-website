@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AppContext } from "./_core/context";
 import { adminCommunicationRouter } from "./admin-communication";
-import { auditCommunication, changeCommunicationPlan, createCommunicationPlan, listCommunication, setCommunicationScheduler, planCommunicationProbe } from "./admin-communication-storage";
+import { auditCommunication, changeCommunicationPlan, createCommunicationPlan, listCommunication, setCommunicationScheduler, planCommunicationProbe, readCommunicationProcessDraft, changeCommunicationProcessDraft } from "./admin-communication-storage";
 import { probeCommunicationTransports } from "./admin-communication-probes";
 import { communicationLocales, communicationModels, getCommunicationTemplate, type ProbeResults } from "@shared/admin-communication";
 
 vi.mock("./admin-communication-storage", () => ({
   auditCommunication: vi.fn(), changeCommunicationPlan: vi.fn(), createCommunicationPlan: vi.fn(), listCommunication: vi.fn(),
   communicationSchedulerEnabled: vi.fn().mockResolvedValue(false), setCommunicationScheduler: vi.fn(), planCommunicationProbe: vi.fn(),
+  readCommunicationProcessDraft: vi.fn(), changeCommunicationProcessDraft: vi.fn(),
 }));
 vi.mock("./admin-communication-probes", () => ({ probeCommunicationTransports: vi.fn() }));
 
@@ -92,4 +93,44 @@ test("automatic checks are separately opt-in, role-bounded, and never accept rec
   vi.mocked(planCommunicationProbe).mockResolvedValueOnce(row);
   expect(await superAdmin().planProbe({dueAt,confirmNoSend:true})).toEqual(row);
   expect(probeCommunicationTransports).not.toHaveBeenCalled();
+});
+
+test("inactive process drafts can be accessed and mutated only by their authenticated admin owner", async () => {
+  const other = "1b50af90-e459-4f7f-a503-51e07ff77a36";
+  const account = { account: adminId };
+  const revision = "bb9156f6-8b3d-4d39-bfbe-24897651598e";
+  const draft = { status: "draft", model: "accountAccess", channel: "email", timing: "manualReview" } as const;
+  const first = { ...account, revision: null, draft };
+  await expect(caller(null).processDraft(account)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(caller({ id: adminId, role: "user" }).saveProcessDraft(first)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const anotherAdmin = caller({ id: other, role: "admin" });
+  await expect(anotherAdmin.processDraft(account)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(anotherAdmin.saveProcessDraft(first)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(readCommunicationProcessDraft).not.toHaveBeenCalled();
+  expect(changeCommunicationProcessDraft).not.toHaveBeenCalled();
+  for (const invalid of [
+    {...draft, model: "quoteReceived"}, {...draft, model: "orderCreated"},
+    {...draft, status: "active"}, {...draft, recipient: "fixture@example.invalid"},
+    {...draft, body: "unsafe custom text"}, {...draft, enabled: true},
+    {...draft, dueAt: "2027-01-01T10:00:00Z"},
+  ]) {
+    await expect(superAdmin().saveProcessDraft({ ...first, draft: invalid as typeof draft })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }
+  expect(changeCommunicationProcessDraft).not.toHaveBeenCalled();
+  vi.mocked(changeCommunicationProcessDraft).mockResolvedValueOnce({ draft, revision });
+  expect(await superAdmin().saveProcessDraft(first)).toEqual({ draft, revision });
+  expect(changeCommunicationProcessDraft).toHaveBeenCalledWith(adminId, null, draft);
+  vi.mocked(readCommunicationProcessDraft).mockResolvedValueOnce({ draft, revision });
+  expect(await superAdmin().processDraft(account)).toEqual({ draft, revision });
+  expect(readCommunicationProcessDraft).toHaveBeenCalledWith(adminId);
+  vi.mocked(readCommunicationProcessDraft).mockResolvedValueOnce({ draft: null, revision: null });
+  expect(await anotherAdmin.processDraft({ account: other })).toEqual({ draft: null, revision: null });
+  expect(readCommunicationProcessDraft).toHaveBeenCalledWith(other);
+  vi.mocked(changeCommunicationProcessDraft).mockResolvedValueOnce({ draft: null, revision })
+    .mockResolvedValueOnce(null);
+  expect(await superAdmin().saveProcessDraft({ ...account, revision, draft: null })).toEqual({ draft: null, revision });
+  await expect(superAdmin().saveProcessDraft({ ...first, revision })).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(probeCommunicationTransports).not.toHaveBeenCalled();
+  expect(planCommunicationProbe).not.toHaveBeenCalled();
+  expect(createCommunicationPlan).not.toHaveBeenCalled();
 });
