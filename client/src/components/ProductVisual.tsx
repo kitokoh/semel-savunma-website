@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
+import { lensAt } from "@/lib/catalogue-lens";
 import { Box, Cog, Code2, Cpu, Droplet, SlidersHorizontal } from "lucide-react";
 
 type Props = {
@@ -7,6 +8,7 @@ type Props = {
   category: string;
   code?: string | null;
   className?: string;
+  magnify?: boolean;
 };
 
 const ICONS = {
@@ -31,8 +33,24 @@ const ICONS = {
  * La marque Semel est posée en filigrane discret sur le cadre, pas sur la
  * photo : elle ne masque aucune pièce et reste la même d'une fiche à l'autre.
  */
-export function ProductVisual({ src, alt, category, code, className = "" }: Props) {
+export function ProductVisual({ src, alt, category, code, className = "", magnify = false }: Props) {
   const [failed, setFailed] = useState(false);
+  const lens = useRef<HTMLSpanElement>(null);
+  const hideLens = () => { if (lens.current) lens.current.hidden = true; };
+  function inspect(event: PointerEvent<HTMLImageElement>) {
+    const glass=lens.current, image=event.currentTarget;
+    if (!glass || event.pointerType !== "mouse" || !image.complete) return hideLens();
+    const box=image.getBoundingClientRect();
+    const p=lensAt(box.width, box.height, image.naturalWidth, image.naturalHeight,
+      event.clientX-box.left, event.clientY-box.top);
+    if (!p) return hideLens();
+    glass.style.width=glass.style.height=p.size+"px";
+    glass.style.transform=`translate3d(${p.left}px,${p.top}px,0)`;
+    if (glass.hidden) glass.style.backgroundImage=`url("${image.currentSrc}")`;
+    glass.style.backgroundSize=`${p.width}px ${p.height}px`;
+    glass.style.backgroundPosition=`${p.imageX}px ${p.imageY}px`;
+    glass.hidden=false;
+  }
   const Icon = ICONS[category as keyof typeof ICONS] ?? Box;
 
   return (
@@ -65,7 +83,11 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="pv__photo absolute inset-0 z-[2] h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.03]"
+          onPointerEnter={magnify ? inspect : undefined}
+          onPointerMove={magnify ? inspect : undefined}
+          onPointerLeave={magnify ? hideLens : undefined}
+          onPointerCancel={magnify ? hideLens : undefined}
+          className={`pv__photo absolute inset-0 z-[2] h-full w-full object-contain ${magnify ? "cursor-zoom-in" : "transition-transform duration-500 group-hover:scale-[1.03]"}`}
         />
       ) : (
         <div role="img" aria-label={alt} className="relative z-[2] flex flex-col items-center justify-center gap-3 px-4 text-center">
@@ -76,6 +98,10 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
         </div>
       )}
 
+      {magnify && src && !failed && (
+        <span ref={lens} hidden aria-hidden="true" data-catalogue-lens=""
+          className="pointer-events-none absolute left-0 top-0 z-20 rounded-full bg-white bg-no-repeat shadow-[inset_0_0_0_2px_white,inset_0_0_0_3px_#1e487e80,0_4px_16px_#10244755]" />
+      )}
     </div>
   );
 }

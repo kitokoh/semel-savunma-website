@@ -406,10 +406,12 @@ export default function Products() {
                     <Reveal key={p.id} delay={Math.min(i, 6) * 40} className="h-full">
                       <article className="group flex h-full flex-col border border-hairline bg-white transition-shadow hover:shadow-[0_1px_0_0_var(--brand),0_12px_28px_-18px_rgba(15,23,42,0.35)]">
                         <div className="relative aspect-[16/10] overflow-hidden bg-paper-2">
-                          <span className="absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
+                          <span className="pointer-events-none absolute start-3 top-3 z-10 bg-ink/85 px-2 py-1 font-mono text-[0.5625rem] uppercase tracking-[0.12em] text-paper">
                             {t(`cat.cat.${p.category}` as "cat.cat.hydraulique")}
                           </span>
                           <ProductVisual
+                            magnify
+                            key={p.imageKey}
                             src={p.imageKey}
                             alt={pickLocalized(p, "name", locale)}
                             category={p.category}
