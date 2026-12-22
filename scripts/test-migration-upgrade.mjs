@@ -11,6 +11,7 @@ import { readMigrationFiles } from "drizzle-orm/migrator";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { migrateSafely } from "./migrate-catalogue-safely.mjs";
+import { classerFamilles } from "./classer-familles-kkairis.mjs";
 import pg from "pg";
 import { checkMigrationOrder } from "./migration-order.mjs";
 
@@ -164,6 +165,28 @@ async function verify(pool, folder, legacy = false) {
   assert.equal((await query("SELECT name_fr FROM products WHERE code='0330009367175'"))[0].name_fr, "Après,test");
   assert.deepEqual(await snapshot(), expected, "The second upgrade changed operator-managed data");
   await checkInventory();
+  // Use a disposable transaction for the operator's optional classification
+  // tool. It is never executed by the migration command itself.
+  await query("BEGIN");
+  try {
+    await query("UPDATE products SET category='structure' WHERE code='6105010752839'");
+    await query("UPDATE products SET updated_at=created_at+interval '1 hour' WHERE code='6105010921484'");
+    await query("UPDATE products SET category='mecanique', nsn='6105-00-000-0000', sort_order=3500, stock_code=code WHERE code='QA-NEW'");
+    const before = await classerFamilles(pool);
+    assert.equal(before.applied, 0);
+    assert.ok(before.candidates > 0);
+    const result = await classerFamilles(pool, {apply:true});
+    assert.equal(result.applied, before.candidates);
+    const assignments = await query("SELECT code, category FROM products WHERE code IN ('6105010752839','6105010921484','6105121515076','QA-NEW')");
+    assert.deepEqual(Object.fromEntries(assignments.map(r=>[r.code,r.category])), {
+      "6105010752839":"structure", "6105010921484":"mecanique",
+      "6105121515076":"electromecanique", "QA-NEW":"mecanique"
+    });
+    assert.equal((await classerFamilles(pool, {apply:true})).applied, 0);
+    console.log("Catalogue classification OK: import only, existing edits preserved, repeat run ignored.");
+  } finally {
+    await query("ROLLBACK");
+  }
   console.log("PostgreSQL 17 upgrade OK:", prefix, "to", journal.entries.length,
     "entries, hashes, dates, operator edits, new product and repeat run verified.",
     legacy ? "Original VDS history." : "Canonical history.");

@@ -38,8 +38,10 @@ FSG déjà mappé sur `mecanique` (2520, 2530, 2590, 2540, 5330, 5340, 3110, 304
 1. **272 fiches kkairis sans image** : 251 avec NSN et 21 sans NSN.
    La passe complète du 22/12/2026 sur les 281 fiches NSN rapprochées par page
    kkairis a échoué à 100 % — « aucune photo sur la page » : le fournisseur ne
-   publie plus ces visuels. Les 233 sans page et les 1 394 sans NSN restent hors
-   d'atteinte par cette voie ; le rapprochement par P/N a été tenté (0 résultat).
+   publie plus ces visuels. Sur l’ensemble du catalogue local, 1 907 fiches
+   sur 5 494 sont sans image principale, dont 514 avec NSN et 1 393 sans NSN.
+   Les 272 du lot ci-dessus sont comprises dans ce total. Le rapprochement par
+   P/N n’a apporté aucun résultat.
 2. **3 182 fiches sans couverture du lexique** — libellés NSN en majuscules
    (`HOSE ASSEMBLY,NONMETALLIC` 42×, `TUBE ASSEMBLY,METAL` 20×,
    `DISK,CLUTCH,VEHICULAR` 15×…). Règle du projet : pas de traduction inventée,
@@ -55,9 +57,14 @@ FSG déjà mappé sur `mecanique` (2520, 2530, 2590, 2540, 5330, 5340, 3110, 304
 
 ## Commandes
 
+Le rapport et l’application des familles se limitent désormais aux codes et
+rangs du fichier d’import 0061, encore en catégorie mécanique initiale et sans
+modification depuis la création. Revoir séparément les fiches déjà éditées.
+Ces opérations restent manuelles. Vérifier la base cible avant tout traitement.
+
 ```sh
 node scripts/veille-kkairis.mjs --sortie <fichier>      # veille → migration SQL
-./node_modules/.bin/drizzle-kit migrate                 # appliquer
+pnpm run db:migrate                                     # appliquer avec protection des fiches existantes
 ./node_modules/.bin/tsx scripts/source-kkairis-images.ts --limite N --dry-run
 node scripts/classer-familles-kkairis.mjs --rapport|--apply
 ./node_modules/.bin/tsx scripts/localiser-catalogue.ts --rapport|--apply

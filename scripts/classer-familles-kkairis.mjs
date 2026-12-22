@@ -1,6 +1,6 @@
 /**
- * Classe les fiches importées de kkairis (sort_order >= 3479, toutes en
- * `mecanique` par défaut) dans leur famille technique SEMEL, à partir du
+ * Classe les fiches de l'import 0061 restées dans leur catégorie initiale
+ * et non modifiées depuis leur création, à partir du
  * FSG (4 premiers chiffres du NSN, nomenclature fédérale) et du libellé.
  *
  *   node scripts/classer-familles-kkairis.mjs --rapport   # ce qui serait fait
@@ -11,11 +11,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Client } from "pg";
-
-const apply = process.argv.includes("--apply");
-const env = fs.readFileSync(path.resolve(".env"), "utf8");
-const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim().replace(/^["']|["']$/g, "");
 
 /** FSG → famille SEMEL. */
 const FSG = {
@@ -40,12 +37,11 @@ const FSG = {
   1240: "electronique", 1260: "electronique",
   // ── Extension du 22/12/2026 : FSG restés sans famille après le premier lot ──
   // 53 : fixations, joints, roulements (complément du groupe)
-  5305: "mecanique", 5306: "mecanique", 5315: "mecanique", 5325: "mecanique",
+  5305: "mecanique", 5306: "mecanique", 5325: "mecanique",
   5331: "mecanique", 5342: "mecanique", 5350: "mecanique", 5355: "mecanique",
   5360: "mecanique", 5380: "mecanique", 5430: "mecanique",
   // 30-31 : transmission, arbres, accouplements, courroies
-  3010: "mecanique", 3020: "mecanique", 3030: "mecanique", 3040: "mecanique",
-  3110: "mecanique", 3120: "mecanique", 3130: "mecanique", 3310: "mecanique",
+  3130: "mecanique", 3310: "mecanique",
   // 12-14 : instruments de bord, visée, optique
   1220: "electronique", 1285: "electronique", 1290: "electronique",
   1377: "electronique", 1460: "mecanique", 1467: "mecanique",
@@ -70,7 +66,7 @@ const FSG = {
   6605: "electronique", 6620: "electronique", 6625: "electronique",
   6635: "electronique", 6685: "electronique",
   // divers (outillage, quincaillerie, matières)
-  5130: "mecanique", 5350: "mecanique", 8115: "structure", 8465: "structure",
+  5130: "mecanique", 8115: "structure", 8465: "structure",
   9320: "structure", 9330: "structure", 9390: "structure", 9540: "structure",
   1680: "mecanique", 1730: "mecanique", 2835: "moteur", 2915: "moteur",
   2925: "moteur", 2935: "moteur", 3830: "mecanique", 4010: "mecanique",
@@ -99,37 +95,66 @@ function familleDe(nsn, nom) {
   return "mecanique";
 }
 
-const client = new Client({ connectionString: url });
-await client.connect();
-const { rows } = await client.query(
-  "select id, nsn, name_tr, category from products where sort_order >= 3479",
-);
-const changements = [];
-for (const row of rows) {
-  const fam = familleDe(row.nsn, row.name_tr);
-  if (fam !== row.category) changements.push({ ...row, nouvelle: fam });
-}
-const parFamille = {};
-for (const c of changements) parFamille[c.nouvelle] = (parFamille[c.nouvelle] || 0) + 1;
-
-console.log(`fiches kkairis : ${rows.length}`);
-console.log(`à reclasser : ${changements.length}`);
-console.log(parFamille);
-
-if (apply && changements.length) {
-  const groupes = new Map();
-  for (const c of changements) {
-    if (!groupes.has(c.nouvelle)) groupes.set(c.nouvelle, []);
-    groupes.get(c.nouvelle).push(c.id);
+// Le rang seul ne permet pas de distinguer une fiche ajoutée par un opérateur.
+// La migration est immuable. Refuser l'écriture si son format a changé.
+function importCodes() {
+  const file = new URL("../drizzle/migrations/0061_catalogue_kkairis.sql", import.meta.url);
+  const source = fs.readFileSync(file, "utf8");
+  const codes = new Map();
+  for (const match of source.matchAll(/^  \('([^']+)',.*?,true,(\d+)\)[,;]?\r?$/gm)) {
+    codes.set(match[1], Number(match[2]));
   }
-  for (const [fam, ids] of groupes) {
-    await client.query(
-      "update products set category = $1 where id = any($2::uuid[])",
-      [fam, ids],
+  if (codes.size !== 1919) throw new Error("Import 0061 incomplet ou illisible.");
+  return codes;
+}
+
+export async function classerFamilles(client, { apply = false } = {}) {
+  const codes = importCodes();
+  const { rows } = await client.query(
+    `SELECT id, code, nsn, name_tr, sort_order FROM products
+     WHERE code = ANY($1::text[]) AND stock_code = code
+       AND category = 'mecanique' AND updated_at = created_at`, [[...codes.keys()]],
+  );
+  const changes = [];
+  const counts = {};
+  for (const row of rows) {
+    if (codes.get(row.code) !== row.sort_order) continue;
+    const family = familleDe(row.nsn, row.name_tr);
+    if (family === "mecanique") continue;
+    changes.push({ ...row, family });
+    counts[family] = (counts[family] ?? 0) + 1;
+  }
+  let applied = 0;
+  if (apply && changes.length) {
+    // Une seule instruction. Revalider les critères sous verrou pour ne pas
+    // écraser la saisie éventuelle d'un opérateur entre lecture et écriture.
+    const result = await client.query(
+      `UPDATE products p SET category = c.family, updated_at = clock_timestamp()
+       FROM jsonb_to_recordset($1::jsonb)
+         AS c(id uuid, code text, nsn text, name_tr text, sort_order int, family text)
+       WHERE p.id = c.id AND p.code = c.code AND p.stock_code = c.code
+         AND p.category = 'mecanique' AND p.updated_at = p.created_at
+         AND p.nsn IS NOT DISTINCT FROM c.nsn AND p.name_tr = c.name_tr
+         AND p.sort_order = c.sort_order`, [JSON.stringify(changes)],
     );
+    applied = result.rowCount;
   }
-  console.log("appliqué :", [...groupes].map(([f, ids]) => `${f} ${ids.length}`).join(" · "));
-} else if (!apply) {
-  console.log("Rapport seul : relancer avec --apply pour écrire en base.");
+  return { candidates: changes.length, counts, applied };
 }
-await client.end();
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const env = fs.readFileSync(path.resolve(".env"), "utf8");
+  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim().replace(/^["']|["']$/g, "");
+  if (!url) throw new Error("DATABASE_URL absente du fichier .env");
+  const client = new Client({ connectionString: url });
+  await client.connect();
+  try {
+    const apply = process.argv.includes("--apply");
+    const result = await classerFamilles(client, { apply });
+    console.log("À reclasser", result.candidates, result.counts);
+    if (apply) console.log("Fiches reclassées", result.applied);
+    else console.log("Rapport seul. Relancer avec --apply pour écrire en base.");
+  } finally {
+    await client.end();
+  }
+}
