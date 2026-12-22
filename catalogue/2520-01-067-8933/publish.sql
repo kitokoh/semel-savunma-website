@@ -80,10 +80,13 @@ BEGIN
       'Top, 2520-01-061-5766 · SEMEL marking preview', 'في الأعلى 2520-01-061-5766 · نموذج ملصق SEMEL',
       'Сверху 2520-01-061-5766 · Пример маркировки SEMEL', 'Зверху 2520-01-061-5766 · Приклад маркування SEMEL');
     INSERT INTO public.media_blobs(media_id,data_base64,content_type) VALUES(media_id_new,payload,'image/webp');
-    UPDATE public.products SET image_key = '/media/'||media_id_new::text, updated_at=now()
-      WHERE id=upper_product.id AND nullif(btrim(image_key),'') IS NULL;
     media_id_new := gen_random_uuid();
   END IF;
+  -- Blank in SQL, but catalogue-photos.ts already resolves an existing cover.
+  -- Only restore this derived cover if it is blank or our exact upload.
+  UPDATE public.products SET image_key='/images/products/kkairis-nsn-2520-01-061-5766.jpg', updated_at=now()
+    WHERE id = upper_product.id AND (nullif(btrim(image_key),'') IS NULL OR
+      image_key = (SELECT url FROM public.media WHERE storage_key=upper_key));
   SELECT * INTO media_row FROM public.media WHERE storage_key = file_key;
   IF FOUND THEN
     IF media_row.folder IS DISTINCT FROM gallery OR media_row.url <> '/media/'||media_row.id::text OR
