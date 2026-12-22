@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { Brand } from "./SiteHeader";
-import { COMPANY } from "@/content/legal";
+import { companyContact } from "@/lib/company-contact";
 import { onSoundChange, play, setSoundEnabled, soundEnabled } from "@/lib/sound";
 
 /**
@@ -54,13 +54,8 @@ export default function SiteFooter() {
   const { t, locale } = useI18n();
   // Valeurs saisies dans Admin → Réglages, repli sur les constantes du site.
   const { read } = useCompany();
-  const ncage = read("company.ncage", COMPANY.ncage);
-  const taxNumber = read("contact.tax_number", COMPANY.taxNumber);
-  const legalName = read("company.legal", COMPANY.legalName);
-  const taxOffice = read("contact.tax_office", COMPANY.taxOffice);
-  const phone = read("contact.phone", COMPANY.phone);
-  const phoneHref = read("contact.phone", COMPANY.phoneHref).replace(/\s/g, "");
-  const email = read("contact.email", COMPANY.email);
+  const { ncage, taxNumber, taxOffice, legalName, phone, phoneHref, email, address, hours, mapsHref, mersis, sicil } =
+    companyContact(read, t("con.addressValue"), t("footer.hours"));
   const year = new Date().getFullYear();
 
   return (
@@ -76,6 +71,8 @@ export default function SiteFooter() {
               {[
                 { k: "NCAGE", v: ncage, accent: true },
                 { k: t("footer.taxNumber"), v: taxNumber, accent: false },
+                ...(mersis ? [{ k: "MERSİS", v: mersis, accent: false }] : []),
+                ...(sicil ? [{ k: "Sicil", v: sicil, accent: false }] : []),
                 { k: t("footer.nspa"), v: `NCAGE ${ncage}`, accent: false },
               ].map((row) => (
                 <div key={row.k} className="flex items-baseline justify-between gap-3 bg-ink px-2.5 py-1.5">
@@ -169,7 +166,7 @@ export default function SiteFooter() {
           <div>
             <h2 className="footer-head">{t("footer.contact")}</h2>
             <address className="space-y-2.5 text-sm not-italic">
-              <p className="whitespace-pre-line text-paper/60">{t("con.addressValue")}</p>
+              <a href={mapsHref} target="_blank" rel="noopener noreferrer" className="footer-link whitespace-pre-line">{address}</a>
               <p>
                 <a href={`tel:${phoneHref}`} className="footer-link" dir="ltr">
                   {phone}
@@ -190,7 +187,7 @@ export default function SiteFooter() {
                   {t("footer.whatsapp")} <span aria-hidden="true">↗</span>
                 </a>
               </p>
-              <p className="text-[0.8125rem] text-paper/50">{t("footer.hours")}</p>
+              <p className="text-[0.8125rem] text-paper/50">{hours}</p>
             </address>
           </div>
         </div>

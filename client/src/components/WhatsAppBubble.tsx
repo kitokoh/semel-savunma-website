@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
-import { COMPANY } from "@/content/legal";
+import { contactPhone } from "@/lib/company-contact";
 import { LOCALE_META, type Locale } from "@/i18n/dictionary";
 
 /**
@@ -56,7 +56,7 @@ function browserLocale(): Locale | null {
 export default function WhatsAppBubble() {
   const { locale, t, dir } = useI18n();
   const { read } = useCompany();
-  const phoneHref = read("contact.phone", COMPANY.phoneHref).replace(/[^\d+]/g, "");
+  const { phoneHref } = contactPhone(read);
 
   // La pastille s'ouvre une fois : elle ne doit pas gêner la lecture de la page.
   const [open, setOpen] = useState(false);

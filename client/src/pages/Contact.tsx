@@ -1,10 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link, useSearch } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import { PageHero, Reveal } from "@/components/ui-kit";
-import { COMPANY } from "@/content/legal";
+import { companyContact } from "@/lib/company-contact";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+
+const feedback = {
+  tr: ["En az 2 karakter girin.", "Geçerli bir e-posta adresi girin.", "En az 10 karakter yazın.", "Birkaç dakika sonra tekrar deneyin.", "Talebimin alındığına dair e-posta istiyorum.", "En fazla 40 karakter."],
+  fr: ["Indiquez au moins 2 caractères.", "Saisissez une adresse e-mail valide.", "Décrivez votre besoin en 10 caractères minimum.", "Réessayez dans quelques minutes.", "Recevoir un accusé de réception par e-mail.", "40 caractères maximum."],
+  en: ["Enter at least 2 characters.", "Enter a valid email address.", "Enter at least 10 characters.", "Try again in a few minutes.", "Email me a confirmation of my request.", "40 characters maximum."],
+  uk: ["Введіть принаймні 2 символи.", "Введіть дійсну адресу електронної пошти.", "Введіть принаймні 10 символів.", "Спробуйте ще раз за кілька хвилин.", "Надіслати мені підтвердження електронною поштою.", "До 40 символів."],
+  ru: ["Введите не менее 2 символов.", "Введите действительный адрес электронной почты.", "Введите не менее 10 символов.", "Повторите попытку через несколько минут.", "Получить подтверждение по электронной почте.", "Не более 40 символов."],
+  ar: ["أدخل حرفين على الأقل.", "أدخل عنوان بريد إلكتروني صالحًا.", "اكتب 10 أحرف على الأقل.", "حاول مجددًا بعد بضع دقائق.", "أرغب في تلقي تأكيد الاستلام عبر البريد الإلكتروني.", "40 حرفًا كحد أقصى."],
+} as const;
 
 type FormState = {
   fullName: string;
@@ -32,12 +42,11 @@ export default function Contact() {
   const { t, locale } = useI18n();
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
-  const email = read("contact.email", COMPANY.email);
-  const phone = read("contact.phone", COMPANY.phone);
-  const phoneHref = read("contact.phone", COMPANY.phoneHref).replace(/\s/g, "");
-  const taxOffice = read("contact.tax_office", COMPANY.taxOffice);
-  const taxNumber = read("contact.tax_number", COMPANY.taxNumber);
-  const ncage = read("company.ncage", COMPANY.ncage);
+  const { email, phone, phoneHref, address, hours, mapsHref, legalName, taxOffice, taxNumber, ncage, mersis, sicil } =
+    companyContact(read, t("con.addressValue"), t("footer.hours"));
+  const [shortName, invalidEmail, shortMessage, slowDown, receiptLabel, longCode] = feedback[locale];
+  const [contactReceipt, setContactReceipt] = useState(true);
+  const notice = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const search = useSearch();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -50,6 +59,18 @@ export default function Contact() {
 
   const delivery = trpc.quotes.deliveryStatus.useQuery();
   const submit = trpc.quotes.submit.useMutation();
+
+  useEffect(() => {
+    if (result || submitError) notice.current?.focus();
+  }, [result, submitError]);
+
+  function resetForm() {
+    setForm({ ...EMPTY, email: user?.email ?? "" });
+    setErrors({});
+    setSubmitError(null);
+    setResult(null);
+    submit.reset();
+  }
 
   // Pre-fill the reference when arriving from a catalogue card (?ref=SM-…).
   useEffect(() => {
@@ -69,19 +90,24 @@ export default function Contact() {
 
   function validate(): boolean {
     const next: Partial<Record<keyof FormState, string>> = {};
-    if (form.fullName.trim().length < 2) next.fullName = t("con.required");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) next.email = t("con.required");
-    if (form.message.trim().length < 10) next.message = t("con.required");
+    if (form.productCode.trim().length > 40) next.productCode = longCode;
+    if (form.fullName.trim().length < 2) next.fullName = shortName;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim())) next.email = invalidEmail;
+    if (form.message.trim().length < 10) next.message = shortMessage;
     setErrors(next);
-    return Object.keys(next).length === 0;
+    const [first] = Object.keys(next);
+    if (first) document.getElementById(first)?.focus();
+    return !first;
   }
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
+    if (submit.isPending) return;
     setSubmitError(null);
+    if (!validate()) return;
     submit.mutate(
       {
+        contactReceipt,
         fullName: form.fullName.trim(),
         company: form.company.trim() || null,
         email: form.email.trim(),
@@ -98,7 +124,7 @@ export default function Contact() {
           setForm(EMPTY);
         },
         onError: (err) => {
-          setSubmitError(err.message || t("con.errorGeneric"));
+          setSubmitError(err.data?.code === "TOO_MANY_REQUESTS" ? slowDown : t("con.errorGeneric"));
         },
       },
     );
@@ -120,16 +146,32 @@ export default function Contact() {
         image="/images/vehicle-detail.jpg"
       />
 
-      <section className="py-12 md:py-16">
+      <nav aria-label={t("con.directTitle")} className="border-b border-hairline bg-ink text-paper lg:hidden">
+        <div className="wrap grid grid-cols-4">
+          {[
+            { icon: Phone, label: t("con.phoneLabel"), href: "tel:" + phoneHref },
+            { icon: Mail, label: t("con.emailLabel"), href: "mailto:" + email },
+            { icon: MessageCircle, label: "WhatsApp", href: "https://wa.me/" + phoneHref.slice(1) },
+            { icon: MapPin, label: t("con.mapLabel"), href: mapsHref },
+          ].map(({ icon: Icon, label, href }) => (
+            <a key={href} href={href} target={href.startsWith("https:") ? "_blank" : undefined} rel="noopener noreferrer"
+              className="flex min-w-0 flex-col items-center gap-1.5 py-4 text-center text-[0.6875rem] leading-tight hover:bg-white/10">
+              <Icon size={19} aria-hidden="true" />
+              <span className="max-w-full [overflow-wrap:anywhere]">{label}</span>
+            </a>
+          ))}
+        </div>
+      </nav>
+      <section className="bg-paper-2 py-6 md:py-12">
         <div className="wrap grid gap-10 lg:grid-cols-[1.35fr_1fr] lg:gap-14">
           {/* ── FORM ── */}
           <Reveal>
-            <div className="border border-hairline bg-white p-6 md:p-8">
+            <div className="border border-hairline border-t-2 border-t-brand bg-white p-4 shadow-sm sm:p-7 md:p-8">
               <p className="eyebrow mb-2">{t("con.formEyebrow")}</p>
               <h2 className="display-sm mb-6 text-ink">{t("con.formTitle")}</h2>
 
               {result ? (
-                <div className="border border-brand/40 bg-brand/5 p-6">
+                <div ref={notice} tabIndex={-1} role="status" className="scroll-mt-28 border border-brand/40 bg-brand/5 p-6">
                   <div className="mb-3 flex h-10 w-10 items-center justify-center border border-brand text-brand">
                     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                       <path d="m5 13 4 4L19 7" />
@@ -151,17 +193,50 @@ export default function Contact() {
                     {result.emailSent ? t("con.successMailed") : t("con.successStored")}
                   </p>
 
-                  <button type="button" onClick={() => setResult(null)} className="btn btn--dark btn--sm mt-5">
+                  <button type="button" onClick={resetForm} className="btn btn--dark btn--sm mt-5">
                     {t("con.another")}
                   </button>
                 </div>
               ) : (
                 <form onSubmit={onSubmit} noValidate className="space-y-4">
                   {submitError && (
-                    <div role="alert" className="border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                    <div ref={notice} tabIndex={-1} role="alert" className="scroll-mt-28 border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
                       {submitError}
                     </div>
                   )}
+                  <p className="step-mark">{t("con.step1")}</p>
+                  <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+                    <div className="field">
+                      <label htmlFor="productCode">{t("con.productCode")}</label>
+                      <input
+                        id="productCode"
+                        name="productCode"
+                        maxLength={40}
+                        dir="ltr"
+                        value={form.productCode}
+                        onChange={(e) => set("productCode", e.target.value)}
+                        className="input font-mono"
+                        placeholder="5945-00-768-7083"
+                        aria-invalid={Boolean(errors.productCode)}
+                        aria-describedby={errors.productCode ? "productCode-error" : undefined}
+                      />
+                      {errors.productCode && <span id="productCode-error" className="text-xs text-destructive">{errors.productCode}</span>}
+                    </div>
+
+                    <div className="field">
+                      <label htmlFor="quantity">{t("con.quantity")}</label>
+                      <input
+                        id="quantity"
+                        name="quantity"
+                        maxLength={40}
+                        value={form.quantity}
+                        onChange={(e) => set("quantity", e.target.value)}
+                        className="input"
+                        placeholder="10"
+                      />
+                    </div>
+                  </div>
+
                   <p className="step-mark">{t("con.step2")}</p>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="field">
@@ -171,13 +246,15 @@ export default function Contact() {
                       <input
                         id="fullName"
                         name="fullName"
+                        maxLength={160}
                         value={form.fullName}
                         onChange={(e) => set("fullName", e.target.value)}
                         className={`input ${errors.fullName ? "input--error" : ""}`}
                         autoComplete="name"
-                        aria-invalid={Boolean(errors.fullName)}
+                        required aria-describedby={errors.fullName ? "fullName-error" : undefined}
+                      aria-invalid={Boolean(errors.fullName)}
                       />
-                      {errors.fullName && <span className="text-xs text-destructive">{errors.fullName}</span>}
+                      {errors.fullName && <span id="fullName-error" className="text-xs text-destructive">{errors.fullName}</span>}
                     </div>
 
                     <div className="field">
@@ -185,6 +262,7 @@ export default function Contact() {
                       <input
                         id="company"
                         name="company"
+                        maxLength={160}
                         value={form.company}
                         onChange={(e) => set("company", e.target.value)}
                         className="input"
@@ -199,15 +277,17 @@ export default function Contact() {
                       <input
                         id="email"
                         name="email"
+                        maxLength={254}
                         type="email"
                         dir="ltr"
                         value={form.email}
                         onChange={(e) => set("email", e.target.value)}
                         className={`input ${errors.email ? "input--error" : ""}`}
                         autoComplete="email"
-                        aria-invalid={Boolean(errors.email)}
+                        required aria-describedby={errors.email ? "email-error" : undefined}
+                      aria-invalid={Boolean(errors.email)}
                       />
-                      {errors.email && <span className="text-xs text-destructive">{errors.email}</span>}
+                      {errors.email && <span id="email-error" className="text-xs text-destructive">{errors.email}</span>}
                     </div>
 
                     <div className="field">
@@ -215,6 +295,7 @@ export default function Contact() {
                       <input
                         id="phone"
                         name="phone"
+                        maxLength={60}
                         type="tel"
                         dir="ltr"
                         value={form.phone}
@@ -229,6 +310,7 @@ export default function Contact() {
                       <input
                         id="country"
                         name="country"
+                        maxLength={80}
                         value={form.country}
                         onChange={(e) => set("country", e.target.value)}
                         className="input"
@@ -236,30 +318,6 @@ export default function Contact() {
                       />
                     </div>
 
-                    <div className="field">
-                      <label htmlFor="productCode">{t("con.productCode")}</label>
-                      <input
-                        id="productCode"
-                        name="productCode"
-                        dir="ltr"
-                        value={form.productCode}
-                        onChange={(e) => set("productCode", e.target.value)}
-                        className="input font-mono"
-                        placeholder="5945-00-768-7083"
-                      />
-                    </div>
-
-                    <div className="field">
-                      <label htmlFor="quantity">{t("con.quantity")}</label>
-                      <input
-                        id="quantity"
-                        name="quantity"
-                        value={form.quantity}
-                        onChange={(e) => set("quantity", e.target.value)}
-                        className="input"
-                        placeholder="10"
-                      />
-                    </div>
                   </div>
 
                   <p className="step-mark">{t("con.step3")}</p>
@@ -274,12 +332,13 @@ export default function Contact() {
                       onChange={(e) => set("message", e.target.value)}
                       className={`textarea ${errors.message ? "input--error" : ""}`}
                       placeholder={t("con.messagePh")}
+                      required aria-describedby={errors.message ? "message-error" : undefined}
                       aria-invalid={Boolean(errors.message)}
                       maxLength={4000}
                     />
                     <div className="flex items-baseline justify-between gap-2">
                       {errors.message ? (
-                        <span className="text-xs text-destructive">{errors.message}</span>
+                        <span id="message-error" className="text-xs text-destructive">{errors.message}</span>
                       ) : (
                         <span className="text-[0.6875rem] text-muted-foreground">{t("con.messagePh")}</span>
                       )}
@@ -289,12 +348,12 @@ export default function Contact() {
                     </div>
                   </div>
 
-                  {submit.isError && (
-                    <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                      {submit.error.message || t("con.errorGeneric")}
-                    </p>
-                  )}
 
+                  <label className="flex cursor-pointer items-start gap-3 bg-brand/5 p-3 text-sm text-ink">
+                    <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={contactReceipt}
+                      onChange={e => setContactReceipt(e.target.checked)} />
+                    {receiptLabel}
+                  </label>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
                     <span className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">
                       * {t("con.required")}
@@ -302,11 +361,7 @@ export default function Contact() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          setForm(EMPTY);
-                          setErrors({});
-                          setSubmitError(null);
-                        }}
+                        onClick={resetForm}
                         disabled={busy}
                         className="btn btn--ghost btn--sm text-ink"
                       >
@@ -361,7 +416,7 @@ export default function Contact() {
                     <span aria-hidden="true" className="contact-row__a">↗</span>
                   </a>
                   <a
-                    href="https://www.google.com/maps/search/?api=1&query=Tatl%C4%B1cak+Mahallesi+Mesnevi-1+Sokak+A+Blok+No+43+B+Karatay+Konya"
+                    href={mapsHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="contact-row"
@@ -389,7 +444,7 @@ export default function Contact() {
                   >
                     {copied ? t("con.copied") : t("con.copyEmail")}
                   </button>
-                  <span className="text-[0.6875rem] text-muted-foreground">{t("con.hoursLabel")} · {t("footer.hours")}</span>
+                  <span className="text-[0.6875rem] text-muted-foreground">{t("con.hoursLabel")} · {hours}</span>
                 </div>
               </div>
 
@@ -400,11 +455,11 @@ export default function Contact() {
                 <dl className="space-y-4 text-sm">
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.address")}</dt>
-                    <dd className="mt-0.5 whitespace-pre-line font-medium text-ink">{t("con.addressValue")}</dd>
+                    <dd className="mt-0.5 whitespace-pre-line font-medium text-ink">{address}</dd>
                   </div>
                   <div>
                     <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.hoursLabel")}</dt>
-                    <dd className="mt-0.5 font-medium text-ink">{t("footer.hours")}</dd>
+                    <dd className="mt-0.5 font-medium text-ink">{hours}</dd>
                   </div>
                 </dl>
 
@@ -413,7 +468,14 @@ export default function Contact() {
                   <p className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
                     {t("con.legalIds")}
                   </p>
-                  <dl className="mt-2 grid gap-1 text-xs text-muted-foreground">
+                  <p className="mt-2 text-sm font-semibold text-ink">{legalName}</p>
+                  <dl className="mt-3 grid gap-2 text-xs text-muted-foreground">
+                    {[["NCAGE", ncage], ["MERSİS", mersis], ["Sicil", sicil]].map(([label, value]) => value ? (
+                      <div key={label} className="flex flex-wrap gap-1.5">
+                        <dt>{label}</dt>
+                        <dd className="font-mono text-ink" dir="ltr">{value}</dd>
+                      </div>
+                    ) : null)}
                     <div className="flex gap-1.5">
                       <dt>{t("legal.taxOffice")}</dt>
                       <dd className="font-mono text-ink">{taxOffice}</dd>
