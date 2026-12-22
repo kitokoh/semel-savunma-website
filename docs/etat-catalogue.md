@@ -1,6 +1,14 @@
 # État du catalogue — 5 494 fiches
 
-Vérifié en base locale (`products`, fiches actives).
+Relevé du 22 décembre 2026 en base locale (`products`, fiches actives).
+Le catalogue public comptait 5 483 références lors de la livraison v2026.12.22-3.
+Le script de description est un outil manuel. Une fusion sur main ne copie
+aucune donnée locale sur le serveur.
+
+Pour examiner les descriptions manquantes, lancer `pnpm exec tsx scripts/decrire-fiches.ts --rapport`
+dans le dossier du projet après avoir vérifié la base sélectionnée. Le rapport
+laisse les fiches intactes. Le mode `--apply` remplit les champs vides et ignore
+une fiche qui change pendant le traitement. Refaire le rapport pour ces fiches.
 
 ## Ce qui est déjà en place
 
@@ -12,7 +20,7 @@ Vérifié en base locale (`products`, fiches actives).
 | Catégorie (famille) | 5494 / 5494 |
 | Photo principale | 3588 avec · 1906 sans |
 | NSN | 4085 avec · 1409 sans (1 313 ont un P/N) |
-| NSN en double | 98 groupes / 100 fiches en trop |
+| NSN en double | 98 groupes à vérifier individuellement |
 | Nom turc | 5494 / 5494 |
 | Nom français | 5494 / 5494 |
 | Nom anglais | 5258 / 5494 |
@@ -27,12 +35,12 @@ Vérifié en base locale (`products`, fiches actives).
 
 ## Ce qui reste
 
-1. **Photos** : 1906 fiches sans photo. Les deux sources connues ne répondent plus
-   (kkairis : 0 photo sur 3 essayées ; recherche web NSN : 0 sur 1). Le fournisseur ne publie
-   plus les visuels.
-2. **Doublons NSN** : 98 groupes, 100 fiches en trop — liste dans
-   `docs/doublons-nsn-a-valider.csv`. Aucune suppression sans votre accord.
-3. **Noms anglais** : 236 fiches sans `name_en` (libellés allemands, grecs,
-   références nues) — liste dans `docs/libelles-allemands-a-valider.csv`.
-4. **Noms russe / ukrainien** : 263 sans russe, 2051 sans ukrainien.
-5. **NSN manquant** : 1409 fiches sans NSN, dont 1 313 avec un P/N.
+1. Il reste **1 906 fiches sans photo** lors du relevé. Vérifier la référence,
+   la provenance et les droits d’utilisation avant d’intégrer une image.
+2. Examiner les **98 groupes de NSN** dans `docs/doublons-nsn-a-valider.csv`.
+   Plusieurs références peuvent partager un même NSN. Conserver les fiches
+   et leurs liens avec le stock et les commandes pendant la vérification.
+3. Le relevé local donne **236 fiches sans nom anglais**. Le fichier
+   `docs/libelles-allemands-a-valider.csv` couvre un sous-ensemble de ces cas.
+4. Il manque 263 noms en russe et 2 051 en ukrainien.
+5. Sur les 1 409 fiches sans NSN, 1 313 ont un P/N.

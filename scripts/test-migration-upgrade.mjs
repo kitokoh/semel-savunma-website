@@ -255,6 +255,45 @@ try {
   } finally {
     await historical.end();
   }
+  // Rehearse the optional description tool against two synthetic products.
+  // The first write simulates an editor saving the second row after the read.
+  await pool.query(`
+    CREATE SCHEMA description_qa;
+    CREATE TABLE description_qa.products AS TABLE public.products WITH NO DATA;
+    INSERT INTO description_qa.products(id, code, name_tr, active, spec_ar)
+      VALUES (gen_random_uuid(), 'QA-A', 'Sample A', true, 'Manual'),
+             (gen_random_uuid(), 'QA-B', 'Sample B', true, NULL);
+    CREATE FUNCTION description_qa.edit_second() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      UPDATE description_qa.products SET spec_en='Edited meanwhile' WHERE code='QA-B';
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER edit_second AFTER UPDATE ON description_qa.products
+      FOR EACH ROW WHEN (NEW.code='QA-A') EXECUTE FUNCTION description_qa.edit_second();
+  `);
+  const runDescriptions = (flag) => execFileSync(process.execPath,
+    ["--import", import.meta.resolve("tsx"), resolve("scripts/decrire-fiches.ts"), flag], {
+      // The application loads .env from cwd. Keep it in the empty QA workspace.
+      cwd: folder, stdio: "pipe", timeout: 60000,
+      env: { ...process.env, NODE_ENV: "test", DB_DRIVER: "tcp", VDS_MAIL_ENABLED: "false",
+        DATABASE_URL: `postgres://postgres:${password}@${address}/semel_qa?options=-csearch_path%3Ddescription_qa%2Cpublic` },
+    });
+  const sample = async () => (await pool.query(
+    "SELECT code,spec_en,spec_ar,spec_ru,spec_uk FROM description_qa.products ORDER BY code",
+  )).rows;
+  const initial = await sample();
+  runDescriptions("--rapport");
+  assert.deepEqual(await sample(), initial);
+  runDescriptions("--apply");
+  const [a,b] = await sample();
+  assert.ok(a.spec_en && a.spec_ru && a.spec_uk);
+  assert.equal(a.spec_ar, "Manual");
+  assert.deepEqual(b, { ...initial[1], spec_en: "Edited meanwhile" });
+  runDescriptions("--apply");
+  const [,recovered] = await sample();
+  assert.equal(recovered.spec_en, "Edited meanwhile");
+  assert.ok(recovered.spec_ar && recovered.spec_ru && recovered.spec_uk);
+  console.log("Description updates OK: report, concurrent edit, existing text and retry.");
   execFileSync(process.execPath, ["--import", "tsx", "scripts/test-quote-queue.mjs"], {
     stdio:"inherit", timeout:60000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",

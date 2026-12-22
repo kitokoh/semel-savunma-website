@@ -19,7 +19,7 @@
 import "../server/_core/load-env";
 import { db } from "../server/_core/db";
 import { products } from "../drizzle/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { loadCatalogueLexicon } from "../server/catalogue-terminologie";
 import { buildDescription, familyLabel, platformLabel, type CatLocale } from "../shared/catalogue-terminologie";
 
@@ -40,6 +40,7 @@ const NAME_COLUMN: Record<string, string> = {
 
 type Row = {
   id: string;
+  revision: string;
   code: string;
   name_tr: string | null;
   name_fr: string | null;
@@ -61,7 +62,7 @@ type Row = {
 async function main() {
   const lexicon = await loadCatalogueLexicon();
   const result = await db.execute(sql`
-    select id, code, name_tr, name_fr, name_en, name_ar, name_ru, name_uk,
+    select id, xmin::text as revision, code, name_tr, name_fr, name_en, name_ar, name_ru, name_uk,
            spec_en, spec_ar, spec_ru, spec_uk,
            platform, category, nsn, part_number, stock_code
     from products
@@ -70,10 +71,12 @@ async function main() {
         or spec_ar is null or spec_ar = ''
         or spec_ru is null or spec_ru = ''
         or spec_uk is null or spec_uk = '')
+    order by code
   `);
   // Le pilote renvoie les colonnes en snake_case : on les ramène aux noms du schéma.
   const rows = ((result.rows ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
     id: String(r.id),
+    revision: String(r.revision),
     code: String(r.code ?? ""),
     name_tr: (r.name_tr as string) ?? null,
     name_fr: (r.name_fr as string) ?? null,
@@ -93,7 +96,7 @@ async function main() {
   })) as Row[];
 
   let fiches = 0;
-  const updates: { id: string; values: Record<string, string> }[] = [];
+  const updates: { id: string; revision: string; values: Record<string, string> }[] = [];
 
   for (const row of rows) {
     const values: Record<string, string> = {};
@@ -115,7 +118,7 @@ async function main() {
         buildDescription({ name, family, platform, reference }, locale);
     }
     if (Object.keys(values).length) {
-      updates.push({ id: row.id, values });
+      updates.push({ id: row.id, revision: row.revision, values });
       fiches++;
     }
   }
@@ -131,14 +134,20 @@ async function main() {
 
   let written = 0;
   for (const update of updates) {
-    await db.update(products).set(update.values).where(eq(products.id, update.id));
-    written++;
+    // xmin identifie la version lue pendant ce traitement. Une modification
+    // concurrente, même sans mise à jour de updated_at, préserve la fiche entière.
+    const changed = await db.update(products).set(update.values).where(and(
+      eq(products.id, update.id),
+      sql`xmin::text = ${update.revision}`,
+    )).returning({ id: products.id });
+    written += changed.length;
   }
   console.log("\nFiches mises à jour :", written);
+  console.log("Fiches modifiées entre-temps, ignorées :", updates.length - written);
   process.exit(0);
 }
 
-main().catch((e) => {
-  console.error("Échec :", e instanceof Error ? e.message : e);
+main().catch(() => {
+  console.error("Échec de la génération des descriptions. Vérifiez la connexion et relancez le rapport.");
   process.exit(1);
 });
