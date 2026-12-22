@@ -56,14 +56,16 @@ Future<void> activityWorker() async {
 }
 
 class SemelStockApp extends StatefulWidget {
-  const SemelStockApp({super.key});
+  const SemelStockApp({super.key, this.api});
+  final StockApi? api;
   @override
   State<SemelStockApp> createState() => _SemelStockAppState();
 }
 
 class _SemelStockAppState extends State<SemelStockApp> {
-  final api = StockApi();
+  late final api = widget.api ?? StockApi();
   bool loading = true;
+  String? restoreError;
   bool signedIn = false;
   Map<String, dynamic>? identity;
   String role = 'viewer';
@@ -90,11 +92,37 @@ class _SemelStockAppState extends State<SemelStockApp> {
       savedLocale,
       WidgetsBinding.instance.platformDispatcher.locales,
     );
-    identity = await api.hasSession() ? await _identify() : null;
-    role = identity?['role']?.toString() ?? 'client';
-    signedIn = identity != null;
-    if (mounted) setState(() => loading = false);
-    if (signedIn) unawaited(PushNotifications.bind(api));
+    Map<String, dynamic>? restored;
+    String? error;
+    try {
+      if (await api.hasSession()) {
+        try {
+          restored = await _identify();
+        } catch (_) {
+          error = 'serverUnavailable';
+        }
+      }
+    } catch (_) {
+      // Never clear credentials or a pending movement queue to repair storage.
+      error = 'sessionUnavailable';
+    }
+    if (!mounted) return;
+    setState(() {
+      restoreError = error;
+      identity = restored;
+      role = restored?['role']?.toString() ?? 'client';
+      signedIn = restored != null;
+      loading = false;
+    });
+    if (signedIn && restored?['inventoryError'] == null) {
+      unawaited(PushNotifications.bind(api));
+    }
+  }
+
+  Future<void> _retrySession() async {
+    if (loading) return;
+    setState(() => loading = true);
+    await _restore();
   }
 
   Future<void> _setLocale(String code) async {
@@ -110,11 +138,19 @@ class _SemelStockAppState extends State<SemelStockApp> {
   Future<void> _login(String email, String password) async {
     await disableActivityJob();
     await api.login(email, password);
-    identity = await _identify();
+    try {
+      identity = await _identify();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => restoreError = 'serverUnavailable');
+      return;
+    }
     if (identity == null) throw const ApiException('Compte introuvable.');
     role = identity?['role']?.toString() ?? 'client';
     if (mounted) setState(() => signedIn = true);
-    unawaited(PushNotifications.bind(api));
+    if (identity?['inventoryError'] == null) {
+      unawaited(PushNotifications.bind(api));
+    }
   }
 
   Future<Map<String, dynamic>?> _identify() async {
@@ -135,15 +171,16 @@ class _SemelStockAppState extends State<SemelStockApp> {
         return {
           'user': Map<String, dynamic>.from(account),
           'role': 'viewer',
-          'inventoryError': detail,
+          'inventoryError': e is AccessDenied ? detail : '',
           'inventoryDenied':
+              e is AccessDenied ||
               lowerDetail.contains('403') ||
               lowerDetail.contains('forbidden') ||
               lowerDetail.contains('accès') ||
               lowerDetail.contains('permission'),
         };
       }
-    } catch (_) {
+    } on AccessDenied {
       return null;
     }
   }
@@ -212,10 +249,18 @@ class _SemelStockAppState extends State<SemelStockApp> {
     ),
     home: loading
         ? const _Splash()
+        : restoreError != null
+        ? WarehouseAccessNotice(
+            identity: const {},
+            error: '',
+            messageKey: restoreError,
+            onRetry: _retrySession,
+          )
         : signedIn && !clientBuild && identity?['inventoryError'] != null
         ? WarehouseAccessNotice(
             identity: identity ?? const {},
             error: identity?['inventoryError'].toString() ?? '',
+            onRetry: _retrySession,
             onLogout: _logout,
           )
         : signedIn
@@ -248,12 +293,16 @@ class WarehouseAccessNotice extends StatelessWidget {
     super.key,
     required this.identity,
     required this.error,
-    required this.onLogout,
+    this.onLogout,
+    this.onRetry,
+    this.messageKey,
   });
 
   final Map<String, dynamic> identity;
   final String error;
-  final Future<void> Function() onLogout;
+  final Future<void> Function()? onLogout;
+  final Future<void> Function()? onRetry;
+  final String? messageKey;
 
   @override
   Widget build(BuildContext context) {
@@ -272,16 +321,18 @@ class WarehouseAccessNotice extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.inventory_2_outlined,
+                      Icon(
+                        messageKey != null
+                            ? Icons.lock_outline
+                            : Icons.inventory_2_outlined,
                         color: _blue,
                         size: 46,
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        s[identity['inventoryDenied'] == true
+                        s[messageKey ?? (identity['inventoryDenied'] == true
                             ? 'warehouseAccessNeeded'
-                            : 'serverUnavailable'],
+                            : 'serverUnavailable')],
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: _ink,
@@ -310,11 +361,20 @@ class WarehouseAccessNotice extends StatelessWidget {
                         style: const TextStyle(color: _muted, fontSize: 11),
                       ),
                       const SizedBox(height: 18),
-                      OutlinedButton.icon(
-                        onPressed: onLogout,
-                        icon: const Icon(Icons.logout),
-                        label: Text(s['logout']),
-                      ),
+                      if (onRetry != null)
+                        FilledButton.icon(
+                          onPressed: onRetry,
+                          icon: const Icon(Icons.refresh),
+                          label: Text(s['retrySession']),
+                        ),
+                      if (onLogout != null) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: onLogout,
+                          icon: const Icon(Icons.logout),
+                          label: Text(s['logout']),
+                        ),
+                      ],
                     ],
                   ),
                 ),

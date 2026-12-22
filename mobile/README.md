@@ -1,18 +1,24 @@
 # Semel Client et Semel Stock
 
 Les variantes Android partagent le projet Flutter et utilisent des identifiants distincts.
-- **Client** — espace web `/hesabim`, téléchargement facultatif via `/media/semel-client.apk` avec une session client et une commande en production, expédiée ou livrée. Le compte du site permet de passer et suivre les commandes.
-- **Stock** — tableau de bord administrateur, `/api/admin/mobile/latest.apk`. L’accès aux données dépend du rôle magasin ou administrateur.
+- **Client** — une fois connecté au [portail client](https://semelsavunma.com.tr/fr/hesabim/mobil), télécharger l’application via `/api/mobile/client/latest.apk`. Le compte du site permet de passer et suivre les commandes.
+- **Stock** — le [tableau de bord administrateur](https://semelsavunma.com.tr/fr/admin) propose Stock via `/api/admin/mobile/latest.apk` et Client via `/api/admin/mobile/client/latest.apk`. L’accès aux données du magasin dépend du rôle attribué dans l’administration.
 
 Avant une mise à niveau, synchroniser les mouvements en attente sur chaque appareil. Les anciennes files sans identifiant de compte sont conservées mais ne sont pas envoyées automatiquement. Les nouvelles files sont propres à chaque opérateur. Après reconnexion, lancer la synchronisation depuis l’accueil. En cas de refus métier, vérifier la référence et la quantité avant de retirer le mouvement et de le saisir à nouveau.
 
 Chaque mouvement est enregistré dans la file chiffrée avant son envoi. Si l’application se ferme ou si la réponse se perd, synchroniser depuis l’accueil sans ressaisir le mouvement. Le même identifiant est réutilisé et les mouvements suivants restent dans leur ordre de saisie.
 
-Les APK actuels utilisent une signature de test. Pour une diffusion durable, configurer une clé de signature stable dans le système de compilation.
+## Retrouver son accès
+
+Si la lecture de la session échoue, déverrouiller le téléphone et choisir **Réessayer**. Si le serveur est indisponible, vérifier le réseau puis réessayer. Une session expirée ramène à la connexion. Si Stock signale un accès refusé, faire contrôler les droits du compte indiqué, puis réessayer. La reprise vérifie la session et les droits sur le serveur avant d’ouvrir le magasin. Elle ne soumet aucun mouvement.
+
+## Tester les deux variantes
+
+Les commandes locales produisent des APK de test. Pour mettre à jour un appareil déjà en service, utiliser les APK signés de la livraison GitHub, disponibles dans les espaces ci-dessus. Si Android refuse la mise à niveau, conserver les données de l’application et vérifier le certificat et le numéro de version avec le responsable de la livraison.
 
 ```powershell
-flutter test --flavor client
-flutter test --flavor stock
+flutter test --flavor client --dart-define=EXPECTED_APP=client
+flutter test --flavor stock --dart-define=EXPECTED_APP=stock
 flutter build apk --release --flavor client
 flutter build apk --release --flavor stock
 ```

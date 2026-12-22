@@ -293,6 +293,8 @@ class AppStrings {
       'permissionDenied':
           'Доступ заборонено. Перевірте права доступу до складу.',
       'serverUnavailable': 'Сервер недоступний',
+      'sessionUnavailable': 'Не вдалося прочитати дані сеансу. Розблокуйте пристрій і повторіть спробу. Не видаляйте застосунок і не очищайте його дані.',
+      'retrySession': 'Спробувати ще раз',
       'published': 'Опубліковано',
       'saveProduct': 'Зберегти товар',
     },
@@ -564,6 +566,8 @@ class AppStrings {
       'permissionDenied':
           'Accès refusé. Vérifiez votre compte et son accès au magasin.',
       'serverUnavailable': 'Le serveur est momentanément indisponible.',
+      'sessionUnavailable': 'Impossible de lire la session. Déverrouillez le téléphone et réessayez. Conservez l’application et ses données.',
+      'retrySession': 'Réessayer',
     },
     'en': {
       'svc_support': 'Messages and returns',
@@ -816,6 +820,8 @@ class AppStrings {
       'permissionDenied':
           'Access denied. Check your account and warehouse access.',
       'serverUnavailable': 'The server is temporarily unavailable.',
+      'sessionUnavailable': 'Unable to read your session. Unlock your phone and try again. Keep the app installed and do not clear its data.',
+      'retrySession': 'Try again',
       'actionOpening': 'Opening stock',
       'actionReceipt': 'Receipt',
       'actionProduction': 'Production output',
@@ -1083,6 +1089,8 @@ class AppStrings {
       'permissionDenied':
           'Erişim reddedildi. Hesabınızı ve depo yetkinizi kontrol edin.',
       'serverUnavailable': 'Sunucu geçici olarak kullanılamıyor.',
+      'sessionUnavailable': 'Oturum bilgileri okunamadı. Telefonun kilidini açıp tekrar deneyin. Uygulamayı kaldırmayın veya verilerini silmeyin.',
+      'retrySession': 'Tekrar dene',
       'actionOpening': 'Açılış stoğu',
       'actionReceipt': 'Mal kabul',
       'actionProduction': 'Üretim girişi',
