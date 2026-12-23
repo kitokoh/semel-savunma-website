@@ -10,6 +10,7 @@ import { readIntegration, saveIntegration } from "./services/integration-setting
 import { decodePhoto, families, models, nameFields, nsn, photo, prepareCataloguePhoto, references } from "./services/catalogue-photo";
 import { invalidateSitemapCache } from "./seo";
 import { uniformiserVisuel } from "./visuel-service";
+import { FAMILY_VISUALS, familyVisualKey, isFamilyVisual } from "../shared/catalogue-visuals";
 import { displayPhoto } from "./catalogue-photos";
 
 const provider="catalogue.openai" as const;
@@ -34,7 +35,7 @@ export async function studioMatches(codes:string[]) {
     inArray(products.code,[...codes,...compact]),inArray(products.stockCode,[...codes,...compact])
   ));
   return codes.map(n=>({nsn:n,matches:result.filter(p=>(!!p.nsn&&p.nsn.replace(/[^0-9]/g,"")===numbers(n))||[p.code,p.stockCode].some(c=>c&&numbers(c)===numbers(n)))
-    .map(p=>({...displayPhoto(p),available:p.active && (!p.nsn || numbers(p.nsn)===numbers(n))}))}));
+    .map(p=>({...displayPhoto(p),hasStoredPhoto:!!p.imageKey?.trim()&&!isFamilyVisual(p.imageKey),available:p.active && (!p.nsn || numbers(p.nsn)===numbers(n))}))}));
 }
 
 // A single atomic batch across both drivers. No update to an existing product's
@@ -75,8 +76,8 @@ export async function publishStudioPhoto(input:z.infer<typeof photoRequest>, act
               size:decoded.bytes.length,uploadedBy:actor.id,altTr:names.nameTr,altFr:names.nameFr,
               altEn:names.nameEn,altUk:names.nameUk,altRu:names.nameRu,altAr:names.nameAr}),
             d.insert(mediaBlobs).values({mediaId:id,contentType:decoded.type,dataBase64:decoded.base64}),
-            ...(existing ? (existing.imageKey ? [] : [d.update(products).set({imageKey:url,updatedAt:new Date()})
-              .where(and(eq(products.id,productId),eq(products.active,true),sql`nullif(btrim(${products.imageKey}),'') is null`))])
+            ...(existing ? (existing.hasStoredPhoto ? [] : [d.update(products).set({imageKey:url,updatedAt:new Date()})
+              .where(and(eq(products.id,productId),eq(products.active,true),or(sql`nullif(btrim(${products.imageKey}),'') is null`, inArray(products.imageKey,FAMILY_VISUALS.map(f=>familyVisualKey(f)!)))))])
               : [d.insert(products).values({id:productId,code,nsn:part.nsn,category:part.category,
                 ...names,imageKey:url,platform:"Diğer Ürünler",categorySlugs:["diger-urunler"],active:true})])
           ];

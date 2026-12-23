@@ -554,6 +554,20 @@
       "when": 1803700000000,
       "tag": "0076_reviewed_product_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1803800000000,
+      "tag": "0077_uk_verified_130",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1803900000000,
+      "tag": "0078_restore_verified_valve_photo",
+      "breakpoints": true
     }
   ]
 }

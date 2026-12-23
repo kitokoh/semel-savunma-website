@@ -50,3 +50,12 @@ it("hides unverified search hits without touching the reference or operator uplo
   const upload = {...row,imageKey:"/media/web-nsn-reviewed.jpg"};
   expect(detailPhotos(upload).imageKey).toBe(upload.imageKey);
 });
+
+it("does not zoom or store category graphics as product photos", () => {
+  const visual = {nsn:null,imageKey:"/images/products/categorie-mecanique.jpg"};
+  expect(displayPhoto(visual).imageKey).toBeNull();
+  expect(detailPhotos(visual).imageKey).toBeNull();
+  expect(detailPhotos({...visual,nsn}).imageKey).toBe(base + ".jpg");
+  const upload = {...visual,imageKey:"/images/products/categorie-custom.jpg"};
+  expect(displayPhoto(upload)).toBe(upload);
+});

@@ -1,3 +1,4 @@
+import { isFamilyVisual } from "../shared/catalogue-visuals";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -55,13 +56,14 @@ function unverified(key:string|null) {
 
 export function displayPhoto<T extends ProductImage>(row: T): DisplayProduct<T> {
   if (unverified(row.imageKey)) return { ...row, imageKey:null };
-  if (row.imageKey?.trim()) return row;
+  if (row.imageKey?.trim() && !isFamilyVisual(row.imageKey)) return row;
+  if (isFamilyVisual(row.imageKey)) return { ...row, imageKey: matchingPhotos({ ...row, imageKey:null })[0] ?? null };
   const imageKey = matchingPhotos(row)[0];
   return imageKey ? { ...row, imageKey } : row;
 }
 
 export function detailPhotos<T extends ProductImage>(row: T): DisplayProduct<T> & { otherPhotos: string[] } {
   if (unverified(row.imageKey)) return { ...row, imageKey:null, otherPhotos:[] };
-  const [first, ...otherPhotos] = matchingPhotos(row);
-  return { ...row, imageKey: first ?? row.imageKey, otherPhotos };
+  const [first, ...otherPhotos] = matchingPhotos(isFamilyVisual(row.imageKey) ? {...row,imageKey:null} : row);
+  return { ...row, imageKey: first ?? (isFamilyVisual(row.imageKey) ? null : row.imageKey), otherPhotos };
 }

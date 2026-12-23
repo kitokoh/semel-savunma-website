@@ -16,7 +16,7 @@ const ukrainian = new Map([
   ["HOSE ASSY", "Шланг у зборі"],
   ["HORTUM TERTIBATI, METALIK OLMAYAN", "Неметалевий шланг у зборі"],
   ["HORTUM MONTAJI, METALIK OLMAYAN", "Неметалевий шланг у зборі"],
-  ["GEAR,HELICAL", "Косозубе зубчасте колесо"],
+  ["GEAR,HELICAL", "Косозубе колесо"],
   ["CABLE ASSEM", "Кабель у зборі"],
   ["VALVE,CHECK", "Зворотний клапан"],
   ["FILTRE, SIVI", "Фільтр рідини"],
@@ -26,7 +26,10 @@ const ukrainian = new Map([
 // word-by-word rendering may reverse the meaning of a technical name.
 export function propose(code:string, locale:Language, source:string, current:string|null, terms: Map<string,TermEntry>): Proposal | null {
   const key = normalizeTerm(source);
-  const proposed = locale === "uk" ? ukrainian.get(key) : terms.get(key)?.[field[locale]]?.trim();
+  const proposed = locale === "uk"
+    ? (code === "2520123038636" && key === normalizeTerm("SILINDIR")
+      ? "Головний циліндр зчеплення" : ukrainian.get(key))
+    : terms.get(key)?.[field[locale]]?.trim();
   if (!source.trim() || !proposed || proposed === current?.trim() || proposed === source.trim()) return null;
   return {code,locale,source,current,proposed};
 }

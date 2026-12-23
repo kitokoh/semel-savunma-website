@@ -1,3 +1,4 @@
+import { describeProduct } from "./catalogue-descriptions";
 import { detailPhotos, displayPhoto } from "./catalogue-photos";
 import { purchaseStatuses } from "../shared/mobile";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
@@ -88,7 +89,8 @@ export async function listInventoryProducts(term?: string, limit = 50, offset = 
   const search = inventorySearch(term);
   const rows = await db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
     barcode: products.barcode, partNumber: products.partNumber, alternates: products.alternates,
-    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, nameUk: products.nameUk, imageKey: products.imageKey })
+    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, nameUk: products.nameUk, imageKey: products.imageKey,
+    category: products.category })
     .from(products).where(and(eq(products.active, true), search?.filter))
     .orderBy(...(search ? [search.exactFirst] : []), asc(products.code)).limit(limit).offset(offset);
   return rows.map(displayPhoto);
@@ -446,7 +448,7 @@ export async function listProductsPaged(query: ProductQuery) {
     db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
   ]);
 
-  return { items: items.map(displayPhoto), total: counted?.n ?? 0, page, pageSize };
+  return { items: items.map(row => displayPhoto(describeProduct(row))), total: counted?.n ?? 0, page, pageSize };
 }
 
 /**
@@ -522,7 +524,7 @@ export async function getProductByCode(code: string) {
     .from(products)
     .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
     .limit(1);
-  if (row) return detailPhotos(row);
+  if (row) return detailPhotos(describeProduct(row));
 
   // Adresses d'origine : le site publiait `/urun/<nom-du-produit>-nsn-<NSN>`
   // (ex. `muhafaza-ve-vana-grubu-nsn-1015-00-566-3825`). On extrait le NSN du
@@ -534,7 +536,7 @@ export async function getProductByCode(code: string) {
       .from(products)
       .where(and(eq(products.active, true), eq(products.nsn, nsn[0])))
       .limit(1);
-    if (legacy) return detailPhotos(legacy);
+    if (legacy) return detailPhotos(describeProduct(legacy));
   }
   // Adresses d'origine de la forme `/urun/<nom>-pn-<P/N>-<id>` : le P/N est
   // publié dans `part_number` (souvent une liste « 3912004, 12713754 »).
@@ -555,7 +557,7 @@ export async function getProductByCode(code: string) {
           ),
         )
         .limit(1);
-      if (legacy) return detailPhotos(legacy);
+      if (legacy) return detailPhotos(describeProduct(legacy));
     }
   }
 
@@ -571,7 +573,7 @@ export async function getProductByCode(code: string) {
         ),
       )
       .limit(1);
-    if (legacy) return detailPhotos(legacy);
+    if (legacy) return detailPhotos(describeProduct(legacy));
   }
   return null;
 }
@@ -1343,6 +1345,7 @@ export async function listFavoritesWithProducts(userId: string) {
       nameRu: products.nameRu,
       nameUk: products.nameUk,
       imageKey: products.imageKey,
+      category: products.category,
       addedAt: favorites.createdAt,
     })
     .from(favorites)

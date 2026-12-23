@@ -1,3 +1,4 @@
+import { familyVisualKey, isFamilyVisual } from "../../../shared/catalogue-visuals";
 import { useState } from "react";
 import { MagnifiedPhoto } from "./MagnifiedPhoto";
 import { Box, Cog, Code2, Cpu, Droplet, SlidersHorizontal } from "lucide-react";
@@ -34,6 +35,9 @@ const ICONS = {
  */
 export function ProductVisual({ src, alt, category, code, className = "" }: Props) {
   const [failed, setFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const fallback = familyVisualKey(category);
+  if (isFamilyVisual(src)) src = null;
   const Icon = ICONS[category as keyof typeof ICONS] ?? Box;
 
   return (
@@ -71,9 +75,13 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
         />
       ) : (
         <div role="img" aria-label={alt} className="relative z-[2] flex flex-col items-center justify-center gap-3 px-4 text-center">
+          {fallback && !fallbackFailed ? (
+            <img alt="" loading="lazy" className="h-28 w-28 rounded-xl object-contain" src={fallback} onError={() => setFallbackFailed(true)} />
+          ) : (
           <span className="flex h-20 w-20 items-center justify-center rounded-full border border-brand/15 bg-white/75 text-brand shadow-[0_12px_32px_-18px_rgba(21,54,94,0.5)]">
             <Icon aria-hidden="true" className="h-9 w-9" strokeWidth={1.25} />
           </span>
+          )}
           {code && <span className="font-mono text-[0.625rem] tracking-[0.14em] text-brand/80" dir="ltr">{code}</span>}
         </div>
       )}
