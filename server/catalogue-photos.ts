@@ -47,13 +47,21 @@ export function matchingPhotos(product: ProductImage, files = publishedFiles()):
 
 type DisplayProduct<T> = Omit<T, "imageKey"> & { imageKey: string | null };
 
+// Files imported by the legacy web search have no verified provenance.
+// Keep the original database value for review, never present it as a confirmed photo.
+function unverified(key:string|null) {
+  return /^\/?images\/products\/web-nsn-/i.test(key?.trim() ?? "");
+}
+
 export function displayPhoto<T extends ProductImage>(row: T): DisplayProduct<T> {
+  if (unverified(row.imageKey)) return { ...row, imageKey:null };
   if (row.imageKey?.trim()) return row;
   const imageKey = matchingPhotos(row)[0];
   return imageKey ? { ...row, imageKey } : row;
 }
 
 export function detailPhotos<T extends ProductImage>(row: T): DisplayProduct<T> & { otherPhotos: string[] } {
+  if (unverified(row.imageKey)) return { ...row, imageKey:null, otherPhotos:[] };
   const [first, ...otherPhotos] = matchingPhotos(row);
   return { ...row, imageKey: first ?? row.imageKey, otherPhotos };
 }

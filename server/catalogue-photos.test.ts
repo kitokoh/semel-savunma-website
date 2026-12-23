@@ -40,3 +40,13 @@ describe("photos publiées dans le catalogue", () => {
     expect(matchingPhotos({nsn,imageKey:base + ".jpg"},files)).toEqual([base + ".jpg",base + "-3.jpg"]);
   });
 });
+
+it("hides unverified search hits without touching the reference or operator uploads", () => {
+  const key = "/images/products/web-nsn-2920-01-415-9497.jpg";
+  const row = {nsn:"2920-01-415-9497", imageKey:key};
+  expect(displayPhoto(row).imageKey).toBeNull();
+  expect(detailPhotos(row)).toEqual({...row,imageKey:null,otherPhotos:[]});
+  expect(row.imageKey).toBe(key);
+  const upload = {...row,imageKey:"/media/web-nsn-reviewed.jpg"};
+  expect(detailPhotos(upload).imageKey).toBe(upload.imageKey);
+});

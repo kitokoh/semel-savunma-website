@@ -7,8 +7,8 @@
  *
  * Règles :
  *   - le turc (`name_tr`) est la langue de référence et n'est jamais modifié ;
- *   - une colonne qui recopie le libellé source (anglais abrégé ou turc) est
- *     remplacée par la traduction du lexique ;
+ *   - seuls les noms vides sont remplis automatiquement. Toute modification
+ *     de nom existant exige une proposition approuvée identique ;
  *   - un libellé absent du lexique n'est jamais deviné : la fiche reste telle
  *     quelle et le rapport la compte ;
  *   - `spec_fr` vide reçoit une description factuelle construite uniquement
@@ -18,13 +18,23 @@
 import "../server/_core/load-env";
 import { db } from "../server/_core/db";
 import { products } from "../drizzle/schema";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { loadCatalogueLexicon } from "../server/catalogue-terminologie";
-import { buildDescription, familyLabel, normalizeTerm, platformLabel, translateTerm, type CatLocale } from "../shared/catalogue-terminologie";
+import { buildDescription, familyLabel, normalizeTerm, platformLabel } from "../shared/catalogue-terminologie";
 
+import { readFileSync, writeFileSync } from "node:fs";
+import { canApply, field, languages, propose, reviewKey, type Proposal } from "../shared/catalogue-review";
+
+const option = (name:string) => process.argv.find(v => v.startsWith(name+"="))?.slice(name.length+1);
+const approvedFile = option("--approved");
+const report = option("--review");
+const approvals = new Set<string>(approvedFile ? (JSON.parse(readFileSync(approvedFile,"utf8")) as Proposal[]).map(reviewKey) : []);
+const pending: Proposal[] = [];
 const apply = process.argv.includes("--apply");
 
 type Row = {
+  revision: string;
+  name_uk: string | null;
   id: string;
   code: string;
   name_tr: string | null;
@@ -56,14 +66,16 @@ async function main() {
   const lexicon = await loadCatalogueLexicon();
   const known = (source: string) => lexicon.terms.has(normalizeTerm(source));
   const result = await db.execute(sql`
-    select id, code, name_tr, name_fr, name_en, name_ar, name_ru,
+    select xmin::text as revision, name_uk, id, code, name_tr, name_fr, name_en, name_ar, name_ru,
            spec_fr, spec_tr, spec_en, spec_ar, spec_ru,
            platform, category, nsn, part_number, stock_code
-    from products
+    from products where active
     order by id
   `);
   // Le pilote renvoie les colonnes en snake_case : on les ramène aux noms du schéma.
   const rows = ((result.rows ?? []) as unknown as Record<string, unknown>[]).map((r) => ({
+    revision: String(r.revision),
+    name_uk: (r.name_uk as string) ?? null,
     id: String(r.id),
     code: String(r.code ?? ""),
     name_tr: (r.name_tr as string) ?? null,
@@ -93,27 +105,21 @@ async function main() {
     libellesNonCouverts: new Map<string, number>(),
   };
 
-  const updates: { id: string; values: Partial<typeof products.$inferInsert> }[] = [];
+  const updates: { revision:string; id: string; values: Partial<typeof products.$inferInsert> }[] = [];
 
   for (const row of rows) {
     const source = (row.name_tr ?? "").trim();
     if (!source) continue;
     const values: Partial<typeof products.$inferInsert> = {};
 
-    for (const locale of ["fr", "en", "ar", "ru"] as CatLocale[]) {
-      const column = (locale === "fr" ? "name_fr" : locale === "en" ? "name_en" : locale === "ar" ? "name_ar" : "name_ru") as keyof Row;
-      const current = (row[column] ?? null) as string | null;
-      // Une valeur absente, copiée du turc ou restée en turc dans une autre
-      // langue est à retraduire ; une traduction déjà faite est conservée.
-      const retraduisible = !current || isCopyOfSource(current, source);
-      if (!retraduisible) continue;
-      // La désignation publiée est le nom turc (langue de référence), dont on
-      // traduit les termes ; le libellé source est souvent une liste de codes.
-      const translated = translateTerm(row.name_tr ?? source, locale, lexicon.terms);
-      if (translated.coverage === "none") continue;
-      // Une traduction identique au turc (libellé sans mot traduisible) n’apporte rien.
-      if (translated.text.trim() === source) continue;
-      (values as Record<string, string>)[locale === "fr" ? "nameFr" : locale === "en" ? "nameEn" : locale === "ar" ? "nameAr" : "nameRu"] = translated.text;
+    for (const locale of languages) {
+      const proposal = propose(row.code,locale,source,row[`name_${locale}`],lexicon.terms);
+      if (!proposal) continue;
+      if (!canApply(proposal,approvals)) {
+        pending.push(proposal);
+        continue;
+      }
+      values[field[locale]] = proposal.proposed;
       stats.nomsTraduits++;
     }
 
@@ -142,13 +148,13 @@ async function main() {
 
     if (row.platform) stats.plateformes.add(row.platform);
     if (row.category) stats.familles.add(row.category);
-    if (Object.keys(values).length) updates.push({ id: row.id, values });
+    if (Object.keys(values).length) updates.push({ revision:row.revision, id: row.id, values });
   }
 
   const top = [...stats.libellesNonCouverts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
 
   console.log("─ Catalogue :", stats.fiches, "fiches actives");
-  console.log("  noms traduits (fr/en/ar/ru) :", stats.nomsTraduits);
+  console.log("  noms traduits (fr/en/ar/ru/uk) :", stats.nomsTraduits);
   console.log("  fiches sans couverture      :", stats.nomsNonCouverts);
   console.log("  descriptions créées         :", stats.descriptionsCreees);
   console.log("  plateformes rencontrées     :", stats.plateformes.size);
@@ -156,6 +162,8 @@ async function main() {
   console.log("  libellés hors lexique (top) :");
   for (const [label, count] of top) console.log(`    ${count}× ${label}`);
 
+  console.log("  propositions à vérifier :",pending.length);
+  if (report) writeFileSync(report,JSON.stringify(pending,null,2),{flag:"wx",mode:0o600});
   if (!apply) {
     console.log("\nRapport seul : relancer avec --apply pour écrire en base.");
     process.exit(0);
@@ -163,9 +171,12 @@ async function main() {
 
   let written = 0;
   for (const update of updates) {
-    await db.update(products).set(update.values).where(eq(products.id, update.id));
-    written++;
+    const rows = await db.update(products).set(update.values).where(and(
+      eq(products.id,update.id),eq(products.active,true),sql`xmin::text = ${update.revision}`
+    )).returning({id:products.id});
+    written += rows.length;
   }
+  console.log("Fiches modifiées entre-temps, ignorées :", updates.length-written);
   console.log("\nFiches mises à jour :", written);
   process.exit(0);
 }
