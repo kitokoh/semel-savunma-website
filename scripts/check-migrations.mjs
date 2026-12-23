@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { posix } from "node:path";
@@ -19,6 +20,16 @@ if (manifest.scripts["db:migrate"] !== "node scripts/migrate-catalogue-safely.mj
 if (new Set(tags).size !== tags.length) errors.push("Le journal référence plusieurs fois une même migration.");
 for (const tag of tags) if (!files.includes(tag)) errors.push(`Fichier manquant pour le journal : ${tag}`);
 for (const file of files) if (!tags.includes(file)) errors.push(`Migration SQL absente du journal : ${file}`);
+// Immutable SQL already committed before its review. Bind the review to the
+// exact normalized bytes and verify it even on manual release runs.
+const reviewedFile = "drizzle/migrations/0076_reviewed_product_labels.sql";
+const review = await readFile(reviewedFile + ".review.md", "utf8");
+const digest = createHash("sha256")
+  .update((await readFile(reviewedFile, "utf8")).replaceAll("\r\n", "\n"))
+  .digest("hex");
+const validReview = review.split(/\r?\n/).includes("SHA256: " + digest)
+  && /^DATA-SAFETY-REVIEWED: .+sauvegarde.+retour/im.test(review);
+if (!validReview) errors.push("Revue de sécurité absente ou invalide pour " + reviewedFile);
 const base = process.env.MIGRATION_BASE_SHA;
 if (base && /^[0-9a-f]{40}$/.test(base) && !/^0+$/.test(base)) {
   try {
@@ -44,7 +55,7 @@ if (base && /^[0-9a-f]{40}$/.test(base) && !/^0+$/.test(base)) {
       if (status !== "A") continue;
       let sql;
       try { sql = await readFile(file, "utf8"); } catch { continue; }
-      if (destructive.test(sql) && !/^\s*--\s*DATA-SAFETY-REVIEWED:\s*.+$/im.test(sql)) {
+      if (destructive.test(sql) && !(file === reviewedFile && validReview) && !/^\s*--\s*DATA-SAFETY-REVIEWED:\s*.+$/im.test(sql)) {
         errors.push(`${file} modifie ou supprime des données. Ajoutez un commentaire DATA-SAFETY-REVIEWED décrivant les lignes touchées, la sauvegarde et la stratégie de retour arrière, après revue.`);
       }
     }
