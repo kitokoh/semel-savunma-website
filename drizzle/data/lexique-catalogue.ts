@@ -542,6 +542,7 @@ export const LIBELLES: Record<string, Libelle> = {
   "PANEL, VEHICULAR": { fr: "Panneau de véhicule", ar: "لوحة مركبة", ru: "Панель транспортного средства" },
   "PARTS KIT,C": { fr: "Kit de pièces C", ar: "طقم قطع C", ru: "Ремкомплект C" },
   "PARTS KIT,F": { fr: "Kit de pièces F", ar: "طقم قطع F", ru: "Ремкомплект F" },
+  "PARÇA": { fr: "Pièce", ar: "قطعة", ru: "Деталь" },
   "PARÇA KITI": { fr: "Kit de pièces", ar: "طقم قطع", ru: "Ремкомплект" },
   "PARÇA KITI, ELEKTRIK MOTORU YILDIZI": { fr: "Kit de pièces, étoile de moteur électrique", ar: "طقم قطع نجمة محرك كهربائي", ru: "Ремкомплект звезды электродвигателя" },
   "PARÇA KITI, MEKANIK ILETIM": { fr: "Kit de pièces de liaison mécanique", ar: "طقم قطع ربط ميكانيكي", ru: "Ремкомплект механической связи" },
