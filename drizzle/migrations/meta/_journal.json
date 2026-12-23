@@ -568,6 +568,13 @@
       "when": 1803900000000,
       "tag": "0078_restore_verified_valve_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1804000000000,
+      "tag": "0079_reviewed_reference_names",
+      "breakpoints": true
     }
   ]
 }
