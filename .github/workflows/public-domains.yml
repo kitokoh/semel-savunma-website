@@ -1,0 +1,23 @@
+name: SEMEL public domains
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - scripts/check-public-domains.mjs
+      - .github/workflows/public-domains.yml
+  schedule:
+    - cron: "31 6 * * *"
+permissions:
+  contents: read
+jobs:
+  domains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node scripts/check-public-domains.mjs --test
+      - name: Verify public HTTPS, assets and database health
+        run: node scripts/check-public-domains.mjs
