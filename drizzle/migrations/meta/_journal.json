@@ -505,6 +505,41 @@
       "when": 1802600600000,
       "tag": "0069_catalogue_labels",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1802700000000,
+      "tag": "0070_refusion_doublons_nsn",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1802800000000,
+      "tag": "0071_name_en_partie_latine",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1802900000000,
+      "tag": "0072_name_en_libelles_grecs_allemands",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1803000000000,
+      "tag": "0073_renommer_fiches_sans_nom",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1803100000000,
+      "tag": "0074_renommer_fiches_sans_nom_2",
+      "breakpoints": true
     }
   ]
 }
