@@ -10,6 +10,8 @@
 //     structure sémantique et données structurées → citabilité.
 //   • Partage social : OG/Twitter corrects par page et par langue.
 import { DICTIONARIES, LOCALE_META, LOCALES, type Locale } from "../client/src/i18n/dictionary";
+import { loadCatalogueLexicon } from "./catalogue-terminologie";
+import { platformLabel } from "../shared/catalogue-terminologie";
 import { INSTITUTIONAL } from "../client/src/content/institutional";
 import { mesafeliSatis } from "../client/src/content/legal-mesafeli";
 import { kisiselVeriler } from "../client/src/content/legal-kvkk";
@@ -131,6 +133,31 @@ const CATALOGUE_LINKS = 24;
 type CategoryRow = typeof productCategories.$inferSelect;
 
 let catalogue: { at: number; products: ProductRow[]; categories: CategoryRow[] } | null = null;
+
+/**
+ * Lexique de plateformes (`product_platforms`) : chargé avec le catalogue pour
+ * que le HTML serveur publie « Autres produits » en page française au lieu de
+ * « Diğer Ürünler ». Sans lui, la plateforme sortait en turc dans les six
+ * langues (description, corps pré-rendu, données structurées).
+ */
+let platformLexicon: Awaited<ReturnType<typeof loadCatalogueLexicon>> | null = null;
+
+/** Charge le lexique de plateformes ; ne jette jamais (repli : valeur brute). */
+async function loadPlatformLexicon(): Promise<void> {
+  if (platformLexicon && Date.now() - platformLexicon.loadedAt.getTime() < CATALOGUE_TTL_MS) return;
+  try {
+    platformLexicon = await loadCatalogueLexicon();
+  } catch {
+    // Base indisponible : on garde le lexique précédent, ou aucun.
+  }
+}
+
+/** Nom de plateforme localisé ; la valeur brute si elle n'est pas référencée. */
+function platformText(raw: string | null | undefined, locale: Locale): string {
+  const value = (raw ?? "").trim();
+  if (!value) return "";
+  return platformLabel(value, locale, platformLexicon?.platforms ?? []);
+}
 
 /** Charge la première page du catalogue et les rameaux ; ne jette jamais. */
 async function loadCatalogue(): Promise<void> {
@@ -861,6 +888,8 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
   // ne déclenche pas de seconde requête SQL.
   const productCode = segmentAfter(clean, "/urun/");
   if (productCode) {
+    // Le lexique de plateformes doit etre charge avant le rendu synchrone.
+    await loadPlatformLexicon();
     try {
       const product = await resolveProduct(decodeSafe(productCode));
       if (product) return renderProductPage(html, locale, product, await siteIdentity());
@@ -1305,6 +1334,43 @@ function clip(text: string, max = 160): string {
   return `${(space > 60 ? cut.slice(0, space) : cut).replace(/[.,;:—–-]+$/, "")}…`;
 }
 
+/**
+ * Titre d'une fiche produit, borné à 60 caractères (la longueur que Google
+ * affiche sans couper).
+ *
+ * Le titre complet est « Nom — NSN 0000-00-000-0000 | Semel Savunma » : avec un
+ * nom long il dépasse 100 caractères et Google en tronque la fin, où se trouve
+ * justement le NSN et la marque. On raccourcit donc le nom pour que le titre
+ * tienne en 60 caractères, en gardant le NSN et la marque quand ils y tiennent.
+ * Le NSN n'est jamais coupé : c'est la référence que le client cherche.
+ */
+function productTitle(name: string, nsn: string | null | undefined): string {
+  const cleanName = name.replace(/\s+/g, " ").trim();
+  const brand = " | Semel Savunma";
+  const suffix = nsn ? ` — NSN ${nsn}` : "";
+  const full = `${cleanName}${suffix}${brand}`;
+  if (full.length <= 60) return full;
+
+  // Ce qui doit rester : le NSN (jamais coupé) et la marque si elle tient.
+  const keep = suffix + (suffix.length + brand.length <= 60 ? brand : "");
+  const room = 60 - keep.length;
+  if (room < 8) {
+    // Le NSN seul mange déjà les 60 caractères : on garde le nom le plus court
+    // possible devant, quitte à dépasser un peu, plutôt que de perdre le NSN.
+    return `${cleanName.slice(0, 8).trim()}${suffix}${brand}`;
+  }
+  // Coupe sur un mot entier : « Relais électromagnétique » devient « Relais »,
+  // jamais « Relais électromagnéti ».
+  let short = "";
+  for (const word of cleanName.split(" ")) {
+    const next = short ? `${short} ${word}` : word;
+    if (next.length > room) break;
+    short = next;
+  }
+  if (!short) short = cleanName.slice(0, room);
+  return `${short.replace(/[.,;:—–-]+$/, "")}${keep}`;
+}
+
 /** Langue réellement rédigée : la langue demandée, sinon le repli de la famille de pages. */
 function contentLocaleFor(locale: Locale, fallback: ContentLocale): ContentLocale {
   return (CONTENT_LOCALES as readonly string[]).includes(locale) ? (locale as ContentLocale) : fallback;
@@ -1550,7 +1616,7 @@ function productDescription(product: ProductRow, locale: Locale): string {
     : product.partNumber
       ? `P/N ${product.partNumber}`
       : product.code;
-  return [spec || name, product.platform, reference, "Semel Savunma, Konya"]
+  return [spec || name, platformText(product.platform, locale), reference, "Semel Savunma, Konya"]
     .filter((part) => Boolean(part && part.trim()))
     .join(" · ");
 }
@@ -1581,7 +1647,7 @@ function renderProductPage(
 
   const alternates = alternatesFor(productPath, LOCALES, DEFAULT_LOCALE);
 
-  const title = `${name}${product.nsn ? ` — NSN ${product.nsn}` : ""} | Semel Savunma`;
+  const title = productTitle(name, product.nsn);
   const description = clip(productDescription(product, locale));
 
   // `offers` : la fiche n'affiche aucun prix, mais la commande existe — la
@@ -1659,7 +1725,7 @@ function renderProductPage(
     product.nsn ? `<li>NSN : ${esc(product.nsn)}</li>` : "",
     product.partNumber ? `<li>P/N : ${esc(product.partNumber)}</li>` : "",
     product.stockCode ? `<li>${esc(t(locale, "detail.stockCode"))} : ${esc(product.stockCode)}</li>` : "",
-    `<li>${esc(t(locale, "feat.platform"))} : ${esc(product.platform)}</li>`,
+    `<li>${esc(t(locale, "feat.platform"))} : ${esc(platformText(product.platform, locale))}</li>`,
   ]
     .filter(Boolean)
     .join("");

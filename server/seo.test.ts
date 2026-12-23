@@ -21,6 +21,20 @@ const {
   listProductSitemapChunk,
   countActiveProducts,
 } = await import("./db");
+// Lexique de plateformes : mock deterministe pour tester la traduction de la
+// plateforme dans le HTML serveur.
+vi.mock("./catalogue-terminologie", () => ({
+  loadCatalogueLexicon: vi.fn(async () => ({
+    terms: new Map(),
+    platforms: [
+      { source: "Diğer Ürünler", nameTr: "Diğer Ürünler", nameFr: "Autres produits", nameEn: "Other Products", nameAr: "منتجات أخرى", nameRu: "Прочие изделия", nameUk: "Інші вироби" },
+    ],
+    types: [],
+    loadedAt: new Date(),
+  })),
+  invalidateCatalogueLexicon: vi.fn(),
+}));
+
 const seo = await import("./seo");
 
 beforeEach(() => {
@@ -298,7 +312,9 @@ describe("fiche produit", () => {
       html: SHELL,
     });
 
-    expect(html).toContain("<title>Relais électromagnétique — NSN 5945-00-768-7083 | Semel Savunma</title>");
+    // Titre borné à 60 caractères : le nom est raccourci au mot entier, le NSN
+    // et la marque restent lisibles en entier.
+    expect(html).toContain("<title>Relais — NSN 5945-00-768-7083 | Semel Savunma</title>");
     expect(html).toContain('content="24 V DC · boîtier étanche · M939 / HMMWV');
     // Canonical : le code stock, pas l'ancienne adresse ni le NSN.
     expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/urun/STK-42"');
@@ -319,6 +335,19 @@ describe("fiche produit", () => {
 
     expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | Semel Savunma</title>");
     expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/en/urun/STK-43"');
+  });
+
+  it("traduit la plateforme turque dans une page étrangère", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      platform: "Diğer Ürünler",
+      stockCode: "STK-44",
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-44", html: SHELL });
+
+    // « Diğer Ürünler » ne doit plus sortir en turc dans la page anglaise.
+    expect(html).toContain("Other Products");
+    expect(html).not.toContain("Diğer Ürünler");
   });
 
   it("laisse le shell intact pour un code inconnu (le serveur répond 404)", async () => {

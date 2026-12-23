@@ -547,6 +547,13 @@
       "when": 1803200000000,
       "tag": "0075_catalogue_eleven_references",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1803700000000,
+      "tag": "0076_reviewed_product_labels",
+      "breakpoints": true
     }
   ]
 }
