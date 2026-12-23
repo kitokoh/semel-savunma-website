@@ -120,3 +120,35 @@ catalogue, filigrane Semel). **9 fiches** gagnent une photo : 1 780 → 1 771 sa
 3. **Les 62 fiches sans référence** : traitement manuel.
 4. **Les 225 fiches kkairis sans photo** : la source est épuisée (placeholder
    `noImage` chez kkairis). Même conclusion que les relevés précédents.
+
+## Mise à jour du 23 décembre 2026 — recherche Bing Images par NSN et P/N exact
+
+Script : `node scripts/recherche-photos-web.mjs` (Bing Images, filtre strict sur
+l'identifiant : NSN exact ou P/N exact dans l'URL de l'image, le titre ou la
+page ; tout autre NSN écarté ; logos et placeholders écartés). Chaque image est
+contrôlée à l'œil avant publication.
+
+Sur les **394 fiches actives sans photo qui ont un NSN** :
+
+| Étape | Nombre |
+|---|---|
+| Avec au moins un candidat | 222 |
+| Sans aucun candidat | 172 |
+| Candidat sans image téléchargeable | 43 |
+| Image contrôlée à l'œil | 179 |
+| **Photo retenue et publiée** | **119** |
+| Rejetée (schéma, faux positif, étiquette seule, qualité) | 60 |
+
+Les 119 photos sont passées par la charte du catalogue et publiées sous
+`/images/products/verifie-nsn-<NSN>.jpg` (migration
+`0083_photos_web_verifiees.sql`). Le catalogue passe de 1 764 à
+**1 645 fiches actives sans photo**.
+
+La liste complète (code, NSN, page source, image source) est dans
+[`photos-web-verifiees.md`](./photos-web-verifiees.md). Les photos viennent de
+pages publiques de fournisseurs : les droits d'utilisation restent à confirmer
+avant diffusion commerciale.
+
+Il reste 1 645 fiches sans photo : 1 526 sans NSN exploitable (P/N seul ou
+sans référence) et 119 qui avaient un NSN mais aucune photo publiée trouvée
+sur le web.
