@@ -7,6 +7,18 @@ const product = { nsn, imageKey:null };
 const files = new Set(["kkairis-nsn-" + nsn + ".jpg", "kkairis-nsn-" + nsn + "-3.jpg"]);
 
 describe("photos publiées dans le catalogue", () => {
+  it.each([
+    "2520-00-655-9331", "2520-12-181-9076", "2920-01-415-9497",
+    "3020-01-022-8276", "4330-01-326-8037", "5995-00-840-0793", "6680-00-730-0561",
+  ])("ne déduit pas de photo du fichier mal identifié %s", (nsn) => {
+    const row = { nsn, imageKey: null };
+    const candidate = "kkairis-nsn-" + nsn + ".jpg";
+    expect(matchingPhotos(row, new Set([candidate]))).toEqual([]);
+    expect(displayPhoto(row).imageKey).toBeNull();
+    expect(detailPhotos(row)).toEqual({ ...row, otherPhotos: [] });
+    const custom = { nsn, imageKey: "/media/operator.jpg" };
+    expect(detailPhotos(custom)).toEqual({ ...custom, otherPhotos: [] });
+  });
   it("relie une photo réellement présente au NSN sans modifier la ligne", () => {
     expect(displayPhoto(product).imageKey).toBe(base + ".jpg");
     expect(detailPhotos(product).imageKey).toBe(base + ".jpg");

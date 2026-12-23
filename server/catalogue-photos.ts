@@ -4,6 +4,14 @@ import { join } from "node:path";
 type ProductImage = { nsn: string | null; imageKey: string | null };
 let index: ReadonlySet<string> | undefined;
 
+// The number printed on these supplier images differs from the filename.
+// Do not infer a gallery from these NSNs. Explicit operator media still works.
+const mismatchedSupplierPhotos = new Set([
+  "2520-00-655-9331", "2520-12-181-9076", "2920-01-415-9497",
+  "3020-01-022-8276", "4330-01-326-8037", "5995-00-840-0793",
+  "6680-00-730-0561",
+]);
+
 // Build the index once per process, with the files shipped in this release.
 // In development Vite serves client/public directly.
 function publishedFiles() {
@@ -21,6 +29,7 @@ function publishedFiles() {
 
 export function matchingPhotos(product: ProductImage, files = publishedFiles()): string[] {
   const nsn = product.nsn?.trim();
+  if (nsn && mismatchedSupplierPhotos.has(nsn)) return [];
   if (!nsn || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(nsn)) return [];
   const stem = "kkairis-nsn-" + nsn;
   const primary = stem + ".jpg";
