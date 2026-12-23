@@ -575,6 +575,27 @@
       "when": 1804000000000,
       "tag": "0079_reviewed_reference_names",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "tag": "0080_prospection_module",
+      "version": "7",
+      "when": 1804100000000,
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "tag": "0081_prospection_schedule_qualification",
+      "version": "7",
+      "when": 1804200000000,
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1804300000000,
+      "tag": "0082_reviewed_nsn_crosswalk",
+      "breakpoints": true
     }
   ]
 }

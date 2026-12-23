@@ -26,3 +26,13 @@ La documentation du service interdit de le traiter comme un système déjà racc
 ## Critère d’acceptation
 
 Une campagne n’est « opérationnelle » qu’après import contrôlé, revue du texte, consentement vérifié, livraison réelle en préproduction, trace consultable et désinscription effective. Jusque-là, le moteur reste un pilote à intégration partielle.
+
+## Module de prospection (implémentation)
+
+Accès administrateur. Les migrations 0080 et 0081 ajoutent les campagnes, les contacts, les exclusions et la planification. Ne pas lancer de seeder en production.
+
+Importer un CSV ou XLSX, contrôler les doublons, vérifier le droit de contacter chaque adresse et relire chaque brouillon avant approbation. Les recherches publiques ne prouvent aucun consentement. Les modèles internes fonctionnent par défaut. PROSPECTION_LOCAL_DRAFTS=1 active la rédaction locale et PROSPECTION_CLOUD_DRAFTS=1 autorise un prestataire externe. Vérifier les données communiquées avant activation.
+
+PROSPECTION_WORKER=0 par défaut. Pour les envois programmés, activer explicitement le traitement et choisir une date après validation. L’envoi manuel reste une action distincte. Les adresses sont recontrôlées au moment de l’envoi. Une seule tentative simultanée par adresse est permise. Pour un contact bloqué en cours d’envoi ou un résultat incertain, vérifier les journaux du fournisseur avant toute nouvelle tentative. Ne jamais réinitialiser en masse les statuts.
+
+Tester avec une boîte simulée et une base isolée. SEMEL_PROSPECT_FIXTURE=1 active le test de concurrence PostgreSQL dans server/prospection-safety.test.ts.
