@@ -113,7 +113,7 @@ Les photos viennent de pages publiques de fournisseurs (WBParts, DP Equipment, e
 | `5306012736333` | 5306-01-273-6333 | ROD,THREADED END | NSN | [page](https://comtac.parts/products/rod-parking-brake-52-m998-hummer-5306-01-273-6333-r12341895-5596803) | [image](https://comtac.parts/cdn/shop/products/57_b6e21e8b-e104-4f2a-a3e6-0f0fb845f00e.jpg?v=1579286495&width=1445) | `verifie-nsn-5306-01-273-6333.jpg` |
 | `5306014382320` | 5306-01-438-2320 | BOLT,MACHINE | NSN | [page](https://www.hummerpartsguy.com/BOLT-BEARING-CAP-INBOARD-M12-175-X-101MM-OEM_p_983.html) | [image](https://www.hummerpartsguy.com/assets/images/product_images/v2015/HPG00983.jpg) | `verifie-nsn-5306-01-438-2320.jpg` |
 | `5315123229837` | 5315-12-322-9837 | PIN | P/N 6010520674 | [page](https://www.pelicanparts.com/More_Info/6010520674.htm?pn=601-052-06-74-MBZ) | [image](https://cdn1.pelicanparts.com/catalog/images/SuperStock/601-052-06-74-MBZ.jpg) | `verifie-nsn-5315-12-322-9837.jpg` |
-| `5315123577571` | 5315-12-355-7571 | PIN | P/N 6060520574 | [page](https://www.pelicanparts.com/More_Info/6060520574.htm?pn=606-052-05-74-MBZ) | [image](https://cdn6.pelicanparts.com/catalog/images/SuperStock/606-052-05-74-MBZ_1.jpg) | `verifie-nsn-5315-12-355-7571.jpg` |
+| `5315123557571` | 5315-12-355-7571 | PIN | P/N 6060520574 | [page](https://www.pelicanparts.com/More_Info/6060520574.htm?pn=606-052-05-74-MBZ) | [image](https://cdn6.pelicanparts.com/catalog/images/SuperStock/606-052-05-74-MBZ_1.jpg) | `verifie-nsn-5315-12-355-7571.jpg` |
 | `5325121910547` | 5325-12-191-0547 | Parça — Mekanik — M/S 290GD | P/N 1169972981 | [page](https://parts.theslshop.com/mercedes-benz-rubber-grommet-for-air-pipes-and-wiring-loom-1169972981/) | [image](https://cdn11.bigcommerce.com/s-d54b7b2qa2/images/stencil/1280x1280/products/11204/94687/mercedes-benz-rubber-grommet-for-air-pipes-and-wiring-loom-1169972981__39117.1779428747.jpg?c=1) | `verifie-nsn-5325-12-191-0547.jpg` |
 | `5330006318125` | 5330-00-631-8125 | GASKET | P/N 7710032 | [page](https://www.trodo.com/thermostat-housing-kamoka-7710032) | [image](https://picdn.trodo.com/media/m2_catalog_cache/1440x1440/TecDoc/185/172/00/7710032_a.jpg) | `verifie-nsn-5330-00-631-8125.jpg` |
 | `5330011959049` | 5330-01-195-9049 | SEAL,NONMETALLIC STRIP | NSN | [page](https://secoparts.net/products/hmmwv-m998-12339619-1-seal-cargo-shell-to-wheelhouse-lh-5583155-5330-01-195-9049) | [image](https://secoparts.net/cdn/shop/files/57_8b168c12-5a90-4a2b-9a7d-545aa1299032.jpg?v=1730985253&width=1445) | `verifie-nsn-5330-01-195-9049.jpg` |
@@ -153,3 +153,26 @@ Les photos viennent de pages publiques de fournisseurs (WBParts, DP Equipment, e
 | `UKJCX4FY39` | 6110-00-467-4000 | Voltage Regulator M48-M60 () | NSN | [page](https://tekom.com.tr/en/product/voltage-regulator-m48-m60-nsn-6110-00-467-4000/) | [image](https://tekom.com.tr/wp-content/uploads/2023/07/6110-00-0467-4000-TK-02-0901914-VOLTAJ-REGULATORU.png) | `verifie-nsn-6110-00-467-4000.jpg` |
 | `XDT8P4QC1T` | 2920-01-555-8620 | REGULATOR,ENGINE | NSN | [page](https://dpequip.net/shop/military-vehicle-parts/2920-01-555-8620-n3232-voltage-regulator/) | [image](https://media.dpequip.net/wp-content/uploads/2025/12/02112342/N3232-1-e1764697094425.jpg) | `verifie-nsn-2920-01-555-8620.jpg` |
 | `XQEC8FRRR4` | 5935-00-115-2306 | ELECTRICAL PLUG CONNECTOR | NSN | [page](https://www.nsnlookup.com/fsg-59/fsc-5935/us/5935-00-115-2306-connector-plug-electrical-5935001152306-001152306-0700386-10502464-2ck461-2kp505-7982736-ms27142-ms27142) | [image](https://image.nsnlookup.com/nsn/600/5935-00-115-2306-connector-plug-electrical-5935001152306-001152306-11.webp) | `verifie-nsn-5935-00-115-2306.jpg` |
+
+## Corrections du 23 décembre 2026 (migration 0084)
+
+Un lot parallèle a publié 26 photos `/images/products/bing-<code>.jpg` (dont 12 recouvrent les 119 fiches ci-dessus). Après contrôle visuel de ces 26 images :
+
+- **3 photos retirées** (`image_key = NULL`, le visuel de famille réapparaît) :
+  - `3TDHVRY1H4` (2510-01-488-5554, LEAF SPRING ASSEMBLY) : l’image est le logo MES SAVUNMA, pas la pièce ;
+  - `4210010780925` (4210-01-078-0925, RESISTOR,FIXED,FILM) : l’image est une bouteille sans rapport ;
+  - `H18REHN3D8` (4820-01-573-8265, VALVE,LINEAR,DIRECTIONAL CONTROL) : l’étiquette visible sur la photo porte un autre NSN (4820-01-170-2380).
+- **1 photo remplacée** par la photo vérifiée de la même fiche : `4720123287841` (4720-12-328-7841) — l’image `bing-` montrait un solénoïde RE526570 alors que la fiche est une conduite P/N 0019978152 ;
+- **1 code corrigé** : la migration 0083 portait `5315123577571` au lieu de `5315123557571` (NSN 5315-12-355-7571) ; la photo vérifiée est maintenant reliée à la bonne fiche.
+
+Bilan final (base locale, fiches actives) :
+
+| Point | Nombre |
+|---|---|
+| Fiches actives | 5 395 |
+| Avec photo (`image_key` non vide) | 3 761 |
+| Sans photo | 1 634 |
+| … dont avec un NSN | 277 |
+| … dont sans NSN exploitable | 1 357 |
+
+Photos ajoutées par cette campagne : 130 fiches (119 `verifie-nsn-*` + 22 `bing-*` retenues sur les 26, moins les recoupements et les remplacements).

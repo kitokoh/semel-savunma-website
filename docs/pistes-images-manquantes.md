@@ -149,6 +149,7 @@ La liste complète (code, NSN, page source, image source) est dans
 pages publiques de fournisseurs : les droits d'utilisation restent à confirmer
 avant diffusion commerciale.
 
-Il reste 1 645 fiches sans photo : 1 526 sans NSN exploitable (P/N seul ou
-sans référence) et 119 qui avaient un NSN mais aucune photo publiée trouvée
-sur le web.
+Mise à jour finale (lot parallèle `bing-*` inclus, migration 0084) : il reste
+**1 634 fiches actives sans photo** — 1 357 sans NSN exploitable (P/N seul ou
+sans référence) et 277 avec un NSN sans photo publiée trouvée sur le web.
+Voir la section « Corrections » de [](./photos-web-verifiees.md).
