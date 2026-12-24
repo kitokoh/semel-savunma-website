@@ -153,3 +153,8 @@ Mise à jour finale (lot parallèle `bing-*` inclus, migration 0084) : il reste
 **1 634 fiches actives sans photo** — 1 357 sans NSN exploitable (P/N seul ou
 sans référence) et 277 avec un NSN sans photo publiée trouvée sur le web.
 Voir la section « Corrections » de [](./photos-web-verifiees.md).
+
+
+## Recherches complémentaires
+
+Le fichier docs/photos-bing-tout.json contient aussi 80 résultats de recherche supplémentaires, sans validation visuelle complète. Ils restent des pistes de travail et aucune de ces images n'est intégrée au catalogue par ce relevé.
