@@ -659,6 +659,13 @@
       "when": 1815100000000,
       "tag": "0091_repair_missing_product_image_files",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1815200000000,
+      "tag": "0092_photos_wbparts_nsn",
+      "breakpoints": true
     }
   ]
 }

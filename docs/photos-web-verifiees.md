@@ -184,3 +184,28 @@ Le lot 0090 regroupe **55 rattachements conditionnels** : 16 images web retenues
 Les **96 anciens rapprochements Bing** ont été exclus de la migration : plusieurs images correspondaient à une autre pièce ou à un article sans rapport. Les fichiers restent disponibles pour une revue individuelle, mais ils ne sont pas rattachés automatiquement.
 
 La migration n’écrase aucune image existante. L’état final du catalogue local après le nettoyage des chemins cassés : **1 736 fiches actives sans image**, dont 407 avec NSN et 1 329 sans NSN. Les fichiers manquants sont listés dans [`fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv).
+
+## Complément du 24 décembre 2026 — 10 photos WBParts (migration 0092)
+
+Passage sur les 235 fiches sans photo qui ont un NSN : la page RFQ de WBParts
+(`https://www.wbparts.com/rfq/<NSN>.html`) est ouverte pour chaque NSN. Retenues
+seulement les photos dont le nom de fichier ou la légende imprimée porte le NSN
+exact de la fiche ; 10 photos sur 10 fiches vérifiées à l'œil (1 rejetée :
+photo d'une autre pièce, NSN imprimé différent). Photos passées par la charte
+(carré 760 px, fond commun, filigrane Semel).
+
+| Code | NSN | Image | Page | Clé |
+|---|---|---|---|---|
+| `2920010112816` | `2920-01-011-2816` | [image](https://www.wbparts.com/icvimages/KIT-231_2920-01-011-2816_340569.jpg) | [page](https://www.wbparts.com/rfq/2920-01-011-2816.html) | `verifie-nsn-2920-01-011-2816.jpg` |
+| `3LNNMSWJF3` | `5305-00-889-3001` | [image](https://www.wbparts.com/icvimages/MS35206-231_5305-00-889-3001_263523.jpg) | [page](https://www.wbparts.com/rfq/5305-00-889-3001.html) | `verifie-nsn-5305-00-889-3001.jpg` |
+| `6QN2W3UNA9` | `2540-01-453-6945` | [image](https://www.wbparts.com/icvimages/12421395_2540-01-453-6945_277350.jpg) | [page](https://www.wbparts.com/rfq/2540-01-453-6945.html) | `verifie-nsn-2540-01-453-6945.jpg` |
+| `8KU1NR333P` | `2815-00-150-7405` | [image](https://www.wbparts.com/icvimages/10951304_2815-00-150-7405_592845.jpg) | [page](https://www.wbparts.com/rfq/2815-00-150-7405.html) | `verifie-nsn-2815-00-150-7405.jpg` |
+| `93H5ANP5ZD` | `5310-00-660-3381` | [image](https://www.wbparts.com/icvimages/MS21083N5_5310-00-660-3381_317123.jpg) | [page](https://www.wbparts.com/rfq/5310-00-660-3381.html) | `verifie-nsn-5310-00-660-3381.jpg` |
+| `QDASYRWX17` | `2910-01-037-4984` | [image](https://www.wbparts.com/icvimages/10912452-2_2910-01-037-4984_592379.jpg) | [page](https://www.wbparts.com/rfq/2910-01-037-4984.html) | `verifie-nsn-2910-01-037-4984.jpg` |
+| `QQBCCTTLSD` | `5935-01-016-8330` | [image](https://www.wbparts.com/icvimages/8395481-1_5935-01-016-8330_622032.jpg) | [page](https://www.wbparts.com/rfq/5935-01-016-8330.html) | `verifie-nsn-5935-01-016-8330.jpg` |
+| `STK-FU991Y2M` | `4820-01-308-1858` | [image](https://www.wbparts.com/icvimages/9376467-1_4820-01-308-1858_5415.jpg) | [page](https://www.wbparts.com/rfq/4820-01-308-1858.html) | `verifie-nsn-4820-01-308-1858.jpg` |
+| `WXAD8R7F2B` | `6250-00-563-4462` | [image](https://www.wbparts.com/icvimages/6250-00-563-4462_1088028.jpg) | [page](https://www.wbparts.com/rfq/6250-00-563-4462.html) | `verifie-nsn-6250-00-563-4462.jpg` |
+| `ZGX5BVUSHJ` | `5310-00-682-5930` | [image](https://www.wbparts.com/icvimages/MS35340-44_5310-00-682-5930_745277.jpg) | [page](https://www.wbparts.com/rfq/5310-00-682-5930.html) | `verifie-nsn-5310-00-682-5930.jpg` |
+
+Après la migration 0091 (nettoyage des 135 clés `web-nsn-*` sans fichier), le
+catalogue actif compte **1 726 fiches sans photo** : 397 avec un NSN, 1 329 sans NSN.

@@ -164,3 +164,12 @@ Le fichier docs/photos-bing-tout.json contient aussi 280 résultats de recherche
 La migration 0090 regroupe 16 images web retenues après rapprochement de la référence, plus 39 images Kkairis déjà présentes dans le dépôt et retrouvées par NSN ou numéro fabricant. Le détail et les sources figurent dans [le relevé du lot](./photos-lot-55-verifiees.md).
 
 Le lot de 96 images Bing non contrôlées visuellement est exclu du rattachement automatique. Plusieurs résultats étaient erronés. Après le nettoyage des références cassées, il reste **1 736 fiches actives sans image** (407 avec NSN, 1 329 sans NSN). Liste à jour : [`fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv).
+
+## Mise à jour du 24 décembre 2026 — 10 photos WBParts (migration 0092)
+
+Passage des 235 fiches sans photo à NSN sur les pages RFQ de WBParts :
+11 pages avec photo, 10 retenues après contrôle visuel (1 rejetée).
+Total des photos ajoutées le 24 décembre : 26 (16 Bing/WBParts + 10 WBParts).
+Après le nettoyage des clés sans fichier (migration 0091), il reste **1 726 fiches
+actives sans photo** : 397 avec un NSN, 1 329 sans NSN. Solution proposée pour
+les fiches sans NSN : [](./solution-fiches-sans-nsn.md).
