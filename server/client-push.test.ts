@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AppContext } from "./_core/context";
-import { clientPushRouter } from "./client-push";
+import { clientPushRouter, runPushQueue } from "./client-push";
 import * as store from "./client-push-storage";
 import { sendPushToUser } from "./services/fcm";
 
 vi.mock("./client-push-storage", () => ({
+  enqueue: vi.fn(), cancel: vi.fn(), scheduled: vi.fn(), takeNext: vi.fn(),
   inbox: vi.fn(), acknowledge: vi.fn(),
   claim: vi.fn(), audience: vi.fn(), finish: vi.fn(), history: vi.fn(), subscribe: vi.fn(), subscribed: vi.fn(),
 }));
@@ -25,6 +26,36 @@ beforeEach(() => {
   vi.mocked(store.audience).mockResolvedValue([{ id: draft.recipient, email: "a@example.invalid", name: null, locale: "fr" }]);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+const batch = { id:draft.id, recipients:[draft.recipient], title:draft.title, body:draft.body };
+test("programming never sends early, and cancellation is scoped to its author", async () => {
+  const scheduledAt = new Date(Date.now()+60000).toISOString();
+  expect(await caller().campaign({...batch, scheduledAt})).toBe(1);
+  expect(store.enqueue).toHaveBeenCalledWith({...batch, scheduledAt:new Date(scheduledAt)}, admin);
+  expect(sendPushToUser).not.toHaveBeenCalled();
+  await caller().cancel(batch.id);
+  expect(store.cancel).toHaveBeenCalledWith(batch.id,admin);
+});
+
+test("campaigns reject invalid audiences, past dates and unprivileged operators", async () => {
+  for (const recipients of [[], [draft.recipient,draft.recipient], Array(26).fill(draft.recipient)]) {
+    await expect(caller().campaign({...batch, recipients})).rejects.toMatchObject({code:"BAD_REQUEST"});
+  }
+  await expect(caller().campaign({...batch,scheduledAt:new Date(0).toISOString()})).rejects.toMatchObject({code:"BAD_REQUEST"});
+  await expect(caller(draft.recipient).campaign(batch)).rejects.toMatchObject({code:"FORBIDDEN"});
+  expect(store.enqueue).not.toHaveBeenCalled();
+});
+
+test("the queue checks consent again and skips expired campaigns", async () => {
+  const row = {...draft, author:admin, scheduledAt:new Date(), status:"pending", campaignId:draft.id,
+    accepted:0, failed:0, receivedAt:null, openedAt:null, createdAt:new Date()};
+  vi.mocked(store.takeNext).mockResolvedValueOnce({...row, scheduledAt:new Date(0)}).mockResolvedValueOnce(row);
+  vi.mocked(store.audience).mockResolvedValue([]);
+  await runPushQueue();
+  expect(store.finish).toHaveBeenCalledWith(row.id,"cancelled",0,0);
+  expect(store.finish).toHaveBeenCalledWith(row.id,"ineligible",0,0);
+  expect(sendPushToUser).not.toHaveBeenCalled();
+});
 
 test("the inbox is scoped to the signed-in account", async () => {
   await caller(draft.recipient, "user").inbox();

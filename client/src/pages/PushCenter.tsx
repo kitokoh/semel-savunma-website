@@ -37,17 +37,29 @@ export function PushCenter() {
   }[locale];
   const c = labels[locale];
   const [search, setSearch] = useState("");
-  const [recipient, select] = useState("");
+  const [selected, select] = useState<Record<string,string>>({});
+  const recipients = Object.keys(selected);
+  const [when, setWhen] = useState("");
+  const [nowLabel, schedule, queued, cancelLabel, cancelled, confirmCancel] = {
+    fr:["Immédiat","Programmer","En attente","Annuler","Annulé","Annuler les envois restants ?"],
+    en:["Now","Schedule","Queued","Cancel","Cancelled","Cancel remaining sends?"],
+    tr:["Şimdi","Planla","Bekliyor","İptal","İptal edildi","Kalan gönderimler iptal edilsin mi?"],
+    ar:["الآن","جدولة","قيد الانتظار","إلغاء","ملغى","إلغاء الإرسال المتبقي؟"],
+    ru:["Сейчас","Запланировать","В очереди","Отменить","Отменено","Отменить оставшиеся отправки?"],
+    uk:["Зараз","Запланувати","У черзі","Скасувати","Скасовано","Скасувати решту відправлень?"],
+  }[locale];
+  const displayTime = when ? new Date(when).toLocaleString(locale) : nowLabel;
+  const valid = recipients.length > 0 && (!when || new Date(when).getTime() > Date.now());
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [id, review] = useState("");
   const audience = trpc.clientPush.audience.useQuery(search, { enabled: !id });
   const history = trpc.clientPush.history.useQuery(undefined, { refetchInterval: 30000 });
-  const send = trpc.clientPush.send.useMutation({
-    retry: false, onSettled: async () => { await history.refetch(); },
-  });
-  const target = audience.data?.find(item => item.id === recipient);
-  const status: Record<string,string> = { pending:c[11], failed:c[10], accepted:c[9], partial:c[16], ineligible:c[12] };
+  const queue = trpc.clientPush.scheduled.useQuery(undefined, {refetchInterval: 30000});
+  const refresh = async () => { await Promise.all([history.refetch(), queue.refetch()]); };
+  const send = trpc.clientPush.campaign.useMutation({retry:false, onSettled:refresh});
+  const cancel = trpc.clientPush.cancel.useMutation({retry:false, onSettled:refresh});
+  const status: Record<string,string> = { pending:c[11], scheduled:queued, cancelled, failed:c[10], accepted:c[9], partial:c[16], ineligible:c[12] };
   const field = "input mt-1 w-full";
   const primary = "btn btn--primary btn--sm disabled:opacity-50";
   return <div className="grid gap-5 xl:grid-cols-2">
@@ -55,32 +67,53 @@ export function PushCenter() {
       <h2 className="text-xl font-semibold">{c[14]}</h2>
       {!id ? <>
         <label className="block">{c[1]}<input className={field} maxLength={100} value={search}
-          onChange={e => { setSearch(e.target.value); select(""); }} /></label>
-        <select aria-label={c[1]} className={field} value={recipient} onChange={e => select(e.target.value)}>
-          <option value="">—</option>
-          {audience.data?.map(u => <option key={u.id} value={u.id}>{u.name} · {u.email} · {u.locale}</option>)}
+          onChange={e => setSearch(e.target.value)} /></label>
+        <select aria-label={c[1]} className={field} value="" disabled={recipients.length >= 25}
+          onChange={e => {
+            const user = audience.data?.find(u => u.id === e.target.value);
+            if (user) select({...selected, [user.id]:user.email});
+          }}>
+          <option value="">+ {recipients.length} / 25</option>
+          {audience.data?.map(u => <option key={u.id} disabled={!!selected[u.id]} value={u.id}>{u.name} · {u.email} · {u.locale}</option>)}
         </select>
+        <div className="flex flex-wrap gap-2">
+          {recipients.map(key => <button key={key} className="rounded-lg bg-white/10 px-2 py-1 text-sm break-all"
+            onClick={()=>{ const next = {...selected}; delete next[key]; select(next); }}>{selected[key]} ×</button>)}
+        </div>
         {audience.data?.length === 0 && <p>{c[2]}</p>}
         <label className="block">{c[3]} · {title.length}/70<input className={field} maxLength={70} value={title} onChange={e=>setTitle(e.target.value)}/></label>
         <label className="block">{c[4]} · {body.length}/220<textarea className={field} rows={4} maxLength={220} value={body} onChange={e=>setBody(e.target.value)}/></label>
-        <button className={primary} disabled={!target || !title.trim() || !body.trim()} onClick={()=>review(crypto.randomUUID())}>{c[5]}</button>
+        <label className="block">{schedule} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          <input type="datetime-local" className={field} value={when} onChange={e=>setWhen(e.target.value)}/></label>
+        {when && <button className="btn btn--ghost btn--sm" onClick={()=>setWhen("")}>{nowLabel}</button>}
+        <button className={primary} disabled={!valid || !title.trim() || !body.trim()} onClick={()=>review(crypto.randomUUID())}>{c[5]}</button>
       </> : <>
-        <p className="break-all">{target?.email}</p>
+        <p>{displayTime} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+        <p className="break-all">{Object.values(selected).join(" · ")}</p>
         <article className="rounded-2xl bg-white p-4 text-slate-900 break-words">
           <Bell size={16} className="inline"/> SEMEL Client
           <h3 className="mt-2 font-bold">{title}</h3><p className="whitespace-pre-wrap">{body}</p>
         </article>
         {send.isIdle ? <div className="flex flex-wrap gap-2">
           <button className="btn btn--ghost btn--sm" onClick={()=>review("")}>{c[7]}</button>
-          <button className={primary} disabled={!target} onClick={()=>send.mutate({id, recipient, title, body})}>{c[6]}</button>
+          <button className={primary} disabled={!valid} onClick={()=>send.mutate({
+            id, recipients, title, body, scheduledAt: when ? new Date(when).toISOString() : undefined,
+          })}>{when ? schedule : c[6]} ({recipients.length})</button>
         </div> : send.isPending ? <p role="status">…</p> : <>
-          <p role="status">{send.data ? status[send.data] : c[13]}</p>
-          <button className={primary} onClick={()=>{send.reset(); review(""); select(""); setTitle(""); setBody("");}}>{c[14]}</button>
+          <p role="status">{send.data ? queued + " · " + send.data : c[13]}</p>
+          <button className={primary} onClick={()=>{send.reset(); review(""); select({}); setWhen(""); setTitle(""); setBody("");}}>{c[14]}</button>
         </>}
       </>}
       {audience.isError && <p role="alert">{c[13]}</p>}
     </section>
     <section className="rounded-xl border border-paper/15 bg-steel p-5 text-paper">
+      {(queue.isError || cancel.isError) && <p role="alert">{c[13]}</p>}
+      {queue.data?.map(item => <div key={item.campaignId} className="mb-4 rounded-lg border border-paper/15 p-3">
+        <strong>{item.title}</strong> · {queued} ({item.remaining})
+        <div>{item.scheduledAt?.toLocaleString(locale)}</div>
+        <button className="btn btn--ghost btn--sm" disabled={cancel.isPending}
+          onClick={()=>{if(item.campaignId && window.confirm(confirmCancel)) cancel.mutate(item.campaignId);}}>{cancelLabel}</button>
+      </div>)}
       <h2 className="text-xl font-semibold">{c[8]}</h2>
       <p className="my-3 text-sm opacity-75">{c[17]}</p>
       {history.isLoading && <p role="status">…</p>}

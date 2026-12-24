@@ -93,6 +93,8 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
 
 export const pushDispatches = pgTable("push_dispatches", {
   id: uuid("id").primaryKey(),
+  campaignId: uuid("campaign_id"),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
   author: uuid("author").references(() => users.id, { onDelete: "set null" }),
   recipient: uuid("recipient").notNull().references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
@@ -105,6 +107,8 @@ export const pushDispatches = pgTable("push_dispatches", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [
   index("push_dispatches_created_idx").on(t.createdAt),
+  index("push_dispatches_due_idx").on(t.status, t.scheduledAt),
+  uniqueIndex("push_campaign_recipient_idx").on(t.campaignId, t.recipient),
   index("push_dispatches_inbox_idx").on(t.recipient, t.createdAt),
 ]);
 

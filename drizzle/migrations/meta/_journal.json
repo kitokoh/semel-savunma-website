@@ -631,6 +631,13 @@
       "when": 1804800000000,
       "tag": "0087_client_push_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1804900000000,
+      "tag": "0088_push_campaigns",
+      "breakpoints": true
     }
   ]
 }

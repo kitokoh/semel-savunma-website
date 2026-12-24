@@ -60,7 +60,7 @@ try {
     assert.equal(data.history.filter(event => event.entry.kind === "probeClaimed").length, 1);
     assert.equal(data.history.filter(event => event.entry.kind === "probeFinished").length, 1);
     // Exercise the exact production DDL against this disposable database only.
-    for (const migration of ["0060_push_notifications", "0086_client_push", "0087_client_push_receipts"]) {
+    for (const migration of ["0060_push_notifications", "0086_client_push", "0087_client_push_receipts", "0088_push_campaigns"]) {
       await sql.query(await readFile(new URL("../drizzle/migrations/" + migration + ".sql", import.meta.url), "utf8"));
     }
     const push = await import("../server/client-push-storage");
@@ -89,6 +89,20 @@ try {
     const second = (await push.history())[0].entry;
     assert.ok(second.receivedAt);
     assert.deepEqual(second.openedAt, first.openedAt);
+    const campaign = {
+      id:"33333333-3333-4333-8333-333333333333", recipients:[recipient,actor],
+      title:"Fixture", body:"Scheduled", scheduledAt:new Date(Date.now()+60000),
+    };
+    await push.enqueue(campaign, actor);
+    await assert.rejects(push.enqueue(campaign, actor));
+    assert.equal((await push.scheduled())[0].remaining, 2);
+    assert.equal(await push.takeNext(new Date()), undefined);
+    assert.equal(await push.cancel(campaign.id, recipient), 0);
+    assert.equal(await push.cancel(campaign.id, actor), 2);
+    assert.equal(await push.takeNext(campaign.scheduledAt), undefined);
+    await push.enqueue({...campaign,id:"55555555-5555-4555-8555-555555555555",recipients:[recipient]}, actor);
+    const competing = await Promise.all([push.takeNext(campaign.scheduledAt),push.takeNext(campaign.scheduledAt)]);
+    assert.equal(competing.filter(Boolean).length,1);
     await push.subscribe(recipient, false);
     assert.equal((await push.audience({id:recipient})).length, 0);
     console.log("Communication fixture passed: PostgreSQL concurrency, expiry, opt-in and audit; no transport used.");

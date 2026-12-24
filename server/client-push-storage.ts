@@ -1,4 +1,5 @@
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { db } from "./_core/db";
 import { users, pushSubscriptions as prefs, pushDevices, pushDispatches as log } from "../drizzle/schema";
 
@@ -30,6 +31,42 @@ export async function claim(input: typeof log.$inferInsert) {
 
 export async function finish(id: string, status: string, accepted: number, failed: number) {
   await db.update(log).set({ status, accepted, failed }).where(eq(log.id, id));
+}
+
+export async function enqueue(input: {
+  id: string; recipients: string[]; title: string; body: string; scheduledAt: Date;
+}, author: string) {
+  // One INSERT: reusing the campaign ID conflicts on the first row and rolls back the whole batch.
+  await db.insert(log).values(input.recipients.map((recipient, index) => ({
+    id: index === 0 ? input.id : randomUUID(), campaignId: input.id,
+    recipient, author, title: input.title, body: input.body,
+    scheduledAt: input.scheduledAt, status: "scheduled",
+  })));
+}
+
+export async function cancel(campaignId: string, author: string) {
+  const rows = await db.update(log).set({status:"cancelled"}).where(and(
+    eq(log.author, author), eq(log.campaignId, campaignId), eq(log.status, "scheduled"),
+  )).returning({id:log.id});
+  return rows.length;
+}
+
+export function scheduled() {
+  return db.select({campaignId: log.campaignId, title: log.title, scheduledAt: log.scheduledAt,
+    remaining: sql<number>`count(*)::int`})
+    .from(log).where(eq(log.status, "scheduled"))
+    .groupBy(log.campaignId, log.title, log.scheduledAt).orderBy(asc(log.scheduledAt));
+}
+
+export async function takeNext(now: Date) {
+  const [next] = await db.select({id:log.id}).from(log)
+    .where(and(eq(log.status, "scheduled"), lte(log.scheduledAt, now)))
+    .orderBy(asc(log.scheduledAt), asc(log.id)).limit(1);
+  if (!next) return;
+  // Cancellation and concurrent workers compete on the same status transition.
+  const [row] = await db.update(log).set({status:"pending"})
+    .where(and(eq(log.id, next.id), eq(log.status, "scheduled"))).returning();
+  return row;
 }
 
 export function history() {
