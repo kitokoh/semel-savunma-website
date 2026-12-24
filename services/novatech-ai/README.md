@@ -79,3 +79,7 @@ Les tests de logique utilisent SQLite et un modèle simulé. Pour tester aussi l
 
 Références techniques : https://github.com/ollama/ollama/blob/main/docs/faq.mdx et https://www.postgresql.org/docs/current/sql-select.html .
 
+
+## Version 0.2 (branche de préparation)
+
+Console autonome à /console/, clés par rôle, rotation/révocation, rétention manuelle, banc d'essai synthétique et client backend de démonstration. Voir [OPERATIONS.md](OPERATIONS.md) pour les commandes, la procédure de recette et les limites. Le modèle réel et les applications civiles ne sont pas encore connectés. L'adaptateur externe reste limité à une évaluation de fixtures avec transport injecté; aucun prestataire actif.

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Novatech AI · Documents civils</title><link rel="stylesheet" href="/console/style.css"></head>
+<body><header><div><span class="brand">NOVATECH <b>AI</b></span><h1>Atelier documentaire</h1></div><button id="logout" hidden>Déconnexion</button></header>
+<main>
+<section id="connection" class="panel"><h2>Connexion sécurisée</h2><p>Utilisez une clé dédiée à votre rôle. La clé reste uniquement en mémoire pendant cette session.</p>
+<form id="connect"><label for="token">Clé de service</label><div class="inline"><input id="token" type="password" autocomplete="off" required><button>Se connecter</button></div></form></section>
+<p id="notice" role="status" aria-live="polite"></p>
+<div id="workspace" hidden>
+<div class="workspace-head"><div><p id="tenant"></p><h2>Documents civils</h2></div><button id="refresh">Actualiser</button></div>
+<section id="new" class="panel"><h3>Nouveau traitement</h3><form id="submit">
+<div class="fields"><label>Opération<select id="operation"><option value="translate">Traduire</option><option value="summarize">Résumer</option><option value="rewrite">Reformuler</option><option value="extract_actions">Extraire les actions</option></select></label>
+<label>Langue de sortie<select id="language"><option value="fr">Français</option><option value="en">English</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="ru">Русский</option><option value="uk">Українська</option></select></label></div>
+<label for="source">Texte du document (6 000 octets maximum)</label><textarea id="source" rows="6" required maxlength="6000" placeholder="Coller un texte administratif civil…"></textarea>
+<button id="create">Mettre en file</button></form></section>
+<div class="columns"><section class="panel"><h3>Historique</h3><p id="counts"></p><ul id="jobs"></ul><div class="inline"><button id="prev">Précédent</button><button id="next">Suivant</button></div></section>
+<section class="panel" id="detail"><h3>Résultat et validation</h3><p id="placeholder">Sélectionnez un traitement.</p><div id="details" hidden><p id="state"></p><h4>Document</h4><p id="original" class="document" dir="auto"></p><h4>Résultat</h4><p id="result" class="document" dir="auto"></p><ul id="warnings"></ul><div id="actions" class="inline"></div><h4>Journal</h4><ul id="events"></ul></div></section></div>
+</div></main><script src="/console/app.js" defer></script></body></html>
