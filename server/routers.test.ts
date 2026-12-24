@@ -35,6 +35,7 @@ const accountRequests = vi.hoisted(() => vi.fn());
 // A full mock (no importActual): the real ./db pulls in _core/env, which
 // validates DATABASE_URL at module load and would break the suite.
 vi.mock("./db", () => ({
+  setUserRole: vi.fn(async (id: string, role: string) => ({ id, role })),
   inventoryRoleForUser: inventoryRole,
   listAccountQuotes: accountRequests,
   listInventoryBalances: vi.fn(async () => []),
@@ -460,6 +461,53 @@ describe("products.categories (admin)", () => {
 });
 
 describe("Dedicated administrator",()=>{
+  const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const owner = { ...admin, user: { id: ownerId, role: "admin", email: "owner@example.org" } as never };
+  const promotion = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", role: "admin" } as const;
+
+  it("rejects anonymous, client, inventory and ordinary admin role changes before writing", async () => {
+    const q = await import("./db");
+    vi.stubEnv("SUPER_ADMIN_ID", ownerId);
+    try {
+      await expect(makeCaller(anonymous).admin.setUserRole(promotion)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      await expect(makeCaller(admin).admin.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      for (const role of [null, "viewer", "operator", "manager"]) {
+        inventoryRole.mockResolvedValueOnce(role);
+        const api = makeCaller(client);
+        if (role) await expect(api.inventory.me()).resolves.toMatchObject({ role });
+        else await expect(api.inventory.me()).rejects.toMatchObject({ code: "FORBIDDEN" });
+        await expect(api.admin.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+      vi.stubEnv("SUPER_ADMIN_ID", "user-1");
+      await expect(makeCaller(client).admin.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(q.setUserRole).not.toHaveBeenCalled();
+      expect(q.writeAudit).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("protects the owner, audits one promotion and checks revocation on the next request", async () => {
+    const q = await import("./db");
+    vi.stubEnv("SUPER_ADMIN_ID", ownerId);
+    try {
+      const api = makeCaller(owner).admin;
+      await expect(api.setUserRole({ id: ownerId, role: "user" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(api.setUserRole(promotion)).resolves.toEqual(promotion);
+      vi.stubEnv("SUPER_ADMIN_ID", "");
+      await expect(api.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(q.setUserRole).toHaveBeenCalledTimes(1);
+      expect(q.setUserRole).toHaveBeenCalledWith(promotion.id, "admin");
+      expect(q.writeAudit).toHaveBeenCalledTimes(1);
+      expect(q.writeAudit).toHaveBeenCalledWith(expect.objectContaining({
+        actorId: ownerId, action: "user.role", entity: "user",
+        entityId: promotion.id, after: { role: "admin" },
+      }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("requires both the admin role and the configured id",async()=>{
     vi.stubEnv("SUPER_ADMIN_ID","admin-1");
     try{
