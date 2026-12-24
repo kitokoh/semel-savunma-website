@@ -439,6 +439,7 @@ const productsRouter = router({
         pageSize: z.number().int().min(1).max(6000).optional(),
         term: z.string().max(80).optional(),
         status: z.enum(["active", "inactive", "all"]).optional(),
+        imageStatus: z.enum(["all", "present", "missing"]).optional(),
         categorySlug: z.string().max(60).optional(),
         /** Fiches dont le nom manque dans cette langue. */
         missing: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).optional(),

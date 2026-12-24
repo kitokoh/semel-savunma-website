@@ -66,6 +66,7 @@ export default function AdminProducts() {
   const [search, setSearch] = useState("");
   const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const [imageStatus, setImageStatus] = useState<"all" | "present" | "missing">("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const pageSizeQuery = pageSize === 0 ? 6000 : pageSize;
@@ -74,6 +75,7 @@ export default function AdminProducts() {
   const list = trpc.products.adminPaged.useQuery({
     term: search || undefined,
     status,
+    imageStatus,
     missing: missing || undefined,
     page,
     pageSize: pageSizeQuery,
@@ -222,6 +224,14 @@ export default function AdminProducts() {
           <option value="active">{t("adm.active")}</option>
           <option value="inactive">{t("adm.inactive")}</option>
         </select>
+        <label className="flex items-center gap-2 text-xs text-paper/60">
+          <span>{t("adm.imageStatus")}</span>
+          <select value={imageStatus} onChange={(e) => { setImageStatus(e.target.value as typeof imageStatus); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+            <option value="all">{t("adm.anyImage")}</option>
+            <option value="present">{t("adm.withImage")}</option>
+            <option value="missing">{t("adm.withoutImage")}</option>
+          </select>
+        </label>
         <select
           value={missing}
           onChange={(e) => { setMissing(e.target.value as "" | Locale); setPage(1); }}

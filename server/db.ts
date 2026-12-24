@@ -1392,6 +1392,7 @@ export async function listProductsAdminPaged(query: {
   pageSize?: number;
   term?: string;
   status?: "active" | "inactive" | "all";
+  imageStatus?: "all" | "present" | "missing";
   categorySlug?: string;
   missing?: "tr" | "fr" | "en" | "ar" | "ru" | "uk";
 }) {
@@ -1400,6 +1401,8 @@ export async function listProductsAdminPaged(query: {
   const filters = [];
   if (query.status === "active") filters.push(eq(products.active, true));
   else if (query.status === "inactive") filters.push(eq(products.active, false));
+  if (query.imageStatus === "missing") filters.push(or(isNull(products.imageKey), sql`btrim(coalesce(${products.imageKey}, '')) = ''`)!);
+  else if (query.imageStatus === "present") filters.push(sql`btrim(coalesce(${products.imageKey}, '')) <> ''`);
   if (query.categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
   if (query.missing) {
     const column = {
