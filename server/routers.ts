@@ -18,6 +18,7 @@ import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
+import { clientPushRouter } from "./client-push";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -1439,6 +1440,7 @@ const oauthAdminRouter = router({
 });
 
 export const appRouter = router({
+  clientPush: clientPushRouter,
   activity: protectedProcedure.query(({ctx}) => activity(ctx.user)),
   campaignDraft: superAdminProcedure.input(campaignInput).mutation(({input}) => draftCampaign(input)),
   auth: authRouter,

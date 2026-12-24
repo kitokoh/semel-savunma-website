@@ -1,0 +1,90 @@
+import { useState } from "react";
+import { Bell } from "lucide-react";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+
+const labels = {
+  fr: ["Recevoir les nouveautés et offres SEMEL sur l’application Client", "Rechercher un abonné par nom ou e-mail", "Aucun abonné équipé", "Titre", "Message", "Aperçu", "Confirmer l’envoi", "Modifier", "30 derniers envois", "Acceptés par Firebase", "Échecs", "Résultat inconnu", "Non éligible", "Erreur. Vérifiez l’historique avant de réessayer.", "Nouveau message", "Aucun envoi", "Envoi partiel", "Acceptation ≠ réception sur le téléphone"],
+  en: ["Receive SEMEL news and offers in the Client app", "Find a subscriber by name or email", "No eligible subscribers", "Title", "Message", "Preview", "Confirm send", "Edit", "Last 30 sends", "Accepted by Firebase", "Failed", "Unknown outcome", "Ineligible", "Error. Check history before retrying.", "New message", "No sends", "Partial send", "Acceptance does not confirm delivery"],
+  tr: ["SEMEL yenilik ve tekliflerini Client uygulamasında al", "Ad veya e-posta ile abone ara", "Uygun abone yok", "Başlık", "Mesaj", "Önizleme", "Gönderimi onayla", "Düzenle", "Son 30 gönderim", "Firebase kabul etti", "Başarısız", "Sonuç bilinmiyor", "Uygun değil", "Hata. Tekrar denemeden önce geçmişi kontrol edin.", "Yeni mesaj", "Gönderim yok", "Kısmi gönderim", "Kabul, teslim edildiği anlamına gelmez"],
+  ar: ["تلقي أخبار وعروض SEMEL في تطبيق العميل", "البحث بالاسم أو البريد", "لا يوجد مشترك مؤهل", "العنوان", "الرسالة", "معاينة", "تأكيد الإرسال", "تعديل", "آخر 30 عملية إرسال", "قبول Firebase", "فشل", "نتيجة غير معروفة", "غير مؤهل", "خطأ. راجع السجل قبل المحاولة.", "رسالة جديدة", "لا رسائل", "إرسال جزئي", "القبول لا يؤكد الاستلام"],
+  ru: ["Получать новости и предложения SEMEL в приложении клиента", "Поиск по имени или почте", "Нет доступных подписчиков", "Заголовок", "Сообщение", "Просмотр", "Подтвердить отправку", "Изменить", "Последние 30 отправок", "Принято Firebase", "Ошибки", "Результат неизвестен", "Недоступно", "Ошибка. Сначала проверьте историю.", "Новое сообщение", "Нет отправок", "Частичная отправка", "Принятие не означает доставку"],
+  uk: ["Отримувати новини та пропозиції SEMEL у застосунку клієнта", "Пошук за ім’ям або поштою", "Немає доступних підписників", "Заголовок", "Повідомлення", "Перегляд", "Підтвердити надсилання", "Змінити", "Останні 30 відправлень", "Прийнято Firebase", "Помилки", "Результат невідомий", "Недоступно", "Помилка. Спочатку перевірте історію.", "Нове повідомлення", "Немає відправлень", "Часткове надсилання", "Прийняття не означає доставку"],
+};
+
+export function PushPreference() {
+  const c = labels[useI18n().locale];
+  const pref = trpc.clientPush.preference.useQuery();
+  const save = trpc.clientPush.subscribe.useMutation({ onSuccess: async () => { await pref.refetch(); } });
+  return <div className="my-5">
+    <label className="flex items-center gap-3">
+      <input type="checkbox" checked={pref.data === true} disabled={pref.data === undefined || save.isPending}
+        onChange={e => save.mutate(e.target.checked)} />{c[0]}
+    </label>
+    {(pref.isError || save.isError) && <p role="alert">{c[10]}</p>}
+  </div>;
+}
+
+export function PushCenter() {
+  const { locale } = useI18n();
+  const c = labels[locale];
+  const [search, setSearch] = useState("");
+  const [recipient, select] = useState("");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [id, review] = useState("");
+  const audience = trpc.clientPush.audience.useQuery(search, { enabled: !id });
+  const history = trpc.clientPush.history.useQuery(undefined, { refetchInterval: 30000 });
+  const send = trpc.clientPush.send.useMutation({
+    retry: false, onSettled: async () => { await history.refetch(); },
+  });
+  const target = audience.data?.find(item => item.id === recipient);
+  const status: Record<string,string> = { pending:c[11], failed:c[10], accepted:c[9], partial:c[16], ineligible:c[12] };
+  const field = "input mt-1 w-full";
+  const primary = "btn btn--primary btn--sm disabled:opacity-50";
+  return <div className="grid gap-5 xl:grid-cols-2">
+    <section className="space-y-4 rounded-xl border border-paper/15 bg-steel p-5 text-paper">
+      <h2 className="text-xl font-semibold">{c[14]}</h2>
+      {!id ? <>
+        <label className="block">{c[1]}<input className={field} maxLength={100} value={search}
+          onChange={e => { setSearch(e.target.value); select(""); }} /></label>
+        <select aria-label={c[1]} className={field} value={recipient} onChange={e => select(e.target.value)}>
+          <option value="">—</option>
+          {audience.data?.map(u => <option key={u.id} value={u.id}>{u.name} · {u.email} · {u.locale}</option>)}
+        </select>
+        {audience.data?.length === 0 && <p>{c[2]}</p>}
+        <label className="block">{c[3]} · {title.length}/70<input className={field} maxLength={70} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+        <label className="block">{c[4]} · {body.length}/220<textarea className={field} rows={4} maxLength={220} value={body} onChange={e=>setBody(e.target.value)}/></label>
+        <button className={primary} disabled={!target || !title.trim() || !body.trim()} onClick={()=>review(crypto.randomUUID())}>{c[5]}</button>
+      </> : <>
+        <p className="break-all">{target?.email}</p>
+        <article className="rounded-2xl bg-white p-4 text-slate-900 break-words">
+          <Bell size={16} className="inline"/> SEMEL Client
+          <h3 className="mt-2 font-bold">{title}</h3><p className="whitespace-pre-wrap">{body}</p>
+        </article>
+        {send.isIdle ? <div className="flex flex-wrap gap-2">
+          <button className="btn btn--ghost btn--sm" onClick={()=>review("")}>{c[7]}</button>
+          <button className={primary} disabled={!target} onClick={()=>send.mutate({id, recipient, title, body})}>{c[6]}</button>
+        </div> : send.isPending ? <p role="status">…</p> : <>
+          <p role="status">{send.data ? status[send.data] : c[13]}</p>
+          <button className={primary} onClick={()=>{send.reset(); review(""); select(""); setTitle(""); setBody("");}}>{c[14]}</button>
+        </>}
+      </>}
+      {audience.isError && <p role="alert">{c[13]}</p>}
+    </section>
+    <section className="rounded-xl border border-paper/15 bg-steel p-5 text-paper">
+      <h2 className="text-xl font-semibold">{c[8]}</h2>
+      <p className="my-3 text-sm opacity-75">{c[17]}</p>
+      {history.isLoading && <p role="status">…</p>}
+      {history.isError && <p role="alert">{c[13]}</p>}
+      {!history.data?.length && history.isSuccess && <p>{c[15]}</p>}
+      {history.data?.map(({entry,email})=><details key={entry.id} className="border-t border-white/15 py-3 break-words">
+        <summary className="cursor-pointer">{entry.title} · {status[entry.status]}
+          <span className="block text-sm opacity-75">{email} · {new Date(entry.createdAt).toLocaleString(locale)}</span>
+        </summary>
+        <p className="my-2 whitespace-pre-wrap">{entry.body}</p>
+        <p>{c[9]} : {entry.accepted} · {c[10]} : {entry.failed}</p>
+      </details>)}
+    </section>
+  </div>;
+}

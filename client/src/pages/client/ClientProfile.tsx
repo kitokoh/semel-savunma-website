@@ -1,3 +1,4 @@
+import { PushPreference } from "../PushCenter";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -81,6 +82,7 @@ export default function ClientProfile() {
           </button>
         </form>
 
+        <PushPreference />
         <SelfPasswordForm key={user.id} />
       </div>
     </AccountShell>
