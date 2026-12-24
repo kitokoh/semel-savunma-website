@@ -46,6 +46,21 @@ export const PLATEFORMES: Record<string, Famille> = {
   "M939 / M923": { tr: "M939 / M923", fr: "M939 / M923", en: "M939 / M923", ar: "M939 / M923", ru: "M939 / M923", uk: "M939 / M923" },
   "M939 / HMMWV": { tr: "M939 / HMMWV", fr: "M939 / HMMWV", en: "M939 / HMMWV", ar: "M939 / HMMWV", ru: "M939 / HMMWV", uk: "M939 / HMMWV" },
   "Software Solutions": { tr: "Yazılım Çözümleri", fr: "Solutions logicielles", en: "Software Solutions", ar: "حلول برمجية", ru: "Программные решения", uk: "Програмні рішення" },
+  "M48A5 / M60 / MOLF": { tr: "M48A5 / M60 / MOLF", fr: "M48A5 / M60 / MOLF", en: "M48A5 / M60 / MOLF", ar: "M48A5 / M60 / MOLF", ru: "M48A5 / M60 / MOLF", uk: "M48A5 / M60 / MOLF" },
+  "M113 A1, A2, A3 / M577 A2 / M901": { tr: "M113 A1, A2, A3 / M577 A2 / M901", fr: "M113 A1, A2, A3 / M577 A2 / M901", en: "M113 A1, A2, A3 / M577 A2 / M901", ar: "M113 A1, A2, A3 / M577 A2 / M901", ru: "M113 A1, A2, A3 / M577 A2 / M901", uk: "M113 A1, A2, A3 / M577 A2 / M901" },
+  "Hummer / HMMWV": { tr: "Hummer / HMMWV", fr: "Hummer / HMMWV", en: "Hummer / HMMWV", ar: "Hummer / HMMWV", ru: "Hummer / HMMWV", uk: "Hummer / HMMWV" },
+  "5-TON": { tr: "5-TON", fr: "5 tonnes", en: "5-Ton", ar: "5 أطنان", ru: "5 тонн", uk: "5 тонн" },
+  "LEO 1A5": { tr: "LEO 1A5", fr: "LEO 1A5", en: "LEO 1A5", ar: "LEO 1A5", ru: "LEO 1A5", uk: "LEO 1A5" },
+  "ABRAMS M1A2": { tr: "ABRAMS M1A2", fr: "Abrams M1A2", en: "Abrams M1A2", ar: "أبرامز M1A2", ru: "Abrams M1A2", uk: "Abrams M1A2" },
+  "M/S 290GDT": { tr: "M/S 290GDT", fr: "M/S 290GDT", en: "M/S 290GDT", ar: "M/S 290GDT", ru: "M/S 290GDT", uk: "M/S 290GDT" },
+  "M/S 290GD": { tr: "M/S 290GD", fr: "M/S 290GD", en: "M/S 290GD", ar: "M/S 290GD", ru: "M/S 290GD", uk: "M/S 290GD" },
+  "M/S 240GD": { tr: "M/S 240GD", fr: "M/S 240GD", en: "M/S 240GD", ar: "M/S 240GD", ru: "M/S 240GD", uk: "M/S 240GD" },
+  "MRAP (MATV KSA)": { tr: "MRAP (MATV KSA)", fr: "MRAP (MATV KSA)", en: "MRAP (MATV KSA)", ar: "MRAP (MATV KSA)", ru: "MRAP (MATV KSA)", uk: "MRAP (MATV KSA)" },
+  "BRADLEY M2A2": { tr: "BRADLEY M2A2", fr: "Bradley M2A2", en: "Bradley M2A2", ar: "برادلي M2A2", ru: "Bradley M2A2", uk: "Bradley M2A2" },
+  "M88A1, A2": { tr: "M88A1, A2", fr: "M88A1, A2", en: "M88A1, A2", ar: "M88A1, A2", ru: "M88A1, A2", uk: "M88A1, A2" },
+  "M198": { tr: "M198", fr: "M198", en: "M198", ar: "M198", ru: "M198", uk: "M198" },
+  "STEYR 680M": { tr: "STEYR 680M", fr: "Steyr 680M", en: "Steyr 680M", ar: "Steyr 680M", ru: "Steyr 680M", uk: "Steyr 680M" },
+  "LEO 2 A4, A5, A6": { tr: "LEO 2 A4, A5, A6", fr: "LEO 2 A4, A5, A6", en: "LEO 2 A4, A5, A6", ar: "LEO 2 A4, A5, A6", ru: "LEO 2 A4, A5, A6", uk: "LEO 2 A4, A5, A6" },
 };
 
 /** Libellés de pièces complets : clé = libellé du catalogue, casse indifférente. */
