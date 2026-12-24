@@ -1,0 +1,148 @@
+# Demande de photos aux fournisseurs — 1 574 fiches sans image
+
+État au 24 décembre 2026. Les 1 574 fiches actives du catalogue qui n'ont
+toujours pas de photo. La recherche web (Bing, 3 passages) est épuisée :
+ces références ne sont pas indexées ou l'image est bloquée. Seul le
+fournisseur peut fournir la photo.
+
+**Rien n'est envoyé** : les textes ci-dessous sont à copier dans votre boîte
+mail, avec la pièce jointe correspondante.
+
+## Fichiers
+
+| Fichier | Contenu |
+|---|---|
+| `docs/fiches-a-demander-fournisseurs-1574.csv` | la demande complète (1 574 lignes) |
+| `docs/photos-fournisseurs-demandes/*.csv` | un extrait par plateforme (26 fichiers) |
+| `docs/photos-fournisseurs-demandes/index.csv` | la liste des extraits |
+| `docs/photos-fournisseurs-demandes/suivi-demandes.csv` | le suivi, une ligne par plateforme |
+
+Colonnes d'un extrait : `code;part_number;nom;plateforme;famille;nsn`.
+
+## Répartition par plateforme
+
+| Plateforme | Fiches | Fichier |
+|---|---|---|
+| 5-TON | 288 | `5-TON.csv` |
+| ABRAMS M1A2 | 217 | `ABRAMS-M1A2.csv` |
+| BRADLEY M2A2 | 107 | `BRADLEY-M2A2.csv` |
+| Diğer Ürünler | 113 | `Di-er-r-nler.csv` |
+| HMMWV | 116 | `HMMWV.csv` |
+| Hummer | 2 | `Hummer.csv` |
+| Hummer / HMMWV | 23 | `Hummer-HMMWV.csv` |
+| Kurtarma Aracı, M51/M74/M88 | 8 | `Kurtarma-Arac-M51-M74-M88.csv` |
+| LEO 1A5 | 1 | `LEO-1A5.csv` |
+| LEOPARD 1A5 | 2 | `LEOPARD-1A5.csv` |
+| M 911 Serisi | 174 | `M-911-Serisi.csv` |
+| M-1117 Serisi | 1 | `M-1117-Serisi.csv` |
+| M-SERIES TRUCKS | 9 | `M-SERIES-TRUCKS.csv` |
+| M/S 240GD | 14 | `M-S-240GD.csv` |
+| M/S 290GD | 41 | `M-S-290GD.csv` |
+| M/S 290GDT | 28 | `M-S-290GDT.csv` |
+| M109 A1, A2 / M110 A1, A2 | 65 | `M109-A1-A2-M110-A1-A2.csv` |
+| M113 A1, A2, A3 / M577 A2 / M901 | 16 | `M113-A1-A2-A3-M577-A2-M901.csv` |
+| M113A1/577A2 | 1 | `M113A1-577A2.csv` |
+| M198 | 51 | `M198.csv` |
+| M48A5 / M60 / MOLF | 160 | `M48A5-M60-MOLF.csv` |
+| M88A1, A2 | 2 | `M88A1-A2.csv` |
+| MRAP (MATV KSA) | 129 | `MRAP-MATV-KSA.csv` |
+| STEYR 680M | 2 | `STEYR-680M.csv` |
+| Software Solutions | 3 | `Software-Solutions.csv` |
+| Uncategorized | 1 | `Uncategorized.csv` |
+
+## 1. Mail — version française
+
+**Objet :** Demande de photos produit — [NOM DU FOURNISSEUR] — [NOMBRE] références
+
+Bonjour,
+
+Nous sommes Semel Savunma (Konya, Türkiye), distributeur de pièces de
+rechange pour véhicules militaires et équipements de défense.
+
+Nous complétons les fiches produit de notre catalogue en ligne et il nous
+manque une photo pour [NOMBRE] références que vous fournissez. Vous trouverez
+la liste en pièce jointe (fichier CSV : code interne, référence P/N,
+désignation, plateforme, famille, NSN).
+
+Pourriez-vous nous transmettre, pour chaque référence de la liste :
+
+- une photo nette de la pièce (de face, sur fond neutre si possible) ;
+- le format le plus grand dont vous disposez (JPEG ou PNG) ;
+- une photo par référence, ou plusieurs si la pièce a plusieurs faces utiles.
+
+Merci de nous confirmer aussi, pour chaque photo, que nous sommes autorisés à
+la publier sur notre catalogue (semelsavunma.com.tr) et sur nos documents
+commerciaux.
+
+Si certaines références ne sont plus disponibles ou ne sont pas de votre
+production, indiquez-le simplement dans votre réponse : nous les retirerons
+de la demande.
+
+Nous restons à votre disposition pour tout complément (nombre de photos,
+format, délai).
+
+Bien cordialement,
+
+[Nom et prénom]
+Semel Savunma Teknoloji Sanayi ve Ticaret Limited Şirketi
+Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye
+Tél. : +90 532 345 18 74 — info@semelsavunma.com.tr
+www.semelsavunma.com.tr
+
+**Pièce jointe :** l'extrait de la plateforme concernée (voir le tableau), ou
+`fiches-a-demander-fournisseurs-1574.csv` pour la demande complète.
+
+## 2. Mail — version anglaise
+
+**Subject:** Product photo request — [SUPPLIER NAME] — [NUMBER] references
+
+Dear Sir or Madam,
+
+We are Semel Savunma (Konya, Türkiye), a distributor of spare parts for
+military vehicles and defence equipment.
+
+We are completing the product pages of our online catalogue and are missing a
+photo for [NUMBER] references supplied by you. The list is attached (CSV:
+internal code, part number, description, platform, family, NSN).
+
+Could you please send us, for each reference on the list:
+
+- a clear photo of the part (front view, neutral background if possible);
+- the largest format you have (JPEG or PNG);
+- one photo per reference, or more if the part has several useful sides.
+
+Please also confirm, for each photo, that we are allowed to publish it in our
+catalogue (semelsavunma.com.tr) and in our commercial documents.
+
+If some references are no longer available or are not manufactured by you,
+just say so in your reply: we will remove them from the request.
+
+We remain at your disposal for any detail (number of photos, format, lead
+time).
+
+Best regards,
+
+[Name]
+Semel Savunma Teknoloji Sanayi ve Ticaret Limited Şirketi
+Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye
+Tel.: +90 532 345 18 74 — info@semelsavunma.com.tr
+www.semelsavunma.com.tr
+
+**Attachment:** the extract for the relevant platform (see the table), or
+`fiches-a-demander-fournisseurs-1574.csv` for the full request.
+
+## 3. Suivi
+
+`docs/photos-fournisseurs-demandes/suivi-demandes.csv` : une ligne par
+plateforme, colonnes `fournisseur`, `date_envoi`, `statut`,
+`photos_recues`, `remarque`. À mettre à jour à chaque envoi et réponse.
+
+## 4. Quand les photos arrivent
+
+1. Passer chaque photo par la charte : `scripts/python/visuel_upload.py`
+   (carré 760 px, fond commun, filigrane Semel).
+2. Contrôler à l'œil (pièce reconnaissable, référence lisible).
+3. Écrire `image_key` en conditionnel : jamais sur une fiche qui a déjà une
+   photo (`where id = … and (image_key is null or btrim(image_key) = '')`).
+4. Le compteur à suivre : `select count(*) from products where active and image_key is null`
+   (1 574 aujourd'hui).
