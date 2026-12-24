@@ -666,6 +666,20 @@
       "when": 1815200000000,
       "tag": "0092_photos_wbparts_nsn",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1815300000000,
+      "tag": "0093_retirer_kkairis_non_verifiees",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1815400000000,
+      "tag": "0094_photos_nsnlookup_pn_exact",
+      "breakpoints": true
     }
   ]
 }
