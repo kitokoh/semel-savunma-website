@@ -84,6 +84,35 @@ export const userNotificationPreferences = pgTable("user_notification_preference
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Commercial push is opt-in, independent of Android permissions and order updates. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const pushDispatches = pgTable("push_dispatches", {
+  id: uuid("id").primaryKey(),
+  productCode: text("product_code"),
+  campaignId: uuid("campaign_id"),
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+  author: uuid("author").references(() => users.id, { onDelete: "set null" }),
+  recipient: uuid("recipient").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  status: text("status").notNull().default("pending"),
+  accepted: integer("accepted").notNull().default(0),
+  failed: integer("failed").notNull().default(0),
+  receivedAt: timestamp("received_at", { withTimezone: true }),
+  openedAt: timestamp("opened_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("push_dispatches_created_idx").on(t.createdAt),
+  index("push_dispatches_due_idx").on(t.status, t.scheduledAt),
+  uniqueIndex("push_campaign_recipient_idx").on(t.campaignId, t.recipient),
+  index("push_dispatches_inbox_idx").on(t.recipient, t.createdAt),
+]);
+
 /** Device tokens are stored per signed-in account and registered mobile app. */
 export const pushDevices = pgTable("push_devices", {
   id: uuid("id").primaryKey().defaultRandom(),

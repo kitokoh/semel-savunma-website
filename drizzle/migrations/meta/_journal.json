@@ -617,6 +617,34 @@
       "when": 1804600000000,
       "tag": "0085_catalogue_m109_valves",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1804700000000,
+      "tag": "0086_client_push",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1804800000000,
+      "tag": "0087_client_push_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1804900000000,
+      "tag": "0088_push_campaigns",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1805000000000,
+      "tag": "0089_push_product",
+      "breakpoints": true
     }
   ]
 }

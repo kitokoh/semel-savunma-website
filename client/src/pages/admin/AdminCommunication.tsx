@@ -1,3 +1,4 @@
+import { PushCenter } from "../PushCenter";
 import AdminWebNotificationProof from "./AdminWebNotificationProof";
 import { useState, type FormEvent } from "react";
 import { Bell, CalendarDays, ClipboardList, FlaskConical, Mail, ScrollText } from "lucide-react";
@@ -168,7 +169,7 @@ export default function AdminCommunication() {
   const [schedulerTitle, active, inactive, notAvailable, enable, disable, approveScheduler, autoPlanLabel, autoPlanTitle,
     eventSwitch, eventPlanned, eventClaimed, eventFinished, running, probeComplete, probeInterrupted, limits] = scheduler[locale];
   const utils = trpc.useUtils();
-  const [tab, setTab] = useState<typeof tabs[number]>("models");
+  const [tab, setTab] = useState<typeof tabs[number] | "push">("models");
   const [model, setModel] = useState<CommunicationModel>("internalCheck");
   const [channel, setChannel] = useState<CommunicationChannel>("email");
   const [lang, setLang] = useState<CommunicationLocale>(locale);
@@ -228,7 +229,11 @@ export default function AdminCommunication() {
           className={"btn btn--sm inline-flex items-center gap-2 " + (tab===value?"btn--primary":"btn--ghost")}>
           <Icon size={16} aria-hidden="true"/>{c.tabs[index]}</button>;
       })}
+      {canManage && <button type="button" aria-pressed={tab==="push"} onClick={()=>setTab("push")}
+        className={"btn btn--sm inline-flex items-center gap-2 " + (tab==="push"?"btn--primary":"btn--ghost")}>
+        <Bell size={16} aria-hidden="true"/>SEMEL Client · Push</button>}
     </nav>
+    {tab==="push" && canManage && <PushCenter/>}
     {data.isError && <p role="alert" className="mb-3 text-sm text-amber-200">{c.errors.unavailable}</p>}
     {data.data && !canManage && <p className="mb-3 text-sm text-paper/70">{c.role}</p>}
     {tab==="models" && <section className={panel}>
