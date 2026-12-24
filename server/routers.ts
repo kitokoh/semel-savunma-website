@@ -746,7 +746,7 @@ const quotesRouter = router({
     await q.markQuoteEmail(row.id, outcome.sent, outcome.sent ? null : outcome.detail)
       .catch(() => console.warn("quote.office.status_failed"));
     try {
-      await sendPushToAdmins({ title: "Yeni teklif talebi", body: `${reference} · ${request.productCode || request.email}`, data: { kind: "new_quote", quoteId: row.id } });
+      await sendPushToAdmins({ title: "Yeni teklif talebi", body: "Yeni talebi Semel Stock uygulamasında inceleyin.", data: { kind: "new_quote", quoteId: row.id } });
     } catch (error) {
       console.error("[push] quote alert failed", error instanceof Error ? error.message : "unknown");
     }
@@ -973,7 +973,7 @@ const ordersRouter = router({
         let push = { sent: 0, failed: 0, detail: null as string | null };
         try {
           const results = await Promise.all([
-            sendPushToAdmins({ title: "Yeni sipariş", body: `${order.reference} · ${ctx.user.name ?? ctx.user.email}`, data: { kind: "new_order", reference: order.reference } }),
+            sendPushToAdmins({ title: "Yeni sipariş", body: "Yeni siparişi Semel Stock uygulamasında inceleyin.", data: { kind: "new_order", reference: order.reference } }),
             sendPushToUser(ctx.user.id, orderPushContent({ reference: order.reference, locale: ctx.user.locale })),
           ]);
           push = { sent: results.reduce((sum, item) => sum + item.sent, 0), failed: results.reduce((sum, item) => sum + item.failed, 0), detail: results.find((item) => item.detail)?.detail ?? null };
