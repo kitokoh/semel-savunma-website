@@ -33,8 +33,7 @@ RUN pnpm install --frozen-lockfile --prod
 
 # ---- runtime: slim, non-root, single Hono process ----
 FROM node:22-bookworm-slim AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends curl python3 python3-pil \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN timeout 240s apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update && timeout 240s apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y --no-install-recommends curl python3 python3-pil && apt-get clean && rm -rf /var/lib/apt/lists/*
 ENV PYTHON_BIN=/usr/bin/python3 PYTHONDONTWRITEBYTECODE=1
 ENV NODE_ENV=production
 WORKDIR /app

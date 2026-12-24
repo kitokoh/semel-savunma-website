@@ -336,6 +336,7 @@ jobs:
       ((needs.build-and-test.outputs.apk == 'true' && needs.build-android.result == 'success' && needs.sign-android.result == 'success') ||
        (needs.build-and-test.outputs.apk == 'false' && needs.build-and-test.outputs.retained != '' && needs.build-android.result == 'skipped'))
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     concurrency:
       group: semel-production
       cancel-in-progress: false
@@ -437,6 +438,7 @@ jobs:
           fi
           git archive "$GITHUB_SHA" | gzip -1 > "$archive"
           test -s "$archive"
+          echo "Preparing release source archive ($archive)."
           # Build only tracked sources on the runner, outside the production VPS.
           context="$(mktemp -d)"
           trap 'rm -rf -- "$context"' EXIT
@@ -444,15 +446,19 @@ jobs:
           for target in build runtime; do
             service=migrate
             if [[ "$target" == runtime ]]; then service=app; fi
-            docker build --platform linux/amd64 --target "$target" \
+            echo "Building semel-$service image (target $target) on GitHub runner."
+            timeout 25m docker build --progress=plain --platform linux/amd64 --target "$target" \
               --build-arg "VITE_APP_VERSION=$GITHUB_REF_NAME" \
               --build-arg "VITE_COMMIT_SHA=$GITHUB_SHA" \
               -t "semel-$service:latest" "$context"
+            echo "Built semel-$service image."
           done
           # Fresh check on the same trusted mount; the earlier result may be stale.
           bash scripts/semel-docker-preflight.sh check
-          docker save semel-app:latest semel-migrate:latest | gzip -1 | \
-            ssh "${ssh_options[@]}" "$destination" 'docker load'
+          echo "Transferring the two verified images to the VDS."
+          timeout 30m bash -o pipefail -c 'docker save semel-app:latest semel-migrate:latest | gzip -1 | ssh "$@"' _ \
+            "${ssh_options[@]}" "$destination" 'docker load'
+          echo "VDS image transfer complete; checking image digests."
           for image in semel-app:latest semel-migrate:latest; do
             expected="$(docker image inspect -f '{{.Id}}' "$image")"
             actual="$(ssh "${ssh_options[@]}" "$destination" "docker image inspect -f '{{.Id}}' '$image'")"
@@ -463,7 +469,7 @@ jobs:
           echo "Source archive SHA-256: $archive_sha256"
 
           ssh "${ssh_options[@]}" "$VPS_USER@$VPS_HOST" "mkdir -p '$release' /opt/semel/downloads/mobile/releases"
-          scp "${scp_options[@]}" "$archive" "$VPS_USER@$VPS_HOST:$remote_archive"
+          timeout 20m scp "${scp_options[@]}" "$archive" "$VPS_USER@$VPS_HOST:$remote_archive"
 
           remote_sha256="$(ssh "${ssh_options[@]}" "$VPS_USER@$VPS_HOST" "sha256sum '$remote_archive' | cut -d ' ' -f 1")"
           [[ "$remote_sha256" == "$archive_sha256" ]] || {
@@ -482,7 +488,7 @@ jobs:
             # Stage outside the published filenames. Interrupted transfers are retryable.
             incoming="/opt/semel/downloads/mobile/releases/.incoming-$GITHUB_SHA"
             ssh "${ssh_options[@]}" "$destination" "mkdir -p -m 700 '$incoming' && test ! -L '$incoming'"
-            scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk mobile-artifact/semel-client-test.apk \
+            timeout 25m scp "${scp_options[@]}" mobile-artifact/semel-stock-test.apk mobile-artifact/semel-client-test.apk \
               mobile-artifact/verified.android.json "$destination:$incoming/"
           else
             echo "Aucun impact mobile : les APK vérifiés ($APK_RETAINED) sont conservés."
