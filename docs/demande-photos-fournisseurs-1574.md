@@ -6,7 +6,9 @@ ces références ne sont pas indexées ou l'image est bloquée. Seul le
 fournisseur peut fournir la photo.
 
 **Rien n'est envoyé** : les textes ci-dessous sont à copier dans votre boîte
-mail, avec la pièce jointe correspondante.
+mail, avec la pièce jointe correspondante. Trois versions : **française**
+(section 1), **anglaise** (section 2) et **turque** (section 2 bis, pour les
+fournisseurs locaux de Konya).
 
 ## Fichiers
 
@@ -130,6 +132,47 @@ www.semelsavunma.com.tr
 
 **Attachment:** the extract for the relevant platform (see the table), or
 `fiches-a-demander-fournisseurs-1574.csv` for the full request.
+
+## 2 bis. Mail — version turque
+
+**Konu:** Ürün fotoğrafı talebi — [TEDARİKÇİ ADI] — [SAYI] referans
+
+Sayın Yetkili,
+
+Semel Savunma (Konya, Türkiye) olarak askeri araçlar ve savunma
+ekipmanları için yedek parça tedarikçisiyiz.
+
+İnternet sitemizdeki ürün kataloğunun sayfalarını tamamlıyoruz ve sizin
+tedarik ettiğiniz [SAYI] referans için fotoğraf eksik. Liste ekte
+yer almaktadır (CSV dosyası: iç kod, parça numarası, tanım, platform,
+aile, NSN).
+
+Listedeki her referans için aşağıdakileri bize iletebilir misiniz:
+
+- parçanın net bir fotoğrafı (mümkünse önden, nötr zemin üzerinde);
+- sahip olduğunuz en büyük format (JPEG veya PNG);
+- her referans için bir fotoğraf, parçanın yararlı birden fazla yüzü
+  varsa birden fazla fotoğraf.
+
+Ayrıca her fotoğraf için kataloğumuzda (semelsavunma.com.tr) ve ticari
+dokümanlarımızda yayımlanmasına izin verdiğinizi teyit etmenizi rica
+ederiz.
+
+Bazı referanslar artık mevcut değilse veya sizin üretiminiz değilse,
+yanıtınızda belirtmeniz yeterlidir: bunları talepten çıkarırız.
+
+Fotoğraf sayısı, format veya süre gibi her türlü detay için emrinizdeyiz.
+
+Saygılarımızla,
+
+[Ad Soyad]
+Semel Savunma Teknoloji Sanayi ve Ticaret Limited Şirketi
+Tatlıcak Mahallesi, Mesnevi-1 Sokak, A Blok No: 43 B, Karatay / Konya, Türkiye
+Tel.: +90 532 345 18 74 — info@semelsavunma.com.tr
+www.semelsavunma.com.tr
+
+**Ek:** ilgili platformun ekstre dosyası (tabloya bakınız) veya tüm talep
+için `fiches-a-demander-fournisseurs-1574.csv`.
 
 ## 3. Suivi
 
