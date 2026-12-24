@@ -28,3 +28,13 @@ test("rejects a missing baseline, duplicate index, future gap or unsafe filename
     assert.ok(checkMigrationOrder([...legacy, { ...next, ...change }]).length);
   }
 });
+test("M109 valve migration maps both NSNs to the shared annotated image", () => {
+  const sql = readFileSync(new URL("../drizzle/migrations/0085_catalogue_m109_valves.sql", import.meta.url), "utf8");
+  const image = "/images/products/nsn-assembly-4810-00-177-8345-2520-00-475-1278.png";
+  assert.match(sql, /4810-00-177-8345/);
+  assert.match(sql, /2520-00-475-1278/);
+  assert.match(sql, /10921563/);
+  assert.match(sql, /10921565/);
+  assert.equal((sql.match(new RegExp(image.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&"), "g")) ?? []).length >= 2, true);
+  assert.match(sql, /ON CONFLICT \(code\) DO NOTHING/);
+});
