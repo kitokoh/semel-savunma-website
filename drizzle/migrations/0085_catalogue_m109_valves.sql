@@ -1,3 +1,4 @@
+-- DATA-SAFETY-REVIEWED: limite toute mise à jour aux deux NSN fournis et insère uniquement les NSN absents. Sauvegarde pg_dump production avant déploiement. Retour arrière après contrôle des ID et chemins actuels : supprimer uniquement les deux lignes créées par les NSN ci-dessous ou restaurer les valeurs précédentes par ID si une fiche existait avant migration.
 -- Deux composants de l'ensemble by-pass M109, séparés visuellement dans le visuel partagé.
 -- Sources de désignation et P/N : docs/catalogue-deux-nsn-m109.md
 -- Idempotent : met à jour les fiches NSN déjà présentes ou insère uniquement si absentes.
