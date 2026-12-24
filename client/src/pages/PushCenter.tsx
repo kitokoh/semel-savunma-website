@@ -27,6 +27,14 @@ export function PushPreference() {
 
 export function PushCenter() {
   const { locale } = useI18n();
+  const [received, opened, unknown] = {
+    fr: ["Réception signalée", "Ouverture", "Non confirmée"],
+    en: ["Reported receipt", "Opened", "Unconfirmed"],
+    tr: ["Alındı bildirimi", "Açılma", "Doğrulanmadı"],
+    uk: ["Отримання", "Відкриття", "Не підтверджено"],
+    ru: ["Получение", "Открытие", "Не подтверждено"],
+    ar: ["إشعار الاستلام", "الفتح", "غير مؤكد"],
+  }[locale];
   const c = labels[locale];
   const [search, setSearch] = useState("");
   const [recipient, select] = useState("");
@@ -84,6 +92,8 @@ export function PushCenter() {
         </summary>
         <p className="my-2 whitespace-pre-wrap">{entry.body}</p>
         <p>{c[9]} : {entry.accepted} · {c[10]} : {entry.failed}</p>
+        <p>{received} · {entry.receivedAt ? new Date(entry.receivedAt).toLocaleString(locale) : unknown}</p>
+        <p>{opened} · {entry.openedAt ? new Date(entry.openedAt).toLocaleString(locale) : unknown}</p>
       </details>)}
     </section>
   </div>;

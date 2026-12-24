@@ -1,0 +1,146 @@
+import 'package:material_ui/material_ui.dart';
+import 'app_strings.dart';
+import 'push_notifications.dart';
+import 'stock_api.dart';
+
+class ClientInbox extends StatefulWidget {
+  const ClientInbox({super.key, required this.api, required this.settings});
+  final StockApi api;
+  final Widget settings;
+
+  @override
+  State<ClientInbox> createState() => _ClientInboxState();
+}
+
+class _ClientInboxState extends State<ClientInbox> {
+  static const copy = {
+    'fr': ['Nouveautés et offres SEMEL', 'Aucune annonce', 'Actualiser', 'Service indisponible', 'Lecture non synchronisée', 'Préférences'],
+    'en': ['SEMEL news and offers', 'No announcements', 'Refresh', 'Service unavailable', 'Read status not synced', 'Preferences'],
+    'tr': ['SEMEL haber ve teklifleri', 'Duyuru yok', 'Yenile', 'Hizmet kullanılamıyor', 'Okundu bilgisi eşitlenemedi', 'Tercihler'],
+    'uk': ['Новини та пропозиції SEMEL', 'Немає оголошень', 'Оновити', 'Сервіс недоступний', 'Статус читання не синхронізовано', 'Налаштування'],
+  };
+  List<String> get labels => copy[AppStrings.of(context).locale] ?? copy['fr']!;
+  List<Map<String, dynamic>>? entries;
+  bool? subscribed;
+  bool saving = false;
+  bool failed = false;
+  int request = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    PushNotifications.latestMessage.addListener(_reload);
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    PushNotifications.latestMessage.removeListener(_reload);
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final current = ++request;
+    try {
+      final results = await Future.wait([
+        widget.api.call('clientPush.inbox'),
+        widget.api.call('clientPush.preference'),
+      ]);
+      if (!mounted || current != request) return;
+      final items = (results[0] as List)
+          .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      setState(() {
+        entries = items;
+        if (!saving) subscribed = results[1] == true;
+        failed = false;
+      });
+    } catch (_) {
+      if (mounted && current == request) setState(() => failed = true);
+    }
+  }
+
+  Future<void> _subscribe(bool value) async {
+    setState(() => saving = true);
+    try {
+      await widget.api.call('clientPush.subscribe', mutation: true, input: value);
+      if (mounted) setState(() => subscribed = value);
+    } catch (_) {
+      if (mounted) _warn(labels[3]);
+    } finally {
+      if (mounted) {
+        setState(() => saving = false);
+        await _reload();
+      }
+    }
+  }
+
+  void _warn(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _read(Map<String, dynamic> row) async {
+    if (row['openedAt'] != null) return;
+    try {
+      final ok = await widget.api.call('clientPush.acknowledge',
+          mutation: true, input: {'id': row['id'], 'event': 'read'});
+      if (!mounted) return;
+      if (ok == true) {
+        setState(() => row['openedAt'] = true);
+      } else {
+        _warn(labels[4]);
+      }
+    } catch (_) {
+      if (mounted) _warn(labels[4]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = labels;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(AppStrings.of(context)['notificationSettings']),
+        actions: [
+          IconButton(tooltip: c[2], onPressed: _reload, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: c[5],
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => widget.settings),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          SwitchListTile(
+            title: Text(c[0]),
+            value: subscribed == true,
+            onChanged: saving || subscribed == null || failed ? null : _subscribe,
+          ),
+          const Divider(),
+          if (failed)
+            TextButton(onPressed: _reload, child: Text('${c[3]} · ${c[2]}'))
+          else if (entries == null)
+            const Center(child: CircularProgressIndicator())
+          else if (entries!.isEmpty)
+            Center(child: Text(c[1])),
+          for (final row in entries ?? <Map<String, dynamic>>[])
+            Card(
+              key: ValueKey(row['id']),
+              child: ExpansionTile(
+                leading: Icon(row['openedAt'] == null ? Icons.mark_email_unread : Icons.drafts_outlined),
+                title: Text(row['title'] as String),
+                subtitle: Text(DateTime.parse(row['createdAt'] as String).toLocal().toString().split('.')[0]),
+                onExpansionChanged: (open) { if (open) _read(row); },
+                children: [
+                  Padding(padding: const EdgeInsets.all(16), child: Text(row['body'] as String)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

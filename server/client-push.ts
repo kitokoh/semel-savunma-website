@@ -12,6 +12,10 @@ const draft = z.object({
 }).strict();
 
 export const clientPushRouter = router({
+  inbox: protectedProcedure.query(({ ctx }) => store.inbox(ctx.user.id)),
+  acknowledge: protectedProcedure.input(z.object({
+    id: z.uuid(), event: z.enum(["received", "tap", "read"]),
+  }).strict()).mutation(({ ctx, input }) => store.acknowledge(ctx.user.id, input.id, input.event)),
   preference: protectedProcedure.query(({ ctx }) => store.subscribed(ctx.user.id)),
   subscribe: protectedProcedure.input(z.boolean())
     .mutation(({ ctx, input }) => store.subscribe(ctx.user.id, input)),

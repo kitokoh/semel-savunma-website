@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { db } from "./_core/db";
 import { users, pushSubscriptions as prefs, pushDevices, pushDispatches as log } from "../drizzle/schema";
 
@@ -35,4 +35,26 @@ export async function finish(id: string, status: string, accepted: number, faile
 export function history() {
   return db.select({ entry: log, email: users.email }).from(log)
     .innerJoin(users, eq(users.id, log.recipient)).orderBy(desc(log.createdAt)).limit(30);
+}
+
+export function inbox(userId: string) {
+  return db.select({
+    id: log.id, title: log.title, body: log.body,
+    createdAt: log.createdAt, openedAt: log.openedAt,
+  }).from(log).where(and(eq(log.recipient, userId), inArray(log.status, ["accepted", "partial"])))
+    .orderBy(desc(log.createdAt)).limit(50);
+}
+
+export async function acknowledge(userId: string, id: string, event: "received" | "tap" | "read") {
+  // A foreground callback can arrive before Firebase's response is persisted.
+  // Keep the first timestamp across retries and multiple devices of the same user.
+  const openedAt = sql`coalesce(${log.openedAt}, now())`;
+  const receivedAt = sql`coalesce(${log.receivedAt}, now())`;
+  const [row] = await db.update(log).set({
+    receivedAt: event === "read" ? undefined : receivedAt,
+    openedAt: event === "received" ? undefined : openedAt,
+  }).where(and(eq(log.id, id), eq(log.recipient, userId),
+    inArray(log.status, event === "read" ? ["accepted", "partial"] : ["pending", "accepted", "partial"])))
+    .returning({ id: log.id });
+  return Boolean(row);
 }

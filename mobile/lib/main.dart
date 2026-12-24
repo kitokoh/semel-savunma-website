@@ -22,6 +22,7 @@ import 'item_support.dart';
 import 'app_strings.dart';
 import 'app_update.dart';
 import 'push_notifications.dart';
+import 'client_inbox.dart';
 import 'app_flavor.dart';
 
 const _navy = Color(0xFF14264B);
@@ -4088,7 +4089,10 @@ class _ClientHomeState extends State<ClientHome> {
             icon: const Icon(Icons.notifications_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => ClientNotificationSettings(api: widget.api),
+                builder: (_) => ClientInbox(
+                  api: widget.api,
+                  settings: ClientNotificationSettings(api: widget.api),
+                ),
               ),
             ),
           ),

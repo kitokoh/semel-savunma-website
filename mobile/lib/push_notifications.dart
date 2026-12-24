@@ -97,6 +97,12 @@ class PushNotifications {
   }
 
   static void _notify(RemoteMessage message, {required bool foreground}) {
+    final api = _api;
+    final id = message.data['dispatchId'];
+    if (api != null && appAudience == 'client' &&
+        message.data['kind'] == 'announcement' && id is String) {
+      unawaited(_report(api, id, foreground ? 'received' : 'tap'));
+    }
     latestMessage.value = message;
     if (!foreground) return;
     final title = message.notification?.title;
@@ -109,6 +115,15 @@ class PushNotifications {
     messengerKey.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  static Future<void> _report(StockApi api, String id, String event) async {
+    try {
+      await api.call('clientPush.acknowledge',
+          mutation: true, input: {'id': id, 'event': event});
+    } catch (_) {
+      // Offline receipts remain unconfirmed. Do not replay under another account.
+    }
   }
 
   static Future<void> _register(String token) async {

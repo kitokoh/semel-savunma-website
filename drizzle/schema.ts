@@ -100,8 +100,13 @@ export const pushDispatches = pgTable("push_dispatches", {
   status: text("status").notNull().default("pending"),
   accepted: integer("accepted").notNull().default(0),
   failed: integer("failed").notNull().default(0),
+  receivedAt: timestamp("received_at", { withTimezone: true }),
+  openedAt: timestamp("opened_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [index("push_dispatches_created_idx").on(t.createdAt)]);
+}, (t) => [
+  index("push_dispatches_created_idx").on(t.createdAt),
+  index("push_dispatches_inbox_idx").on(t.recipient, t.createdAt),
+]);
 
 /** Device tokens are stored per signed-in account and registered mobile app. */
 export const pushDevices = pgTable("push_devices", {

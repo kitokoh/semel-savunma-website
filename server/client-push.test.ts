@@ -5,6 +5,7 @@ import * as store from "./client-push-storage";
 import { sendPushToUser } from "./services/fcm";
 
 vi.mock("./client-push-storage", () => ({
+  inbox: vi.fn(), acknowledge: vi.fn(),
   claim: vi.fn(), audience: vi.fn(), finish: vi.fn(), history: vi.fn(), subscribe: vi.fn(), subscribed: vi.fn(),
 }));
 vi.mock("./services/fcm", () => ({ sendPushToUser: vi.fn() }));
@@ -24,6 +25,24 @@ beforeEach(() => {
   vi.mocked(store.audience).mockResolvedValue([{ id: draft.recipient, email: "a@example.invalid", name: null, locale: "fr" }]);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+test("the inbox is scoped to the signed-in account", async () => {
+  await caller(draft.recipient, "user").inbox();
+  expect(store.inbox).toHaveBeenCalledWith(draft.recipient);
+});
+
+test.each(["received", "tap", "read"] as const)("scopes %s to the caller", async event => {
+  await caller(draft.recipient, "user").acknowledge({id:draft.id,event});
+  expect(store.acknowledge).toHaveBeenCalledWith(draft.recipient,draft.id,event);
+});
+
+test("rejects forged recipient and timestamp and unknown events", async () => {
+  for (const extra of [{recipient:admin}, {openedAt:"2026-12-24"}, {event:"delivered"}]) {
+    await expect(caller().acknowledge({id:draft.id,event:"read",...extra} as never))
+      .rejects.toMatchObject({code:"BAD_REQUEST"});
+  }
+  expect(store.acknowledge).not.toHaveBeenCalled();
+});
 
 test("only the super admin can access subscribers, history and sending", async () => {
   for (const role of ["admin","user"]) {
