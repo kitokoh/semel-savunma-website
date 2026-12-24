@@ -158,3 +158,10 @@ Voir la section « Corrections » de [](./photos-web-verifiees.md).
 ## Recherches complémentaires
 
 Le fichier docs/photos-bing-tout.json contient aussi 280 résultats de recherche supplémentaires, sans validation visuelle complète. Ils restent des pistes de travail et aucune de ces images n'est intégrée au catalogue par ce relevé.
+
+## Mise à jour du 24 décembre 2026 — complément WBParts et Bing
+
+16 photos vérifiées ajoutées (9 via Bing, 7 via les pages RFQ de WBParts) : le
+catalogue passe de 1 574 à **1544 fiches actives sans photo** (235 avec un NSN,
+1309 sans NSN). Détail et sources : [](./photos-web-verifiees.md).
+La migration `0090_photos_catalogue_verifiees.sql` rattache ces 16 photos et 39 photos kkairis déjà présentes dans le dépôt (55 fiches).
