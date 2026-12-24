@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 import { ProductVisual } from "@/components/ProductVisual";
 import { SelectionButton } from "@/components/SelectionButton";
 
-const PAGE_SIZE = 24;
+const DEFAULT_PAGE_SIZE = 24;
+const ALL_PAGE_SIZE = 6000;
+const PAGE_SIZES = [24, 48, 96, 192] as const;
 
 /** Familles techniques (`products.category`), dans l'ordre du catalogue. */
 const FAMILIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"] as const;
@@ -29,7 +31,10 @@ export default function Products() {
   const sortParam = params.get("sirala");
   const sort = (SORTS as readonly string[]).includes(sortParam ?? "") ? (sortParam as Sort) : null;
   const term = (params.get("q") ?? "").trim();
-  const page = Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
+  const pageSizeParam = params.get("adet") ?? String(DEFAULT_PAGE_SIZE);
+  const showAll = pageSizeParam === "all";
+  const pageSize = showAll ? ALL_PAGE_SIZE : PAGE_SIZES.includes(Number(pageSizeParam) as (typeof PAGE_SIZES)[number]) ? Number(pageSizeParam) : DEFAULT_PAGE_SIZE;
+  const page = showAll ? 1 : Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
 
   const [draft, setDraft] = useState(term);
   const [mobileFilters, setMobileFilters] = useState(false);
@@ -101,12 +106,12 @@ export default function Products() {
     family,
     sort,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
   });
 
   const items = result.data?.items ?? [];
   const total = result.data?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
   const activeCategory = useMemo(
     () => categories.data?.find((c) => c.slug === slug) ?? null,
@@ -327,6 +332,18 @@ export default function Products() {
                     <span className="font-mono text-[0.6875rem]">{t("cat.loading")}</span>
                   )}
                 </p>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>{t("cat.pageSize")}</span>
+                  <select
+                    aria-label={t("cat.pageSize")}
+                    value={showAll ? "all" : String(pageSize)}
+                    onChange={(event) => setQuery({ adet: event.target.value === "24" ? null : event.target.value, sayfa: null })}
+                    className="select min-h-9 border-hairline bg-white px-2 text-ink"
+                  >
+                    {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+                    <option value="all">{t("cat.all")}</option>
+                  </select>
+                </label>
                 {activeFilters > 0 && (
                   <p className="font-mono text-[0.625rem] uppercase tracking-[0.06em] text-muted-foreground">
                     {activeFilters} {t("cat.filtersActive")}

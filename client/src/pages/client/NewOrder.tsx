@@ -45,6 +45,8 @@ export default function NewOrder() {
   const [term, setTerm] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [pickPage, setPickPage] = useState(1);
+  const [pickPageSize, setPickPageSize] = useState(24);
+  const pickPageSizeQuery = pickPageSize === 0 ? 6000 : pickPageSize;
   const [note, setNote] = useState("");
   const search = new URLSearchParams(useSearch());
   const catalogue = search.get("quote") === "1";
@@ -74,7 +76,7 @@ export default function NewOrder() {
       setNote(offer.reference);
     }
   },[offer?.productCode,offer?.reference]);
-  const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: 24 });
+  const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: pickPageSizeQuery });
   const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
   const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
   const create = trpc.orders.create.useMutation();
@@ -104,7 +106,7 @@ export default function NewOrder() {
     en: { details: "Product details", close: "Close" }, ar: { details: "تفاصيل المنتج", close: "إغلاق" },
     ru: { details: "Сведения о товаре", close: "Закрыть" }, uk: { details: "Дані про товар", close: "Закрити" },
   } as const)[locale];
-  const pageCount = Math.max(1, Math.ceil((products.data?.total ?? 0) / 24));
+  const pageCount = Math.max(1, Math.ceil((products.data?.total ?? 0) / pickPageSizeQuery));
 
   const selected = lines.filter((l) => byId.has(l.productId));
 
@@ -304,12 +306,21 @@ export default function NewOrder() {
               <li className="px-4 py-8 text-center text-sm text-muted-foreground">{t("cat.empty")}</li>
             )}
           </ul>
-          {products.isSuccess && pageCount > 1 && (
-            <nav className="flex items-center justify-between border-t border-hairline px-4 py-3" aria-label={t("cat.pagination")}>
+          {products.isSuccess && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-4 py-3">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{t("cat.pageSize")}</span>
+                <select aria-label={t("cat.pageSize")} value={pickPageSize === 0 ? "all" : pickPageSize} onChange={(event) => { setPickPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPickPage(1); }} className="select min-h-9 border-hairline bg-white px-2 text-ink">
+                  {[24, 48, 96, 192].map((size) => <option key={size} value={size}>{size}</option>)}
+                  <option value="all">{t("cat.all")}</option>
+                </select>
+              </label>
+              {pageCount > 1 && <nav className="flex items-center gap-4" aria-label={t("cat.pagination")}>
               <button type="button" onClick={() => setPickPage((p) => Math.max(1, p - 1))} disabled={pickPage <= 1} className="font-mono text-[0.625rem] uppercase text-muted-foreground hover:text-ink disabled:opacity-40">← {t("cat.prev")}</button>
               <span className="font-mono text-[0.625rem] text-muted-foreground">{pickPage} / {pageCount}</span>
               <button type="button" onClick={() => setPickPage((p) => Math.min(pageCount, p + 1))} disabled={pickPage >= pageCount} className="font-mono text-[0.625rem] uppercase text-muted-foreground hover:text-ink disabled:opacity-40">{t("cat.next")} →</button>
-            </nav>
+              </nav>}
+            </div>
           )}
           {lines.length >= 50 && <p className="border-t border-hairline bg-paper-2 px-4 py-2 text-xs text-muted-foreground">{t("acc.orderLimit")}</p>}
         </div>

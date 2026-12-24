@@ -67,6 +67,8 @@ export default function AdminProducts() {
   const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const pageSizeQuery = pageSize === 0 ? 6000 : pageSize;
   // Langue dont le nom manque sur la fiche : « toutes les langues » par défaut.
   const [missing, setMissing] = useState<"" | Locale>("");
   const list = trpc.products.adminPaged.useQuery({
@@ -74,7 +76,7 @@ export default function AdminProducts() {
     status,
     missing: missing || undefined,
     page,
-    pageSize: 25,
+    pageSize: pageSizeQuery,
   });
   const stats = trpc.products.translationStats.useQuery();
   const [editing, setEditing] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export default function AdminProducts() {
   const update=trpc.products.update.useMutation({onError:e=>setMsg({ok:false,text:e.message})});
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / 25));
+  const pages = Math.max(1, Math.ceil(total / pageSizeQuery));
   const busy = saving || create.isPending || update.isPending;
 
   function startEdit(id: string) {
@@ -234,6 +236,13 @@ export default function AdminProducts() {
           ))}
         </select>
         <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
+        <label className="flex items-center gap-2 text-xs text-paper/60">
+          <span>{t("cat.pageSize")}</span>
+          <select aria-label={t("cat.pageSize")} value={pageSize === 0 ? "all" : pageSize} onChange={(event) => { setPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+            {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+            <option value="all">{t("cat.all")}</option>
+          </select>
+        </label>
       </div>
 
       {list.isLoading && <Spinner label={t("adm.loading")} />}

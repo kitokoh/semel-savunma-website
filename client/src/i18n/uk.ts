@@ -231,6 +231,7 @@ export const ukStrings = {
   "cat.pagination": "Сторінки",
   "cat.prev": "Попередня",
   "cat.next": "Наступна",
+  "cat.pageSize": "Показати",
   "detail.notFound": "Товар не знайдено",
   "detail.notFoundHint": "Перевірте адресу або поверніться до каталогу.",
   "detail.backCatalogue": "До каталогу",

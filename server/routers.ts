@@ -375,7 +375,7 @@ const productsRouter = router({
         family: z.enum(["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"]).nullish(),
         sort: z.enum(["pertinence", "code", "recent"]).nullish(),
         page: z.number().int().min(1).max(500).optional(),
-        pageSize: z.number().int().min(1).max(100).optional(),
+        pageSize: z.number().int().min(1).max(6000).optional(),
       }),
     )
     .query(({ input }) => q.listProductsPaged(input)),
@@ -436,7 +436,7 @@ const productsRouter = router({
     .input(
       z.object({
         page: z.number().int().min(1).optional(),
-        pageSize: z.number().int().min(1).max(100).optional(),
+        pageSize: z.number().int().min(1).max(6000).optional(),
         term: z.string().max(80).optional(),
         status: z.enum(["active", "inactive", "all"]).optional(),
         categorySlug: z.string().max(60).optional(),

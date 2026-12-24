@@ -388,7 +388,7 @@ export type ProductQuery = {
  */
 export async function listProductsPaged(query: ProductQuery) {
   const page = Math.max(1, query.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 24));
+  const pageSize = Math.min(6000, Math.max(1, query.pageSize ?? 24));
   const term = query.term?.trim();
 
   const filters = [eq(products.active, true)];
@@ -1396,7 +1396,7 @@ export async function listProductsAdminPaged(query: {
   missing?: "tr" | "fr" | "en" | "ar" | "ru" | "uk";
 }) {
   const page = Math.max(1, query.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
+  const pageSize = Math.min(6000, Math.max(1, query.pageSize ?? 25));
   const filters = [];
   if (query.status === "active") filters.push(eq(products.active, true));
   else if (query.status === "inactive") filters.push(eq(products.active, false));
