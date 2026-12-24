@@ -277,7 +277,7 @@ export default function NewOrder() {
               return (
                 <li key={p.id} className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-paper/70 sm:px-4">
                   <div className="h-14 w-16 shrink-0 overflow-hidden border border-hairline bg-paper-2">
-                    <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
+                    <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} photoPendingLabel={t("cat.photoPending")} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 text-sm font-medium leading-snug text-ink">{pickLocalized(p, "name", locale)}</p>
@@ -427,7 +427,7 @@ export default function NewOrder() {
                   return (
                     <li key={line.productId} className="flex flex-wrap items-center gap-3 p-4 sm:flex-nowrap sm:gap-4">
                       <div className="h-16 w-20 shrink-0 overflow-hidden border border-hairline bg-paper-2">
-                        <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
+                        <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} photoPendingLabel={t("cat.photoPending")} />
                       </div>
                       <div className="min-w-0 flex-1 basis-1/2 sm:basis-auto">
                         <button type="button" onClick={() => setDetailId(p.id)} className="line-clamp-2 text-start text-sm font-medium text-brand underline-offset-4 hover:underline">{pickLocalized(p, "name", locale)}</button>

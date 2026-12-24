@@ -356,6 +356,7 @@ export default function Home() {
                       alt={pickLocalized(p, "name", locale)}
                       category={p.category}
                       code={p.stockCode ?? p.code}
+                      photoPendingLabel={t("cat.photoPending")}
                     />
                   </div>
                   <div className="flex flex-1 flex-col p-5">

@@ -432,6 +432,7 @@ export default function Products() {
                             alt={pickLocalized(p, "name", locale)}
                             category={p.category}
                             code={p.stockCode ?? p.code}
+                            photoPendingLabel={t("cat.photoPending")}
                           />
                         </div>
 

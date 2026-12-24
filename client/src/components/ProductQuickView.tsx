@@ -93,11 +93,12 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
                         reset: t("detail.lightboxReset"),
                         hint: t("detail.lightboxHint"),
                         zoomHint: t("detail.zoomHint"),
+                        photoPending: t("cat.photoPending"),
                       }}
                     />
                     <p className="mt-2 text-xs text-muted-foreground">{t("detail.lightboxHint")}</p>
                   </>
-                ) : <ProductVisual alt={name} category={product.category} code={product.code} className="aspect-square" />}
+                ) : <ProductVisual alt={name} category={product.category} code={product.code} photoPendingLabel={t("cat.photoPending")} className="aspect-square" />}
                 {gallery.length > 1 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
                   {gallery.map((item, index) => <button type="button" key={item.url} aria-pressed={item.url === current?.url}
                     onClick={() => setChosen(item.url)} aria-label={`${item.contentType === "video/mp4" ? "MP4" : t("detail.gallery")} ${index+1}`}

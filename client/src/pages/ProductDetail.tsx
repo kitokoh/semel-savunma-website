@@ -196,6 +196,7 @@ export default function ProductDetail() {
                     reset: t("detail.lightboxReset"),
                     hint: t("detail.lightboxHint"),
                     zoomHint: t("detail.zoomHint"),
+                    photoPending: t("cat.photoPending"),
                   }}
                 />
               )}
@@ -343,7 +344,7 @@ export default function ProductDetail() {
                 <Reveal key={p.id} delay={i * 40}>
                   <Link href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`} className="group flex h-full flex-col bg-white transition-colors hover:bg-paper">
                     <div className="aspect-[16/10] overflow-hidden border-b border-hairline bg-paper-2">
-                      <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} />
+                      <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} photoPendingLabel={t("cat.photoPending")} />
                     </div>
                     <div className="flex flex-1 flex-col p-5">
                     <span className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">

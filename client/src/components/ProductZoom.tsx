@@ -20,6 +20,7 @@ type Props = {
     hint: string;
     /** « Cliquez pour agrandir » */
     zoomHint: string;
+    photoPending?: string;
   };
   className?: string;
 };
@@ -34,7 +35,7 @@ export function ProductZoom({ src, alt, category, code, labels, className = "" }
   if (!src) {
     return <div className={className}>
       <div className="aspect-square overflow-hidden rounded-xl border border-hairline bg-paper-2">
-        <ProductVisual alt={alt} category={category} code={code} />
+        <ProductVisual alt={alt} category={category} code={code} photoPendingLabel={labels.photoPending} />
       </div>
     </div>;
   }
@@ -54,7 +55,7 @@ export function ProductZoom({ src, alt, category, code, labels, className = "" }
         aria-haspopup="dialog"
         className="group relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-xl border border-hairline bg-paper-2 text-start"
       >
-        <ProductVisual key={src} src={src} alt={alt} category={category} code={code} />
+        <ProductVisual key={src} src={src} alt={alt} category={category} code={code} photoPendingLabel={labels.photoPending} />
         <span className="product-zoom-cue pointer-events-none absolute bottom-3 start-3 z-10 inline-flex items-center gap-2 border border-ink/10 bg-white/95 px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-ink shadow-sm">
           {labels.zoomHint}
         </span>

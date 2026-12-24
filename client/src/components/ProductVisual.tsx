@@ -2,13 +2,13 @@ import { familyVisualKey, isFamilyVisual } from "../../../shared/catalogue-visua
 import { useState } from "react";
 import { MagnifiedPhoto } from "./MagnifiedPhoto";
 import { Box, Cog, Code2, Cpu, Droplet, SlidersHorizontal } from "lucide-react";
-import { useI18n } from "@/i18n/I18nProvider";
 
 type Props = {
   src?: string | null;
   alt: string;
   category: string;
   code?: string | null;
+  photoPendingLabel?: string;
   className?: string;
 };
 
@@ -34,8 +34,7 @@ const ICONS = {
  * La marque Semel est posée en filigrane discret sur le cadre, pas sur la
  * photo : elle ne masque aucune pièce et reste la même d'une fiche à l'autre.
  */
-export function ProductVisual({ src, alt, category, code, className = "" }: Props) {
-  const { t } = useI18n();
+export function ProductVisual({ src, alt, category, code, photoPendingLabel = "Product photo pending", className = "" }: Props) {
   const [failed, setFailed] = useState(false);
   const [fallbackFailed, setFallbackFailed] = useState(false);
   const fallback = familyVisualKey(category);
@@ -76,7 +75,7 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
           className="pv__photo absolute inset-0 z-[2] h-full w-full cursor-zoom-in object-contain"
         />
       ) : (
-        <div role="img" aria-label={`${alt} — ${t("cat.photoPending")}`} className="relative z-[2] flex flex-col items-center justify-center gap-2 px-4 text-center">
+        <div role="img" aria-label={`${alt} — ${photoPendingLabel}`} className="relative z-[2] flex flex-col items-center justify-center gap-2 px-4 text-center">
           {fallback && !fallbackFailed ? (
             <img alt="" loading="lazy" className="h-28 w-28 rounded-xl object-contain" src={fallback} onError={() => setFallbackFailed(true)} />
           ) : (
@@ -85,7 +84,7 @@ export function ProductVisual({ src, alt, category, code, className = "" }: Prop
           </span>
           )}
           <span className="rounded-full border border-brand/15 bg-white/80 px-2.5 py-1 text-[0.625rem] font-medium text-brand/75 shadow-sm">
-            {t("cat.photoPending")}
+            {photoPendingLabel}
           </span>
           {code && <span className="font-mono text-[0.625rem] tracking-[0.14em] text-brand/80" dir="ltr">{code}</span>}
         </div>
