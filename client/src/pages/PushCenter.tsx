@@ -40,6 +40,13 @@ export function PushCenter() {
   const [selected, select] = useState<Record<string,string>>({});
   const recipients = Object.keys(selected);
   const [when, setWhen] = useState("");
+  const [id, review] = useState("");
+  const [term, setTerm] = useState("");
+  const [productCode, setProduct] = useState("");
+  const productLabel = {fr:"Produit", en:"Product", tr:"Ürün", ar:"المنتج", ru:"Товар", uk:"Товар"}[locale];
+  const matches = trpc.products.search.useQuery({term:term.trim()}, {
+    enabled:!id && !productCode && term.trim().length >= 2,
+  });
   const [nowLabel, schedule, queued, cancelLabel, cancelled, confirmCancel] = {
     fr:["Immédiat","Programmer","En attente","Annuler","Annulé","Annuler les envois restants ?"],
     en:["Now","Schedule","Queued","Cancel","Cancelled","Cancel remaining sends?"],
@@ -49,10 +56,9 @@ export function PushCenter() {
     uk:["Зараз","Запланувати","У черзі","Скасувати","Скасовано","Скасувати решту відправлень?"],
   }[locale];
   const displayTime = when ? new Date(when).toLocaleString(locale) : nowLabel;
-  const valid = recipients.length > 0 && (!when || new Date(when).getTime() > Date.now());
+  const valid = recipients.length > 0 && (!term.trim() || !!productCode) && (!when || new Date(when).getTime() > Date.now());
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [id, review] = useState("");
   const audience = trpc.clientPush.audience.useQuery(search, { enabled: !id });
   const history = trpc.clientPush.history.useQuery(undefined, { refetchInterval: 30000 });
   const queue = trpc.clientPush.scheduled.useQuery(undefined, {refetchInterval: 30000});
@@ -83,6 +89,18 @@ export function PushCenter() {
         {audience.data?.length === 0 && <p>{c[2]}</p>}
         <label className="block">{c[3]} · {title.length}/70<input className={field} maxLength={70} value={title} onChange={e=>setTitle(e.target.value)}/></label>
         <label className="block">{c[4]} · {body.length}/220<textarea className={field} rows={4} maxLength={220} value={body} onChange={e=>setBody(e.target.value)}/></label>
+        <label className="block">{productLabel}
+          <input className={field} maxLength={80} value={term} placeholder="Code / NSN"
+            onChange={e=>{setTerm(e.target.value); setProduct("");}}/>
+        </label>
+        {term.trim() && <div className="max-h-44 overflow-y-auto">
+          <button className="btn btn--ghost btn--sm" onClick={()=>{setTerm("");setProduct("");}}>
+            {productCode || term} ×
+          </button>
+          {!productCode && matches.data?.map(p=><button key={p.id} className="block w-full p-2 text-start hover:bg-white/10"
+            onClick={()=>{setProduct(p.code);setTerm(p.code);}}>{p.code} · {p.nsn} · {p.nameFr || p.nameEn || p.nameTr}</button>)}
+          {!productCode && matches.isError && <p role="alert">{c[13]}</p>}
+        </div>}
         <label className="block">{schedule} · {Intl.DateTimeFormat().resolvedOptions().timeZone}
           <input type="datetime-local" className={field} value={when} onChange={e=>setWhen(e.target.value)}/></label>
         {when && <button className="btn btn--ghost btn--sm" onClick={()=>setWhen("")}>{nowLabel}</button>}
@@ -93,15 +111,17 @@ export function PushCenter() {
         <article className="rounded-2xl bg-white p-4 text-slate-900 break-words">
           <Bell size={16} className="inline"/> SEMEL Client
           <h3 className="mt-2 font-bold">{title}</h3><p className="whitespace-pre-wrap">{body}</p>
+          {productCode && <p className="mt-2 font-semibold text-blue-800">{productLabel} · {productCode}</p>}
         </article>
         {send.isIdle ? <div className="flex flex-wrap gap-2">
           <button className="btn btn--ghost btn--sm" onClick={()=>review("")}>{c[7]}</button>
           <button className={primary} disabled={!valid} onClick={()=>send.mutate({
-            id, recipients, title, body, scheduledAt: when ? new Date(when).toISOString() : undefined,
+            id, recipients, title, body, productCode:productCode || undefined,
+            scheduledAt: when ? new Date(when).toISOString() : undefined,
           })}>{when ? schedule : c[6]} ({recipients.length})</button>
         </div> : send.isPending ? <p role="status">…</p> : <>
           <p role="status">{send.data ? queued + " · " + send.data : c[13]}</p>
-          <button className={primary} onClick={()=>{send.reset(); review(""); select({}); setWhen(""); setTitle(""); setBody("");}}>{c[14]}</button>
+          <button className={primary} onClick={()=>{send.reset(); review(""); select({}); setTerm(""); setProduct(""); setWhen(""); setTitle(""); setBody("");}}>{c[14]}</button>
         </>}
       </>}
       {audience.isError && <p role="alert">{c[13]}</p>}
@@ -124,6 +144,7 @@ export function PushCenter() {
           <span className="block text-sm opacity-75">{email} · {new Date(entry.createdAt).toLocaleString(locale)}</span>
         </summary>
         <p className="my-2 whitespace-pre-wrap">{entry.body}</p>
+        {entry.productCode && <p>{productLabel} · {entry.productCode}</p>}
         <p>{c[9]} : {entry.accepted} · {c[10]} : {entry.failed}</p>
         <p>{received} · {entry.receivedAt ? new Date(entry.receivedAt).toLocaleString(locale) : unknown}</p>
         <p>{opened} · {entry.openedAt ? new Date(entry.openedAt).toLocaleString(locale) : unknown}</p>

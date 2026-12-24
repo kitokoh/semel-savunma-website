@@ -5,7 +5,7 @@ import * as store from "./client-push-storage";
 import { sendPushToUser } from "./services/fcm";
 
 vi.mock("./client-push-storage", () => ({
-  enqueue: vi.fn(), cancel: vi.fn(), scheduled: vi.fn(), takeNext: vi.fn(),
+  enqueue: vi.fn(), cancel: vi.fn(), scheduled: vi.fn(), takeNext: vi.fn(), activeProduct:vi.fn(),
   inbox: vi.fn(), acknowledge: vi.fn(),
   claim: vi.fn(), audience: vi.fn(), finish: vi.fn(), history: vi.fn(), subscribe: vi.fn(), subscribed: vi.fn(),
 }));
@@ -47,7 +47,7 @@ test("campaigns reject invalid audiences, past dates and unprivileged operators"
 });
 
 test("the queue checks consent again and skips expired campaigns", async () => {
-  const row = {...draft, author:admin, scheduledAt:new Date(), status:"pending", campaignId:draft.id,
+  const row = {...draft, productCode:null, author:admin, scheduledAt:new Date(), status:"pending", campaignId:draft.id,
     accepted:0, failed:0, receivedAt:null, openedAt:null, createdAt:new Date()};
   vi.mocked(store.takeNext).mockResolvedValueOnce({...row, scheduledAt:new Date(0)}).mockResolvedValueOnce(row);
   vi.mocked(store.audience).mockResolvedValue([]);
@@ -60,6 +60,12 @@ test("the queue checks consent again and skips expired campaigns", async () => {
 test("the inbox is scoped to the signed-in account", async () => {
   await caller(draft.recipient, "user").inbox();
   expect(store.inbox).toHaveBeenCalledWith(draft.recipient);
+});
+
+test("inactive products cannot be promoted", async () => {
+  vi.mocked(store.activeProduct).mockResolvedValue(false);
+  await expect(caller().campaign({...batch,productCode:"HIDDEN"})).rejects.toMatchObject({code:"BAD_REQUEST"});
+  expect(store.enqueue).not.toHaveBeenCalled();
 });
 
 test.each(["received", "tap", "read"] as const)("scopes %s to the caller", async event => {

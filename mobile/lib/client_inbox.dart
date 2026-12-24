@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'app_strings.dart';
+import 'catalog.dart';
 import 'push_notifications.dart';
 import 'stock_api.dart';
 
@@ -78,6 +79,23 @@ class _ClientInboxState extends State<ClientInbox> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
+  Future<void> _openProduct(String code) async {
+    try {
+      final data = await widget.api.call('products.detail', input: {'code': code});
+      if (!mounted) return;
+      final product = data is Map ? data['product'] : null;
+      if (product is! Map || product['code'] != code) {
+        _warn(labels[3]);
+        return;
+      }
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ProductPage(widget.api, false, Map<String, dynamic>.from(product)),
+      ));
+    } catch (_) {
+      if (mounted) _warn(labels[3]);
+    }
+  }
+
   Future<void> _read(Map<String, dynamic> row) async {
     if (row['openedAt'] != null) return;
     try {
@@ -136,6 +154,11 @@ class _ClientInboxState extends State<ClientInbox> {
                 onExpansionChanged: (open) { if (open) _read(row); },
                 children: [
                   Padding(padding: const EdgeInsets.all(16), child: Text(row['body'] as String)),
+                  if (row['productCode'] is String)
+                    TextButton(
+                      onPressed: () => _openProduct(row['productCode'] as String),
+                      child: Text("${AppStrings.of(context)['product']} · ${row['productCode']}"),
+                    ),
                 ],
               ),
             ),

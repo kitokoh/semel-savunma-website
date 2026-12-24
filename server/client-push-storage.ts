@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "./_core/db";
-import { users, pushSubscriptions as prefs, pushDevices, pushDispatches as log } from "../drizzle/schema";
+import { products, users, pushSubscriptions as prefs, pushDevices, pushDispatches as log } from "../drizzle/schema";
 
 export async function subscribed(userId: string) {
   const [row] = await db.select().from(prefs).where(eq(prefs.userId, userId));
@@ -33,13 +33,20 @@ export async function finish(id: string, status: string, accepted: number, faile
   await db.update(log).set({ status, accepted, failed }).where(eq(log.id, id));
 }
 
+export async function activeProduct(code: string) {
+  const [row] = await db.select({ code: products.code }).from(products)
+    .where(and(eq(products.active,true),eq(products.code,code))).limit(1);
+  return Boolean(row);
+}
+
 export async function enqueue(input: {
+  productCode?: string;
   id: string; recipients: string[]; title: string; body: string; scheduledAt: Date;
 }, author: string) {
   // One INSERT: reusing the campaign ID conflicts on the first row and rolls back the whole batch.
   await db.insert(log).values(input.recipients.map((recipient, index) => ({
     id: index === 0 ? input.id : randomUUID(), campaignId: input.id,
-    recipient, author, title: input.title, body: input.body,
+    recipient, author, title: input.title, body: input.body, productCode: input.productCode,
     scheduledAt: input.scheduledAt, status: "scheduled",
   })));
 }
@@ -77,7 +84,7 @@ export function history() {
 export function inbox(userId: string) {
   return db.select({
     id: log.id, title: log.title, body: log.body,
-    createdAt: log.createdAt, openedAt: log.openedAt,
+    createdAt: log.createdAt, openedAt: log.openedAt, productCode: log.productCode,
   }).from(log).where(and(eq(log.recipient, userId), inArray(log.status, ["accepted", "partial"])))
     .orderBy(desc(log.createdAt)).limit(50);
 }

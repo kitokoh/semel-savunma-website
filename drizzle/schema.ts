@@ -93,6 +93,7 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
 
 export const pushDispatches = pgTable("push_dispatches", {
   id: uuid("id").primaryKey(),
+  productCode: text("product_code"),
   campaignId: uuid("campaign_id"),
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
   author: uuid("author").references(() => users.id, { onDelete: "set null" }),

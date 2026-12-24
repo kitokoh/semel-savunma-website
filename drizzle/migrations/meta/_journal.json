@@ -638,6 +638,13 @@
       "when": 1804900000000,
       "tag": "0088_push_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1805000000000,
+      "tag": "0089_push_product",
+      "breakpoints": true
     }
   ]
 }

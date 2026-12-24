@@ -12,6 +12,7 @@ const draft = z.object({
 }).strict();
 
 const campaign = draft.omit({ recipient: true }).extend({
+  productCode: z.string().trim().min(1).max(80).optional(),
   recipients: z.array(z.uuid().transform(value => value.toLowerCase())).min(1).max(25)
     .refine(ids => new Set(ids).size === ids.length),
   scheduledAt: z.iso.datetime().optional(),
@@ -45,6 +46,10 @@ export async function runPushQueue() {
         await store.finish(row.id, "cancelled", 0, 0);
         continue;
       }
+      if (row.productCode && !await store.activeProduct(row.productCode)) {
+        await store.finish(row.id, "cancelled", 0, 0);
+        continue;
+      }
       await deliver(row);
     }
   } catch {
@@ -65,6 +70,9 @@ export const clientPushRouter = router({
   campaign: superAdminProcedure.input(campaign).mutation(async ({ctx,input}) => {
     const scheduledAt = input.scheduledAt ? new Date(input.scheduledAt) : new Date();
     if (input.scheduledAt && scheduledAt.getTime() <= Date.now()) {
+      throw new TRPCError({code:"BAD_REQUEST"});
+    }
+    if (input.productCode && !await store.activeProduct(input.productCode)) {
       throw new TRPCError({code:"BAD_REQUEST"});
     }
     await store.enqueue({...input, scheduledAt}, ctx.user.id);
