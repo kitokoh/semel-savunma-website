@@ -1,6 +1,9 @@
-# Demande de photos aux fournisseurs — 1 574 fiches sans image
+# Demande de photos aux fournisseurs — relevé historique de 1 574 fiches sans image
 
-État au 24 décembre 2026. Les 1 574 fiches actives du catalogue qui n'ont
+Ce document est un relevé historique de 1 574 fiches. Pour le catalogue local après les derniers contrôles, utiliser le fichier courant
+[`docs/fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv), qui contient 1 736 fiches actives sans image.
+
+À l'époque, les 1 574 fiches actives du catalogue qui n'avaient
 toujours pas de photo. La recherche web (Bing, 3 passages) est épuisée :
 ces références ne sont pas indexées ou l'image est bloquée. Seul le
 fournisseur peut fournir la photo.

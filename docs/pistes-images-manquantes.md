@@ -159,9 +159,8 @@ Voir la section « Corrections » de [](./photos-web-verifiees.md).
 
 Le fichier docs/photos-bing-tout.json contient aussi 280 résultats de recherche supplémentaires, sans validation visuelle complète. Ils restent des pistes de travail et aucune de ces images n'est intégrée au catalogue par ce relevé.
 
-## Mise à jour du 24 décembre 2026 — complément WBParts et Bing
+## Complément photo contrôlé
 
-16 photos vérifiées ajoutées (9 via Bing, 7 via les pages RFQ de WBParts) : le
-catalogue passe de 1 574 à **1544 fiches actives sans photo** (235 avec un NSN,
-1309 sans NSN). Détail et sources : [](./photos-web-verifiees.md).
-La migration `0090_photos_catalogue_verifiees.sql` rattache ces 16 photos et 39 photos kkairis déjà présentes dans le dépôt (55 fiches).
+La migration 0090 regroupe 16 images web retenues après rapprochement de la référence, plus 39 images Kkairis déjà présentes dans le dépôt et retrouvées par NSN ou numéro fabricant. Le détail et les sources figurent dans [le relevé du lot](./photos-lot-55-verifiees.md).
+
+Le lot de 96 images Bing non contrôlées visuellement est exclu du rattachement automatique. Plusieurs résultats étaient erronés. Après le nettoyage des références cassées, il reste **1 736 fiches actives sans image** (407 avec NSN, 1 329 sans NSN). Liste à jour : [`fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv).

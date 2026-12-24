@@ -177,32 +177,10 @@ Bilan final (base locale, fiches actives) :
 
 Photos ajoutées par cette campagne : 130 fiches (119 `verifie-nsn-*` + 22 `bing-*` retenues sur les 26, moins les recoupements et les remplacements).
 
-## Complément du 24 décembre 2026 — 16 photos vérifiées (migration 0090)
+## Complément — photos rapprochées des références exactes
 
-Après contrôle visuel, 16 fiches sans photo reçoivent une photo réelle de la pièce :
-9 venaient de Bing (recherche « toutes fiches »), 7 de WBParts (pages RFQ, photo
-avec légende P/N et NSN imprimée sur l'image). Chaque photo est passée par la
-charte du catalogue (carré 760 px, fond commun, filigrane Semel).
+Le lot 0090 regroupe **55 rattachements conditionnels** : 16 images web retenues après vérification de leur référence produit et 39 images Kkairis déjà présentes dans le dépôt, retrouvées par NSN ou numéro fabricant. Les sources des 16 images web et les références associées sont consignées dans [le relevé du lot](./photos-lot-55-verifiees.md).
 
-| Code | NSN | P/N | Désignation | Source | Page | Clé |
-|---|---|---|---|---|---|---|
-| `0035452705` | — | `0035452705` | Relais 12V | [image](https://modelautomotiveparts.com/wp-content/uploads/2023/08/0035452705_jslpm8mojb6ot9dw.jpg) | [page](https://modelautomotiveparts.com/product/mercedes-benz-genuine-relay-0035452705/) | `verifie-code-0035452705.jpg` |
-| `2520012126642` | `2520-01-212-6642` | `12300852, 8629531` | BAND, Embrayage, FRONT | [image](https://assets-global.website-files.com/5ce57c31ce3f6b82882fdf15/5d83974f9801ce5804d5b759_RB19871_a.jpeg) | — | `verifie-nsn-2520-01-212-6642.jpg` |
-| `2530011797590` | `2530-01-179-7590` | `5582538, 2771301, 2771302` | Cylindre Ensemble, Hydraulique Frein 10K | [image](https://www.hummerpartsguy.com/assets/images/product_images/v2015/HPG00868.jpg) | [page](https://www.hummerpartsguy.com/) | `verifie-nsn-2530-01-179-7590.jpg` |
-| `2815014750825` | `2815-01-475-0825` | `12556342, 12559796, 5716380, 12564768, 5715339` | Pompe et Huile SCREEN | [image](https://www.hummerpartsguy.com/assets/images/product_images/v2015/HPG24719.jpg) | [page](https://www.hummerpartsguy.com/) | `verifie-nsn-2815-01-475-0825.jpg` |
-| `3040012127616` | `3040-01-212-7616` | — | Retenue, Culbuteur Bras | [image](https://www.hummerpartsguy.com/assets/images/product_images/v2015/HPG01365.jpg) | [page](https://www.hummerpartsguy.com/) | `verifie-nsn-3040-01-212-7616.jpg` |
-| `3120011528200` | `3120-01-152-8200` | `14048455` | Palier, Douille | [image](https://sc01.alicdn.com/kf/A76bbc791413a40c69fc64cdaae981aabJ.jpg) | — | `verifie-nsn-3120-01-152-8200.jpg` |
-| `4710011859665` | `4710-01-185-9665` | `12338300, 5578918` | Tube Ensemble, Métal | [image](https://i.ebayimg.com/images/g/bFMAAOSw9GhYZB6d/s-l1600.jpg) | — | `verifie-nsn-4710-01-185-9665.jpg` |
-| `4730001506118` | `4730-00-150-6118` | `11663000` | Collier de flexible | [image](https://www.wbparts.com/icvimages/11663000_4730-00-150-6118_132331.jpg) | [page](https://www.wbparts.com/rfq/4730-00-150-6118.html) | `verifie-nsn-4730-00-150-6118.jpg` |
-| `4820008327013` | `4820-00-832-7013` | `8327013` | Valve Ensemble, MANI | [image](https://s.turbifycdn.com/aah/yhst-59523690850641/transmission-poppet-air-control-valve-for-m809-m39-series-8327013-26.jpg) | — | `verifie-nsn-4820-00-832-7013.jpg` |
-| `4820014560168` | `4820-01-456-0168` | `12469460, RCSK18136` | Valve, Linéaire, Directionnel Commande | [image](https://www.wbparts.com/icvimages/12469460_4820-01-456-0168_323892.jpg) | [page](https://www.wbparts.com/rfq/4820-01-456-0168.html) | `verifie-nsn-4820-01-456-0168.jpg` |
-| `5330013788646` | `5330-01-378-8646` | `12514591` | Jeu de joints | [image](https://i.ebayimg.com/images/g/AKkAAOSwluZl4P4Z/s-l400.jpg) | — | `verifie-nsn-5330-01-378-8646.jpg` |
-| `5331011074950` | `5331-01-107-4950` | `10163380, AMS-P-83461/1, MIL-P-83461/1` | Joint torique | [image](https://www.wbparts.com/icvimages/M834611020_5331-01-107-4950_63340.jpg) | [page](https://www.wbparts.com/rfq/5331-01-107-4950.html) | `verifie-nsn-5331-01-107-4950.jpg` |
-| `6680007320561` | `6680-00-732-0561` | `1747920, 7320561, MS51071-5` | Arbre Ensemble, FLEXIBLE | [image](https://www.wbparts.com/partphotos-public/2023/05/1747920_6680-00-732-0561_972922.jpg) | [page](https://www.wbparts.com/rfq/6680-00-732-0561.html) | `verifie-nsn-6680-00-732-0561.jpg` |
-| `B79Q8SFY9N` | `5310-00-809-4058` | — | Rondelle plate | [image](https://www.wbparts.com/partphotos-public/2021/03/MS27183-10_5310-00-809-4058_841997.jpg) | [page](https://www.wbparts.com/rfq/5310-00-809-4058.html) | `verifie-nsn-5310-00-809-4058.jpg` |
-| `C7R9LPR1F1` | `5935-00-115-2307` | — | Connecteur électrique | [image](https://www.wbparts.com/icvimages/MS27144-2_5935-00-115-2307_396094.jpg) | [page](https://www.wbparts.com/rfq/5935-00-115-2307.html) | `verifie-nsn-5935-00-115-2307.jpg` |
-| `STK-SVCQ562K` | — | `MS35308-365, 5311097` | Vis à tête hexagonale | [image](https://www.wbparts.com/icvimages/MS35308-365_5305_00-801-5747_156822.jpg) | [page](https://www.wbparts.com/rfq/5305-00-801-5747.html) | `verifie-code-STK-SVCQ562K.jpg` |
+Les **96 anciens rapprochements Bing** ont été exclus de la migration : plusieurs images correspondaient à une autre pièce ou à un article sans rapport. Les fichiers restent disponibles pour une revue individuelle, mais ils ne sont pas rattachés automatiquement.
 
-La migration `0090_photos_catalogue_verifiees.sql` rattache ces 16 photos et 39 photos kkairis déjà présentes dans le dépôt (55 fiches actives), uniquement si `image_key` est vide. Les 96 photos Bing du lot parallèle restent hors de cette migration.
-
-Après ce complément (base locale) : **1544 fiches actives sans photo** — 235 avec un NSN, 1309 sans NSN.
+La migration n’écrase aucune image existante. L’état final du catalogue local après le nettoyage des chemins cassés : **1 736 fiches actives sans image**, dont 407 avec NSN et 1 329 sans NSN. Les fichiers manquants sont listés dans [`fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv).

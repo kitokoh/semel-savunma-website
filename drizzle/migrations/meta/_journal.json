@@ -645,6 +645,20 @@
       "when": 1805000000000,
       "tag": "0089_push_product",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1805100000000,
+      "tag": "0090_photos_catalogue_verifiees",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1815100000000,
+      "tag": "0091_repair_missing_product_image_files",
+      "breakpoints": true
     }
   ]
 }
