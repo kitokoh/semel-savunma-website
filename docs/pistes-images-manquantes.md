@@ -157,4 +157,4 @@ Voir la section « Corrections » de [](./photos-web-verifiees.md).
 
 ## Recherches complémentaires
 
-Le fichier docs/photos-bing-tout.json contient aussi 80 résultats de recherche supplémentaires, sans validation visuelle complète. Ils restent des pistes de travail et aucune de ces images n'est intégrée au catalogue par ce relevé.
+Le fichier docs/photos-bing-tout.json contient aussi 240 résultats de recherche supplémentaires, sans validation visuelle complète. Ils restent des pistes de travail et aucune de ces images n'est intégrée au catalogue par ce relevé.
