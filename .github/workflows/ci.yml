@@ -21,6 +21,10 @@ on:
         required: false
         type: boolean
         default: false
+      automatic_main:
+        description: "Require current main at activation"
+        type: boolean
+        default: false
       force_android:
         description: "Recompiler Android explicitement (par ex. après un changement de configuration Firebase)"
         required: false
@@ -344,6 +348,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Reject an obsolete automatic release
+        if: inputs.automatic_main == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+
       - name: Download the encrypted release APK pair
         if: needs.build-and-test.outputs.apk == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -494,6 +506,14 @@ jobs:
             echo "Aucun impact mobile : les APK vérifiés ($APK_RETAINED) sont conservés."
           fi
 
+      - name: Reject an obsolete automatic release
+        if: inputs.automatic_main == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+
       - name: Back up, migrate, deploy and verify
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -588,6 +608,30 @@ jobs:
             [[ "$status" == "401" ]]
           done
 
+      - name: Verify active Stock and Client APK bytes against the signed pair
+        if: needs.build-and-test.outputs.apk == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          remote=(ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST")
+          root=/opt/semel/downloads/mobile
+          active="$("${remote[@]}" "python3 - $root" < scripts/check-retained-apks.py)"
+          [[ "$active" == "$GITHUB_SHA" ]]
+          for flavor in stock client; do
+            filename=latest.apk
+            if [[ "$flavor" == client ]]; then filename=latest-client.apk; fi
+            expected="$(sha256sum "mobile-artifact/semel-$flavor-test.apk" | cut -d' ' -f1)"
+            actual="$("${remote[@]}" "sha256sum $root/$filename" | cut -d' ' -f1)"
+            [[ "$expected" == "$actual" ]]
+            echo "$flavor APK matches signed build $GITHUB_SHA"
+          done
+
+      - name: Check release on all public domains
+        run: node scripts/check-public-domains.mjs "$GITHUB_SHA"
+
       - name: Reclaim stale Docker build cache on the VDS
         continue-on-error: true
         env:
@@ -602,3 +646,46 @@ jobs:
             docker system df
             df -h /
           '
+
+  publish-main:
+    name: Publish tested main and dispatch the VDS release
+    needs: [build-and-test, build-android]
+    if: >-
+      always() && !cancelled() && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      needs.build-and-test.result == 'success' &&
+      (needs.build-android.result == 'success' ||
+       (needs.build-and-test.outputs.apk == 'false' && needs.build-android.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+    concurrency:
+      group: semel-publish-main
+      cancel-in-progress: false
+    steps:
+      - name: Publish only the tested head, then use the existing release gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Superseded by another main revision"
+            exit 0
+          fi
+          tag="v$(date -u +%Y.%m.%d)-$GITHUB_RUN_NUMBER"
+          force=false
+          # Rebuild both applications when the release pipeline changes.
+          if [[ "$BEFORE" == 0000000000000000000000000000000000000000 ]] ||
+             ! gh api "repos/$GH_REPO/compare/$BEFORE...$GITHUB_SHA" |
+               jq -e '.files | length < 300 and all(.[]; .filename != ".github/workflows/ci.yml")' >/dev/null; then
+            force=true
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes "SEMEL main $GITHUB_SHA"
+          [[ "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh workflow run ci.yml --ref "$tag" -f automatic_main=true -f deploy_production=true -f confirm_tag="$tag" -f web_only=false -f force_android="$force"
+          echo "Release $tag dispatched for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
