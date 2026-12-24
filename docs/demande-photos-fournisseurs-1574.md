@@ -24,36 +24,42 @@ fournisseurs locaux de Konya).
 
 Colonnes d'un extrait : `code;part_number;nom;plateforme;famille;nsn`.
 
-## Répartition par plateforme
+## Répartition actuelle par plateforme
+
+Catalogue local : 1736 fiches sans image. Le détail est aussi dans `docs/fiches-a-demander-fournisseurs-1736.csv`.
 
 | Plateforme | Fiches | Fichier |
-|---|---|---|
-| 5-TON | 288 | `5-TON.csv` |
-| ABRAMS M1A2 | 217 | `ABRAMS-M1A2.csv` |
-| BRADLEY M2A2 | 107 | `BRADLEY-M2A2.csv` |
-| Diğer Ürünler | 113 | `Di-er-r-nler.csv` |
-| HMMWV | 116 | `HMMWV.csv` |
-| Hummer | 2 | `Hummer.csv` |
-| Hummer / HMMWV | 23 | `Hummer-HMMWV.csv` |
-| Kurtarma Aracı, M51/M74/M88 | 8 | `Kurtarma-Arac-M51-M74-M88.csv` |
-| LEO 1A5 | 1 | `LEO-1A5.csv` |
-| LEOPARD 1A5 | 2 | `LEOPARD-1A5.csv` |
-| M 911 Serisi | 174 | `M-911-Serisi.csv` |
-| M-1117 Serisi | 1 | `M-1117-Serisi.csv` |
-| M-SERIES TRUCKS | 9 | `M-SERIES-TRUCKS.csv` |
-| M/S 240GD | 14 | `M-S-240GD.csv` |
-| M/S 290GD | 41 | `M-S-290GD.csv` |
-| M/S 290GDT | 28 | `M-S-290GDT.csv` |
-| M109 A1, A2 / M110 A1, A2 | 65 | `M109-A1-A2-M110-A1-A2.csv` |
-| M113 A1, A2, A3 / M577 A2 / M901 | 16 | `M113-A1-A2-A3-M577-A2-M901.csv` |
-| M113A1/577A2 | 1 | `M113A1-577A2.csv` |
-| M198 | 51 | `M198.csv` |
-| M48A5 / M60 / MOLF | 160 | `M48A5-M60-MOLF.csv` |
-| M88A1, A2 | 2 | `M88A1-A2.csv` |
-| MRAP (MATV KSA) | 129 | `MRAP-MATV-KSA.csv` |
-| STEYR 680M | 2 | `STEYR-680M.csv` |
-| Software Solutions | 3 | `Software-Solutions.csv` |
-| Uncategorized | 1 | `Uncategorized.csv` |
+|---|---:|---|
+| 5-TON | 300 | `docs/photos-fournisseurs-demandes/5-TON.csv` |
+| ABRAMS M1A2 | 222 | `docs/photos-fournisseurs-demandes/ABRAMS-M1A2.csv` |
+| BRADLEY M2A2 | 107 | `docs/photos-fournisseurs-demandes/BRADLEY-M2A2.csv` |
+| Diğer Ürünler | 171 | `docs/photos-fournisseurs-demandes/Di-er-r-nler.csv` |
+| FDCV | 2 | `docs/photos-fournisseurs-demandes/FDCV.csv` |
+| HMMWV | 109 | `docs/photos-fournisseurs-demandes/HMMWV.csv` |
+| Hummer | 2 | `docs/photos-fournisseurs-demandes/Hummer.csv` |
+| Hummer / HMMWV | 31 | `docs/photos-fournisseurs-demandes/Hummer-HMMWV.csv` |
+| Kurtarma Aracı, M51/M74/M88 | 12 | `docs/photos-fournisseurs-demandes/Kurtarma-Arac-M51-M74-M88.csv` |
+| LEO 1A5 | 1 | `docs/photos-fournisseurs-demandes/LEO-1A5.csv` |
+| LEOPARD 1A5 | 4 | `docs/photos-fournisseurs-demandes/LEOPARD-1A5.csv` |
+| M 911 Serisi | 178 | `docs/photos-fournisseurs-demandes/M-911-Serisi.csv` |
+| M-1117 Serisi | 1 | `docs/photos-fournisseurs-demandes/M-1117-Serisi.csv` |
+| M-SERIES TRUCKS | 26 | `docs/photos-fournisseurs-demandes/M-SERIES-TRUCKS.csv` |
+| M/S 240GD | 15 | `docs/photos-fournisseurs-demandes/M-S-240GD.csv` |
+| M/S 290GD | 43 | `docs/photos-fournisseurs-demandes/M-S-290GD.csv` |
+| M/S 290GDT | 37 | `docs/photos-fournisseurs-demandes/M-S-290GDT.csv` |
+| M109 / M110 | 1 | `docs/photos-fournisseurs-demandes/M109-M110.csv` |
+| M109 A1, A2 / M110 A1, A2 | 75 | `docs/photos-fournisseurs-demandes/M109-A1-A2-M110-A1-A2.csv` |
+| M113 / M577 | 2 | `docs/photos-fournisseurs-demandes/M113-M577.csv` |
+| M113 A1, A2, A3 / M577 A2 / M901 | 33 | `docs/photos-fournisseurs-demandes/M113-A1-A2-A3-M577-A2-M901.csv` |
+| M198 | 51 | `docs/photos-fournisseurs-demandes/M198.csv` |
+| M48A5 / M60 / MOLF | 172 | `docs/photos-fournisseurs-demandes/M48A5-M60-MOLF.csv` |
+| M60 / M48A5 | 2 | `docs/photos-fournisseurs-demandes/M60-M48A5.csv` |
+| M88A1, A2 | 3 | `docs/photos-fournisseurs-demandes/M88A1-A2.csv` |
+| M939 / HMMWV | 1 | `docs/photos-fournisseurs-demandes/M939-HMMWV.csv` |
+| MRAP (MATV KSA) | 129 | `docs/photos-fournisseurs-demandes/MRAP-MATV-KSA.csv` |
+| Software Solutions | 3 | `docs/photos-fournisseurs-demandes/Software-Solutions.csv` |
+| STEYR 680M | 2 | `docs/photos-fournisseurs-demandes/STEYR-680M.csv` |
+| Uncategorized | 1 | `docs/photos-fournisseurs-demandes/Uncategorized.csv` |
 
 ## 1. Mail — version française
 
