@@ -108,7 +108,7 @@ export default function ProductDetail() {
 
   if (detail.isLoading) {
     return (
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <div className="wrap py-24">
           <Spinner label={t("cat.loading")} />
         </div>
@@ -121,7 +121,7 @@ export default function ProductDetail() {
 
   if (!product) {
     return (
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <PageHero crumb={t("cat.crumb")} title={t("detail.notFound")} sub={t("detail.notFoundHint")} image="/images/components.jpg" />
         <div className="wrap py-16">
           <Link href="/urunler" className="btn btn--dark">
@@ -168,7 +168,7 @@ export default function ProductDetail() {
   ];
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         crumb={`${t("cat.crumb")} / ${product.stockCode ?? product.code}`}
         title={pickLocalized(product, "name", locale)}

@@ -34,6 +34,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
+import { AUTH_RULES, consume as consumeRateLimit, reset as resetRateLimit } from "./_core/rate-limit";
 import * as q from "./db";
 import { db } from "./_core/db";
 import { users, userIdentities } from "../drizzle/schema";
@@ -56,9 +57,42 @@ import {
   sendQuoteNotification,
   sendCustomerQuotation,
   sendReturnNotification,
+  sendPasswordResetEmail,
 } from "./services/email";
+import { SITE_URL } from "./seo";
 
 // ── Auth ────────────────────────────────────────────────────────────────────
+
+/**
+ * Adresse du client pour la limitation de débit.
+ *
+ * `ctx.c` est le contexte Hono ; les tests unitaires le remplacent par un objet
+ * vide, d'où la lecture défensive. Sans en-tête, tous les appels partagent le
+ * compteur « unknown » — acceptable en test, jamais en production où Caddy
+ * fournit toujours `x-forwarded-for`.
+ */
+function requestAddress(ctx: { c?: unknown }): string {
+  const req = (ctx.c as { req?: { header?: (name: string) => string | undefined } } | undefined)?.req;
+  if (!req?.header) return "unknown";
+  const forwarded = req.header("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return req.header("x-real-ip")?.trim() || "unknown";
+}
+
+/** Refuse l'appel avec TOO_MANY_REQUESTS quand la limite est atteinte. */
+function enforceRateLimit(key: string, rule: { limit: number; windowMs: number }, message: string): void {
+  const result = consumeRateLimit(key, rule);
+  if (!result.allowed) {
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: `${message} Réessayez dans ${Math.ceil(result.retryAfterSeconds / 60)} minute(s).`,
+    });
+  }
+}
+
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
 
@@ -113,7 +147,14 @@ const authRouter = router({
 
   requestPasswordReset: publicProcedure
     .input(z.object({ email: z.email() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      // Limite par IP : sans elle, chaque appel crée un jeton et envoie un
+      // e-mail — un attaquant pouvait inonder la boîte d'un utilisateur.
+      enforceRateLimit(
+        `pwreset:${requestAddress(ctx)}`,
+        AUTH_RULES.passwordResetByIp,
+        "Trop de demandes de réinitialisation.",
+      );
       // Réponse neutre : on ne révèle jamais si l'adresse existe.
       const [row] = await db.select().from(users).where(eq(users.email, input.email.toLowerCase())).limit(1);
       if (row) {
@@ -121,8 +162,14 @@ const authRouter = router({
         const tokenHash = createHash("sha256").update(token).digest("hex");
         const expiresAt = new Date(Date.now() + 30 * 60_000);
         await q.createPasswordReset(row.id, tokenHash, expiresAt);
-        // En l'absence d'un service mail dédié, on renvoie le jeton pour le flux dev.
-        // En prod, envoyer par e-mail et ne pas l'exposer.
+        // Le lien est envoyé par e-mail. Avant ce correctif, la production ne
+        // l'envoyait JAMAIS : le jeton était créé puis jeté, et la page
+        // « mot de passe oublié » répondait « lien envoyé » sans qu'aucun
+        // message ne parte. Le jeton n'est renvoyé au client qu'en
+        // développement, où aucun service mail n'est disponible.
+        const link = `${SITE_URL}/${row.locale ?? "tr"}/sifre-sifirla?token=${token}`;
+        const outcome = await sendPasswordResetEmail({ to: row.email, link, locale: row.locale });
+        if (!outcome.sent) console.warn("password.reset.mail", outcome.reason);
         return { ok: true, resetToken: process.env.NODE_ENV === "production" ? null : token };
       }
       return { ok: true, resetToken: null };
@@ -153,6 +200,12 @@ const authRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      // Limite par IP : sans elle, un script créait des comptes en masse.
+      enforceRateLimit(
+        `signup:${requestAddress(ctx)}`,
+        AUTH_RULES.signupByIp,
+        "Trop de créations de compte depuis cette adresse.",
+      );
       try {
         const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
@@ -167,8 +220,19 @@ const authRouter = router({
   login: publicProcedure
     .input(z.object({ email: z.email(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      // Deux compteurs : par IP (balayage de plusieurs comptes) et par compte
+      // (attaque distribuée contre une seule adresse). Sans eux, un attaquant
+      // pouvait essayer des milliers de mots de passe par minute.
+      const address = requestAddress(ctx);
+      const account = input.email.trim().toLowerCase();
+      enforceRateLimit(`login:ip:${address}`, AUTH_RULES.loginByIp, "Trop de tentatives de connexion.");
+      enforceRateLimit(`login:acct:${account}`, AUTH_RULES.loginByAccount, "Trop de tentatives de connexion.");
       try {
-        return await authProvider().login(ctx.c, input.email, input.password);
+        const result = await authProvider().login(ctx.c, input.email, input.password);
+        // Connexion réussie : on libère le compteur du compte pour ne pas
+        // pénaliser un utilisateur légitime qui s'est trompé de mot de passe.
+        resetRateLimit(`login:acct:${account}`);
+        return result;
       } catch (e) {
         if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
         throw e;
@@ -268,13 +332,19 @@ const categoryInput = z.object({
 const productsRouter = router({
   list: publicProcedure.query(() => q.listActiveProducts()),
 
+  /**
+   * Vitrine de l'accueil : 3 fiches seulement, filtrées par plateforme côté
+   * SQL. Remplace l'appel à `products.list` qui téléchargeait jusqu'à 200
+   * fiches complètes pour n'en afficher que trois.
+   */
+  featured: publicProcedure
+    .input(z.object({ platform: z.string().trim().max(120).nullish() }).optional())
+    .query(({ input }) => q.listFeaturedProducts(input?.platform?.trim() || null)),
+
   /** Références déjà choisies dans le panier, indépendantes de la page de recherche. */
   byIds: publicProcedure
     .input(z.object({ ids: z.array(z.uuid()).max(100) }))
-    .query(async ({ input }) => {
-      const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
-      return rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
-    }),
+    .query(({ input }) => q.getActiveProductsByIds(input.ids)),
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
   categories: publicProcedure.query(() => q.listProductCategories()),

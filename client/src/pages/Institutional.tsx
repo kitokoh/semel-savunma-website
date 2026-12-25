@@ -63,7 +63,7 @@ export default function Institutional({ page }: { page: InstPage }) {
   }, [page.gallery, page.slug, media.data]);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero crumb={page.crumb} title={page.title} sub={page.sub} image="/images/components.jpg" />
 
       {page.sections.map((s, i) => (

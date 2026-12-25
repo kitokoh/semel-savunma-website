@@ -232,6 +232,27 @@ export async function listActiveProducts(limit = 200) {
   return rows.map(displayPhoto);
 }
 
+/**
+ * Vitrine de l'accueil : 3 fiches, éventuellement filtrées par plateforme.
+ *
+ * L'accueil appelait `products.list` — jusqu'à 200 fiches complètes, avec
+ * toutes leurs colonnes de traduction — pour n'en afficher que trois. Le
+ * visiteur téléchargeait donc tout le catalogue avant de voir la première
+ * carte. Cette requête ne lit que ce qu'il faut, côté SQL.
+ */
+export async function listFeaturedProducts(platform: string | null, limit = 3) {
+  const where = platform
+    ? and(eq(products.active, true), eq(products.platform, platform))
+    : eq(products.active, true);
+  const rows = await db
+    .select()
+    .from(products)
+    .where(where)
+    .orderBy(asc(products.sortOrder), asc(products.code))
+    .limit(limit);
+  return rows.map(displayPhoto);
+}
+
 export async function listAllProducts() {
   return db.select().from(products).orderBy(asc(products.sortOrder), asc(products.code));
 }
@@ -1278,6 +1299,24 @@ export async function listNewsletterSubscribers(limit = 500) {
 export async function getProductById(id: string) {
   const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
   return row ?? null;
+}
+
+/**
+ * Plusieurs fiches par identifiant, en UNE requête.
+ *
+ * `products.byIds` appelait `getProductById` en boucle (`Promise.all` sur
+ * jusqu'à 100 identifiants) : 100 allers-retours SQL pour afficher un panier.
+ * Une seule requête `IN (...)` remplace la boucle ; l'ordre demandé est
+ * conservé et les fiches inactives sont écartées, comme avant.
+ */
+export async function getActiveProductsByIds(ids: string[]) {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(products)
+    .where(and(inArray(products.id, ids), eq(products.active, true)));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.map((id) => byId.get(id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
 }
 
 // ── Comptes / profil (CLI-02, ADM-02) ───────────────────────────────────────

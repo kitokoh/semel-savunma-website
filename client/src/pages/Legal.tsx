@@ -90,7 +90,7 @@ export default function Legal() {
 
   if (!doc) {
     return (
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <PageHero crumb={t("legal.crumb")} title={t("legal.notFound")} sub="" image="/images/components.jpg" />
         <div className="wrap py-16">
           <Link href="/" className="btn btn--dark">
@@ -102,7 +102,7 @@ export default function Legal() {
   }
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero crumb={t("legal.crumb")} title={pick(doc, "title", locale)} sub={pick(doc, "intro", locale)} image="/images/components.jpg" />
 
       <section className="py-12 md:py-16">

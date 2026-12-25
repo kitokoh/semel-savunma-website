@@ -17,17 +17,24 @@ const PLATFORMS = [
 
 export default function Home() {
   const { t, locale } = useI18n();
-  const products = trpc.products.list.useQuery();
   // Le visiteur qui arrive par l'accueil cherche d'abord son véhicule : choisir
   // une plateforme filtre les références mises en avant, au lieu de le renvoyer
   // vers le catalogue entier. Le catalogue reste la destination complète.
   const [platform, setPlatform] = useState<string | null>(null);
+  // Trois fiches seulement, filtrées côté SQL. L'ancien appel chargeait jusqu'à
+  // 200 fiches complètes (toutes langues) pour n'en afficher que trois.
+  const products = trpc.products.featured.useQuery({ platform });
+  // Repli : une plateforme sans référence mise en avant montre la vitrine
+  // générale plutôt qu'une section vide.
+  const fallback = trpc.products.featured.useQuery(
+    { platform: null },
+    { enabled: Boolean(platform) && products.isSuccess && (products.data?.length ?? 0) === 0 },
+  );
   const featured = useMemo(() => {
-    const all = products.data ?? [];
-    if (!platform) return all.slice(0, 3);
-    const match = all.filter((p) => p.platform === platform);
-    return (match.length > 0 ? match : all).slice(0, 3);
-  }, [products.data, platform]);
+    const rows = products.data ?? [];
+    if (rows.length > 0) return rows;
+    return fallback.data ?? [];
+  }, [products.data, fallback.data]);
   // Le catalogue porte le nom de plateforme en turc ; les rameaux le portent
   // dans les cinq langues. On rapproche les deux pour afficher le nom traduit.
   const categories = trpc.products.categories.useQuery();
@@ -48,13 +55,13 @@ export default function Home() {
   const [heroAnimationPaused, setHeroAnimationPaused] = useState(false);
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       {/* ── HERO ── */}
       <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
         <div className="absolute inset-0" aria-hidden="true">
-          <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
-          <img src="/images/hero-m113.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
-          <img src="/images/hero-vehicle.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
+          <img src="/images/slider.jpg" alt="" width={1600} height={900} fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
+          <img src="/images/hero-m113.jpg" alt="" width={765} height={565} decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
+          <img src="/images/hero-vehicle.jpg" alt="" width={1376} height={768} decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
           <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-ink/10" />
           <div className="hero-stage__grid absolute inset-0 opacity-[0.13]" />
@@ -575,7 +582,7 @@ export default function Home() {
 
       {/* ── CTA ── */}
       <section className="relative overflow-hidden bg-ink text-paper">
-        <img src="/images/apc.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-20" />
+        <img src="/images/apc.jpg" alt="" aria-hidden="true" width={500} height={378} className="absolute inset-0 h-full w-full object-cover opacity-20" />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/90 to-ink/50" />
         <div className="wrap relative grid gap-8 py-16 md:grid-cols-[1.3fr_1fr] md:items-center md:py-20">
           <div>

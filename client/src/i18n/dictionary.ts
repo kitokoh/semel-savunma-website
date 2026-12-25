@@ -23,6 +23,7 @@ export const LOCALE_META: Record<
 };
 
 const tr = {
+  "a11y.skip": "İçeriğe geç",
   "adm.quality": "Terminoloji kalitesi",
   "adm.qualityTitle": "Katalog terminolojisi",
   "adm.qualitySub": "Referansların adı ve açıklaması hangi dillerde hazır, hangi terim eksik — buradan yönetilir.",
@@ -1125,6 +1126,7 @@ const tr = {
 export type TranslationKey = keyof typeof tr;
 
 const fr: Record<TranslationKey, string> = {
+  "a11y.skip": "Aller au contenu",
   "adm.quality": "Qualité terminologique",
   "adm.qualityTitle": "Terminologie du catalogue",
   "adm.qualitySub": "Quelles désignations et descriptions sont prêtes dans chaque langue, et quels termes restent à traduire.",
@@ -2224,6 +2226,7 @@ const fr: Record<TranslationKey, string> = {
 };
 
 const ar: Record<TranslationKey, string> = {
+  "a11y.skip": "تخطَّ إلى المحتوى",
   "adm.quality": "جودة المصطلحات",
   "adm.qualityTitle": "مصطلحات الكتالوج",
   "adm.qualitySub": "أي التسميات والأوصاف جاهزة في كل لغة، وأي المصطلحات لا تزال بحاجة إلى ترجمة.",
@@ -3323,6 +3326,7 @@ const ar: Record<TranslationKey, string> = {
 };
 
 const en: Record<TranslationKey, string> = {
+  "a11y.skip": "Skip to content",
   "adm.quality": "Terminology quality",
   "adm.qualityTitle": "Catalogue terminology",
   "adm.qualitySub": "Which designations and descriptions are ready in each language, and which terms remain to translate.",
@@ -4422,6 +4426,7 @@ const en: Record<TranslationKey, string> = {
 };
 
 const ru: Record<TranslationKey, string> = {
+  "a11y.skip": "Перейти к содержимому",
   "adm.quality": "Качество терминологии",
   "adm.qualityTitle": "Терминология каталога",
   "adm.qualitySub": "Какие обозначения и описания готовы на каждом языке и какие термины ещё предстоит перевести.",

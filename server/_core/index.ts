@@ -25,6 +25,7 @@ import { databaseHealth } from "./health";
 import { warnOnMigrationLag } from "./migration-watch";
 import { authProvider } from "./auth";
 import { registerOAuthRoutes } from "./oauth-routes";
+import { securityHeaders } from "./security-headers";
 
 // Single process: tRPC API + scoped storage proxy + job callbacks + (prod) SPA.
 const app = new Hono();
@@ -34,6 +35,11 @@ const app = new Hono();
 // perdent 70–85 % de leur poids sur le réseau. `compress` négocie l'encodage
 // avec l'Accept-Encoding du client et ignore les réponses déjà compressées.
 app.use("*", compress());
+
+// En-têtes de sécurité (CSP, nosniff, Referrer-Policy, anti-clickjacking,
+// Permissions-Policy, HSTS en production). Montés AVANT les routes pour que
+// chaque réponse — HTML, JSON tRPC, octets de la médiathèque, APK — les porte.
+app.use("*", securityHeaders(env.isProd));
 
 // Le processus peut répondre alors que la base manque : `ok` décrit le
 // processus, `db.status` décrit les données (ok | unconfigured | unreachable |

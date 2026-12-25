@@ -1,5 +1,6 @@
 import type {TranslationKey} from "./dictionary";
 export const ukStrings = {
+  "a11y.skip": "Перейти до вмісту",
   "nav.home": "Головна",
   "nav.company": "Компанія",
   "nav.capabilities": "Можливості",

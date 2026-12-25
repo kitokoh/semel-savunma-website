@@ -66,7 +66,7 @@ export default function Returns() {
   ];
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero crumb={t("ret.crumb")} title={t("ret.title")} sub={t("ret.sub")} image="/images/vehicle-detail.jpg" />
 
       <section className="py-12 md:py-16">

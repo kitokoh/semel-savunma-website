@@ -135,7 +135,7 @@ export default function Products() {
   const facetCount = (key: string) => facets.data?.byCategory?.[key];
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         crumb={t("cat.crumb")}
         title={

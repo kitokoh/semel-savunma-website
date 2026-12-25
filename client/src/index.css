@@ -319,6 +319,30 @@
 }
 
 @layer components {
+  /* ── lien d'évitement ──
+     Hors écran tant qu'il n'a pas le focus ; au focus, il se pose en haut à
+     gauche, au-dessus de l'en-tête collant (z-40). */
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    inset-inline-start: 0.75rem;
+    z-index: 100;
+    padding: 0.625rem 1rem;
+    border-radius: 0.375rem;
+    background: var(--ink, #0d1117);
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+    transition: transform 0.15s ease;
+  }
+  .skip-link:focus-visible {
+    transform: translateY(0);
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
   /* ── layout ── */
   .wrap {
     width: 100%;

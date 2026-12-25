@@ -101,6 +101,34 @@ export async function notifySignup() {
   if (!result.sent) console.warn("signup.mail", result.reason);
 }
 
+/**
+ * E-mail de réinitialisation de mot de passe.
+ *
+ * Avant ce correctif, `auth.requestPasswordReset` créait un jeton puis le
+ * jetait en production : la page « mot de passe oublié » annonçait « lien
+ * envoyé » et aucun message ne partait. Le lien est construit par l'appelant
+ * (qui seul connaît le jeton en clair) et n'est jamais journalisé ici.
+ */
+export async function sendPasswordResetEmail(input: {
+  to: string;
+  link: string;
+  locale?: string | null;
+}): Promise<EmailOutcome> {
+  const locale = toEmailLocale(input.locale);
+  const label = (key: "resetTitle" | "resetHeading" | "resetBody" | "resetAction") =>
+    emailLabel(locale, key);
+  const html = wrapHtml(
+    locale,
+    `<h1 style="font-size:20px;margin:0 0 12px">${escapeHtml(label("resetHeading"))}</h1>` +
+      `<p style="margin:0 0 20px;line-height:1.6">${escapeHtml(label("resetBody"))}</p>` +
+      `<p style="margin:0 0 24px"><a href="${escapeHtml(input.link)}" ` +
+      `style="display:inline-block;background:#0d1117;color:#ffffff;padding:12px 20px;` +
+      `border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(label("resetAction"))}</a></p>` +
+      `<p style="margin:0;font-size:12px;color:#5b6470;word-break:break-all">${escapeHtml(input.link)}</p>`,
+  );
+  return send({ to: [input.to], subject: label("resetTitle"), html });
+}
+
 export async function sendIntegrationTestEmail(to: string): Promise<EmailOutcome> {
   return send({
     to: [to], subject: "Semel Savunma — test de notification",

@@ -509,6 +509,24 @@ function esc(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * Sérialise un graphe JSON-LD pour insertion dans `<script type="application/ld+json">`.
+ *
+ * `JSON.stringify` seul laisse passer `</script>` : un nom de produit ou un
+ * titre d'article contenant cette séquence fermait la balise et injectait du
+ * HTML dans la page. Les caractères qui peuvent terminer un bloc de script
+ * sont échappés en séquences `\uXXXX`, qui restent du JSON valide — les
+ * moteurs de recherche lisent le même graphe.
+ */
+function jsonLdScript(graph: object): string {
+  return JSON.stringify(graph)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 function t(locale: Locale, key: string): string {
   const dict = DICTIONARIES[locale] as Record<string, string>;
   return dict[key] ?? (DICTIONARIES[DEFAULT_LOCALE] as Record<string, string>)[key] ?? key;
@@ -1010,7 +1028,7 @@ export async function renderPage(
       })),
     });
   }
-  const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph });
+  const jsonLd = jsonLdScript({ "@context": "https://schema.org", "@graph": graph });
 
   return injectPage(
     html,
@@ -1055,7 +1073,7 @@ function renderBlogIndexShell(html: string, locale: Locale): string {
     canonical,
     alternates: alternatesFor("/blog", LOCALES, DEFAULT_LOCALE),
     ogImage: `${SITE_URL}/images/components.jpg`,
-    jsonLd: JSON.stringify({ "@context": "https://schema.org" }),
+    jsonLd: jsonLdScript({ "@context": "https://schema.org" }),
   });
   const body =
     `<main><h1>${esc(t(locale, "blog.title"))}</h1><p>${esc(t(locale, "blog.sub"))}</p>` +
@@ -1112,7 +1130,7 @@ function renderBlogIndex(html: string, locale: Locale, identity: Record<string, 
       canonical,
       alternates: alternatesFor("/blog", LOCALES, DEFAULT_LOCALE),
       ogImage: `${SITE_URL}/images/components.jpg`,
-      jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+      jsonLd: jsonLdScript({ "@context": "https://schema.org", "@graph": graph }),
     });
 
     const items = posts
@@ -1197,7 +1215,7 @@ function renderBlogPost(
     alternates: alternatesFor(path, LOCALES, DEFAULT_LOCALE),
     ogImage,
     ogType: "article",
-    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+    jsonLd: jsonLdScript({ "@context": "https://schema.org", "@graph": graph }),
   });
 
   const body =
@@ -1475,7 +1493,7 @@ function renderInstitutionalPage(
     alternates: alternatesFor(path, CONTENT_LOCALES, "tr"),
     ogImage: `${SITE_URL}/images/components.jpg`,
     verificationMeta: verificationMeta(identity),
-    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+    jsonLd: jsonLdScript({ "@context": "https://schema.org", "@graph": graph }),
   });
 
   const sections = page.sections
@@ -1553,7 +1571,7 @@ function renderLegalPage(
     alternates: alternatesFor(path, CONTENT_LOCALES, "fr"),
     ogImage: `${SITE_URL}/images/components.jpg`,
     verificationMeta: verificationMeta(identity),
-    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+    jsonLd: jsonLdScript({ "@context": "https://schema.org", "@graph": graph }),
   });
 
   // Le corps complet est pré-rendu : un crawler lit le contrat/l'information
@@ -1718,7 +1736,7 @@ function renderProductPage(
     ogImageAlt: name,
     ogType: "product",
     verificationMeta: verificationMeta(identity),
-    jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
+    jsonLd: jsonLdScript({ "@context": "https://schema.org", "@graph": graph }),
   });
 
   const rows = [

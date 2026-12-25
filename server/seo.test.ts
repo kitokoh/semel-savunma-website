@@ -674,3 +674,32 @@ describe("informational page metadata", () => {
     expect(canonicals(headOf(html))).toEqual([host + pathname, host + "/tr"]);
   });
 });
+
+// Un nom de produit ou un titre d'article contenant `</script>` fermait la
+// balise JSON-LD et injectait du HTML dans la page. Le graphe doit rester du
+// JSON valide, avec la séquence échappée.
+describe("JSON-LD : échappement du bloc de script", () => {
+  const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
+
+  it("échappe </script> dans un titre saisi dans l'admin", async () => {
+    const html = await seo.renderPage(
+      { pathname: "/fr/urunler", html: SHELL },
+      override("/urunler", "fr", { title: "Catalogue </script><img src=x onerror=alert(1)>" }),
+    );
+
+    // La balise de script n'est fermée qu'une fois, par le rendu lui-même.
+    expect(html.match(/<\/script>/g)?.length).toBe(1);
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("\\u003c/script\\u003e");
+  });
+
+  it("laisse le graphe lisible par un parseur JSON", async () => {
+    const html = await seo.renderPage(
+      { pathname: "/fr/urunler", html: SHELL },
+      override("/urunler", "fr", { title: "Catalogue </script>" }),
+    );
+    const block = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+    expect(block).toBeTruthy();
+    expect(() => JSON.parse(block as string)).not.toThrow();
+  });
+});

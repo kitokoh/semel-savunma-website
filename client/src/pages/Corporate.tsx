@@ -113,7 +113,7 @@ export default function Corporate() {
   const L = (v: Tri) => v[locale];
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         crumb={t("nav.company")}
         title={

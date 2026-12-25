@@ -132,7 +132,7 @@ export default function Contact() {
   const busy = submit.isPending;
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         crumb={t("con.crumb")}
         title={

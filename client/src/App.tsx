@@ -163,8 +163,16 @@ function PageTransition() {
 
 /** Public pages share the marketing chrome (header + footer). */
 function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n();
   return (
     <div className="flex min-h-screen flex-col">
+      {/* Lien d'évitement : premier élément focalisable de la page. Sans lui,
+          un utilisateur au clavier devait traverser la barre supérieure, le
+          menu, le sélecteur de langue et le panier avant d'atteindre le
+          contenu. Il n'est visible qu'au focus. */}
+      <a href="#main-content" className="skip-link">
+        {t("a11y.skip")}
+      </a>
       <SiteHeader />
       <div className="flex-1">{children}</div>
       <SiteFooter />

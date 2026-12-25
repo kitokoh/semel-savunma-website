@@ -101,6 +101,38 @@ const LABELS = {
   },
   requestKind: { tr: "Talep türü", fr: "Type de demande", en: "Request type", ar: "نوع الطلب", ru: "Тип запроса", uk: "Тип запиту" },
   customer: { tr: "Müşteri", fr: "Client", en: "Customer", ar: "العميل", ru: "Клиент", uk: "Клієнт" },
+  resetTitle: {
+    tr: "Semel Savunma — şifre sıfırlama",
+    fr: "Semel Savunma — réinitialisation du mot de passe",
+    en: "Semel Savunma — password reset",
+    ar: "Semel Savunma — إعادة تعيين كلمة المرور",
+    ru: "Semel Savunma — сброс пароля",
+    uk: "Semel Savunma — скидання пароля",
+  },
+  resetHeading: {
+    tr: "Şifrenizi sıfırlayın",
+    fr: "Réinitialisez votre mot de passe",
+    en: "Reset your password",
+    ar: "أعد تعيين كلمة المرور",
+    ru: "Сбросьте пароль",
+    uk: "Скиньте пароль",
+  },
+  resetBody: {
+    tr: "Bu bağlantı 30 dakika geçerlidir ve yalnızca bir kez kullanılabilir. Bu isteği siz yapmadıysanız bu e-postayı yok sayın.",
+    fr: "Ce lien est valable 30 minutes et ne peut être utilisé qu’une seule fois. Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.",
+    en: "This link is valid for 30 minutes and can be used only once. If you did not request it, ignore this e-mail.",
+    ar: "هذا الرابط صالح لمدة 30 دقيقة ويمكن استخدامه مرة واحدة فقط. إذا لم تطلب ذلك، تجاهل هذه الرسالة.",
+    ru: "Ссылка действительна 30 минут и может быть использована только один раз. Если вы не запрашивали сброс, проигнорируйте это письмо.",
+    uk: "Посилання дійсне 30 хвилин і може бути використане лише один раз. Якщо ви не запитували скидання, проігноруйте цей лист.",
+  },
+  resetAction: {
+    tr: "Şifremi sıfırla",
+    fr: "Réinitialiser mon mot de passe",
+    en: "Reset my password",
+    ar: "إعادة تعيين كلمة المرور",
+    ru: "Сбросить пароль",
+    uk: "Скинути пароль",
+  },
 } satisfies Record<string, Dict>;
 
 export type EmailLabelKey = keyof typeof LABELS;

@@ -166,7 +166,7 @@ export function PageHero({
     <section className="relative isolate overflow-hidden border-b border-ink/15 bg-ink text-paper">
       {image && (
         <>
-          <img src={image} alt="" aria-hidden="true" decoding="async" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+          <img src={image} alt="" aria-hidden="true" width={1376} height={768} decoding="async" fetchPriority="high" className="absolute inset-0 h-full w-full object-cover opacity-30" />
           <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/50" />
         </>
       )}

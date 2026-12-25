@@ -135,7 +135,7 @@ export default function Capabilities() {
   ];
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <PageHero
         crumb={t("nav.capabilities")}
         title={
