@@ -27,13 +27,14 @@ it.each(LOCALES)("shows every requested part inside the customer portal in %s", 
     {productCode:"B-2",name:"Two & three",quantity:12},
   ]}];
   const html = renderToStaticMarkup(<ClientRequests />);
+  expect(html).toContain('href="/hesabim/yeni-siparis?quote=1"');
   expect(html).toContain("First part");
   expect(html).toContain("Two &amp; three");
   expect(html).toContain(DICTIONARIES[locale]["detail.open"] + " A-1");
   expect(html).toContain(DICTIONARIES[locale]["detail.open"] + " B-2");
   expect(html).toContain("<bdi>4</bdi>");
   expect(html).toContain("<bdi>12</bdi>");
-  expect(html).not.toMatch(/undefined|href="\/urun\/|yeni-siparis/);
+  expect(html).not.toMatch(/undefined|href="\/urun\//);
 });
 
 it("retains older quotes and allows ordering only for an unexpired offer", () => {

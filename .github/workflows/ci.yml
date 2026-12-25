@@ -26,6 +26,11 @@ on:
         required: false
         type: boolean
         default: false
+      publish_mobile_assets:
+        description: "Joindre les deux APK signés à cette GitHub Release, sans déployer le site"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -126,6 +131,8 @@ jobs:
       - name: Verify Android deployment policy
         run: |
           node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs scripts/activation.test.mjs scripts/mailbox-diagnostic.test.mjs
+          bash scripts/test-publish-android-release-assets.sh
+          bash scripts/test-transfer-docker-images.sh
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
           python3 -B -m unittest discover -s scripts -p 'test_mailbox_notices.py'
@@ -272,7 +279,7 @@ jobs:
 
   sign-android:
     needs: build-android
-    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && needs.build-android.result == 'success'
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.publish_mobile_assets == true) && needs.build-android.result == 'success'
     environment: semel-android-signing
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -315,6 +322,15 @@ jobs:
         run: |
           [[ "$ENABLED" == true ]] || { echo 'Android rollover paused until the offline queues are synchronized.'; exit 1; }
           node scripts/android-artifact.mjs seal signed mobile-artifact final
+      - name: Keep signed APKs for GitHub Release upload
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_mobile_assets == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-mobile-${{ github.run_id }}
+          path: mobile-artifact/semel-*-test.apk
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
         with:
@@ -323,6 +339,29 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
+
+  publish-android-release-assets:
+    name: Ajouter les APK vérifiés à la GitHub Release
+    needs: [build-android, sign-android]
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.publish_mobile_assets == true && needs.build-android.result == 'success' && needs.sign-android.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout exact release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-mobile-${{ github.run_id }}
+          path: mobile-artifact
+      - name: Upload the verified APK pair without deploying production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/publish-android-release-assets.sh
 
   deploy-vps:
     name: Déployer sur le VDS Verinox
@@ -393,6 +432,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          GITHUB_SHA: ${{ github.sha }}
           APK_CHANGED: ${{ needs.build-and-test.outputs.apk }}
           APK_RETAINED: ${{ needs.build-and-test.outputs.retained }}
         run: |
@@ -455,9 +495,7 @@ jobs:
           done
           # Fresh check on the same trusted mount; the earlier result may be stale.
           bash scripts/semel-docker-preflight.sh check
-          echo "Transferring the two verified images to the VDS."
-          timeout 30m bash -o pipefail -c 'docker save semel-app:latest semel-migrate:latest | gzip -1 | ssh "$@"' _ \
-            "${ssh_options[@]}" "$destination" 'docker load'
+          bash scripts/transfer-docker-images.sh
           echo "VDS image transfer complete; checking image digests."
           for image in semel-app:latest semel-migrate:latest; do
             expected="$(docker image inspect -f '{{.Id}}' "$image")"
