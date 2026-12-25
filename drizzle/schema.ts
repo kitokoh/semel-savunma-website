@@ -1030,3 +1030,31 @@ export const prospectSuppressions = pgTable("prospect_suppressions", {
   reason: text("reason").notNull().default("unsubscribe"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Rubrique « Veille » : liens utiles ajoutés par les administrateurs. */
+export const prospectVeilleLinks = pgTable("prospect_veille_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  linkKey: text("link_key").notNull().unique(),
+  category: text("category").notNull(),
+  label: text("label").notNull(),
+  url: text("url").notNull(),
+  description: text("description"),
+  createdBy: uuid("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  archived: boolean("archived").notNull().default(false),
+});
+
+/** Historique des visites des liens de veille (qui, quand, combien de fois). */
+export const prospectVeilleVisits = pgTable(
+  "prospect_veille_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    linkKey: text("link_key").notNull(),
+    userId: uuid("user_id"),
+    userLabel: text("user_label"),
+    visitedAt: timestamp("visited_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("prospect_veille_visits_link_idx").on(t.linkKey, t.visitedAt),
+  ],
+);
