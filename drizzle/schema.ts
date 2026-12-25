@@ -88,6 +88,9 @@ export const userNotificationPreferences = pgTable("user_notification_preference
 export const pushSubscriptions = pgTable("push_subscriptions", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull(),
+  /** Consentement commercial explicite et révocable (#141). */
+  marketingConsent: boolean("marketing_consent").notNull().default(false),
+  marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -579,6 +582,13 @@ export const catalogueLabels = pgTable("catalogue_labels", {
   nsn: text("nsn").notNull(),
   title: text("title").notNull(),
   template: text("template").$type<"semel" | "compact" | "technical">().notNull(),
+  /** Champs optionnels : renseignés uniquement depuis la fiche vérifiée. */
+  lot: text("lot"),
+  serial: text("serial"),
+  location: text("location"),
+  barcode: text("barcode"),
+  qr: text("qr"),
+  marginMm: integer("margin_mm"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("catalogue_labels_by_product").on(t.productId, t.createdAt.desc())]);

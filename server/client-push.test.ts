@@ -8,6 +8,7 @@ vi.mock("./client-push-storage", () => ({
   enqueue: vi.fn(), cancel: vi.fn(), scheduled: vi.fn(), takeNext: vi.fn(), activeProduct:vi.fn(),
   inbox: vi.fn(), acknowledge: vi.fn(),
   claim: vi.fn(), audience: vi.fn(), finish: vi.fn(), history: vi.fn(), subscribe: vi.fn(), subscribed: vi.fn(),
+  marketingConsent: vi.fn(), setMarketingConsent: vi.fn(),
 }));
 vi.mock("./services/fcm", () => ({ sendPushToUser: vi.fn() }));
 
@@ -124,4 +125,13 @@ test.each([
     title:draft.title,body:draft.body,data:{kind:"announcement",dispatchId:draft.id},
   });
   expect(store.finish).toHaveBeenCalledWith(draft.id,status,sent,failed);
+});
+
+test("le consentement commercial est explicite et révocable (#141)", async () => {
+  vi.mocked(store.marketingConsent).mockResolvedValue({ consent: false, at: null });
+  expect(await caller(draft.recipient, "user").marketingConsent()).toEqual({ consent: false, at: null });
+  await caller(draft.recipient, "user").setMarketingConsent(true);
+  expect(store.setMarketingConsent).toHaveBeenCalledWith(draft.recipient, true);
+  await caller(draft.recipient, "user").setMarketingConsent(false);
+  expect(store.setMarketingConsent).toHaveBeenLastCalledWith(draft.recipient, false);
 });

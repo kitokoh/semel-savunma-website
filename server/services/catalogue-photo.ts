@@ -74,3 +74,47 @@ export async function prepareCataloguePhoto(input:{image:string;codes:string[];l
     throw new TRPCError({code:"BAD_GATEWAY",message:"CATALOGUE_PREVIEW_UNAVAILABLE"});
   }
 }
+
+/**
+ * Résultat de recherche pour l'atelier photo (issue #148).
+ * Une correspondance ambiguë (plusieurs fiches actives) n'est jamais
+ * présélectionnée : l'admin doit choisir explicitement.
+ */
+export type PhotoMatch = { id: string; code: string; nameTr: string; available: boolean };
+export type PhotoLookup = { nsn: string; matches: PhotoMatch[]; ambiguous: boolean; needsChoice: boolean };
+
+export function classifyLookup(nsn: string, matches: PhotoMatch[]): PhotoLookup {
+  const available = matches.filter((m) => m.available);
+  return {
+    nsn,
+    matches,
+    ambiguous: available.length > 1,
+    needsChoice: available.length !== 1,
+  };
+}
+
+/** Trace d'approbation humaine : qui a approuvé quoi, sans secret. */
+export type ApprovalTrace = {
+  actorId: string;
+  actorEmail: string;
+  codes: string[];
+  digest: string;
+  approvedAt: string;
+  originalKept: boolean;
+};
+
+export function approvalTrace(input: {
+  actorId: string; actorEmail: string; codes: string[]; digest: string;
+  approvedAt?: Date; originalKept?: boolean;
+}): ApprovalTrace {
+  if (!input.codes.length) throw new TRPCError({ code: "BAD_REQUEST", message: "NO_CODES" });
+  if (!/^[a-f0-9]{16,64}$/.test(input.digest)) throw new TRPCError({ code: "BAD_REQUEST", message: "INVALID_DIGEST" });
+  return {
+    actorId: input.actorId,
+    actorEmail: input.actorEmail,
+    codes: [...input.codes],
+    digest: input.digest,
+    approvedAt: (input.approvedAt ?? new Date()).toISOString(),
+    originalKept: input.originalKept !== false,
+  };
+}
