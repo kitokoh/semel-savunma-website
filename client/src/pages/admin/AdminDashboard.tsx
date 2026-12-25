@@ -97,6 +97,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     icon: ListChecks,
     items: [
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
+      { href: "/admin/commandes-clients", key: "adm.customerOrders", icon: ShoppingCart },
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
       { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],

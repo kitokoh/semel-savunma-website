@@ -1028,3 +1028,88 @@ export const prospectSuppressions = pgTable("prospect_suppressions", {
   reason: text("reason").notNull().default("unsubscribe"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Parcours de commande client : réception → offre → acceptation → proforma
+// signée → facture émise via l'intégration e-Fatura turque.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type CustomerOrderLine = {
+  productCode: string;
+  productName: string;
+  quantity: number;
+  unitPrice: string;
+};
+
+export const customerOrders = pgTable(
+  "customer_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reference: text("reference").notNull(),
+    customerName: text("customer_name").notNull(),
+    customerEmail: text("customer_email").notNull(),
+    customerCompany: text("customer_company"),
+    customerPhone: text("customer_phone"),
+    customerAddress: text("customer_address"),
+    customerCountry: text("customer_country"),
+    /** VKN / TCKN pour la facture électronique turque. */
+    customerTaxId: text("customer_tax_id"),
+    customerTaxOffice: text("customer_tax_office"),
+    locale: text("locale").notNull().default("fr"),
+    currency: text("currency").notNull().default("EUR"),
+    items: jsonb("items").$type<CustomerOrderLine[]>().notNull().default([]),
+    /** received | offer_sent | accepted | proforma_sent | proforma_signed | invoiced */
+    status: text("status").notNull().default("received"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("customer_orders_reference_uq").on(t.reference),
+    index("customer_orders_status_idx").on(t.status),
+    index("customer_orders_email_idx").on(t.customerEmail),
+    index("customer_orders_created_idx").on(t.createdAt),
+  ],
+);
+
+export const customerOrderDocuments = pgTable(
+  "customer_order_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => customerOrders.id, { onDelete: "cascade" }),
+    /** offer | proforma | invoice */
+    kind: text("kind").notNull(),
+    number: text("number").notNull(),
+    /** Jeton public à usage unique (haché) : lien d'acceptation / de signature. */
+    tokenHash: text("token_hash"),
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    amount: numeric("amount", { precision: 14, scale: 2 }),
+    currency: text("currency"),
+    validUntil: date("valid_until"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentTo: text("sent_to"),
+    deliveryStatus: text("delivery_status"), // sent | failed
+    deliveryDetail: text("delivery_detail"),
+    messageId: text("message_id"),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: text("accepted_by"),
+    acceptedIp: text("accepted_ip"),
+    signedAt: timestamp("signed_at", { withTimezone: true }),
+    signedName: text("signed_name"),
+    signedIp: text("signed_ip"),
+    /** Réponse du fournisseur e-Fatura (UUID GİB, statut, erreur). */
+    providerUuid: text("provider_uuid"),
+    providerStatus: text("provider_status"),
+    providerError: text("provider_error"),
+    issuedAt: timestamp("issued_at", { withTimezone: true }),
+    pdfBase64: text("pdf_base64"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_order_documents_order_idx").on(t.orderId),
+    uniqueIndex("customer_order_documents_token_uq").on(t.tokenHash),
+    index("customer_order_documents_kind_idx").on(t.kind),
+  ],
+);

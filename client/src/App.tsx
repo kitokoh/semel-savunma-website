@@ -46,6 +46,9 @@ const ClientMobileApp = lazy(() => import("./pages/client/ClientMobileApp"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
+const AdminCustomerOrders = lazy(() => import("./pages/admin/AdminCustomerOrders"));
+const OfferAccept = lazy(() => import("./pages/OfferAccept"));
+const ProformaSign = lazy(() => import("./pages/ProformaSign"));
 const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
@@ -368,6 +371,13 @@ function LocalizedRoutes() {
             <AdminOrders />
           </AdminOnly>
         </Route>
+        <Route path="/admin/commandes-clients">
+          <AdminOnly>
+            <AdminCustomerOrders />
+          </AdminOnly>
+        </Route>
+        <Route path="/offre/:token" component={OfferAccept} />
+        <Route path="/proforma/:token" component={ProformaSign} />
         <Route path="/admin/urunler">
           <AdminOnly>
             <AdminProducts />

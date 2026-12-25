@@ -19,6 +19,7 @@ import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
+import { customerOrdersRouter } from "./customer-orders-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -1314,7 +1315,7 @@ const integrationsRouter = router({
     .mutation(({ input }) => setProductionBackupEnabled(input.enabled)),
   status: adminProcedure.query(() => listIntegrationStatuses()),
   save: superAdminProcedure.input(z.object({
-    provider: z.enum(["resend", "whatsapp", "firebase"]),
+    provider: z.enum(["resend", "whatsapp", "firebase", "efatura"]),
     secret: z.string().max(8000).optional(),
     clearSecret: z.boolean().optional(),
     settings: z.record(z.string().max(80), z.string().max(500)),
@@ -1455,6 +1456,7 @@ export const appRouter = router({
   returns: returnsRouter,
   support: supportRouter,
   orders: ordersRouter,
+  customerOrders: customerOrdersRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,

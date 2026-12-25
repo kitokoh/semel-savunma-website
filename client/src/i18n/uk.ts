@@ -297,6 +297,7 @@ export const ukStrings = {
   "adm.quoteBatchDone": "Надсилання завершено",
   "adm.selectQuotes": "Виберіть запити",
   "adm.quotes": "Запити цін",
+  "adm.customerOrders": "Замовлення клієнтів",
   "adm.orders": "Замовлення",
   "adm.products": "Товари",
   "adm.newQuotes": "Нові запити",
