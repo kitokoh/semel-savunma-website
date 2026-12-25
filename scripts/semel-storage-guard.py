@@ -168,29 +168,36 @@ def safe_old_release(sha, references, mounts, now):
 
 
 def recover_old_releases(active, approved):
-    active_path = ROOT / "releases" / active
-    require((ROOT / "current").resolve(strict=True) == active_path)
-    require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
-    mounts = mount_paths(ROOT)
-    references = release_references()
-    now = time.time()
-    choices = []
-    for sha in approved:
-        path = safe_old_release(sha, references, mounts, now)
-        if path is not None and sha != active:
-            choices.append((path.stat().st_mtime, sha, path))
-    for _, sha, path in sorted(choices)[:RELEASE_LIMIT]:
-        if free_mib() >= GOAL:
-            break
-        require(sha != (ROOT / "current").resolve(strict=True).name)
+    stage = "inventory"
+    try:
+        active_path = ROOT / "releases" / active
+        require((ROOT / "current").resolve(strict=True) == active_path)
         require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
-        require(path == ROOT / "releases" / sha and path.is_dir() and not path.is_symlink())
-        require(not any(mount == str(path) or mount.startswith(str(path) + "/") for mount in mount_paths(ROOT)))
-        refs = release_references()
-        require(not any(ref == str(path) or ref.startswith(str(path) + "/") for ref in refs))
-        require(safe_old_release(sha, refs, mount_paths(ROOT), time.time()) == path)
-        shutil.rmtree(path)
-        verify_site(active)
+        mounts = mount_paths(ROOT)
+        references = release_references()
+        now = time.time()
+        choices = []
+        for sha in approved:
+            path = safe_old_release(sha, references, mounts, now)
+            if path is not None and sha != active:
+                choices.append((path.stat().st_mtime, sha, path))
+        for _, sha, path in sorted(choices)[:RELEASE_LIMIT]:
+            stage = "before_remove"
+            if free_mib() >= GOAL:
+                break
+            require(sha != (ROOT / "current").resolve(strict=True).name)
+            require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
+            require(path == ROOT / "releases" / sha and path.is_dir() and not path.is_symlink())
+            require(not any(mount == str(path) or mount.startswith(str(path) + "/") for mount in mount_paths(ROOT)))
+            refs = release_references()
+            require(not any(ref == str(path) or ref.startswith(str(path) + "/") for ref in refs))
+            require(safe_old_release(sha, refs, mount_paths(ROOT), time.time()) == path)
+            stage = "remove_tree"
+            shutil.rmtree(path)
+            stage = "verify_after_remove"
+            verify_site(active)
+    except Exception:
+        raise RuntimeError(f"capacity-release-{stage}") from None
 
 
 def main(mode, history, receipts=None):
@@ -231,7 +238,10 @@ def main(mode, history, receipts=None):
             if free >= 5120:
                 return "CAPACITY_LOW"
             return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
-    except Exception:
+    except Exception as error:
+        message = str(error)
+        if re.fullmatch(r"capacity-release-[a-z_]+", message):
+            raise RuntimeError(message) from None
         raise RuntimeError(f"capacity-stage-{stage}") from None
 
 
@@ -241,8 +251,8 @@ if __name__ == "__main__":
         print(main(sys.argv[1], payload["history"], payload["exports"]))
     except Exception as error:
         message = str(error)
-        if re.fullmatch(r"capacity-stage-[a-z_]+", message):
-            print("CAPACITY_UNAVAILABLE_" + message.removeprefix("capacity-stage-").upper())
+        if re.fullmatch(r"capacity-(?:stage|release)-[a-z_]+", message):
+            print("CAPACITY_UNAVAILABLE_" + message.removeprefix("capacity-").replace("-", "_").upper())
         else:
             print("CAPACITY_UNAVAILABLE")
         sys.exit(1)
