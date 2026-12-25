@@ -736,6 +736,13 @@
       "when": 1815400600000,
       "tag": "0102_photos_et_details_verifies_3",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1815400700000,
+      "tag": "0103_photos_et_details_verifies_4",
+      "breakpoints": true
     }
   ]
 }
