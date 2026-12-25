@@ -2,7 +2,7 @@
 
 Établie le 24 décembre 2026, à partir de `docs/architecture/deployment.md`,
 `docs/architecture/communications-production.md`, `docs/communication-vds.md`
-et `docs/migrations-a-rejouer-production-0064-0093.md`.
+et `docs/migrations-a-rejouer-production-0064-0097.md`.
 
 Cocher dans l'ordre. Chaque étape indique **la commande** et **le contrôle**
 qui prouve qu'elle est passée. Rien n'est supprimé, rien n'est écrasé.
@@ -28,7 +28,7 @@ from products;
 ```
 
 - [ ] Vérifier qu'aucune migration du dépôt n'est plus récente que la version
-      déployée : `ls drizzle/migrations/*.sql | wc -l` = 96 fichiers.
+      déployée : `ls drizzle/migrations/*.sql | wc -l` = 100 fichiers.
 
 ---
 
@@ -38,7 +38,7 @@ from products;
       `npm run db:migrate` (`scripts/migrate-catalogue-safely.mjs`).
       Le script refuse une migration dont le journal n'est pas à jour.
 - [ ] Contrôle : `db.status = "ok"` et `db.applied = db.expected` dans
-      `/api/health` (96 sur 96).
+      `/api/health` (100 sur 100).
 - [ ] Contrôle : les 4 tables du schéma minimum existent (`products`,
       `site_pages`, `catalogue_labels`, `prospect_contacts`).
 - [ ] Contrôle : 0 doublon NSN
@@ -118,11 +118,10 @@ where active and image_key is not null
 Ces corrections ont été appliquées directement en base locale. Si la base de
 production diffère, il faut les rejouer par migration :
 
-- [ ] **114 noms français en majuscules** corrigés
-      (`docs/noms-francais-majuscules-corriges.md`)
-- [ ] **1 039 plateformes normalisées**
-      (`docs/normalisation-plateformes.md`)
-- [ ] **98 groupes de doublons NSN** fusionnés (100 fiches désactivées)
+- [x] **114 noms français en majuscules** corrigés → migration `0096_noms_francais_majuscules.sql`
+- [x] **1 039 plateformes normalisées** → migration `0097_normalisation_plateformes.sql`
+- [ ] **98 groupes de doublons NSN** fusionnés (100 fiches désactivées) — toujours
+      sans fichier de migration
 
 Contrôle : `select count(*) from products where active and name_fr = upper(name_fr) and name_fr ~ '[A-Z]';` → 0.
 
@@ -160,7 +159,7 @@ Contrôle : `select count(*) from products where active and name_fr = upper(name
 | Étape | Commande | Preuve |
 |---|---|---|
 | Sauvegarde | `pg_dump` | fichier horodaté hors VDS |
-| Migrations | `npm run db:migrate` | `/api/health` : 96/96, `status=ok` |
+| Migrations | `npm run db:migrate` | `/api/health` : 100/100, `status=ok` |
 | Réglages | éditer `/opt/semel/.env` | `SEMEL_APP_GID=986`, `VDS_MAIL_ENABLED=false` |
 | Déploiement | `scripts/rollout.sh <sha>` | `docker exec semel-app-1 id` → groupe 986 |
 | Lexique | `npx tsx scripts/seed-catalogue-terminologie.ts` | `product_platforms` compte +15 |

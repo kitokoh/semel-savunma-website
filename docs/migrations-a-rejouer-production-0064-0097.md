@@ -1,4 +1,4 @@
-# Migrations 0064 → 0093 à rejouer en production
+# Migrations 0064 → 0097 à rejouer en production
 
 Fiche de mise en production, 24 décembre 2026. Les 30 migrations ci-dessous
 sont appliquées **en local** et présentes dans `drizzle/migrations/` (journal
@@ -83,7 +83,7 @@ base de production.
 ## Ordre d'exécution
 
 L'ordre est celui du journal (`drizzle/migrations/meta/_journal.json`) :
-0064 → 0093, sans exception. `npm run db:migrate`
+0064 → 0097, sans exception. `npm run db:migrate`
 (`scripts/migrate-catalogue-safely.mjs`) applique les migrations manquantes
 dans cet ordre et refuse une migration dont le journal n'est pas à jour.
 
@@ -96,13 +96,24 @@ dans cet ordre et refuse une migration dont le journal n'est pas à jour.
 4. Compteur photos : `select count(*) from products where active and image_key is null`
    (1 560 au 24 décembre, avant les 15 plateformes du lexique).
 
+## 9. Noms français et plateformes (0096 → 0097)
+
+Ces deux lots avaient été appliqués directement en base locale. Ils ont
+désormais leurs migrations, conditionnelles comme les autres.
+
+| Migration | Effet |
+|---|---|
+| `0096_noms_francais_majuscules.sql` | **114 noms français** tout en majuscules remplacés par leur libellé français traduit (condition : code exact **et** ancienne valeur exacte) |
+| `0097_normalisation_plateformes.sql` | **1 039 fiches** reclassées : 13 variantes de plateforme → 7 valeurs retenues (condition : valeur exacte de `platform`) |
+
+Aucune fiche supprimée, `name_tr` jamais modifié, aucun autre champ touché.
+
 ## À ne pas oublier
 
 - Les **15 plateformes ajoutées au lexique** (`drizzle/data/lexique-catalogue.ts`,
   commit `1b73536`) ne sont **pas** une migration : il faut relancer
   `npx tsx scripts/seed-catalogue-terminologie.ts` après déploiement pour les
   écrire dans `product_platforms`.
-- Les corrections de noms français en majuscules (114 fiches) et la
-  normalisation des plateformes (1 039 fiches) ont été faites **directement en
-  base locale**, sans fichier de migration : à rejouer en production par
-  migration si la base de production n'est pas la même.
+- Les migrations `0094` et `0095` (`photos_nsnlookup_pn_exact`) sont arrivées
+  après cette fiche : elles complètent des NSN et des photos sur des fiches
+  actives dont le NSN et l'image sont vides.
