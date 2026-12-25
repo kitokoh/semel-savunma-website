@@ -132,6 +132,7 @@ jobs:
         run: |
           node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs scripts/activation.test.mjs scripts/mailbox-diagnostic.test.mjs
           bash scripts/test-publish-android-release-assets.sh
+          bash scripts/test-transfer-docker-images.sh
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
           python3 -B -m unittest discover -s scripts -p 'test_mailbox_notices.py'
@@ -431,6 +432,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          GITHUB_SHA: ${{ github.sha }}
           APK_CHANGED: ${{ needs.build-and-test.outputs.apk }}
           APK_RETAINED: ${{ needs.build-and-test.outputs.retained }}
         run: |
@@ -493,9 +495,7 @@ jobs:
           done
           # Fresh check on the same trusted mount; the earlier result may be stale.
           bash scripts/semel-docker-preflight.sh check
-          echo "Transferring the two verified images to the VDS."
-          timeout 30m bash -o pipefail -c 'docker save semel-app:latest semel-migrate:latest | gzip -1 | ssh "$@"' _ \
-            "${ssh_options[@]}" "$destination" 'docker load'
+          bash scripts/transfer-docker-images.sh
           echo "VDS image transfer complete; checking image digests."
           for image in semel-app:latest semel-migrate:latest; do
             expected="$(docker image inspect -f '{{.Id}}' "$image")"

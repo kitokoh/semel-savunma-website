@@ -164,6 +164,17 @@ contenu de la base distante.
    Un workflow vert n’est pas une preuve de déploiement si le job de déploiement
    est indiqué comme ignoré.
 
+Le transport des images est séparé de l’activation. Le runner crée une archive
+gzip avec les deux images déjà construites, puis l’envoie par SFTP avec reprise.
+Avant de continuer un fichier partiel, le script compare ses octets de préfixe
+au nouvel artefact ; une différence supprime uniquement ce fragment d’import.
+La VDS doit conserver l’archive et une marge libre de 3 Gio. Avant `docker load`,
+la taille et le SHA-256 de l’archive distante doivent correspondre à la copie du
+runner. Après chargement, le workflow compare les identifiants des deux images.
+Ni le transfert ni son échec ne lancent sauvegarde PostgreSQL, migration ou
+activation. Une validation de bout en bout sur le VDS reste nécessaire après
+intégration de cette modification à `main`.
+
 Avant le rechargement de Caddy, `scripts/rollout.sh` conserve aussi la route
 `api.semelsavunma.com.tr` si le service API Leopardo et le réseau Docker
 `leopardo_internal` existent. Après une recréation de Caddy, il le reconnecte à
