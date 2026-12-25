@@ -192,6 +192,7 @@ export async function applyInventoryOperation(payload: Record<string, unknown>, 
 // ── Products ────────────────────────────────────────────────────────────────
 export type ProductInput = {
   code: string;
+  barcode?: string | null;
   nsn?: string | null;
   partNumber?: string | null;
   stockCode?: string | null;
@@ -599,6 +600,7 @@ export async function createProduct(input: ProductInput) {
       .insert(products)
       .values({
         code: input.code,
+        barcode: input.barcode ?? null,
         nsn: input.nsn ?? null,
         partNumber: input.partNumber ?? null,
         stockCode: input.stockCode ?? null,
@@ -637,6 +639,7 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
       .update(products)
       .set({
         ...(patch.code !== undefined ? { code: patch.code } : {}),
+        ...(patch.barcode !== undefined ? { barcode: patch.barcode } : {}),
         ...(patch.nsn !== undefined ? { nsn: patch.nsn } : {}),
         ...(patch.partNumber !== undefined ? { partNumber: patch.partNumber } : {}),
         ...(patch.stockCode !== undefined ? { stockCode: patch.stockCode } : {}),
