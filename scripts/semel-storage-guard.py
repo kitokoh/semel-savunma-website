@@ -80,6 +80,23 @@ def free_mib():
     return int(value)
 
 
+def mount_paths(root):
+    # Detect nested and same-filesystem bind mounts before walking a release.
+    prefix = str(root / "releases")
+    mounts = set()
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as stream:
+            for line in stream:
+                fields = line.split()
+                require(len(fields) >= 6 and "-" in fields)
+                mount = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), fields[4])
+                if mount == prefix or mount.startswith(prefix + "/"):
+                    mounts.add(mount)
+    except OSError:
+        raise RuntimeError("Mount inventory unavailable") from None
+    return mounts
+
+
 def verify_site(active, phase="all"):
     if phase in {"all", "release_pointer"}:
         require(SHA.fullmatch(active) and (ROOT / "current").resolve(strict=True) == ROOT / "releases" / active)
