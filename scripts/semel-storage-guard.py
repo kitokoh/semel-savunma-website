@@ -156,7 +156,7 @@ def safe_old_release(sha, references, mounts, now):
             for name in dirs + files:
                 child = current / name
                 info = child.lstat()
-                if child.is_symlink() or info.st_dev != root_info.st_dev or info.st_nlink != 1:
+                if child.is_symlink() or info.st_dev != root_info.st_dev or (child.is_file() and info.st_nlink != 1):
                     return None
                 if name.startswith(".env") and not name.endswith(".example"):
                     return None
