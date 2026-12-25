@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "./AdminDashboard";
 import { guessColumns, mapRows, parseSpreadsheet, type ImportRow, type ParsedSheet } from "./prospection-import";
+import ProspectionVeilleTab from "./ProspectionVeilleTab";
 
 const COPY = {
   fr: {
@@ -19,6 +20,7 @@ const COPY = {
     tabDiscover: "Recherche en ligne",
     tabReview: "Brouillons à valider",
     tabSend: "Envoi et suivi",
+    tabVeille: "Veille",
     dropFile: "Fichier Excel (.xlsx) ou CSV (adresse e-mail, propriétaire, domaine d'intérêt)",
     mapping: "Correspondance des colonnes",
     colEmail: "Colonne e-mail",
@@ -81,6 +83,7 @@ const COPY = {
     tabDiscover: "Online search",
     tabReview: "Drafts to review",
     tabSend: "Sending & tracking",
+    tabVeille: "Watch",
     dropFile: "Excel (.xlsx) or CSV file (email, owner, area of interest)",
     mapping: "Column mapping",
     colEmail: "Email column",
@@ -143,6 +146,7 @@ const COPY = {
     tabDiscover: "Çevrimiçi arama",
     tabReview: "İncelenecek taslaklar",
     tabSend: "Gönderim ve takip",
+    tabVeille: "Takip",
     dropFile: "Excel (.xlsx) veya CSV dosyası (e-posta, sahip, ilgi alanı)",
     mapping: "Sütun eşleme",
     colEmail: "E-posta sütunu",
@@ -205,6 +209,7 @@ const COPY = {
     tabDiscover: "بحث عبر الإنترنت",
     tabReview: "مسودات للمراجعة",
     tabSend: "الإرسال والمتابعة",
+    tabVeille: "المتابعة",
     dropFile: "ملف Excel (.xlsx) أو CSV (البريد، المالك، مجال الاهتمام)",
     mapping: "مطابقة الأعمدة",
     colEmail: "عمود البريد",
@@ -267,6 +272,7 @@ const COPY = {
     tabDiscover: "Поиск в интернете",
     tabReview: "Черновики на проверку",
     tabSend: "Отправка и учёт",
+    tabVeille: "Мониторинг",
     dropFile: "Файл Excel (.xlsx) или CSV (почта, владелец, сфера интереса)",
     mapping: "Сопоставление столбцов",
     colEmail: "Столбец почты",
@@ -329,6 +335,7 @@ const COPY = {
     tabDiscover: "Пошук в інтернеті",
     tabReview: "Чернетки на перевірку",
     tabSend: "Надсилання та облік",
+    tabVeille: "Моніторинг",
     dropFile: "Файл Excel (.xlsx) або CSV (пошта, власник, сфера інтересу)",
     mapping: "Зіставлення стовпців",
     colEmail: "Стовпець пошти",
@@ -656,7 +663,7 @@ const NEWCOPY = {
   },
 } as const;
 
-type Tab = "import" | "discover" | "review" | "send";
+type Tab = "import" | "discover" | "review" | "send" | "veille";
 const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 
 const inputClass = "min-h-10 w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
@@ -781,6 +788,7 @@ export default function AdminProspectionModule() {
     { id: "discover", label: copy.tabDiscover, icon: Globe },
     { id: "review", label: copy.tabReview, icon: Sparkles },
     { id: "send", label: copy.tabSend, icon: Send },
+    { id: "veille", label: copy.tabVeille, icon: Globe },
   ];
 
   return (
@@ -829,7 +837,18 @@ export default function AdminProspectionModule() {
           </div>
         </div>
 
-        {!campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
+        <div role="tablist" className="flex flex-wrap gap-2">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm " + (tab === id ? "border-brand-soft/60 bg-brand-soft/15 text-paper" : "border-paper/20 text-paper/75 hover:bg-white/5")}>
+              <Icon aria-hidden="true" className="size-4" />{label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "veille" ? (
+          <div className="rounded-xl border border-paper/20 bg-steel p-4"><ProspectionVeilleTab /></div>
+        ) : !campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
           <>
             {(() => {
               const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
@@ -861,14 +880,6 @@ export default function AdminProspectionModule() {
                 </label>
               );
             })()}
-            <div role="tablist" className="flex flex-wrap gap-2">
-              {tabs.map(({ id, label, icon: Icon }) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                  className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm " + (tab === id ? "border-brand-soft/60 bg-brand-soft/15 text-paper" : "border-paper/20 text-paper/75 hover:bg-white/5")}>
-                  <Icon aria-hidden="true" className="size-4" />{label}
-                </button>
-              ))}
-            </div>
 
             {tab === "import" && (
               <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
