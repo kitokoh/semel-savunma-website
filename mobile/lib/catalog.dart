@@ -1,13 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 import 'package:video_player/video_player.dart';
 
 import 'stock_api.dart';
 import 'app_strings.dart';
+import 'product_label.dart';
+import 'quick_add.dart';
 
 class CatalogButton extends StatelessWidget {
   const CatalogButton({super.key, required this.api, this.edit = false});
@@ -85,6 +89,14 @@ class _Catalog extends State<Catalog> {
       appBar: AppBar(
         title: Text(s['product']),
         actions: [
+          if (widget.edit)
+            IconButton(
+              tooltip: s['quickAdd'],
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => QuickAddPage(api: widget.api)),
+              ),
+              icon: const Icon(Icons.auto_awesome),
+            ),
           if (widget.edit)
             IconButton(onPressed: () => open({}), icon: const Icon(Icons.add)),
         ],
@@ -341,9 +353,22 @@ class _ProductPage extends State<ProductPage> {
     }
   }
 
+  Future<void> _sharePdf(Future<Uint8List> Function() build, String name) async {
+    try {
+      final bytes = await build();
+      await Printing.sharePdf(bytes: bytes, filename: name);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final lang = Localizations.localeOf(context).languageCode;
     return Scaffold(
       appBar: AppBar(title: Text(p['code'] ?? s['product'])),
       body: AbsorbPointer(
@@ -351,6 +376,30 @@ class _ProductPage extends State<ProductPage> {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
+            if ((p['code']?.toString().trim() ?? '').isNotEmpty)
+              Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _sharePdf(
+                    () => buildBarcodePdf(p),
+                    'semel-barcode-${p['code'] ?? 'piece'}.pdf',
+                  ),
+                  icon: const Icon(Icons.qr_code_2),
+                  label: Text(s['downloadBarcode']),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _sharePdf(
+                    () => buildProductPlatePdf(p, locale: lang),
+                    'semel-plaque-${p['code'] ?? 'piece'}.pdf',
+                  ),
+                  icon: const Icon(Icons.badge_outlined),
+                  label: Text(s['downloadPlate']),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             if (!widget.edit) ...[
               Builder(
                 builder: (context) {
