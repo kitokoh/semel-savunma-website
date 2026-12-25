@@ -27,6 +27,30 @@ class _QuickAddPageState extends State<QuickAddPage> {
   bool busy = false;
   String? error;
 
+  /// Emplacements proposés pour la réception initiale (si le module est actif).
+  List<dynamic> locations = [];
+  bool locationsEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api
+        .call('inventory.locations')
+        .then((v) {
+          if (mounted) setState(() => locations = v as List);
+        })
+        .catchError((_) {});
+    widget.api
+        .call('inventory.settings')
+        .then((v) {
+          final s = v as Map;
+          if (mounted) {
+            setState(() => locationsEnabled = s['locationsEnabled'] == true);
+          }
+        })
+        .catchError((_) {});
+  }
+
   @override
   void dispose() {
     name.dispose();
@@ -104,19 +128,19 @@ class _QuickAddPageState extends State<QuickAddPage> {
       ) as Map;
       if (!mounted) return;
       // Réception immédiate : on saisit la quantité arrivée dans le stock.
-      final quantity = await _askInitialQuantity(s);
+      final receipt = await _askInitialQuantity(s);
       if (!mounted) return;
-      if (quantity != null && quantity > 0) {
+      if (receipt != null && receipt.quantity > 0) {
         try {
           await widget.api.recordMovement({
             'operationId': const Uuid().v4(),
             'productId': created['id'],
             'action': 'receipt',
-            'quantity': quantity,
+            'quantity': receipt.quantity,
             'lotCode': null,
             'serialCodes': <String>[],
             'fromLocationId': null,
-            'toLocationId': null,
+            'toLocationId': receipt.locationId,
             'reference': null,
             'note': null,
             'productCode': created['code'],
@@ -128,11 +152,7 @@ class _QuickAddPageState extends State<QuickAddPage> {
           }
         } catch (e) {
           // La fiche s'ouvre quand même : la réception pourra être ressaisie.
-          if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(s['quickAddQtyFailed'])));
-          }
+          if (mounted) await _showReceiptFailure(s, e);
         }
       }
       if (!mounted) return;
@@ -158,53 +178,104 @@ class _QuickAddPageState extends State<QuickAddPage> {
     }
   }
 
-  /// Demande la quantité reçue juste après la création par l'IA.
-  /// Retourne 0 (ou null si fermé) quand l'opérateur préfère saisir plus tard.
-  Future<int?> _askInitialQuantity(AppStrings s) async {
+  /// Demande la quantité reçue (et l'emplacement de destination) juste après
+  /// la création par l'IA. Retourne null quand l'opérateur préfère saisir
+  /// plus tard.
+  Future<_InitialReceipt?> _askInitialQuantity(AppStrings s) async {
     final qty = TextEditingController(text: '1');
-    final value = await showDialog<int>(
+    String? locationId;
+    final showLocations = locationsEnabled && locations.isNotEmpty;
+    final value = await showDialog<_InitialReceipt>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s['quickAddQtyTitle']),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              s['quickAddQtyHint'],
-              style: const TextStyle(color: Color(0xFF758197), height: 1.3),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: qty,
-              keyboardType: TextInputType.number,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: s['quickAddQtyLabel'],
-                prefixIcon: const Icon(Icons.inventory_2_outlined),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(s['quickAddQtyTitle']),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s['quickAddQtyHint'],
+                style: const TextStyle(color: Color(0xFF758197), height: 1.3),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qty,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: s['quickAddQtyLabel'],
+                  prefixIcon: const Icon(Icons.inventory_2_outlined),
+                ),
+              ),
+              if (showLocations) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String?>(
+                  initialValue: locationId,
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(s['notSpecified']),
+                    ),
+                    ...locations.map(
+                      (l) => DropdownMenuItem<String?>(
+                        value: l['id'].toString(),
+                        child: Text('${l['code']} · ${l['name']}'),
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) => setDialogState(() => locationId = v),
+                  decoration: InputDecoration(
+                    labelText: s['destinationLocation'],
+                    prefixIcon: const Icon(Icons.place_outlined),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(s['quickAddQtySkip']),
+            ),
+            FilledButton(
+              onPressed: () {
+                final parsed = int.tryParse(qty.text.trim());
+                Navigator.of(ctx).pop(
+                  _InitialReceipt(
+                    quantity: parsed == null || parsed < 1
+                        ? 0
+                        : parsed.clamp(1, 100000),
+                    locationId: locationId,
+                  ),
+                );
+              },
+              child: Text(s['quickAddQtySave']),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(0),
-            child: Text(s['quickAddQtySkip']),
-          ),
-          FilledButton(
-            onPressed: () {
-              final parsed = int.tryParse(qty.text.trim());
-              Navigator.of(ctx).pop(
-                parsed == null || parsed < 1 ? 0 : parsed.clamp(1, 100000),
-              );
-            },
-            child: Text(s['quickAddQtySave']),
-          ),
-        ],
       ),
     );
     qty.dispose();
     return value;
+  }
+
+  /// Confirmation explicite quand la réception n'a pas pu être enregistrée.
+  Future<void> _showReceiptFailure(AppStrings s, Object cause) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.error_outline, color: Colors.deepOrange),
+        title: Text(s['quickAddQtyFailedTitle']),
+        content: Text('${s['quickAddQtyFailed']}\n\n$cause'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(s['quickAddQtyFailedOk']),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -302,4 +373,11 @@ class _QuickAddPageState extends State<QuickAddPage> {
       ),
     );
   }
+}
+
+/// Quantité et emplacement choisis pour la réception initiale.
+class _InitialReceipt {
+  const _InitialReceipt({required this.quantity, this.locationId});
+  final int quantity;
+  final String? locationId;
 }

@@ -214,6 +214,7 @@ export type ProductInput = {
   specUk?: string | null;
   imageKey?: string | null;
   active?: boolean;
+  minOrderQty?: number;
   sortOrder?: number;
 };
 
@@ -449,7 +450,8 @@ export async function listProductsPaged(query: ProductQuery) {
     db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
   ]);
 
-  return { items: items.map(row => displayPhoto(describeProduct(row))), total: counted?.n ?? 0, page, pageSize };
+  const described = items.map(row => displayPhoto(describeProduct(row)));
+  return { items: await withPublicPrices(described), total: counted?.n ?? 0, page, pageSize };
 }
 
 /**
@@ -525,7 +527,7 @@ export async function getProductByCode(code: string) {
     .from(products)
     .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
     .limit(1);
-  if (row) return detailPhotos(describeProduct(row));
+  if (row) return attachPublicPrice(detailPhotos(describeProduct(row)));
 
   // Adresses d'origine : le site publiait `/urun/<nom-du-produit>-nsn-<NSN>`
   // (ex. `muhafaza-ve-vana-grubu-nsn-1015-00-566-3825`). On extrait le NSN du
@@ -537,7 +539,7 @@ export async function getProductByCode(code: string) {
       .from(products)
       .where(and(eq(products.active, true), eq(products.nsn, nsn[0])))
       .limit(1);
-    if (legacy) return detailPhotos(describeProduct(legacy));
+    if (legacy) return attachPublicPrice(detailPhotos(describeProduct(legacy)));
   }
   // Adresses d'origine de la forme `/urun/<nom>-pn-<P/N>-<id>` : le P/N est
   // publié dans `part_number` (souvent une liste « 3912004, 12713754 »).
@@ -558,7 +560,7 @@ export async function getProductByCode(code: string) {
           ),
         )
         .limit(1);
-      if (legacy) return detailPhotos(describeProduct(legacy));
+      if (legacy) return attachPublicPrice(detailPhotos(describeProduct(legacy)));
     }
   }
 
@@ -574,7 +576,7 @@ export async function getProductByCode(code: string) {
         ),
       )
       .limit(1);
-    if (legacy) return detailPhotos(describeProduct(legacy));
+    if (legacy) return attachPublicPrice(detailPhotos(describeProduct(legacy)));
   }
   return null;
 }
@@ -620,6 +622,7 @@ export async function createProduct(input: ProductInput) {
         specUk: input.specUk ?? null,
         imageKey: input.imageKey ?? null,
         active: input.active ?? true,
+        minOrderQty: input.minOrderQty ?? 1,
         sortOrder: input.sortOrder ?? 0,
       })
       .returning();
@@ -658,6 +661,7 @@ export async function updateProduct(id: string, patch: Partial<ProductInput>) {
         ...(patch.specUk !== undefined ? { specUk: patch.specUk } : {}),
         ...(patch.imageKey !== undefined ? { imageKey: patch.imageKey } : {}),
         ...(patch.active !== undefined ? { active: patch.active } : {}),
+        ...(patch.minOrderQty !== undefined ? { minOrderQty: patch.minOrderQty } : {}),
         ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
         updatedAt: new Date(),
       })
@@ -695,6 +699,7 @@ export async function catalogueQuoteParts(
   };
   const rows = await db.select({ id:products.id, code:products.code,
     name:sql<string>`coalesce(nullif(${names[locale] ?? products.nameFr}, ''), ${products.nameFr})`,
+    minOrderQty: products.minOrderQty,
   }).from(products).where(and(eq(products.active, true), inArray(products.code, codes)));
   if (rows.length !== items.length) return [];
   const byCode = new Map(rows.map(row => [row.code, row]));
@@ -1558,6 +1563,43 @@ export async function listQuotesFiltered(query: { status?: string; term?: string
   return rows.map(({request,followUp}) => ({...request,followUp}));
 }
 
+/** Prix public d'une fiche : dernier tarif actif marqué `public_visible`. */
+export type PublicPrice = {
+  amount: string;
+  currency: string;
+  validFrom: string;
+  validUntil: string | null;
+  sampleAmount: string | null;
+};
+
+export async function getPublicPricesByProductIds(ids: string[], onDate = new Date().toISOString().slice(0, 10)): Promise<Map<string, PublicPrice>> {
+  const map = new Map<string, PublicPrice>();
+  if (!ids.length) return map;
+  const rows = await db.select({ productId: productPrices.productId, amount: productPrices.amount,
+    currency: productPrices.currency, validFrom: productPrices.validFrom,
+    validUntil: productPrices.validUntil, sampleAmount: productPrices.sampleAmount })
+    .from(productPrices).where(and(
+      eq(productPrices.publicVisible, true), inArray(productPrices.productId, ids),
+      lte(productPrices.validFrom, onDate),
+      or(isNull(productPrices.validUntil), gte(productPrices.validUntil, onDate)),
+    )).orderBy(desc(productPrices.validFrom));
+  for (const { productId, ...price } of rows) if (!map.has(productId)) map.set(productId, price);
+  return map;
+}
+
+/** Ajoute `publicPrice` (ou null) à une liste de fiches, en une seule requête. */
+export type ProductWithPublicPrice<T> = T & { publicPrice: PublicPrice | null };
+
+export async function withPublicPrices<T extends { id: string }>(rows: T[]): Promise<Array<ProductWithPublicPrice<T>>> {
+  const prices = await getPublicPricesByProductIds(rows.map(row => row.id));
+  return rows.map(row => ({ ...row, publicPrice: prices.get(row.id) ?? null }));
+}
+
+async function attachPublicPrice<T extends { id: string }>(product: T): Promise<ProductWithPublicPrice<T>> {
+  const [row] = await withPublicPrices([product]);
+  return row;
+}
+
 export async function listProductPriceHistory(term?: string) {
   const search = term?.trim();
   const where = search
@@ -1566,12 +1608,13 @@ export async function listProductPriceHistory(term?: string) {
   return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
     name: products.nameFr, amount: productPrices.amount, currency: productPrices.currency,
     validFrom: productPrices.validFrom, validUntil: productPrices.validUntil, note: productPrices.note,
+    publicVisible: productPrices.publicVisible, sampleAmount: productPrices.sampleAmount,
     createdAt: productPrices.createdAt })
     .from(productPrices).innerJoin(products, eq(products.id, productPrices.productId))
     .where(where).orderBy(desc(productPrices.validFrom), asc(products.code)).limit(300);
 }
 
-export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; createdBy: string }) {
+export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; createdBy: string }) {
   const code = input.productCode.trim();
   const [product] = await db.select({ id: products.id, code: products.code }).from(products)
     .where(or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code), eq(products.partNumber, code)))
@@ -1595,7 +1638,8 @@ export async function createProductPrice(input: { productCode: string; amount: s
     const [rows] = await atomic((d) => [
       d.insert(productPrices).values({ productId: product.id, amount: input.amount,
         currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil || null,
-        note: input.note || null, createdBy: input.createdBy }).returning(),
+        note: input.note || null, publicVisible: input.publicVisible ?? false,
+        sampleAmount: input.sampleAmount || null, createdBy: input.createdBy }).returning(),
     ]);
     return { ...rows[0], productCode: product.code };
   } catch (e) {

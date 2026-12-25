@@ -7,7 +7,7 @@ import { adminProcedure, router } from "./_core/trpc";
 import { auditLog, media, mediaBlobs, products } from "../drizzle/schema";
 import { isSuperAdmin, superAdminProcedure } from "./permissions";
 import { readIntegration, saveIntegration } from "./services/integration-settings";
-import { decodePhoto, families, models, nameFields, nsn, photo, prepareCataloguePhoto, references } from "./services/catalogue-photo";
+import { classifyLookup, decodePhoto, families, models, nameFields, nsn, photo, prepareCataloguePhoto, references } from "./services/catalogue-photo";
 import { invalidateSitemapCache } from "./seo";
 import { uniformiserVisuel } from "./visuel-service";
 import { FAMILY_VISUALS, familyVisualKey, isFamilyVisual } from "../shared/catalogue-visuals";
@@ -34,8 +34,13 @@ export async function studioMatches(codes:string[]) {
     inArray(sql<string>`regexp_replace(${products.nsn}, '[^0-9]', '', 'g')`, compact),
     inArray(products.code,[...codes,...compact]),inArray(products.stockCode,[...codes,...compact])
   ));
-  return codes.map(n=>({nsn:n,matches:result.filter(p=>(!!p.nsn&&p.nsn.replace(/[^0-9]/g,"")===numbers(n))||[p.code,p.stockCode].some(c=>c&&numbers(c)===numbers(n)))
-    .map(p=>({...displayPhoto(p),hasStoredPhoto:!!p.imageKey?.trim()&&!isFamilyVisual(p.imageKey),available:p.active && (!p.nsn || numbers(p.nsn)===numbers(n))}))}));
+  return codes.map(n=>{
+    const matches=result.filter(p=>(!!p.nsn&&p.nsn.replace(/[^0-9]/g,"")===numbers(n))||[p.code,p.stockCode].some(c=>c&&numbers(c)===numbers(n)))
+      .map(p=>({...displayPhoto(p),hasStoredPhoto:!!p.imageKey?.trim()&&!isFamilyVisual(p.imageKey),available:p.active && (!p.nsn || numbers(p.nsn)===numbers(n))}));
+    // Une correspondance ambiguë n'est jamais présélectionnée (#148).
+    const classified=classifyLookup(n,matches);
+    return {nsn:n,matches,ambiguous:classified.ambiguous,needsChoice:classified.needsChoice};
+  });
 }
 
 // A single atomic batch across both drivers. No update to an existing product's
@@ -138,13 +143,19 @@ export const catalogueStudio=router({
       return withKey(ctx.user.id,(key,model)=>prepareCataloguePhoto(input,key,model));
     }),
   publish:adminProcedure.input(photoRequest).mutation(({input,ctx})=>publishStudioPhoto(input,ctx.user)),
-  labels:adminProcedure.query(async()=> (await db.execute<{id:string;code:string;nsn:string;title:string;template:z.infer<typeof template>}>(
-    sql`select id,code,nsn,title,template from catalogue_labels order by created_at desc limit 100`)).rows),
-  saveLabel:adminProcedure.input(z.object({id:z.uuid(),nsn:z.union([nsn,z.literal("")]),template})).mutation(async({input,ctx})=>{
+  labels:adminProcedure.query(async()=> (await db.execute<{id:string;code:string;nsn:string;title:string;template:z.infer<typeof template>;lot:string|null;serial:string|null;location:string|null;barcode:string|null;qr:string|null;marginMm:number|null}>(
+    sql`select id,code,nsn,title,template,lot,serial,location,barcode,qr,margin_mm as "marginMm" from catalogue_labels order by created_at desc limit 100`)).rows),
+  saveLabel:adminProcedure.input(z.object({
+    id:z.uuid(),nsn:z.union([nsn,z.literal("")]),template,
+    // Champs optionnels : uniquement fournis par l'admin, jamais déduits.
+    lot:z.string().trim().max(60).optional(),serial:z.string().trim().max(60).optional(),
+    location:z.string().trim().max(60).optional(),barcode:z.string().trim().max(90).optional(),
+    qr:z.string().trim().max(300).optional(),marginMm:z.number().int().min(0).max(10).optional(),
+  })).mutation(async({input,ctx})=>{
     const [row]=await db.select(productFields).from(products).where(eq(products.id,input.id));
     if(!row?.active||labelNSN(row.nsn)!==input.nsn)fail();
-    await db.execute(sql`insert into catalogue_labels (product_id,code,nsn,title,template,created_by)
-      values (${row.id},${row.code},${input.nsn},${row.nameTr},${input.template},${ctx.user.id})`);
+    await db.execute(sql`insert into catalogue_labels (product_id,code,nsn,title,template,lot,serial,location,barcode,qr,margin_mm,created_by)
+      values (${row.id},${row.code},${input.nsn},${row.nameTr},${input.template},${input.lot||null},${input.serial||null},${input.location||null},${input.barcode||null},${input.qr||null},${input.marginMm??null},${ctx.user.id})`);
     return true;
   }),
   // Only a layout can be suggested. The model cannot change IDs or publish.

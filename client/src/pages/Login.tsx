@@ -47,7 +47,7 @@ export default function Login() {
 
   // Declarative redirect: waits until `user` actually exists, so the guard on
   // the target route does not bounce the freshly signed-in user back here.
-  if (user) return <Redirect to={user.role === "admin" ? "/admin" : getBasket().length > 0 ? "/hesabim/yeni-siparis" : "/hesabim"} />;
+  if (user) return <Redirect to={user.role === "admin" ? "/admin" : getBasket().length > 0 ? "/hesabim/yeni-siparis?quote=1" : "/hesabim"} />;
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
@@ -128,7 +128,7 @@ export default function Login() {
                   {providers.map((p) => (
                     <a
                       key={p.provider}
-                      href={`/api/auth/${p.provider}/start?retour=${encodeURIComponent(getBasket().length > 0 ? "/hesabim/yeni-siparis" : "/hesabim")}`}
+                      href={`/api/auth/${p.provider}/start?retour=${encodeURIComponent(getBasket().length > 0 ? "/hesabim/yeni-siparis?quote=1" : "/hesabim")}`}
                       className="flex w-full items-center justify-center gap-2 border border-hairline bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-ink/30 hover:bg-paper"
                     >
                       <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full bg-ink text-[0.625rem] font-bold text-paper">

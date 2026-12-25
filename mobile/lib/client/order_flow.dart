@@ -283,6 +283,7 @@ class _OrderFlowScreenState extends State<OrderFlowScreen> {
                   controller: quantities[e.key],
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
+                  onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(labelText: s['quantity']),
                 ),
               ),

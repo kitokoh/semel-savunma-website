@@ -2,8 +2,8 @@
 
 ## Depuis le navigateur
 
-1. Connectez-vous au [portail d’administration](https://semelsavunma.com.tr/fr/admin) avec un compte administrateur.
-2. Ouvrez [Messagerie](https://semelsavunma.com.tr/fr/admin/mailbox) ou [la même page en turc](https://semelsavunma.com.tr/tr/admin/mailbox).
+1. Connectez-vous au [portail d’administration](https://semelsavunma.com/fr/admin) avec un compte administrateur.
+2. Ouvrez [Messagerie](https://semelsavunma.com/fr/admin/mailbox) ou [la même page en turc](https://semelsavunma.com/tr/admin/mailbox).
 3. Dans le sélecteur de boîte, choisissez `info@semelsavunma.com.tr` ou `contact@semelsavunma.com.tr`. Les listes **Reçus** et **Envoyés** dépendent de l’adresse choisie.
 4. Pour répondre, ouvrez le courrier puis utilisez **Répondre**. Pour écrire, cliquez sur **Nouveau message**. Vérifiez l’adresse d’expédition et les pièces jointes avant l’envoi.
 

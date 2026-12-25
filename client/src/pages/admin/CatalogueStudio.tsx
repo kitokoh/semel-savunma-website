@@ -64,6 +64,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  const [template,setTemplate]=useState<LabelLayout>("semel"),[prompt,setPrompt]=useState("");
  const [error,setError]=useState(""),[success,setSuccess]=useState("");
  const [busy,setBusy]=useState(false),[label,setLabel]=useState<LabelData|null>(null);
+ const [opt,setOpt]=useState({lot:"",serial:"",location:"",barcode:"",qr:"",marginMm:""});
  const [done,setDone]=useState<string[]>([]);
  const groups=valid?info.data:byText&&term===ref1.trim()&&search.data?[{nsn:term,matches:search.data}]:undefined;
  const choices=groups?.map((g,i)=>g.matches.length===1&&g.matches[0].available?g.matches[0]:g.matches.find(r=>r.id===selected[i]&&r.available));
@@ -113,7 +114,10 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
    if(!picked)return;
    const layout=useAI?await style.mutateAsync(prompt):template;
    setTemplate(layout);
-   setLabel({code:picked.code,title:picked.nameTr,nsn:clean(picked.nsn?.replace(/[-.\s]/g,"")??""),template:layout});
+   setLabel({code:picked.code,title:picked.nameTr,nsn:clean(picked.nsn?.replace(/[-.\s]/g,"")??""),template:layout,
+    optional:{lot:opt.lot.trim()||undefined,serial:opt.serial.trim()||undefined,location:opt.location.trim()||undefined,
+      barcode:opt.barcode.trim()||undefined,qr:opt.qr.trim()||undefined},
+    marginMm:opt.marginMm===""?undefined:Number(opt.marginMm)});
  }
  return <dialog ref={modal} aria-labelledby="studio-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     className="fixed inset-0 m-auto max-h-[93dvh] w-[min(96vw,860px)] max-w-none overflow-y-auto rounded-xl border border-white/15 bg-[#101e33] p-0 text-white shadow-2xl backdrop:bg-slate-950/75">
@@ -132,6 +136,18 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
          {Object.entries(layouts).map(([k,v])=><option key={k} value={k}>SEMEL · {v.width} × {v.height} mm</option>)}
        </select></label>}
    </div>
+   {!isPhoto&&<details className="rounded-lg border border-white/15 bg-black/10 p-3">
+     <summary className="cursor-pointer text-sky-200">Champs optionnels · lot, série, emplacement, code-barres, QR, marge</summary>
+     <div className="mt-3 grid gap-2 sm:grid-cols-3">
+       {([["lot","Lot"],["serial","N° de série"],["location","Emplacement"],["barcode","Code-barres (Code 128)"],["qr","Contenu QR"],["marginMm","Marge (mm)"]] as const).map(([k,label])=>
+         <label key={k} className="space-y-1 text-xs text-white/70">{label}
+           <input className={field} dir="ltr" value={opt[k]} maxLength={k==="qr"?300:90}
+             inputMode={k==="marginMm"?"numeric":undefined}
+             onChange={e=>{setOpt(v=>({...v,[k]:e.target.value}));setLabel(null)}}/>
+         </label>)}
+     </div>
+     <p className="mt-2 text-xs text-white/55">Ces champs restent vides s'ils ne sont pas connus : aucune valeur n'est inventée.</p>
+   </details>}
    {isPhoto&&ref1&&!valid&&<p className="text-amber-200">{m[25]}</p>}
    {((valid&&info.isFetching)||(byText&&search.isFetching))&&<p>{m[32]}…</p>}
    {((valid&&info.error)||(byText&&search.error))&&<p role="alert">{m[24]}</p>}
@@ -200,12 +216,19 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
       <div className="flex flex-wrap justify-center gap-2">
         <button className={primary} onClick={()=>void run(()=>outputLabel(label,true))}><Printer size={16}/>{m[15]}</button>
         <button className={btn} onClick={()=>void run(()=>outputLabel(label,false))}>↓ SVG</button>
-        {picked&&picked.code===label.code&&<button className={btn} onClick={()=>void run(async()=>{await save.mutateAsync({id:picked.id,nsn:label.nsn,template:label.template});await archive.refetch();setSuccess(m[27])})}>{m[16]}</button>}
+        {picked&&picked.code===label.code&&<button className={btn} onClick={()=>void run(async()=>{await save.mutateAsync({id:picked.id,nsn:label.nsn,template:label.template,
+          lot:opt.lot.trim()||undefined,serial:opt.serial.trim()||undefined,location:opt.location.trim()||undefined,
+          barcode:opt.barcode.trim()||undefined,qr:opt.qr.trim()||undefined,
+          marginMm:opt.marginMm===""?undefined:Number(opt.marginMm)});await archive.refetch();setSuccess(m[27])})}>{m[16]}</button>}
       </div>
     </div>}
     <details><summary className="cursor-pointer text-sky-200">{m[17]} · {archive.data?.length??0}</summary>
       {archive.isError&&<p>{m[24]}</p>}
-      <div className="mt-2 grid max-h-60 gap-1 overflow-auto">{archive.data?.map(a=><button key={a.id} className={btn+" justify-start"} onClick={()=>{setLabel(a);setTemplate(a.template);setRef1(a.nsn||a.code);setSelected([])}}>{a.nsn} · {a.title} · {layouts[a.template].width} mm</button>)}</div>
+      <div className="mt-2 grid max-h-60 gap-1 overflow-auto">{archive.data?.map(a=><button key={a.id} className={btn+" justify-start"} onClick={()=>{setLabel({code:a.code,nsn:a.nsn,title:a.title,template:a.template,
+            optional:{lot:a.lot??undefined,serial:a.serial??undefined,location:a.location??undefined,barcode:a.barcode??undefined,qr:a.qr??undefined},
+            marginMm:a.marginMm??undefined});
+          setOpt({lot:a.lot??"",serial:a.serial??"",location:a.location??"",barcode:a.barcode??"",qr:a.qr??"",marginMm:a.marginMm==null?"":String(a.marginMm)});
+          setTemplate(a.template);setRef1(a.nsn||a.code);setSelected([])}}>{a.nsn} · {a.title} · {layouts[a.template].width} mm</button>)}</div>
     </details>
    </>}
    <div className="border-t border-white/15 pt-4">

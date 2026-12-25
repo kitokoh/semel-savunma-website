@@ -26,6 +26,8 @@ export type ProspectionDraftInput = {
   interest?: string | null;
   brief?: string | null;
   locale: ProspectionLocale;
+  /** Consignes de style apprises des décisions humaines. */
+  guidance?: string | null;
   /** 0 = premier contact, 1..3 = relance (message différent, plus court, qui pousse à répondre). */
   step?: number;
   /** Objet du message précédent, pour une relance dans le même fil. */
@@ -73,6 +75,7 @@ function userPayload(input: ProspectionDraftInput) {
       interest: sanitizeForProvider(input.interest, 200) || undefined,
     },
     campaignBrief: sanitizeForProvider(input.brief, 400) || undefined,
+    styleGuidance: sanitizeForProvider(input.guidance, 900) || undefined,
     followUpNumber: input.step && input.step > 0 ? input.step : undefined,
     previousSubject: input.step && input.step > 0 ? sanitizeForProvider(input.previousSubject, 160) || undefined : undefined,
     sender: "SEMEL Savunma",

@@ -58,7 +58,7 @@ n'importe quelle adresse : seule celle de l'index est conventionnelle.
 ## 3. Vérification après mise en ligne
 
 ```sh
-BASE=https://semelsavunma.com.tr
+BASE=https://semelsavunma.com
 for p in /robots.txt /sitemap-informations.xml /sitemap.xml /sitemap-xml/pages-fr.xml \
          /sitemap-xml/kurumsal-ar.xml /sitemap-xml/yasal-en.xml \
          /sitemap-xml/blog-ru.xml /sitemap-xml/urunler-uk-1.xml; do
@@ -89,7 +89,7 @@ fichiers confondus, sans doublon — utilisée par les tests.
 contrôle ne passe pas :
 
 ```sh
-./scripts/check-sitemap.sh https://semelsavunma.com.tr 3564   # production
+./scripts/check-sitemap.sh https://semelsavunma.com 3564   # production
 ./scripts/check-sitemap.sh http://127.0.0.1:4178 3564          # version locale
 ```
 

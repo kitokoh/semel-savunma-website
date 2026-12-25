@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { Bell, Check, RefreshCw } from "lucide-react";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+import { ProductQuickView } from "@/components/ProductQuickView";
+
+const copy = {
+  fr: { title: "Notifications", empty: "Aucune notification pour le moment.", retry: "Réessayer", unread: "non lues", read: "Marquer comme lue", loading: "Chargement des notifications", error: "Impossible de charger les notifications." },
+  en: { title: "Notifications", empty: "No notifications yet.", retry: "Retry", unread: "unread", read: "Mark as read", loading: "Loading notifications", error: "Notifications could not be loaded." },
+  tr: { title: "Bildirimler", empty: "Henüz bildirim yok.", retry: "Yeniden dene", unread: "okunmamış", read: "Okundu olarak işaretle", loading: "Bildirimler yükleniyor", error: "Bildirimler yüklenemedi." },
+  ar: { title: "الإشعارات", empty: "لا توجد إشعارات حاليًا.", retry: "إعادة المحاولة", unread: "غير مقروءة", read: "وضع علامة مقروء", loading: "جارٍ تحميل الإشعارات", error: "تعذر تحميل الإشعارات." },
+  ru: { title: "Уведомления", empty: "Уведомлений пока нет.", retry: "Повторить", unread: "непрочитанных", read: "Отметить как прочитанное", loading: "Загрузка уведомлений", error: "Не удалось загрузить уведомления." },
+  uk: { title: "Сповіщення", empty: "Поки що сповіщень немає.", retry: "Повторити", unread: "непрочитаних", read: "Позначити як прочитане", loading: "Завантаження сповіщень", error: "Не вдалося завантажити сповіщення." },
+} as const;
+
+export function ClientNotificationBell() {
+  const { locale } = useI18n();
+  const labels = copy[locale as keyof typeof copy] ?? copy.en;
+  const utils = trpc.useUtils();
+  const inbox = trpc.clientPush.inbox.useQuery(undefined, { refetchInterval: 30000, retry: 1 });
+  const acknowledge = trpc.clientPush.acknowledge.useMutation({
+    onSuccess: async () => { await utils.clientPush.inbox.invalidate(); },
+  });
+  const [productCode, setProductCode] = useState<string | null>(null);
+  const rows = inbox.data ?? [];
+  const unread = rows.filter(row => !row.openedAt).length;
+
+  function open(row: (typeof rows)[number]) {
+    if (!row.openedAt) acknowledge.mutate({ id: row.id, event: "read" });
+    if (row.productCode) setProductCode(row.productCode);
+  }
+
+  return (
+    <>
+      <details className="group relative">
+        <summary
+          aria-label={`${labels.title}${unread ? ` · ${unread} ${labels.unread}` : ""}`}
+          title={labels.title}
+          className="relative grid h-10 w-10 cursor-pointer list-none place-items-center rounded-lg border border-hairline bg-white text-ink transition hover:border-brand hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden"
+        >
+          <Bell className="h-4 w-4" aria-hidden="true" />
+          {unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
+        </summary>
+        <section dir={locale === "ar" ? "rtl" : undefined} className="absolute end-0 top-full z-40 mt-2 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-hairline bg-white text-ink shadow-xl">
+          <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
+            <h2 className="font-display text-base font-semibold">{labels.title}</h2>
+            <span className="text-xs text-muted-foreground">{unread} {labels.unread}</span>
+          </header>
+          {inbox.isLoading ? (
+            <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">{labels.loading}</p>
+          ) : inbox.isError ? (
+            <div role="alert" className="px-4 py-5 text-sm">
+              <p>{labels.error}</p>
+              <button type="button" onClick={() => void inbox.refetch()} className="mt-2 inline-flex items-center gap-2 text-brand hover:underline"><RefreshCw className="h-3.5 w-3.5" />{labels.retry}</button>
+            </div>
+          ) : rows.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">{labels.empty}</p>
+          ) : (
+            <ul className="max-h-[min(26rem,65vh)] overflow-y-auto">
+              {rows.map(row => (
+                <li key={row.id} className="border-b border-hairline last:border-0">
+                  <button type="button" onClick={() => open(row)} className="flex w-full items-start gap-3 px-4 py-3 text-start transition hover:bg-paper-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                    <span className={`mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full ${row.openedAt ? "bg-paper-2 text-muted-foreground" : "bg-brand/10 text-brand"}`}>
+                      {row.openedAt ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <strong className="block text-sm font-semibold">{row.title}</strong>
+                      <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{row.body}</span>
+                      <time className="mt-1 block text-xs text-muted-foreground" dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString(locale)}</time>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </details>
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
+    </>
+  );
+}

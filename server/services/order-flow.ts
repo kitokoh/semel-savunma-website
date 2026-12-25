@@ -1,0 +1,448 @@
+// ── Parcours de commande client de bout en bout ───────────────────────────────
+// 1. Réception d'une commande (saisie admin)            → statut `received`
+// 2. Envoi de l'offre par e-mail (PDF + lien)           → `offer_sent`
+// 3. Acceptation par le client via lien signé           → `accepted`
+// 4. Envoi de la proforma (PDF + lien de signature)     → `proforma_sent`
+// 5. Signature de la proforma par le client             → `proforma_signed`
+// 6. Émission de la facture via e-Fatura GİB + e-mail   → `invoiced`
+//
+// Règle absolue : un envoi n'est marqué « envoyé » que si le transport SMTP
+// (VDS) confirme ; une facture n'est marquée « émise » que si le fournisseur
+// e-Fatura répond par un succès explicite. Aucune simulation.
+
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { and, desc, eq } from "drizzle-orm";
+import { customerOrderDocuments, customerOrders, type CustomerOrderLine } from "../../drizzle/schema";
+import { db } from "../_core/db";
+import { env } from "../_core/env";
+import { buildInvoicePdf, invoiceFilename } from "./invoice-pdf";
+import { localReady, submitLocal } from "./vds-mail";
+import { issueEfatura } from "./efatura";
+import { mailPreferences } from "./email";
+import { writeAudit } from "../db";
+
+export type OrderStatus =
+  | "received" | "offer_sent" | "accepted" | "proforma_sent" | "proforma_signed" | "invoiced";
+
+export type OrderDocKind = "offer" | "proforma" | "invoice";
+
+type OrderEmailLocale = "tr" | "fr" | "en" | "ar" | "ru" | "uk";
+const orderEmailCopy: Record<OrderEmailLocale, {
+  offer: string; offerIntro: string; acceptOffer: string; acceptedSubject: string; acceptedTitle: string; acceptedNext: string;
+  proforma: string; proformaIntro: string; signProforma: string; signedSubject: string; signedTitle: string; signedNext: string;
+  invoice: string; invoiceSubject: string; invoiceIntro: (uuid: string) => string;
+  reference: string; customer: string; code: string; product: string; quantity: string; unitPrice: string; total: string; validUntil: string; attachment: string;
+}> = {
+  tr: {
+    offer: "Teklifiniz", offerIntro: "Siparişiniz için teklifimizi inceleyip çevrim içi olarak kabul edebilirsiniz.", acceptOffer: "Teklifi kabul et",
+    acceptedSubject: "Teklif kabul edildi", acceptedTitle: "Teklif kabul edildi", acceptedNext: "Şimdi proforma gönderilebilir.",
+    proforma: "Proforma faturanız", proformaIntro: "Siparişinizi onaylamak için ekteki proformayı imzalayın.", signProforma: "Proformayı imzala",
+    signedSubject: "Proforma imzalandı", signedTitle: "Proforma imzalandı", signedNext: "Şimdi e-Fatura faturası düzenlenebilir.",
+    invoice: "Elektronik faturanız", invoiceSubject: "Fatura", invoiceIntro: uuid => `Faturanız e-Fatura (GİB) sistemi üzerinden düzenlendi. UUID: ${uuid}`,
+    reference: "Referans", customer: "Müşteri", code: "Parça no.", product: "Ürün", quantity: "Miktar", unitPrice: "Birim fiyat", total: "Toplam", validUntil: "Geçerlilik tarihi", attachment: "PDF belge bu e-postaya eklenmiştir.",
+  },
+  fr: {
+    offer: "Votre offre", offerIntro: "Voici notre offre pour votre demande. Vous pouvez l’accepter en ligne.", acceptOffer: "Accepter l’offre",
+    acceptedSubject: "Offre acceptée", acceptedTitle: "Offre acceptée", acceptedNext: "La proforma peut maintenant être envoyée.",
+    proforma: "Votre facture proforma", proformaIntro: "Veuillez signer la proforma jointe pour confirmer votre commande.", signProforma: "Signer la proforma",
+    signedSubject: "Proforma signée", signedTitle: "Proforma signée", signedNext: "La facture e-Fatura peut maintenant être émise.",
+    invoice: "Votre facture électronique", invoiceSubject: "Facture", invoiceIntro: uuid => `Votre facture a été émise via le système e-Fatura (GİB). UUID : ${uuid}`,
+    reference: "Référence", customer: "Client", code: "Réf.", product: "Produit", quantity: "Qté", unitPrice: "Prix unitaire", total: "Total", validUntil: "Valable jusqu’au", attachment: "Le document PDF est joint à cet e-mail.",
+  },
+  en: {
+    offer: "Your quotation", offerIntro: "Here is our quotation for your request. You can accept it online.", acceptOffer: "Accept quotation",
+    acceptedSubject: "Quotation accepted", acceptedTitle: "Quotation accepted", acceptedNext: "The proforma can now be sent.",
+    proforma: "Your proforma invoice", proformaIntro: "Please sign the attached proforma to confirm your order.", signProforma: "Sign proforma",
+    signedSubject: "Proforma signed", signedTitle: "Proforma signed", signedNext: "The e-Fatura invoice can now be issued.",
+    invoice: "Your electronic invoice", invoiceSubject: "Invoice", invoiceIntro: uuid => `Your invoice was issued through e-Fatura (GİB). UUID: ${uuid}`,
+    reference: "Reference", customer: "Customer", code: "Part no.", product: "Product", quantity: "Qty", unitPrice: "Unit price", total: "Total", validUntil: "Valid until", attachment: "The PDF document is attached to this email.",
+  },
+  ar: {
+    offer: "عرض السعر الخاص بكم", offerIntro: "نرفق عرض السعر لطلبكم. يمكنكم قبوله عبر الإنترنت.", acceptOffer: "قبول العرض",
+    acceptedSubject: "تم قبول عرض السعر", acceptedTitle: "تم قبول عرض السعر", acceptedNext: "يمكن الآن إرسال الفاتورة الأولية.",
+    proforma: "الفاتورة الأولية الخاصة بكم", proformaIntro: "يرجى توقيع الفاتورة الأولية المرفقة لتأكيد طلبكم.", signProforma: "توقيع الفاتورة الأولية",
+    signedSubject: "تم توقيع الفاتورة الأولية", signedTitle: "تم توقيع الفاتورة الأولية", signedNext: "يمكن الآن إصدار فاتورة e-Fatura.",
+    invoice: "فاتورتكم الإلكترونية", invoiceSubject: "فاتورة", invoiceIntro: uuid => `تم إصدار فاتورتكم عبر نظام e-Fatura (GİB). UUID: ${uuid}`,
+    reference: "المرجع", customer: "العميل", code: "رقم القطعة", product: "المنتج", quantity: "الكمية", unitPrice: "سعر الوحدة", total: "الإجمالي", validUntil: "صالحة حتى", attachment: "مستند PDF مرفق بهذه الرسالة.",
+  },
+  ru: {
+    offer: "Ваше предложение", offerIntro: "Направляем предложение по вашему запросу. Его можно принять онлайн.", acceptOffer: "Принять предложение",
+    acceptedSubject: "Предложение принято", acceptedTitle: "Предложение принято", acceptedNext: "Теперь можно отправить проформу.",
+    proforma: "Ваш счёт-проформа", proformaIntro: "Подпишите приложенную проформу, чтобы подтвердить заказ.", signProforma: "Подписать проформу",
+    signedSubject: "Проформа подписана", signedTitle: "Проформа подписана", signedNext: "Теперь можно выставить счёт e-Fatura.",
+    invoice: "Ваш электронный счёт", invoiceSubject: "Счёт", invoiceIntro: uuid => `Счёт выставлен через систему e-Fatura (GİB). UUID: ${uuid}`,
+    reference: "Номер", customer: "Клиент", code: "Код детали", product: "Товар", quantity: "Кол-во", unitPrice: "Цена за единицу", total: "Итого", validUntil: "Действует до", attachment: "Документ PDF приложен к этому письму.",
+  },
+  uk: {
+    offer: "Ваша пропозиція", offerIntro: "Надсилаємо пропозицію за вашим запитом. Її можна прийняти онлайн.", acceptOffer: "Прийняти пропозицію",
+    acceptedSubject: "Пропозицію прийнято", acceptedTitle: "Пропозицію прийнято", acceptedNext: "Тепер можна надіслати проформу.",
+    proforma: "Ваш рахунок-проформа", proformaIntro: "Підпишіть додану проформу, щоб підтвердити замовлення.", signProforma: "Підписати проформу",
+    signedSubject: "Проформу підписано", signedTitle: "Проформу підписано", signedNext: "Тепер можна виставити рахунок e-Fatura.",
+    invoice: "Ваш електронний рахунок", invoiceSubject: "Рахунок", invoiceIntro: uuid => `Рахунок виставлено через систему e-Fatura (GİB). UUID: ${uuid}`,
+    reference: "Номер", customer: "Клієнт", code: "Код деталі", product: "Товар", quantity: "К-сть", unitPrice: "Ціна за одиницю", total: "Разом", validUntil: "Дійсний до", attachment: "Документ PDF додано до цього листа.",
+  },
+};
+
+function orderLocale(locale: string): OrderEmailLocale {
+  const normalized = locale.trim().toLowerCase();
+  return (Object.keys(orderEmailCopy) as OrderEmailLocale[]).includes(normalized as OrderEmailLocale)
+    ? normalized as OrderEmailLocale : "fr";
+}
+
+function orderCopy(locale: string) {
+  return orderEmailCopy[orderLocale(locale)];
+}
+
+function emailDirection(locale: string) {
+  return orderLocale(locale) === "ar" ? "rtl" : "ltr";
+}
+
+const SITE = () => env.config("SITE_URL", "https://semelsavunma.com.tr").replace(/\/$/, "");
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function newToken() {
+  return randomBytes(32).toString("hex");
+}
+
+function esc(v: string) {
+  return v.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function orderTotal(items: CustomerOrderLine[]): string {
+  const total = items.reduce((sum, l) => sum + (Number(l.unitPrice) || 0) * Math.max(1, Math.trunc(l.quantity)), 0);
+  return total.toFixed(2);
+}
+
+function orderReference(): string {
+  const year = new Date().getUTCFullYear();
+  return `CMD-${year}-${randomUUID().slice(0, 6).toUpperCase()}`;
+}
+
+function docNumber(kind: OrderDocKind, reference: string): string {
+  const prefix = kind === "offer" ? "OFF" : kind === "proforma" ? "PRO" : "FAC";
+  return `${prefix}-${reference.replace(/^CMD-/, "")}`;
+}
+
+// ── Lecture ──────────────────────────────────────────────────────────────────
+
+export async function listCustomerOrders(filter?: { status?: string; term?: string }) {
+  const rows = await db.select().from(customerOrders).orderBy(desc(customerOrders.createdAt)).limit(200);
+  return rows.filter((r) => {
+    if (filter?.status && r.status !== filter.status) return false;
+    if (filter?.term) {
+      const t = filter.term.toLowerCase();
+      if (!r.reference.toLowerCase().includes(t) && !r.customerName.toLowerCase().includes(t) && !r.customerEmail.toLowerCase().includes(t)) return false;
+    }
+    return true;
+  });
+}
+
+export async function getCustomerOrder(id: string) {
+  const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, id)).limit(1);
+  if (!order) return null;
+  const docs = await db.select().from(customerOrderDocuments)
+    .where(eq(customerOrderDocuments.orderId, id))
+    .orderBy(desc(customerOrderDocuments.createdAt));
+  return { ...order, documents: docs };
+}
+
+export async function getDocumentByToken(token: string) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const [doc] = await db.select().from(customerOrderDocuments)
+    .where(eq(customerOrderDocuments.tokenHash, hashToken(token))).limit(1);
+  if (!doc) return null;
+  if (doc.tokenExpiresAt && doc.tokenExpiresAt.getTime() < Date.now()) return null;
+  const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, doc.orderId)).limit(1);
+  if (!order) return null;
+  return { doc, order };
+}
+
+// ── 1. Réception de la commande ──────────────────────────────────────────────
+
+export async function createCustomerOrder(input: {
+  customerName: string;
+  customerEmail: string;
+  customerCompany?: string | null;
+  customerPhone?: string | null;
+  customerAddress?: string | null;
+  customerCountry?: string | null;
+  customerTaxId?: string | null;
+  customerTaxOffice?: string | null;
+  locale?: string;
+  currency?: string;
+  items: CustomerOrderLine[];
+  note?: string | null;
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const [row] = await db.insert(customerOrders).values({
+    reference: orderReference(),
+    customerName: input.customerName,
+    customerEmail: input.customerEmail.toLowerCase(),
+    customerCompany: input.customerCompany ?? null,
+    customerPhone: input.customerPhone ?? null,
+    customerAddress: input.customerAddress ?? null,
+    customerCountry: input.customerCountry ?? null,
+    customerTaxId: input.customerTaxId ?? null,
+    customerTaxOffice: input.customerTaxOffice ?? null,
+    locale: input.locale ?? "fr",
+    currency: input.currency ?? "EUR",
+    items: input.items,
+    note: input.note ?? null,
+    status: "received",
+  }).returning();
+  await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.create",
+    entity: "customer_order", entityId: row.id, after: { reference: row.reference, total: orderTotal(input.items) } });
+  return row;
+}
+
+// ── Transport e-mail réel ────────────────────────────────────────────────────
+
+type MailResult = { sent: boolean; detail: string | null; messageId: string | null };
+
+async function sendMail(payload: { to: string; subject: string; html: string; pdf?: string; replyTo?: string }): Promise<MailResult> {
+  if (!localReady()) {
+    return { sent: false, detail: "Messagerie VDS inactive (VDS_MAIL_ENABLED / socket SMTP indisponible).", messageId: null };
+  }
+  try {
+    const id = await submitLocal({ to: [payload.to], subject: payload.subject, html: payload.html, pdf: payload.pdf, sales: true, replyTo: payload.replyTo });
+    return { sent: true, detail: null, messageId: id };
+  } catch (error) {
+    return { sent: false, detail: "Remise SMTP non confirmée : " + (error instanceof Error ? error.message : "erreur"), messageId: null };
+  }
+}
+
+function pdfFor(order: typeof customerOrders.$inferSelect, kind: OrderDocKind, number: string, _amount: string, _validUntil?: string | null, note?: string | null) {
+  const data = {
+    reference: number,
+    date: new Date().toISOString().slice(0, 10),
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    customerCompany: order.customerCompany,
+    customerAddress: order.customerAddress,
+    status: kind === "offer" ? "OFFER" : kind === "proforma" ? "PROFORMA" : "INVOICE",
+    note: note ?? null,
+    lines: order.items.map((l) => ({ productCode: l.productCode, productName: l.productName, quantity: l.quantity })),
+    locale: order.locale,
+    currency: order.currency,
+  };
+  const pdf = buildInvoicePdf(data).toString("base64");
+  return { pdf, filename: invoiceFilename(number) };
+}
+
+function mailHtml(opts: { title: string; intro: string; order: typeof customerOrders.$inferSelect; number: string; amount: string; validUntil?: string | null; link?: string; linkLabel?: string; note?: string | null }) {
+  const copy = orderCopy(opts.order.locale);
+  const rows = opts.order.items.map((l) =>
+    `<tr><td style="padding:6px 10px;border-bottom:1px solid #e6eaf0">${esc(l.productCode)}</td><td style="padding:6px 10px;border-bottom:1px solid #e6eaf0">${esc(l.productName)}</td><td style="padding:6px 10px;border-bottom:1px solid #e6eaf0">${l.quantity}</td><td style="padding:6px 10px;border-bottom:1px solid #e6eaf0">${esc(l.unitPrice)} ${esc(opts.order.currency)}</td></tr>`).join("");
+  return `<div lang="${orderLocale(opts.order.locale)}" dir="${emailDirection(opts.order.locale)}" style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px">
+    <div style="padding:16px;background:#102e59;color:#fff"><b>SEMEL SAVUNMA</b> · ${esc(opts.number)}</div>
+    <div style="padding:18px;border:1px solid #dfe6ef">
+      <h1 style="font-size:20px;margin:0 0 8px">${esc(opts.title)}</h1>
+      <p>${esc(opts.intro)}</p>
+      <p>${esc(copy.reference)} : <b>${esc(opts.order.reference)}</b> — ${esc(copy.customer)} : ${esc(opts.order.customerName)}</p>
+      <table style="border-collapse:collapse;width:100%;font-size:13px"><thead><tr><th style="text-align:left;padding:6px 10px">${esc(copy.code)}</th><th style="text-align:left;padding:6px 10px">${esc(copy.product)}</th><th style="text-align:left;padding:6px 10px">${esc(copy.quantity)}</th><th style="text-align:left;padding:6px 10px">${esc(copy.unitPrice)}</th></tr></thead><tbody>${rows}</tbody></table>
+      <p style="font-size:16px"><b>${esc(copy.total)} : ${esc(opts.amount)} ${esc(opts.order.currency)}</b></p>
+      ${opts.validUntil ? `<p>${esc(copy.validUntil)} : ${esc(opts.validUntil)}</p>` : ""}
+      ${opts.note ? `<p style="white-space:pre-wrap">${esc(opts.note)}</p>` : ""}
+      ${opts.link ? `<p><a href="${esc(opts.link)}" style="display:inline-block;padding:12px 18px;background:#2457a7;color:#fff;text-decoration:none">${esc(opts.linkLabel ?? "Ouvrir")}</a></p>` : ""}
+      <p style="font-size:12px;color:#526174">${esc(copy.attachment)}</p>
+    </div></div>`;
+}
+
+// ── 2. Envoi de l'offre ──────────────────────────────────────────────────────
+
+export async function sendOffer(input: { orderId: string; amount: string; currency?: string; validUntil: string; note?: string | null; actorId: string; actorEmail?: string | null }) {
+  const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, input.orderId)).limit(1);
+  if (!order) return { ok: false as const, error: "Commande introuvable." };
+  if (order.status === "invoiced") return { ok: false as const, error: "Commande déjà facturée." };
+  const copy = orderCopy(order.locale);
+
+  const number = docNumber("offer", order.reference);
+  const token = newToken();
+  const expires = new Date(Date.now() + 30 * 86400_000);
+  const { pdf } = pdfFor(order, "offer", number, input.amount, input.validUntil, input.note);
+  const link = `${SITE()}/offre/${token}`;
+
+  const mail = await sendMail({
+    to: order.customerEmail,
+    subject: `${copy.offer} ${number} — ${order.reference}`,
+    html: mailHtml({ title: copy.offer, intro: copy.offerIntro, order, number, amount: input.amount, validUntil: input.validUntil, link, linkLabel: copy.acceptOffer, note: input.note }),
+    pdf,
+  });
+
+  const [doc] = await db.insert(customerOrderDocuments).values({
+    orderId: order.id, kind: "offer", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
+    amount: input.amount, currency: input.currency ?? order.currency, validUntil: input.validUntil,
+    sentAt: mail.sent ? new Date() : null, sentTo: order.customerEmail,
+    deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
+    pdfBase64: pdf,
+  }).returning();
+
+  if (mail.sent) {
+    await db.update(customerOrders).set({ status: "offer_sent", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
+  }
+  await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.offer",
+    entity: "customer_order", entityId: order.id, after: { number, sent: mail.sent, detail: mail.detail } });
+  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null };
+}
+
+// ── 3. Acceptation de l'offre par le client ──────────────────────────────────
+
+export async function acceptOffer(input: { token: string; name: string; ip?: string | null }) {
+  const found = await getDocumentByToken(input.token);
+  if (!found || found.doc.kind !== "offer") return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
+  if (found.doc.acceptedAt) return { ok: true as const, already: true, order: found.order, doc: found.doc };
+  if (found.order.status === "invoiced") return { ok: false as const, error: "Cette commande est déjà facturée." };
+
+  const now = new Date();
+  const copy = orderCopy(found.order.locale);
+  await db.update(customerOrderDocuments).set({ acceptedAt: now, acceptedBy: input.name, acceptedIp: input.ip ?? null })
+    .where(eq(customerOrderDocuments.id, found.doc.id));
+  await db.update(customerOrders).set({ status: "accepted", updatedAt: now }).where(eq(customerOrders.id, found.order.id));
+
+  const prefs = await mailPreferences();
+  const teamMail = await sendMail({
+    to: prefs.recipient || "contact@semelsavunma.com.tr",
+    subject: `${copy.acceptedSubject} — ${found.order.reference}`,
+    html: `<div lang="${orderLocale(found.order.locale)}" dir="${emailDirection(found.order.locale)}" style="font-family:Helvetica,Arial,sans-serif"><h1>${esc(copy.acceptedTitle)}</h1><p><b>${esc(found.order.reference)}</b> — ${esc(found.order.customerName)} (${esc(found.order.customerEmail)})</p><p>${esc(copy.offer)} ${esc(found.doc.number)} · ${esc(input.name)} · ${now.toISOString()}</p><p>${esc(copy.acceptedNext)}</p></div>`,
+  });
+  await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.accepted",
+    entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
+  return { ok: true as const, already: false, order: found.order, doc: found.doc, teamNotified: teamMail.sent, teamDetail: teamMail.detail };
+}
+
+// ── 4. Envoi de la proforma ──────────────────────────────────────────────────
+
+export async function sendProforma(input: { orderId: string; amount?: string; validUntil?: string | null; note?: string | null; actorId: string; actorEmail?: string | null }) {
+  const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, input.orderId)).limit(1);
+  if (!order) return { ok: false as const, error: "Commande introuvable." };
+  if (order.status === "received" || order.status === "offer_sent") {
+    return { ok: false as const, error: "L'offre doit d'abord être acceptée par le client." };
+  }
+  if (order.status === "invoiced") return { ok: false as const, error: "Commande déjà facturée." };
+  const copy = orderCopy(order.locale);
+
+  const [offer] = await db.select().from(customerOrderDocuments)
+    .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "offer")))
+    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
+  const amount = input.amount ?? offer?.amount ?? orderTotal(order.items);
+  const number = docNumber("proforma", order.reference);
+  const token = newToken();
+  const expires = new Date(Date.now() + 30 * 86400_000);
+  const { pdf } = pdfFor(order, "proforma", number, amount, input.validUntil, input.note);
+  const link = `${SITE()}/proforma/${token}`;
+
+  const mail = await sendMail({
+    to: order.customerEmail,
+    subject: `Proforma ${number} — ${order.reference}`,
+    html: mailHtml({ title: copy.proforma, intro: copy.proformaIntro, order, number, amount, validUntil: input.validUntil, link, linkLabel: copy.signProforma, note: input.note }),
+    pdf,
+  });
+
+  const [doc] = await db.insert(customerOrderDocuments).values({
+    orderId: order.id, kind: "proforma", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
+    amount, currency: order.currency, validUntil: input.validUntil ?? null,
+    sentAt: mail.sent ? new Date() : null, sentTo: order.customerEmail,
+    deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
+    pdfBase64: pdf,
+  }).returning();
+
+  if (mail.sent) {
+    await db.update(customerOrders).set({ status: "proforma_sent", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
+  }
+  await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.proforma",
+    entity: "customer_order", entityId: order.id, after: { number, sent: mail.sent, detail: mail.detail } });
+  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null };
+}
+
+// ── 5. Signature de la proforma ──────────────────────────────────────────────
+
+export async function signProforma(input: { token: string; name: string; ip?: string | null }) {
+  const found = await getDocumentByToken(input.token);
+  if (!found || found.doc.kind !== "proforma") return { ok: false as const, error: "Lien de proforma invalide ou expiré." };
+  if (found.doc.signedAt) return { ok: true as const, already: true, order: found.order, doc: found.doc };
+  if (found.order.status === "invoiced") return { ok: false as const, error: "Cette commande est déjà facturée." };
+
+  const now = new Date();
+  const copy = orderCopy(found.order.locale);
+  await db.update(customerOrderDocuments).set({ signedAt: now, signedName: input.name, signedIp: input.ip ?? null })
+    .where(eq(customerOrderDocuments.id, found.doc.id));
+  await db.update(customerOrders).set({ status: "proforma_signed", updatedAt: now }).where(eq(customerOrders.id, found.order.id));
+
+  const prefs = await mailPreferences();
+  const teamMail = await sendMail({
+    to: prefs.recipient || "contact@semelsavunma.com.tr",
+    subject: `${copy.signedSubject} — ${found.order.reference}`,
+    html: `<div lang="${orderLocale(found.order.locale)}" dir="${emailDirection(found.order.locale)}" style="font-family:Helvetica,Arial,sans-serif"><h1>${esc(copy.signedTitle)}</h1><p><b>${esc(found.order.reference)}</b> — ${esc(found.order.customerName)} (${esc(found.order.customerEmail)})</p><p>Proforma ${esc(found.doc.number)} · ${esc(input.name)} · ${now.toISOString()}</p><p>${esc(copy.signedNext)}</p></div>`,
+  });
+  await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.proforma_signed",
+    entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
+  return { ok: true as const, already: false, order: found.order, doc: found.doc, teamNotified: teamMail.sent, teamDetail: teamMail.detail };
+}
+
+// ── 6. Émission de la facture via e-Fatura GİB ───────────────────────────────
+
+export async function sendInvoice(input: { orderId: string; actorId: string; actorEmail?: string | null }) {
+  const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, input.orderId)).limit(1);
+  if (!order) return { ok: false as const, error: "Commande introuvable." };
+  if (order.status === "invoiced") return { ok: false as const, error: "Commande déjà facturée." };
+  if (order.status !== "proforma_signed") {
+    return { ok: false as const, error: "La proforma doit d'abord être signée par le client." };
+  }
+
+  const [proforma] = await db.select().from(customerOrderDocuments)
+    .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "proforma")))
+    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
+  const amount = proforma?.amount ?? orderTotal(order.items);
+  const number = docNumber("invoice", order.reference);
+
+  const issued = await issueEfatura({
+    invoiceNumber: number,
+    issueDate: new Date().toISOString().slice(0, 10),
+    currency: order.currency,
+    customerName: order.customerName,
+    customerEmail: order.customerEmail,
+    customerCompany: order.customerCompany,
+    customerAddress: order.customerAddress,
+    customerCountry: order.customerCountry,
+    customerTaxId: order.customerTaxId,
+    customerTaxOffice: order.customerTaxOffice,
+    lines: order.items.map((l) => ({ productCode: l.productCode, productName: l.productName, quantity: l.quantity, unitPrice: l.unitPrice })),
+    note: order.note,
+  });
+
+  if (!issued.ok) {
+    await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.invoice_failed",
+      entity: "customer_order", entityId: order.id, after: { number, error: issued.error } });
+    return { ok: false as const, error: issued.error };
+  }
+
+  const { pdf } = pdfFor(order, "invoice", number, amount);
+  const copy = orderCopy(order.locale);
+  const mail = await sendMail({
+    to: order.customerEmail,
+    subject: `${copy.invoiceSubject} ${number} — ${order.reference}`,
+    html: mailHtml({ title: copy.invoice, intro: copy.invoiceIntro(issued.uuid), order, number, amount }),
+    pdf,
+  });
+
+  const [doc] = await db.insert(customerOrderDocuments).values({
+    orderId: order.id, kind: "invoice", number, amount, currency: order.currency,
+    sentAt: mail.sent ? new Date() : null, sentTo: order.customerEmail,
+    deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
+    providerUuid: issued.uuid, providerStatus: issued.status, issuedAt: new Date(), pdfBase64: pdf,
+  }).returning();
+
+  await db.update(customerOrders).set({ status: "invoiced", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
+  await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.invoice",
+    entity: "customer_order", entityId: order.id, after: { number, uuid: issued.uuid, status: issued.status, sent: mail.sent } });
+  return { ok: true as const, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, uuid: issued.uuid, status: issued.status };
+}
+
+export async function getOrderDocumentPdf(documentId: string) {
+  const [doc] = await db.select().from(customerOrderDocuments).where(eq(customerOrderDocuments.id, documentId)).limit(1);
+  return doc?.pdfBase64 ?? null;
+}

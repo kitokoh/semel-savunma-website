@@ -11,7 +11,7 @@ import { normalizeMailboxSignature, type MailboxSignatureAccount, type MailboxSi
  */
 export type MessagingProvider = "resend" | "whatsapp" | "firebase";
 export type MailDraftIntegrationProvider = "maildraft.openrouter" | "maildraft.groq" | "maildraft.cloudflare" | "maildraft.ibm" | "maildraft.editorial";
-export type IntegrationProvider = MessagingProvider | MailDraftIntegrationProvider | "catalogue.openai" | "openrouter" | "monitoring.sentry" | "monitoring.posthog" | `oauth.${string}`;
+export type IntegrationProvider = MessagingProvider | MailDraftIntegrationProvider | "catalogue.openai" | "openrouter" | "monitoring.sentry" | "monitoring.posthog" | "efatura" | `oauth.${string}`;
 export type IntegrationConfig = { provider: IntegrationProvider; settings: Record<string, string>; secret: string | null; updatedAt: Date | null };
 
 function encryptionKey() {
@@ -62,7 +62,7 @@ export async function saveIntegration(input: { provider: IntegrationProvider; se
 }
 
 export async function listIntegrationStatuses() {
-  const providers: IntegrationProvider[] = ["resend", "whatsapp", "firebase", "openrouter"];
+  const providers: IntegrationProvider[] = ["resend", "whatsapp", "firebase", "openrouter", "efatura"];
   const rows = await db.select().from(integrationSettings);
   return providers.map((provider) => {
     const row = rows.find((item) => item.provider === provider);

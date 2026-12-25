@@ -26,6 +26,11 @@ class _FakeStockApi extends StockApi {
     'nameFr': 'Plaque de support',
     'category': 'structure',
   };
+  List<Map<String, dynamic>> locations = [
+    {'id': 'loc-1', 'code': 'A1', 'name': 'Magasin principal'},
+  ];
+  bool locationsEnabled = true;
+  bool failReceipt = false;
 
   @override
   Future<dynamic> call(
@@ -39,6 +44,10 @@ class _FakeStockApi extends StockApi {
         return suggestion;
       case 'inventory.createProductFromPhoto':
         return created;
+      case 'inventory.locations':
+        return locations;
+      case 'inventory.settings':
+        return {'locationsEnabled': locationsEnabled};
       default:
         return {};
     }
@@ -48,6 +57,7 @@ class _FakeStockApi extends StockApi {
   Future<int> recordMovement(Map<String, dynamic> operation) async {
     calls.add('inventory.record');
     recorded = operation;
+    if (failReceipt) throw Exception('réseau indisponible');
     return 0;
   }
 
@@ -91,7 +101,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ajoutez une photo du produit.'), findsOneWidget);
-    expect(api.calls, isEmpty);
+    expect(api.calls, isNot(contains('inventory.suggestProduct')));
+    expect(api.calls, isNot(contains('inventory.createProductFromPhoto')));
+  });
+
+  testWidgets('Locations and settings are loaded for the initial receipt', (
+    WidgetTester tester,
+  ) async {
+    final api = _FakeStockApi();
+    await tester.pumpWidget(_app(api));
+    await tester.pumpAndSettle();
+
+    expect(api.calls, contains('inventory.locations'));
+    expect(api.calls, contains('inventory.settings'));
   });
 
   testWidgets('The initial quantity strings exist in all locales', (
@@ -99,9 +121,19 @@ void main() {
   ) async {
     for (final locale in AppStrings.supportedLocales) {
       final s = AppStrings(locale.languageCode);
-      expect(s['quickAddQtyTitle'], isNot('quickAddQtyTitle'));
-      expect(s['quickAddQtySaved'], isNot('quickAddQtySaved'));
-      expect(s['quickAddQtyFailed'], isNot('quickAddQtyFailed'));
+      for (final key in [
+        'quickAddQtyTitle',
+        'quickAddQtyHint',
+        'quickAddQtyLabel',
+        'quickAddQtySave',
+        'quickAddQtySkip',
+        'quickAddQtySaved',
+        'quickAddQtyFailed',
+        'quickAddQtyFailedTitle',
+        'quickAddQtyFailedOk',
+      ]) {
+        expect(s[key], isNot(key), reason: '$key missing in ${locale.languageCode}');
+      }
     }
   });
 }

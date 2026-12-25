@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "./AdminDashboard";
 import { guessColumns, mapRows, parseSpreadsheet, type ImportRow, type ParsedSheet } from "./prospection-import";
+import ProspectionVeilleTab from "./ProspectionVeilleTab";
 
 const COPY = {
   fr: {
@@ -19,6 +20,7 @@ const COPY = {
     tabDiscover: "Recherche en ligne",
     tabReview: "Brouillons à valider",
     tabSend: "Envoi et suivi",
+    tabVeille: "Veille",
     dropFile: "Fichier Excel (.xlsx) ou CSV (adresse e-mail, propriétaire, domaine d'intérêt)",
     mapping: "Correspondance des colonnes",
     colEmail: "Colonne e-mail",
@@ -81,6 +83,7 @@ const COPY = {
     tabDiscover: "Online search",
     tabReview: "Drafts to review",
     tabSend: "Sending & tracking",
+    tabVeille: "Watch",
     dropFile: "Excel (.xlsx) or CSV file (email, owner, area of interest)",
     mapping: "Column mapping",
     colEmail: "Email column",
@@ -143,6 +146,7 @@ const COPY = {
     tabDiscover: "Çevrimiçi arama",
     tabReview: "İncelenecek taslaklar",
     tabSend: "Gönderim ve takip",
+    tabVeille: "Takip",
     dropFile: "Excel (.xlsx) veya CSV dosyası (e-posta, sahip, ilgi alanı)",
     mapping: "Sütun eşleme",
     colEmail: "E-posta sütunu",
@@ -205,6 +209,7 @@ const COPY = {
     tabDiscover: "بحث عبر الإنترنت",
     tabReview: "مسودات للمراجعة",
     tabSend: "الإرسال والمتابعة",
+    tabVeille: "المتابعة",
     dropFile: "ملف Excel (.xlsx) أو CSV (البريد، المالك، مجال الاهتمام)",
     mapping: "مطابقة الأعمدة",
     colEmail: "عمود البريد",
@@ -267,6 +272,7 @@ const COPY = {
     tabDiscover: "Поиск в интернете",
     tabReview: "Черновики на проверку",
     tabSend: "Отправка и учёт",
+    tabVeille: "Мониторинг",
     dropFile: "Файл Excel (.xlsx) или CSV (почта, владелец, сфера интереса)",
     mapping: "Сопоставление столбцов",
     colEmail: "Столбец почты",
@@ -329,6 +335,7 @@ const COPY = {
     tabDiscover: "Пошук в інтернеті",
     tabReview: "Чернетки на перевірку",
     tabSend: "Надсилання та облік",
+    tabVeille: "Моніторинг",
     dropFile: "Файл Excel (.xlsx) або CSV (пошта, власник, сфера інтересу)",
     mapping: "Зіставлення стовпців",
     colEmail: "Стовпець пошти",
@@ -581,7 +588,82 @@ const EXTRA = {
   },
 } as const;
 
-type Tab = "import" | "discover" | "review" | "send";
+const NEWCOPY = {
+  fr: {
+    autoApprove: "Validation automatique des brouillons", autoApproveHint: "Si activé, les brouillons rédigés sont validés sans revue humaine et partent à la date planifiée.",
+    stockDiscover: "Rechercher des contacts liés au stock", stockScope: "Périmètre",
+    stockScopeStock: "Produits en stock", stockScopeOut: "Produits en rupture",
+    stockHint: "Le module prend des références du catalogue (NSN / P/N) et cherche en ligne des acheteurs ou distributeurs correspondants.",
+    stockResult: "produits analysés", learningTitle: "Apprentissage",
+    learningHint: "Consignes de style déduites de vos modifications, validations, rejets et réponses.",
+    learningSignals: "signaux", learningEdits: "modifications", learningApprovals: "validations",
+    learningRejections: "rejets", learningReplies: "réponses", learningAvg: "longueur moyenne",
+    learningNone: "Aucun signal pour le moment : modifiez ou validez des brouillons pour entraîner le style.",
+    provider: "Rédigé par", autoApproved: "Validé automatiquement",
+  },
+  en: {
+    autoApprove: "Automatic draft approval", autoApproveHint: "When enabled, drafted emails are approved without human review and sent at the scheduled date.",
+    stockDiscover: "Find contacts linked to stock", stockScope: "Scope",
+    stockScopeStock: "Products in stock", stockScopeOut: "Out-of-stock products",
+    stockHint: "The module takes catalogue references (NSN / P/N) and searches online for matching buyers or distributors.",
+    stockResult: "products analysed", learningTitle: "Learning",
+    learningHint: "Style guidance derived from your edits, approvals, rejections and replies.",
+    learningSignals: "signals", learningEdits: "edits", learningApprovals: "approvals",
+    learningRejections: "rejections", learningReplies: "replies", learningAvg: "average length",
+    learningNone: "No signals yet: edit or approve drafts to train the style.",
+    provider: "Written by", autoApproved: "Auto-approved",
+  },
+  tr: {
+    autoApprove: "Taslakları otomatik onayla", autoApproveHint: "Etkinse taslaklar insan incelemesi olmadan onaylanır ve planlanan tarihte gönderilir.",
+    stockDiscover: "Stokla ilgili kişileri bul", stockScope: "Kapsam",
+    stockScopeStock: "Stoktaki ürünler", stockScopeOut: "Stokta olmayan ürünler",
+    stockHint: "Modül katalog referanslarını (NSN / P/N) alır ve çevrimiçi alıcı veya distribütör arar.",
+    stockResult: "ürün incelendi", learningTitle: "Öğrenme",
+    learningHint: "Düzenlemeleriniz, onaylarınız, redleriniz ve yanıtlarınızdan çıkarılan stil talimatları.",
+    learningSignals: "sinyal", learningEdits: "düzenleme", learningApprovals: "onay",
+    learningRejections: "ret", learningReplies: "yanıt", learningAvg: "ortalama uzunluk",
+    learningNone: "Henüz sinyal yok: stili eğitmek için taslakları düzenleyin veya onaylayın.",
+    provider: "Yazan", autoApproved: "Otomatik onaylandı",
+  },
+  ar: {
+    autoApprove: "موافقة تلقائية على المسودات", autoApproveHint: "عند التفعيل تُعتمد المسودات دون مراجعة بشرية وتُرسل في التاريخ المحدد.",
+    stockDiscover: "ابحث عن جهات اتصال مرتبطة بالمخزون", stockScope: "النطاق",
+    stockScopeStock: "منتجات في المخزون", stockScopeOut: "منتجات غير متوفرة",
+    stockHint: "يأخذ الموديول مراجع الكتالوج (NSN / P/N) ويبحث عبر الإنترنت عن مشترين أو موزعين مطابقين.",
+    stockResult: "منتج تم تحليله", learningTitle: "التعلّم",
+    learningHint: "إرشادات الأسلوب المستخلصة من تعديلاتك وموافقاتك ورفضك وردودك.",
+    learningSignals: "إشارة", learningEdits: "تعديل", learningApprovals: "موافقة",
+    learningRejections: "رفض", learningReplies: "رد", learningAvg: "متوسط الطول",
+    learningNone: "لا توجد إشارات بعد: عدّل المسودات أو وافق عليها لتدريب الأسلوب.",
+    provider: "كتبه", autoApproved: "موافقة تلقائية",
+  },
+  ru: {
+    autoApprove: "Автоматическое одобрение черновиков", autoApproveHint: "Если включено, черновики одобряются без проверки человеком и отправляются в назначенную дату.",
+    stockDiscover: "Найти контакты по складу", stockScope: "Область",
+    stockScopeStock: "Товары на складе", stockScopeOut: "Товары отсутствуют",
+    stockHint: "Модуль берёт артикулы каталога (NSN / P/N) и ищет в интернете подходящих покупателей или дистрибьюторов.",
+    stockResult: "товаров проанализировано", learningTitle: "Обучение",
+    learningHint: "Рекомендации по стилю, выведенные из ваших правок, одобрений, отказов и ответов.",
+    learningSignals: "сигналов", learningEdits: "правок", learningApprovals: "одобрений",
+    learningRejections: "отказов", learningReplies: "ответов", learningAvg: "средняя длина",
+    learningNone: "Сигналов пока нет: правьте или одобряйте черновики, чтобы обучить стиль.",
+    provider: "Автор", autoApproved: "Одобрено автоматически",
+  },
+  uk: {
+    autoApprove: "Автоматичне схвалення чернеток", autoApproveHint: "Якщо увімкнено, чернетки схвалюються без перевірки людиною й надсилаються в призначену дату.",
+    stockDiscover: "Знайти контакти за складом", stockScope: "Обсяг",
+    stockScopeStock: "Товари на складі", stockScopeOut: "Товари відсутні",
+    stockHint: "Модуль бере артикули каталогу (NSN / P/N) і шукає в інтернеті відповідних покупців або дистриб'юторів.",
+    stockResult: "товарів проаналізовано", learningTitle: "Навчання",
+    learningHint: "Рекомендації щодо стилю, виведені з ваших правок, схвалень, відмов і відповідей.",
+    learningSignals: "сигналів", learningEdits: "правок", learningApprovals: "схвалень",
+    learningRejections: "відмов", learningReplies: "відповідей", learningAvg: "середня довжина",
+    learningNone: "Сигналів ще немає: редагуйте або схвалюйте чернетки, щоб навчити стиль.",
+    provider: "Автор", autoApproved: "Схвалено автоматично",
+  },
+} as const;
+
+type Tab = "import" | "discover" | "review" | "send" | "veille";
 const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 
 const inputClass = "min-h-10 w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
@@ -589,19 +671,22 @@ const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 roun
 
 export default function AdminProspectionModule() {
   const { locale } = useI18n();
-  const copy = { ...COPY[locale], ...EXTRA[locale] };
+  const copy = { ...COPY[locale], ...EXTRA[locale], ...NEWCOPY[locale] };
   const utils = trpc.useUtils();
   const [tab, setTab] = useState<Tab>("import");
   const [campaignId, setCampaignId] = useState<string>("");
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
   const [dailyLimit, setDailyLimit] = useState("50");
+  const [autoApprove, setAutoApprove] = useState(false);
+  const [stockScope, setStockScope] = useState<"stock" | "out_of_stock">("stock");
+  const [stockResult, setStockResult] = useState<{ products: number; found: number; added: number } | null>(null);
   const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
   const [scheduleAt, setScheduleAt] = useState("");
   const [scheduleEdits, setScheduleEdits] = useState<Record<string, string>>({});
-  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number } | null>(null);
+  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number; blocked: number } | null>(null);
   const [query, setQuery] = useState("");
   const [interest, setInterest] = useState("");
   const [discoverResult, setDiscoverResult] = useState<{ found: number; added: number } | null>(null);
@@ -618,7 +703,7 @@ export default function AdminProspectionModule() {
     onError: () => setError(copy.errorGeneric),
   });
   const importContacts = trpc.prospection.importContacts.useMutation({
-    onSuccess: (result) => { setImportResult({ ...result, invalid: 0 }); void utils.prospection.listContacts.invalidate(); },
+    onSuccess: (result) => { setImportResult({ ...result, invalid: mapped?.invalid ?? 0 }); void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
   });
   const discover = trpc.prospection.discover.useMutation({
@@ -657,6 +742,15 @@ export default function AdminProspectionModule() {
     onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
   });
+  const updateCampaign = trpc.prospection.updateCampaign.useMutation({
+    onSuccess: () => { void utils.prospection.listCampaigns.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const discoverFromStock = trpc.prospection.discoverFromStock.useMutation({
+    onSuccess: (result) => { setStockResult(result); void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const learning = trpc.prospection.learning.useQuery({ campaignId: campaignId || undefined }, { enabled: !!campaignId });
   const sendApproved = trpc.prospection.sendApproved.useMutation({
     onSuccess: (result) => { setSendResult(result); void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
@@ -694,6 +788,7 @@ export default function AdminProspectionModule() {
     { id: "discover", label: copy.tabDiscover, icon: Globe },
     { id: "review", label: copy.tabReview, icon: Sparkles },
     { id: "send", label: copy.tabSend, icon: Send },
+    { id: "veille", label: copy.tabVeille, icon: Globe },
   ];
 
   return (
@@ -733,21 +828,58 @@ export default function AdminProspectionModule() {
                 <span className="whitespace-nowrap">{copy.dailyLimit}</span>
                 <input type="number" min={1} max={5000} className={inputClass + " w-24"} value={dailyLimit} onChange={(e) => setDailyLimit(e.currentTarget.value)} />
               </label>
-              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)) })}>{copy.create}</button>
+              <label className="flex items-center gap-2 text-xs text-paper/75">
+                <input type="checkbox" checked={autoApprove} onChange={(e) => setAutoApprove(e.currentTarget.checked)} />
+                <span>{copy.autoApprove}</span>
+              </label>
+              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)), autoApprove })}>{copy.create}</button>
             </div>
           </div>
         </div>
 
-        {!campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
+        <div role="tablist" className="flex flex-wrap gap-2">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm " + (tab === id ? "border-brand-soft/60 bg-brand-soft/15 text-paper" : "border-paper/20 text-paper/75 hover:bg-white/5")}>
+              <Icon aria-hidden="true" className="size-4" />{label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "veille" ? (
+          <div className="rounded-xl border border-paper/20 bg-steel p-4"><ProspectionVeilleTab /></div>
+        ) : !campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
           <>
-            <div role="tablist" className="flex flex-wrap gap-2">
-              {tabs.map(({ id, label, icon: Icon }) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                  className={"inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm " + (tab === id ? "border-brand-soft/60 bg-brand-soft/15 text-paper" : "border-paper/20 text-paper/75 hover:bg-white/5")}>
-                  <Icon aria-hidden="true" className="size-4" />{label}
-                </button>
-              ))}
-            </div>
+            {(() => {
+              const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
+              if (!current) return null;
+              return (
+                <div className="space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold text-paper">{copy.learningTitle}</h3>
+                    <p className="text-xs text-paper/70">{copy.learningHint}</p>
+                    {learning.data && learning.data.signals > 0 ? (
+                      <p className="text-xs text-paper/80">
+                        {learning.data.signals} {copy.learningSignals} · {learning.data.stats.edits} {copy.learningEdits} · {learning.data.stats.approvals} {copy.learningApprovals} · {learning.data.stats.rejections} {copy.learningRejections} · {learning.data.stats.replies} {copy.learningReplies}
+                        {learning.data.stats.averageBodyLength ? " · " + copy.learningAvg + " " + learning.data.stats.averageBodyLength : ""}
+                      </p>
+                    ) : <p className="text-xs text-paper/60">{copy.learningNone}</p>}
+                    {learning.data?.guidance && <p className="text-xs text-paper/60">{learning.data.guidance}</p>}
+                  </div>
+                </div>
+              );
+            })()}
+            {(() => {
+              const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
+              if (!current) return null;
+              return (
+                <label className="flex items-center gap-2 text-xs text-paper/75">
+                  <input type="checkbox" checked={current.autoApprove === true} disabled={updateCampaign.isPending}
+                    onChange={(e) => updateCampaign.mutate({ id: current.id, name: current.name, brief: current.brief ?? null, dailyLimit: current.dailyLimit, autoApprove: e.currentTarget.checked })} />
+                  <span>{copy.autoApprove} — {copy.autoApproveHint}</span>
+                </label>
+              );
+            })()}
 
             {tab === "import" && (
               <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
@@ -780,7 +912,7 @@ export default function AdminProspectionModule() {
                       </div>
                     )}
                     <button type="button" className={buttonClass} disabled={!mapped?.contacts.length || importContacts.isPending} onClick={submitImport}>{copy.importBtn}</button>
-                    {importResult && <p role="status" className="text-sm text-paper/80">{importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates}</p>}
+                    {importResult && <p role="status" className="text-sm text-paper/80">{importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates} · {importResult.invalid} {copy.invalidRows} · {importResult.blocked} {copy.blocked}</p>}
                   </>
                 )}
               </div>
@@ -797,6 +929,19 @@ export default function AdminProspectionModule() {
                 </div>
                 <button type="button" className={buttonClass} disabled={query.trim().length < 3 || discover.isPending} onClick={() => { setError(null); discover.mutate({ campaignId, query: query.trim(), interest: interest.trim() || null }); }}>{copy.discoverBtn}</button>
                 {discoverResult && <p role="status" className="text-sm text-paper/80">{discoverResult.found} {copy.found} · {discoverResult.added} {copy.added}</p>}
+                <div className="space-y-2 rounded-lg border border-paper/15 bg-black/10 p-3">
+                  <p className="text-sm text-paper/80">{copy.stockHint}</p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="space-y-1 text-xs text-paper/75"><span>{copy.stockScope}</span>
+                      <select className={inputClass} value={stockScope} onChange={(e) => setStockScope(e.currentTarget.value as "stock" | "out_of_stock")}>
+                        <option value="stock">{copy.stockScopeStock}</option>
+                        <option value="out_of_stock">{copy.stockScopeOut}</option>
+                      </select></label>
+                    <button type="button" className={buttonClass} disabled={discoverFromStock.isPending}
+                      onClick={() => { setError(null); discoverFromStock.mutate({ campaignId, scope: stockScope, limit: 5 }); }}>{copy.stockDiscover}</button>
+                  </div>
+                  {stockResult && <p role="status" className="text-xs text-paper/80">{stockResult.products} {copy.stockResult} · {stockResult.found} {copy.found} · {stockResult.added} {copy.added}</p>}
+                </div>
                 {candidates.length > 0 && (
                   <div className="space-y-2">
                     <ul className="max-h-56 space-y-1 overflow-auto text-sm text-paper/85">
@@ -841,6 +986,8 @@ export default function AdminProspectionModule() {
                             <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy[("st_" + c.status) as keyof typeof copy]}</span>
                             <span className={"rounded-full border px-2 py-0.5 text-xs " + (blocked ? "border-red-400/40 text-red-200" : "border-brand-soft/40 text-paper/80")}>{qual}</span>
                             {c.sequenceStep > 0 && <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy.followUp} · {copy.step} {c.sequenceStep}</span>}
+                            {c.draftProvider && <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/60">{copy.provider} {c.draftProvider}</span>}
+                            {c.autoApproved && <span className="rounded-full border border-brand-soft/40 px-2 py-0.5 text-xs text-paper/80">{copy.autoApproved}</span>}
                             {c.scheduledAt && <span className="text-xs text-paper/60">{copy.scheduledFor} {new Date(c.scheduledAt).toLocaleString()}</span>}
                           </div>
                           {c.qualificationNote && <p className="text-xs text-paper/50">{c.qualificationNote}</p>}

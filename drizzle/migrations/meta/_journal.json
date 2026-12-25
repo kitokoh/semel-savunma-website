@@ -722,6 +722,62 @@
       "when": 1815400400000,
       "tag": "0100_prospection_daily_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1815400460000,
+      "tag": "0101_customer_order_flow",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1815400520000,
+      "tag": "0102_catalogue_label_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1815400580000,
+      "tag": "0103_push_marketing_consent",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1815400640000,
+      "tag": "0104_photos_wbparts_verifiees_25dec",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1815400700000,
+      "tag": "0105_part_number_wbparts_25dec",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1815400760000,
+      "tag": "0106_min_order_public_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1815400820000,
+      "tag": "0107_prospection_learning",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1815400880000,
+      "tag": "0108_prospection_veille",
+      "breakpoints": true
     }
   ]
 }

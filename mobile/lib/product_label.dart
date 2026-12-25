@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:barcode/barcode.dart' as barcode;
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:pdf/pdf.dart' show PdfPageFormat;
+import 'package:pdf/pdf.dart' show PdfColor, PdfPageFormat;
 import 'package:pdf/widgets.dart' as pdf;
 
 /// Adresse publique de la fiche produit, telle que publiée par le site.

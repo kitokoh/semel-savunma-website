@@ -4,8 +4,8 @@ from contextlib import closing
 from http.client import HTTPSConnection
 import xml.etree.ElementTree as ET
 
-CANONICAL = "semelsavunma.com.tr"
-ALIASES = ("semelsavunma.com", "www.semelsavunma.com")
+CANONICAL = "semelsavunma.com"
+ALIASES = ("semelsavunma.com.tr", "www.semelsavunma.com.tr")
 SITEMAP = "/sitemap-informations.xml"
 POLICIES = ("gizlilik-ve-guvenlik", "kisisel-veriler-politikasi")
 LANGUAGES = ("ar", "en", "fr", "ru", "tr", "uk")
@@ -28,7 +28,7 @@ def check(*, connect=HTTPSConnection):
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         urls = [element.text for element in ET.fromstring(xml).findall("sm:url/sm:loc", ns)]
         if len(urls) != len(expected) or set(urls) != expected:
-            raise ValueError(f"Canonical sitemap: expected exactly {len(expected)} approved .com.tr URLs")
+            raise ValueError(f"Canonical sitemap: expected exactly {len(expected)} approved .com URLs")
 
     probes = 0
     for host in ALIASES:
@@ -38,7 +38,7 @@ def check(*, connect=HTTPSConnection):
                     # Fixed normal host, strict HTTPS verification and no redirect following.
                     conn.request(method, path + "?ref=alias-check")
                     response = conn.getresponse()
-                    if response.status != 301 or response.getheader("Location") != origin + path:
+                    if response.status != 301 or response.getheader("Location") != origin + path + "?ref=alias-check":
                         raise ValueError(f"{host} {method} {path}: HTTP {response.status}; exact canonical redirect not observed")
                     response.read(250_001)
                     probes += 1

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
-import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
+import { useI18n, localeTagOf, pickLocalized } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AccountShell } from "./ClientDashboard";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { ProductVisual } from "@/components/ProductVisual";
 
 const STATUSES = ["all", "submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
 
@@ -15,6 +16,9 @@ export default function ClientOrders() {
   const [productCode, setProductCode] = useState<string | null>(null);
   const orders = trpc.orders.minePaged.useQuery({ status: filter, term: search || undefined, pageSize: 20 });
   const rows = orders.data?.items ?? [];
+  const productIds = [...new Set(rows.flatMap((order) => order.items.map((item) => item.productId).filter((id): id is string => Boolean(id))))].slice(0, 100);
+  const products = trpc.products.byIds.useQuery({ ids: productIds }, { enabled: productIds.length > 0, staleTime: 5 * 60_000 });
+  const productsById = new Map((products.data ?? []).map((product) => [product.id, product]));
 
   return (
     <AccountShell>
@@ -39,8 +43,8 @@ export default function ClientOrders() {
               </option>
             ))}
           </select>
-          <Link href="/hesabim/yeni-siparis" className="btn btn--primary btn--sm">
-            {t("acc.newOrder")} <span className="arw">→</span>
+          <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
+            {t("detail.requestQuote")} <span className="arw">→</span>
           </Link>
         </div>
       </div>
@@ -60,50 +64,47 @@ export default function ClientOrders() {
       )}
 
       {rows.length > 0 && (
-        <div className="overflow-x-auto border border-hairline bg-white">
-          <table className="dtable">
-            <thead>
-              <tr>
-                <th>{t("acc.reference")}</th>
-                <th>{t("acc.date")}</th>
-                <th>{t("acc.items")}</th>
-                <th>{t("acc.status")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((o) => (
-                <tr key={o.id}>
-                  <td className="font-mono text-[0.75rem] font-medium text-ink" dir="ltr">
-                    {o.reference}
-                  </td>
-                  <td className="whitespace-nowrap text-muted-foreground">
-                    {new Date(o.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
-                  </td>
-                  <td className="text-muted-foreground">
-                    <p>{o.items.length} · {o.items.reduce((n, i) => n + i.quantity, 0)} {t("acc.qty")}</p>
-                    {o.items.slice(0, 3).map((item) => (
-                      <button key={item.id} type="button" onClick={() => setProductCode(item.productCode)} className="mt-1 block max-w-[18rem] truncate text-start text-xs text-brand hover:underline" title={`${item.productName} · ${item.productCode}`}>
-                        {item.productName} <span className="font-mono" dir="ltr">({item.productCode})</span>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {rows.map((order) => (
+            <article key={order.id} className="overflow-hidden rounded-xl border border-hairline bg-white shadow-sm">
+              <header className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline bg-paper-2 px-4 py-4 sm:px-5">
+                <div>
+                  <p className="eyebrow">{t("acc.reference")}</p>
+                  <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{order.reference}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {new Date(order.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
+                    {" · "}{order.items.length} {t("acc.items")} · {order.items.reduce((n, item) => n + item.quantity, 0)} {t("acc.qty")}
+                  </p>
+                </div>
+                <StatusPill status={order.status} />
+              </header>
+              <ul className="divide-y divide-hairline">
+                {order.items.map((item) => {
+                  const product = item.productId ? productsById.get(item.productId) : undefined;
+                  const name = product ? pickLocalized(product, "name", locale) : item.productName;
+                  return (
+                    <li key={item.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2">
+                        <ProductVisual src={product?.imageKey} alt={name} category={product?.category ?? "mecanique"} code={item.productCode} photoPendingLabel={t("cat.photoPending")} />
+                      </div>
+                      <button type="button" onClick={() => setProductCode(item.productCode)} className="min-w-0 flex-1 text-start group">
+                        <span className="block line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-brand">{name}</span>
+                        <span className="mt-1 block truncate font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
+                          {item.productCode}{product?.nsn ? ` · NSN ${product.nsn}` : ""}
+                        </span>
                       </button>
-                    ))}
-                    {o.items.length > 3 && <p className="mt-1 text-xs">+{o.items.length - 3}</p>}
-                  </td>
-                  <td>
-                    <StatusPill status={o.status} />
-                  </td>
-                  <td className="text-end">
-                    <Link
-                      href={`/hesabim/siparisler/${o.id}`}
-                      className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-brand hover:underline"
-                    >
-                      {t("acc.detail")} →
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      <span className="shrink-0 rounded-md bg-paper-2 px-2.5 py-1 font-mono text-xs font-semibold text-ink">× {item.quantity}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <footer className="flex justify-end border-t border-hairline px-4 py-3 sm:px-5">
+                <Link href={`/hesabim/siparisler/${order.id}`} className="btn btn--primary btn--sm">
+                  {t("acc.detail")} <span className="arw">→</span>
+                </Link>
+              </footer>
+            </article>
+          ))}
         </div>
       )}
       <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />

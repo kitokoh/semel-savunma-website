@@ -1,14 +1,17 @@
-"""Bounded recovery of verifiable obsolete SEMEL Docker images only.
+"""Bounded recovery of verified obsolete SEMEL images and release sources.
 
-Run by the production workflow over SSH. No filesystem traversal or cleanup,
-no docker prune, no host diagnostics in public logs.
+Run by the production workflow over SSH. No Docker prune or database/data
+volume cleanup. Only release directories outside the active release and two
+verified fallbacks can be considered, after mount and container-reference checks.
 """
 import base64
 import datetime as dt
 import fcntl
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -20,6 +23,7 @@ TAG = re.compile(r"v\d{4}\.\d{2}\.\d{2}-[1-9]\d*")
 ROOT = Path("/opt/semel")
 GOAL = 8192
 LIMIT = 5
+RELEASE_LIMIT = 16
 
 
 def require(condition):
@@ -76,16 +80,38 @@ def free_mib():
     return int(value)
 
 
-def verify_site(active):
-    require(SHA.fullmatch(active) and (ROOT / "current").resolve(strict=True) == ROOT / "releases" / active)
-    health = json.loads(command("curl", "--noproxy", "*", "-fsS", "--max-time", "6",
-                                "http://127.0.0.1:3000/api/health"))
-    require(health["ok"] is True and health["version"]["commit"] == active
-            and health["db"]["status"] == "ok"
-            and health["db"]["applied"] == health["db"]["expected"])
-    app = docker("inspect", "-f", "{{.Image}}", "semel-app-1")
-    require(app == docker("image", "inspect", "-f", "{{.Id}}", "semel-app:latest"))
-    return {app, docker("image", "inspect", "-f", "{{.Id}}", "semel-migrate:latest")}
+def mount_paths(root):
+    # Detect nested and same-filesystem bind mounts before walking a release.
+    prefix = str(root / "releases")
+    mounts = set()
+    try:
+        with open("/proc/self/mountinfo", encoding="utf-8") as stream:
+            for line in stream:
+                fields = line.split()
+                require(len(fields) >= 6 and "-" in fields)
+                mount = re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), fields[4])
+                if mount == prefix or mount.startswith(prefix + "/"):
+                    mounts.add(mount)
+    except OSError:
+        raise RuntimeError("Mount inventory unavailable") from None
+    return mounts
+
+
+def verify_site(active, phase="all"):
+    if phase in {"all", "release_pointer"}:
+        require(SHA.fullmatch(active) and (ROOT / "current").resolve(strict=True) == ROOT / "releases" / active)
+    if phase in {"all", "health"}:
+        health = json.loads(command("curl", "--noproxy", "*", "-fsS", "--max-time", "6",
+                                    "http://127.0.0.1:3000/api/health"))
+        require(health["ok"] is True and health["version"]["commit"] == active
+                and health["db"]["status"] == "ok"
+                and health["db"]["applied"] == health["db"]["expected"])
+    if phase in {"all", "container_image"}:
+        app = docker("inspect", "-f", "{{.Image}}", "semel-app-1")
+        require(IMAGE.fullmatch(app))
+        if phase == "all":
+            return {app, docker("image", "inspect", "-f", "{{.Id}}", "semel-migrate:latest")}
+    return set()
 
 
 def plan(active, releases, receipts):
@@ -114,37 +140,140 @@ def protected_history(history, active):
     return dict(history[3:])  # Protect latest confirmed production and two fallbacks.
 
 
+def release_references():
+    ids = docker("ps", "-aq", "--no-trunc").splitlines()
+    require(len(ids) <= 200 and all(re.fullmatch("[0-9a-f]{64}", item) for item in ids))
+    if not ids:
+        return set()
+    paths = docker("inspect", "-f", '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}', *ids).splitlines()
+    require(len(paths) == len(ids))
+    return {item for item in paths if item.startswith(str(ROOT / "releases") + "/")}
+
+
+def safe_old_release(sha, references, mounts, now):
+    if not SHA.fullmatch(sha):
+        return None
+    path = ROOT / "releases" / sha
+    try:
+        root_info = path.lstat()
+        if not path.is_dir() or path.is_symlink() or root_info.st_dev != ROOT.stat().st_dev:
+            return None
+        if now - root_info.st_mtime < 24 * 3600 or str(path) in mounts:
+            return None
+        if any(mount.startswith(str(path) + "/") for mount in mounts):
+            return None
+        if any(ref == str(path) or ref.startswith(str(path) + "/") for ref in references):
+            return None
+        if not (path / "docker-compose.production.yml").is_file() or not (path / "scripts" / "rollout.sh").is_file():
+            return None
+        if any((path / name).exists() for name in {"db", "backups", "logs", "mail", "vmail", "downloads"}):
+            return None
+        for directory, dirs, files in os.walk(path, topdown=True, followlinks=False):
+            current = Path(directory)
+            for name in dirs + files:
+                child = current / name
+                info = child.lstat()
+                if child.is_symlink() or info.st_dev != root_info.st_dev or (child.is_file() and info.st_nlink != 1):
+                    return None
+                if name.startswith(".env") and not name.endswith(".example"):
+                    return None
+        if not shutil.rmtree.avoids_symlink_attacks:
+            return None
+        return path
+    except OSError:
+        return None
+
+
+def recover_old_releases(active, approved):
+    stage = "inventory"
+    try:
+        stage = "inventory_pointer"
+        active_path = ROOT / "releases" / active
+        require((ROOT / "current").resolve(strict=True) == active_path)
+        require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
+        stage = "inventory_mounts"
+        mounts = mount_paths(ROOT)
+        stage = "inventory_container_references"
+        references = release_references()
+        stage = "inventory_release_candidates"
+        now = time.time()
+        choices = []
+        for sha in approved:
+            path = safe_old_release(sha, references, mounts, now)
+            if path is not None and sha != active:
+                choices.append((path.stat().st_mtime, sha, path))
+        for _, sha, path in sorted(choices)[:RELEASE_LIMIT]:
+            stage = "before_remove"
+            if free_mib() >= GOAL:
+                break
+            require(sha != (ROOT / "current").resolve(strict=True).name)
+            require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
+            require(path == ROOT / "releases" / sha and path.is_dir() and not path.is_symlink())
+            require(not any(mount == str(path) or mount.startswith(str(path) + "/") for mount in mount_paths(ROOT)))
+            refs = release_references()
+            require(not any(ref == str(path) or ref.startswith(str(path) + "/") for ref in refs))
+            require(safe_old_release(sha, refs, mount_paths(ROOT), time.time()) == path)
+            stage = "remove_tree"
+            shutil.rmtree(path)
+            stage = "verify_after_remove"
+            verify_site(active)
+    except Exception:
+        raise RuntimeError(f"capacity-release-{stage}") from None
+
+
 def main(mode, history, receipts=None):
-    require(mode in {"check", "recover"})
-    require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
-                for key, (rev, role) in (receipts or {}).items()))
-    with (ROOT / ".storage-guard.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        active = (ROOT / "current").resolve(strict=True).name
-        require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
-        observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
-        approved = protected_history(observed, active)
-        inventory = plan(active, approved, receipts)
-        if mode == "recover":
-            for entry in inventory[:LIMIT]:
-                if free_mib() >= GOAL:
-                    break
-                require(entry in plan(active, approved, receipts))
-                docker("image", "rm", "--no-prune", entry[1])
-                verify_site(active)
-        free = free_mib()
-        if free >= GOAL:
-            return "CAPACITY_READY"
-        eligible = bool(plan(active, approved, receipts))
-        if free >= 5120:
-            return "CAPACITY_LOW"
-        return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
+    stage = "input"
+    try:
+        require(mode in {"check", "recover"})
+        require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
+                    for key, (rev, role) in (receipts or {}).items()))
+        stage = "lock"
+        with (ROOT / ".storage-guard.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            stage = "active_release"
+            active = (ROOT / "current").resolve(strict=True).name
+            stage = "release_history"
+            require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
+            observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
+            approved = protected_history(observed, active)
+            for phase in ("release_pointer", "health", "container_image"):
+                stage = "active_site_" + phase
+                verify_site(active, phase)
+            stage = "docker_image_inventory"
+            inventory = plan(active, approved, receipts)
+            if mode == "recover":
+                stage = "remove_verified_unused_images"
+                for entry in inventory[:LIMIT]:
+                    if free_mib() >= GOAL:
+                        break
+                    require(entry in plan(active, approved, receipts))
+                    docker("image", "rm", "--no-prune", entry[1])
+                    verify_site(active)
+                stage = "remove_unreferenced_old_releases"
+                recover_old_releases(active, approved)
+            stage = "final_capacity_check"
+            free = free_mib()
+            if free >= GOAL:
+                return "CAPACITY_READY"
+            eligible = bool(plan(active, approved, receipts))
+            if free >= 5120:
+                return "CAPACITY_LOW"
+            return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
+    except Exception as error:
+        message = str(error)
+        if re.fullmatch(r"capacity-release-[a-z_]+", message):
+            raise RuntimeError(message) from None
+        raise RuntimeError(f"capacity-stage-{stage}") from None
 
 
 if __name__ == "__main__":
     try:
         payload = json.loads(base64.b64decode(sys.argv[2], validate=True))
         print(main(sys.argv[1], payload["history"], payload["exports"]))
-    except Exception:
-        print("CAPACITY_UNAVAILABLE")
+    except Exception as error:
+        message = str(error)
+        if re.fullmatch(r"capacity-(?:stage|release)-[a-z_]+", message):
+            print("CAPACITY_UNAVAILABLE_" + message.removeprefix("capacity-").replace("-", "_").upper())
+        else:
+            print("CAPACITY_UNAVAILABLE")
         sys.exit(1)
