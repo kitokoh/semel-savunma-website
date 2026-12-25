@@ -12,6 +12,14 @@ const cfg: EfaturaConfig = {
   testMode: true,
   authMode: "bearer",
   issuePath: "/invoices",
+  profile: {
+    providerName: "Entegratör Test",
+    profileId: "EARSIVFATURA",
+    invoiceTypeCode: "SATIS",
+    taxRule: { rate: 20, included: false, exemptionCode: "" },
+    productionApproved: true,
+  },
+  profileProblems: [],
 };
 
 const input: EfaturaInvoiceInput = {
@@ -21,6 +29,8 @@ const input: EfaturaInvoiceInput = {
   customerName: "Jean Dupont",
   customerEmail: "jean@example.com",
   customerCompany: "ACME",
+  customerAddress: "12 rue de l'Exemple, Paris",
+  customerCountry: "FR",
   customerTaxId: "9876543210",
   lines: [
     { productCode: "P-1", productName: "Filtre", quantity: 2, unitPrice: "10.50" },
@@ -36,6 +46,21 @@ describe("buildUblTr", () => {
     expect(xml).toContain("26.00");
     expect(xml).toContain("Filtre");
     expect(xml).toContain("EUR");
+  });
+
+  it("applique la règle de TVA configurée et un UUID distinct du numéro", () => {
+    const xml = buildUblTr(input, cfg, "11111111-2222-3333-4444-555555555555");
+    expect(xml).toContain("<cbc:UUID>11111111-2222-3333-4444-555555555555</cbc:UUID>");
+    expect(xml).not.toContain("<cbc:UUID>FAC-2026-ABC123</cbc:UUID>");
+    expect(xml).toContain("<cbc:TaxAmount currencyID=\"EUR\">5.20</cbc:TaxAmount>");
+    expect(xml).toContain("<cbc:TaxInclusiveAmount currencyID=\"EUR\">31.20</cbc:TaxInclusiveAmount>");
+    expect(xml).toContain("<cbc:Percent>20.00</cbc:Percent>");
+  });
+
+  it("utilise le profil et le type de facture configurés", () => {
+    const xml = buildUblTr(input, { ...cfg, profile: { ...cfg.profile, profileId: "TICARIFATURA", invoiceTypeCode: "IADE" } });
+    expect(xml).toContain("<cbc:ProfileID>TICARIFATURA</cbc:ProfileID>");
+    expect(xml).toContain("<cbc:InvoiceTypeCode>IADE</cbc:InvoiceTypeCode>");
   });
 
   it("échappe les caractères spéciaux", () => {
@@ -62,7 +87,9 @@ describe("issueEfatura (adaptateur mocké)", () => {
     vi.doMock("./integration-settings", () => ({
       readIntegration: async () => ({
         provider: "efatura",
-        settings: { endpoint: cfg.endpoint, companyVkn: cfg.companyVkn, issuePath: "/invoices", authMode: "bearer" },
+        settings: { endpoint: cfg.endpoint, companyVkn: cfg.companyVkn, issuePath: "/invoices", authMode: "bearer",
+          providerName: "Entegratör Test", profileId: "EARSIVFATURA", invoiceTypeCode: "SATIS",
+          taxRate: "20", productionApproved: "true" },
         secret: "secret",
         updatedAt: new Date(),
       }),
@@ -81,7 +108,9 @@ describe("issueEfatura (adaptateur mocké)", () => {
     vi.doMock("./integration-settings", () => ({
       readIntegration: async () => ({
         provider: "efatura",
-        settings: { endpoint: cfg.endpoint, companyVkn: cfg.companyVkn, issuePath: "/invoices" },
+        settings: { endpoint: cfg.endpoint, companyVkn: cfg.companyVkn, issuePath: "/invoices",
+          providerName: "Entegratör Test", profileId: "EARSIVFATURA", invoiceTypeCode: "SATIS",
+          taxRate: "20", productionApproved: "true" },
         secret: "secret",
         updatedAt: new Date(),
       }),
@@ -97,7 +126,9 @@ describe("issueEfatura (adaptateur mocké)", () => {
     vi.doMock("./integration-settings", () => ({
       readIntegration: async () => ({
         provider: "efatura",
-        settings: { endpoint: cfg.endpoint, companyVkn: cfg.companyVkn, issuePath: "/invoices" },
+        settings: { endpoint: cfg.endpoint, companyVkn: cfg.companyVkn, issuePath: "/invoices",
+          providerName: "Entegratör Test", profileId: "EARSIVFATURA", invoiceTypeCode: "SATIS",
+          taxRate: "20", productionApproved: "true" },
         secret: "secret",
         updatedAt: new Date(),
       }),
