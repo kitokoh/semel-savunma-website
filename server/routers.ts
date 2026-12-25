@@ -3,7 +3,6 @@ import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
-import { agricultureTedRouter } from "./admin-agriculture-ted";
 import { defensePartsTedRouter } from "./admin-defense-parts-ted";
 import { prospectionRouter } from "./prospection";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
@@ -1463,7 +1462,6 @@ export const appRouter = router({
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
-  agricultureTed: agricultureTedRouter,
   defensePartsTed: defensePartsTedRouter,
   prospection: prospectionRouter,
   oauth: oauthAdminRouter,

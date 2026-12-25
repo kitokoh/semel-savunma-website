@@ -382,6 +382,10 @@ const COPY = {
 
 const EXTRA = {
   fr: {
+    dailyLimit: "Limite d'envoi quotidienne",
+    dailyLimitHint: "Nombre maximal d'e-mails envoyés par jour pour cette campagne.",
+    sentToday: "envoyés aujourd'hui",
+    dailyLimitReached: "Limite quotidienne atteinte : les envois restants reprendront demain.",
     colQualification: "Colonne qualification (client, en cours, prospect, ne pas contacter)",
     qualification: "Qualification",
     q_client: "Client",
@@ -411,6 +415,10 @@ const EXTRA = {
     qualificationUpdated: "Qualification mise à jour",
   },
   en: {
+    dailyLimit: "Daily send limit",
+    dailyLimitHint: "Maximum number of emails sent per day for this campaign.",
+    sentToday: "sent today",
+    dailyLimitReached: "Daily limit reached: remaining sends will resume tomorrow.",
     colQualification: "Qualification column (client, in progress, prospect, do not contact)",
     qualification: "Qualification",
     q_client: "Client",
@@ -440,6 +448,10 @@ const EXTRA = {
     qualificationUpdated: "Qualification updated",
   },
   tr: {
+    dailyLimit: "Günlük gönderim sınırı",
+    dailyLimitHint: "Bu kampanya için günde gönderilecek en fazla e-posta sayısı.",
+    sentToday: "bugün gönderildi",
+    dailyLimitReached: "Günlük sınıra ulaşıldı: kalan gönderimler yarın devam edecek.",
     colQualification: "Nitelik sütunu (müşteri, devam eden, aday, iletişim kurmayın)",
     qualification: "Nitelik",
     q_client: "Müşteri",
@@ -469,6 +481,10 @@ const EXTRA = {
     qualificationUpdated: "Nitelik güncellendi",
   },
   ar: {
+    dailyLimit: "الحد اليومي للإرسال",
+    dailyLimitHint: "الحد الأقصى لعدد الرسائل المرسلة يوميًا لهذه الحملة.",
+    sentToday: "أُرسلت اليوم",
+    dailyLimitReached: "تم بلوغ الحد اليومي: ستُستأنف الإرسالات المتبقية غدًا.",
     colQualification: "عمود التصنيف (عميل، قيد التحويل، محتمل، لا تتواصل)",
     qualification: "التصنيف",
     q_client: "عميل",
@@ -498,6 +514,10 @@ const EXTRA = {
     qualificationUpdated: "تم تحديث التصنيف",
   },
   ru: {
+    dailyLimit: "Дневной лимит отправки",
+    dailyLimitHint: "Максимальное число писем в день для этой кампании.",
+    sentToday: "отправлено сегодня",
+    dailyLimitReached: "Дневной лимит достигнут: оставшиеся отправки возобновятся завтра.",
     colQualification: "Столбец квалификации (клиент, в работе, потенциальный, не связываться)",
     qualification: "Квалификация",
     q_client: "Клиент",
@@ -527,6 +547,10 @@ const EXTRA = {
     qualificationUpdated: "Квалификация обновлена",
   },
   uk: {
+    dailyLimit: "Денний ліміт надсилання",
+    dailyLimitHint: "Максимальна кількість листів на день для цієї кампанії.",
+    sentToday: "надіслано сьогодні",
+    dailyLimitReached: "Денний ліміт досягнуто: решта надсилань відновиться завтра.",
     colQualification: "Стовпець кваліфікації (клієнт, у роботі, потенційний, не зв'язуватися)",
     qualification: "Кваліфікація",
     q_client: "Клієнт",
@@ -571,6 +595,7 @@ export default function AdminProspectionModule() {
   const [campaignId, setCampaignId] = useState<string>("");
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
+  const [dailyLimit, setDailyLimit] = useState("50");
   const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
@@ -689,12 +714,26 @@ export default function AdminProspectionModule() {
               {(campaigns.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
+          {campaignId && (() => {
+            const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
+            if (!current) return null;
+            const used = current.sentToday ?? 0;
+            const limit = current.dailyLimit ?? 50;
+            return <p className="text-xs text-paper/75 sm:col-span-2">
+              {copy.dailyLimit} : <strong>{used} / {limit}</strong> · {copy.sentToday}
+              {used >= limit && <span className="ms-2 text-amber-300">{copy.dailyLimitReached}</span>}
+            </p>;
+          })()}
           <div className="space-y-2">
             <span className="block text-sm font-medium text-paper">{copy.newCampaign}</span>
             <div className="flex flex-wrap gap-2">
               <input className={inputClass + " flex-1"} placeholder={copy.campaignName} value={name} onChange={(e) => setName(e.currentTarget.value)} />
               <input className={inputClass + " flex-1"} placeholder={copy.brief} value={brief} onChange={(e) => setBrief(e.currentTarget.value)} />
-              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null })}>{copy.create}</button>
+              <label className="flex items-center gap-2 text-xs text-paper/75">
+                <span className="whitespace-nowrap">{copy.dailyLimit}</span>
+                <input type="number" min={1} max={5000} className={inputClass + " w-24"} value={dailyLimit} onChange={(e) => setDailyLimit(e.currentTarget.value)} />
+              </label>
+              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)) })}>{copy.create}</button>
             </div>
           </div>
         </div>

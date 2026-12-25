@@ -504,7 +504,6 @@ export const ukStrings = {
   "adm.navAdministration": "Адміністрування",
   "adm.communicationCenter": "Центр комунікації",
   "adm.inboundRequests": "Вхідні запити",
-  "adm.agriculturalProspecting": "Пошук можливостей у сільгосптехніці",
   "adm.prospectionModule": "Модуль пошуку можливостей",
   "adm.emailPreviews": "Попередній перегляд листів",
   "adm.integrations": "Інтеграції",
