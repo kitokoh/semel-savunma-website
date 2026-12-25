@@ -1,0 +1,7 @@
+dist
+node_modules
+archive
+mobile
+catalogue
+docs
+pnpm-lock.yaml

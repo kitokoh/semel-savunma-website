@@ -222,13 +222,14 @@ export type ProductInput = {
  * catalogue entier (accueil, sélection), la page catalogue utilise la
  * version paginée ci-dessous.
  */
-export async function listActiveProducts(limit = 200) {
+export async function listActiveProducts(limit = 20, offset = 0) {
   const rows = await db
     .select()
     .from(products)
     .where(eq(products.active, true))
     .orderBy(asc(products.sortOrder), asc(products.code))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   return rows.map(displayPhoto);
 }
 

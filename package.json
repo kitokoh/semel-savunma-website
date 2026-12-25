@@ -21,7 +21,11 @@
     "parity": "node scripts/parity-report.mjs",
     "i18n:check": "node scripts/check-i18n.mjs",
     "blog:seed": "tsx scripts/seed-blog-depot.ts",
-    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply"
+    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply",
+    "lint": "oxlint server client/src",
+    "lint:fix": "oxlint --fix server client/src",
+    "format": "prettier --write \"server/**/*.{ts,tsx}\" \"client/src/**/*.{ts,tsx,css}\"",
+    "format:check": "prettier --check \"server/**/*.{ts,tsx}\" \"client/src/**/*.{ts,tsx,css}\""
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
@@ -62,6 +66,8 @@
     "concurrently": "10.1.0",
     "drizzle-kit": "0.31.10",
     "esbuild": "0.28.1",
+    "oxlint": "^1.99.0",
+    "prettier": "^3.10.3",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.16",
     "tw-animate-css": "1.4.0",

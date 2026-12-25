@@ -60,7 +60,7 @@ La **bascule du domaine** vers l'application est décrite pas à pas dans
 toucher au DNS, contrôles avant et après, retour arrière.
 
 Le guide de lancement à la racine du dépôt est
-[deployer.html](./deployer.html). Ouvrez-le directement dans un navigateur.
+[deployer.html](./docs/deployer.html). Ouvrez-le directement dans un navigateur.
 Il affiche les commandes à copier ; il ne lance aucune commande et ne stocke
 aucun secret.
 
@@ -433,7 +433,7 @@ pnpm run dev
 ```
 
 Un guide interactif pour démarrer en local et partager le site sur le réseau
-privé est disponible dans le fichier racine [deployer.html](./deployer.html).
+privé est disponible dans le fichier racine [deployer.html](./docs/deployer.html).
 Le déploiement de production suit le workflow GitHub Actions décrit dans le
 guide d’architecture. La page fournit des commandes copiables, mais ne les
 exécute jamais depuis le navigateur.

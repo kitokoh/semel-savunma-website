@@ -330,7 +330,20 @@ const categoryInput = z.object({
 });
 
 const productsRouter = router({
-  list: publicProcedure.query(() => q.listActiveProducts()),
+  /**
+   * Catalogue public paginé. Sans paramètres, renvoie la première page de 20
+   * fiches (jamais les 3 479 références d'un coup). `limit` est plafonné à 50.
+   */
+  list: publicProcedure
+    .input(
+      z
+        .object({
+          limit: z.number().int().min(1).max(50).optional(),
+          offset: z.number().int().min(0).max(100_000).optional(),
+        })
+        .optional(),
+    )
+    .query(({ input }) => q.listActiveProducts(input?.limit ?? 20, input?.offset ?? 0)),
 
   /**
    * Vitrine de l'accueil : 3 fiches seulement, filtrées par plateforme côté

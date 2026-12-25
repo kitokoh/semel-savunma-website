@@ -217,7 +217,7 @@ de CI. Configurez les valeurs de production dans un gestionnaire de secrets.
 Pour remplacer l’hôte, restaurer les données et éviter deux veilles actives,
 voir [Reprise du VDS et de la veille TED](./reprise-vds-ted.md).
 
-La page [`deployer.html`](../../deployer.html) prépare des commandes de
+La page [`deployer.html`](../deployer.html) prépare des commandes de
 démarrage local et réseau local. Le déploiement de production suit le workflow
 GitHub Actions et les contrôles décrits ci-dessus ; la page ne modifie aucun
 pare-feu et ne lance aucune commande distante.

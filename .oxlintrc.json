@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "no-control-regex": "off",
+    "no-await-in-loop": "off",
+    "no-thenable": "off",
+    "no-unused-expressions": "off",
+    "no-shadow": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-useless-fallback-in-spread": "off",
+    "no-useless-escape": "off",
+    "no-unused-vars": "off",
+    "no-constant-binary-expression": "off"
+  },
+  "ignorePatterns": ["dist/**", "node_modules/**", "archive/**", "mobile/**", "catalogue/**", "docs/**", "scripts/**"]
+}
