@@ -304,7 +304,7 @@ void main() {
     await tester.tap(find.text('Nouvelle commande'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'REF');
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byIcon(Icons.search).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
