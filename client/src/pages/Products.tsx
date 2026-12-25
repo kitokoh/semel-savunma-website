@@ -12,7 +12,14 @@ const ALL_PAGE_SIZE = 6000;
 const PAGE_SIZES = [24, 48, 96, 192] as const;
 
 /** Familles techniques (`products.category`), dans l'ordre du catalogue. */
-const FAMILIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"] as const;
+const FAMILIES = [
+  "hydraulique",
+  "mecanique",
+  "electromecanique",
+  "transmission",
+  "structure",
+  "logiciel",
+] as const;
 type Family = (typeof FAMILIES)[number];
 
 const SORTS = ["pertinence", "code", "recent"] as const;
@@ -27,13 +34,19 @@ export default function Products() {
   const [params, setParams] = useSearchParams();
   const slug = params.get("kategori");
   const familyParam = params.get("aile");
-  const family = (FAMILIES as readonly string[]).includes(familyParam ?? "") ? (familyParam as Family) : null;
+  const family = (FAMILIES as readonly string[]).includes(familyParam ?? "")
+    ? (familyParam as Family)
+    : null;
   const sortParam = params.get("sirala");
   const sort = (SORTS as readonly string[]).includes(sortParam ?? "") ? (sortParam as Sort) : null;
   const term = (params.get("q") ?? "").trim();
   const pageSizeParam = params.get("adet") ?? String(DEFAULT_PAGE_SIZE);
   const showAll = pageSizeParam === "all";
-  const pageSize = showAll ? ALL_PAGE_SIZE : PAGE_SIZES.includes(Number(pageSizeParam) as (typeof PAGE_SIZES)[number]) ? Number(pageSizeParam) : DEFAULT_PAGE_SIZE;
+  const pageSize = showAll
+    ? ALL_PAGE_SIZE
+    : PAGE_SIZES.includes(Number(pageSizeParam) as (typeof PAGE_SIZES)[number])
+      ? Number(pageSizeParam)
+      : DEFAULT_PAGE_SIZE;
   const page = showAll ? 1 : Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
 
   const [draft, setDraft] = useState(term);
@@ -96,7 +109,8 @@ export default function Products() {
     }
     return byName;
   }, [categories.data, locale]);
-  const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
+  const platformLabel = (value: string | null | undefined) =>
+    value ? (platformLabels.get(value) ?? value) : "";
   // Poids des facettes : mêmes compteurs que le catalogue, ils ne bougent
   // qu'à une modification de fiche.
   const facets = trpc.products.facets.useQuery(undefined, { staleTime: 15 * 60 * 1000 });
@@ -125,7 +139,15 @@ export default function Products() {
   const activeFilters = [slug, family, term].filter(Boolean).length;
 
   const localeTag =
-    locale === "tr" ? "tr-TR" : locale === "ar" ? "ar" : locale === "ru" ? "ru-RU" : locale === "en" ? "en-GB" : "fr-FR";
+    locale === "tr"
+      ? "tr-TR"
+      : locale === "ar"
+        ? "ar"
+        : locale === "ru"
+          ? "ru-RU"
+          : locale === "en"
+            ? "en-GB"
+            : "fr-FR";
 
   function reset() {
     setDraft("");
@@ -183,7 +205,12 @@ export default function Products() {
                 <select
                   id="sort"
                   value={effectiveSort}
-                  onChange={(e) => setQuery({ sirala: e.target.value === "code" ? null : e.target.value, sayfa: null })}
+                  onChange={(e) =>
+                    setQuery({
+                      sirala: e.target.value === "code" ? null : e.target.value,
+                      sayfa: null,
+                    })
+                  }
                   className="input w-auto"
                 >
                   {SORTS.filter((s) => s !== "pertinence" || term).map((s) => (
@@ -200,12 +227,16 @@ export default function Products() {
                 >
                   {t("cat.facets")}
                   {activeFilters > 0 && (
-                    <span className="ms-1 bg-ink px-1.5 text-[0.5625rem] text-paper">{activeFilters}</span>
+                    <span className="ms-1 bg-ink px-1.5 text-[0.5625rem] text-paper">
+                      {activeFilters}
+                    </span>
                   )}
                 </button>
               </div>
             </div>
-            <p className="mt-2 text-[0.6875rem] leading-relaxed text-muted-foreground">{t("cat.searchScope")}</p>
+            <p className="mt-2 text-[0.6875rem] leading-relaxed text-muted-foreground">
+              {t("cat.searchScope")}
+            </p>
           </div>
 
           <div className="mt-6 grid gap-8 lg:grid-cols-[15rem_1fr] lg:items-start">
@@ -218,7 +249,9 @@ export default function Products() {
               aria-label={t("cat.facets")}
             >
               <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
-                <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("cat.facets")}</h2>
+                <h2 className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">
+                  {t("cat.facets")}
+                </h2>
                 {activeFilters > 0 && (
                   <button
                     type="button"
@@ -243,7 +276,9 @@ export default function Products() {
                       aria-pressed={family === null}
                       className={cn(
                         "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
-                        family === null ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                        family === null
+                          ? "font-medium text-brand"
+                          : "text-muted-foreground hover:text-ink",
                       )}
                     >
                       <span>{t("cat.familyAll")}</span>
@@ -259,11 +294,17 @@ export default function Products() {
                           aria-pressed={family === f}
                           className={cn(
                             "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
-                            family === f ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                            family === f
+                              ? "font-medium text-brand"
+                              : "text-muted-foreground hover:text-ink",
                           )}
                         >
                           <span>{t(`cat.cat.${f}` as "cat.cat.hydraulique")}</span>
-                          {n !== undefined && <span className="font-mono text-[0.625rem] text-muted-foreground">{n}</span>}
+                          {n !== undefined && (
+                            <span className="font-mono text-[0.625rem] text-muted-foreground">
+                              {n}
+                            </span>
+                          )}
                         </button>
                       </li>
                     );
@@ -284,7 +325,9 @@ export default function Products() {
                       aria-pressed={slug === null}
                       className={cn(
                         "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
-                        slug === null ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                        slug === null
+                          ? "font-medium text-brand"
+                          : "text-muted-foreground hover:text-ink",
                       )}
                     >
                       <span>{t("cat.platformAll")}</span>
@@ -298,18 +341,26 @@ export default function Products() {
                           type="button"
                           onClick={() => {
                             const platformName = pickLocalized(c, "name", locale);
-                            window.dispatchEvent(new CustomEvent("semel:platform-transition", { detail: { platform: platformName } }));
+                            window.dispatchEvent(
+                              new CustomEvent("semel:platform-transition", {
+                                detail: { platform: platformName },
+                              }),
+                            );
                             setQuery({ kategori: c.slug, sayfa: null });
                           }}
                           aria-pressed={slug === c.slug}
                           className={cn(
                             "flex w-full items-baseline justify-between gap-2 text-start text-[0.8125rem] transition-colors",
-                            slug === c.slug ? "font-medium text-brand" : "text-muted-foreground hover:text-ink",
+                            slug === c.slug
+                              ? "font-medium text-brand"
+                              : "text-muted-foreground hover:text-ink",
                           )}
                         >
                           <span className="truncate">{pickLocalized(c, "name", locale)}</span>
                           {n !== undefined && n > 0 && (
-                            <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">{n}</span>
+                            <span className="shrink-0 font-mono text-[0.625rem] text-muted-foreground">
+                              {n}
+                            </span>
                           )}
                         </button>
                       </li>
@@ -337,10 +388,19 @@ export default function Products() {
                   <select
                     aria-label={t("cat.pageSize")}
                     value={showAll ? "all" : String(pageSize)}
-                    onChange={(event) => setQuery({ adet: event.target.value === "24" ? null : event.target.value, sayfa: null })}
+                    onChange={(event) =>
+                      setQuery({
+                        adet: event.target.value === "24" ? null : event.target.value,
+                        sayfa: null,
+                      })
+                    }
                     className="select min-h-9 border-hairline bg-white px-2 text-ink"
                   >
-                    {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+                    {PAGE_SIZES.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
                     <option value="all">{t("cat.all")}</option>
                   </select>
                 </label>
@@ -381,7 +441,10 @@ export default function Products() {
                     </span>
                   )}
                   {term && (
-                    <span className="inline-flex items-center gap-1.5 border border-hairline bg-white px-2.5 py-1 text-xs text-ink" dir="auto">
+                    <span
+                      className="inline-flex items-center gap-1.5 border border-hairline bg-white px-2.5 py-1 text-xs text-ink"
+                      dir="auto"
+                    >
                       « {term} »
                       <button
                         type="button"
@@ -402,7 +465,11 @@ export default function Products() {
               {result.isLoading && <Spinner label={t("cat.loading")} />}
 
               {result.isError && (
-                <ErrorNote message={t("cat.error")} onRetry={() => result.refetch()} retryLabel={t("cat.retry")} />
+                <ErrorNote
+                  message={t("cat.error")}
+                  onRetry={() => result.refetch()}
+                  retryLabel={t("cat.retry")}
+                />
               )}
 
               {result.isSuccess && items.length === 0 && (
@@ -437,7 +504,10 @@ export default function Products() {
                         </div>
 
                         <div className="flex flex-1 flex-col p-5">
-                          <p className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
+                          <p
+                            className="font-mono text-[0.625rem] tracking-[0.08em] text-brand"
+                            dir="ltr"
+                          >
                             {p.nsn ? `NSN ${p.nsn}` : p.code}
                           </p>
                           <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
@@ -476,7 +546,10 @@ export default function Products() {
                           </dl>
 
                           <div className="mt-4 flex items-center justify-between gap-2 border-t border-hairline pt-3">
-                            <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
+                            <span
+                              className="font-mono text-[0.625rem] text-muted-foreground"
+                              dir="ltr"
+                            >
                               {p.stockCode ?? p.code}
                             </span>
                             <div className="flex items-center gap-2">
@@ -498,7 +571,10 @@ export default function Products() {
 
               {/* Pagination serveur : le catalogue dépasse 3 400 références. */}
               {pageCount > 1 && (
-                <nav className="mt-8 flex flex-wrap items-center justify-center gap-2" aria-label={t("cat.pagination")}>
+                <nav
+                  className="mt-8 flex flex-wrap items-center justify-center gap-2"
+                  aria-label={t("cat.pagination")}
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -538,7 +614,9 @@ export default function Products() {
             ].map((c) => (
               <div key={c.s} className="bg-white px-4 py-5">
                 <b className="block font-display text-xl font-semibold text-ink">{c.b}</b>
-                <span className="mt-1 block text-[0.6875rem] leading-snug text-muted-foreground">{t(c.s)}</span>
+                <span className="mt-1 block text-[0.6875rem] leading-snug text-muted-foreground">
+                  {t(c.s)}
+                </span>
               </div>
             ))}
           </div>
@@ -561,7 +639,9 @@ export default function Products() {
               <br />
               {t("cat.ctaTitle2")}
             </h2>
-            <p className="mt-4 max-w-lg text-sm leading-relaxed text-paper/65">{t("cat.ctaBody")}</p>
+            <p className="mt-4 max-w-lg text-sm leading-relaxed text-paper/65">
+              {t("cat.ctaBody")}
+            </p>
           </div>
           <div className="flex flex-wrap gap-3 md:justify-end">
             <Link href="/iletisim" className="btn btn--primary">

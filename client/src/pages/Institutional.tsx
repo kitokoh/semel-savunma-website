@@ -39,7 +39,7 @@ export default function Institutional({ page }: { page: InstPage }) {
 
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
-  const email = read("contact.email", COMPANY.email);  // Document ouvert en grand : les certificats sont des scans A4, illisibles
+  const email = read("contact.email", COMPANY.email); // Document ouvert en grand : les certificats sont des scans A4, illisibles
   // dans une vignette. La tuile reste un bouton (accessible au clavier) et
   // l'image agrandie s'ouvre dans une boîte de dialogue native.
   const [zoom, setZoom] = useState<{ src: string; caption: string } | null>(null);
@@ -64,14 +64,23 @@ export default function Institutional({ page }: { page: InstPage }) {
 
   return (
     <main id="main-content" tabIndex={-1}>
-      <PageHero crumb={page.crumb} title={page.title} sub={page.sub} image="/images/components.jpg" />
+      <PageHero
+        crumb={page.crumb}
+        title={page.title}
+        sub={page.sub}
+        image="/images/components.jpg"
+      />
 
       {page.sections.map((s, i) => (
         <section key={i} className={i % 2 === 1 ? "bg-paper-2 py-14 md:py-20" : "py-14 md:py-20"}>
           <div className="wrap">
             <p className="eyebrow mb-3">{s.eyebrow}</p>
             <h2 className="display max-w-3xl text-ink">{s.title}</h2>
-            {s.body && <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{s.body}</p>}
+            {s.body && (
+              <p className="mt-5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                {s.body}
+              </p>
+            )}
 
             {s.chips && (
               <div className="mt-8 flex flex-wrap gap-2">
@@ -94,8 +103,12 @@ export default function Institutional({ page }: { page: InstPage }) {
                       <span className="font-mono text-[0.625rem] tracking-[0.12em] text-brand">
                         {String(j + 1).padStart(2, "0")}
                       </span>
-                      <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">{it.title}</h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{it.text}</p>
+                      <h3 className="mt-2 font-display text-lg font-semibold leading-tight text-ink">
+                        {it.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                        {it.text}
+                      </p>
                     </div>
                   </Reveal>
                 ))}
@@ -110,7 +123,9 @@ export default function Institutional({ page }: { page: InstPage }) {
           <div className="wrap">
             {page.galleryTitle && <h2 className="display mb-2 text-ink">{page.galleryTitle}</h2>}
             {page.galleryNote && (
-              <p className="mb-8 max-w-2xl text-sm leading-relaxed text-muted-foreground">{page.galleryNote}</p>
+              <p className="mb-8 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                {page.galleryNote}
+              </p>
             )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {gallery.map((g, i) => (
@@ -154,8 +169,15 @@ export default function Institutional({ page }: { page: InstPage }) {
                 aria-label={zoom.caption}
                 onClick={() => setZoom(null)}
               >
-                <figure className="max-h-full max-w-4xl overflow-auto bg-white p-3" onClick={(e) => e.stopPropagation()}>
-                  <img src={zoom.src} alt={zoom.caption} className="mx-auto max-h-[80vh] w-auto object-contain" />
+                <figure
+                  className="max-h-full max-w-4xl overflow-auto bg-white p-3"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <img
+                    src={zoom.src}
+                    alt={zoom.caption}
+                    className="mx-auto max-h-[80vh] w-auto object-contain"
+                  />
                   <figcaption className="mt-2 flex items-center justify-between gap-4 px-1">
                     <span className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground">
                       {zoom.caption}

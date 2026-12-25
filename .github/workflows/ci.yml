@@ -133,6 +133,26 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # Prettier progressif : seuls les fichiers touchés par la branche sont
+      # vérifiés. Le dépôt compte encore ~300 fichiers non formatés ; les
+      # reformater tous d'un coup rendrait l'historique illisible. Chaque
+      # fichier modifié désormais doit être conforme.
+      - name: Format check (changed files only)
+        env:
+          FORMAT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          base="$FORMAT_BASE_SHA"
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git merge-base HEAD origin/main)"
+          fi
+          files="$(git diff --name-only --diff-filter=ACMR "$base"...HEAD -- '*.ts' '*.tsx' '*.css' '*.json' | grep -v '^pnpm-lock.yaml$' || true)"
+          if [ -z "$files" ]; then
+            echo "Aucun fichier à vérifier."
+            exit 0
+          fi
+          echo "$files" | xargs pnpm exec prettier --check
+
       - name: Check translations (TR/FR/EN/AR/RU/UK)
         run: pnpm i18n:check
 
@@ -170,6 +190,68 @@ jobs:
           VITE_APP_VERSION: ${{ github.ref_name }}
           VITE_COMMIT_SHA: ${{ github.sha }}
         run: pnpm build
+
+  e2e-catalogue:
+    name: Tests de rendu Playwright (catalogue)
+    needs: [build-and-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: semel_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/semel_e2e
+      JWT_SECRET: e2e-only-secret-not-used-in-production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Setup pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.15.1 --activate
+          pnpm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium for Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Apply database migrations
+        run: node scripts/migrate-catalogue-safely.mjs
+
+      - name: Build project
+        run: pnpm build
+
+      - name: Run Playwright catalogue tests
+        run: pnpm test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ github.run_id }}
+          path: test-results/
+          retention-days: 3
+          if-no-files-found: ignore
 
   build-android:
     name: Compiler l’APK Android

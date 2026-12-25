@@ -58,7 +58,10 @@ function Block({ block, index }: { block: LegalBlock; index: number }) {
     return (
       <ul className="my-4 space-y-2 ps-5">
         {block.items.map((it, i) => (
-          <li key={i} className="list-disc text-sm leading-relaxed text-muted-foreground marker:text-brand">
+          <li
+            key={i}
+            className="list-disc text-sm leading-relaxed text-muted-foreground marker:text-brand"
+          >
             {it}
           </li>
         ))}
@@ -91,7 +94,12 @@ export default function Legal() {
   if (!doc) {
     return (
       <main id="main-content" tabIndex={-1}>
-        <PageHero crumb={t("legal.crumb")} title={t("legal.notFound")} sub="" image="/images/components.jpg" />
+        <PageHero
+          crumb={t("legal.crumb")}
+          title={t("legal.notFound")}
+          sub=""
+          image="/images/components.jpg"
+        />
         <div className="wrap py-16">
           <Link href="/" className="btn btn--dark">
             {t("legal.backHome")}
@@ -103,7 +111,12 @@ export default function Legal() {
 
   return (
     <main id="main-content" tabIndex={-1}>
-      <PageHero crumb={t("legal.crumb")} title={pick(doc, "title", locale)} sub={pick(doc, "intro", locale)} image="/images/components.jpg" />
+      <PageHero
+        crumb={t("legal.crumb")}
+        title={pick(doc, "title", locale)}
+        sub={pick(doc, "intro", locale)}
+        image="/images/components.jpg"
+      />
 
       <section className="py-12 md:py-16">
         <div className="wrap grid gap-10 lg:grid-cols-[1fr_18rem] lg:items-start">
@@ -118,7 +131,10 @@ export default function Legal() {
                 .filter((x) => x.b.kind === "h");
               if (heads.length < 3) return null;
               return (
-                <nav aria-label={t("legal.contents")} className="mb-8 border border-hairline bg-paper-2 p-4 md:p-5">
+                <nav
+                  aria-label={t("legal.contents")}
+                  className="mb-8 border border-hairline bg-paper-2 p-4 md:p-5"
+                >
                   <p className="eyebrow mb-2">{t("legal.contents")}</p>
                   <ol className="grid gap-1 sm:grid-cols-2">
                     {heads.map((h, n) => (
@@ -127,7 +143,9 @@ export default function Legal() {
                           href={`#${headingId(h.i)}`}
                           className="flex gap-2 py-0.5 text-sm text-muted-foreground transition-colors hover:text-ink"
                         >
-                          <span className="font-mono text-[0.625rem] text-brand">{String(n + 1).padStart(2, "0")}</span>
+                          <span className="font-mono text-[0.625rem] text-brand">
+                            {String(n + 1).padStart(2, "0")}
+                          </span>
                           <span>{(h.b as { text: string }).text}</span>
                         </a>
                       </li>

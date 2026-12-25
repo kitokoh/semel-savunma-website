@@ -27,7 +27,15 @@ vi.mock("./catalogue-terminologie", () => ({
   loadCatalogueLexicon: vi.fn(async () => ({
     terms: new Map(),
     platforms: [
-      { source: "Diğer Ürünler", nameTr: "Diğer Ürünler", nameFr: "Autres produits", nameEn: "Other Products", nameAr: "منتجات أخرى", nameRu: "Прочие изделия", nameUk: "Інші вироби" },
+      {
+        source: "Diğer Ürünler",
+        nameTr: "Diğer Ürünler",
+        nameFr: "Autres produits",
+        nameEn: "Other Products",
+        nameAr: "منتجات أخرى",
+        nameRu: "Прочие изделия",
+        nameUk: "Інші вироби",
+      },
     ],
     types: [],
     loadedAt: new Date(),
@@ -106,7 +114,9 @@ describe("redirections permanentes", () => {
   });
 
   it("redirige les anciennes URL de catégorie et de marque", async () => {
-    expect(await seo.permanentRedirectFor("/kategori/m-1117-serisi")).toBe("/tr/urunler?kategori=m-1117-serisi");
+    expect(await seo.permanentRedirectFor("/kategori/m-1117-serisi")).toBe(
+      "/tr/urunler?kategori=m-1117-serisi",
+    );
     expect(await seo.permanentRedirectFor("/en/kategori/5-ton")).toBe("/en/urunler?kategori=5-ton");
     expect(await seo.permanentRedirectFor("/marka/mes-savunma")).toBe("/tr/kurumsal");
   });
@@ -179,7 +189,9 @@ describe("sitemap", () => {
     const xml = await seo.sitemapFile("urunler-ru-1.xml");
     expect(xml).toContain("<loc>https://semelsavunma.com.tr/ru/urun/STK-1</loc>");
     expect(xml).toContain("<loc>https://semelsavunma.com.tr/ru/urun/B-2</loc>"); // repli sur le code
-    expect(xml).not.toContain("/ru/urun/STK-1</loc>\n    <lastmod></lastmod>\n  </url>\n  <url>\n    <loc>https://semelsavunma.com.tr/tr");
+    expect(xml).not.toContain(
+      "/ru/urun/STK-1</loc>\n    <lastmod></lastmod>\n  </url>\n  <url>\n    <loc>https://semelsavunma.com.tr/tr",
+    );
     expect(xml).toContain("<lastmod>2026-11-20T08:00:00.000Z</lastmod>");
     // Une tranche se lit à son décalage : la 2e commence après 7 000 fiches.
     expect(listProductSitemapChunk).toHaveBeenCalledWith(0, 7_000);
@@ -202,7 +214,9 @@ describe("sitemap", () => {
     );
 
     const legal = await seo.sitemapFile("yasal-en.xml");
-    expect(legal).toContain("<loc>https://semelsavunma.com.tr/en/yasal/mesafeli-satis-sozlesmesi</loc>");
+    expect(legal).toContain(
+      "<loc>https://semelsavunma.com.tr/en/yasal/mesafeli-satis-sozlesmesi</loc>",
+    );
     expect(legal).toContain(
       'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
     );
@@ -275,29 +289,33 @@ describe("fiche produit", () => {
 
   it("uses one square product JPEG for chats, preserving the original and the canonical URL", async () => {
     const id = "4ef77fcb-7f0b-4826-868e-c0414c122b86";
-    vi.mocked(getProductByCode).mockResolvedValue(product({imageKey:"/media/"+id}));
-    const html=await seo.renderPageAsync({pathname:"/tr/urun/STK-42",html:SHELL});
+    vi.mocked(getProductByCode).mockResolvedValue(product({ imageKey: "/media/" + id }));
+    const html = await seo.renderPageAsync({ pathname: "/tr/urun/STK-42", html: SHELL });
     expect(html.match(/property="og:image"/g)).toHaveLength(1);
-    const url="https://semelsavunma.com.tr/media/share-"+id+".jpg";
-    expect(html).toContain('property="og:image" content="'+url+'"');
-    expect(html).toContain('name="twitter:image" content="'+url+'"');
+    const url = "https://semelsavunma.com.tr/media/share-" + id + ".jpg";
+    expect(html).toContain('property="og:image" content="' + url + '"');
+    expect(html).toContain('name="twitter:image" content="' + url + '"');
     expect(html).toContain('property="og:image:width" content="900"');
     expect(html).toContain('property="og:image:height" content="900"');
-    expect(html).toContain('property="og:url" content="https://semelsavunma.com.tr/tr/urun/STK-42"');
-    expect(html).toContain('<img src="https://semelsavunma.com.tr/media/'+id+'"');
+    expect(html).toContain(
+      'property="og:url" content="https://semelsavunma.com.tr/tr/urun/STK-42"',
+    );
+    expect(html).toContain('<img src="https://semelsavunma.com.tr/media/' + id + '"');
   });
 
   it("does not offer the logo alongside a static part or publish private media", async () => {
-    for (const [image,expected] of [
-      ["/images/products/part.jpg","/images/products/part.jpg"],
-      ["/media/order-photo-123","/images/components.jpg"],
-      [null,"/images/components.jpg"],
-    ]){
+    for (const [image, expected] of [
+      ["/images/products/part.jpg", "/images/products/part.jpg"],
+      ["/media/order-photo-123", "/images/components.jpg"],
+      [null, "/images/components.jpg"],
+    ]) {
       seo.invalidateSitemapCache();
-      vi.mocked(getProductByCode).mockResolvedValue(product({imageKey:image}));
-      const html=await seo.renderPageAsync({pathname:"/en/urun/STK-42",html:SHELL});
+      vi.mocked(getProductByCode).mockResolvedValue(product({ imageKey: image }));
+      const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-42", html: SHELL });
       expect(html.match(/property="og:image"/g)).toHaveLength(1);
-      expect(html).toContain('property="og:image" content="https://semelsavunma.com.tr'+expected+'"');
+      expect(html).toContain(
+        'property="og:image" content="https://semelsavunma.com.tr' + expected + '"',
+      );
       expect(html).not.toContain("og:image:width");
       expect(html).not.toContain("order-photo-123");
     }
@@ -333,15 +351,19 @@ describe("fiche produit", () => {
 
     const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-43", html: SHELL });
 
-    expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | Semel Savunma</title>");
+    expect(html).toContain(
+      "<title>Elektromanyetik röle — NSN 5945-00-768-7083 | Semel Savunma</title>",
+    );
     expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/en/urun/STK-43"');
   });
 
   it("traduit la plateforme turque dans une page étrangère", async () => {
-    vi.mocked(getProductByCode).mockResolvedValue(product({
-      platform: "Diğer Ürünler",
-      stockCode: "STK-44",
-    }));
+    vi.mocked(getProductByCode).mockResolvedValue(
+      product({
+        platform: "Diğer Ürünler",
+        stockCode: "STK-44",
+      }),
+    );
 
     const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-44", html: SHELL });
 
@@ -373,11 +395,13 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain('content="Nous menons des travaux de R&amp;D à Konya');
     expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/kurumsal/arge"');
     expect(html).toContain('hreflang="ar" href="https://semelsavunma.com.tr/ar/kurumsal/arge"');
-    expect(html).toContain('hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"');
+    expect(html).toContain(
+      'hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"',
+    );
     // Les cinq langues sont rédigées : le russe a sa variante.
     expect(html).toContain('hreflang="en" href="https://semelsavunma.com.tr/en/kurumsal/arge"');
     expect(html).toContain('hreflang="ru" href="https://semelsavunma.com.tr/ru/kurumsal/arge"');
-    expect(html).toContain('<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>');
+    expect(html).toContain("<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>");
     expect(html).toContain('"@type":"WebPage"');
     expect(html).not.toContain("<title>app</title>");
   });
@@ -386,38 +410,59 @@ describe("pages institutionnelles et légales", () => {
     const html = await seo.renderPageAsync({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
 
     expect(html).toContain('<html lang="ru" dir="ltr">');
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/ru/kurumsal/tedarik"');
+    expect(html).toContain(
+      'rel="canonical" href="https://semelsavunma.com.tr/ru/kurumsal/tedarik"',
+    );
     // Page RU « tedarik », pas la page 1 du tableau (ar-ge).
     expect(html).toContain("<h1>Чтобы найти нужную деталь, начните с точного описания.</h1>");
   });
 
-  it.each(["fr", "tr", "en", "ar", "ru", "uk"])("publishes the working contact address in %s", async (lang) => {
-    for (const path of ["iletisim", "yasal/kisisel-veriler-politikasi", "yasal/mesafeli-satis-sozlesmesi"]) {
-      const html = await seo.renderPageAsync({ pathname: `/${lang}/${path}`, html: SHELL });
-      expect(html).toContain("info@semelsavunma.com.tr");
-      expect(html).not.toMatch(/info@semelsavunma\.com(?!\.tr)|\.com\.tr\.tr/iu);
-    }
-  });
+  it.each(["fr", "tr", "en", "ar", "ru", "uk"])(
+    "publishes the working contact address in %s",
+    async (lang) => {
+      for (const path of [
+        "iletisim",
+        "yasal/kisisel-veriler-politikasi",
+        "yasal/mesafeli-satis-sozlesmesi",
+      ]) {
+        const html = await seo.renderPageAsync({ pathname: `/${lang}/${path}`, html: SHELL });
+        expect(html).toContain("info@semelsavunma.com.tr");
+        expect(html).not.toMatch(/info@semelsavunma\.com(?!\.tr)|\.com\.tr\.tr/iu);
+      }
+    },
+  );
 
   it("légal : titre, description, canonical et corps complet depuis le contenu", async () => {
-    const html = await seo.renderPageAsync({ pathname: "/tr/yasal/mesafeli-satis-sozlesmesi", html: SHELL });
+    const html = await seo.renderPageAsync({
+      pathname: "/tr/yasal/mesafeli-satis-sozlesmesi",
+      html: SHELL,
+    });
 
     expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — Semel Savunma</title>");
-    expect(html).toContain("Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları");
+    expect(html).toContain(
+      "Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları",
+    );
     expect(html).toContain(
       'rel="canonical" href="https://semelsavunma.com.tr/tr/yasal/mesafeli-satis-sozlesmesi"',
     );
-    expect(html).toContain('hreflang="fr" href="https://semelsavunma.com.tr/fr/yasal/mesafeli-satis-sozlesmesi"');
+    expect(html).toContain(
+      'hreflang="fr" href="https://semelsavunma.com.tr/fr/yasal/mesafeli-satis-sozlesmesi"',
+    );
     expect(html).toContain("<h2>1. Taraflar ve kapsam</h2>");
     expect(html).not.toContain("<title>app</title>");
   });
 
   it("légal : le russe sert le texte russe et le canonise sur /ru", async () => {
-    const html = await seo.renderPageAsync({ pathname: "/ru/yasal/gizlilik-ve-guvenlik", html: SHELL });
+    const html = await seo.renderPageAsync({
+      pathname: "/ru/yasal/gizlilik-ve-guvenlik",
+      html: SHELL,
+    });
 
     expect(html).toContain('<html lang="ru" dir="ltr">');
     expect(html).toContain("<title>Конфиденциальность и безопасность — Semel Savunma</title>");
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/ru/yasal/gizlilik-ve-guvenlik"');
+    expect(html).toContain(
+      'rel="canonical" href="https://semelsavunma.com.tr/ru/yasal/gizlilik-ve-guvenlik"',
+    );
     // x-default = la langue de repli des pages légales (FR).
     expect(html).toContain(
       'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
@@ -428,7 +473,10 @@ describe("pages institutionnelles et légales", () => {
     // Le contenu du shell ne bouge pas ; seule `<html lang/dir>` suit la langue
     // de l'URL, sinon `/ar/…` arrivait en turc, non inversé.
     const legal = await seo.renderPageAsync({ pathname: "/tr/yasal/inconnu", html: SHELL });
-    const institutional = await seo.renderPageAsync({ pathname: "/tr/kurumsal/inconnu", html: SHELL });
+    const institutional = await seo.renderPageAsync({
+      pathname: "/tr/kurumsal/inconnu",
+      html: SHELL,
+    });
     expect(legal).toBe(SHELL.replace("<html>", '<html lang="tr" dir="ltr">'));
     expect(institutional).toBe(SHELL.replace("<html>", '<html lang="tr" dir="ltr">'));
   });
@@ -465,7 +513,10 @@ describe("pages institutionnelles et légales", () => {
   it("légal : le titre de l'admin s'applique, une description vide retombe sur l'intro", async () => {
     const html = await seo.renderPage(
       { pathname: "/tr/yasal/gizlilik-ve-guvenlik", html: SHELL },
-      override("/yasal/gizlilik-ve-guvenlik", "tr", { title: "TITRE LÉGAL ADMIN", description: "  " }),
+      override("/yasal/gizlilik-ve-guvenlik", "tr", {
+        title: "TITRE LÉGAL ADMIN",
+        description: "  ",
+      }),
     );
 
     expect(html).toContain("<title>TITRE LÉGAL ADMIN</title>");
@@ -532,8 +583,7 @@ describe("données structurées", () => {
   it("l'accueil déclare une FAQ dont les réponses sont traduites", async () => {
     const html = await seo.renderPageAsync({ pathname: "/fr", html: SHELL });
     const faq = graphOf(html)["@graph"].find((n) => n["@type"] === "FAQPage") as
-      | { mainEntity: { name: string; acceptedAnswer: { text: string } }[] }
-      | undefined;
+      { mainEntity: { name: string; acceptedAnswer: { text: string } }[] } | undefined;
 
     expect(faq).toBeDefined();
     expect(faq!.mainEntity.length).toBeGreaterThanOrEqual(3);
@@ -547,14 +597,16 @@ describe("données structurées", () => {
   });
 
   it("garde le splash de marque au-dessus du HTML rendu jusqu'au montage React", async () => {
-    const shell = '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
+    const shell =
+      '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
     const html = await seo.renderPageAsync({ pathname: "/fr", html: shell });
     expect(html.indexOf('id="semel-boot"')).toBeLessThan(html.indexOf("<h1"));
     expect(html).toContain('id="semel-boot-label">Chargement…</span>');
   });
 
   it("écrit le splash de chargement dans la langue de l'URL", async () => {
-    const shell = '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
+    const shell =
+      '<html><head><title>app</title></head><body><div id="root"><div id="semel-boot"><div><span></span></div></div></div></body></html>';
     const ar = await seo.renderPageAsync({ pathname: "/ar", html: shell });
     const uk = await seo.renderPageAsync({ pathname: "/uk", html: shell });
     expect(ar).toContain('id="semel-boot-label">جارٍ التحميل…</span>');
@@ -565,8 +617,7 @@ describe("données structurées", () => {
   it("le catalogue est déclaré comme une collection de la bonne langue", async () => {
     const html = await seo.renderPageAsync({ pathname: "/tr/urunler", html: SHELL });
     const page = graphOf(html)["@graph"].find((n) => n["@type"] === "CollectionPage") as
-      | { inLanguage: string; url: string }
-      | undefined;
+      { inLanguage: string; url: string } | undefined;
 
     expect(page?.inLanguage).toBe("tr");
     expect(page?.url).toContain("/tr/urunler");
@@ -587,7 +638,13 @@ describe("robots.txt et llms.txt", () => {
     expect(txt).toContain("Disallow: /admin");
     expect(txt).toContain("Disallow: /hesabim");
     expect(txt).toContain("Disallow: /trpc/");
-    for (const bot of ["GPTBot", "OAI-SearchBot", "PerplexityBot", "ClaudeBot", "Google-Extended"]) {
+    for (const bot of [
+      "GPTBot",
+      "OAI-SearchBot",
+      "PerplexityBot",
+      "ClaudeBot",
+      "Google-Extended",
+    ]) {
       expect(txt).toContain(`User-agent: ${bot}`);
     }
     expect(txt.split("\n").filter((line) => /^sitemap:/i.test(line))).toEqual([
@@ -595,17 +652,22 @@ describe("robots.txt et llms.txt", () => {
     ]);
   });
 
-  it.each(["OAI-SearchBot", "Claude-SearchBot"])("limits %s to informational policy URLs", (bot) => {
-    const robots = seo.robotsTxt();
-    const groups = robots.split(/\r?\n\r?\n/);
-    const selected = groups.filter((group) => group.startsWith("User-agent: " + bot + "\n"));
-    expect(selected).toHaveLength(1);
-    const listed = [...seo.informationalSitemapXml().matchAll(/<loc>(.*?)<\/loc>/g)];
-    const rules = selected[0].split("\n").slice(1);
-    expect(rules.sort()).toEqual(["Disallow: /", ...listed.map(([, url]) => "Allow: " + new URL(url).pathname + "$")].sort());
-    expect(groups).toContain("User-agent: GPTBot\nAllow: /");
-    expect(groups).toContain("User-agent: ClaudeBot\nAllow: /");
-  });
+  it.each(["OAI-SearchBot", "Claude-SearchBot"])(
+    "limits %s to informational policy URLs",
+    (bot) => {
+      const robots = seo.robotsTxt();
+      const groups = robots.split(/\r?\n\r?\n/);
+      const selected = groups.filter((group) => group.startsWith("User-agent: " + bot + "\n"));
+      expect(selected).toHaveLength(1);
+      const listed = [...seo.informationalSitemapXml().matchAll(/<loc>(.*?)<\/loc>/g)];
+      const rules = selected[0].split("\n").slice(1);
+      expect(rules.sort()).toEqual(
+        ["Disallow: /", ...listed.map(([, url]) => "Allow: " + new URL(url).pathname + "$")].sort(),
+      );
+      expect(groups).toContain("User-agent: GPTBot\nAllow: /");
+      expect(groups).toContain("User-agent: ClaudeBot\nAllow: /");
+    },
+  );
 
   it("llms.txt donne le contact, le catalogue et la règle de prix", () => {
     const txt = seo.llmsTxt();
@@ -623,17 +685,25 @@ describe("corps pré-rendu", () => {
   const SHELL = '<html><head><title>app</title></head><body><div id="root"></div></body></html>';
 
   it("sert le texte publié dans le CMS, pas celui du dictionnaire", async () => {
-    const html = await seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
-      home: { fr: { "hero.title1": "TITRE DEPUIS LE CMS" } },
-    });
+    const html = await seo.renderPage(
+      { pathname: "/fr", html: SHELL },
+      {},
+      {
+        home: { fr: { "hero.title1": "TITRE DEPUIS LE CMS" } },
+      },
+    );
 
     expect(html).toContain("TITRE DEPUIS LE CMS");
   });
 
   it("retombe sur les clés transverses (`global`) puis sur le dictionnaire", async () => {
-    const html = await seo.renderPage({ pathname: "/fr", html: SHELL }, {}, {
-      global: { fr: { "nav.home": "Accueil CMS" } },
-    });
+    const html = await seo.renderPage(
+      { pathname: "/fr", html: SHELL },
+      {},
+      {
+        global: { fr: { "nav.home": "Accueil CMS" } },
+      },
+    );
 
     expect(html).toContain("Accueil CMS");
   });
@@ -662,7 +732,9 @@ describe("informational page metadata", () => {
       expect(canonicals(head)).toEqual([host + pathname]);
       expect(head).toContain('rel="alternate icon"');
       for (const alternate of languages) {
-        expect(head).toContain('hreflang="' + alternate + '" href="' + host + "/" + alternate + "/yasal/" + slug + '"');
+        expect(head).toContain(
+          'hreflang="' + alternate + '" href="' + host + "/" + alternate + "/yasal/" + slug + '"',
+        );
       }
       expect(head).toContain('hreflang="x-default" href="' + host + "/fr/yasal/" + slug + '"');
     },

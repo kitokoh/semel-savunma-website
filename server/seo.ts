@@ -22,7 +22,13 @@ import { INC_TRANSLATIONS, translateTrDate } from "../client/src/content/inc-tra
 import { COMPANY, legalContact, publicContactEmail } from "../client/src/content/legal";
 import type { LegalBlock } from "../client/src/content/legal";
 import { listAllContent, listPageUpdatedAt, listPublishedPages, readStoredSettings } from "./cms";
-import { getPostBySlug, listPublishedPosts, localizePost, markdownToHtml, markdownToText } from "./blog";
+import {
+  getPostBySlug,
+  listPublishedPosts,
+  localizePost,
+  markdownToHtml,
+  markdownToText,
+} from "./blog";
 import {
   countActiveProducts,
   getProductByCode,
@@ -51,7 +57,12 @@ export type RouteDef = {
 export const ROUTES: RouteDef[] = [
   { slug: "home", path: "/", page: "home", ogImage: "/images/slider.jpg" },
   { slug: "corporate", path: "/kurumsal", page: "corporate", ogImage: "/images/workshop.jpg" },
-  { slug: "capabilities", path: "/kabiliyetler", page: "capabilities", ogImage: "/images/cnc-lathe.jpg" },
+  {
+    slug: "capabilities",
+    path: "/kabiliyetler",
+    page: "capabilities",
+    ogImage: "/images/cnc-lathe.jpg",
+  },
   { slug: "products", path: "/urunler", page: "products", ogImage: "/images/components.jpg" },
   { slug: "contact", path: "/iletisim", page: "contact", ogImage: "/images/warehouse.jpg" },
   { slug: "blog", path: "/blog", page: "blog", ogImage: "/images/components.jpg" },
@@ -341,7 +352,11 @@ export function splitLocale(rawPath: string): { locale: Locale; path: string; pr
   const seg = clean.split("/")[1] ?? "";
   if ((LOCALES as readonly string[]).includes(seg)) {
     const rest = clean.slice(seg.length + 1) || "/";
-    return { locale: seg as Locale, path: rest.startsWith("/") ? rest : "/" + rest, prefixed: true };
+    return {
+      locale: seg as Locale,
+      path: rest.startsWith("/") ? rest : "/" + rest,
+      prefixed: true,
+    };
   }
   return { locale: DEFAULT_LOCALE, path: clean, prefixed: false };
 }
@@ -358,14 +373,18 @@ type SeoCopy = { title: string; description: string };
 
 const SEO: Record<string, Record<Locale, SeoCopy>> = {
   home: {
-    uk: {title:"Головна | Semel Savunma",description:"Головна компанії Semel Savunma, Конья, Туреччина."},
+    uk: {
+      title: "Головна | Semel Savunma",
+      description: "Головна компанії Semel Savunma, Конья, Туреччина.",
+    },
     tr: {
       title: "Semel Savunma — Askeri Araç Yedek Parça Üretimi ve Tedariki | Konya",
       description:
         "M113, M60, M88, HMMWV ve M939 platformları için mekanik, hidrolik ve elektromekanik yedek parça üretimi ve tedariki. NSN kataloğu, Konya/Türkiye.",
     },
     fr: {
-      title: "Semel Savunma — Production et approvisionnement de pièces de rechange militaires | Konya",
+      title:
+        "Semel Savunma — Production et approvisionnement de pièces de rechange militaires | Konya",
       description:
         "Pièces mécaniques, hydrauliques et électromécaniques pour plateformes M113, M60, M88, HMMWV et M939. Catalogue NSN, production locale à Konya, Turquie.",
     },
@@ -386,7 +405,10 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   corporate: {
-    uk: {title:"Про компанію | Semel Savunma",description:"Про компанію компанії Semel Savunma, Конья, Туреччина."},
+    uk: {
+      title: "Про компанію | Semel Savunma",
+      description: "Про компанію компанії Semel Savunma, Конья, Туреччина.",
+    },
     tr: {
       title: "Kurumsal — Semel Savunma | Konya, Türkiye",
       description:
@@ -414,7 +436,10 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   capabilities: {
-    uk: {title:"Виробничі можливості | Semel Savunma",description:"Виробничі можливості компанії Semel Savunma, Конья, Туреччина."},
+    uk: {
+      title: "Виробничі можливості | Semel Savunma",
+      description: "Виробничі можливості компанії Semel Savunma, Конья, Туреччина.",
+    },
     tr: {
       title: "Üretim ve Tedarik Kabiliyetleri — Semel Savunma",
       description:
@@ -442,7 +467,10 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   products: {
-    uk: {title:"Каталог продукції | Semel Savunma",description:"Каталог продукції компанії Semel Savunma, Конья, Туреччина."},
+    uk: {
+      title: "Каталог продукції | Semel Savunma",
+      description: "Каталог продукції компанії Semel Savunma, Конья, Туреччина.",
+    },
     tr: {
       title: "NSN Kataloğu — Askeri Araç Yedek Parçaları | Semel Savunma",
       description:
@@ -470,7 +498,10 @@ const SEO: Record<string, Record<Locale, SeoCopy>> = {
     },
   },
   contact: {
-    uk: {title:"Контакти | Semel Savunma",description:"Контакти компанії Semel Savunma, Конья, Туреччина."},
+    uk: {
+      title: "Контакти | Semel Savunma",
+      description: "Контакти компанії Semel Savunma, Конья, Туреччина.",
+    },
     tr: {
       title: "İletişim ve Teklif Talebi — Semel Savunma | Konya",
       description:
@@ -554,7 +585,11 @@ function attributeLabel(locale: Locale, raw: string): string {
   if (key.startsWith("tedarik grubu") || key.includes("(fsg)")) return t(locale, "detail.attrFsg");
   if (key.startsWith("nsn atama")) return t(locale, "detail.attrNsnAssigned");
   if (key.startsWith("niin")) return t(locale, "detail.attrNiin");
-  if (key.startsWith("urun adi kodu") || key.startsWith("oge adi kodu") || key.startsWith("öğe adi kodu"))
+  if (
+    key.startsWith("urun adi kodu") ||
+    key.startsWith("oge adi kodu") ||
+    key.startsWith("öğe adi kodu")
+  )
     return t(locale, "detail.attrInc");
   if (key.startsWith("kafes kodu") || key.startsWith("cage")) return t(locale, "detail.attrCage");
   if (key.startsWith("uretici")) return t(locale, "detail.attrManufacturer");
@@ -623,16 +658,23 @@ const ORG_BASE = {
  */
 function orgJsonLd(identity: Record<string, string>) {
   const ids = [{ "@type": "PropertyValue", propertyID: "NCAGE", value: identity.ncage }];
-  if (identity.mersis) ids.push({ "@type": "PropertyValue", propertyID: "MERSIS", value: identity.mersis });
-  if (identity.sicil) ids.push({ "@type": "PropertyValue", propertyID: "sicil", value: identity.sicil });
-  if (identity.taxNumber) ids.push({ "@type": "PropertyValue", propertyID: "VAT", value: identity.taxNumber });
+  if (identity.mersis)
+    ids.push({ "@type": "PropertyValue", propertyID: "MERSIS", value: identity.mersis });
+  if (identity.sicil)
+    ids.push({ "@type": "PropertyValue", propertyID: "sicil", value: identity.sicil });
+  if (identity.taxNumber)
+    ids.push({ "@type": "PropertyValue", propertyID: "VAT", value: identity.taxNumber });
   return {
     ...ORG_BASE,
     legalName: identity.legalName,
     email: identity.email,
     telephone: identity.phone,
     identifier: ids.length === 1 ? ids[0] : ids,
-    contactPoint: { ...ORG_BASE.contactPoint, email: identity.email, telephone: identity.phone.replace(/\s/g, "") },
+    contactPoint: {
+      ...ORG_BASE.contactPoint,
+      email: identity.email,
+      telephone: identity.phone.replace(/\s/g, ""),
+    },
   };
 }
 
@@ -701,7 +743,10 @@ const HOME_FAQ = [
 function breadcrumb(locale: Locale, route: RouteDef): object {
   const items = [{ name: t(locale, "nav.home"), url: localizedUrl(locale, "/") }];
   if (route.path !== "/") {
-    items.push({ name: t(locale, `nav.${route.page === "corporate" ? "company" : route.page}`), url: localizedUrl(locale, route.path) });
+    items.push({
+      name: t(locale, `nav.${route.page === "corporate" ? "company" : route.page}`),
+      url: localizedUrl(locale, route.path),
+    });
   }
   return {
     "@type": "BreadcrumbList",
@@ -764,7 +809,12 @@ function catalogueLinks(locale: Locale): string {
   return nav + (products.length > 0 ? `<ul>${products.join("")}</ul>` : "");
 }
 
-function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, identity: Record<string, string>): string {
+function prerenderBody(
+  locale: Locale,
+  route: RouteDef,
+  content: ContentMap,
+  identity: Record<string, string>,
+): string {
   /**
    * Texte du corps pré-rendu : contenu CMS d'abord (clés de la page, puis les
    * clés transverses rangées sous `global`), dictionnaire compilé en repli.
@@ -775,7 +825,8 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, ide
     content[route.page]?.[locale]?.[key] ?? content.global?.[locale]?.[key] ?? t(locale, key);
 
   const nav = ROUTES.map(
-    (r) => `<a href="/${locale}${r.path === "/" ? "" : r.path}">${esc(tr(`nav.${r.page === "corporate" ? "company" : r.page}`))}</a>`,
+    (r) =>
+      `<a href="/${locale}${r.path === "/" ? "" : r.path}">${esc(tr(`nav.${r.page === "corporate" ? "company" : r.page}`))}</a>`,
   ).join(" · ");
 
   let main = "";
@@ -793,7 +844,10 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, ide
     main =
       `<h1>${esc(tr("pos.title1"))} ${esc(tr("pos.title2"))} ${esc(tr("pos.title3"))}</h1>` +
       `<p>${esc(tr("pos.lead1"))}</p><p>${esc(tr("pos.lead2"))}</p>` +
-      section(tr("pos.diffTitle"), [1, 2, 3, 4].map((i) => `${tr(`pos.diff${i}`)} — ${tr(`pos.diff${i}s`)}`).join(" "));
+      section(
+        tr("pos.diffTitle"),
+        [1, 2, 3, 4].map((i) => `${tr(`pos.diff${i}`)} — ${tr(`pos.diff${i}s`)}`).join(" "),
+      );
   } else if (route.page === "capabilities") {
     main =
       `<h1>${esc(tr("cap.title1"))} ${esc(tr("cap.title2"))}</h1>` +
@@ -810,7 +864,10 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, ide
     main =
       `<h1>${esc(tr("con.title1"))} ${esc(tr("con.title2"))}</h1>` +
       `<p>${esc(tr("con.sub"))}</p>` +
-      section(tr("con.infoTitle"), `${identity.address} · ${tr("con.phoneLabel")}: ${identity.phone} · ${tr("con.emailLabel")}: ${identity.email}`);
+      section(
+        tr("con.infoTitle"),
+        `${identity.address} · ${tr("con.phoneLabel")}: ${identity.phone} · ${tr("con.emailLabel")}: ${identity.email}`,
+      );
   }
 
   return `<header><a href="/${locale}">Semel Savunma</a><nav>${nav}</nav></header><main>${main}</main>`;
@@ -830,7 +887,12 @@ type SeoOverride = { title?: string | null; description?: string | null };
 type OverrideMap = Record<string, Record<Locale, SeoOverride>>;
 
 /** Titre et description de ce chemin : ceux de l'admin s'ils existent, sinon le défaut. */
-function seoCopyFor(overrides: OverrideMap, path: string, locale: Locale, fallback: SeoCopy): SeoCopy {
+function seoCopyFor(
+  overrides: OverrideMap,
+  path: string,
+  locale: Locale,
+  fallback: SeoCopy,
+): SeoCopy {
   const ov = overrides[normalizePath(path)]?.[locale];
   return {
     title: (ov?.title && ov.title.trim()) || fallback.title,
@@ -868,7 +930,7 @@ function refreshCache(): void {
           fr: { title: p.seoTitleFr, description: p.seoDescFr },
           en: { title: p.seoTitleEn, description: p.seoDescEn },
           ar: { title: p.seoTitleAr, description: p.seoDescAr },
-          uk: {title:p.seoTitleEn, description:p.seoDescEn},
+          uk: { title: p.seoTitleEn, description: p.seoDescEn },
           ru: { title: p.seoTitleRu, description: p.seoDescRu },
         };
       }
@@ -922,7 +984,8 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
   if (blogSlug) {
     try {
       const row = await getPostBySlug(decodeSafe(blogSlug));
-      if (row && row.status === "published") return renderBlogPost(html, locale, row, await siteIdentity());
+      if (row && row.status === "published")
+        return renderBlogPost(html, locale, row, await siteIdentity());
     } catch {
       // Base indisponible : le shell reste servi, le client fera son appel.
     }
@@ -970,7 +1033,8 @@ export async function renderPage(
   }
 
   const institutional = segmentAfter(clean, "/kurumsal/");
-  if (institutional) return renderInstitutionalPage(html, locale, institutional, overrides, identity);
+  if (institutional)
+    return renderInstitutionalPage(html, locale, institutional, overrides, identity);
   const legal = segmentAfter(clean, "/yasal/");
   if (legal) return renderLegalPage(html, locale, legal, overrides, identity);
 
@@ -1080,14 +1144,21 @@ function renderBlogIndexShell(html: string, locale: Locale): string {
     `<p>${esc(t(locale, "blog.empty"))}</p>` +
     `<p><a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
   return html
-    .replace(/<html[^>]*>/i, `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`)
+    .replace(
+      /<html[^>]*>/i,
+      `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`,
+    )
     .replace(/<title>[\s\S]*?<\/title>/i, "")
     .replace(/<head>/i, `<head>\n    ${head}`)
     .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`)
     .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`);
 }
 
-function renderBlogIndex(html: string, locale: Locale, identity: Record<string, string>): Promise<string> | string {
+function renderBlogIndex(
+  html: string,
+  locale: Locale,
+  identity: Record<string, string>,
+): Promise<string> | string {
   return listPublishedPosts(200).then((rows) => {
     const posts = rows.map((r) => localizePost(r, locale));
     const canonical = localizedUrl(locale, "/blog");
@@ -1116,7 +1187,12 @@ function renderBlogIndex(html: string, locale: Locale, identity: Record<string, 
       {
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: t(locale, "nav.home"), item: localizedUrl(locale, "/") },
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: t(locale, "nav.home"),
+            item: localizedUrl(locale, "/"),
+          },
           { "@type": "ListItem", position: 2, name: t(locale, "blog.title"), item: canonical },
         ],
       },
@@ -1138,7 +1214,9 @@ function renderBlogIndex(html: string, locale: Locale, identity: Record<string, 
         (p) =>
           `<article><h2><a href="/${locale}/blog/${esc(p.slug)}">${esc(p.title)}</a></h2>` +
           `<p>${esc(blogExcerpt(p.excerpt || p.body))}</p>` +
-          (p.publishedAt ? `<p><time datetime="${esc(p.publishedAt)}">${esc(p.publishedAt.slice(0, 10))}</time></p>` : "") +
+          (p.publishedAt
+            ? `<p><time datetime="${esc(p.publishedAt)}">${esc(p.publishedAt.slice(0, 10))}</time></p>`
+            : "") +
           `</article>`,
       )
       .join("");
@@ -1149,11 +1227,17 @@ function renderBlogIndex(html: string, locale: Locale, identity: Record<string, 
       `<p><a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
 
     return html
-      .replace(/<html[^>]*>/i, `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`)
+      .replace(
+        /<html[^>]*>/i,
+        `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`,
+      )
       .replace(/<title>[\s\S]*?<\/title>/i, "")
       .replace(/<head>/i, `<head>\n    ${head}`)
       .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`)
-      .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${body}</div>`);
+      .replace(
+        /<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i,
+        `<div id="root">${body}</div>`,
+      );
   });
 }
 
@@ -1195,8 +1279,18 @@ function renderBlogPost(
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: t(locale, "nav.home"), item: localizedUrl(locale, "/") },
-        { "@type": "ListItem", position: 2, name: t(locale, "blog.title"), item: localizedUrl(locale, "/blog") },
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: t(locale, "nav.home"),
+          item: localizedUrl(locale, "/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: t(locale, "blog.title"),
+          item: localizedUrl(locale, "/blog"),
+        },
         { "@type": "ListItem", position: 3, name: p.title, item: canonical },
       ],
     },
@@ -1208,7 +1302,7 @@ function renderBlogPost(
     // Le titre SEO saisi dans l'admin peut déjà se terminer par « | Semel
     // Savunma » : on ne l'ajoute qu'une fois.
     title: /\|\s*Semel Savunma\s*$/i.test(p.seoTitle || p.title)
-      ? (p.seoTitle || p.title)
+      ? p.seoTitle || p.title
       : `${p.seoTitle || p.title} | Semel Savunma`,
     description,
     canonical,
@@ -1230,7 +1324,10 @@ function renderBlogPost(
     `<a href="/${locale}/iletisim">${esc(t(locale, "nav.contact"))}</a></p></main>`;
 
   return html
-    .replace(/<html[^>]*>/i, `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`)
+    .replace(
+      /<html[^>]*>/i,
+      `<html lang="${LOCALE_META[locale].htmlLang}" dir="${LOCALE_META[locale].dir}">`,
+    )
     .replace(/<title>[\s\S]*?<\/title>/i, "")
     .replace(/<head>/i, `<head>\n    ${head}`)
     .replace(/<div id="root"><\/div>/i, `<div id="root">${body}</div>`)
@@ -1276,7 +1373,9 @@ function verificationMeta(identity: Record<string, string>): string {
     ["msvalidate.01", identity.bingVerification],
   ];
   return values
-    .filter((entry): entry is [string, string] => Boolean(entry[1] && /^[A-Za-z0-9_-]{8,200}$/.test(entry[1])))
+    .filter((entry): entry is [string, string] =>
+      Boolean(entry[1] && /^[A-Za-z0-9_-]{8,200}$/.test(entry[1])),
+    )
     .map(([name, value]) => `<meta name="${name}" content="${esc(value)}" />`)
     .join("\n    ");
 }
@@ -1298,12 +1397,16 @@ function renderHead(h: HeadInput): string {
     `<meta property="og:description" content="${esc(h.description)}" />`,
     `<meta property="og:url" content="${h.canonical}" />`,
     `<meta property="og:image" content="${esc(h.ogImage)}" />`,
-    product && /\.jpe?g$/i.test(h.ogImage) ? '<meta property="og:image:type" content="image/jpeg" />' : "",
+    product && /\.jpe?g$/i.test(h.ogImage)
+      ? '<meta property="og:image:type" content="image/jpeg" />'
+      : "",
     isRendition ? '<meta property="og:image:width" content="900" />' : "",
     isRendition ? '<meta property="og:image:height" content="900" />' : "",
     h.ogImageAlt ? `<meta property="og:image:alt" content="${esc(h.ogImageAlt)}" />` : "",
     // Do not offer chat clients a competing logo on product cards.
-    product ? "" : `<meta property="og:image" content="${SITE_URL}/images/logo-semel-icon-512.png" />`,
+    product
+      ? ""
+      : `<meta property="og:image" content="${SITE_URL}/images/logo-semel-icon-512.png" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(h.title)}" />`,
     `<meta name="twitter:description" content="${esc(h.description)}" />`,
@@ -1326,15 +1429,20 @@ function injectPage(html: string, locale: Locale, head: string, body: string): s
   const bootScreen = html.includes('id="semel-boot"')
     ? `<div id="semel-boot" role="status" aria-live="polite"><div id="semel-boot-inner"><span style="position:relative;display:grid;place-items:center;width:96px;height:96px"><span id="semel-boot-ring" aria-hidden="true"></span><img id="semel-boot-mark" src="/images/logo-semel-mark.png" alt="" /></span><span id="semel-boot-name">Semel Savunma</span><span id="semel-boot-label">${bootLabel}</span></div></div>`
     : "";
-  return html
-    .replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`)
-    .replace(/<title>[\s\S]*?<\/title>/i, "")
-    .replace(/<head>/i, `<head>\n    ${head}`)
-    // Le shell contient maintenant un splash de marque avant le JS; le rendu
-    // serveur doit remplacer tout le contenu imbriqué de #root, pas uniquement
-    // l'ancien élément vide.
-    .replace(/<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i, `<div id="root">${bootScreen}${body}</div>`)
-    .replace(/<div id="root"><\/div>/i, `<div id="root">${bootScreen}${body}</div>`);
+  return (
+    html
+      .replace(/<html[^>]*>/i, `<html lang="${meta.htmlLang}" dir="${meta.dir}">`)
+      .replace(/<title>[\s\S]*?<\/title>/i, "")
+      .replace(/<head>/i, `<head>\n    ${head}`)
+      // Le shell contient maintenant un splash de marque avant le JS; le rendu
+      // serveur doit remplacer tout le contenu imbriqué de #root, pas uniquement
+      // l'ancien élément vide.
+      .replace(
+        /<div id="root">[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/i,
+        `<div id="root">${bootScreen}${body}</div>`,
+      )
+      .replace(/<div id="root"><\/div>/i, `<div id="root">${bootScreen}${body}</div>`)
+  );
 }
 
 // ── Pages institutionnelles et légales ──────────────────────────────────────
@@ -1391,7 +1499,9 @@ function productTitle(name: string, nsn: string | null | undefined): string {
 
 /** Langue réellement rédigée : la langue demandée, sinon le repli de la famille de pages. */
 function contentLocaleFor(locale: Locale, fallback: ContentLocale): ContentLocale {
-  return (CONTENT_LOCALES as readonly string[]).includes(locale) ? (locale as ContentLocale) : fallback;
+  return (CONTENT_LOCALES as readonly string[]).includes(locale)
+    ? (locale as ContentLocale)
+    : fallback;
 }
 
 /** Texte d un document légal dans la langue demandée (repli FR, comme le client). */
@@ -1469,8 +1579,18 @@ function renderInstitutionalPage(
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: t(contentLocale, "nav.home"), item: localizedUrl(contentLocale, "/") },
-        { "@type": "ListItem", position: 2, name: t(contentLocale, "nav.company"), item: localizedUrl(contentLocale, "/kurumsal") },
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: t(contentLocale, "nav.home"),
+          item: localizedUrl(contentLocale, "/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: t(contentLocale, "nav.company"),
+          item: localizedUrl(contentLocale, "/kurumsal"),
+        },
         { "@type": "ListItem", position: 3, name: page.crumb, item: canonical },
       ],
     },
@@ -1530,8 +1650,24 @@ function renderLegalPage(
   const { doc, contentLocale } = found;
 
   // Six langues rédigées (TR/FR/AR/EN/RU/UK) : le repli reste le FR, comme le client.
-  const docTitle = legalText(contentLocale, doc.titleTr, doc.titleFr, doc.titleAr, doc.titleEn, doc.titleRu, doc.titleUk);
-  const intro = legalText(contentLocale, doc.introTr, doc.introFr, doc.introAr, doc.introEn, doc.introRu, doc.introUk);
+  const docTitle = legalText(
+    contentLocale,
+    doc.titleTr,
+    doc.titleFr,
+    doc.titleAr,
+    doc.titleEn,
+    doc.titleRu,
+    doc.titleUk,
+  );
+  const intro = legalText(
+    contentLocale,
+    doc.introTr,
+    doc.introFr,
+    doc.introAr,
+    doc.introEn,
+    doc.introRu,
+    doc.introUk,
+  );
   const blocks = legalBody(contentLocale, doc).map((block) => legalContact(block, identity.email));
 
   const path = `/yasal/${doc.slug}`;
@@ -1546,7 +1682,12 @@ function renderLegalPage(
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: t(contentLocale, "nav.home"), item: localizedUrl(contentLocale, "/") },
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: t(contentLocale, "nav.home"),
+          item: localizedUrl(contentLocale, "/"),
+        },
         { "@type": "ListItem", position: 2, name: docTitle, item: canonical },
       ],
     },
@@ -1581,7 +1722,8 @@ function renderLegalPage(
     blocks
       .map((b) => {
         if (b.kind === "h") return `<h2>${esc(b.text)}</h2>`;
-        if (b.kind === "list") return `<ul>${b.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`;
+        if (b.kind === "list")
+          return `<ul>${b.items.map((it) => `<li>${esc(it)}</li>`).join("")}</ul>`;
         return `<p>${esc(b.text)}</p>`;
       })
       .join("") +
@@ -1590,8 +1732,12 @@ function renderLegalPage(
   // The static SPA shell carries a home-page canonical. Only the two
   // informational policies replace it with their localized SSR canonical.
   const shell = INFORMATIONAL_POLICY_PATHS.includes(path)
-    ? html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, staticHead =>
-      staticHead.replace(/<link\b(?=[^>]*\srel\s*=\s*(?:"canonical"|'canonical'|canonical(?=[\s/>])))[^>]*>/gi, ""))
+    ? html.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, (staticHead) =>
+        staticHead.replace(
+          /<link\b(?=[^>]*\srel\s*=\s*(?:"canonical"|'canonical'|canonical(?=[\s/>])))[^>]*>/gi,
+          "",
+        ),
+      )
     : html;
   return injectPage(shell, contentLocale, head, body);
 }
@@ -1658,8 +1804,10 @@ function renderProductPage(
   const canonical = localizedUrl(locale, productPath);
   const path = product.imageKey?.trim() ?? "";
   const mediaId = /^\/media\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(path)?.[1];
-  const publicImage = /^\/(?:images|app-storage\/cms)\/[^\\<>"?#]+$/i.test(path)
-    && !path.includes("..") && !/\.mp4$/i.test(path);
+  const publicImage =
+    /^\/(?:images|app-storage\/cms)\/[^\\<>"?#]+$/i.test(path) &&
+    !path.includes("..") &&
+    !/\.mp4$/i.test(path);
   const ogImage = SITE_URL + (mediaId || publicImage ? path : "/images/components.jpg");
   const preview = mediaId ? `${SITE_URL}/media/share-${mediaId}.jpg` : ogImage;
 
@@ -1692,17 +1840,34 @@ function renderProductPage(
   // plutôt que de fabriquer un prix ou une disponibilité que l'entreprise ne
   // publie pas.
   const properties: object[] = [];
-  if (product.nsn) properties.push({ "@type": "PropertyValue", propertyID: "NSN", value: product.nsn });
-  if (product.partNumber) properties.push({ "@type": "PropertyValue", propertyID: "P/N", value: product.partNumber });
-  if (product.stockCode) properties.push({ "@type": "PropertyValue", propertyID: "stockCode", value: product.stockCode });
+  if (product.nsn)
+    properties.push({ "@type": "PropertyValue", propertyID: "NSN", value: product.nsn });
+  if (product.partNumber)
+    properties.push({ "@type": "PropertyValue", propertyID: "P/N", value: product.partNumber });
+  if (product.stockCode)
+    properties.push({
+      "@type": "PropertyValue",
+      propertyID: "stockCode",
+      value: product.stockCode,
+    });
 
   const graph: object[] = [
     orgJsonLd(identity),
     {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: t(locale, "nav.home"), item: localizedUrl(locale, "/") },
-        { "@type": "ListItem", position: 2, name: t(locale, "nav.products"), item: localizedUrl(locale, "/urunler") },
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: t(locale, "nav.home"),
+          item: localizedUrl(locale, "/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: t(locale, "nav.products"),
+          item: localizedUrl(locale, "/urunler"),
+        },
         { "@type": "ListItem", position: 3, name, item: canonical },
       ],
     },
@@ -1742,7 +1907,9 @@ function renderProductPage(
   const rows = [
     product.nsn ? `<li>NSN : ${esc(product.nsn)}</li>` : "",
     product.partNumber ? `<li>P/N : ${esc(product.partNumber)}</li>` : "",
-    product.stockCode ? `<li>${esc(t(locale, "detail.stockCode"))} : ${esc(product.stockCode)}</li>` : "",
+    product.stockCode
+      ? `<li>${esc(t(locale, "detail.stockCode"))} : ${esc(product.stockCode)}</li>`
+      : "",
     `<li>${esc(t(locale, "feat.platform"))} : ${esc(platformText(product.platform, locale))}</li>`,
   ]
     .filter(Boolean)
@@ -1759,7 +1926,10 @@ function renderProductPage(
       : "") +
     (product.attributes && product.attributes.length > 0
       ? `<section><h2>${esc(t(locale, "detail.attributes"))}</h2><ul>${product.attributes
-          .map((a) => `<li>${esc(attributeLabel(locale, a.label))} : ${esc(attributeValueI18n(locale, a.label, a.value))}</li>`)
+          .map(
+            (a) =>
+              `<li>${esc(attributeLabel(locale, a.label))} : ${esc(attributeValueI18n(locale, a.label, a.value))}</li>`,
+          )
           .join("")}</ul></section>`
       : "") +
     `<p><a href="/${locale}/urunler">${esc(t(locale, "nav.products"))}</a> · ` +
@@ -1777,7 +1947,11 @@ function renderProductPage(
 type NotFoundCopy = { heading: string; title: string; text: string };
 
 const NOT_FOUND_COPY: Record<Locale, NotFoundCopy> = {
-  uk:{heading:"Сторінку не знайдено",title:"Сторінку не знайдено (404)",text:"Перейдіть до каталогу або зв’яжіться з нами."},
+  uk: {
+    heading: "Сторінку не знайдено",
+    title: "Сторінку не знайдено (404)",
+    text: "Перейдіть до каталогу або зв’яжіться з нами.",
+  },
   tr: {
     heading: "Sayfa bulunamadı",
     title: "Sayfa bulunamadı (404) — Semel Savunma",
@@ -1892,7 +2066,9 @@ function lastMod(date?: Date | string | null): string | null {
 /** URL simple, sans alternates (catalogue, trop volumineux pour les répéter). */
 function plainUrl(loc: string, updatedAt?: Date | null): string {
   const lm = lastMod(updatedAt);
-  return `  <url>\n    <loc>${loc}</loc>` + (lm ? `\n    <lastmod>${lm}</lastmod>` : "") + `\n  </url>`;
+  return (
+    `  <url>\n    <loc>${loc}</loc>` + (lm ? `\n    <lastmod>${lm}</lastmod>` : "") + `\n  </url>`
+  );
 }
 
 /**
@@ -2037,7 +2213,10 @@ async function buildSitemapFile(name: string): Promise<string | null> {
 
   // ── Pages institutionnelles d'une langue ───────────────────────────────────
   const institutionalMatch = name.match(/^kurumsal-([a-z]{2})\.xml$/);
-  if (institutionalMatch && (CONTENT_LOCALES as readonly string[]).includes(institutionalMatch[1])) {
+  if (
+    institutionalMatch &&
+    (CONTENT_LOCALES as readonly string[]).includes(institutionalMatch[1])
+  ) {
     const locale = institutionalMatch[1] as Locale;
     return urlset(
       INSTITUTIONAL_SLUGS.map((slug) =>
@@ -2201,11 +2380,15 @@ export async function sitemapUrls(): Promise<string[]> {
 }
 
 /** Informational policies only. Keep this list explicit and independent of the catalog. */
-const INFORMATIONAL_POLICY_PATHS = [kisiselVeriler.slug, gizlilik.slug].map((slug) => "/yasal/" + slug);
+const INFORMATIONAL_POLICY_PATHS = [kisiselVeriler.slug, gizlilik.slug].map(
+  (slug) => "/yasal/" + slug,
+);
 
 const INFORMATIONAL_ALIAS_PATHS = new Set([
   "/sitemap-informations.xml",
-  ...CONTENT_LOCALES.flatMap((locale) => INFORMATIONAL_POLICY_PATHS.map((path) => "/" + locale + path)),
+  ...CONTENT_LOCALES.flatMap((locale) =>
+    INFORMATIONAL_POLICY_PATHS.map((path) => "/" + locale + path),
+  ),
 ]);
 
 /** Exact paths shared by the informational sitemap and alias redirect. */
@@ -2218,10 +2401,13 @@ export function informationalSitemapXml(): string {
   const urls = INFORMATIONAL_POLICY_PATHS.flatMap((path) =>
     sitemapEntry(path, CONTENT_LOCALES, { fallback: "fr" }),
   );
-  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
     'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
-    urls.join("\n") + '\n</urlset>\n';
+    urls.join("\n") +
+    "\n</urlset>\n"
+  );
 }
 
 export function robotsTxt(): string {
@@ -2287,7 +2473,9 @@ export function llmsTxt(): string {
     "- Languages: Turkish (tr), French (fr), English (en), Arabic (ar), Russian (ru), Ukrainian (uk)",
     "",
     "## Pages",
-    ...ROUTES.map((r) => `- [${r.page}](${localizedUrl("en", r.path)}): ${SEO[r.page]?.en.description ?? ""}`),
+    ...ROUTES.map(
+      (r) => `- [${r.page}](${localizedUrl("en", r.path)}): ${SEO[r.page]?.en.description ?? ""}`,
+    ),
     "",
     "## Where to find things",
     `- Catalogue: ${SITE_URL}/en/urunler — search by NSN, part number or stock code`,

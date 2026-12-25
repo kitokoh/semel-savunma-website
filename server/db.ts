@@ -4,7 +4,20 @@ import { purchaseStatuses } from "../shared/mobile";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
-import { and, asc, desc, eq, gte, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  lte,
+  isNull,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type AnyColumn,
+} from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
@@ -46,23 +59,48 @@ export class ProductPriceOverlapError extends Error {}
 
 // ── Stock mobile ──────────────────────────────────────────────────────────
 export async function getInventorySettings() {
-  const [current] = await db.select().from(inventorySettings).where(eq(inventorySettings.id, 1)).limit(1);
+  const [current] = await db
+    .select()
+    .from(inventorySettings)
+    .where(eq(inventorySettings.id, 1))
+    .limit(1);
   if (current) return current;
-  const [created] = await db.insert(inventorySettings).values({ id: 1 }).onConflictDoNothing().returning();
+  const [created] = await db
+    .insert(inventorySettings)
+    .values({ id: 1 })
+    .onConflictDoNothing()
+    .returning();
   if (created) return created;
-  const [raced] = await db.select().from(inventorySettings).where(eq(inventorySettings.id, 1)).limit(1);
+  const [raced] = await db
+    .select()
+    .from(inventorySettings)
+    .where(eq(inventorySettings.id, 1))
+    .limit(1);
   return raced!;
 }
 
 export async function saveInventorySettings(input: {
-  lotsEnabled: boolean; serialsEnabled: boolean; locationsEnabled: boolean; enabledCodeTypes: string[]; updatedBy: string;
+  lotsEnabled: boolean;
+  serialsEnabled: boolean;
+  locationsEnabled: boolean;
+  enabledCodeTypes: string[];
+  updatedBy: string;
 }) {
-  const [row] = await db.insert(inventorySettings).values({ id: 1, ...input })
+  const [row] = await db
+    .insert(inventorySettings)
+    .values({ id: 1, ...input })
     .onConflictDoUpdate({
       target: inventorySettings.id,
-      set: { lotsEnabled: input.lotsEnabled, serialsEnabled: input.serialsEnabled, locationsEnabled: input.locationsEnabled,
-        enabledCodeTypes: input.enabledCodeTypes, updatedBy: input.updatedBy, updatedAt: new Date() },
-    }).returning();
+      set: {
+        lotsEnabled: input.lotsEnabled,
+        serialsEnabled: input.serialsEnabled,
+        locationsEnabled: input.locationsEnabled,
+        enabledCodeTypes: input.enabledCodeTypes,
+        updatedBy: input.updatedBy,
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
   return row;
 }
 
@@ -72,121 +110,256 @@ function inventorySearch(term?: string) {
   // A barcode can contain an underscore or a percent. Match them literally.
   const literal = value.replace(/[\\%_]/g, "\\$&");
   const like = "%" + literal + "%";
-  const identifier = (pattern: string) => or(
-    ilike(products.code, pattern), ilike(products.stockCode, pattern), ilike(products.nsn, pattern),
-    ilike(products.partNumber, pattern), ilike(products.barcode, pattern),
-    sql`exists (select 1 from unnest(${products.alternates}) as a(ref) where a.ref ilike ${pattern})`,
-  )!;
+  const identifier = (pattern: string) =>
+    or(
+      ilike(products.code, pattern),
+      ilike(products.stockCode, pattern),
+      ilike(products.nsn, pattern),
+      ilike(products.partNumber, pattern),
+      ilike(products.barcode, pattern),
+      sql`exists (select 1 from unnest(${products.alternates}) as a(ref) where a.ref ilike ${pattern})`,
+    )!;
   return {
     like,
     exactFirst: sql`case when ${identifier(literal)} then 0 else 1 end`,
-    filter: or(identifier(like), ilike(products.nameTr, like), ilike(products.nameFr, like),
-      ilike(products.nameEn, like), ilike(products.nameUk, like)),
+    filter: or(
+      identifier(like),
+      ilike(products.nameTr, like),
+      ilike(products.nameFr, like),
+      ilike(products.nameEn, like),
+      ilike(products.nameUk, like),
+    ),
   };
 }
 
 export async function listInventoryProducts(term?: string, limit = 50, offset = 0) {
   const search = inventorySearch(term);
-  const rows = await db.select({ id: products.id, code: products.code, stockCode: products.stockCode, nsn: products.nsn,
-    barcode: products.barcode, partNumber: products.partNumber, alternates: products.alternates,
-    nameTr: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, nameUk: products.nameUk, imageKey: products.imageKey,
-    category: products.category })
-    .from(products).where(and(eq(products.active, true), search?.filter))
-    .orderBy(...(search ? [search.exactFirst] : []), asc(products.code)).limit(limit).offset(offset);
+  const rows = await db
+    .select({
+      id: products.id,
+      code: products.code,
+      stockCode: products.stockCode,
+      nsn: products.nsn,
+      barcode: products.barcode,
+      partNumber: products.partNumber,
+      alternates: products.alternates,
+      nameTr: products.nameTr,
+      nameFr: products.nameFr,
+      nameEn: products.nameEn,
+      nameUk: products.nameUk,
+      imageKey: products.imageKey,
+      category: products.category,
+    })
+    .from(products)
+    .where(and(eq(products.active, true), search?.filter))
+    .orderBy(...(search ? [search.exactFirst] : []), asc(products.code))
+    .limit(limit)
+    .offset(offset);
   return rows.map(displayPhoto);
 }
 
 export async function listInventoryBalances(term?: string, limit = 150, offset = 0) {
   const search = inventorySearch(term);
-  const filters = search ? or(search.filter,
-    ilike(inventoryBalances.lotCode, search.like), ilike(inventoryBalances.serialCode, search.like),
-    ilike(inventoryLocations.code, search.like), ilike(inventoryLocations.name, search.like)) : undefined;
-  const rows = await db.select({ id: inventoryBalances.id, productId: inventoryBalances.productId, code: products.code,
-    barcode: products.barcode, nameUk: products.nameUk, specUk: products.specUk,
-    stockCode: products.stockCode, nsn: products.nsn, partNumber: products.partNumber, imageKey: products.imageKey,
-    category: products.category, platform: products.platform, material: products.material,
-    specFr: products.specFr, specEn: products.specEn, specTr: products.specTr,
-    alternates: products.alternates, attributes: products.attributes,
-    name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryBalances.lotCode, serialCode: inventoryBalances.serialCode,
-    locationId: inventoryBalances.locationId, locationCode: inventoryLocations.code, locationName: inventoryLocations.name,
-    quantity: inventoryBalances.quantity, updatedAt: inventoryBalances.updatedAt })
-    .from(inventoryBalances).innerJoin(products, eq(products.id, inventoryBalances.productId))
+  const filters = search
+    ? or(
+        search.filter,
+        ilike(inventoryBalances.lotCode, search.like),
+        ilike(inventoryBalances.serialCode, search.like),
+        ilike(inventoryLocations.code, search.like),
+        ilike(inventoryLocations.name, search.like),
+      )
+    : undefined;
+  const rows = await db
+    .select({
+      id: inventoryBalances.id,
+      productId: inventoryBalances.productId,
+      code: products.code,
+      barcode: products.barcode,
+      nameUk: products.nameUk,
+      specUk: products.specUk,
+      stockCode: products.stockCode,
+      nsn: products.nsn,
+      partNumber: products.partNumber,
+      imageKey: products.imageKey,
+      category: products.category,
+      platform: products.platform,
+      material: products.material,
+      specFr: products.specFr,
+      specEn: products.specEn,
+      specTr: products.specTr,
+      alternates: products.alternates,
+      attributes: products.attributes,
+      name: products.nameTr,
+      nameFr: products.nameFr,
+      nameEn: products.nameEn,
+      lotCode: inventoryBalances.lotCode,
+      serialCode: inventoryBalances.serialCode,
+      locationId: inventoryBalances.locationId,
+      locationCode: inventoryLocations.code,
+      locationName: inventoryLocations.name,
+      quantity: inventoryBalances.quantity,
+      updatedAt: inventoryBalances.updatedAt,
+    })
+    .from(inventoryBalances)
+    .innerJoin(products, eq(products.id, inventoryBalances.productId))
     .leftJoin(inventoryLocations, eq(inventoryLocations.id, inventoryBalances.locationId))
-    .where(filters).orderBy(...(search ? [search.exactFirst] : []),
-      desc(inventoryBalances.updatedAt), asc(inventoryBalances.id)).limit(limit).offset(offset);
+    .where(filters)
+    .orderBy(
+      ...(search ? [search.exactFirst] : []),
+      desc(inventoryBalances.updatedAt),
+      asc(inventoryBalances.id),
+    )
+    .limit(limit)
+    .offset(offset);
   return rows.map(displayPhoto);
 }
 
 export async function getInventorySummary() {
-  const [totals] = await db.select({
-    quantity: sql<number>`coalesce(sum(${inventoryBalances.quantity}), 0)::int`,
-    references: sql<number>`count(distinct ${inventoryBalances.productId})::int`,
-    serials: sql<number>`count(*) filter (where ${inventoryBalances.serialCode} is not null)::int`,
-    lots: sql<number>`count(distinct ${inventoryBalances.lotCode}) filter (where ${inventoryBalances.lotCode} is not null)::int`,
-  }).from(inventoryBalances);
-  const [locationCount] = await db.select({ count: sql<number>`count(*)::int` }).from(inventoryLocations).where(eq(inventoryLocations.active, true));
+  const [totals] = await db
+    .select({
+      quantity: sql<number>`coalesce(sum(${inventoryBalances.quantity}), 0)::int`,
+      references: sql<number>`count(distinct ${inventoryBalances.productId})::int`,
+      serials: sql<number>`count(*) filter (where ${inventoryBalances.serialCode} is not null)::int`,
+      lots: sql<number>`count(distinct ${inventoryBalances.lotCode}) filter (where ${inventoryBalances.lotCode} is not null)::int`,
+    })
+    .from(inventoryBalances);
+  const [locationCount] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(inventoryLocations)
+    .where(eq(inventoryLocations.active, true));
   return { ...totals, locations: locationCount?.count ?? 0 };
 }
 
 export async function listInventoryMovements(limit = 50) {
-  return db.select({ id: inventoryMovements.id, action: inventoryMovements.action, quantity: inventoryMovements.quantity,
-    code: products.code, name: products.nameTr, nameFr: products.nameFr, nameEn: products.nameEn, lotCode: inventoryMovements.lotCode, lotCodes: inventoryMovements.lotCodes,
-    serialCodes: inventoryMovements.serialCodes, reference: inventoryMovements.reference, note: inventoryMovements.note,
-    fromLocationId: inventoryMovements.fromLocationId, toLocationId: inventoryMovements.toLocationId,
-    actor: users.name, actorEmail: users.email, createdAt: inventoryMovements.createdAt })
-    .from(inventoryMovements).innerJoin(products, eq(products.id, inventoryMovements.productId))
-    .innerJoin(users, eq(users.id, inventoryMovements.actorId)).orderBy(desc(inventoryMovements.createdAt)).limit(limit);
+  return db
+    .select({
+      id: inventoryMovements.id,
+      action: inventoryMovements.action,
+      quantity: inventoryMovements.quantity,
+      code: products.code,
+      name: products.nameTr,
+      nameFr: products.nameFr,
+      nameEn: products.nameEn,
+      lotCode: inventoryMovements.lotCode,
+      lotCodes: inventoryMovements.lotCodes,
+      serialCodes: inventoryMovements.serialCodes,
+      reference: inventoryMovements.reference,
+      note: inventoryMovements.note,
+      fromLocationId: inventoryMovements.fromLocationId,
+      toLocationId: inventoryMovements.toLocationId,
+      actor: users.name,
+      actorEmail: users.email,
+      createdAt: inventoryMovements.createdAt,
+    })
+    .from(inventoryMovements)
+    .innerJoin(products, eq(products.id, inventoryMovements.productId))
+    .innerJoin(users, eq(users.id, inventoryMovements.actorId))
+    .orderBy(desc(inventoryMovements.createdAt))
+    .limit(limit);
 }
 
 export async function listInventoryLocations(includeInactive = false) {
-  return db.select().from(inventoryLocations)
-    .where(includeInactive ? undefined : eq(inventoryLocations.active, true)).orderBy(asc(inventoryLocations.code));
+  return db
+    .select()
+    .from(inventoryLocations)
+    .where(includeInactive ? undefined : eq(inventoryLocations.active, true))
+    .orderBy(asc(inventoryLocations.code));
 }
 
-export async function createInventoryLocation(input: { code: string; name: string; createdBy: string }) {
+export async function createInventoryLocation(input: {
+  code: string;
+  name: string;
+  createdBy: string;
+}) {
   try {
-    const [row] = await db.insert(inventoryLocations).values({ code: input.code.trim().toUpperCase(), name: input.name.trim(), createdBy: input.createdBy }).returning();
+    const [row] = await db
+      .insert(inventoryLocations)
+      .values({
+        code: input.code.trim().toUpperCase(),
+        name: input.name.trim(),
+        createdBy: input.createdBy,
+      })
+      .returning();
     return row;
   } catch (error) {
-    if (isUniqueViolation(error, "inventory_locations_code_uq")) throw new DuplicateInventoryLocationError();
+    if (isUniqueViolation(error, "inventory_locations_code_uq"))
+      throw new DuplicateInventoryLocationError();
     throw error;
   }
 }
 
 export async function setInventoryLocationActive(id: string, active: boolean) {
-  const [row] = await db.update(inventoryLocations).set({ active, updatedAt: new Date() }).where(eq(inventoryLocations.id, id)).returning();
+  const [row] = await db
+    .update(inventoryLocations)
+    .set({ active, updatedAt: new Date() })
+    .where(eq(inventoryLocations.id, id))
+    .returning();
   return row ?? null;
 }
 
 export async function inventoryRoleForUser(userId: string) {
-  const [row] = await db.select({ role: inventoryAccess.role }).from(inventoryAccess).where(eq(inventoryAccess.userId, userId)).limit(1);
+  const [row] = await db
+    .select({ role: inventoryAccess.role })
+    .from(inventoryAccess)
+    .where(eq(inventoryAccess.userId, userId))
+    .limit(1);
   return row?.role ?? null;
 }
 
 export async function listInventoryAccess() {
-  return db.select({ id: inventoryAccess.id, userId: inventoryAccess.userId, email: users.email, name: users.name,
-    role: inventoryAccess.role, createdAt: inventoryAccess.createdAt })
-    .from(inventoryAccess).innerJoin(users, eq(users.id, inventoryAccess.userId)).orderBy(asc(users.email));
+  return db
+    .select({
+      id: inventoryAccess.id,
+      userId: inventoryAccess.userId,
+      email: users.email,
+      name: users.name,
+      role: inventoryAccess.role,
+      createdAt: inventoryAccess.createdAt,
+    })
+    .from(inventoryAccess)
+    .innerJoin(users, eq(users.id, inventoryAccess.userId))
+    .orderBy(asc(users.email));
 }
 
-export async function grantInventoryAccess(input: { email: string; role: "viewer" | "operator" | "manager"; grantedBy: string }) {
-  const [account] = await db.select({ id: users.id }).from(users).where(eq(users.email, input.email.trim().toLowerCase())).limit(1);
+export async function grantInventoryAccess(input: {
+  email: string;
+  role: "viewer" | "operator" | "manager";
+  grantedBy: string;
+}) {
+  const [account] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, input.email.trim().toLowerCase()))
+    .limit(1);
   if (!account) throw new InventoryUserNotFoundError();
-  const [row] = await db.insert(inventoryAccess).values({ userId: account.id, role: input.role, grantedBy: input.grantedBy })
-    .onConflictDoUpdate({ target: inventoryAccess.userId, set: { role: input.role, grantedBy: input.grantedBy } }).returning();
+  const [row] = await db
+    .insert(inventoryAccess)
+    .values({ userId: account.id, role: input.role, grantedBy: input.grantedBy })
+    .onConflictDoUpdate({
+      target: inventoryAccess.userId,
+      set: { role: input.role, grantedBy: input.grantedBy },
+    })
+    .returning();
   return row;
 }
 
 export async function revokeInventoryAccess(id: string) {
-  const rows = await db.delete(inventoryAccess).where(eq(inventoryAccess.id, id)).returning({ id: inventoryAccess.id });
+  const rows = await db
+    .delete(inventoryAccess)
+    .where(eq(inventoryAccess.id, id))
+    .returning({ id: inventoryAccess.id });
   return rows.length > 0;
 }
 
 export async function applyInventoryOperation(payload: Record<string, unknown>, actorId: string) {
-  const result = await db.execute(sql`select apply_inventory_operation(${JSON.stringify(payload)}::jsonb, ${actorId}::uuid) as result`);
+  const result = await db.execute(
+    sql`select apply_inventory_operation(${JSON.stringify(payload)}::jsonb, ${actorId}::uuid) as result`,
+  );
   const rows = (result as { rows?: { result?: unknown }[] }).rows ?? [];
   const value = rows[0]?.result;
-  return typeof value === "string" ? JSON.parse(value) as Record<string, unknown> : (value ?? {}) as Record<string, unknown>;
+  return typeof value === "string"
+    ? (JSON.parse(value) as Record<string, unknown>)
+    : ((value ?? {}) as Record<string, unknown>);
 }
 
 // ── Products ────────────────────────────────────────────────────────────────
@@ -302,7 +475,9 @@ export async function listProductCategories() {
 export class DuplicateCategorySlugError extends Error {}
 export class CategoryInUseError extends Error {
   constructor(readonly productCount: number) {
-    super(`Cette catégorie contient encore ${productCount} référence(s). Déplacez-les avant de la supprimer.`);
+    super(
+      `Cette catégorie contient encore ${productCount} référence(s). Déplacez-les avant de la supprimer.`,
+    );
     this.name = "CategoryInUseError";
   }
 }
@@ -337,13 +512,18 @@ export async function createProductCategory(input: ProductCategoryInput) {
       .returning();
     return row;
   } catch (e) {
-    if (isUniqueViolation(e)) throw new DuplicateCategorySlugError("Cet identifiant de catégorie existe déjà.");
+    if (isUniqueViolation(e))
+      throw new DuplicateCategorySlugError("Cet identifiant de catégorie existe déjà.");
     throw e;
   }
 }
 
 export async function updateProductCategory(id: string, patch: Partial<ProductCategoryInput>) {
-  const [existing] = await db.select().from(productCategories).where(eq(productCategories.id, id)).limit(1);
+  const [existing] = await db
+    .select()
+    .from(productCategories)
+    .where(eq(productCategories.id, id))
+    .limit(1);
   if (!existing) return null;
   const values: Record<string, unknown> = {};
   if (patch.slug !== undefined) values.slug = patch.slug;
@@ -364,21 +544,32 @@ export async function updateProductCategory(id: string, patch: Partial<ProductCa
         d.update(productCategories).set(values).where(eq(productCategories.id, id)).returning(),
         d
           .update(products)
-          .set({ categorySlugs: sql`array_replace(${products.categorySlugs}, ${existing.slug}, ${patch.slug})` })
+          .set({
+            categorySlugs: sql`array_replace(${products.categorySlugs}, ${existing.slug}, ${patch.slug})`,
+          })
           .where(sql`${products.categorySlugs} @> ARRAY[${existing.slug}]::text[]`),
       ]);
       return row.at(0) ?? null;
     }
-    const [row] = await db.update(productCategories).set(values).where(eq(productCategories.id, id)).returning();
+    const [row] = await db
+      .update(productCategories)
+      .set(values)
+      .where(eq(productCategories.id, id))
+      .returning();
     return row ?? null;
   } catch (e) {
-    if (isUniqueViolation(e)) throw new DuplicateCategorySlugError("Cet identifiant de catégorie existe déjà.");
+    if (isUniqueViolation(e))
+      throw new DuplicateCategorySlugError("Cet identifiant de catégorie existe déjà.");
     throw e;
   }
 }
 
 export async function deleteProductCategory(id: string) {
-  const [existing] = await db.select().from(productCategories).where(eq(productCategories.id, id)).limit(1);
+  const [existing] = await db
+    .select()
+    .from(productCategories)
+    .where(eq(productCategories.id, id))
+    .limit(1);
   if (!existing) return null;
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -467,10 +658,18 @@ export async function listProductsPaged(query: ProductQuery) {
       .orderBy(...order)
       .limit(pageSize)
       .offset((page - 1) * pageSize),
-    db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(products)
+      .where(where),
   ]);
 
-  return { items: items.map(row => displayPhoto(describeProduct(row))), total: counted?.n ?? 0, page, pageSize };
+  return {
+    items: items.map((row) => displayPhoto(describeProduct(row))),
+    total: counted?.n ?? 0,
+    page,
+    pageSize,
+  };
 }
 
 /**
@@ -490,7 +689,9 @@ export async function countProductsByCategorySlug(): Promise<Record<string, numb
       ) s
      GROUP BY slug
   `);
-  const list = Array.isArray(rows) ? rows : ((rows as { rows?: { slug: string; n: number }[] }).rows ?? []);
+  const list = Array.isArray(rows)
+    ? rows
+    : ((rows as { rows?: { slug: string; n: number }[] }).rows ?? []);
   return Object.fromEntries(list.map((r) => [r.slug, Number(r.n)]));
 }
 
@@ -544,7 +745,12 @@ export async function getProductByCode(code: string) {
   const [row] = await db
     .select()
     .from(products)
-    .where(and(eq(products.active, true), or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code))))
+    .where(
+      and(
+        eq(products.active, true),
+        or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code)),
+      ),
+    )
     .limit(1);
   if (row) return detailPhotos(describeProduct(row));
 
@@ -591,7 +797,11 @@ export async function getProductByCode(code: string) {
       .where(
         and(
           eq(products.active, true),
-          or(eq(products.code, digits[1]), eq(products.stockCode, digits[1]), eq(products.nsn, digits[1])),
+          or(
+            eq(products.code, digits[1]),
+            eq(products.stockCode, digits[1]),
+            eq(products.nsn, digits[1]),
+          ),
         ),
       )
       .limit(1);
@@ -601,7 +811,11 @@ export async function getProductByCode(code: string) {
 }
 
 /** Références voisines (même rameau), pour la navigation de fiche en fiche. */
-export async function listRelatedProducts(categorySlug: string | null, excludeCode: string, limit = 4) {
+export async function listRelatedProducts(
+  categorySlug: string | null,
+  excludeCode: string,
+  limit = 4,
+) {
   const filters = [eq(products.active, true), sql`${products.code} <> ${excludeCode}`];
   if (categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${categorySlug}]::text[]`);
   const rows = await db
@@ -704,36 +918,56 @@ export type QuoteInput = {
 
 /** Only canonical public references can trigger an automatic customer email. */
 export async function catalogueQuoteParts(
-  items: { productCode: string; quantity: number }[], locale: string,
+  items: { productCode: string; quantity: number }[],
+  locale: string,
 ): Promise<RequestedPart[]> {
-  const codes = items.map(item => item.productCode);
+  const codes = items.map((item) => item.productCode);
   if (new Set(codes).size !== codes.length) return [];
   const names: Record<string, AnyColumn> = {
-    fr: products.nameFr, tr: products.nameTr, en: products.nameEn,
-    ar: products.nameAr, ru: products.nameRu, uk: products.nameUk,
+    fr: products.nameFr,
+    tr: products.nameTr,
+    en: products.nameEn,
+    ar: products.nameAr,
+    ru: products.nameRu,
+    uk: products.nameUk,
   };
-  const rows = await db.select({ id:products.id, code:products.code,
-    name:sql<string>`coalesce(nullif(${names[locale] ?? products.nameFr}, ''), ${products.nameFr})`,
-  }).from(products).where(and(eq(products.active, true), inArray(products.code, codes)));
+  const rows = await db
+    .select({
+      id: products.id,
+      code: products.code,
+      name: sql<string>`coalesce(nullif(${names[locale] ?? products.nameFr}, ''), ${products.nameFr})`,
+    })
+    .from(products)
+    .where(and(eq(products.active, true), inArray(products.code, codes)));
   if (rows.length !== items.length) return [];
-  const byCode = new Map(rows.map(row => [row.code, row]));
-  return items.map(item => ({ ...byCode.get(item.productCode)!, quantity:item.quantity }));
+  const byCode = new Map(rows.map((row) => [row.code, row]));
+  return items.map((item) => ({ ...byCode.get(item.productCode)!, quantity: item.quantity }));
 }
 
-export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false) {
+export async function createQuote(
+  input: QuoteInput,
+  parts: RequestedPart[] = [],
+  contactReceipt = false,
+) {
   const id = crypto.randomUUID();
   const values = {
-    id, fullName: input.fullName, company: input.company ?? null,
-    email: input.email.toLowerCase(), phone: input.phone ?? null, country: input.country ?? null,
-    productCode: input.productCode ?? null, quantity: input.quantity ?? null,
-    message: input.message, locale: input.locale,
+    id,
+    fullName: input.fullName,
+    company: input.company ?? null,
+    email: input.email.toLowerCase(),
+    phone: input.phone ?? null,
+    country: input.country ?? null,
+    productCode: input.productCode ?? null,
+    quantity: input.quantity ?? null,
+    message: input.message,
+    locale: input.locale,
   };
   if (!parts.length && !contactReceipt) {
     const [row] = await db.insert(quoteRequests).values(values).returning();
     return row;
   }
   // Either both the request and its durable receipt exist, or neither does.
-  const [[row]] = await atomic(d => [
+  const [[row]] = await atomic((d) => [
     d.insert(quoteRequests).values(values).returning(),
     d.insert(quoteMailQueue).values({ quoteId: id, items: parts }),
   ]);
@@ -803,7 +1037,9 @@ export async function recentReturnCount(email: string, minutes = 10) {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(returnRequests)
-    .where(and(eq(returnRequests.email, email.toLowerCase()), gte(returnRequests.createdAt, since)));
+    .where(
+      and(eq(returnRequests.email, email.toLowerCase()), gte(returnRequests.createdAt, since)),
+    );
   return row?.n ?? 0;
 }
 
@@ -863,14 +1099,16 @@ export async function createOrder(input: {
   items: NewOrderItem[];
   customerNote?: string | null;
 }) {
-  if (input.items.length === 0) throw new EmptyOrderError("La commande ne contient aucune référence.");
+  if (input.items.length === 0)
+    throw new EmptyOrderError("La commande ne contient aucune référence.");
 
   const ids = [...new Set(input.items.map((i) => i.productId))];
   const found = await db.select().from(products).where(inArray(products.id, ids));
   const byId = new Map(found.map((p) => [p.id, p]));
   for (const id of ids) {
     const p = byId.get(id);
-    if (!p || !p.active) throw new UnknownProductError("Une référence de la commande n'est plus disponible.");
+    if (!p || !p.active)
+      throw new UnknownProductError("Une référence de la commande n'est plus disponible.");
   }
 
   const lines = input.items.map((i) => {
@@ -900,7 +1138,10 @@ export async function createOrder(input: {
             customerNote: input.customerNote ?? null,
           })
           .returning(customerOrderColumns),
-        d.insert(orderItems).values(lines.map((l) => ({ orderId, ...l }))).returning(),
+        d
+          .insert(orderItems)
+          .values(lines.map((l) => ({ orderId, ...l })))
+          .returning(),
         d.insert(orderEvents).values({ orderId, status: "submitted", note: null }).returning(),
       ]);
       return orderRows[0];
@@ -913,7 +1154,8 @@ export async function createOrder(input: {
 }
 
 async function attachItems<T extends { id: string }>(rows: T[]) {
-  if (rows.length === 0) return rows.map((r) => ({ ...r, items: [] as (typeof orderItems.$inferSelect)[] }));
+  if (rows.length === 0)
+    return rows.map((r) => ({ ...r, items: [] as (typeof orderItems.$inferSelect)[] }));
   const ids = rows.map((r) => r.id);
   const items = await db.select().from(orderItems).where(inArray(orderItems.orderId, ids));
   const byOrder = new Map<string, (typeof orderItems.$inferSelect)[]>();
@@ -926,8 +1168,11 @@ async function attachItems<T extends { id: string }>(rows: T[]) {
 }
 
 export async function hasClientPurchase(userId: string) {
-  const rows = await db.select({ id: orders.id }).from(orders)
-    .where(and(eq(orders.userId, userId), inArray(orders.status, purchaseStatuses))).limit(1);
+  const rows = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(and(eq(orders.userId, userId), inArray(orders.status, purchaseStatuses)))
+    .limit(1);
   return rows.length > 0;
 }
 
@@ -971,50 +1216,119 @@ export async function getOrderForUser(id: string, userId: string) {
 // A path alone cannot prove ownership. Check both the exact indexed object
 // and the owning order in one query, including for administrator downloads.
 export async function canReadOrderFile(key: string, user: { id: string; role: string }) {
-  const parts = /^orders\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/[a-z0-9][a-z0-9._-]{0,180}$/i.exec(key);
+  const parts =
+    /^orders\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/[a-z0-9][a-z0-9._-]{0,180}$/i.exec(
+      key,
+    );
   if (!parts || parts[0] !== key) return false;
-  const rows = await db.select({ id: orderDocuments.id })
+  const rows = await db
+    .select({ id: orderDocuments.id })
     .from(orderDocuments)
     .innerJoin(orders, eq(orderDocuments.orderId, orders.id))
-    .where(and(
-      eq(orders.id, parts[1]),
-      eq(orderDocuments.storageKey, key),
-      user.role === "admin" ? undefined : eq(orders.userId, user.id),
-    )).limit(1);
+    .where(
+      and(
+        eq(orders.id, parts[1]),
+        eq(orderDocuments.storageKey, key),
+        user.role === "admin" ? undefined : eq(orders.userId, user.id),
+      ),
+    )
+    .limit(1);
   return rows.length > 0;
 }
 
 export async function privateOrderPhoto(id: string, user: { id: string; role: string }) {
-  const [row] = await db.select({ bytes: orderDocuments.privateJpeg })
-    .from(orderDocuments).innerJoin(orders, eq(orders.id, orderDocuments.orderId))
-    .where(and(eq(orderDocuments.id, id), user.role === "admin" ? undefined : eq(orders.userId, user.id)))
+  const [row] = await db
+    .select({ bytes: orderDocuments.privateJpeg })
+    .from(orderDocuments)
+    .innerJoin(orders, eq(orders.id, orderDocuments.orderId))
+    .where(
+      and(
+        eq(orderDocuments.id, id),
+        user.role === "admin" ? undefined : eq(orders.userId, user.id),
+      ),
+    )
     .limit(1);
   return row?.bytes ?? null;
 }
 
 export async function listOrderDocuments(orderId: string) {
-  const rows = await db.select({ id: orderDocuments.id, orderId: orderDocuments.orderId, kind: orderDocuments.kind,
-    hasPhoto: sql<boolean>`${orderDocuments.privateJpeg} IS NOT NULL`,
-    title: orderDocuments.title, fileName: orderDocuments.fileName, storageKey: orderDocuments.storageKey,
-    size: orderDocuments.size, contentType: orderDocuments.contentType, locale: orderDocuments.locale,
-    createdAt: orderDocuments.createdAt })
-    .from(orderDocuments).where(eq(orderDocuments.orderId, orderId)).orderBy(asc(orderDocuments.createdAt));
-  return rows.map(({ storageKey, hasPhoto, ...document }) => ({ ...document,
-    url: hasPhoto ? `/media/order-photo-${document.id}` : storageKey ? `/app-storage/${storageKey}` : null }));
+  const rows = await db
+    .select({
+      id: orderDocuments.id,
+      orderId: orderDocuments.orderId,
+      kind: orderDocuments.kind,
+      hasPhoto: sql<boolean>`${orderDocuments.privateJpeg} IS NOT NULL`,
+      title: orderDocuments.title,
+      fileName: orderDocuments.fileName,
+      storageKey: orderDocuments.storageKey,
+      size: orderDocuments.size,
+      contentType: orderDocuments.contentType,
+      locale: orderDocuments.locale,
+      createdAt: orderDocuments.createdAt,
+    })
+    .from(orderDocuments)
+    .where(eq(orderDocuments.orderId, orderId))
+    .orderBy(asc(orderDocuments.createdAt));
+  return rows.map(({ storageKey, hasPhoto, ...document }) => ({
+    ...document,
+    url: hasPhoto
+      ? `/media/order-photo-${document.id}`
+      : storageKey
+        ? `/app-storage/${storageKey}`
+        : null,
+  }));
 }
 
-export async function createOrderPhoto(input: { orderId: string; title: string; fileName: string; storageKey: string; size: number; contentType: string; locale: string; uploadedBy: string; jpeg?: Buffer }) {
-  const [order] = await db.select({ id: orders.id, reference: orders.reference }).from(orders).where(eq(orders.id, input.orderId)).limit(1);
+export async function createOrderPhoto(input: {
+  orderId: string;
+  title: string;
+  fileName: string;
+  storageKey: string;
+  size: number;
+  contentType: string;
+  locale: string;
+  uploadedBy: string;
+  jpeg?: Buffer;
+}) {
+  const [order] = await db
+    .select({ id: orders.id, reference: orders.reference })
+    .from(orders)
+    .where(eq(orders.id, input.orderId))
+    .limit(1);
   if (!order) return null;
-  const [row] = await db.insert(orderDocuments).values({ orderId: input.orderId, kind: "transport",
-    title: input.title, fileName: input.fileName, storageKey: input.jpeg ? null : input.storageKey,
-    privateJpeg: input.jpeg, size: input.size, contentType: input.contentType, locale: input.locale, uploadedBy: input.uploadedBy })
-    .returning({ id: orderDocuments.id, orderId: orderDocuments.orderId, kind: orderDocuments.kind,
-      title: orderDocuments.title, fileName: orderDocuments.fileName, storageKey: orderDocuments.storageKey,
-      size: orderDocuments.size, contentType: orderDocuments.contentType, locale: orderDocuments.locale,
-      createdAt: orderDocuments.createdAt, generated: orderDocuments.generated, uploadedBy: orderDocuments.uploadedBy });
-  return { ...row, orderReference: order.reference,
-    url: input.jpeg ? `/media/order-photo-${row.id}` : `/app-storage/${input.storageKey}` };
+  const [row] = await db
+    .insert(orderDocuments)
+    .values({
+      orderId: input.orderId,
+      kind: "transport",
+      title: input.title,
+      fileName: input.fileName,
+      storageKey: input.jpeg ? null : input.storageKey,
+      privateJpeg: input.jpeg,
+      size: input.size,
+      contentType: input.contentType,
+      locale: input.locale,
+      uploadedBy: input.uploadedBy,
+    })
+    .returning({
+      id: orderDocuments.id,
+      orderId: orderDocuments.orderId,
+      kind: orderDocuments.kind,
+      title: orderDocuments.title,
+      fileName: orderDocuments.fileName,
+      storageKey: orderDocuments.storageKey,
+      size: orderDocuments.size,
+      contentType: orderDocuments.contentType,
+      locale: orderDocuments.locale,
+      createdAt: orderDocuments.createdAt,
+      generated: orderDocuments.generated,
+      uploadedBy: orderDocuments.uploadedBy,
+    });
+  return {
+    ...row,
+    orderReference: order.reference,
+    url: input.jpeg ? `/media/order-photo-${row.id}` : `/app-storage/${input.storageKey}`,
+  };
 }
 
 export async function listAllOrders(status?: string) {
@@ -1039,7 +1353,11 @@ export async function listAllOrders(status?: string) {
         .leftJoin(users, eq(orders.userId, users.id))
         .orderBy(desc(orders.createdAt));
 
-  const flat = rows.map((r) => ({ ...r.order, customerEmail: r.customerEmail, customerName: r.customerName }));
+  const flat = rows.map((r) => ({
+    ...r.order,
+    customerEmail: r.customerEmail,
+    customerName: r.customerName,
+  }));
   return attachItems(flat);
 }
 
@@ -1102,7 +1420,9 @@ export async function updateOrderStatus(input: {
   const row = rows[0];
   if (!row) throw new OrderNotFoundError("Commande introuvable.");
   if (row.transitioned !== true) {
-    throw new OrderStatusTransitionError("Étape invalide : passez d’abord à l’étape suivante du parcours de commande.");
+    throw new OrderStatusTransitionError(
+      "Étape invalide : passez d’abord à l’étape suivante du parcours de commande.",
+    );
   }
   const { transitioned: _transitioned, ...updated } = row;
   return updated as typeof orders.$inferSelect;
@@ -1122,7 +1442,13 @@ export async function orderStats() {
 /** Contact details of the customer who owns an order (for status e-mails). */
 export async function getOrderCustomerEmail(orderId: string) {
   const [row] = await db
-    .select({ id: users.id, email: users.email, name: users.name, phone: users.phone, locale: users.locale })
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      phone: users.phone,
+      locale: users.locale,
+    })
     .from(orders)
     .innerJoin(users, eq(orders.userId, users.id))
     .where(eq(orders.id, orderId))
@@ -1131,20 +1457,50 @@ export async function getOrderCustomerEmail(orderId: string) {
 }
 
 export async function getNotificationPreferences(userId: string) {
-  const [row] = await db.select().from(userNotificationPreferences).where(eq(userNotificationPreferences.userId, userId)).limit(1);
-  return row ?? { userId, emailEnabled: true, whatsappEnabled: false, whatsappPhone: null, whatsappConsentAt: null, updatedAt: null };
+  const [row] = await db
+    .select()
+    .from(userNotificationPreferences)
+    .where(eq(userNotificationPreferences.userId, userId))
+    .limit(1);
+  return (
+    row ?? {
+      userId,
+      emailEnabled: true,
+      whatsappEnabled: false,
+      whatsappPhone: null,
+      whatsappConsentAt: null,
+      updatedAt: null,
+    }
+  );
 }
 
-export async function saveNotificationPreferences(input: { userId: string; emailEnabled: boolean; whatsappEnabled: boolean; whatsappPhone?: string | null }) {
-  const [row] = await db.insert(userNotificationPreferences).values({ userId: input.userId,
-    emailEnabled: input.emailEnabled, whatsappEnabled: input.whatsappEnabled,
-    whatsappPhone: input.whatsappEnabled ? input.whatsappPhone ?? null : null,
-    whatsappConsentAt: input.whatsappEnabled ? new Date() : null, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: userNotificationPreferences.userId, set: {
-      emailEnabled: input.emailEnabled, whatsappEnabled: input.whatsappEnabled,
-      whatsappPhone: input.whatsappEnabled ? input.whatsappPhone ?? null : null,
-      whatsappConsentAt: input.whatsappEnabled ? new Date() : null, updatedAt: new Date(),
-    } }).returning();
+export async function saveNotificationPreferences(input: {
+  userId: string;
+  emailEnabled: boolean;
+  whatsappEnabled: boolean;
+  whatsappPhone?: string | null;
+}) {
+  const [row] = await db
+    .insert(userNotificationPreferences)
+    .values({
+      userId: input.userId,
+      emailEnabled: input.emailEnabled,
+      whatsappEnabled: input.whatsappEnabled,
+      whatsappPhone: input.whatsappEnabled ? (input.whatsappPhone ?? null) : null,
+      whatsappConsentAt: input.whatsappEnabled ? new Date() : null,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: userNotificationPreferences.userId,
+      set: {
+        emailEnabled: input.emailEnabled,
+        whatsappEnabled: input.whatsappEnabled,
+        whatsappPhone: input.whatsappEnabled ? (input.whatsappPhone ?? null) : null,
+        whatsappConsentAt: input.whatsappEnabled ? new Date() : null,
+        updatedAt: new Date(),
+      },
+    })
+    .returning();
   return row;
 }
 
@@ -1317,11 +1673,16 @@ export async function getActiveProductsByIds(ids: string[]) {
     .from(products)
     .where(and(inArray(products.id, ids), eq(products.active, true)));
   const byId = new Map(rows.map((row) => [row.id, row]));
-  return ids.map((id) => byId.get(id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((row): row is NonNullable<typeof row> => Boolean(row));
 }
 
 // ── Comptes / profil (CLI-02, ADM-02) ───────────────────────────────────────
-export async function updateUserProfile(userId: string, patch: { name?: string | null; phone?: string | null; company?: string | null }) {
+export async function updateUserProfile(
+  userId: string,
+  patch: { name?: string | null; phone?: string | null; company?: string | null },
+) {
   const [row] = await db
     .update(users)
     .set({
@@ -1335,7 +1696,11 @@ export async function updateUserProfile(userId: string, patch: { name?: string |
 }
 
 export async function setUserPasswordHash(userId: string, passwordHash: string) {
-  const [row] = await db.update(users).set({ passwordHash }).where(eq(users.id, userId)).returning();
+  const [row] = await db
+    .update(users)
+    .set({ passwordHash })
+    .where(eq(users.id, userId))
+    .returning();
   return row ?? null;
 }
 
@@ -1361,13 +1726,19 @@ export async function setUserRole(id: string, role: "user" | "admin") {
 }
 
 export async function countAdmins() {
-  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.role, "admin"));
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(users)
+    .where(eq(users.role, "admin"));
   return r?.n ?? 0;
 }
 
 // ── Favoris (CLI-07) ────────────────────────────────────────────────────────
 export async function listFavoriteProductIds(userId: string) {
-  const rows = await db.select({ productId: favorites.productId }).from(favorites).where(eq(favorites.userId, userId));
+  const rows = await db
+    .select({ productId: favorites.productId })
+    .from(favorites)
+    .where(eq(favorites.userId, userId));
   return rows.map((r) => r.productId);
 }
 
@@ -1401,15 +1772,22 @@ export async function addFavorite(userId: string, productId: string) {
 }
 
 export async function removeFavorite(userId: string, productId: string) {
-  await db.delete(favorites).where(and(eq(favorites.userId, userId), eq(favorites.productId, productId)));
+  await db
+    .delete(favorites)
+    .where(and(eq(favorites.userId, userId), eq(favorites.productId, productId)));
   return true;
 }
 
 // ── Réinitialisation de mot de passe (CLI-03) ───────────────────────────────
 export async function createPasswordReset(userId: string, tokenHash: string, expiresAt: Date) {
   // Invalider les jetons précédents non utilisés pour ce compte.
-  await db.delete(passwordResets).where(and(eq(passwordResets.userId, userId), sql`${passwordResets.usedAt} is null`));
-  const [row] = await db.insert(passwordResets).values({ userId, tokenHash, expiresAt }).returning();
+  await db
+    .delete(passwordResets)
+    .where(and(eq(passwordResets.userId, userId), sql`${passwordResets.usedAt} is null`));
+  const [row] = await db
+    .insert(passwordResets)
+    .values({ userId, tokenHash, expiresAt })
+    .returning();
   return row;
 }
 
@@ -1441,9 +1819,14 @@ export async function listProductsAdminPaged(query: {
   const filters = [];
   if (query.status === "active") filters.push(eq(products.active, true));
   else if (query.status === "inactive") filters.push(eq(products.active, false));
-  if (query.imageStatus === "missing") filters.push(or(isNull(products.imageKey), sql`btrim(coalesce(${products.imageKey}, '')) = ''`)!);
-  else if (query.imageStatus === "present") filters.push(sql`btrim(coalesce(${products.imageKey}, '')) <> ''`);
-  if (query.categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
+  if (query.imageStatus === "missing")
+    filters.push(
+      or(isNull(products.imageKey), sql`btrim(coalesce(${products.imageKey}, '')) = ''`)!,
+    );
+  else if (query.imageStatus === "present")
+    filters.push(sql`btrim(coalesce(${products.imageKey}, '')) <> ''`);
+  if (query.categorySlug)
+    filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
   if (query.missing) {
     const column = {
       tr: products.nameTr,
@@ -1472,12 +1855,25 @@ export async function listProductsAdminPaged(query: {
   }
   const where = filters.length ? and(...filters) : undefined;
   const [items, [counted]] = await Promise.all([
-    db.select().from(products).where(where).orderBy(asc(products.sortOrder), asc(products.code)).limit(pageSize).offset((page - 1) * pageSize),
-    db.select({ n: sql<number>`count(*)::int` }).from(products).where(where),
+    db
+      .select()
+      .from(products)
+      .where(where)
+      .orderBy(asc(products.sortOrder), asc(products.code))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(products)
+      .where(where),
   ]);
   // The editor must keep the stored value, including null, when saving other fields.
-  return { items: items.map(item => ({ ...item, previewImageKey: displayPhoto(item).imageKey })),
-    total: counted?.n ?? 0, page, pageSize };
+  return {
+    items: items.map((item) => ({ ...item, previewImageKey: displayPhoto(item).imageKey })),
+    total: counted?.n ?? 0,
+    page,
+    pageSize,
+  };
 }
 
 /** Fiches du catalogue portant un nom dans chaque langue (écran admin). */
@@ -1498,7 +1894,10 @@ export async function productTranslationStats() {
   return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0 };
 }
 
-export async function bulkUpdateProducts(ids: string[], patch: { active?: boolean; categorySlugs?: string[] }) {
+export async function bulkUpdateProducts(
+  ids: string[],
+  patch: { active?: boolean; categorySlugs?: string[] },
+) {
   if (!ids.length) return 0;
   const set: Record<string, unknown> = {};
   if (patch.active !== undefined) set.active = patch.active;
@@ -1515,7 +1914,10 @@ export async function bulkDeleteProducts(ids: string[]) {
 }
 
 // ── Commandes client paginées + recherche (CLI-04) ───────────────────────────
-export async function listOrdersByUserPaged(userId: string, query: { status?: string; term?: string; page?: number; pageSize?: number }) {
+export async function listOrdersByUserPaged(
+  userId: string,
+  query: { status?: string; term?: string; page?: number; pageSize?: number },
+) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, query.pageSize ?? 10));
   const filters = [eq(orders.userId, userId)];
@@ -1526,14 +1928,28 @@ export async function listOrdersByUserPaged(userId: string, query: { status?: st
   }
   const where = and(...filters);
   const [rows, [counted]] = await Promise.all([
-    db.select(customerOrderColumns).from(orders).where(where).orderBy(desc(orders.createdAt)).limit(pageSize).offset((page - 1) * pageSize),
-    db.select({ n: sql<number>`count(*)::int` }).from(orders).where(where),
+    db
+      .select(customerOrderColumns)
+      .from(orders)
+      .where(where)
+      .orderBy(desc(orders.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(where),
   ]);
   const withItems = await attachItems(rows);
   return { items: withItems, total: counted?.n ?? 0, page, pageSize };
 }
 
-export async function listAllOrdersPaged(query: { status?: string; term?: string; page?: number; pageSize?: number }) {
+export async function listAllOrdersPaged(query: {
+  status?: string;
+  term?: string;
+  page?: number;
+  pageSize?: number;
+}) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(100, Math.max(1, query.pageSize ?? 25));
   const filters = [];
@@ -1558,7 +1974,11 @@ export async function listAllOrdersPaged(query: { status?: string; term?: string
       .leftJoin(users, eq(orders.userId, users.id))
       .where(where),
   ]);
-  const flat = rows.map((r) => ({ ...r.order, customerEmail: r.customerEmail, customerName: r.customerName }));
+  const flat = rows.map((r) => ({
+    ...r.order,
+    customerEmail: r.customerEmail,
+    customerName: r.customerName,
+  }));
   const withItems = await attachItems(flat);
   return { items: withItems, total: counted?.n ?? 0, page, pageSize };
 }
@@ -1572,46 +1992,106 @@ export async function listAccountQuotes(accountId: string) {
   const rows = await db
     .select({ request: quoteRequests, items: quoteMailQueue.items })
     .from(quoteRequests)
-    .innerJoin(users, and(eq(users.id, accountId), eq(quoteRequests.email, sql`lower(${users.email})`)))
+    .innerJoin(
+      users,
+      and(eq(users.id, accountId), eq(quoteRequests.email, sql`lower(${users.email})`)),
+    )
     .leftJoin(quoteMailQueue, eq(quoteMailQueue.quoteId, quoteRequests.id))
     .orderBy(desc(quoteRequests.createdAt))
     .limit(100);
-  return rows.map(({request, items}) => ({...request, items}));
+  return rows.map(({ request, items }) => ({ ...request, items }));
 }
 
-export async function listQuotesFiltered(query: { status?: string; term?: string; limit?: number }) {
+export async function listQuotesFiltered(query: {
+  status?: string;
+  term?: string;
+  limit?: number;
+}) {
   const filters = [];
   if (query.status && query.status !== "all") filters.push(eq(quoteRequests.status, query.status));
   if (query.term?.trim()) {
     const t = `%${query.term.trim()}%`;
-    filters.push(or(ilike(quoteRequests.fullName, t), ilike(quoteRequests.email, t), ilike(quoteRequests.productCode, t), ilike(quoteRequests.company, t), ilike(quoteRequests.message, t))!);
+    filters.push(
+      or(
+        ilike(quoteRequests.fullName, t),
+        ilike(quoteRequests.email, t),
+        ilike(quoteRequests.productCode, t),
+        ilike(quoteRequests.company, t),
+        ilike(quoteRequests.message, t),
+      )!,
+    );
   }
   const where = filters.length ? and(...filters) : undefined;
-  const rows = await db.select({request:quoteRequests, followUp:{
-    items:quoteMailQueue.items, receiptAt:quoteMailQueue.receiptAt,
-    result:quoteMailQueue.result, dueAt:quoteMailQueue.dueAt, completedAt:quoteMailQueue.completedAt,
-  }}).from(quoteRequests).leftJoin(quoteMailQueue,eq(quoteMailQueue.quoteId,quoteRequests.id))
-    .where(where).orderBy(desc(quoteRequests.createdAt)).limit(query.limit ?? 200);
-  return rows.map(({request,followUp}) => ({...request,followUp}));
+  const rows = await db
+    .select({
+      request: quoteRequests,
+      followUp: {
+        items: quoteMailQueue.items,
+        receiptAt: quoteMailQueue.receiptAt,
+        result: quoteMailQueue.result,
+        dueAt: quoteMailQueue.dueAt,
+        completedAt: quoteMailQueue.completedAt,
+      },
+    })
+    .from(quoteRequests)
+    .leftJoin(quoteMailQueue, eq(quoteMailQueue.quoteId, quoteRequests.id))
+    .where(where)
+    .orderBy(desc(quoteRequests.createdAt))
+    .limit(query.limit ?? 200);
+  return rows.map(({ request, followUp }) => ({ ...request, followUp }));
 }
 
 export async function listProductPriceHistory(term?: string) {
   const search = term?.trim();
   const where = search
-    ? or(ilike(products.code, `%${search}%`), ilike(products.stockCode, `%${search}%`), ilike(products.nsn, `%${search}%`), ilike(products.nameFr, `%${search}%`))
+    ? or(
+        ilike(products.code, `%${search}%`),
+        ilike(products.stockCode, `%${search}%`),
+        ilike(products.nsn, `%${search}%`),
+        ilike(products.nameFr, `%${search}%`),
+      )
     : undefined;
-  return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
-    name: products.nameFr, amount: productPrices.amount, currency: productPrices.currency,
-    validFrom: productPrices.validFrom, validUntil: productPrices.validUntil, note: productPrices.note,
-    createdAt: productPrices.createdAt })
-    .from(productPrices).innerJoin(products, eq(products.id, productPrices.productId))
-    .where(where).orderBy(desc(productPrices.validFrom), asc(products.code)).limit(300);
+  return db
+    .select({
+      id: productPrices.id,
+      productId: productPrices.productId,
+      code: products.code,
+      name: products.nameFr,
+      amount: productPrices.amount,
+      currency: productPrices.currency,
+      validFrom: productPrices.validFrom,
+      validUntil: productPrices.validUntil,
+      note: productPrices.note,
+      createdAt: productPrices.createdAt,
+    })
+    .from(productPrices)
+    .innerJoin(products, eq(products.id, productPrices.productId))
+    .where(where)
+    .orderBy(desc(productPrices.validFrom), asc(products.code))
+    .limit(300);
 }
 
-export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; createdBy: string }) {
+export async function createProductPrice(input: {
+  productCode: string;
+  amount: string;
+  currency: string;
+  validFrom: string;
+  validUntil?: string | null;
+  note?: string | null;
+  createdBy: string;
+}) {
   const code = input.productCode.trim();
-  const [product] = await db.select({ id: products.id, code: products.code }).from(products)
-    .where(or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code), eq(products.partNumber, code)))
+  const [product] = await db
+    .select({ id: products.id, code: products.code })
+    .from(products)
+    .where(
+      or(
+        eq(products.code, code),
+        eq(products.stockCode, code),
+        eq(products.nsn, code),
+        eq(products.partNumber, code),
+      ),
+    )
     .limit(1);
   if (!product) return null;
 
@@ -1619,26 +2099,46 @@ export async function createProductPrice(input: { productCode: string; amount: s
   // d'exclusion de la base tranche en cas de saisies simultanées : `atomic`
   // n'autorise pas à lire un résultat pour décider de la requête suivante, et
   // deux admins peuvent enregistrer deux prix au même instant.
-  const overlap = await db.select({ id: productPrices.id }).from(productPrices).where(and(
-    eq(productPrices.productId, product.id), eq(productPrices.currency, input.currency),
-    or(isNull(productPrices.validUntil), gte(productPrices.validUntil, input.validFrom)),
-    ...(input.validUntil ? [lte(productPrices.validFrom, input.validUntil)] : []),
-  )).limit(1);
+  const overlap = await db
+    .select({ id: productPrices.id })
+    .from(productPrices)
+    .where(
+      and(
+        eq(productPrices.productId, product.id),
+        eq(productPrices.currency, input.currency),
+        or(isNull(productPrices.validUntil), gte(productPrices.validUntil, input.validFrom)),
+        ...(input.validUntil ? [lte(productPrices.validFrom, input.validUntil)] : []),
+      ),
+    )
+    .limit(1);
   if (overlap.length) {
-    throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
+    throw new ProductPriceOverlapError(
+      "Une période de prix de cette devise chevauche déjà ces dates pour la référence.",
+    );
   }
 
   try {
     const [rows] = await atomic((d) => [
-      d.insert(productPrices).values({ productId: product.id, amount: input.amount,
-        currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil || null,
-        note: input.note || null, createdBy: input.createdBy }).returning(),
+      d
+        .insert(productPrices)
+        .values({
+          productId: product.id,
+          amount: input.amount,
+          currency: input.currency,
+          validFrom: input.validFrom,
+          validUntil: input.validUntil || null,
+          note: input.note || null,
+          createdBy: input.createdBy,
+        })
+        .returning(),
     ]);
     return { ...rows[0], productCode: product.code };
   } catch (e) {
     // Deux saisies simultanées : la seconde arrive après la première.
     if (isExclusionViolation(e)) {
-      throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
+      throw new ProductPriceOverlapError(
+        "Une période de prix de cette devise chevauche déjà ces dates pour la référence.",
+      );
     }
     throw e;
   }
@@ -1649,13 +2149,33 @@ function isExclusionViolation(e: unknown): boolean {
   return Boolean(e && typeof e === "object" && (e as { code?: string }).code === "23P01");
 }
 
-export async function getActivePriceForCode(code: string, onDate = new Date().toISOString().slice(0, 10)) {
+export async function getActivePriceForCode(
+  code: string,
+  onDate = new Date().toISOString().slice(0, 10),
+) {
   const normalized = code.trim();
-  const [row] = await db.select({ amount: productPrices.amount, currency: productPrices.currency,
-    productCode: products.code }).from(products).innerJoin(productPrices, eq(productPrices.productId, products.id))
-    .where(and(or(eq(products.code, normalized), eq(products.stockCode, normalized), eq(products.nsn, normalized), eq(products.partNumber, normalized)),
-      lte(productPrices.validFrom, onDate), or(isNull(productPrices.validUntil), gte(productPrices.validUntil, onDate))))
-    .orderBy(desc(productPrices.validFrom)).limit(1);
+  const [row] = await db
+    .select({
+      amount: productPrices.amount,
+      currency: productPrices.currency,
+      productCode: products.code,
+    })
+    .from(products)
+    .innerJoin(productPrices, eq(productPrices.productId, products.id))
+    .where(
+      and(
+        or(
+          eq(products.code, normalized),
+          eq(products.stockCode, normalized),
+          eq(products.nsn, normalized),
+          eq(products.partNumber, normalized),
+        ),
+        lte(productPrices.validFrom, onDate),
+        or(isNull(productPrices.validUntil), gte(productPrices.validUntil, onDate)),
+      ),
+    )
+    .orderBy(desc(productPrices.validFrom))
+    .limit(1);
   return row ?? null;
 }
 
@@ -1665,24 +2185,52 @@ export async function getQuoteById(id: string) {
 }
 
 export async function markQuotationEmail(id: string, publishedAt: Date, emailId: string) {
-  await db.update(quoteRequests).set({ quotationEmailId: emailId })
+  await db
+    .update(quoteRequests)
+    .set({ quotationEmailId: emailId })
     .where(and(eq(quoteRequests.id, id), eq(quoteRequests.quotationSentAt, publishedAt)));
 }
 
-export async function saveQuoteResponse(input: { id: string; amount: string; currency: string; validUntil: string; note?: string | null; emailId?: string | null }) {
-  const [row] = await db.update(quoteRequests).set({ quotationUnitPrice: input.amount,
-    quotationCurrency: input.currency, quotationValidUntil: input.validUntil,
-    quotationAdminNote: input.note || null, quotationSentAt: new Date(), quotationEmailId: input.emailId || null,
-    status: "quoted" }).where(eq(quoteRequests.id, input.id)).returning();
+export async function saveQuoteResponse(input: {
+  id: string;
+  amount: string;
+  currency: string;
+  validUntil: string;
+  note?: string | null;
+  emailId?: string | null;
+}) {
+  const [row] = await db
+    .update(quoteRequests)
+    .set({
+      quotationUnitPrice: input.amount,
+      quotationCurrency: input.currency,
+      quotationValidUntil: input.validUntil,
+      quotationAdminNote: input.note || null,
+      quotationSentAt: new Date(),
+      quotationEmailId: input.emailId || null,
+      status: "quoted",
+    })
+    .where(eq(quoteRequests.id, input.id))
+    .returning();
   return row ?? null;
 }
 
-export async function listReviewsFiltered(query: { status?: string; term?: string; limit?: number }) {
+export async function listReviewsFiltered(query: {
+  status?: string;
+  term?: string;
+  limit?: number;
+}) {
   const filters = [];
   if (query.status && query.status !== "all") filters.push(eq(productReviews.status, query.status));
   if (query.term?.trim()) {
     const t = `%${query.term.trim()}%`;
-    filters.push(or(ilike(productReviews.authorName, t), ilike(productReviews.body, t), ilike(products.code, t))!);
+    filters.push(
+      or(
+        ilike(productReviews.authorName, t),
+        ilike(productReviews.body, t),
+        ilike(products.code, t),
+      )!,
+    );
   }
   const where = filters.length ? and(...filters) : undefined;
   return db
@@ -1704,12 +2252,23 @@ export async function listReviewsFiltered(query: { status?: string; term?: strin
     .limit(query.limit ?? 200);
 }
 
-export async function listTransfersFiltered(query: { status?: string; term?: string; limit?: number }) {
+export async function listTransfersFiltered(query: {
+  status?: string;
+  term?: string;
+  limit?: number;
+}) {
   const filters = [];
-  if (query.status && query.status !== "all") filters.push(eq(transferNotices.status, query.status));
+  if (query.status && query.status !== "all")
+    filters.push(eq(transferNotices.status, query.status));
   if (query.term?.trim()) {
     const t = `%${query.term.trim()}%`;
-    filters.push(or(ilike(transferNotices.payerName, t), ilike(transferNotices.orderReference, t), ilike(users.email, t))!);
+    filters.push(
+      or(
+        ilike(transferNotices.payerName, t),
+        ilike(transferNotices.orderReference, t),
+        ilike(users.email, t),
+      )!,
+    );
   }
   const where = filters.length ? and(...filters) : undefined;
   return db
@@ -1735,22 +2294,29 @@ export async function listTransfersFiltered(query: { status?: string; term?: str
 export async function listNewsletterFiltered(term?: string) {
   if (!term?.trim()) return listNewsletterSubscribers(500);
   const t = `%${term.trim()}%`;
-  return db.select().from(newsletterSubscribers).where(ilike(newsletterSubscribers.email, t)).orderBy(desc(newsletterSubscribers.createdAt)).limit(500);
+  return db
+    .select()
+    .from(newsletterSubscribers)
+    .where(ilike(newsletterSubscribers.email, t))
+    .orderBy(desc(newsletterSubscribers.createdAt))
+    .limit(500);
 }
 
 export async function getAdminAnalytics() {
-  const [counts] = await db.select({
-    products: sql<number>`(select count(*)::int from products)`,
-    activeProducts: sql<number>`(select count(*)::int from products where active)`,
-    orders: sql<number>`(select count(*)::int from orders)`,
-    pendingOrders: sql<number>`(select count(*)::int from orders where status in ('submitted','review','production'))`,
-    quotes: sql<number>`(select count(*)::int from quote_requests)`,
-    newQuotes: sql<number>`(select count(*)::int from quote_requests where status = 'new')`,
-    users: sql<number>`(select count(*)::int from users)`,
-    reviews: sql<number>`(select count(*)::int from product_reviews where status = 'new')`,
-    transfers: sql<number>`(select count(*)::int from transfer_notices where status = 'new')`,
-    subscribers: sql<number>`(select count(*)::int from newsletter_subscribers)`,
-  }).from(sql`(select 1) x`);
+  const [counts] = await db
+    .select({
+      products: sql<number>`(select count(*)::int from products)`,
+      activeProducts: sql<number>`(select count(*)::int from products where active)`,
+      orders: sql<number>`(select count(*)::int from orders)`,
+      pendingOrders: sql<number>`(select count(*)::int from orders where status in ('submitted','review','production'))`,
+      quotes: sql<number>`(select count(*)::int from quote_requests)`,
+      newQuotes: sql<number>`(select count(*)::int from quote_requests where status = 'new')`,
+      users: sql<number>`(select count(*)::int from users)`,
+      reviews: sql<number>`(select count(*)::int from product_reviews where status = 'new')`,
+      transfers: sql<number>`(select count(*)::int from transfer_notices where status = 'new')`,
+      subscribers: sql<number>`(select count(*)::int from newsletter_subscribers)`,
+    })
+    .from(sql`(select 1) x`);
 
   const top = await db
     .select({ code: orderItems.productCode, qty: sql<number>`sum(${orderItems.quantity})::int` })
@@ -1760,7 +2326,10 @@ export async function getAdminAnalytics() {
     .limit(8);
 
   const trend = await db
-    .select({ day: sql<string>`to_char(${orders.createdAt}, 'YYYY-MM-DD')`, n: sql<number>`count(*)::int` })
+    .select({
+      day: sql<string>`to_char(${orders.createdAt}, 'YYYY-MM-DD')`,
+      n: sql<number>`count(*)::int`,
+    })
     .from(orders)
     .where(gte(orders.createdAt, new Date(Date.now() - 30 * 86400_000)))
     .groupBy(sql`to_char(${orders.createdAt}, 'YYYY-MM-DD')`)
@@ -1792,32 +2361,46 @@ export async function writeAudit(input: {
 export async function listAudit(limit = 200) {
   return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(limit);
 }
-export async function registerPushDevice(input: { userId: string; token: string; app: "stock" | "client" }) {
-  const [row] = await db.insert(pushDevices).values({
-    userId: input.userId,
-    token: input.token,
-    app: input.app,
-    platform: "android",
-    updatedAt: new Date(),
-  }).onConflictDoUpdate({
-    target: pushDevices.token,
-    set: { userId: input.userId, app: input.app, platform: "android", updatedAt: new Date() },
-  }).returning({ id: pushDevices.id });
+export async function registerPushDevice(input: {
+  userId: string;
+  token: string;
+  app: "stock" | "client";
+}) {
+  const [row] = await db
+    .insert(pushDevices)
+    .values({
+      userId: input.userId,
+      token: input.token,
+      app: input.app,
+      platform: "android",
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: pushDevices.token,
+      set: { userId: input.userId, app: input.app, platform: "android", updatedAt: new Date() },
+    })
+    .returning({ id: pushDevices.id });
   return { ok: Boolean(row) };
 }
 
 export async function unregisterPushDevice(userId: string, token: string) {
-  await db.delete(pushDevices).where(and(eq(pushDevices.userId, userId), eq(pushDevices.token, token)));
+  await db
+    .delete(pushDevices)
+    .where(and(eq(pushDevices.userId, userId), eq(pushDevices.token, token)));
   return { ok: true };
 }
 
 export async function listPushDevicesForUser(userId: string, app?: "client" | "stock") {
-  return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
+  return db
+    .select({ id: pushDevices.id, token: pushDevices.token })
+    .from(pushDevices)
     .where(and(eq(pushDevices.userId, userId), app ? eq(pushDevices.app, app) : undefined));
 }
 
 export async function listAdminPushDevices() {
-  return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
+  return db
+    .select({ id: pushDevices.id, token: pushDevices.token })
+    .from(pushDevices)
     .innerJoin(users, eq(pushDevices.userId, users.id))
     .where(and(eq(users.role, "admin"), eq(pushDevices.app, "stock")));
 }
@@ -1827,7 +2410,10 @@ export async function removePushDevicesById(ids: string[]) {
 }
 
 export async function findUserIdByEmail(email: string) {
-  const [row] = await db.select({ id: users.id }).from(users)
-    .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`).limit(1);
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`)
+    .limit(1);
   return row?.id ?? null;
 }

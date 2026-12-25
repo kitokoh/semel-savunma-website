@@ -40,70 +40,87 @@ vi.mock("./db", () => ({
   listAccountQuotes: accountRequests,
   listInventoryBalances: vi.fn(async () => []),
   listInventoryAccess: vi.fn(async () => []),
-  applyInventoryOperation: vi.fn(async () => ({movementId: "11111111-1111-4111-8111-111111111111"})),
-  getQuoteById: vi.fn(async (id:string) => ({id,email:"buyer@example.org",fullName:"Buyer",productCode:"REF-01"})),
-  saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
+  applyInventoryOperation: vi.fn(async () => ({
+    movementId: "11111111-1111-4111-8111-111111111111",
+  })),
+  getQuoteById: vi.fn(async (id: string) => ({
+    id,
+    email: "buyer@example.org",
+    fullName: "Buyer",
+    productCode: "REF-01",
+  })),
+  saveQuoteResponse: vi.fn(async () => ({ quotationSentAt: new Date() })),
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
   writeAudit: vi.fn(),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
-  catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
-    items.map(item => ({...item, code:item.productCode, name:"Référence test", id:"test"}))),
+  catalogueQuoteParts: vi.fn(async (items: { productCode: string; quantity: number }[]) =>
+    items.map((item) => ({ ...item, code: item.productCode, name: "Référence test", id: "test" })),
+  ),
   createQuote: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111" })),
-    markQuoteEmail: vi.fn(async () => undefined),
-    recentQuoteCount: vi.fn(async () => 0),
-    listQuotes: vi.fn(async () => []),
-    quoteStats: vi.fn(async () => ({ new: 0, read: 0, quoted: 0, closed: 0 })),
-    listOrdersByUser: vi.fn(async () => []),
-    countOrdersByUser: vi.fn(async () => 0),
-    listAllOrders: vi.fn(async () => []),
-    orderStats: vi.fn(async () => ({})),
-    listActiveProducts: vi.fn(async () => []),
-    listFeaturedProducts: vi.fn(async () => []),
-    getActiveProductsByIds: vi.fn(async () => []),
-    listAllProducts: vi.fn(async () => []),
-    searchActiveProducts: vi.fn(async () => []),
-    getOrderCustomerEmail: vi.fn(async () => null),
-    getOrderById: vi.fn(async () => null),
-    createOrder: vi.fn(async () => ({ id: "o-1", reference: "SS-2026-0001" })),
-    updateOrderStatus: vi.fn(async () => undefined),
-    addOrderEvent: vi.fn(async () => undefined),
-    listOrderEvents: vi.fn(async () => []),
-    updateQuoteStatus: vi.fn(async () => undefined),
-    createProduct: vi.fn(async () => ({ id: "p-1" })),
-    updateProduct: vi.fn(async () => undefined),
-    deleteProduct: vi.fn(async () => undefined),
-    listProductCategories: vi.fn(async () => [
-      {
-        id: "c-1",
-        slug: "m-1117-serisi",
-        nameTr: "M-1117 Serisi",
-        nameFr: "M-1117 Series",
-        nameEn: "M-1117 Series",
-        nameAr: "M-1117",
-        nameRu: null,
-        nameUk: null,
-        imageKey: null,
-        sortOrder: 0,
-      },
-    ]),
-    countProductsByCategorySlug: vi.fn(async () => ({ "m-1117-serisi": 3 })),
-    createProductCategory: vi.fn(async (input: Record<string, unknown>) => ({ id: "c-2", ...input })),
-    updateProductCategory: vi.fn(async (id: string, patch: Record<string, unknown>) => ({
-      id,
-      slug: patch.slug ?? "m-1117-serisi",
-      nameTr: patch.nameTr ?? "M-1117 Serisi",
-      nameFr: patch.nameFr ?? "M-1117 Series",
-      nameEn: patch.nameEn ?? "M-1117 Series",
-      nameAr: patch.nameAr ?? "M-1117",
-    })),
-    deleteProductCategory: vi.fn(async (id: string) => ({ id, slug: "m-1117-serisi", nameTr: "M-1117 Serisi" })),
-    DuplicateCategorySlugError: class DuplicateCategorySlugError extends Error {},
-    CategoryInUseError: class CategoryInUseError extends Error {},
-  }));
+  markQuoteEmail: vi.fn(async () => undefined),
+  recentQuoteCount: vi.fn(async () => 0),
+  listQuotes: vi.fn(async () => []),
+  quoteStats: vi.fn(async () => ({ new: 0, read: 0, quoted: 0, closed: 0 })),
+  listOrdersByUser: vi.fn(async () => []),
+  countOrdersByUser: vi.fn(async () => 0),
+  listAllOrders: vi.fn(async () => []),
+  orderStats: vi.fn(async () => ({})),
+  listActiveProducts: vi.fn(async () => []),
+  listFeaturedProducts: vi.fn(async () => []),
+  getActiveProductsByIds: vi.fn(async () => []),
+  listAllProducts: vi.fn(async () => []),
+  searchActiveProducts: vi.fn(async () => []),
+  getOrderCustomerEmail: vi.fn(async () => null),
+  getOrderById: vi.fn(async () => null),
+  createOrder: vi.fn(async () => ({ id: "o-1", reference: "SS-2026-0001" })),
+  updateOrderStatus: vi.fn(async () => undefined),
+  addOrderEvent: vi.fn(async () => undefined),
+  listOrderEvents: vi.fn(async () => []),
+  updateQuoteStatus: vi.fn(async () => undefined),
+  createProduct: vi.fn(async () => ({ id: "p-1" })),
+  updateProduct: vi.fn(async () => undefined),
+  deleteProduct: vi.fn(async () => undefined),
+  listProductCategories: vi.fn(async () => [
+    {
+      id: "c-1",
+      slug: "m-1117-serisi",
+      nameTr: "M-1117 Serisi",
+      nameFr: "M-1117 Series",
+      nameEn: "M-1117 Series",
+      nameAr: "M-1117",
+      nameRu: null,
+      nameUk: null,
+      imageKey: null,
+      sortOrder: 0,
+    },
+  ]),
+  countProductsByCategorySlug: vi.fn(async () => ({ "m-1117-serisi": 3 })),
+  createProductCategory: vi.fn(async (input: Record<string, unknown>) => ({ id: "c-2", ...input })),
+  updateProductCategory: vi.fn(async (id: string, patch: Record<string, unknown>) => ({
+    id,
+    slug: patch.slug ?? "m-1117-serisi",
+    nameTr: patch.nameTr ?? "M-1117 Serisi",
+    nameFr: patch.nameFr ?? "M-1117 Series",
+    nameEn: patch.nameEn ?? "M-1117 Series",
+    nameAr: patch.nameAr ?? "M-1117",
+  })),
+  deleteProductCategory: vi.fn(async (id: string) => ({
+    id,
+    slug: "m-1117-serisi",
+    nameTr: "M-1117 Serisi",
+  })),
+  DuplicateCategorySlugError: class DuplicateCategorySlugError extends Error {},
+  CategoryInUseError: class CategoryInUseError extends Error {},
+}));
 
 vi.mock("./services/integration-settings", () => ({
-  readIntegration: vi.fn(async (provider) => ({ provider, settings: {}, secret: null, updatedAt: null })),
+  readIntegration: vi.fn(async (provider) => ({
+    provider,
+    settings: {},
+    secret: null,
+    updatedAt: null,
+  })),
   saveIntegration: vi.fn(),
   listIntegrationStatuses: vi.fn(),
 }));
@@ -128,9 +145,18 @@ it("restricts catalogue labels, photos and settings to authorized roles", async 
     await expect(studio.labels()).rejects.toMatchObject({ code });
     await expect(studio.lookup(["2520010615766"])).rejects.toMatchObject({ code });
     await expect(studio.status()).rejects.toMatchObject({ code });
-    await expect(studio.prepare({image:"A".repeat(80),codes:["2520010615766"],labels:false,mode:"ai"})).rejects.toMatchObject({code});
+    await expect(
+      studio.prepare({
+        image: "A".repeat(80),
+        codes: ["2520010615766"],
+        labels: false,
+        mode: "ai",
+      }),
+    ).rejects.toMatchObject({ code });
   }
-  await expect(makeCaller(admin).catalogueStudio.configure({model:"gpt-image-2",remove:true})).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(
+    makeCaller(admin).catalogueStudio.configure({ model: "gpt-image-2", remove: true }),
+  ).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
 
 it("reads public version metadata only for authenticated administrators", async () => {
@@ -151,7 +177,8 @@ describe("inventory permissions on mobile", () => {
   const movement = {
     operationId: "55555555-5555-4555-8555-555555555555",
     productId: "66666666-6666-4666-8666-666666666666",
-    action: "receipt" as const, quantity: 10,
+    action: "receipt" as const,
+    quantity: 10,
   };
 
   it.each([
@@ -161,38 +188,44 @@ describe("inventory permissions on mobile", () => {
     ["operator", client, "operator", null],
     ["manager", client, "manager", null],
     ["admin", admin, null, null],
-  ] as const)("checks access to balances, movements and grants for %s", async (name, context, role, denied) => {
-    const db = await import("./db");
-    inventoryRole.mockResolvedValue(role);
-    const api = makeCaller(context).inventory;
-    if (denied) {
-      await expect(api.balances({})).rejects.toMatchObject({code:denied});
-      expect(db.listInventoryBalances).not.toHaveBeenCalled();
-    } else {
-      await expect(api.balances({offset:200})).resolves.toEqual([]);
-      expect(db.listInventoryBalances).toHaveBeenCalledWith(undefined, 150, 200);
-    }
-    if (denied || role === "viewer") {
-      await expect(api.record(movement)).rejects.toMatchObject({code:denied ?? "FORBIDDEN"});
-      expect(db.applyInventoryOperation).not.toHaveBeenCalled();
-    } else {
-      await expect(api.record(movement)).resolves.toHaveProperty("movementId");
-      expect(db.applyInventoryOperation).toHaveBeenCalledWith({...movement,serialCodes:[]}, name === "admin" ? "admin-1" : "user-1");
-    }
-    if (role === "manager" || name === "admin") {
-      await expect(api.access()).resolves.toEqual([]);
-    } else {
-      await expect(api.access()).rejects.toMatchObject({code:denied ?? "FORBIDDEN"});
-      expect(db.listInventoryAccess).not.toHaveBeenCalled();
-    }
-  });
+  ] as const)(
+    "checks access to balances, movements and grants for %s",
+    async (name, context, role, denied) => {
+      const db = await import("./db");
+      inventoryRole.mockResolvedValue(role);
+      const api = makeCaller(context).inventory;
+      if (denied) {
+        await expect(api.balances({})).rejects.toMatchObject({ code: denied });
+        expect(db.listInventoryBalances).not.toHaveBeenCalled();
+      } else {
+        await expect(api.balances({ offset: 200 })).resolves.toEqual([]);
+        expect(db.listInventoryBalances).toHaveBeenCalledWith(undefined, 150, 200);
+      }
+      if (denied || role === "viewer") {
+        await expect(api.record(movement)).rejects.toMatchObject({ code: denied ?? "FORBIDDEN" });
+        expect(db.applyInventoryOperation).not.toHaveBeenCalled();
+      } else {
+        await expect(api.record(movement)).resolves.toHaveProperty("movementId");
+        expect(db.applyInventoryOperation).toHaveBeenCalledWith(
+          { ...movement, serialCodes: [] },
+          name === "admin" ? "admin-1" : "user-1",
+        );
+      }
+      if (role === "manager" || name === "admin") {
+        await expect(api.access()).resolves.toEqual([]);
+      } else {
+        await expect(api.access()).rejects.toMatchObject({ code: denied ?? "FORBIDDEN" });
+        expect(db.listInventoryAccess).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("checks the current role again before replaying a movement", async () => {
     const db = await import("./db");
     inventoryRole.mockResolvedValueOnce("operator").mockResolvedValue(null);
     const api = makeCaller(client).inventory;
-    await expect(api.me()).resolves.toMatchObject({role:"operator"});
-    await expect(api.record(movement)).rejects.toMatchObject({code:"FORBIDDEN"});
+    await expect(api.me()).resolves.toMatchObject({ role: "operator" });
+    await expect(api.record(movement)).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(db.applyInventoryOperation).not.toHaveBeenCalled();
   });
 });
@@ -202,44 +235,74 @@ describe("customer quote history", () => {
   const owner = { ...client, user: { id: "customer", email, role: "user" } as never };
   const basic = {
     id: "11111111-1111-4111-8111-111111111111",
-    createdAt: new Date("2026-02-01T12:00:00Z"), status: "new",
-    productCode: null, quantity: null, quotationSentAt: null,
-    quotationUnitPrice: "12.00", quotationCurrency: "EUR", quotationValidUntil: "2000-01-01",
+    createdAt: new Date("2026-02-01T12:00:00Z"),
+    status: "new",
+    productCode: null,
+    quantity: null,
+    quotationSentAt: null,
+    quotationUnitPrice: "12.00",
+    quotationCurrency: "EUR",
+    quotationValidUntil: "2000-01-01",
     quotationAdminNote: "Private draft",
   };
 
   it("returns every requested line without unpublished offer data or internal ids", async () => {
-    accountRequests.mockResolvedValueOnce([{...basic, items: [
-      {id:"internal-a",code:"A",name:"First",quantity:3,price:"12.00"},
-      {id:"internal-b",code:"B",name:"Second",quantity:2},
-    ]}]);
-    const result = await makeCaller(owner).quotes.mineByEmail({email:email.toUpperCase()});
+    accountRequests.mockResolvedValueOnce([
+      {
+        ...basic,
+        items: [
+          { id: "internal-a", code: "A", name: "First", quantity: 3, price: "12.00" },
+          { id: "internal-b", code: "B", name: "Second", quantity: 2 },
+        ],
+      },
+    ]);
+    const result = await makeCaller(owner).quotes.mineByEmail({ email: email.toUpperCase() });
     expect(accountRequests).toHaveBeenCalledWith("customer");
     expect(result).toHaveLength(1);
     expect(result[0].items).toEqual([
-      {productCode:"A",name:"First",quantity:3},
-      {productCode:"B",name:"Second",quantity:2},
+      { productCode: "A", name: "First", quantity: 3 },
+      { productCode: "B", name: "Second", quantity: 2 },
     ]);
     expect(result[0]).toMatchObject({
-      productCode:null, quantity:null, quotationUnitPrice:null, quotationCurrency:null,
-      quotationValidUntil:null, quotationNote:null, expired:false,
+      productCode: null,
+      quantity: null,
+      quotationUnitPrice: null,
+      quotationCurrency: null,
+      quotationValidUntil: null,
+      quotationNote: null,
+      expired: false,
     });
   });
 
   it("retains free-form requests and legacy published single-line offers", async () => {
     accountRequests.mockResolvedValueOnce([
-      {...basic, items:null},
-      {...basic, items:null, productCode:"OLD-1", quantity:"4", quotationSentAt:new Date(), quotationAdminNote:"Published"},
+      { ...basic, items: null },
+      {
+        ...basic,
+        items: null,
+        productCode: "OLD-1",
+        quantity: "4",
+        quotationSentAt: new Date(),
+        quotationAdminNote: "Published",
+      },
     ]);
-    const [contact,offer] = await makeCaller(owner).quotes.mineByEmail({email});
+    const [contact, offer] = await makeCaller(owner).quotes.mineByEmail({ email });
     expect(contact.items).toEqual([]);
-    expect(offer.items).toEqual([{productCode:"OLD-1",name:null,quantity:"4"}]);
-    expect(offer).toMatchObject({quotationNote:"Published", quotationUnitPrice:"12.00", expired:true});
+    expect(offer.items).toEqual([{ productCode: "OLD-1", name: null, quantity: "4" }]);
+    expect(offer).toMatchObject({
+      quotationNote: "Published",
+      quotationUnitPrice: "12.00",
+      expired: true,
+    });
   });
 
   it("does not query another customer's requests or allow access without a session", async () => {
-    await expect(makeCaller(owner).quotes.mineByEmail({email:"other@example.org"})).resolves.toEqual([]);
-    await expect(makeCaller(anonymous).quotes.mineByEmail({email})).rejects.toMatchObject({code:"UNAUTHORIZED"});
+    await expect(
+      makeCaller(owner).quotes.mineByEmail({ email: "other@example.org" }),
+    ).resolves.toEqual([]);
+    await expect(makeCaller(anonymous).quotes.mineByEmail({ email })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
     expect(accountRequests).not.toHaveBeenCalled();
   });
 });
@@ -258,11 +321,16 @@ beforeEach(() => {
 });
 
 it("publishes the quotation in the account even when email fails", async () => {
-  const {saveQuoteResponse}=await import("./db");
-  const offer={id:"11111111-1111-4111-8111-111111111111",amount:"25.00",currency:"EUR" as const,validUntil:"2099-01-01"};
-  const result=await makeCaller(admin).quotes.sendQuotation(offer);
+  const { saveQuoteResponse } = await import("./db");
+  const offer = {
+    id: "11111111-1111-4111-8111-111111111111",
+    amount: "25.00",
+    currency: "EUR" as const,
+    validUntil: "2099-01-01",
+  };
+  const result = await makeCaller(admin).quotes.sendQuotation(offer);
   expect(saveQuoteResponse).toHaveBeenCalledWith(expect.objectContaining(offer));
-  expect(result).toMatchObject({published:true,sent:false});
+  expect(result).toMatchObject({ published: true, sent: false });
 });
 
 describe("quotes.submit", () => {
@@ -316,8 +384,14 @@ describe("quotes.submit", () => {
 
   it("accepts name and email alone with validated lines and ignores client pricing", async () => {
     const result = await makeCaller(anonymous).quotes.submit({
-      fullName:"Test Buyer", email:"test@example.org",
-      items:[{productCode:"REF-01", quantity:3, amount:"0.01"} as {productCode:string; quantity:number}],
+      fullName: "Test Buyer",
+      email: "test@example.org",
+      items: [
+        { productCode: "REF-01", quantity: 3, amount: "0.01" } as {
+          productCode: string;
+          quantity: number;
+        },
+      ],
     });
     expect(result).not.toHaveProperty("amount");
     const [request, parts] = vi.mocked(createQuote).mock.calls[0];
@@ -328,8 +402,12 @@ describe("quotes.submit", () => {
   it("refuses invalid selections before saving or notifying", async () => {
     const { catalogueQuoteParts } = await import("./db");
     vi.mocked(catalogueQuoteParts).mockResolvedValueOnce([]);
-    await expect(makeCaller(anonymous).quotes.submit({...VALID_QUOTE,
-      items:[{productCode:"invalid", quantity:1}]})).rejects.toMatchObject({code:"BAD_REQUEST"});
+    await expect(
+      makeCaller(anonymous).quotes.submit({
+        ...VALID_QUOTE,
+        items: [{ productCode: "invalid", quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(createQuote).not.toHaveBeenCalled();
     expect(sendQuoteNotification).not.toHaveBeenCalled();
   });
@@ -414,7 +492,9 @@ describe("products.categories (admin)", () => {
   };
 
   it("refuses a non-admin caller", async () => {
-    const err = await makeCaller(client).products.categoriesAdmin().catch((e) => e);
+    const err = await makeCaller(client)
+      .products.categoriesAdmin()
+      .catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("FORBIDDEN");
   });
@@ -434,8 +514,12 @@ describe("products.categories (admin)", () => {
 
   it("maps a duplicate slug to CONFLICT", async () => {
     const q = await import("./db");
-    vi.mocked(q.createProductCategory).mockRejectedValueOnce(new q.DuplicateCategorySlugError("déjà pris"));
-    const err = await makeCaller(admin).products.createCategory(CATEGORY).catch((e) => e);
+    vi.mocked(q.createProductCategory).mockRejectedValueOnce(
+      new q.DuplicateCategorySlugError("déjà pris"),
+    );
+    const err = await makeCaller(admin)
+      .products.createCategory(CATEGORY)
+      .catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("CONFLICT");
   });
@@ -453,7 +537,10 @@ describe("products.categories (admin)", () => {
   it("saves an edited category and writes an audit line", async () => {
     const q = await import("./db");
     const row = await makeCaller(admin)
-      .products.updateCategory({ id: "11111111-1111-4111-8111-111111111111", patch: { nameFr: "Série M113" } })
+      .products.updateCategory({
+        id: "11111111-1111-4111-8111-111111111111",
+        patch: { nameFr: "Série M113" },
+      })
       .catch((e) => e);
     expect(row).toMatchObject({ nameFr: "Série M113" });
     expect(q.writeAudit).toHaveBeenCalledWith(
@@ -462,17 +549,24 @@ describe("products.categories (admin)", () => {
   });
 });
 
-describe("Dedicated administrator",()=>{
+describe("Dedicated administrator", () => {
   const ownerId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const owner = { ...admin, user: { id: ownerId, role: "admin", email: "owner@example.org" } as never };
+  const owner = {
+    ...admin,
+    user: { id: ownerId, role: "admin", email: "owner@example.org" } as never,
+  };
   const promotion = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", role: "admin" } as const;
 
   it("rejects anonymous, client, inventory and ordinary admin role changes before writing", async () => {
     const q = await import("./db");
     vi.stubEnv("SUPER_ADMIN_ID", ownerId);
     try {
-      await expect(makeCaller(anonymous).admin.setUserRole(promotion)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-      await expect(makeCaller(admin).admin.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(makeCaller(anonymous).admin.setUserRole(promotion)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+      await expect(makeCaller(admin).admin.setUserRole(promotion)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
       for (const role of [null, "viewer", "operator", "manager"]) {
         inventoryRole.mockResolvedValueOnce(role);
         const api = makeCaller(client);
@@ -481,7 +575,9 @@ describe("Dedicated administrator",()=>{
         await expect(api.admin.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
       }
       vi.stubEnv("SUPER_ADMIN_ID", "user-1");
-      await expect(makeCaller(client).admin.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(makeCaller(client).admin.setUserRole(promotion)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
       expect(q.setUserRole).not.toHaveBeenCalled();
       expect(q.writeAudit).not.toHaveBeenCalled();
     } finally {
@@ -494,44 +590,60 @@ describe("Dedicated administrator",()=>{
     vi.stubEnv("SUPER_ADMIN_ID", ownerId);
     try {
       const api = makeCaller(owner).admin;
-      await expect(api.setUserRole({ id: ownerId, role: "user" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(api.setUserRole({ id: ownerId, role: "user" })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
       await expect(api.setUserRole(promotion)).resolves.toEqual(promotion);
       vi.stubEnv("SUPER_ADMIN_ID", "");
       await expect(api.setUserRole(promotion)).rejects.toMatchObject({ code: "FORBIDDEN" });
       expect(q.setUserRole).toHaveBeenCalledTimes(1);
       expect(q.setUserRole).toHaveBeenCalledWith(promotion.id, "admin");
       expect(q.writeAudit).toHaveBeenCalledTimes(1);
-      expect(q.writeAudit).toHaveBeenCalledWith(expect.objectContaining({
-        actorId: ownerId, action: "user.role", entity: "user",
-        entityId: promotion.id, after: { role: "admin" },
-      }));
+      expect(q.writeAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: ownerId,
+          action: "user.role",
+          entity: "user",
+          entityId: promotion.id,
+          after: { role: "admin" },
+        }),
+      );
     } finally {
       vi.unstubAllEnvs();
     }
   });
 
-  it("requires both the admin role and the configured id",async()=>{
-    vi.stubEnv("SUPER_ADMIN_ID","admin-1");
-    try{
-      await expect(makeCaller(client).admin.privileges()).rejects.toMatchObject({code:"FORBIDDEN"});
-      expect(await makeCaller(admin).admin.privileges()).toEqual({superAdmin:true});
-      vi.stubEnv("SUPER_ADMIN_ID","");
-      expect(await makeCaller(admin).admin.privileges()).toEqual({superAdmin:false});
-      await expect(makeCaller(admin).admin.setUserRole({id:"11111111-1111-4111-8111-111111111111",role:"admin"})).rejects.toMatchObject({code:"FORBIDDEN"});
-    }finally{vi.unstubAllEnvs()}
+  it("requires both the admin role and the configured id", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+    try {
+      await expect(makeCaller(client).admin.privileges()).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      expect(await makeCaller(admin).admin.privileges()).toEqual({ superAdmin: true });
+      vi.stubEnv("SUPER_ADMIN_ID", "");
+      expect(await makeCaller(admin).admin.privileges()).toEqual({ superAdmin: false });
+      await expect(
+        makeCaller(admin).admin.setUserRole({
+          id: "11111111-1111-4111-8111-111111111111",
+          role: "admin",
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
 describe("Blog permissions", () => {
   it("requires an authenticated session for the editorial dashboard", async () => {
-    await expect(makeCaller(anonymous).blog.adminList()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(makeCaller(anonymous).blog.adminList()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
   });
   it("denies editorial access to a customer", async () => {
     await expect(makeCaller(client).blog.adminList()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
-
-
 
 vi.mock("./services/production-backups", () => ({
   productionBackupStatus: vi.fn(async (canManage: boolean) => ({ canManage })),
@@ -540,52 +652,85 @@ vi.mock("./services/production-backups", () => ({
 
 describe("Production backup integration permissions", () => {
   it("does not expose history to anonymous users or customers", async () => {
-    await expect(makeCaller(anonymous).integrations.productionBackupStatus()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    await expect(makeCaller(client).integrations.productionBackupStatus()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(makeCaller(anonymous).integrations.productionBackupStatus()).rejects.toMatchObject(
+      { code: "UNAUTHORIZED" },
+    );
+    await expect(makeCaller(client).integrations.productionBackupStatus()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
 
   it("lets admins view status and restricts changes to the designated super administrator", async () => {
     vi.stubEnv("SUPER_ADMIN_ID", "");
     try {
-      expect(await makeCaller(admin).integrations.productionBackupStatus()).toMatchObject({ canManage: false });
-      await expect(makeCaller(admin).integrations.setProductionBackupEnabled({ enabled: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await makeCaller(admin).integrations.productionBackupStatus()).toMatchObject({
+        canManage: false,
+      });
+      await expect(
+        makeCaller(admin).integrations.setProductionBackupEnabled({ enabled: true }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
       vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
-      expect(await makeCaller(admin).integrations.productionBackupStatus()).toMatchObject({ canManage: true });
-      expect(await makeCaller(admin).integrations.setProductionBackupEnabled({ enabled: true })).toEqual({ enabled: true });
+      expect(await makeCaller(admin).integrations.productionBackupStatus()).toMatchObject({
+        canManage: true,
+      });
+      expect(
+        await makeCaller(admin).integrations.setProductionBackupEnabled({ enabled: true }),
+      ).toEqual({ enabled: true });
     } finally {
       vi.unstubAllEnvs();
     }
   });
 });
-describe("communication boundaries",()=>{
-  it("requires a session to read activity",async()=>{
-    await expect(makeCaller(anonymous).activity()).rejects.toMatchObject({code:"UNAUTHORIZED"});
+describe("communication boundaries", () => {
+  it("requires a session to read activity", async () => {
+    await expect(makeCaller(anonymous).activity()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
-  it("does not allow clients to send desk mail",async()=>{
-    await expect(makeCaller(client).quotes.reply({id:"11111111-1111-4111-8111-111111111111",message:"test"})).rejects.toMatchObject({code:"FORBIDDEN"});
+  it("does not allow clients to send desk mail", async () => {
+    await expect(
+      makeCaller(client).quotes.reply({
+        id: "11111111-1111-4111-8111-111111111111",
+        message: "test",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
-  it("rejects a recipient override even for admins",async()=>{
-    await expect(makeCaller(admin).quotes.reply({id:"11111111-1111-4111-8111-111111111111",message:"test",...{to:"x@example.org"}})).rejects.toMatchObject({code:"BAD_REQUEST"});
+  it("rejects a recipient override even for admins", async () => {
+    await expect(
+      makeCaller(admin).quotes.reply({
+        id: "11111111-1111-4111-8111-111111111111",
+        message: "test",
+        ...{ to: "x@example.org" },
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
-  it("blocks customer campaign drafts",async()=>{
-    await expect(makeCaller(client).campaignDraft({template:"news"})).rejects.toMatchObject({code:"FORBIDDEN"});
+  it("blocks customer campaign drafts", async () => {
+    await expect(makeCaller(client).campaignDraft({ template: "news" })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
 });
 
 describe("local email draft entry point", () => {
   it("keeps both generation and deployment status restricted to administrators", async () => {
-    await expect(makeCaller(anonymous).integrations.localMailDraftStatus()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    await expect(makeCaller(client).integrations.localMailDraftStatus()).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(makeCaller(client).integrations.localMailDraft({ notes: "Synthetic test", locale: "en" }))
-      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(makeCaller(anonymous).integrations.localMailDraftStatus()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(makeCaller(client).integrations.localMailDraftStatus()).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(
+      makeCaller(client).integrations.localMailDraft({ notes: "Synthetic test", locale: "en" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("is fail-closed when the local worker is not explicitly enabled", async () => {
     vi.stubEnv("SEMEL_LOCAL_MAIL_DRAFTS_ENABLED", "false");
     try {
-      await expect(makeCaller(admin).integrations.localMailDraftStatus()).resolves.toEqual({ configured: false });
-      await expect(makeCaller(admin).integrations.localMailDraft({ notes: "Synthetic test", locale: "en" }))
-        .rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+      await expect(makeCaller(admin).integrations.localMailDraftStatus()).resolves.toEqual({
+        configured: false,
+      });
+      await expect(
+        makeCaller(admin).integrations.localMailDraft({ notes: "Synthetic test", locale: "en" }),
+      ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -593,20 +738,36 @@ describe("local email draft entry point", () => {
 });
 
 describe("external Mailbox drafts", () => {
-  const input = { provider: "openrouter", locale: "fr", notes: "Confirmer la réception.", externalConsent: true } as const;
+  const input = {
+    provider: "openrouter",
+    locale: "fr",
+    notes: "Confirmer la réception.",
+    externalConsent: true,
+  } as const;
 
   it("keeps configuration status and draft actions for admins only", async () => {
-    await expect(makeCaller(anonymous).integrations.cloudMailDraftStatus()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    await expect(makeCaller(client).integrations.cloudMailDraft(input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(makeCaller(anonymous).integrations.cloudMailDraftStatus()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(makeCaller(client).integrations.cloudMailDraft(input)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
 
   it("fails without configured opt-in and rejects addresses before any external request", async () => {
     vi.stubEnv("SEMEL_MAIL_DRAFT_OPENROUTER_FREE_ZDR", "false");
     try {
       const caller = makeCaller(admin);
-      await expect(caller.integrations.cloudMailDraftStatus()).resolves.toHaveProperty("openrouter", false);
-      await expect(caller.integrations.cloudMailDraft(input)).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-      await expect(caller.integrations.cloudMailDraft({ ...input, notes: "quelquun@example.test" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.integrations.cloudMailDraftStatus()).resolves.toHaveProperty(
+        "openrouter",
+        false,
+      );
+      await expect(caller.integrations.cloudMailDraft(input)).rejects.toMatchObject({
+        code: "PRECONDITION_FAILED",
+      });
+      await expect(
+        caller.integrations.cloudMailDraft({ ...input, notes: "quelquun@example.test" }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -614,23 +775,48 @@ describe("external Mailbox drafts", () => {
 });
 
 describe("administrative API-key settings", () => {
-  const action = { provider: "groq", action: "enable", key: "gsk_fake_only_router_test", freeOnly: true, zeroRetention: true } as const;
+  const action = {
+    provider: "groq",
+    action: "enable",
+    key: "gsk_fake_only_router_test",
+    freeOnly: true,
+    zeroRetention: true,
+  } as const;
 
   it("allows only the configured super-admin to write, and never returns the secret", async () => {
     vi.stubEnv("SUPER_ADMIN_ID", "other-id");
     try {
       const caller = makeCaller(admin);
-      await expect(makeCaller(client).integrations.cloudMailProviderSettings()).rejects.toMatchObject({ code: "FORBIDDEN" });
-      await expect(caller.integrations.cloudMailProviderSettings()).resolves.toMatchObject({ canManage: false });
-      await expect(caller.integrations.updateCloudMailProvider(action)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(
+        makeCaller(client).integrations.cloudMailProviderSettings(),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(caller.integrations.cloudMailProviderSettings()).resolves.toMatchObject({
+        canManage: false,
+      });
+      await expect(caller.integrations.updateCloudMailProvider(action)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
       expect(saveIntegration).not.toHaveBeenCalled();
 
       vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
-      const row = { provider: "maildraft.groq" as const, settings: { enabled: "true", freeOnly: "true", zeroRetention: "true" }, secret: action.key, updatedAt: new Date(0) };
+      const row = {
+        provider: "maildraft.groq" as const,
+        settings: { enabled: "true", freeOnly: "true", zeroRetention: "true" },
+        secret: action.key,
+        updatedAt: new Date(0),
+      };
       vi.mocked(readIntegration).mockResolvedValueOnce(row);
-      await expect(caller.integrations.updateCloudMailProvider(action))
-        .resolves.toEqual({ enabled: true, configured: true, source: "admin" });
-      expect(saveIntegration).toHaveBeenCalledWith({ provider: "maildraft.groq", secret: action.key, settings: row.settings, updatedBy: "admin-1" });
+      await expect(caller.integrations.updateCloudMailProvider(action)).resolves.toEqual({
+        enabled: true,
+        configured: true,
+        source: "admin",
+      });
+      expect(saveIntegration).toHaveBeenCalledWith({
+        provider: "maildraft.groq",
+        secret: action.key,
+        settings: row.settings,
+        updatedBy: "admin-1",
+      });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -642,13 +828,23 @@ describe("administrative API-key settings", () => {
     vi.stubEnv("SEMEL_MAIL_DRAFT_GROQ_KEY", "gsk_fake_only_environment");
     try {
       const caller = makeCaller(admin);
-      vi.mocked(saveIntegration).mockRejectedValueOnce(new Error("db failure with private query details"));
-      const error = await caller.integrations.updateCloudMailProvider(action).catch(e=>e) as TRPCError;
+      vi.mocked(saveIntegration).mockRejectedValueOnce(
+        new Error("db failure with private query details"),
+      );
+      const error = (await caller.integrations
+        .updateCloudMailProvider(action)
+        .catch((e) => e)) as TRPCError;
       expect(error.code).toBe("SERVICE_UNAVAILABLE");
       expect(error.message).not.toContain("private query");
       vi.mocked(readIntegration).mockRejectedValueOnce(new Error("DB unavailable"));
-      await expect(caller.integrations.cloudMailDraft({ provider: "groq", locale: "fr", notes: "Confirmer la réception.", externalConsent: true }))
-        .rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+      await expect(
+        caller.integrations.cloudMailDraft({
+          provider: "groq",
+          locale: "fr",
+          notes: "Confirmer la réception.",
+          externalConsent: true,
+        }),
+      ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -656,26 +852,54 @@ describe("administrative API-key settings", () => {
 });
 
 describe("mail draft editorial preferences", () => {
-  const preferences = { tone: "formal", length: "standard", structure: "bullets", language: "tr", localGuideline: "Terminer par une prochaine étape." } as const;
+  const preferences = {
+    tone: "formal",
+    length: "standard",
+    structure: "bullets",
+    language: "tr",
+    localGuideline: "Terminer par une prochaine étape.",
+  } as const;
   it("gives admin readers safe defaults and reserves writing for the super-admin", async () => {
-    vi.stubEnv("SUPER_ADMIN_ID","other-id");
+    vi.stubEnv("SUPER_ADMIN_ID", "other-id");
     try {
       const caller = makeCaller(admin);
       await expect(caller.integrations.mailDraftPreferences()).resolves.toEqual({
-        canManage: false, preferences: { tone: "professional", length: "short", structure: "paragraphs", language: "current", localGuideline: "" },
+        canManage: false,
+        preferences: {
+          tone: "professional",
+          length: "short",
+          structure: "paragraphs",
+          language: "current",
+          localGuideline: "",
+        },
       });
-      await expect(caller.integrations.saveMailDraftPreferences(preferences)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(caller.integrations.saveMailDraftPreferences(preferences)).rejects.toMatchObject(
+        { code: "FORBIDDEN" },
+      );
       expect(saveIntegration).not.toHaveBeenCalled();
 
       vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
-      await expect(caller.integrations.saveMailDraftPreferences({
-        ...preferences, baseInstructions: "arbitrary system prompt",
-      } as typeof preferences)).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      await expect(caller.integrations.saveMailDraftPreferences({
-        ...preferences, localGuideline: "Écrire à contact@example.test",
-      })).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      await expect(caller.integrations.saveMailDraftPreferences(preferences)).resolves.toEqual(preferences);
-      expect(saveIntegration).toHaveBeenCalledWith({ provider: "maildraft.editorial", settings: preferences, clearSecret: true, updatedBy: "admin-1" });
+      await expect(
+        caller.integrations.saveMailDraftPreferences({
+          ...preferences,
+          baseInstructions: "arbitrary system prompt",
+        } as typeof preferences),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(
+        caller.integrations.saveMailDraftPreferences({
+          ...preferences,
+          localGuideline: "Écrire à contact@example.test",
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.integrations.saveMailDraftPreferences(preferences)).resolves.toEqual(
+        preferences,
+      );
+      expect(saveIntegration).toHaveBeenCalledWith({
+        provider: "maildraft.editorial",
+        settings: preferences,
+        clearSecret: true,
+        updatedBy: "admin-1",
+      });
     } finally {
       vi.unstubAllEnvs();
     }

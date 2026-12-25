@@ -7,12 +7,42 @@ import { ProductVisual } from "@/components/ProductVisual";
 import { cn } from "@/lib/utils";
 
 const PLATFORMS = [
-  { name: "M113", tag: "plat.tracked" as const, sub: "M113 A1 / A2 / A3 · M577 · M901", img: "/images/hero-m113.jpg" },
-  { name: "M60 / M48", tag: "plat.mbt" as const, sub: "M60 · M48A5 · MOLF", img: "/images/tank.jpg" },
-  { name: "M88", tag: "plat.recovery" as const, sub: "M88A1 / M88A2", img: "/images/recovery-m88.jpg" },
-  { name: "HMMWV", tag: "plat.light" as const, sub: "HMMWV / HUMVEE · M1117", img: "/images/hmmwv.jpg" },
-  { name: "M939 / 5-TON", tag: "plat.tactical" as const, sub: "M939 · M923 · M925 · M911", img: "/images/truck-m939.jpg" },
-  { name: "M109 / M110", tag: "plat.engineer" as const, sub: "M109 A1/A2 · M110 A1/A2 · M198", img: "/images/apc.jpg" },
+  {
+    name: "M113",
+    tag: "plat.tracked" as const,
+    sub: "M113 A1 / A2 / A3 · M577 · M901",
+    img: "/images/hero-m113.jpg",
+  },
+  {
+    name: "M60 / M48",
+    tag: "plat.mbt" as const,
+    sub: "M60 · M48A5 · MOLF",
+    img: "/images/tank.jpg",
+  },
+  {
+    name: "M88",
+    tag: "plat.recovery" as const,
+    sub: "M88A1 / M88A2",
+    img: "/images/recovery-m88.jpg",
+  },
+  {
+    name: "HMMWV",
+    tag: "plat.light" as const,
+    sub: "HMMWV / HUMVEE · M1117",
+    img: "/images/hmmwv.jpg",
+  },
+  {
+    name: "M939 / 5-TON",
+    tag: "plat.tactical" as const,
+    sub: "M939 · M923 · M925 · M911",
+    img: "/images/truck-m939.jpg",
+  },
+  {
+    name: "M109 / M110",
+    tag: "plat.engineer" as const,
+    sub: "M109 A1/A2 · M110 A1/A2 · M198",
+    img: "/images/apc.jpg",
+  },
 ];
 
 export default function Home() {
@@ -48,20 +78,50 @@ export default function Home() {
     }
     return byName;
   }, [categories.data, locale]);
-  const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
+  const platformLabel = (value: string | null | undefined) =>
+    value ? (platformLabels.get(value) ?? value) : "";
   const subscribe = trpc.newsletter.subscribe.useMutation();
   const [newsletterEmail, setNewsletterEmail] = useState("");
-  const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "ok" | "already" | "error">("idle");
+  const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "ok" | "already" | "error">(
+    "idle",
+  );
   const [heroAnimationPaused, setHeroAnimationPaused] = useState(false);
 
   return (
     <main id="main-content" tabIndex={-1}>
       {/* ── HERO ── */}
-      <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
+      <section
+        className={cn(
+          "hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper",
+          heroAnimationPaused && "hero-stage--paused",
+        )}
+      >
         <div className="absolute inset-0" aria-hidden="true">
-          <img src="/images/slider.jpg" alt="" width={1600} height={900} fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
-          <img src="/images/hero-m113.jpg" alt="" width={765} height={565} decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
-          <img src="/images/hero-vehicle.jpg" alt="" width={1376} height={768} decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
+          <img
+            src="/images/slider.jpg"
+            alt=""
+            width={1600}
+            height={900}
+            fetchPriority="high"
+            decoding="async"
+            className="hero-stage__frame hero-stage__frame--primary"
+          />
+          <img
+            src="/images/hero-m113.jpg"
+            alt=""
+            width={765}
+            height={565}
+            decoding="async"
+            className="hero-stage__frame hero-stage__frame--secondary"
+          />
+          <img
+            src="/images/hero-vehicle.jpg"
+            alt=""
+            width={1376}
+            height={768}
+            decoding="async"
+            className="hero-stage__frame hero-stage__frame--tertiary"
+          />
           <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-ink/10" />
           <div className="hero-stage__grid absolute inset-0 opacity-[0.13]" />
@@ -69,7 +129,10 @@ export default function Home() {
         <div className="wrap relative z-10 flex min-h-[clamp(36rem,78svh,49rem)] flex-col justify-center py-14 pb-36 md:py-20 md:pb-40">
           <div className="max-w-3xl">
             <p className="hero-rise hero-rise--one eyebrow mb-6 inline-flex items-center gap-3 text-paper/85">
-              <span className="relative flex h-2.5 w-2.5 items-center justify-center rounded-full bg-brand-soft"><span className="absolute h-full w-full animate-ping rounded-full bg-brand-soft/60" /><span className="relative h-1.5 w-1.5 rounded-full bg-white" /></span>
+              <span className="relative flex h-2.5 w-2.5 items-center justify-center rounded-full bg-brand-soft">
+                <span className="absolute h-full w-full animate-ping rounded-full bg-brand-soft/60" />
+                <span className="relative h-1.5 w-1.5 rounded-full bg-white" />
+              </span>
               {t("hero.kicker")}
             </p>
             <h1 className="hero-rise hero-rise--two display max-w-4xl text-balance text-paper md:text-[clamp(4rem,7vw,6.75rem)] md:leading-[0.9]">
@@ -77,7 +140,9 @@ export default function Home() {
               <br />
               {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
             </h1>
-            <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
+            <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">
+              {t("hero.sub")}
+            </p>
             <div className="hero-rise hero-rise--four mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
               <Link href="/urunler" className="btn btn--primary">
                 {t("hero.cta1")} <span className="arw">→</span>
@@ -87,7 +152,9 @@ export default function Home() {
               </Link>
             </div>
             <div className="hero-rise hero-rise--four mt-8 flex items-center gap-3 border-s-2 border-brand-red ps-3 text-sm text-paper/70 md:mt-10">
-              <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/60">NCAGE</span>
+              <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/60">
+                NCAGE
+              </span>
               <span className="font-semibold text-paper">TN127</span>
               <span className="h-1 w-1 rounded-full bg-brand-red" aria-hidden="true" />
               <span>{t("topbar.location")}</span>
@@ -95,11 +162,21 @@ export default function Home() {
           </div>
         </div>
 
-        <button type="button" onClick={() => setHeroAnimationPaused((paused) => !paused)} aria-pressed={heroAnimationPaused} aria-label={t(heroAnimationPaused ? "hero.motionPlay" : "hero.motionPause")} className="absolute end-6 top-6 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-ink/35 text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:end-10 md:top-8">
+        <button
+          type="button"
+          onClick={() => setHeroAnimationPaused((paused) => !paused)}
+          aria-pressed={heroAnimationPaused}
+          aria-label={t(heroAnimationPaused ? "hero.motionPlay" : "hero.motionPause")}
+          className="absolute end-6 top-6 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-ink/35 text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:end-10 md:top-8"
+        >
           {heroAnimationPaused ? (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+              <path d="M8 5v14l11-7z" />
+            </svg>
           ) : (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+              <path d="M7 5h4v14H7zm6 0h4v14h-4z" />
+            </svg>
           )}
         </button>
 
@@ -111,9 +188,16 @@ export default function Home() {
               { v: "20", l: "hero.stat3" as const },
               { v: "ISO", l: "hero.stat4" as const },
             ].map((s) => (
-              <div key={s.l} className="px-4 py-5 first:ps-0 even:pe-0 md:px-6 md:py-6 md:first:ps-6">
-                <b className="block font-display text-3xl font-semibold tracking-tight text-paper md:text-4xl">{s.v}</b>
-                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-paper/60 md:text-[0.6875rem]">{t(s.l)}</span>
+              <div
+                key={s.l}
+                className="px-4 py-5 first:ps-0 even:pe-0 md:px-6 md:py-6 md:first:ps-6"
+              >
+                <b className="block font-display text-3xl font-semibold tracking-tight text-paper md:text-4xl">
+                  {s.v}
+                </b>
+                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-paper/60 md:text-[0.6875rem]">
+                  {t(s.l)}
+                </span>
               </div>
             ))}
           </div>
@@ -153,10 +237,15 @@ export default function Home() {
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   loading="lazy"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" aria-hidden="true" />
+                <div
+                  className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent"
+                  aria-hidden="true"
+                />
                 <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-white md:p-5">
                   <span>{t("pos.caption")}</span>
-                  <span className="border border-white/35 bg-ink/35 px-2.5 py-1.5 backdrop-blur-sm">{t("pos.captionTag")}</span>
+                  <span className="border border-white/35 bg-ink/35 px-2.5 py-1.5 backdrop-blur-sm">
+                    {t("pos.captionTag")}
+                  </span>
                 </figcaption>
               </figure>
 
@@ -204,7 +293,14 @@ export default function Home() {
                 <article className="group flex h-full flex-col bg-white transition-shadow duration-300 hover:shadow-[0_18px_45px_-28px_rgba(13,17,23,0.45)]">
                   <div className="relative aspect-[16/9] overflow-hidden bg-ink">
                     <img
-                      src={["/images/cnc-lathe.jpg", "/images/warehouse.jpg", "/images/metrology.jpg", "/images/components.jpg"][i - 1]}
+                      src={
+                        [
+                          "/images/cnc-lathe.jpg",
+                          "/images/warehouse.jpg",
+                          "/images/metrology.jpg",
+                          "/images/components.jpg",
+                        ][i - 1]
+                      }
                       alt=""
                       aria-hidden="true"
                       loading="lazy"
@@ -260,9 +356,15 @@ export default function Home() {
                   type="button"
                   onClick={() => {
                     setPlatform(platform === p.name ? null : p.name);
-                    window.dispatchEvent(new CustomEvent("semel:platform-transition", { detail: { platform: p.name, image: p.img } }));
+                    window.dispatchEvent(
+                      new CustomEvent("semel:platform-transition", {
+                        detail: { platform: p.name, image: p.img },
+                      }),
+                    );
                     // Le résultat du filtre est plus bas dans la page : on y va.
-                    document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    document
+                      .getElementById("vitrine")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
                   }}
                   aria-pressed={platform === p.name}
                   className={cn(
@@ -279,8 +381,12 @@ export default function Home() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
                   <div className="relative">
-                    <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brand">{t(p.tag)}</span>
-                    <h3 className="mt-2 font-display text-3xl font-semibold text-paper">{p.name}</h3>
+                    <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brand">
+                      {t(p.tag)}
+                    </span>
+                    <h3 className="mt-2 font-display text-3xl font-semibold text-paper">
+                      {p.name}
+                    </h3>
                     <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
                   </div>
                   <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">
@@ -317,7 +423,10 @@ export default function Home() {
       </section>
 
       {/* ── FEATURED PRODUCTS ── */}
-      <section id="vitrine" className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24">
+      <section
+        id="vitrine"
+        className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24"
+      >
         <div className="wrap">
           <Reveal>
             <SectionHead
@@ -340,12 +449,18 @@ export default function Home() {
 
           <div className="grid gap-6 md:grid-cols-3">
             {products.isLoading &&
-              [0, 1, 2].map((i) => <div key={i} className="h-80 animate-pulse border border-hairline bg-white/60" />)}
+              [0, 1, 2].map((i) => (
+                <div key={i} className="h-80 animate-pulse border border-hairline bg-white/60" />
+              ))}
 
             {products.isError && (
               <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-3 border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
                 <span>{t("home.productsError")}</span>
-                <button type="button" onClick={() => void products.refetch()} className="btn btn--ghost btn--sm text-ink">
+                <button
+                  type="button"
+                  onClick={() => void products.refetch()}
+                  className="btn btn--ghost btn--sm text-ink"
+                >
                   {t("adm.retry")}
                 </button>
               </div>
@@ -379,12 +494,12 @@ export default function Home() {
                       {t("feat.material")} <b className="text-ink">{p.material ?? "—"}</b>
                     </p>
                     <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3">
-                  <Link
-                    href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
-                    className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
-                  >
-                    {t("feat.sheet")} <span className="arw">→</span>
-                  </Link>
+                      <Link
+                        href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
+                        className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
+                      >
+                        {t("feat.sheet")} <span className="arw">→</span>
+                      </Link>
                       <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
                         {p.code}
                       </span>
@@ -419,9 +534,15 @@ export default function Home() {
             {[1, 2, 3, 4].map((i) => (
               <Reveal key={i} delay={i * 60}>
                 <div className="h-full bg-ink p-6">
-                  <span className="font-display text-4xl font-semibold text-brand/40">{String(i).padStart(2, "0")}</span>
-                  <h3 className="mt-3 font-display text-lg font-semibold text-paper">{t(`proc.${i}t` as "proc.1t")}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-paper/55">{t(`proc.${i}b` as "proc.1b")}</p>
+                  <span className="font-display text-4xl font-semibold text-brand/40">
+                    {String(i).padStart(2, "0")}
+                  </span>
+                  <h3 className="mt-3 font-display text-lg font-semibold text-paper">
+                    {t(`proc.${i}t` as "proc.1t")}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-paper/55">
+                    {t(`proc.${i}b` as "proc.1b")}
+                  </p>
                 </div>
               </Reveal>
             ))}
@@ -450,10 +571,16 @@ export default function Home() {
             {[1, 2, 3, 4].map((i) => (
               <Reveal key={i} delay={i * 50}>
                 <div className="flex gap-4 border-t border-hairline pt-4">
-                  <span className="font-mono text-[0.625rem] text-brand">{String(i).padStart(2, "0")}</span>
+                  <span className="font-mono text-[0.625rem] text-brand">
+                    {String(i).padStart(2, "0")}
+                  </span>
                   <div>
-                    <h3 className="font-display text-lg font-semibold text-ink">{t(`ref.${i}t` as "ref.1t")}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(`ref.${i}b` as "ref.1b")}</p>
+                    <h3 className="font-display text-lg font-semibold text-ink">
+                      {t(`ref.${i}t` as "ref.1t")}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                      {t(`ref.${i}b` as "ref.1b")}
+                    </p>
                   </div>
                 </div>
               </Reveal>
@@ -473,7 +600,9 @@ export default function Home() {
               ].map((c) => (
                 <div key={c.b} className="bg-white px-4 py-5">
                   <b className="block font-display text-lg font-semibold text-ink">{c.b}</b>
-                  <span className="mt-1 block font-mono text-[0.6875rem] leading-snug text-muted-foreground">{c.s}</span>
+                  <span className="mt-1 block font-mono text-[0.6875rem] leading-snug text-muted-foreground">
+                    {c.s}
+                  </span>
                 </div>
               ))}
             </div>
@@ -526,7 +655,9 @@ export default function Home() {
           <div>
             <p className="eyebrow mb-2">{t("home.newsEyebrow")}</p>
             <h2 className="display-sm text-ink">{t("home.newsTitle")}</h2>
-            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">{t("home.newsBody")}</p>
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
+              {t("home.newsBody")}
+            </p>
           </div>
           <div>
             <form
@@ -582,7 +713,14 @@ export default function Home() {
 
       {/* ── CTA ── */}
       <section className="relative overflow-hidden bg-ink text-paper">
-        <img src="/images/apc.jpg" alt="" aria-hidden="true" width={500} height={378} className="absolute inset-0 h-full w-full object-cover opacity-20" />
+        <img
+          src="/images/apc.jpg"
+          alt=""
+          aria-hidden="true"
+          width={500}
+          height={378}
+          className="absolute inset-0 h-full w-full object-cover opacity-20"
+        />
         <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/90 to-ink/50" />
         <div className="wrap relative grid gap-8 py-16 md:grid-cols-[1.3fr_1fr] md:items-center md:py-20">
           <div>

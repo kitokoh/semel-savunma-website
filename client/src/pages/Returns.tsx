@@ -16,7 +16,6 @@ type Kind = "panne" | "iade" | "iptal";
  * et transmise au service commercial ; l'écran dit si l'e-mail est parti.
  */
 export default function Returns() {
-
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
   const companyEmail = read("contact.email", COMPANY.email);
@@ -67,7 +66,12 @@ export default function Returns() {
 
   return (
     <main id="main-content" tabIndex={-1}>
-      <PageHero crumb={t("ret.crumb")} title={t("ret.title")} sub={t("ret.sub")} image="/images/vehicle-detail.jpg" />
+      <PageHero
+        crumb={t("ret.crumb")}
+        title={t("ret.title")}
+        sub={t("ret.sub")}
+        image="/images/vehicle-detail.jpg"
+      />
 
       <section className="py-12 md:py-16">
         <div className="wrap grid gap-10 lg:grid-cols-[1.35fr_1fr] lg:gap-14">
@@ -80,7 +84,9 @@ export default function Returns() {
                 <div className="border border-hairline bg-paper-2 p-6">
                   <p className="eyebrow mb-2">{t("ret.okEyebrow")}</p>
                   <h3 className="display-sm text-ink">{t("ret.okTitle")}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("ret.okBody")}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                    {t("ret.okBody")}
+                  </p>
                   <p className="mt-4 font-mono text-sm text-ink" dir="ltr">
                     {result.reference}
                   </p>
@@ -89,7 +95,11 @@ export default function Returns() {
                       {t("ret.okStored")}
                     </p>
                   )}
-                  <button type="button" onClick={() => setResult(null)} className="btn btn--ghost mt-6">
+                  <button
+                    type="button"
+                    onClick={() => setResult(null)}
+                    className="btn btn--ghost mt-6"
+                  >
                     {t("ret.again")}
                   </button>
                 </div>
@@ -112,7 +122,9 @@ export default function Returns() {
                         className={`input ${errors.email ? "input--error" : ""}`}
                         autoComplete="email"
                       />
-                      {errors.email && <span className="text-xs text-destructive">{errors.email}</span>}
+                      {errors.email && (
+                        <span className="text-xs text-destructive">{errors.email}</span>
+                      )}
                     </div>
 
                     <div className="field">
@@ -184,10 +196,10 @@ export default function Returns() {
                       * {t("con.required")}
                     </span>
                     <button type="submit" disabled={submit.isPending} className="btn btn--primary">
-                      {submit.isPending ? t("con.sending") : t("ret.submit")} <span className="arw">→</span>
+                      {submit.isPending ? t("con.sending") : t("ret.submit")}{" "}
+                      <span className="arw">→</span>
                     </button>
                   </div>
-
                 </form>
               )}
             </div>
@@ -196,21 +208,35 @@ export default function Returns() {
           <Reveal>
             <div className="space-y-6">
               <div className="border border-hairline bg-paper-2 p-6">
-                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">{t("ret.helpTitle")}</h3>
+                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
+                  {t("ret.helpTitle")}
+                </h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("ret.helpBody")}</p>
                 <dl className="mt-5 space-y-3 text-sm">
                   <div>
-                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.emailLabel")}</dt>
+                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
+                      {t("con.emailLabel")}
+                    </dt>
                     <dd className="mt-0.5">
-                      <a href={`mailto:${companyEmail}`} dir="ltr" className="font-medium text-ink hover:text-brand">
+                      <a
+                        href={`mailto:${companyEmail}`}
+                        dir="ltr"
+                        className="font-medium text-ink hover:text-brand"
+                      >
                         {companyEmail}
                       </a>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">{t("con.phoneLabel")}</dt>
+                    <dt className="text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">
+                      {t("con.phoneLabel")}
+                    </dt>
                     <dd className="mt-0.5">
-                      <a href={`tel:${companyPhoneHref}`} dir="ltr" className="font-medium text-ink hover:text-brand">
+                      <a
+                        href={`tel:${companyPhoneHref}`}
+                        dir="ltr"
+                        className="font-medium text-ink hover:text-brand"
+                      >
                         {companyPhone}
                       </a>
                     </dd>
@@ -219,13 +245,23 @@ export default function Returns() {
               </div>
 
               <div className="border border-hairline bg-white p-6">
-                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">{t("ret.legalTitle")}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{t("ret.legalBody")}</p>
+                <h3 className="mb-3 font-mono text-[0.625rem] uppercase tracking-[0.16em] text-brand">
+                  {t("ret.legalTitle")}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  {t("ret.legalBody")}
+                </p>
                 <div className="mt-4 flex flex-col gap-2">
-                  <Link href="/yasal/mesafeli-satis-sozlesmesi" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
+                  <Link
+                    href="/yasal/mesafeli-satis-sozlesmesi"
+                    className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
+                  >
                     {t("ret.legalDistance")} →
                   </Link>
-                  <Link href="/yasal/iptal-ve-iade" className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand">
+                  <Link
+                    href="/yasal/iptal-ve-iade"
+                    className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-ink hover:text-brand"
+                  >
                     {t("ret.legalWithdrawal")} →
                   </Link>
                 </div>

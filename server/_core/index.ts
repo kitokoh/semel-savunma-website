@@ -69,11 +69,18 @@ app.get("/api/health", async (c) => {
 });
 
 // Les APK restent hors du répertoire public ; chaque paquet a sa propre règle d'accès.
-function registerApkRoute(path: string, envKey: string, fallback: string, filename: string, audience: "admin" | "client") {
+function registerApkRoute(
+  path: string,
+  envKey: string,
+  fallback: string,
+  filename: string,
+  audience: "admin" | "client",
+) {
   app.on(["GET", "HEAD"], path, async (c) => {
     const user = await authProvider().getSession(c);
     if (!user) return c.json({ message: "Authentification requise." }, 401);
-    if (audience === "admin" ? user.role !== "admin" : user.role === "admin") return c.json({ message: "Accès refusé." }, 403);
+    if (audience === "admin" ? user.role !== "admin" : user.role === "admin")
+      return c.json({ message: "Accès refusé." }, 403);
 
     const apkPath = process.env[envKey] ?? fallback;
     let file;
@@ -92,17 +99,31 @@ function registerApkRoute(path: string, envKey: string, fallback: string, filena
     if (range && c.req.method === "GET") {
       const match = /^bytes=(\d*)-(\d*)$/.exec(range);
       if (!match || (!match[1] && !match[2])) {
-        return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}`, "Cache-Control": "private, no-store" } });
+        return new Response(null, {
+          status: 416,
+          headers: {
+            "Content-Range": `bytes */${file.size}`,
+            "Cache-Control": "private, no-store",
+          },
+        });
       }
       if (!match[1]) {
         const suffix = Number(match[2]);
-        if (!suffix) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}` } });
+        if (!suffix)
+          return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": `bytes */${file.size}` },
+          });
         start = Math.max(0, file.size - suffix);
       } else {
         start = Number(match[1]);
         if (match[2]) end = Math.min(end, Number(match[2]));
       }
-      if (start >= file.size || end < start) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${file.size}` } });
+      if (start >= file.size || end < start)
+        return new Response(null, {
+          status: 416,
+          headers: { "Content-Range": `bytes */${file.size}` },
+        });
       status = 206;
     }
     const length = end - start + 1;
@@ -115,10 +136,17 @@ function registerApkRoute(path: string, envKey: string, fallback: string, filena
       "X-Content-Type-Options": "nosniff",
     };
     if (status === 206) headers["Content-Range"] = `bytes ${start}-${end}/${file.size}`;
-    return new Response(c.req.method === "HEAD" ? null : Readable.toWeb(createReadStream(resolvedApkPath, { start, end })) as ReadableStream<Uint8Array>, {
-      status,
-      headers,
-    });
+    return new Response(
+      c.req.method === "HEAD"
+        ? null
+        : (Readable.toWeb(
+            createReadStream(resolvedApkPath, { start, end }),
+          ) as ReadableStream<Uint8Array>),
+      {
+        status,
+        headers,
+      },
+    );
   });
 }
 
@@ -199,13 +227,15 @@ app.post("/api/_jobs/:name", async (c) => {
   const body = await c.req.text();
   const signature = c.req.header("x-platform-signature");
   const timestamp = c.req.header("x-platform-timestamp");
-  if (!hasValidJobSignature({
-    jobName,
-    body,
-    timestamp,
-    signature,
-    secret: process.env.JOB_CALLBACK_SECRET,
-  })) {
+  if (
+    !hasValidJobSignature({
+      jobName,
+      body,
+      timestamp,
+      signature,
+      secret: process.env.JOB_CALLBACK_SECRET,
+    })
+  ) {
     return c.text("unauthorized (job callback signature required — DESIGN §8.4)", 401);
   }
   const handler = getJob(jobName);

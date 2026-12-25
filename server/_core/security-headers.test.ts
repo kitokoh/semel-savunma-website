@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Hono } from "hono";
-import { securityHeaders } from "./security-headers";
+import { applyCspNonce, securityHeaders } from "./security-headers";
 
 // Les en-têtes de sécurité sont une régression silencieuse : rien ne casse
 // quand ils disparaissent, le site continue de fonctionner — et devient
@@ -49,6 +49,35 @@ describe("securityHeaders", () => {
     const prod = await (await appWith(true)).request("/page");
     expect(prod.headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
     expect(prod.headers.get("Content-Security-Policy")).toContain("upgrade-insecure-requests");
+  });
+
+  it("n'autorise plus 'unsafe-inline' dans script-src et pose un nonce par requête", async () => {
+    const app = await appWith(true);
+    const a = await app.request("/page");
+    const b = await app.request("/page");
+    const cspA = a.headers.get("Content-Security-Policy") ?? "";
+    const cspB = b.headers.get("Content-Security-Policy") ?? "";
+    const scriptSrc = cspA.split(";").find((d) => d.trim().startsWith("script-src")) ?? "";
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    const nonceA = /'nonce-([^']+)'/.exec(scriptSrc)?.[1];
+    const nonceB = /'nonce-([^']+)'/.exec(
+      cspB.split(";").find((d) => d.trim().startsWith("script-src")) ?? "",
+    )?.[1];
+    expect(nonceA).toBeTruthy();
+    expect(nonceB).toBeTruthy();
+    expect(nonceA).not.toBe(nonceB);
+  });
+
+  it("pose le nonce sur les scripts inline et les styles, pas sur les scripts externes", () => {
+    const html =
+      '<style>body{}</style><script>inline()</script><script type="application/ld+json">{}</script><script src="/a.js"></script>';
+    const out = applyCspNonce(html, "abc123");
+    expect(out).toContain('<style nonce="abc123">');
+    expect(out).toContain('<script nonce="abc123">inline()</script>');
+    expect(out).toContain('<script nonce="abc123" type="application/ld+json">');
+    expect(out).toContain('<script src="/a.js"></script>');
+    // Idempotent : un second passage n'ajoute pas un second attribut.
+    expect(applyCspNonce(out, "abc123")).toBe(out);
   });
 
   it("ne remplace pas une CSP posée par la route", async () => {

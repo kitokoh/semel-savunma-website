@@ -25,10 +25,10 @@ import { ProductVisual } from "@/components/ProductVisual";
 const INC_INDEX = new Map(INC_TRANSLATIONS.map((row) => [row.raw.trim(), row]));
 
 export default function ProductDetail() {
-
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
-  const email = read("contact.email", COMPANY.email);  const { t, locale } = useI18n();
+  const email = read("contact.email", COMPANY.email);
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const [, params] = useRoute("/urun/:code");
   const code = decodeURIComponent(params?.code ?? "");
@@ -59,7 +59,8 @@ export default function ProductDetail() {
     }
     return byName;
   }, [categories.data, locale]);
-  const platformLabel = (value: string | null | undefined) => (value ? platformLabels.get(value) ?? value : "");
+  const platformLabel = (value: string | null | undefined) =>
+    value ? (platformLabels.get(value) ?? value) : "";
 
   /**
    * Libellé d'attribut technique traduit. Les attributs viennent du catalogue
@@ -79,9 +80,15 @@ export default function ProductDetail() {
       .replace(/ç/g, "c")
       .trim();
     if (key.startsWith("tedarik grubu") || key.includes("(fsg)")) return t("detail.attrFsg");
-    if (key.startsWith("nsn atamas") || key.startsWith("nsn atama")) return t("detail.attrNsnAssigned");
+    if (key.startsWith("nsn atamas") || key.startsWith("nsn atama"))
+      return t("detail.attrNsnAssigned");
     if (key.startsWith("niin")) return t("detail.attrNiin");
-    if (key.startsWith("urun adi kodu") || key.startsWith("öğe adi kodu") || key.startsWith("oge adi kodu")) return t("detail.attrInc");
+    if (
+      key.startsWith("urun adi kodu") ||
+      key.startsWith("öğe adi kodu") ||
+      key.startsWith("oge adi kodu")
+    )
+      return t("detail.attrInc");
     if (key.startsWith("kafes kodu") || key.startsWith("cage")) return t("detail.attrCage");
     if (key.startsWith("uretici")) return t("detail.attrManufacturer");
     if (key.startsWith("parca numarasi")) return t("detail.attrPartNumber");
@@ -102,7 +109,8 @@ export default function ProductDetail() {
   const attributeValueI18n = (label: string, value: string): string => {
     if (locale === "tr") return value;
     const l = label.toLowerCase();
-    if (l.startsWith("nsn atama") || l.includes("nsn assignment")) return translateTrDate(value, locale);
+    if (l.startsWith("nsn atama") || l.includes("nsn assignment"))
+      return translateTrDate(value, locale);
     return attributeValue(value);
   };
 
@@ -122,7 +130,12 @@ export default function ProductDetail() {
   if (!product) {
     return (
       <main id="main-content" tabIndex={-1}>
-        <PageHero crumb={t("cat.crumb")} title={t("detail.notFound")} sub={t("detail.notFoundHint")} image="/images/components.jpg" />
+        <PageHero
+          crumb={t("cat.crumb")}
+          title={t("detail.notFound")}
+          sub={t("detail.notFoundHint")}
+          image="/images/components.jpg"
+        />
         <div className="wrap py-16">
           <Link href="/urunler" className="btn btn--dark">
             {t("detail.backCatalogue")} <span className="arw">→</span>
@@ -139,26 +152,37 @@ export default function ProductDetail() {
 
   const folder = `produit-${product.stockCode ?? product.code}`;
   const gallery = [
-    ...(product.imageKey ? [{ url: product.imageKey, label: pickLocalized(product, "name", locale) }] : []),
-    ...((media.data ?? [])
+    ...(product.imageKey
+      ? [{ url: product.imageKey, label: pickLocalized(product, "name", locale) }]
+      : []),
+    ...(media.data ?? [])
       .filter((m) => m.folder === folder && m.url !== product.imageKey)
-      .map((m) => ({ url: m.url, label: pickLocalized(m.alt, "alt", locale) || m.filename }))),
+      .map((m) => ({ url: m.url, label: pickLocalized(m.alt, "alt", locale) || m.filename })),
   ];
   for (const url of product.otherPhotos ?? []) {
-    if (!gallery.some(item => item.url === url)) gallery.push({url, label:pickLocalized(product, "name", locale)});
+    if (!gallery.some((item) => item.url === url))
+      gallery.push({ url, label: pickLocalized(product, "name", locale) });
   }
   const shown = photo ?? gallery[0]?.url ?? null;
   const shareTitle = pickLocalized(product, "name", locale);
   const shareLabel = t("blog.shareWhatsapp");
   const sharePath = `/${locale}/urun/${encodeURIComponent(product.stockCode || product.code)}`;
-  const shareUrl = new URL(sharePath, typeof window === "undefined" ? "https://semelsavunma.com.tr" : window.location.origin);
+  const shareUrl = new URL(
+    sharePath,
+    typeof window === "undefined" ? "https://semelsavunma.com.tr" : window.location.origin,
+  );
   // A stable URL per cover lets a new photo refresh old previews. The
   // canonical URL remains independent of this sharing-only query string.
   const version = (product.imageKey || "catalogue").split("/").pop()?.split(/[?#]/)[0];
   shareUrl.searchParams.set("photo", version || "catalogue");
-  const shareText = [shareTitle, product.nsn ? "NSN " + product.nsn : product.code, shareUrl.href].join("\n");
+  const shareText = [
+    shareTitle,
+    product.nsn ? "NSN " + product.nsn : product.code,
+    shareUrl.href,
+  ].join("\n");
 
-  const video = (url: string|null) => media.data?.some(m=>m.url===url && m.contentType==="video/mp4");
+  const video = (url: string | null) =>
+    media.data?.some((m) => m.url === url && m.contentType === "video/mp4");
   const rows: { k: string; v: string }[] = [
     ...(product.nsn ? [{ k: "NSN", v: product.nsn }] : []),
     ...(product.partNumber ? [{ k: "P/N", v: product.partNumber }] : []),
@@ -181,7 +205,14 @@ export default function ProductDetail() {
           <div>
             <figure className="mb-4 border border-hairline bg-white p-4">
               {shown && video(shown) ? (
-                <video key={shown} src={shown} controls playsInline preload="metadata" className="aspect-square w-full rounded-xl bg-ink object-contain" />
+                <video
+                  key={shown}
+                  src={shown}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="aspect-square w-full rounded-xl bg-ink object-contain"
+                />
               ) : (
                 <ProductZoom
                   src={shown}
@@ -203,7 +234,11 @@ export default function ProductDetail() {
             </figure>
 
             {gallery.length > 1 && (
-              <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t("detail.gallery")}>
+              <div
+                className="mb-8 flex flex-wrap gap-2"
+                role="group"
+                aria-label={t("detail.gallery")}
+              >
                 {gallery.map((g, i) => (
                   <button
                     key={`${g.url}-${i}`}
@@ -216,7 +251,16 @@ export default function ProductDetail() {
                       shown === g.url ? "border-brand" : "border-hairline hover:border-ink/40",
                     )}
                   >
-                    {video(g.url) ? <span>▶ MP4</span> : <MagnifiedPhoto src={g.url} alt="" className="h-full w-full object-contain" loading="lazy" />}
+                    {video(g.url) ? (
+                      <span>▶ MP4</span>
+                    ) : (
+                      <MagnifiedPhoto
+                        src={g.url}
+                        alt=""
+                        className="h-full w-full object-contain"
+                        loading="lazy"
+                      />
+                    )}
                   </button>
                 ))}
               </div>
@@ -224,15 +268,22 @@ export default function ProductDetail() {
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <p className="eyebrow">{t("detail.identity")}</p>
-              <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank"
-                rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-emerald-700/30 px-3 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2">
-                <MessageCircle aria-hidden="true" size={17}/>{shareLabel}
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-emerald-700/30 px-3 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <MessageCircle aria-hidden="true" size={17} />
+                {shareLabel}
               </a>
             </div>
             <dl className="divide-y divide-hairline border-y border-hairline">
               {rows.map((r) => (
                 <div key={r.k} className="flex flex-wrap items-baseline justify-between gap-3 py-3">
-                  <dt className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{r.k}</dt>
+                  <dt className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                    {r.k}
+                  </dt>
                   <dd className="font-mono text-sm text-ink" dir="ltr">
                     {r.v}
                   </dd>
@@ -262,7 +313,10 @@ export default function ProductDetail() {
                 <p className="eyebrow mt-10 mb-3">{t("detail.attributes")}</p>
                 <dl className="divide-y divide-hairline border-y border-hairline">
                   {product.attributes.map((attribute, i) => (
-                    <div key={`${attribute.label}-${i}`} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5">
+                    <div
+                      key={`${attribute.label}-${i}`}
+                      className="flex flex-wrap items-baseline justify-between gap-3 py-2.5"
+                    >
                       <dt className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
                         {attributeLabel(attribute.label)}
                       </dt>
@@ -294,17 +348,26 @@ export default function ProductDetail() {
 
             <div className="mt-10 border border-hairline bg-paper-2 p-6">
               <p className="eyebrow mb-2">{t("detail.noteTitle")}</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">{t("detail.noteBody")}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t("detail.noteBody")}
+              </p>
             </div>
           </div>
 
           <aside className="border border-hairline bg-white p-6 lg:sticky lg:top-24">
             <p className="eyebrow mb-2">{t("detail.quoteEyebrow")}</p>
             <h2 className="display-sm text-ink">{t("detail.quoteTitle")}</h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("detail.quoteBody")}</p>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              {t("detail.quoteBody")}
+            </p>
             <div className="mt-6 flex flex-col gap-2">
-              <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary w-full"
-                onClick={() => { if (!isInBasket(product.id)) addToBasket(product.id, 1); }}>
+              <Link
+                href="/hesabim/yeni-siparis?quote=1"
+                className="btn btn--primary w-full"
+                onClick={() => {
+                  if (!isInBasket(product.id)) addToBasket(product.id, 1);
+                }}
+              >
                 {t("detail.requestQuote")} <span className="arw">→</span>
               </Link>
               <SelectionButton productId={product.id} className="w-full" />
@@ -324,7 +387,11 @@ export default function ProductDetail() {
                   {toggleFav.error.message || t("adm.error")}
                 </p>
               )}
-              <a href={`mailto:${email}?subject=${encodeURIComponent(`RFQ ${product.nsn ?? product.code}`)}`} className="btn btn--ghost w-full" dir="ltr">
+              <a
+                href={`mailto:${email}?subject=${encodeURIComponent(`RFQ ${product.nsn ?? product.code}`)}`}
+                className="btn btn--ghost w-full"
+                dir="ltr"
+              >
                 {email}
               </a>
             </div>
@@ -342,20 +409,32 @@ export default function ProductDetail() {
             <div className="mt-8 grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
               {related.map((p, i) => (
                 <Reveal key={p.id} delay={i * 40}>
-                  <Link href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`} className="group flex h-full flex-col bg-white transition-colors hover:bg-paper">
+                  <Link
+                    href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
+                    className="group flex h-full flex-col bg-white transition-colors hover:bg-paper"
+                  >
                     <div className="aspect-[16/10] overflow-hidden border-b border-hairline bg-paper-2">
-                      <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} photoPendingLabel={t("cat.photoPending")} />
+                      <ProductVisual
+                        src={p.imageKey}
+                        alt={pickLocalized(p, "name", locale)}
+                        category={p.category}
+                        code={p.stockCode ?? p.code}
+                        photoPendingLabel={t("cat.photoPending")}
+                      />
                     </div>
                     <div className="flex flex-1 flex-col p-5">
-                    <span className="font-mono text-[0.625rem] tracking-[0.08em] text-brand" dir="ltr">
-                      NSN {p.nsn ?? "—"}
-                    </span>
-                    <h3 className="mt-2 flex-1 font-display text-base font-semibold leading-tight text-ink">
-                      {pickLocalized(p, "name", locale)}
-                    </h3>
-                    <span className="mt-3 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground group-hover:text-ink">
-                      {t("detail.open")} →
-                    </span>
+                      <span
+                        className="font-mono text-[0.625rem] tracking-[0.08em] text-brand"
+                        dir="ltr"
+                      >
+                        NSN {p.nsn ?? "—"}
+                      </span>
+                      <h3 className="mt-2 flex-1 font-display text-base font-semibold leading-tight text-ink">
+                        {pickLocalized(p, "name", locale)}
+                      </h3>
+                      <span className="mt-3 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground group-hover:text-ink">
+                        {t("detail.open")} →
+                      </span>
                     </div>
                   </Link>
                 </Reveal>
@@ -367,7 +446,10 @@ export default function ProductDetail() {
 
       <section className="border-t border-hairline py-10">
         <div className="wrap">
-          <Link href="/urunler" className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground hover:text-ink">
+          <Link
+            href="/urunler"
+            className="font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground hover:text-ink"
+          >
             ← {t("detail.backCatalogue")}
           </Link>
         </div>
@@ -399,7 +481,8 @@ function ProductReviews({ productId }: { productId: string }) {
   });
 
   const rows = reviews.data ?? [];
-  const average = rows.length > 0 ? (rows.reduce((n, r) => n + r.rating, 0) / rows.length).toFixed(1) : null;
+  const average =
+    rows.length > 0 ? (rows.reduce((n, r) => n + r.rating, 0) / rows.length).toFixed(1) : null;
 
   return (
     <section className="border-t border-hairline bg-paper-2 py-14 md:py-20">
@@ -408,7 +491,10 @@ function ProductReviews({ productId }: { productId: string }) {
           <p className="eyebrow mb-2">{t("rev.eyebrow")}</p>
           <h2 className="display-sm text-ink">{t("rev.title")}</h2>
           {average && (
-            <p className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground" dir="ltr">
+            <p
+              className="mt-2 font-mono text-[0.6875rem] uppercase tracking-[0.1em] text-muted-foreground"
+              dir="ltr"
+            >
               {"★".repeat(Math.round(Number(average)))} {average} / 5 · {rows.length}
             </p>
           )}
@@ -426,7 +512,9 @@ function ProductReviews({ productId }: { productId: string }) {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-medium text-ink">{r.authorName}</p>
                     <p className="font-mono text-[0.625rem] text-muted-foreground">
-                      {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
+                      {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), {
+                        dateStyle: "medium",
+                      })}
                     </p>
                   </div>
                   <p className="mt-1 text-[0.75rem] text-brand" aria-label={`${r.rating} / 5`}>
@@ -445,7 +533,10 @@ function ProductReviews({ productId }: { productId: string }) {
           {!user ? (
             <p className="mt-3 text-sm text-muted-foreground">
               {t("rev.login")}{" "}
-              <Link href="/giris" className="underline decoration-brand underline-offset-4 hover:text-ink">
+              <Link
+                href="/giris"
+                className="underline decoration-brand underline-offset-4 hover:text-ink"
+              >
                 {t("nav.login")}
               </Link>
             </p>

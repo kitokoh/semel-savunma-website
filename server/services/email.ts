@@ -36,7 +36,9 @@ function enabled(value: string | undefined, fallback = true): boolean {
 export function officeRecipient(value?: string) {
   const address = value?.trim().toLowerCase();
   if (!address || address === "info@semelsavunma.com") return "info@semelsavunma.com.tr";
-  return ["contact@semelsavunma.com.tr","info@semelsavunma.com.tr"].includes(address) ? address : "";
+  return ["contact@semelsavunma.com.tr", "info@semelsavunma.com.tr"].includes(address)
+    ? address
+    : "";
 }
 
 export async function mailPreferences() {
@@ -83,21 +85,33 @@ async function send(payload: {
   enabled?: boolean;
 }): Promise<EmailOutcome> {
   if (payload.enabled === false) {
-    return { sent: false, reason: "disabled", detail: "Cette notification est désactivée dans les réglages e-mail." };
+    return {
+      sent: false,
+      reason: "disabled",
+      detail: "Cette notification est désactivée dans les réglages e-mail.",
+    };
   }
-  if (!localReady()) return { sent: false, reason: "not_configured", detail: "Messagerie VDS inactive." };
+  if (!localReady())
+    return { sent: false, reason: "not_configured", detail: "Messagerie VDS inactive." };
   try {
     return { sent: true, id: await submitLocal(payload) };
   } catch {
-    return { sent: false, reason: "provider_error", detail: "Remise au VDS non confirmée. Vérifier la file avant de réessayer." };
+    return {
+      sent: false,
+      reason: "provider_error",
+      detail: "Remise au VDS non confirmée. Vérifier la file avant de réessayer.",
+    };
   }
 }
 
 export async function notifySignup() {
   if (!localReady()) return;
   const settings = await mailPreferences();
-  const result = await send({ to: [settings.recipient], subject: "Semel Savunma — Yeni hesap / New account",
-    html: "<p>Yeni hesap oluşturuldu. / Nouveau compte créé. / New account created.</p>" });
+  const result = await send({
+    to: [settings.recipient],
+    subject: "Semel Savunma — Yeni hesap / New account",
+    html: "<p>Yeni hesap oluşturuldu. / Nouveau compte créé. / New account created.</p>",
+  });
   if (!result.sent) console.warn("signup.mail", result.reason);
 }
 
@@ -131,24 +145,67 @@ export async function sendPasswordResetEmail(input: {
 
 export async function sendIntegrationTestEmail(to: string): Promise<EmailOutcome> {
   return send({
-    to: [to], subject: "Semel Savunma — test de notification",
-    html: wrapHtml("fr", "<h1>Connexion e-mail vérifiée</h1><p>Ce message confirme que l’envoi depuis l’espace d’administration fonctionne.</p>"),
+    to: [to],
+    subject: "Semel Savunma — test de notification",
+    html: wrapHtml(
+      "fr",
+      "<h1>Connexion e-mail vérifiée</h1><p>Ce message confirme que l’envoi depuis l’espace d’administration fonctionne.</p>",
+    ),
   });
 }
 
-export async function sendOrderPhotoNotification(input: { to: string; customerName?: string | null; reference: string; orderId: string; locale?: string | null }): Promise<EmailOutcome> {
+export async function sendOrderPhotoNotification(input: {
+  to: string;
+  customerName?: string | null;
+  reference: string;
+  orderId: string;
+  locale?: string | null;
+}): Promise<EmailOutcome> {
   const locale = toEmailLocale(input.locale);
   const origin = env.config("SITE_URL", "https://semelsavunma.com.tr").replace(/\/$/, "");
   const url = `${origin}/${locale}/hesabim/siparisler/${encodeURIComponent(input.orderId)}`;
   const [hello, title, text, open] = {
-    fr: ["Bonjour", "Nouvelle photo d’expédition", "Connectez-vous à votre espace client pour consulter la photo de votre commande.", "Voir la commande"],
-    tr: ["Merhaba", "Yeni sevkiyat fotoğrafı", "Sipariş fotoğrafını görmek için müşteri hesabınıza giriş yapın.", "Siparişi görüntüle"],
-    en: ["Hello", "New shipment photo", "Sign in to your account to view the photo attached to your order.", "View order"],
-    ar: ["مرحبًا", "صورة جديدة للشحنة", "سجّل الدخول إلى حسابك لعرض الصورة المرفقة بطلبك.", "عرض الطلب"],
-    ru: ["Здравствуйте", "Новое фото отправления", "Войдите в личный кабинет, чтобы увидеть фотографию заказа.", "Открыть заказ"],
-    uk: ["Вітаємо", "Нове фото відправлення", "Увійдіть до свого облікового запису, щоб переглянути фото замовлення.", "Переглянути замовлення"],
+    fr: [
+      "Bonjour",
+      "Nouvelle photo d’expédition",
+      "Connectez-vous à votre espace client pour consulter la photo de votre commande.",
+      "Voir la commande",
+    ],
+    tr: [
+      "Merhaba",
+      "Yeni sevkiyat fotoğrafı",
+      "Sipariş fotoğrafını görmek için müşteri hesabınıza giriş yapın.",
+      "Siparişi görüntüle",
+    ],
+    en: [
+      "Hello",
+      "New shipment photo",
+      "Sign in to your account to view the photo attached to your order.",
+      "View order",
+    ],
+    ar: [
+      "مرحبًا",
+      "صورة جديدة للشحنة",
+      "سجّل الدخول إلى حسابك لعرض الصورة المرفقة بطلبك.",
+      "عرض الطلب",
+    ],
+    ru: [
+      "Здравствуйте",
+      "Новое фото отправления",
+      "Войдите в личный кабинет, чтобы увидеть фотографию заказа.",
+      "Открыть заказ",
+    ],
+    uk: [
+      "Вітаємо",
+      "Нове фото відправлення",
+      "Увійдіть до свого облікового запису, щоб переглянути фото замовлення.",
+      "Переглянути замовлення",
+    ],
   }[locale];
-  const html = wrapHtml(locale, `<h1 style="font-size:22px">${escapeHtml([hello, input.customerName].filter(Boolean).join(" "))}</h1><p>${text}</p><p><strong>${escapeHtml(input.reference)}</strong></p><p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 18px;background:#2457a7;color:#fff;text-decoration:none">${open}</a></p>`);
+  const html = wrapHtml(
+    locale,
+    `<h1 style="font-size:22px">${escapeHtml([hello, input.customerName].filter(Boolean).join(" "))}</h1><p>${text}</p><p><strong>${escapeHtml(input.reference)}</strong></p><p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 18px;background:#2457a7;color:#fff;text-decoration:none">${open}</a></p>`,
+  );
   return send({ to: [input.to], subject: `${title} — ${input.reference}`, html });
 }
 
@@ -223,27 +280,73 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
 
 /** Sends a reviewed, request-specific quotation. Prices are never published publicly. */
 export async function sendCustomerQuotation(input: {
-  to: string; customerName: string; productCode: string; quantity?: string | null;
-  reference: string; unitPrice: string; currency: string; validUntil: string;
-  adminNote?: string | null; locale?: string | null;
+  to: string;
+  customerName: string;
+  productCode: string;
+  quantity?: string | null;
+  reference: string;
+  unitPrice: string;
+  currency: string;
+  validUntil: string;
+  adminNote?: string | null;
+  locale?: string | null;
 }): Promise<EmailOutcome> {
   const locale = toEmailLocale(input.locale);
-  const labels = locale === "tr"
-    ? { title: "Fiyat teklifiniz", greeting: `Merhaba ${input.customerName},`, intro: "Talebiniz için hazırlanan teklif aşağıdadır.", reference: "Teklif referansı", product: "Ürün referansı", quantity: "Miktar", price: "Birim fiyat", valid: "Son geçerlilik tarihi", note: "Not", footer: "Bu teklif, siparişin yazılı olarak onaylanmasına tabidir." }
-    : locale === "fr"
-    ? { title: "Votre offre de prix", greeting: `Bonjour ${input.customerName},`, intro: "Voici l’offre préparée pour votre demande.", reference: "Référence du devis", product: "Référence produit", quantity: "Quantité", price: "Prix unitaire", valid: "Valable jusqu’au", note: "Note", footer: "Cette offre doit être confirmée par écrit avant toute commande." }
-    : { title: "Your quotation", greeting: `Hello ${input.customerName},`, intro: "Please find our quotation for your request below.", reference: "Quotation reference", product: "Product reference", quantity: "Quantity", price: "Unit price", valid: "Valid until", note: "Note", footer: "Please confirm the quotation in writing before placing an order." };
+  const labels =
+    locale === "tr"
+      ? {
+          title: "Fiyat teklifiniz",
+          greeting: `Merhaba ${input.customerName},`,
+          intro: "Talebiniz için hazırlanan teklif aşağıdadır.",
+          reference: "Teklif referansı",
+          product: "Ürün referansı",
+          quantity: "Miktar",
+          price: "Birim fiyat",
+          valid: "Son geçerlilik tarihi",
+          note: "Not",
+          footer: "Bu teklif, siparişin yazılı olarak onaylanmasına tabidir.",
+        }
+      : locale === "fr"
+        ? {
+            title: "Votre offre de prix",
+            greeting: `Bonjour ${input.customerName},`,
+            intro: "Voici l’offre préparée pour votre demande.",
+            reference: "Référence du devis",
+            product: "Référence produit",
+            quantity: "Quantité",
+            price: "Prix unitaire",
+            valid: "Valable jusqu’au",
+            note: "Note",
+            footer: "Cette offre doit être confirmée par écrit avant toute commande.",
+          }
+        : {
+            title: "Your quotation",
+            greeting: `Hello ${input.customerName},`,
+            intro: "Please find our quotation for your request below.",
+            reference: "Quotation reference",
+            product: "Product reference",
+            quantity: "Quantity",
+            price: "Unit price",
+            valid: "Valid until",
+            note: "Note",
+            footer: "Please confirm the quotation in writing before placing an order.",
+          };
   const ref = `DEV-${new Date().getFullYear()}-${input.reference.slice(0, 6).toUpperCase()}`;
   const rows: [string, string][] = [
-    [labels.reference, ref], [labels.product, input.productCode],
+    [labels.reference, ref],
+    [labels.product, input.productCode],
     ...(input.quantity ? [[labels.quantity, input.quantity] as [string, string]] : []),
-    [labels.price, `${input.unitPrice} ${input.currency}`], [labels.valid, input.validUntil],
+    [labels.price, `${input.unitPrice} ${input.currency}`],
+    [labels.valid, input.validUntil],
   ];
-  const html = wrapHtml(locale, `<p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#2457a7">${escapeHtml(labels.title)}</p>
+  const html = wrapHtml(
+    locale,
+    `<p style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#2457a7">${escapeHtml(labels.title)}</p>
     <h1 style="font-size:22px">${escapeHtml(labels.greeting)}</h1><p>${escapeHtml(labels.intro)}</p>
-    <table style="border-collapse:collapse;width:100%;font-size:14px">${rows.map(([k,v]) => `<tr><td style="padding:8px 12px 8px 0;color:#526174">${escapeHtml(k)}</td><td style="padding:8px 0;border-bottom:1px solid #e6eaf0"><b>${escapeHtml(v)}</b></td></tr>`).join("")}</table>
+    <table style="border-collapse:collapse;width:100%;font-size:14px">${rows.map(([k, v]) => `<tr><td style="padding:8px 12px 8px 0;color:#526174">${escapeHtml(k)}</td><td style="padding:8px 0;border-bottom:1px solid #e6eaf0"><b>${escapeHtml(v)}</b></td></tr>`).join("")}</table>
     ${input.adminNote ? `<h2 style="font-size:15px;margin-top:22px">${escapeHtml(labels.note)}</h2><p style="white-space:pre-wrap">${escapeHtml(input.adminNote)}</p>` : ""}
-    <p style="font-size:12px;color:#526174;margin-top:24px">${escapeHtml(labels.footer)}</p>`);
+    <p style="font-size:12px;color:#526174;margin-top:24px">${escapeHtml(labels.footer)}</p>`,
+  );
   return send({ sales: true, to: [input.to], subject: `${labels.title} — ${ref}`, html });
 }
 
@@ -397,7 +500,15 @@ export async function sendTestEmail(): Promise<EmailOutcome> {
   });
 }
 
-export async function sendDeskReply(to:string, message:string, reference:string, pdf?:string) {
-  return send({sales:true,to:[to],subject:(pdf?"Proforma":"Semel Savunma")+" - "+reference,
-    html:wrapHtml("fr",'<p dir="auto" style="white-space:pre-wrap">'+escapeHtml(message)+'</p>'),pdf});
+export async function sendDeskReply(to: string, message: string, reference: string, pdf?: string) {
+  return send({
+    sales: true,
+    to: [to],
+    subject: (pdf ? "Proforma" : "Semel Savunma") + " - " + reference,
+    html: wrapHtml(
+      "fr",
+      '<p dir="auto" style="white-space:pre-wrap">' + escapeHtml(message) + "</p>",
+    ),
+    pdf,
+  });
 }

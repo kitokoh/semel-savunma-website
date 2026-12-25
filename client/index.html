@@ -38,11 +38,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      id="semel-fonts"
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
       media="print"
-      onload="this.media='all'"
     />
+    <!-- Chargement non bloquant sans attribut d'événement inline (interdit par
+         la CSP sans 'unsafe-inline') : le script reçoit le nonce de la requête. -->
+    <script>document.getElementById("semel-fonts").media = "all";</script>
     <noscript>
       <link
         rel="stylesheet"

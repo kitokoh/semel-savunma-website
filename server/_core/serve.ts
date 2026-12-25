@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "./env";
+import { applyCspNonce, getCspNonce } from "./security-headers";
 import {
   renderPageAsync,
   renderNotFoundPage,
@@ -63,7 +64,10 @@ function localeFromAcceptLanguage(header: string | undefined): Locale | null {
       const [tag, ...params] = part.trim().split(";");
       const q = params.find((p) => p.trim().startsWith("q="));
       const weight = q ? Number(q.trim().slice(2)) : 1;
-      return { tag: (tag ?? "").trim().toLowerCase(), weight: Number.isFinite(weight) ? weight : 0 };
+      return {
+        tag: (tag ?? "").trim().toLowerCase(),
+        weight: Number.isFinite(weight) ? weight : 0,
+      };
     })
     .filter((r) => r.tag && r.weight > 0)
     .sort((a, b) => b.weight - a.weight);
@@ -115,7 +119,11 @@ const CANONICAL_HOST = new URL(SITE_URL).host.toLowerCase();
  */
 export function isCanonicalHost(host: string | undefined): boolean {
   if (!host) return true; // pas d'en-tête Host : décision impossible, ne rien casser
-  const bare = (h: string) => h.split(":")[0].toLowerCase().replace(/^www\./, "");
+  const bare = (h: string) =>
+    h
+      .split(":")[0]
+      .toLowerCase()
+      .replace(/^www\./, "");
   return bare(host) === bare(CANONICAL_HOST);
 }
 
@@ -207,13 +215,26 @@ export function mountClient(app: Hono): void {
   const found = new WeakMap<object, string>();
   const statics = serveStatic({
     root: `./${PUBLIC_DIR}`,
-    onFound: (file, c) => { found.set(c, file); },
+    onFound: (file, c) => {
+      found.set(c, file);
+    },
   });
   app.use("/*", async (c, next) => {
     const res = await statics(c, next);
     const file = found.get(c);
     const cache = file && cacheControlFor(file, hashed);
     if (res && cache) res.headers.set("Cache-Control", cache);
+    // `/index.html` demandé directement : même traitement que le repli SPA,
+    // sinon le script inline du shell part sans le nonce de la requête.
+    if (res && file && file.endsWith("index.html")) {
+      const nonce = getCspNonce(c);
+      if (nonce) {
+        const html = applyCspNonce(await res.text(), nonce);
+        const headers = new Headers(res.headers);
+        headers.delete("Content-Length");
+        return new Response(html, { status: res.status, headers });
+      }
+    }
     return res;
   });
 
@@ -290,11 +311,15 @@ export function mountClient(app: Hono): void {
     const rendered = known
       ? await renderPageAsync({ pathname, html })
       : renderNotFoundPage(html, pathname);
+    // Le nonce de la requête est posé sur chaque script inline (JSON-LD,
+    // amorçage des polices) : la CSP n'accepte plus `'unsafe-inline'`.
+    const nonce = getCspNonce(c);
+    const body = nonce ? applyCspNonce(rendered, nonce) : rendered;
 
     const robotsTag = !known ? "noindex" : filteredCatalogue ? "noindex, follow" : null;
     c.header("Cache-Control", REVALIDATE);
     c.header("Content-Type", "text/html; charset=utf-8");
     if (robotsTag) c.header("X-Robots-Tag", robotsTag);
-    return c.body(rendered, known ? 200 : 404);
+    return c.body(body, known ? 200 : 404);
   });
 }
