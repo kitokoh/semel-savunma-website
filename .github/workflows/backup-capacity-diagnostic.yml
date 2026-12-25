@@ -79,7 +79,7 @@ jobs:
           [[ "$active" =~ ^/opt/semel/releases/[0-9a-f]{40}$ ]]
           [[ -f "$active/docker-compose.production.yml" ]]
           storage_report() {
-            local root device free used size path key value current budget pairs docker_df mobile=''
+            local root device free used size path key value current budget pairs docker_df release_sizes mobile=''
             root="$(docker info --format '{{.DockerRootDir}}')"
             [[ "$root" == /var/lib/docker && -d "$root" && ! -L "$root" ]] || return 1
             device="$(stat -c %d -- "$root")" || return 1
@@ -113,6 +113,10 @@ jobs:
               fi
               printf '%s=%s\n' "$key" "$value"
             done
+            release_sizes="$(timeout -k 1s 90s nice -n 19 du -sx -B1 -- /opt/semel/releases/[0-9a-f]* 2>/dev/null |
+              awk '{ n=split($2, p, "/"); if (n && length(p[n]) == 40 && p[n] ~ /^[0-9a-f]+$/) printf "%s:%s;", p[n], $1 }')"
+            [[ "${#release_sizes}" -le 1000 ]] || return 1
+            printf 'release_sizes=%s\n' "$release_sizes"
             # Read metadata only. An old pair is an estimate, never a removal order.
             pairs=unknown
             if [[ -n "$mobile" ]]; then
@@ -163,7 +167,7 @@ jobs:
               base64 -w0
           }
           if [[ "${2:?}" == true ]]; then
-            storage_report | seal_report
+            storage_report | gzip -c | seal_report
             [[ "$(release)" == "$active" ]]
             exit 0
           fi
