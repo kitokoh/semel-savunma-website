@@ -170,11 +170,15 @@ def safe_old_release(sha, references, mounts, now):
 def recover_old_releases(active, approved):
     stage = "inventory"
     try:
+        stage = "inventory_pointer"
         active_path = ROOT / "releases" / active
         require((ROOT / "current").resolve(strict=True) == active_path)
         require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
+        stage = "inventory_mounts"
         mounts = mount_paths(ROOT)
+        stage = "inventory_container_references"
         references = release_references()
+        stage = "inventory_release_candidates"
         now = time.time()
         choices = []
         for sha in approved:
