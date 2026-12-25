@@ -112,7 +112,7 @@ class StorageGuard(unittest.TestCase):
             now = old + 3 * 24 * 3600
             with patch.object(guard, "ROOT", root):
                 self.assertEqual(guard.safe_old_release(rev, set(), set(), now), release)
-                self.assertIsNone(guard.safe_old_release(rev, {rev}, set(), now))
+                self.assertIsNone(guard.safe_old_release(rev, {str(release)}, set(), now))
                 self.assertIsNone(guard.safe_old_release(rev, set(), {str(release)}, now))
                 self.assertIsNone(guard.safe_old_release(rev, set(), set(), old + 60))
 
