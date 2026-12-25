@@ -6,7 +6,7 @@ import 'package:semel_stock/stock_api.dart';
 
 /// API factice : enregistre les appels et simule la proposition IA.
 class _FakeStockApi extends StockApi {
-  final calls = <String, Object?>[];
+  final calls = <String>[];
   Map<String, dynamic> suggestion = {
     'nameTr': 'Destek plakası',
     'nameFr': 'Plaque de support',
