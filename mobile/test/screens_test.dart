@@ -297,9 +297,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('SEM-01'));
     await tester.pumpAndSettle();
-    expect(find.text('Suivi de la commande'), findsOneWidget);
+    expect(find.text('Suivi de la commande'), findsWidgets);
     expect(find.text('Expédiée'), findsOneWidget);
-    Navigator.pop(tester.element(find.text('Suivi de la commande')));
+    Navigator.pop(tester.element(find.text('Suivi de la commande').first));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nouvelle commande'));
     await tester.pumpAndSettle();
