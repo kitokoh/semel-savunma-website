@@ -588,6 +588,30 @@ jobs:
             [[ "$status" == "401" ]]
           done
 
+      - name: Verify active Stock and Client APK bytes against the signed pair
+        if: needs.build-and-test.outputs.apk == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          remote=(ssh -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST")
+          root=/opt/semel/downloads/mobile
+          active="$("${remote[@]}" "python3 - $root" < scripts/check-retained-apks.py)"
+          [[ "$active" == "$GITHUB_SHA" ]]
+          for flavor in stock client; do
+            filename=latest.apk
+            if [[ "$flavor" == client ]]; then filename=latest-client.apk; fi
+            expected="$(sha256sum "mobile-artifact/semel-$flavor-test.apk" | cut -d' ' -f1)"
+            actual="$("${remote[@]}" "sha256sum $root/$filename" | cut -d' ' -f1)"
+            [[ "$expected" == "$actual" ]]
+            echo "$flavor APK matches signed build $GITHUB_SHA"
+          done
+
+      - name: Check release on all public domains
+        run: node scripts/check-public-domains.mjs "$GITHUB_SHA"
+
       - name: Reclaim stale Docker build cache on the VDS
         continue-on-error: true
         env:
