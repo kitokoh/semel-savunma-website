@@ -1,3 +1,5 @@
-code;part_number;nom;plateforme;famille;nsn
-"5945000798667";"";"Röle grubu (10922694)";"M113 / M577";"electromecanique";"5945-00-079-8667"
-"5977004718632";"";"Elektrik kontak halkası grubu";"M113 / M577";"electromecanique";"5977-00-471-8632"
+"code";"part_number";"nom";"plateforme";"famille";"nsn"
+"2520006559331";"7352106, 6835997, 6832589";"Plaque d’embrayage";"M113 / M577";"mecanique";"2520-00-655-9331"
+"5945000798667";"";"Relais Groupe (10922694)";"M113 / M577";"electromecanique";"5945-00-079-8667"
+"5977004718632";"";"Électrique Contact Bague Groupe";"M113 / M577";"electromecanique";"5977-00-471-8632"
+"6645004205072";"";"Compteur horaire totalisateur";"M113 / M577";"electronique";"6645-00-420-5072"
