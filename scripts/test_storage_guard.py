@@ -103,7 +103,7 @@ class StorageGuard(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             du = f"9000\t{root}\n2200\t{root}/releases\n1100\t{root}/downloads\n"
-            docker_rows = "Images|8.4GB|1.2GB\nContainers|220MB|0B\nLocal Volumes|3.1GB|0B\nBuild Cache|0B|0B"
+            docker_rows = "Images|8.4GB|1.2GB (14%)\nContainers|220MB|0B (0%)\nLocal Volumes|3.1GB|0B (0%)\nBuild Cache|0B|0B (0%)"
             with patch.object(guard, "ROOT", root), patch.object(guard, "free_mib", return_value=6137), \
                  patch.object(guard, "command", return_value=du) as command, \
                  patch.object(guard, "docker", return_value=docker_rows) as docker:
@@ -111,7 +111,7 @@ class StorageGuard(unittest.TestCase):
                 self.assertIn("free=6137MiB", result)
                 self.assertIn("releases=2200MiB", result)
                 self.assertIn("downloads=1100MiB", result)
-                self.assertIn("docker_images=8.4GB,reclaimable=1.2GB", result)
+                self.assertIn("docker_images=8.4GB,reclaimable=1.2GB (14%)", result)
                 command.assert_called_once()
                 docker.assert_called_once_with("system", "df", "--format", "{{.Type}}|{{.Size}}|{{.Reclaimable}}")
 

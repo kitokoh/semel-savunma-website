@@ -106,7 +106,7 @@ def storage_audit():
     for line in docker_rows:
         fields = line.split("|")
         require(len(fields) == 3 and fields[0] in types)
-        require(all(re.fullmatch(r"[0-9.]+(?:B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?", value) for value in fields[1:]))
+        require(all(re.fullmatch(r"[0-9.]+(?:B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?(?: \([0-9.]+%\))?", value) for value in fields[1:]))
         docker_usage[types[fields[0]]] = fields[1] + ",reclaimable=" + fields[2]
     details = ["CAPACITY_AUDIT", f"free={free}MiB"]
     details.extend(f"{key}={usage[key]}MiB" for key in ("root", "releases", "downloads", "images", "db", "backups", "logs", "mail", "vmail") if key in usage)
