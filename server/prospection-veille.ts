@@ -100,6 +100,30 @@ export function aggregateVeilleVisits(rows: readonly VeilleVisitRow[]): Map<stri
   return map;
 }
 
+/** Échappe une valeur pour un CSV (RFC 4180) : guillemets doublés, champ cité si nécessaire. */
+export function csvCell(value: string | null | undefined): string {
+  const text = value ?? "";
+  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+export type VeilleHistoryCsvRow = Readonly<{
+  visitedAt: Date; linkKey: string; linkLabel: string | null; category: string | null;
+  userLabel: string | null; userId: string | null;
+}>;
+
+/** Construit le CSV de l'historique des visites (en-tête + une ligne par visite). */
+export function buildVeilleHistoryCsv(rows: readonly VeilleHistoryCsvRow[]): string {
+  const header = ["visited_at", "link_key", "link_label", "category", "user", "user_id"];
+  const lines = [header.join(",")];
+  for (const row of rows) {
+    lines.push([
+      row.visitedAt.toISOString(), row.linkKey, row.linkLabel ?? "", row.category ?? "",
+      row.userLabel ?? "", row.userId ?? "",
+    ].map(csvCell).join(","));
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+
 const linkInput = z.object({
   category: z.enum(VEILLE_CATEGORIES),
   label: z.string().trim().min(2).max(120),
@@ -161,6 +185,41 @@ export const prospectionVeilleRouter = router({
         userLabel: ctx.user.name ?? ctx.user.email ?? null,
       });
       return { ok: true as const };
+    } catch { throw unavailable(); }
+  }),
+
+  disableLink: adminProcedure.input(z.object({ linkKey: z.string().trim().min(1).max(160) })).mutation(async ({ input }) => {
+    try {
+      const [row] = await db.select().from(prospectVeilleLinks).where(eq(prospectVeilleLinks.linkKey, input.linkKey)).limit(1);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "VEILLE_LINK_NOT_FOUND" });
+      await db.update(prospectVeilleLinks).set({ archived: true }).where(eq(prospectVeilleLinks.linkKey, input.linkKey));
+      return { ok: true as const };
+    } catch (error) {
+      if (error instanceof TRPCError) throw error;
+      throw unavailable();
+    }
+  }),
+
+  historyCsv: adminProcedure.query(async () => {
+    try {
+      const rows = await db.select({
+        visitedAt: prospectVeilleVisits.visitedAt, linkKey: prospectVeilleVisits.linkKey,
+        userLabel: prospectVeilleVisits.userLabel, userId: prospectVeilleVisits.userId,
+        linkLabel: prospectVeilleLinks.label, category: prospectVeilleLinks.category,
+      }).from(prospectVeilleVisits)
+        .leftJoin(prospectVeilleLinks, eq(prospectVeilleLinks.linkKey, prospectVeilleVisits.linkKey))
+        .orderBy(desc(prospectVeilleVisits.visitedAt)).limit(20000);
+      const defaults = new Map(VEILLE_DEFAULT_LINKS.map((l) => [l.key, l]));
+      const csv = buildVeilleHistoryCsv(rows.map((row) => {
+        const fallback = defaults.get(row.linkKey);
+        return {
+          visitedAt: row.visitedAt, linkKey: row.linkKey,
+          linkLabel: row.linkLabel ?? fallback?.label ?? null,
+          category: row.category ?? fallback?.category ?? null,
+          userLabel: row.userLabel, userId: row.userId,
+        };
+      }));
+      return { csv };
     } catch { throw unavailable(); }
   }),
 

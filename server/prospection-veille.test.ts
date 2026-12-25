@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
-  VEILLE_CATEGORIES, VEILLE_DEFAULT_LINKS, aggregateVeilleVisits, isVeilleCategory, normalizeVeilleUrl,
+  VEILLE_CATEGORIES, VEILLE_DEFAULT_LINKS, aggregateVeilleVisits, buildVeilleHistoryCsv, csvCell,
+  isVeilleCategory, normalizeVeilleUrl,
 } from "./prospection-veille";
 
 describe("veille — liens par défaut", () => {
@@ -60,5 +61,27 @@ describe("veille — agrégation des visites", () => {
     expect(ted?.byUser.u1.count).toBe(2);
     expect(ted?.byUser.u1.label).toBe("Alice");
     expect(ted?.byUser.u2.count).toBe(1);
+  });
+});
+
+describe("veille — export CSV de l'historique", () => {
+  test("échappe guillemets, virgules et retours à la ligne", () => {
+    expect(csvCell("simple")).toBe("simple");
+    expect(csvCell('a,b')).toBe('"a,b"');
+    expect(csvCell('dit "oui"')).toBe('"dit ""oui"""');
+    expect(csvCell("l1\nl2")).toBe('"l1\nl2"');
+    expect(csvCell(null)).toBe("");
+  });
+
+  test("produit un en-tête et une ligne par visite", () => {
+    const csv = buildVeilleHistoryCsv([
+      { visitedAt: new Date("2026-12-20T10:00:00Z"), linkKey: "ted", linkLabel: "TED · Europe", category: "tenders", userLabel: "Alice", userId: "u1" },
+      { visitedAt: new Date("2026-12-21T11:30:00Z"), linkKey: "custom-x", linkLabel: null, category: null, userLabel: null, userId: null },
+    ]);
+    const lines = csv.split("\r\n");
+    expect(lines[0]).toBe("visited_at,link_key,link_label,category,user,user_id");
+    expect(lines[1]).toBe("2026-12-20T10:00:00.000Z,ted,TED · Europe,tenders,Alice,u1");
+    expect(lines[2]).toBe("2026-12-21T11:30:00.000Z,custom-x,,,,");
+    expect(csv.endsWith("\r\n")).toBe(true);
   });
 });

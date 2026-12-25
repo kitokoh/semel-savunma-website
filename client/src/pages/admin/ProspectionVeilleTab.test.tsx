@@ -36,3 +36,18 @@ test("l'historique vide affiche un message et la page sans onAdd n'affiche pas l
   expect(html).toContain("Aucune visite enregistr");
   expect(html).not.toContain("Ajouter un lien");
 });
+
+test("affiche le filtre par catégorie, la recherche, l'export CSV et la désactivation des liens ajoutés", () => {
+  const rows = [
+    ...ROWS,
+    { key: "custom-1", category: "tools", label: "Mon outil", url: "https://exemple.org/outil", description: "perso", custom: true, visits: 0, lastVisitAt: null, byUser: [] },
+  ];
+  const html = renderToStaticMarkup(
+    <ProspectionVeilleContent locale={"fr" as Locale} links={rows} history={[]} onVisit={() => {}} onAdd={() => {}} onDisable={() => {}} onExportCsv={() => {}} />,
+  );
+  expect(html).toContain("Toutes les catégories");
+  expect(html).toContain("Rechercher un lien");
+  expect(html).toContain("Exporter l&#x27;historique (CSV)");
+  expect(html).toContain("Désactiver");
+  expect(html).toContain("Mon outil");
+});
