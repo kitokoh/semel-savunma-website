@@ -101,6 +101,23 @@ dans la configuration VDS, afin que `/api/health` continue de refléter la versi
 active après un redémarrage ou une recréation du conteneur. Guide opérationnel détaillé :
 [`docs/architecture/deployment.md`](./docs/architecture/deployment.md).
 
+#### Publier les APK sans déployer le site
+
+Depuis **Actions → CI → Run workflow**, choisir le tag de release déjà publié,
+laisser `deploy_production` décoché et cocher `publish_mobile_assets`. Le job
+reconstruit puis signe Stock et Client avec les certificats épinglés, attend
+l’approbation de l’environnement de signature, et ajoute la paire ainsi qu’un
+manifeste SHA-256 aux assets de la release. Le déploiement du VDS reste séparé.
+Si la détection indique qu’aucun changement mobile ne nécessite de build, cocher
+`force_android` seulement si une nouvelle paire est explicitement souhaitée.
+
+Quand le dépôt est public, les assets de release sont accessibles sans compte.
+Après le passage du dépôt en privé, les liens GitHub exigent une authentification
+GitHub et ne conviennent plus au téléchargement anonyme depuis le portail client.
+Il faudra alors conserver ou déplacer la distribution client vers un stockage
+public approuvé avant de rendre le dépôt privé. Les deux dernières paires VDS
+restent le point de téléchargement direct actuel.
+
 Les **visuels produit** sont uniformisés par
 `scripts/python/visuels_produit.py` (carré 760 px, fond commun, filigrane
 Semel ; originaux dans `archive/visuels-origine-2026-12/`) et s'ouvrent en zoom
