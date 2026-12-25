@@ -20,4 +20,5 @@ jobs:
           persist-credentials: false
       - run: node scripts/check-public-domains.mjs --test
       - name: Verify public HTTPS, assets and database health
+        if: github.event_name != 'pull_request'
         run: node scripts/check-public-domains.mjs
