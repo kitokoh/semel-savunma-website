@@ -579,6 +579,13 @@ export const catalogueLabels = pgTable("catalogue_labels", {
   nsn: text("nsn").notNull(),
   title: text("title").notNull(),
   template: text("template").$type<"semel" | "compact" | "technical">().notNull(),
+  /** Champs optionnels : renseignés uniquement depuis la fiche vérifiée. */
+  lot: text("lot"),
+  serial: text("serial"),
+  location: text("location"),
+  barcode: text("barcode"),
+  qr: text("qr"),
+  marginMm: integer("margin_mm"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("catalogue_labels_by_product").on(t.productId, t.createdAt.desc())]);

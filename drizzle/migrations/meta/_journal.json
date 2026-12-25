@@ -729,6 +729,13 @@
       "when": 1815400460000,
       "tag": "0101_customer_order_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1815400520000,
+      "tag": "0102_catalogue_label_options",
+      "breakpoints": true
     }
   ]
 }
