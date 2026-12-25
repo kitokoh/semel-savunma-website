@@ -87,6 +87,13 @@ def collect(runs, fetch=read_log):
                 raise ValueError("Empty manual delivery log")
             if not manual_delivery(deployment_lines(body), sha):
                 continue
+        elif event == "release":
+            # Creating a GitHub Release is not a production deployment. Older
+            # releases ran deployment from this event, but newer tags may be
+            # deliberately left for an administrator to install later. Only
+            # count a release whose production job proves its active pointer.
+            if f"Active release: /opt/semel/releases/{sha}" not in deployment_lines(body):
+                continue
         seen.add(sha)
         history.append([sha, tag])
         for ident, role in exports(body, sha).items():

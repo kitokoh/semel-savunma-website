@@ -64,6 +64,9 @@ class StorageGuard(unittest.TestCase):
                  ["workflow_dispatch", rev, tag, 9, "2026-12-21T14:17:00Z", "failure"],
                  ["push", rev, tag, 10, "2026-12-21T14:18:00Z", "success"],
                  ["release", active, history[0][1], 11, "2026-12-19T14:00:00Z", "success"]]
+        for event, sha, _, run, _, _ in runs:
+            if event == "release":
+                logs[run] = line("SEMEL_ACTIVATED=" + sha) + "\n" + line("Active release: /opt/semel/releases/" + sha)
         def fetch(run):
             self.assertLessEqual(run, 7)
             return logs.get(run, "legacy")
@@ -75,6 +78,11 @@ class StorageGuard(unittest.TestCase):
             logs[6] = bad
             with self.assertRaises(ValueError):
                 evidence.collect(runs, fetch)
+
+    def test_release_event_without_activation_is_not_production_history(self):
+        run = ["release", active, history[0][1], 1, "2026-12-21T14:00:00Z", "success"]
+        with self.assertRaisesRegex(ValueError, "Insufficient verified delivery history"):
+            evidence.collect([run], lambda _: "CI succeeded; production deployment was skipped.")
 
     def test_missing_manual_log_stops_history_construction(self):
         def unavailable(run):
