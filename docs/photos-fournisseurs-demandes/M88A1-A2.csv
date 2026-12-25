@@ -1,4 +1,4 @@
-code;part_number;nom;plateforme;famille;nsn
-"2520006787037";"8350950";"SHAFT ASSY,FINAL DRIVE,OUTPUT RE";"M88A1, A2";"mecanique";"2520-00-678-7037"
-"5420005423107";"MIL-C-52464";"CYLINDER,HYDRAULIC,";"M88A1, A2";"moteur";"5420-00-542-3107"
-"5420007321088";"11524-137";"VALVE ASSEMBLY BANK";"M88A1, A2";"hydraulique";"5420-00-732-1088"
+"code";"part_number";"nom";"plateforme";"famille";"nsn"
+"2520006787037";"8350950";"Arbre Ensemble, Final Entraînement, OUTPUT Réparation";"M88A1, A2";"mecanique";"2520-00-678-7037"
+"5420005423107";"MIL-C-52464";"Vérin hydraulique";"M88A1, A2";"moteur";"5420-00-542-3107"
+"5420007321088";"11524-137";"Valve Ensemble BANK";"M88A1, A2";"hydraulique";"5420-00-732-1088"
