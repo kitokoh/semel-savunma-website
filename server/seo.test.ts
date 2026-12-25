@@ -146,11 +146,11 @@ describe("sitemap", () => {
     expect(xml).toContain("<sitemapindex");
     const listed = locs(xml);
     for (const locale of ["tr", "fr", "en", "ar", "ru", "uk"]) {
-      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/pages-${locale}.xml`);
-      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/kurumsal-${locale}.xml`);
-      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/yasal-${locale}.xml`);
-      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/blog-${locale}.xml`);
-      expect(listed).toContain(`https://semelsavunma.com.tr/sitemap-xml/urunler-${locale}-1.xml`);
+      expect(listed).toContain(`https://semelsavunma.com/sitemap-xml/pages-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com/sitemap-xml/kurumsal-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com/sitemap-xml/yasal-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com/sitemap-xml/blog-${locale}.xml`);
+      expect(listed).toContain(`https://semelsavunma.com/sitemap-xml/urunler-${locale}-1.xml`);
     }
     // Aucun fichier annoncé deux fois, et l'index ne liste que des fichiers servis.
     expect(new Set(listed).size).toBe(listed.length);
@@ -161,25 +161,25 @@ describe("sitemap", () => {
     vi.mocked(listProductSitemapChunk).mockResolvedValue(PRODUCTS);
 
     const fr = await seo.sitemapFile("pages-fr.xml");
-    expect(fr).toContain("<loc>https://semelsavunma.com.tr/fr</loc>");
-    expect(fr).not.toContain("<loc>https://semelsavunma.com.tr/tr</loc>");
+    expect(fr).toContain("<loc>https://semelsavunma.com/fr</loc>");
+    expect(fr).not.toContain("<loc>https://semelsavunma.com/tr</loc>");
     // Les alternates restent déclarés : une seule langue par fichier, toutes les
     // versions connues de chaque page.
-    expect(fr).toContain('hreflang="tr" href="https://semelsavunma.com.tr/tr"');
+    expect(fr).toContain('hreflang="tr" href="https://semelsavunma.com/tr"');
 
     const tr = await seo.sitemapFile("pages-tr.xml");
-    expect(tr).toContain("<loc>https://semelsavunma.com.tr/tr/urunler</loc>");
-    expect(tr).toContain("<loc>https://semelsavunma.com.tr/tr/iletisim-formu</loc>");
-    expect(tr).not.toContain("<loc>https://semelsavunma.com.tr/fr/urunler</loc>");
+    expect(tr).toContain("<loc>https://semelsavunma.com/tr/urunler</loc>");
+    expect(tr).toContain("<loc>https://semelsavunma.com/tr/iletisim-formu</loc>");
+    expect(tr).not.toContain("<loc>https://semelsavunma.com/fr/urunler</loc>");
   });
 
   it("le catalogue est découpé par langue, avec le code stock quand il existe", async () => {
     vi.mocked(listProductSitemapChunk).mockResolvedValue(PRODUCTS);
 
     const xml = await seo.sitemapFile("urunler-ru-1.xml");
-    expect(xml).toContain("<loc>https://semelsavunma.com.tr/ru/urun/STK-1</loc>");
-    expect(xml).toContain("<loc>https://semelsavunma.com.tr/ru/urun/B-2</loc>"); // repli sur le code
-    expect(xml).not.toContain("/ru/urun/STK-1</loc>\n    <lastmod></lastmod>\n  </url>\n  <url>\n    <loc>https://semelsavunma.com.tr/tr");
+    expect(xml).toContain("<loc>https://semelsavunma.com/ru/urun/STK-1</loc>");
+    expect(xml).toContain("<loc>https://semelsavunma.com/ru/urun/B-2</loc>"); // repli sur le code
+    expect(xml).not.toContain("/ru/urun/STK-1</loc>\n    <lastmod></lastmod>\n  </url>\n  <url>\n    <loc>https://semelsavunma.com/tr");
     expect(xml).toContain("<lastmod>2026-11-20T08:00:00.000Z</lastmod>");
     // Une tranche se lit à son décalage : la 2e commence après 7 000 fiches.
     expect(listProductSitemapChunk).toHaveBeenCalledWith(0, 7_000);
@@ -190,21 +190,21 @@ describe("sitemap", () => {
   it("au-delà de 7 000 fiches, l'index annonce plusieurs tranches par langue", async () => {
     vi.mocked(countActiveProducts).mockResolvedValue(15_000);
     const listed = locs(await seo.sitemapXml());
-    expect(listed).toContain("https://semelsavunma.com.tr/sitemap-xml/urunler-tr-3.xml");
-    expect(listed).not.toContain("https://semelsavunma.com.tr/sitemap-xml/urunler-tr-4.xml");
+    expect(listed).toContain("https://semelsavunma.com/sitemap-xml/urunler-tr-3.xml");
+    expect(listed).not.toContain("https://semelsavunma.com/sitemap-xml/urunler-tr-4.xml");
   });
 
   it("déclare les pages institutionnelles et légales dans les six langues", async () => {
     const institutionnel = await seo.sitemapFile("kurumsal-ar.xml");
-    expect(institutionnel).toContain("<loc>https://semelsavunma.com.tr/ar/kurumsal/arge</loc>");
+    expect(institutionnel).toContain("<loc>https://semelsavunma.com/ar/kurumsal/arge</loc>");
     expect(institutionnel).toContain(
-      'hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"',
+      'hreflang="x-default" href="https://semelsavunma.com/tr/kurumsal/arge"',
     );
 
     const legal = await seo.sitemapFile("yasal-en.xml");
-    expect(legal).toContain("<loc>https://semelsavunma.com.tr/en/yasal/mesafeli-satis-sozlesmesi</loc>");
+    expect(legal).toContain("<loc>https://semelsavunma.com/en/yasal/mesafeli-satis-sozlesmesi</loc>");
     expect(legal).toContain(
-      'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
+      'hreflang="x-default" href="https://semelsavunma.com/fr/yasal/gizlilik-ve-guvenlik"',
     );
   });
 
@@ -218,9 +218,9 @@ describe("sitemap", () => {
     vi.mocked(listProductSitemapChunk).mockResolvedValue(PRODUCTS);
     const urls = await seo.sitemapUrls();
     expect(new Set(urls).size).toBe(urls.length);
-    expect(urls).toContain("https://semelsavunma.com.tr/fr/urunler");
-    expect(urls).toContain("https://semelsavunma.com.tr/uk/urun/STK-1");
-    expect(urls).toContain("https://semelsavunma.com.tr/en/yasal/gizlilik-ve-guvenlik");
+    expect(urls).toContain("https://semelsavunma.com/fr/urunler");
+    expect(urls).toContain("https://semelsavunma.com/uk/urun/STK-1");
+    expect(urls).toContain("https://semelsavunma.com/en/yasal/gizlilik-ve-guvenlik");
   });
 
   // Le cache de 10 min porte sur le XML, pas sur les dates : une écriture le
@@ -278,13 +278,13 @@ describe("fiche produit", () => {
     vi.mocked(getProductByCode).mockResolvedValue(product({imageKey:"/media/"+id}));
     const html=await seo.renderPageAsync({pathname:"/tr/urun/STK-42",html:SHELL});
     expect(html.match(/property="og:image"/g)).toHaveLength(1);
-    const url="https://semelsavunma.com.tr/media/share-"+id+".jpg";
+    const url="https://semelsavunma.com/media/share-"+id+".jpg";
     expect(html).toContain('property="og:image" content="'+url+'"');
     expect(html).toContain('name="twitter:image" content="'+url+'"');
     expect(html).toContain('property="og:image:width" content="900"');
     expect(html).toContain('property="og:image:height" content="900"');
-    expect(html).toContain('property="og:url" content="https://semelsavunma.com.tr/tr/urun/STK-42"');
-    expect(html).toContain('<img src="https://semelsavunma.com.tr/media/'+id+'"');
+    expect(html).toContain('property="og:url" content="https://semelsavunma.com/tr/urun/STK-42"');
+    expect(html).toContain('<img src="https://semelsavunma.com/media/'+id+'"');
   });
 
   it("does not offer the logo alongside a static part or publish private media", async () => {
@@ -297,7 +297,7 @@ describe("fiche produit", () => {
       vi.mocked(getProductByCode).mockResolvedValue(product({imageKey:image}));
       const html=await seo.renderPageAsync({pathname:"/en/urun/STK-42",html:SHELL});
       expect(html.match(/property="og:image"/g)).toHaveLength(1);
-      expect(html).toContain('property="og:image" content="https://semelsavunma.com.tr'+expected+'"');
+      expect(html).toContain('property="og:image" content="https://semelsavunma.com'+expected+'"');
       expect(html).not.toContain("og:image:width");
       expect(html).not.toContain("order-photo-123");
     }
@@ -315,17 +315,30 @@ describe("fiche produit", () => {
     // Titre borné à 60 caractères : le nom est raccourci au mot entier, le NSN
     // et la marque restent lisibles en entier.
     expect(html).toContain("<title>Relais — NSN 5945-00-768-7083 | Semel Savunma</title>");
-    expect(html).toContain('content="24 V DC · boîtier étanche · M939 / HMMWV');
+    expect(html).toContain('content="Relais électromagnétique · 24 V DC · boîtier étanche');
     // Canonical : le code stock, pas l'ancienne adresse ni le NSN.
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/urun/STK-42"');
-    expect(html).toContain('hreflang="ru" href="https://semelsavunma.com.tr/ru/urun/STK-42"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/fr/urun/STK-42"');
+    expect(html).toContain('hreflang="ru" href="https://semelsavunma.com/ru/urun/STK-42"');
     expect(html).toContain('"@type":"Product"');
     expect(html).toContain('"sku":"5945-00-768-7083"');
     expect(html).toContain('"mpn":"12713754"');
     expect(html).toContain('"propertyID":"NSN"');
+    expect(html).not.toContain('"price":"0"');
+    expect(html).not.toContain('"availability":"https://schema.org/InStock"');
+    expect(html).not.toContain('"offers":');
     expect(html).toContain("<h1>Relais électromagnétique</h1>");
     // Le titre générique du shell a bien été retiré.
     expect(html).not.toContain("<title>app</title>");
+  });
+
+  it("keeps a crawlable product name when all localized names are missing", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      nameFr: null, nameTr: null, nameEn: null, nameAr: null, nameRu: null, nameUk: null,
+    }));
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+    expect(html).toContain("<h1>NSN 5945-00-768-7083</h1>");
+    expect(html).toContain('"name":"NSN 5945-00-768-7083"');
+    expect(html).toContain('name="description" content="NSN 5945-00-768-7083');
   });
 
   it("replie le nom sur l'anglais puis le turc, comme le client", async () => {
@@ -334,7 +347,7 @@ describe("fiche produit", () => {
     const html = await seo.renderPageAsync({ pathname: "/en/urun/STK-43", html: SHELL });
 
     expect(html).toContain("<title>Elektromanyetik röle — NSN 5945-00-768-7083 | Semel Savunma</title>");
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/en/urun/STK-43"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/en/urun/STK-43"');
   });
 
   it("traduit la plateforme turque dans une page étrangère", async () => {
@@ -371,12 +384,12 @@ describe("pages institutionnelles et légales", () => {
 
     expect(html).toContain("R&amp;D — Du besoin à la solution");
     expect(html).toContain('content="Nous menons des travaux de R&amp;D à Konya');
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/fr/kurumsal/arge"');
-    expect(html).toContain('hreflang="ar" href="https://semelsavunma.com.tr/ar/kurumsal/arge"');
-    expect(html).toContain('hreflang="x-default" href="https://semelsavunma.com.tr/tr/kurumsal/arge"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/fr/kurumsal/arge"');
+    expect(html).toContain('hreflang="ar" href="https://semelsavunma.com/ar/kurumsal/arge"');
+    expect(html).toContain('hreflang="x-default" href="https://semelsavunma.com/tr/kurumsal/arge"');
     // Les cinq langues sont rédigées : le russe a sa variante.
-    expect(html).toContain('hreflang="en" href="https://semelsavunma.com.tr/en/kurumsal/arge"');
-    expect(html).toContain('hreflang="ru" href="https://semelsavunma.com.tr/ru/kurumsal/arge"');
+    expect(html).toContain('hreflang="en" href="https://semelsavunma.com/en/kurumsal/arge"');
+    expect(html).toContain('hreflang="ru" href="https://semelsavunma.com/ru/kurumsal/arge"');
     expect(html).toContain('<h1>Du besoin à la solution. Par l&#39;ingénierie locale.</h1>');
     expect(html).toContain('"@type":"WebPage"');
     expect(html).not.toContain("<title>app</title>");
@@ -386,7 +399,7 @@ describe("pages institutionnelles et légales", () => {
     const html = await seo.renderPageAsync({ pathname: "/ru/kurumsal/tedarik", html: SHELL });
 
     expect(html).toContain('<html lang="ru" dir="ltr">');
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/ru/kurumsal/tedarik"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/ru/kurumsal/tedarik"');
     // Page RU « tedarik », pas la page 1 du tableau (ar-ge).
     expect(html).toContain("<h1>Чтобы найти нужную деталь, начните с точного описания.</h1>");
   });
@@ -405,9 +418,9 @@ describe("pages institutionnelles et légales", () => {
     expect(html).toContain("<title>Mesafeli Satış Sözleşmesi — Semel Savunma</title>");
     expect(html).toContain("Mesafeli olarak verilen siparişlere uygulanan genel sözleşme koşulları");
     expect(html).toContain(
-      'rel="canonical" href="https://semelsavunma.com.tr/tr/yasal/mesafeli-satis-sozlesmesi"',
+      'rel="canonical" href="https://semelsavunma.com/tr/yasal/mesafeli-satis-sozlesmesi"',
     );
-    expect(html).toContain('hreflang="fr" href="https://semelsavunma.com.tr/fr/yasal/mesafeli-satis-sozlesmesi"');
+    expect(html).toContain('hreflang="fr" href="https://semelsavunma.com/fr/yasal/mesafeli-satis-sozlesmesi"');
     expect(html).toContain("<h2>1. Taraflar ve kapsam</h2>");
     expect(html).not.toContain("<title>app</title>");
   });
@@ -417,10 +430,10 @@ describe("pages institutionnelles et légales", () => {
 
     expect(html).toContain('<html lang="ru" dir="ltr">');
     expect(html).toContain("<title>Конфиденциальность и безопасность — Semel Savunma</title>");
-    expect(html).toContain('rel="canonical" href="https://semelsavunma.com.tr/ru/yasal/gizlilik-ve-guvenlik"');
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/ru/yasal/gizlilik-ve-guvenlik"');
     // x-default = la langue de repli des pages légales (FR).
     expect(html).toContain(
-      'hreflang="x-default" href="https://semelsavunma.com.tr/fr/yasal/gizlilik-ve-guvenlik"',
+      'hreflang="x-default" href="https://semelsavunma.com/fr/yasal/gizlilik-ve-guvenlik"',
     );
   });
 
@@ -591,7 +604,7 @@ describe("robots.txt et llms.txt", () => {
       expect(txt).toContain(`User-agent: ${bot}`);
     }
     expect(txt.split("\n").filter((line) => /^sitemap:/i.test(line))).toEqual([
-      "Sitemap: https://semelsavunma.com.tr/sitemap-informations.xml",
+      "Sitemap: https://semelsavunma.com/sitemap-informations.xml",
     ]);
   });
 
@@ -641,7 +654,7 @@ describe("corps pré-rendu", () => {
 
 describe("informational page metadata", () => {
   const shell = readFileSync(new URL("../client/index.html", import.meta.url), "utf8");
-  const host = "https://semelsavunma.com.tr";
+  const host = "https://semelsavunma.com";
   const languages = ["ar", "en", "fr", "ru", "tr", "uk"];
   const slugs = ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"];
   const headOf = (html: string) => html.match(/<head>([\s\S]*?)<\/head>/i)?.[1] ?? "";

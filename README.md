@@ -5,7 +5,7 @@ Application full-stack : site vitrine **multilingue (TR / FR / EN / AR / RU / UK
 devis avec envoi d'e-mail réel, espace client (commandes + suivi) et espace
 d'administration.
 
-Refonte moderne actuellement publiée sur [semelsavunma.com.tr](https://www.semelsavunma.com.tr/) — le transfert de `semelsavunma.com` est encore en cours. Semel Savunma Teknoloji Sanayi ve Ticaret Limited Şirketi, Konya (Turquie).
+Adresse web canonique prévue : [semelsavunma.com](https://semelsavunma.com/). Le domaine `.com.tr` reste réservé au courrier et redirige les pages publiques vers `.com` ; les routes API restent compatibles pour les anciennes applications mobiles. Semel Savunma Teknoloji Sanayi ve Ticaret Limited Şirketi, Konya (Turquie).
 
 > **Contenu** : textes, coordonnées, NSN et certifications proviennent du site public
 > messavunma.com. Aucune donnée n'est inventée ; les références du catalogue sont
@@ -53,7 +53,7 @@ PostgreSQL reste un service séparé et persistant.
 |---|---|---|
 | Local | `http://localhost:<PORT>/tr` | La base peut être omise pour afficher le site public. |
 | Réseau local | `http://<IP-DU-PC>:<PORT>/tr` | Même réseau privé ; ouvrir seulement le port Vite, pas celui de l’API. |
-| Distant | VDS Verinox — `193.111.76.178` | Site canonique actuel : `semelsavunma.com.tr`. Le transfert de `.com` est en cours. Docker Compose, Caddy et PostgreSQL persistant ; déploiement de production contrôlé par release GitHub. |
+| Distant | VDS Verinox — `193.111.76.178` | Site canonique : `semelsavunma.com`. `.com.tr` conserve le service mail et ses enregistrements ; les pages web redirigent vers `.com`. Docker Compose, Caddy et PostgreSQL persistant ; déploiement de production contrôlé par release GitHub. |
 
 La **bascule du domaine** vers l'application est décrite pas à pas dans
 [`docs/bascule-domaine.md`](./docs/bascule-domaine.md) : préparation sans
@@ -109,7 +109,7 @@ professionnel sur la fiche produit. Ils ont leur propre suivi (issue #20) :
 [`docs/visuels-produit.csv`](./docs/visuels-produit.csv) pour la liste référence par
 référence (3 533 lignes, état de chaque image).
 
-Ouvrez [Messagerie](https://semelsavunma.com.tr/fr/admin/mailbox) pour accéder aux boîtes info et contact. Le guide de connexion IMAP figure dans
+Ouvrez [Messagerie](https://semelsavunma.com/fr/admin/mailbox) pour accéder aux boîtes info et contact. Le guide de connexion IMAP figure dans
 [`docs/acces-messagerie.md`](./docs/acces-messagerie.md).
 
 ---
@@ -250,13 +250,16 @@ publiques. C'est le cœur du référencement et de la lisibilité par les IA.
   même page) ; URL inconnue → **404 réel** ; `/admin` → `noindex, nofollow`.
 - **SEO éditable** : titres et descriptions peuvent être surchargés depuis
   l'admin (lus en base, cache 60 s non bloquant).
+- **Fiches produit** : rendu serveur avec titre, description factuelle,
+  canonique, `hreflang`, image de partage, fil d’Ariane et données structurées
+  `Product`. Les prix et stocks non publiés ne sont pas inventés. Les champs
+  catalogue nécessaires sont décrits dans
+  [`docs/seo-fiches-produits.md`](./docs/seo-fiches-produits.md).
 - **Vérifier après chaque mise en ligne** : `/robots.txt`, `/sitemap.xml` et
-  `/llms.txt` doivent répondre **200**. Au 17 décembre 2026, c'est
-  **`semelsavunma.com.tr`** qui sert le nouveau site (`/api/health` → `{"ok":true}`,
-  `/sitemap.xml` → 200) ; `www.semelsavunma.com` est l'ancien site (PHP derrière
-  nginx). La production sert encore le sitemap en **un seul fichier** de 21 492 URL :
-  le découpage en 30 fichiers décrit ci-dessus est dans le dépôt, pas encore
-  déployé. Contrôle : `./scripts/check-sitemap.sh https://semelsavunma.com.tr 3564`.
+  `/llms.txt` doivent répondre **200** sur `.com`, les canoniques du sitemap
+  doivent toutes utiliser `.com`, et les pages publiques du `.com.tr` doivent
+  rediriger vers `.com`. `node scripts/check-public-domains.mjs <commit>` vérifie
+  aussi la compatibilité des anciennes routes API sur `.com.tr`.
 
 **Performance.** Compression gzip/brotli de toutes les réponses texte (page
 d'accueil ≈ 6,9 Ko → 2,35 Ko), `Cache-Control: immutable` sur les assets hashés
@@ -404,7 +407,7 @@ Variables d'environnement (Web Admin → Secrets) :
 | `RESEND_API_KEY` | brouillons marketing uniquement |
 | `QUOTE_NOTIFY_EMAIL` | destinataire des demandes (défaut `info@semelsavunma.com`) |
 | `VDS_MAIL_ENABLED` | activer après recette du relais local |
-| `SITE_URL` | URL publique canonique (défaut `https://semelsavunma.com.tr`) |
+| `SITE_URL` | URL publique canonique (défaut `https://semelsavunma.com`) |
 
 Sans relais local, les demandes restent enregistrées. Aucun transfert automatique vers Resend.
 

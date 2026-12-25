@@ -11,8 +11,8 @@ multiples ou non identifiables ne bénéficient pas de ce contrôle.
 Les seules métadonnées attendues sont deux fichiers JSON HTTPS, au plus 4 Kio,
 sur l’origine canonique :
 
-- `https://semelsavunma.com.tr/mobile-updates/v1/stock.json`
-- `https://semelsavunma.com.tr/mobile-updates/v1/client.json`
+- `https://semelsavunma.com/mobile-updates/v1/stock.json`
+- `https://semelsavunma.com/mobile-updates/v1/client.json`
 
 Ils ne sont **ni publiés ni servis par ce lot** : tant qu’aucune métadonnée
 valide n’est disponible, l’appli indique qu’aucune mise à jour n’a pu être

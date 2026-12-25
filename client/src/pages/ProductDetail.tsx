@@ -151,7 +151,7 @@ export default function ProductDetail() {
   const shareTitle = pickLocalized(product, "name", locale);
   const shareLabel = t("blog.shareWhatsapp");
   const sharePath = `/${locale}/urun/${encodeURIComponent(product.stockCode || product.code)}`;
-  const shareUrl = new URL(sharePath, typeof window === "undefined" ? "https://semelsavunma.com.tr" : window.location.origin);
+  const shareUrl = new URL(sharePath, typeof window === "undefined" ? "https://semelsavunma.com" : window.location.origin);
   // A stable URL per cover lets a new photo refresh old previews. The
   // canonical URL remains independent of this sharing-only query string.
   const version = (product.imageKey || "catalogue").split("/").pop()?.split(/[?#]/)[0];

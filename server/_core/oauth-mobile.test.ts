@@ -59,7 +59,7 @@ beforeEach(() => {
   readProvider.mockResolvedValue({ enabled: true, label: "Google" });
   createState.mockResolvedValue({ state: "s1", challenge: "c1", verifier: "v1" });
   authorizeUrl.mockReturnValue("https://accounts.google.com/o/oauth2/v2/auth?x=1");
-  redirectUriFor.mockReturnValue("https://semelsavunma.com.tr/api/auth/google/callback");
+  redirectUriFor.mockReturnValue("https://semelsavunma.com/api/auth/google/callback");
 });
 
 describe("OAuth mobile — démarrage", () => {
