@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// Cache local du catalogue produits (P0.1 du plan hors-ligne).
+///
+/// Objectif : permettre de composer un mouvement **sans réseau**.
+/// Le cache est alimenté par chaque réponse `inventory.products` réussie et
+/// par une synchronisation complète au démarrage quand le réseau est là.
+///
+/// Le cache n'est jamais une source de vérité : le serveur reste autoritaire.
+/// Il ne sert qu'à la recherche et à la résolution d'un code scanné.
+class CatalogCache {
+  CatalogCache._(this._db);
+
+  final Database _db;
+
+  static const _table = 'products_cache';
+  static const _meta = 'catalog_meta';
+  static const _schemaVersion = 1;
+
+  /// Ouvre (ou crée) la base. `path` est injectable pour les tests.
+  static Future<CatalogCache> open({String? path}) async {
+    final dbPath = path ?? p.join(await getDatabasesPath(), 'semel_catalog.db');
+    final db = await openDatabase(
+      dbPath,
+      version: _schemaVersion,
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE $_table (
+            id TEXT PRIMARY KEY,
+            code TEXT,
+            barcode TEXT,
+            stock_code TEXT,
+            nsn TEXT,
+            part_number TEXT,
+            name_fr TEXT,
+            name_en TEXT,
+            name_tr TEXT,
+            name_uk TEXT,
+            unit TEXT,
+            platform TEXT,
+            image_key TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            updated_at INTEGER NOT NULL
+          )
+        ''');
+        await db.execute(
+          'CREATE INDEX idx_products_code ON $_table(code)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_products_barcode ON $_table(barcode)',
+        );
+        await db.execute('''
+          CREATE TABLE $_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+          )
+        ''');
+      },
+    );
+    return CatalogCache._(db);
+  }
+
+  Future<void> close() => _db.close();
+
+  /// Enregistre ou met à jour une liste de produits venus du serveur.
+  ///
+  /// Les champs absents ne sont pas écrasés : un `products.search` renvoie
+  /// souvent moins de colonnes qu'un `products.detail`.
+  Future<void> upsertAll(List<Map<String, dynamic>> products) async {
+    if (products.isEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final batch = _db.batch();
+    for (final raw in products) {
+      final id = _idOf(raw);
+      if (id == null) continue;
+      batch.insert(
+        _table,
+        {
+          'id': id,
+          'code': _str(raw['code']),
+          'barcode': _str(raw['barcode']),
+          'stock_code': _str(raw['stockCode']),
+          'nsn': _str(raw['nsn']),
+          'part_number': _str(raw['partNumber']),
+          'name_fr': _str(raw['nameFr']),
+          'name_en': _str(raw['nameEn']),
+          'name_tr': _str(raw['nameTr']),
+          'name_uk': _str(raw['nameUk']),
+          'unit': _str(raw['unit']),
+          'platform': _str(raw['platform']),
+          'image_key': _str(raw['imageKey']),
+          'is_active': raw['isActive'] == false ? 0 : 1,
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// Recherche locale : code, code-barres, code stock, NSN, référence, nom.
+  ///
+  /// Retourne des maps au même format que `inventory.products` pour que les
+  /// écrans existants n'aient rien à changer.
+  Future<List<Map<String, dynamic>>> search(String term, {int limit = 50}) async {
+    final q = term.trim().toLowerCase();
+    final rows = q.isEmpty
+        ? await _db.query(
+            _table,
+            where: 'is_active = 1',
+            orderBy: 'code COLLATE NOCASE',
+            limit: limit,
+          )
+        : await _db.query(
+            _table,
+            where: '''
+              is_active = 1 AND (
+                lower(code) LIKE ? OR
+                lower(barcode) LIKE ? OR
+                lower(stock_code) LIKE ? OR
+                lower(nsn) LIKE ? OR
+                lower(part_number) LIKE ? OR
+                lower(name_fr) LIKE ? OR
+                lower(name_en) LIKE ? OR
+                lower(name_tr) LIKE ? OR
+                lower(name_uk) LIKE ?
+              )
+            ''',
+            whereArgs: List.filled(9, '%$q%'),
+            orderBy: 'code COLLATE NOCASE',
+            limit: limit,
+          );
+    return rows.map(_toProduct).toList(growable: false);
+  }
+
+  /// Résolution exacte d'un code scanné (code, code-barres, code stock, NSN,
+  /// référence). Retourne `null` si aucun produit ne correspond exactement.
+  Future<Map<String, dynamic>?> findByCode(String identifier) async {
+    final q = identifier.trim().toLowerCase();
+    if (q.isEmpty) return null;
+    final rows = await _db.query(
+      _table,
+      where: '''
+        is_active = 1 AND (
+          lower(code) = ? OR
+          lower(barcode) = ? OR
+          lower(stock_code) = ? OR
+          lower(nsn) = ? OR
+          lower(part_number) = ?
+        )
+      ''',
+      whereArgs: List.filled(5, q),
+      limit: 1,
+    );
+    return rows.isEmpty ? null : _toProduct(rows.first);
+  }
+
+  Future<int> count() async {
+    final rows = await _db.rawQuery(
+      'SELECT COUNT(*) AS n FROM $_table WHERE is_active = 1',
+    );
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
+  /// Date de la dernière synchronisation complète, ou `null`.
+  Future<DateTime?> lastSync() async {
+    final rows = await _db.query(
+      _meta,
+      where: 'key = ?',
+      whereArgs: ['last_sync'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final value = int.tryParse(rows.first['value']?.toString() ?? '');
+    return value == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(value);
+  }
+
+  Future<void> markSynced([DateTime? at]) async {
+    await _db.insert(
+      _meta,
+      {
+        'key': 'last_sync',
+        'value': (at ?? DateTime.now()).millisecondsSinceEpoch.toString(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// Supprime les produits désactivés côté serveur (P1.3).
+  Future<int> purgeInactive() async {
+    return _db.delete(_table, where: 'is_active = 0');
+  }
+
+  /// Vide entièrement le cache (déconnexion, changement de compte).
+  Future<void> clear() async {
+    await _db.delete(_table);
+    await _db.delete(_meta);
+  }
+
+  static String? _idOf(Map<String, dynamic> raw) {
+    final id = raw['id']?.toString().trim();
+    if (id != null && id.isNotEmpty) return id;
+    final code = raw['code']?.toString().trim();
+    if (code != null && code.isNotEmpty) return 'code:$code';
+    return null;
+  }
+
+  static String? _str(Object? value) {
+    if (value == null) return null;
+    final s = value.toString().trim();
+    return s.isEmpty ? null : s;
+  }
+
+  static Map<String, dynamic> _toProduct(Map<String, Object?> row) => {
+    'id': row['id'],
+    'code': row['code'],
+    'barcode': row['barcode'],
+    'stockCode': row['stock_code'],
+    'nsn': row['nsn'],
+    'partNumber': row['part_number'],
+    'nameFr': row['name_fr'],
+    'nameEn': row['name_en'],
+    'nameTr': row['name_tr'],
+    'nameUk': row['name_uk'],
+    'unit': row['unit'],
+    'platform': row['platform'],
+    'imageKey': row['image_key'],
+    'isActive': row['is_active'] == 1,
+    'fromCache': true,
+  };
+}

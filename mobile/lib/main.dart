@@ -26,6 +26,7 @@ import 'client_inbox.dart';
 import 'app_flavor.dart';
 import 'client/auth_screens.dart';
 import 'client/order_flow.dart';
+import 'core/catalog_cache.dart';
 
 const _navy = Color(0xFF14264B);
 const _blue = Color(0xFF2588D8);
@@ -81,7 +82,24 @@ class _SemelStockAppState extends State<SemelStockApp> {
       null,
       WidgetsBinding.instance.platformDispatcher.locales,
     );
+    unawaited(_openCatalogCache());
     _restore();
+  }
+
+  /// Ouvre le cache local du catalogue (P0.1) et l'attache à l'API.
+  ///
+  /// Un échec d'ouverture n'empêche jamais le démarrage : l'application
+  /// retombe simplement sur le comportement réseau d'origine.
+  Future<void> _openCatalogCache() async {
+    try {
+      final cache = await CatalogCache.open();
+      api.attachCatalogCache(cache);
+      if (await api.hasSession()) {
+        unawaited(api.syncCatalog());
+      }
+    } catch (_) {
+      // Cache indisponible : pas bloquant.
+    }
   }
 
   Future<void> _restore() async {
@@ -1610,30 +1628,11 @@ class _MovementScreenState extends State<MovementScreen> {
   Future<void> _resolveInitialProduct() async {
     final identifier = widget.initialIdentifier!.trim();
     try {
-      final result = await widget.api.call(
-        'inventory.products',
-        input: {'term': identifier, 'limit': 50, 'offset': 0},
-      ) as List;
-      final matches = result
-          .map((raw) => Map<String, dynamic>.from(raw as Map))
-          .where((p) {
-            final target = identifier.toLowerCase();
-            final values = [
-              p['code'],
-              p['barcode'],
-              p['stockCode'],
-              p['nsn'],
-              p['partNumber'],
-              if (p['alternates'] is List) ...(p['alternates'] as List),
-            ];
-            return values.any(
-              (v) => v?.toString().trim().toLowerCase() == target,
-            );
-          })
-          .toList();
+      // Cache d'abord : un code scanné se résout même en mode avion.
+      final match = await widget.api.resolveProductCode(identifier);
       if (!mounted || product != null) return;
-      if (matches.length == 1) {
-        setState(() => product = matches.first);
+      if (match != null) {
+        setState(() => product = match);
       } else {
         setState(() => scanLookupError = AppStrings.of(context)['scanNoMatch']);
       }
@@ -1965,10 +1964,8 @@ class _ProductPickerState extends State<_ProductPicker> {
   Future<void> search() async {
     setState(() => busy = true);
     try {
-      products = await widget.api.call(
-        'inventory.products',
-        input: {'term': term.text, 'limit': 50, 'offset': 0},
-      ) as List;
+      // Cache d'abord, réseau ensuite : la recherche fonctionne hors-ligne.
+      products = await widget.api.searchProducts(term.text, limit: 50);
       error = null;
     } catch (e) {
       error = e.toString();
