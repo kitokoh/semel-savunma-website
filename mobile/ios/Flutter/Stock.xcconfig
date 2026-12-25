@@ -1,0 +1,5 @@
+// Semel Stock — configuration commune (Debug / Release)
+PRODUCT_BUNDLE_IDENTIFIER = com.semelsavunma.semelStock
+APP_DISPLAY_NAME = Semel Stock
+FLUTTER_APP_FLAVOR = stock
+API_BASE_URL = https://semelsavunma.com.tr

@@ -24,6 +24,8 @@ import 'app_update.dart';
 import 'push_notifications.dart';
 import 'client_inbox.dart';
 import 'app_flavor.dart';
+import 'client/auth_screens.dart';
+import 'client/order_flow.dart';
 
 const _navy = Color(0xFF14264B);
 const _blue = Color(0xFF2588D8);
@@ -139,6 +141,25 @@ class _SemelStockAppState extends State<SemelStockApp> {
   Future<void> _login(String email, String password) async {
     await disableActivityJob();
     await api.login(email, password);
+    try {
+      identity = await _identify();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => restoreError = 'serverUnavailable');
+      return;
+    }
+    if (identity == null) throw const ApiException('Compte introuvable.');
+    role = identity?['role']?.toString() ?? 'client';
+    if (mounted) setState(() => signedIn = true);
+    if (identity?['inventoryError'] == null) {
+      unawaited(PushNotifications.bind(api));
+    }
+  }
+
+  /// Après une inscription ou une connexion sociale : la session est déjà
+  /// ouverte par l'API, il reste à charger l'identité et à basculer l'écran.
+  Future<void> _afterSignUp() async {
+    await disableActivityJob();
     try {
       identity = await _identify();
     } catch (_) {
@@ -285,6 +306,8 @@ class _SemelStockAppState extends State<SemelStockApp> {
             onLogin: _login,
             localeCode: localeCode,
             onLocaleChanged: _setLocale,
+            api: api,
+            onSignedUp: _afterSignUp,
           ),
   );
 }
@@ -401,10 +424,14 @@ class LoginScreen extends StatefulWidget {
     required this.onLogin,
     required this.localeCode,
     required this.onLocaleChanged,
+    this.api,
+    this.onSignedUp,
   });
   final Future<void> Function(String, String) onLogin;
   final String localeCode;
   final Future<void> Function(String) onLocaleChanged;
+  final StockApi? api;
+  final Future<void> Function()? onSignedUp;
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -657,6 +684,37 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ],
                                       ),
                               ),
+                              if (clientBuild && widget.api != null) ...[
+                                const SizedBox(height: 14),
+                                SocialSignInButtons(
+                                  api: widget.api!,
+                                  onSignedIn: () async {
+                                    await widget.onSignedUp?.call();
+                                  },
+                                  onError: (message) =>
+                                      setState(() => error = message),
+                                ),
+                                const SizedBox(height: 6),
+                                TextButton(
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => SignUpScreen(
+                                        api: widget.api!,
+                                        onSignedUp: () async {
+                                          Navigator.of(context).pop();
+                                          await widget.onSignedUp?.call();
+                                        },
+                                        onBackToLogin: () =>
+                                            Navigator.of(context).pop(),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${s['noAccount']} ${s['signUp']}',
+                                    style: const TextStyle(color: _blue),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -4179,7 +4237,7 @@ class _ClientHomeState extends State<ClientHome> {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () =>
-                        _push(_CustomerOrderComposer(api: widget.api)),
+                        _push(OrderFlowScreen(api: widget.api)),
                     icon: const Icon(Icons.add_shopping_cart),
                     label: Text(s['newOrder']),
                   ),
@@ -4222,7 +4280,14 @@ class _ClientHomeState extends State<ClientHome> {
             ...orders.map(
               (order) => Card(
                 child: ListTile(
-                  onTap: () => _openOrder(order),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OrderTrackingScreen(
+                        api: widget.api,
+                        orderId: order['id'].toString(),
+                      ),
+                    ),
+                  ),
                   leading: const CircleAvatar(
                     child: Icon(Icons.local_shipping_outlined),
                   ),
