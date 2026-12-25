@@ -994,6 +994,8 @@ export const prospectCampaigns = pgTable("prospect_campaigns", {
   brief: text("brief"),
   /** Plafond d'envois par jour calendaire (Europe/Istanbul) pour cette campagne. */
   dailyLimit: integer("daily_limit").notNull().default(50),
+  /** Validation automatique des brouillons (sans revue humaine) quand activée. */
+  autoApprove: boolean("auto_approve").notNull().default(false),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1028,6 +1030,10 @@ export const prospectContacts = pgTable(
     nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
     followUpCount: integer("follow_up_count").notNull().default(0),
     unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    /** Fournisseur IA qui a rédigé le brouillon (openrouter, groq, cloudflare, ibm, ollama, template). */
+    draftProvider: text("draft_provider"),
+    /** Brouillon validé automatiquement (campagne en validation automatique). */
+    autoApproved: boolean("auto_approved").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1039,6 +1045,20 @@ export const prospectContacts = pgTable(
     index("prospect_contacts_email_idx").on(sql`lower(${t.email})`),
   ],
 );
+
+/** Signaux d'apprentissage (modifications, approbations, rejets, réponses). */
+export const prospectLearning = pgTable("prospect_learning", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  campaignId: uuid("campaign_id").references(() => prospectCampaigns.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id").references(() => prospectContacts.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(), // edit | approve | reject | reply | auto_approve
+  locale: text("locale"),
+  signal: jsonb("signal").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("prospect_learning_campaign_idx").on(t.campaignId, t.createdAt),
+  index("prospect_learning_kind_idx").on(t.kind, t.createdAt),
+]);
 
 /** Adresses à ne plus jamais prospecter (désinscription, client, demande explicite). */
 export const prospectSuppressions = pgTable("prospect_suppressions", {

@@ -5,7 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
 import { db } from "./_core/db";
 import { outboundFetch } from "./_core/fetch";
-import { prospectCampaigns, prospectContacts, prospectSuppressions, quoteRequests, users } from "../drizzle/schema";
+import { inventoryBalances, products, prospectCampaigns, prospectContacts, prospectSuppressions, quoteRequests, users } from "../drizzle/schema";
 import { readIntegration } from "./services/integration-settings";
 import { commercial, localReady, submitLocal } from "./services/vds-mail";
 import { env } from "./_core/env";
@@ -17,6 +17,7 @@ import {
   parseQualification, isSendable, nextFollowUpDate, qualifyContact, sequenceStepFor,
   replyOutcomes, type Qualification,
 } from "./services/prospection-qualification";
+import { loadLearningGuidance, recordLearning, learningStats } from "./services/prospection-learning";
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
 const localeSchema = z.enum(prospectionLocales);
@@ -35,6 +36,8 @@ const campaignInput = z.object({
   brief: z.string().trim().max(2000).optional().nullable(),
   /** Plafond d'envois par jour calendaire pour cette campagne. */
   dailyLimit: z.number().int().min(1).max(5000).optional(),
+  /** Validation automatique des brouillons (sans revue humaine). */
+  autoApprove: z.boolean().optional(),
 });
 
 /** Début du jour calendaire courant à Istanbul (UTC+3, sans heure d'été). */
@@ -182,9 +185,93 @@ async function discoverContacts(query: string, interest: string | null) {
 }
 
 export const prospectionRouter = router({
+  /** Statistiques et consignes apprises des décisions humaines. */
+  learning: adminProcedure.input(z.object({ campaignId: z.uuid().optional() })).query(async ({ input }) => {
+    try {
+      return await learningStats(input.campaignId ?? null);
+    } catch { throw unavailable(); }
+  }),
+
+  /**
+   * Découverte de contacts liés au stock : produits en stock (ou en rupture)
+   * dont on veut écouler le stock, puis recherche web ciblée sur ces références.
+   */
+  discoverFromStock: adminProcedure.input(z.object({
+    campaignId: z.uuid(),
+    /** stock = produits disponibles ; out_of_stock = produits épuisés à relancer. */
+    scope: z.enum(["stock", "out_of_stock"]).default("stock"),
+    limit: z.number().int().min(1).max(20).default(5),
+  })).mutation(async ({ input }) => {
+    try {
+      await requireCampaign(input.campaignId);
+      const rows = await db.select({
+        code: products.code, nameFr: products.nameFr, nameEn: products.nameEn,
+        nsn: products.nsn, partNumber: products.partNumber, platform: products.platform,
+        quantity: sql<number>`coalesce(sum(${inventoryBalances.quantity}), 0)::int`,
+      }).from(products)
+        .leftJoin(inventoryBalances, eq(inventoryBalances.productId, products.id))
+        .where(eq(products.active, true))
+        .groupBy(products.id, products.code, products.nameFr, products.nameEn, products.nsn, products.partNumber, products.platform)
+        .having(input.scope === "stock"
+          ? sql`coalesce(sum(${inventoryBalances.quantity}), 0) > 0`
+          : sql`coalesce(sum(${inventoryBalances.quantity}), 0) = 0`)
+        .orderBy(desc(sql`coalesce(sum(${inventoryBalances.quantity}), 0)`))
+        .limit(input.limit);
+      if (!rows.length) return { products: 0, found: 0, added: 0 };
+      const existing = await db.select({ email: prospectContacts.email }).from(prospectContacts)
+        .where(eq(prospectContacts.campaignId, input.campaignId));
+      const known = new Set(existing.map((r) => r.email.toLowerCase()));
+      const found: { email: string; ownerName: string | null; interest: string | null; sourceUrl: string }[] = [];
+      const seen = new Set<string>();
+      for (const product of rows) {
+        const reference = product.nsn || product.partNumber || product.code;
+        const label = product.nameEn || product.nameFr;
+        const query = '"' + reference + '" ' + label + " distributor buyer";
+        try {
+          const results = await searchWeb(query);
+          for (const result of results.slice(0, 4)) {
+            const url = safePublicUrl(result.url);
+            if (!url) continue;
+            try {
+              const html = await publicHtml(url);
+              for (const email of extractEmails(html)) {
+                if (!emailSchema.safeParse(email).success || seen.has(email) || known.has(email)) continue;
+                seen.add(email);
+                found.push({
+                  email, ownerName: result.title || null,
+                  interest: (product.nameEn || product.nameFr) + " (" + reference + ")",
+                  sourceUrl: url,
+                });
+              }
+            } catch { /* page inaccessible */ }
+            if (found.length >= 40) break;
+          }
+        } catch { /* recherche indisponible pour cette référence */ }
+        if (found.length >= 40) break;
+      }
+      if (found.length) {
+        await db.insert(prospectContacts).values(found.map((row) => ({
+          campaignId: input.campaignId, email: row.email, ownerName: row.ownerName,
+          interest: row.interest, source: "web" as const, sourceUrl: row.sourceUrl,
+          status: "candidate" as const,
+        }))).onConflictDoNothing();
+      }
+      return { products: rows.length, found: found.length, added: found.length };
+    } catch (error) {
+      if (error instanceof TRPCError) throw error;
+      throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "PROSPECTION_DISCOVERY_UNAVAILABLE" });
+    }
+  }),
+
   listCampaigns: adminProcedure.query(async () => {
     try {
-      const rows = await db.select().from(prospectCampaigns).orderBy(desc(prospectCampaigns.createdAt)).limit(50);
+      const rows = await db.select({
+        id: prospectCampaigns.id, name: prospectCampaigns.name, brief: prospectCampaigns.brief,
+        dailyLimit: prospectCampaigns.dailyLimit,
+        autoApprove: prospectCampaigns.autoApprove,
+        createdBy: prospectCampaigns.createdBy, createdAt: prospectCampaigns.createdAt,
+        updatedAt: prospectCampaigns.updatedAt,
+      }).from(prospectCampaigns).orderBy(desc(prospectCampaigns.createdAt)).limit(50);
       const counts = await db.select({
         campaignId: prospectContacts.campaignId, status: prospectContacts.status, count: sql<number>`count(*)::int`,
       }).from(prospectContacts).groupBy(prospectContacts.campaignId, prospectContacts.status);
@@ -206,7 +293,8 @@ export const prospectionRouter = router({
     try {
       const [row] = await db.insert(prospectCampaigns).values({
         name: input.name, brief: input.brief ?? null,
-        dailyLimit: input.dailyLimit ?? 50, createdBy: ctx.user.id,
+        dailyLimit: input.dailyLimit ?? 50,
+        autoApprove: input.autoApprove ?? false, createdBy: ctx.user.id,
       }).returning();
       return row;
     } catch { throw unavailable(); }
@@ -217,6 +305,7 @@ export const prospectionRouter = router({
       const [row] = await db.update(prospectCampaigns).set({
         name: input.name, brief: input.brief ?? null,
         ...(input.dailyLimit !== undefined ? { dailyLimit: input.dailyLimit } : {}),
+        ...(input.autoApprove !== undefined ? { autoApprove: input.autoApprove } : {}),
         updatedAt: new Date(),
       }).where(eq(prospectCampaigns.id, input.id)).returning();
       if (!row) throw new TRPCError({ code: "NOT_FOUND" });
@@ -318,7 +407,7 @@ export const prospectionRouter = router({
     campaignId: z.uuid(),
     locale: localeSchema.default("fr"),
     contactIds: z.array(z.uuid()).max(500).optional(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ ctx, input }) => {
     try {
       const campaign = await requireCampaign(input.campaignId);
       const rows = await db.select().from(prospectContacts).where(and(
@@ -329,8 +418,10 @@ export const prospectionRouter = router({
       // Un contact client, en cours de conversion, désinscrit ou déjà joint
       // récemment ne reçoit pas de nouveau premier message.
       const context = await loadQualificationContext(rows.map((r) => r.email));
+      const guidance = await loadLearningGuidance(input.campaignId);
       let drafted = 0;
       let skipped = 0;
+      let autoApproved = 0;
       for (const [index, row] of rows.entries()) {
         const signal = context.get(row.email.toLowerCase());
         const check = qualifyContact({
@@ -353,19 +444,31 @@ export const prospectionRouter = router({
             ownerName: row.ownerName, interest: row.interest, brief: campaign.brief,
             locale: input.locale as ProspectionLocale, step,
             previousSubject: step > 0 ? row.subject : null,
+            guidance: guidance.guidance || null,
           });
+          const auto = campaign.autoApprove === true;
           await db.update(prospectContacts).set({
-            subject: draft.subject, body: draft.body, status: "drafted", draftLocale:input.locale, approvedBy:null, approvedAt:null, scheduledAt:null, error: null,
+            subject: draft.subject, body: draft.body, status: auto ? "approved" : "drafted",
+            draftLocale: input.locale, draftProvider: draft.provider,
+            approvedBy: auto ? ctx.user.id : null, approvedAt: auto ? new Date() : null,
+            autoApproved: auto, scheduledAt: null, error: null,
             sequenceStep: step, qualification: check.qualification, qualificationNote: check.reason,
             updatedAt: new Date(),
           }).where(and(eq(prospectContacts.id,row.id),eq(prospectContacts.status,row.status),sql`date_trunc('millisecond', ${prospectContacts.updatedAt}) = ${row.updatedAt.toISOString()}::timestamptz`));
           drafted += 1;
+          if (auto) {
+            autoApproved += 1;
+            await recordLearning({
+              campaignId: input.campaignId, contactId: row.id, kind: "auto_approve",
+              locale: input.locale, signal: { afterSubject: draft.subject, afterLength: draft.body.length, provider: draft.provider },
+            });
+          }
         } catch {
           await db.update(prospectContacts).set({ status: "failed", error: "draft_failed", updatedAt: new Date() })
             .where(and(eq(prospectContacts.id,row.id),eq(prospectContacts.status,row.status),sql`date_trunc('millisecond', ${prospectContacts.updatedAt}) = ${row.updatedAt.toISOString()}::timestamptz`));
         }
       }
-      return { drafted, total: rows.length, skipped };
+      return { drafted, total: rows.length, skipped, autoApproved };
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
@@ -375,10 +478,24 @@ export const prospectionRouter = router({
     body: z.string().trim().min(1).max(4000),
   })).mutation(async ({ input }) => {
     try {
+      const [previous] = await db.select({
+        subject: prospectContacts.subject, body: prospectContacts.body,
+        campaignId: prospectContacts.campaignId, draftLocale: prospectContacts.draftLocale,
+      }).from(prospectContacts).where(eq(prospectContacts.id, input.id)).limit(1);
       const [row] = await db.update(prospectContacts).set({
-        subject: input.subject, body: input.body, status: "drafted", scheduledAt:null, approvedBy: null, approvedAt: null, updatedAt: new Date(),
+        subject: input.subject, body: input.body, status: "drafted", scheduledAt:null, approvedBy: null, approvedAt: null, autoApproved: false, updatedAt: new Date(),
       }).where(and(eq(prospectContacts.id, input.id), inArray(prospectContacts.status, ["drafted", "approved", "failed"]))).returning();
       if (!row) throw new TRPCError({ code: "CONFLICT", message: "PROSPECTION_NOT_EDITABLE" });
+      if (previous && (previous.subject !== input.subject || previous.body !== input.body)) {
+        await recordLearning({
+          campaignId: previous.campaignId, contactId: row.id, kind: "edit", locale: previous.draftLocale,
+          signal: {
+            beforeLength: previous.body?.length ?? 0, afterLength: input.body.length,
+            beforeSubject: previous.subject ?? undefined, afterSubject: input.subject,
+            excerpt: input.body.slice(0, 400),
+          },
+        });
+      }
       return row;
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
@@ -396,7 +513,16 @@ export const prospectionRouter = router({
       const rows = await db.update(prospectContacts).set({
         status: "approved", approvedBy: ctx.user.id, approvedAt: new Date(),
         scheduledAt, updatedAt: new Date(),
-      }).where(and(inArray(prospectContacts.id, input.ids), eq(prospectContacts.status, "drafted"))).returning({ id: prospectContacts.id });
+      }).where(and(inArray(prospectContacts.id, input.ids), eq(prospectContacts.status, "drafted"))).returning({
+        id: prospectContacts.id, campaignId: prospectContacts.campaignId,
+        subject: prospectContacts.subject, body: prospectContacts.body, draftLocale: prospectContacts.draftLocale,
+      });
+      for (const row of rows) {
+        await recordLearning({
+          campaignId: row.campaignId, contactId: row.id, kind: "approve", locale: row.draftLocale,
+          signal: { afterSubject: row.subject ?? undefined, afterLength: row.body?.length ?? 0 },
+        });
+      }
       return { approved: rows.length };
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
@@ -435,6 +561,10 @@ export const prospectionRouter = router({
       if (input.outcome === "converted") {
         await db.insert(prospectSuppressions).values({ email: row.email.toLowerCase(), reason: "client" }).onConflictDoNothing();
       }
+      await recordLearning({
+        campaignId: row.campaignId, contactId: row.id, kind: "reply", locale: row.draftLocale,
+        signal: { outcome: input.outcome, reason: input.note ?? undefined, afterSubject: row.subject ?? undefined },
+      });
       return row;
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
@@ -452,11 +582,23 @@ export const prospectionRouter = router({
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
-  reject: adminProcedure.input(z.object({ ids: z.array(z.uuid()).min(1).max(500) })).mutation(async ({ input }) => {
+  reject: adminProcedure.input(z.object({
+    ids: z.array(z.uuid()).min(1).max(500),
+    reason: z.string().trim().max(200).optional().nullable(),
+  })).mutation(async ({ input }) => {
     try {
       const rows = await db.update(prospectContacts).set({ status: "skipped", updatedAt: new Date() })
         .where(and(inArray(prospectContacts.id, input.ids), inArray(prospectContacts.status, ["drafted", "approved", "candidate", "pending"])))
-        .returning({ id: prospectContacts.id });
+        .returning({
+          id: prospectContacts.id, campaignId: prospectContacts.campaignId,
+          subject: prospectContacts.subject, draftLocale: prospectContacts.draftLocale,
+        });
+      for (const row of rows) {
+        await recordLearning({
+          campaignId: row.campaignId, contactId: row.id, kind: "reject", locale: row.draftLocale,
+          signal: { beforeSubject: row.subject ?? undefined, reason: input.reason ?? undefined },
+        });
+      }
       return { rejected: rows.length };
     } catch { throw unavailable(); }
   }),
@@ -581,13 +723,18 @@ export async function draftDueFollowUps(input: { locale?: ProspectionLocale; lim
     }
     const campaign = await requireCampaign(row.campaignId).catch(() => null);
     try {
+      const guidance = await loadLearningGuidance(row.campaignId);
       const draft = await generateProspectionDraft({
         ownerName: row.ownerName, interest: row.interest, brief: campaign?.brief ?? null,
         locale: localeSchema.parse(row.draftLocale), step, previousSubject: row.subject,
+        guidance: guidance.guidance || null,
       });
+      const auto = campaign?.autoApprove === true;
       await db.update(prospectContacts).set({
-        subject: draft.subject, body: draft.body, status: "drafted", sequenceStep: step, scheduledAt:null, approvedAt:null, approvedBy:null,
-        nextFollowUpAt: null, error: null, updatedAt: new Date(),
+        subject: draft.subject, body: draft.body, status: auto ? "approved" : "drafted",
+        draftProvider: draft.provider, sequenceStep: step, scheduledAt: null,
+        approvedAt: auto ? new Date() : null, approvedBy: auto ? campaign?.createdBy ?? null : null,
+        autoApproved: auto, nextFollowUpAt: null, error: null, updatedAt: new Date(),
       }).where(and(eq(prospectContacts.id,row.id),eq(prospectContacts.status,row.status),sql`date_trunc('millisecond', ${prospectContacts.updatedAt}) = ${row.updatedAt.toISOString()}::timestamptz`));
       drafted += 1;
     } catch {

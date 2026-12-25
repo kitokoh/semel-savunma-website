@@ -38,3 +38,14 @@ Chaque campagne porte une limite d'envoi quotidienne (`prospect_campaigns.daily_
 PROSPECTION_WORKER=0 par défaut. Pour les envois programmés, activer explicitement le traitement et choisir une date après validation. L’envoi manuel reste une action distincte. Les adresses sont recontrôlées au moment de l’envoi. Une seule tentative simultanée par adresse est permise. Pour un contact bloqué en cours d’envoi ou un résultat incertain, vérifier les journaux du fournisseur avant toute nouvelle tentative. Ne jamais réinitialiser en masse les statuts.
 
 Tester avec une boîte simulée et une base isolée. SEMEL_PROSPECT_FIXTURE=1 active le test de concurrence PostgreSQL dans server/prospection-safety.test.ts.
+
+
+## Import CSV, découverte liée au stock, validation automatique et apprentissage (branche `feat/prospection-cv-decouverte-apprentissage`)
+
+Détail complet dans `docs/prospection-decouverte-apprentissage.md`.
+
+- **Import CSV** : onglet « Importer un fichier » (`.csv` ou `.xlsx`, 2 Mo, 5 000 lignes max). Colonnes reconnues : e-mail (obligatoire), propriétaire, domaine d'intérêt, qualification (facultative). Les e-mails invalides sont ignorés, les doublons (fichier et base) écartés, les contacts `client`, `in_progress` et `do_not_contact` bloqués et visibles dans la revue. Les brouillons sont rédigés puis attendent la validation humaine avant envoi.
+- **Découverte liée au stock** : `prospection.discoverFromStock` prend des produits actifs (en stock ou en rupture) et cherche en ligne par référence (NSN / P/N / code). Les contacts arrivent en `candidate` avec le produit en `interest`.
+- **Validation automatique** : `prospect_campaigns.auto_approve` (désactivé par défaut). Activé, les brouillons passent directement en `approved` (`auto_approved = true`) et partent à la date planifiée ; les garde-fous de qualification et le plafond quotidien restent appliqués.
+- **Apprentissage** : table `prospect_learning` (migration 0102) alimentée par les modifications, approbations, rejets, réponses et validations automatiques. `server/services/prospection-learning.ts` en déduit des consignes de style injectées dans le prompt (`styleGuidance`). Aucune adresse e-mail n'est stockée dans les signaux.
+- **Traçabilité** : `prospect_contacts.draft_provider` indique le fournisseur IA retenu (OpenRouter, Groq, Cloudflare Workers AI, IBM Granite, Ollama ou gabarit).
