@@ -98,7 +98,7 @@ function emailDirection(locale: string) {
   return orderLocale(locale) === "ar" ? "rtl" : "ltr";
 }
 
-const SITE = () => env.config("SITE_URL", "https://semelsavunma.com.tr").replace(/\/$/, "");
+const SITE = () => env.config("SITE_URL", "https://semelsavunma.com").replace(/\/$/, "");
 
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");

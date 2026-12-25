@@ -14,15 +14,15 @@ void main() {
   test('product URL uses the stock code and the requested locale', () {
     expect(
       productPublicUrl(product, locale: 'fr'),
-      'https://semelsavunma.com.tr/fr/urun/STK-42',
+      'https://semelsavunma.com/fr/urun/STK-42',
     );
     expect(
       productPublicUrl({'code': 'SEM-ABC123'}, locale: 'en'),
-      'https://semelsavunma.com.tr/en/urun/SEM-ABC123',
+      'https://semelsavunma.com/en/urun/SEM-ABC123',
     );
     expect(
       productPublicUrl(product, locale: 'de'),
-      'https://semelsavunma.com.tr/tr/urun/STK-42',
+      'https://semelsavunma.com/tr/urun/STK-42',
     );
   });
 
