@@ -94,6 +94,6 @@ jobs:
             < scripts/semel-storage-guard.py 2>/dev/null)" || { echo CAPACITY_UNAVAILABLE; exit 1; }
           case "$result" in
             CAPACITY_READY) echo CAPACITY_READY ;;
-            CAPACITY_LOW|CAPACITY_BLOCKED|CAPACITY_BLOCKED_ELIGIBLE) echo "::error::$result"; exit 1 ;;
+            CAPACITY_LOW|CAPACITY_BLOCKED|CAPACITY_BLOCKED_ELIGIBLE|CAPACITY_UNAVAILABLE_*) echo "::error::$result"; exit 1 ;;
             *) echo CAPACITY_UNAVAILABLE; exit 1 ;;
           esac

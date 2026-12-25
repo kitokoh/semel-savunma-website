@@ -115,36 +115,50 @@ def protected_history(history, active):
 
 
 def main(mode, history, receipts=None):
-    require(mode in {"check", "recover"})
-    require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
-                for key, (rev, role) in (receipts or {}).items()))
-    with (ROOT / ".storage-guard.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        active = (ROOT / "current").resolve(strict=True).name
-        require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
-        observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
-        approved = protected_history(observed, active)
-        inventory = plan(active, approved, receipts)
-        if mode == "recover":
-            for entry in inventory[:LIMIT]:
-                if free_mib() >= GOAL:
-                    break
-                require(entry in plan(active, approved, receipts))
-                docker("image", "rm", "--no-prune", entry[1])
-                verify_site(active)
-        free = free_mib()
-        if free >= GOAL:
-            return "CAPACITY_READY"
-        eligible = bool(plan(active, approved, receipts))
-        if free >= 5120:
-            return "CAPACITY_LOW"
-        return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
+    stage = "input"
+    try:
+        require(mode in {"check", "recover"})
+        require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
+                    for key, (rev, role) in (receipts or {}).items()))
+        stage = "lock"
+        with (ROOT / ".storage-guard.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            stage = "active_release"
+            active = (ROOT / "current").resolve(strict=True).name
+            stage = "release_history"
+            require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
+            observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
+            approved = protected_history(observed, active)
+            stage = "active_site_and_image_inventory"
+            inventory = plan(active, approved, receipts)
+            if mode == "recover":
+                stage = "remove_verified_unused_images"
+                for entry in inventory[:LIMIT]:
+                    if free_mib() >= GOAL:
+                        break
+                    require(entry in plan(active, approved, receipts))
+                    docker("image", "rm", "--no-prune", entry[1])
+                    verify_site(active)
+            stage = "final_capacity_check"
+            free = free_mib()
+            if free >= GOAL:
+                return "CAPACITY_READY"
+            eligible = bool(plan(active, approved, receipts))
+            if free >= 5120:
+                return "CAPACITY_LOW"
+            return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
+    except Exception:
+        raise RuntimeError(f"capacity-stage-{stage}") from None
 
 
 if __name__ == "__main__":
     try:
         payload = json.loads(base64.b64decode(sys.argv[2], validate=True))
         print(main(sys.argv[1], payload["history"], payload["exports"]))
-    except Exception:
-        print("CAPACITY_UNAVAILABLE")
+    except Exception as error:
+        message = str(error)
+        if re.fullmatch(r"capacity-stage-[a-z_]+", message):
+            print("CAPACITY_UNAVAILABLE_" + message.removeprefix("capacity-stage-").upper())
+        else:
+            print("CAPACITY_UNAVAILABLE")
         sys.exit(1)
