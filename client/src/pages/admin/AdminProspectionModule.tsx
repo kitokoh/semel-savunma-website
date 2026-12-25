@@ -581,6 +581,105 @@ const EXTRA = {
   },
 } as const;
 
+const NEWCOPY = {
+  fr: {
+    mode: "Type de campagne", modeSales: "Prospection commerciale", modeRecruitment: "Candidature (CV)",
+    autoApprove: "Validation automatique des brouillons", autoApproveHint: "Si activé, les brouillons rédigés sont validés sans revue humaine et partent à la date planifiée.",
+    cvTitle: "CV du candidat", cvHint: "Déposez un CV (.pdf, .docx, .txt) : le profil est extrait et sert à personnaliser chaque candidature.",
+    cvUpload: "Déposer le CV", cvUploaded: "CV enregistré", cvNone: "Aucun CV déposé.",
+    cvSkills: "Compétences détectées", cvExperience: "Expérience", cvYears: "ans",
+    stockDiscover: "Rechercher des contacts liés au stock", stockScope: "Périmètre",
+    stockScopeStock: "Produits en stock", stockScopeOut: "Produits en rupture",
+    stockHint: "Le module prend des références du catalogue (NSN / P/N) et cherche en ligne des acheteurs ou distributeurs correspondants.",
+    stockResult: "produits analysés", learningTitle: "Apprentissage",
+    learningHint: "Consignes de style déduites de vos modifications, validations, rejets et réponses.",
+    learningSignals: "signaux", learningEdits: "modifications", learningApprovals: "validations",
+    learningRejections: "rejets", learningReplies: "réponses", learningAvg: "longueur moyenne",
+    learningNone: "Aucun signal pour le moment : modifiez ou validez des brouillons pour entraîner le style.",
+    provider: "Rédigé par", autoApproved: "Validé automatiquement",
+  },
+  en: {
+    mode: "Campaign type", modeSales: "Sales prospecting", modeRecruitment: "Job application (CV)",
+    autoApprove: "Automatic draft approval", autoApproveHint: "When enabled, drafted emails are approved without human review and sent at the scheduled date.",
+    cvTitle: "Candidate CV", cvHint: "Upload a CV (.pdf, .docx, .txt): the profile is extracted and used to personalize each application.",
+    cvUpload: "Upload CV", cvUploaded: "CV saved", cvNone: "No CV uploaded.",
+    cvSkills: "Detected skills", cvExperience: "Experience", cvYears: "years",
+    stockDiscover: "Find contacts linked to stock", stockScope: "Scope",
+    stockScopeStock: "Products in stock", stockScopeOut: "Out-of-stock products",
+    stockHint: "The module takes catalogue references (NSN / P/N) and searches online for matching buyers or distributors.",
+    stockResult: "products analysed", learningTitle: "Learning",
+    learningHint: "Style guidance derived from your edits, approvals, rejections and replies.",
+    learningSignals: "signals", learningEdits: "edits", learningApprovals: "approvals",
+    learningRejections: "rejections", learningReplies: "replies", learningAvg: "average length",
+    learningNone: "No signals yet: edit or approve drafts to train the style.",
+    provider: "Written by", autoApproved: "Auto-approved",
+  },
+  tr: {
+    mode: "Kampanya türü", modeSales: "Satış prospeksiyonu", modeRecruitment: "İş başvurusu (CV)",
+    autoApprove: "Taslakları otomatik onayla", autoApproveHint: "Etkinse taslaklar insan incelemesi olmadan onaylanır ve planlanan tarihte gönderilir.",
+    cvTitle: "Aday CV'si", cvHint: "CV yükleyin (.pdf, .docx, .txt): profil çıkarılır ve her başvuruyu kişiselleştirmek için kullanılır.",
+    cvUpload: "CV yükle", cvUploaded: "CV kaydedildi", cvNone: "CV yüklenmedi.",
+    cvSkills: "Algılanan beceriler", cvExperience: "Deneyim", cvYears: "yıl",
+    stockDiscover: "Stokla ilgili kişileri bul", stockScope: "Kapsam",
+    stockScopeStock: "Stoktaki ürünler", stockScopeOut: "Stokta olmayan ürünler",
+    stockHint: "Modül katalog referanslarını (NSN / P/N) alır ve çevrimiçi alıcı veya distribütör arar.",
+    stockResult: "ürün incelendi", learningTitle: "Öğrenme",
+    learningHint: "Düzenlemeleriniz, onaylarınız, redleriniz ve yanıtlarınızdan çıkarılan stil talimatları.",
+    learningSignals: "sinyal", learningEdits: "düzenleme", learningApprovals: "onay",
+    learningRejections: "ret", learningReplies: "yanıt", learningAvg: "ortalama uzunluk",
+    learningNone: "Henüz sinyal yok: stili eğitmek için taslakları düzenleyin veya onaylayın.",
+    provider: "Yazan", autoApproved: "Otomatik onaylandı",
+  },
+  ar: {
+    mode: "نوع الحملة", modeSales: "استكشاف تجاري", modeRecruitment: "طلب توظيف (سيرة ذاتية)",
+    autoApprove: "موافقة تلقائية على المسودات", autoApproveHint: "عند التفعيل تُعتمد المسودات دون مراجعة بشرية وتُرسل في التاريخ المحدد.",
+    cvTitle: "السيرة الذاتية للمرشح", cvHint: "ارفع سيرة ذاتية (.pdf, .docx, .txt): يُستخرج الملف الشخصي ويُستخدم لتخصيص كل طلب.",
+    cvUpload: "رفع السيرة الذاتية", cvUploaded: "تم حفظ السيرة الذاتية", cvNone: "لم تُرفع سيرة ذاتية.",
+    cvSkills: "المهارات المكتشفة", cvExperience: "الخبرة", cvYears: "سنة",
+    stockDiscover: "ابحث عن جهات اتصال مرتبطة بالمخزون", stockScope: "النطاق",
+    stockScopeStock: "منتجات في المخزون", stockScopeOut: "منتجات غير متوفرة",
+    stockHint: "يأخذ الموديول مراجع الكتالوج (NSN / P/N) ويبحث عبر الإنترنت عن مشترين أو موزعين مطابقين.",
+    stockResult: "منتج تم تحليله", learningTitle: "التعلّم",
+    learningHint: "إرشادات الأسلوب المستخلصة من تعديلاتك وموافقاتك ورفضك وردودك.",
+    learningSignals: "إشارة", learningEdits: "تعديل", learningApprovals: "موافقة",
+    learningRejections: "رفض", learningReplies: "رد", learningAvg: "متوسط الطول",
+    learningNone: "لا توجد إشارات بعد: عدّل المسودات أو وافق عليها لتدريب الأسلوب.",
+    provider: "كتبه", autoApproved: "موافقة تلقائية",
+  },
+  ru: {
+    mode: "Тип кампании", modeSales: "Коммерческий поиск", modeRecruitment: "Отклик на вакансию (резюме)",
+    autoApprove: "Автоматическое одобрение черновиков", autoApproveHint: "Если включено, черновики одобряются без проверки человеком и отправляются в назначенную дату.",
+    cvTitle: "Резюме кандидата", cvHint: "Загрузите резюме (.pdf, .docx, .txt): профиль извлекается и используется для персонализации каждого отклика.",
+    cvUpload: "Загрузить резюме", cvUploaded: "Резюме сохранено", cvNone: "Резюме не загружено.",
+    cvSkills: "Найденные навыки", cvExperience: "Опыт", cvYears: "лет",
+    stockDiscover: "Найти контакты по складу", stockScope: "Область",
+    stockScopeStock: "Товары на складе", stockScopeOut: "Товары отсутствуют",
+    stockHint: "Модуль берёт артикулы каталога (NSN / P/N) и ищет в интернете подходящих покупателей или дистрибьюторов.",
+    stockResult: "товаров проанализировано", learningTitle: "Обучение",
+    learningHint: "Рекомендации по стилю, выведенные из ваших правок, одобрений, отказов и ответов.",
+    learningSignals: "сигналов", learningEdits: "правок", learningApprovals: "одобрений",
+    learningRejections: "отказов", learningReplies: "ответов", learningAvg: "средняя длина",
+    learningNone: "Сигналов пока нет: правьте или одобряйте черновики, чтобы обучить стиль.",
+    provider: "Автор", autoApproved: "Одобрено автоматически",
+  },
+  uk: {
+    mode: "Тип кампанії", modeSales: "Комерційний пошук", modeRecruitment: "Відгук на вакансію (резюме)",
+    autoApprove: "Автоматичне схвалення чернеток", autoApproveHint: "Якщо увімкнено, чернетки схвалюються без перевірки людиною й надсилаються в призначену дату.",
+    cvTitle: "Резюме кандидата", cvHint: "Завантажте резюме (.pdf, .docx, .txt): профіль витягується й використовується для персоналізації кожного відгуку.",
+    cvUpload: "Завантажити резюме", cvUploaded: "Резюме збережено", cvNone: "Резюме не завантажено.",
+    cvSkills: "Виявлені навички", cvExperience: "Досвід", cvYears: "років",
+    stockDiscover: "Знайти контакти за складом", stockScope: "Обсяг",
+    stockScopeStock: "Товари на складі", stockScopeOut: "Товари відсутні",
+    stockHint: "Модуль бере артикули каталогу (NSN / P/N) і шукає в інтернеті відповідних покупців або дистриб'юторів.",
+    stockResult: "товарів проаналізовано", learningTitle: "Навчання",
+    learningHint: "Рекомендації щодо стилю, виведені з ваших правок, схвалень, відмов і відповідей.",
+    learningSignals: "сигналів", learningEdits: "правок", learningApprovals: "схвалень",
+    learningRejections: "відмов", learningReplies: "відповідей", learningAvg: "середня довжина",
+    learningNone: "Сигналів ще немає: редагуйте або схвалюйте чернетки, щоб навчити стиль.",
+    provider: "Автор", autoApproved: "Схвалено автоматично",
+  },
+} as const;
+
 type Tab = "import" | "discover" | "review" | "send";
 const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 
@@ -589,13 +688,19 @@ const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 roun
 
 export default function AdminProspectionModule() {
   const { locale } = useI18n();
-  const copy = { ...COPY[locale], ...EXTRA[locale] };
+  const copy = { ...COPY[locale], ...EXTRA[locale], ...NEWCOPY[locale] };
   const utils = trpc.useUtils();
   const [tab, setTab] = useState<Tab>("import");
   const [campaignId, setCampaignId] = useState<string>("");
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
   const [dailyLimit, setDailyLimit] = useState("50");
+  const [mode, setMode] = useState<"sales" | "recruitment">("sales");
+  const [autoApprove, setAutoApprove] = useState(false);
+  const [stockScope, setStockScope] = useState<"stock" | "out_of_stock">("stock");
+  const [stockResult, setStockResult] = useState<{ products: number; found: number; added: number } | null>(null);
+  const [cvResult, setCvResult] = useState<{ cvName: string | null; characters: number } | null>(null);
+  const cvRef = useRef<HTMLInputElement>(null);
   const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
@@ -657,6 +762,19 @@ export default function AdminProspectionModule() {
     onSuccess: () => { void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
   });
+  const updateCampaign = trpc.prospection.updateCampaign.useMutation({
+    onSuccess: () => { void utils.prospection.listCampaigns.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const uploadCv = trpc.prospection.uploadCv.useMutation({
+    onSuccess: (result) => { setCvResult({ cvName: result.cvName, characters: result.characters }); void utils.prospection.listCampaigns.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const discoverFromStock = trpc.prospection.discoverFromStock.useMutation({
+    onSuccess: (result) => { setStockResult(result); void utils.prospection.listContacts.invalidate(); },
+    onError: () => setError(copy.errorGeneric),
+  });
+  const learning = trpc.prospection.learning.useQuery({ campaignId: campaignId || undefined }, { enabled: !!campaignId });
   const sendApproved = trpc.prospection.sendApproved.useMutation({
     onSuccess: (result) => { setSendResult(result); void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
@@ -733,13 +851,83 @@ export default function AdminProspectionModule() {
                 <span className="whitespace-nowrap">{copy.dailyLimit}</span>
                 <input type="number" min={1} max={5000} className={inputClass + " w-24"} value={dailyLimit} onChange={(e) => setDailyLimit(e.currentTarget.value)} />
               </label>
-              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)) })}>{copy.create}</button>
+              <label className="flex items-center gap-2 text-xs text-paper/75">
+                <span className="whitespace-nowrap">{copy.mode}</span>
+                <select className={inputClass + " w-48"} value={mode} onChange={(e) => setMode(e.currentTarget.value as "sales" | "recruitment")}>
+                  <option value="sales">{copy.modeSales}</option>
+                  <option value="recruitment">{copy.modeRecruitment}</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs text-paper/75">
+                <input type="checkbox" checked={autoApprove} onChange={(e) => setAutoApprove(e.currentTarget.checked)} />
+                <span>{copy.autoApprove}</span>
+              </label>
+              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)), mode, autoApprove })}>{copy.create}</button>
             </div>
           </div>
         </div>
 
         {!campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
           <>
+            {(() => {
+              const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
+              if (!current) return null;
+              const profile = (current.cvProfile ?? null) as { title?: string | null; skills?: string[]; experienceYears?: number | null } | null;
+              return (
+                <div className="space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
+                  {current.mode === "recruitment" && (
+                    <div className="space-y-2">
+                      <h3 className="text-sm font-semibold text-paper">{copy.cvTitle}</h3>
+                      <p className="text-xs text-paper/70">{copy.cvHint}</p>
+                      <input ref={cvRef} type="file" accept=".pdf,.docx,.txt,.md" className="block w-full text-sm text-paper/80"
+                        onChange={(e) => {
+                          const file = e.currentTarget.files?.[0];
+                          if (!file) return;
+                          setError(null);
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            const base64 = String(reader.result ?? "").split(",")[1] ?? "";
+                            uploadCv.mutate({ campaignId, fileName: file.name, contentBase64: base64 });
+                          };
+                          reader.readAsDataURL(file);
+                        }} />
+                      {current.cvName
+                        ? <p className="text-xs text-paper/80">{copy.cvUploaded} : <strong>{current.cvName}</strong>{cvResult ? " · " + cvResult.characters + " car." : ""}</p>
+                        : <p className="text-xs text-paper/60">{copy.cvNone}</p>}
+                      {profile && (
+                        <div className="space-y-1 text-xs text-paper/75">
+                          {profile.title && <p>{profile.title}</p>}
+                          {profile.experienceYears ? <p>{copy.cvExperience} : {profile.experienceYears} {copy.cvYears}</p> : null}
+                          {profile.skills?.length ? <p>{copy.cvSkills} : {profile.skills.slice(0, 12).join(", ")}</p> : null}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className="space-y-1 border-t border-paper/10 pt-3">
+                    <h3 className="text-sm font-semibold text-paper">{copy.learningTitle}</h3>
+                    <p className="text-xs text-paper/70">{copy.learningHint}</p>
+                    {learning.data && learning.data.signals > 0 ? (
+                      <p className="text-xs text-paper/80">
+                        {learning.data.signals} {copy.learningSignals} · {learning.data.stats.edits} {copy.learningEdits} · {learning.data.stats.approvals} {copy.learningApprovals} · {learning.data.stats.rejections} {copy.learningRejections} · {learning.data.stats.replies} {copy.learningReplies}
+                        {learning.data.stats.averageBodyLength ? " · " + copy.learningAvg + " " + learning.data.stats.averageBodyLength : ""}
+                      </p>
+                    ) : <p className="text-xs text-paper/60">{copy.learningNone}</p>}
+                    {learning.data?.guidance && <p className="text-xs text-paper/60">{learning.data.guidance}</p>}
+                  </div>
+                </div>
+              );
+            })()}
+            {(() => {
+              const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
+              if (!current) return null;
+              return (
+                <label className="flex items-center gap-2 text-xs text-paper/75">
+                  <input type="checkbox" checked={current.autoApprove === true} disabled={updateCampaign.isPending}
+                    onChange={(e) => updateCampaign.mutate({ id: current.id, name: current.name, brief: current.brief ?? null, dailyLimit: current.dailyLimit, mode: current.mode as "sales" | "recruitment", autoApprove: e.currentTarget.checked })} />
+                  <span>{copy.autoApprove} — {copy.autoApproveHint}</span>
+                </label>
+              );
+            })()}
             <div role="tablist" className="flex flex-wrap gap-2">
               {tabs.map(({ id, label, icon: Icon }) => (
                 <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -797,6 +985,19 @@ export default function AdminProspectionModule() {
                 </div>
                 <button type="button" className={buttonClass} disabled={query.trim().length < 3 || discover.isPending} onClick={() => { setError(null); discover.mutate({ campaignId, query: query.trim(), interest: interest.trim() || null }); }}>{copy.discoverBtn}</button>
                 {discoverResult && <p role="status" className="text-sm text-paper/80">{discoverResult.found} {copy.found} · {discoverResult.added} {copy.added}</p>}
+                <div className="space-y-2 rounded-lg border border-paper/15 bg-black/10 p-3">
+                  <p className="text-sm text-paper/80">{copy.stockHint}</p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="space-y-1 text-xs text-paper/75"><span>{copy.stockScope}</span>
+                      <select className={inputClass} value={stockScope} onChange={(e) => setStockScope(e.currentTarget.value as "stock" | "out_of_stock")}>
+                        <option value="stock">{copy.stockScopeStock}</option>
+                        <option value="out_of_stock">{copy.stockScopeOut}</option>
+                      </select></label>
+                    <button type="button" className={buttonClass} disabled={discoverFromStock.isPending}
+                      onClick={() => { setError(null); discoverFromStock.mutate({ campaignId, scope: stockScope, limit: 5 }); }}>{copy.stockDiscover}</button>
+                  </div>
+                  {stockResult && <p role="status" className="text-xs text-paper/80">{stockResult.products} {copy.stockResult} · {stockResult.found} {copy.found} · {stockResult.added} {copy.added}</p>}
+                </div>
                 {candidates.length > 0 && (
                   <div className="space-y-2">
                     <ul className="max-h-56 space-y-1 overflow-auto text-sm text-paper/85">
@@ -841,6 +1042,8 @@ export default function AdminProspectionModule() {
                             <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy[("st_" + c.status) as keyof typeof copy]}</span>
                             <span className={"rounded-full border px-2 py-0.5 text-xs " + (blocked ? "border-red-400/40 text-red-200" : "border-brand-soft/40 text-paper/80")}>{qual}</span>
                             {c.sequenceStep > 0 && <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/70">{copy.followUp} · {copy.step} {c.sequenceStep}</span>}
+                            {c.draftProvider && <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs text-paper/60">{copy.provider} {c.draftProvider}</span>}
+                            {c.autoApproved && <span className="rounded-full border border-brand-soft/40 px-2 py-0.5 text-xs text-paper/80">{copy.autoApproved}</span>}
                             {c.scheduledAt && <span className="text-xs text-paper/60">{copy.scheduledFor} {new Date(c.scheduledAt).toLocaleString()}</span>}
                           </div>
                           {c.qualificationNote && <p className="text-xs text-paper/50">{c.qualificationNote}</p>}

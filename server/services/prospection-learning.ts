@@ -122,7 +122,7 @@ export function summarizeLearning(rows: {
     }).length;
     if (shortened > edits.length / 2) parts.push("L'opérateur raccourcit souvent les brouillons : reste concis, une idée par paragraphe.");
   }
-  if (rejections.length >= 2) {
+  if (rejections.length >= 1) {
     const reasons = rejections
       .map((r) => String((r.signal as LearningSignal | null)?.reason ?? ""))
       .filter(Boolean).slice(0, 3);
