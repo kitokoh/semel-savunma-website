@@ -96,6 +96,16 @@ class PushNotifications {
     }
   }
 
+  /// Événements du parcours de commande (offre, proforma, facture, packing list).
+  static const orderEventKinds = {
+    'order_step',
+    'order_invoice',
+    'order_packing_list',
+  };
+
+  static bool isOrderEvent(RemoteMessage message) =>
+      orderEventKinds.contains(message.data['kind']);
+
   static void _notify(RemoteMessage message, {required bool foreground}) {
     final api = _api;
     final id = message.data['dispatchId'];

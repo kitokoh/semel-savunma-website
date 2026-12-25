@@ -197,7 +197,7 @@ function wrap(text: string, size: number, maxWidth: number, bold = false): strin
 }
 
 // ── Rédaction du contenu ─────────────────────────────────────────────────────
-type Block =
+export type Block =
   | { t: "text"; x: number; y: number; size: number; text: string; bold?: boolean; gray?: number }
   | { t: "line"; x1: number; y1: number; x2: number; y2: number; gray?: number };
 
