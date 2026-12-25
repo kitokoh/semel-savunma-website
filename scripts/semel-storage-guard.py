@@ -232,6 +232,21 @@ def main(mode, history, receipts=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             stage = "active_release"
             active = (ROOT / "current").resolve(strict=True).name
+            if mode == "check":
+                # A read-only capacity measurement must remain available even
+                # when the cleanup evidence history is incomplete. It never
+                # plans or removes anything; only recover depends on proving
+                # which old releases are safe to remove.
+                for phase in ("release_pointer", "health", "container_image"):
+                    stage = "active_site_" + phase
+                    verify_site(active, phase)
+                stage = "final_capacity_check"
+                free = free_mib()
+                if free >= GOAL:
+                    return "CAPACITY_READY"
+                if free >= 5120:
+                    return f"CAPACITY_LOW_{free}MIB"
+                return f"CAPACITY_BLOCKED_{free}MIB"
             stage = "release_history"
             require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
             observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
