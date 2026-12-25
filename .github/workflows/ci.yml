@@ -664,3 +664,42 @@ jobs:
             docker system df
             df -h /
           '
+
+  build-ios:
+    name: Compiler iOS (sans signature)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-key: flutter-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build iOS Client (no codesign)
+        working-directory: mobile
+        run: >-
+          flutter build ios --release --flavor client --no-codesign
+          --dart-define=SEMEL_APP_FLAVOR=client
+          --dart-define=APP_VERSION=${{ github.ref_name }}
+          --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=SESSION_COOKIE_NAME=app_session_app
+
+      - name: Build iOS Stock (no codesign)
+        working-directory: mobile
+        run: >-
+          flutter build ios --release --flavor stock --no-codesign
+          --dart-define=SEMEL_APP_FLAVOR=stock
+          --dart-define=APP_VERSION=${{ github.ref_name }}
+          --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=SESSION_COOKIE_NAME=app_session_app
