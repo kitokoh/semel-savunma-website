@@ -691,7 +691,7 @@ jobs:
           --dart-define=SEMEL_APP_FLAVOR=client
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
-          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=API_BASE_URL=https://semelsavunma.com
           --dart-define=SESSION_COOKIE_NAME=app_session_app
 
       - name: Build iOS Stock (no codesign)
@@ -701,5 +701,5 @@ jobs:
           --dart-define=SEMEL_APP_FLAVOR=stock
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
-          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=API_BASE_URL=https://semelsavunma.com
           --dart-define=SESSION_COOKIE_NAME=app_session_app
