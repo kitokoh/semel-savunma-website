@@ -1,6 +1,7 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
 import { AdminVersionStatus } from "./AdminVersionStatus";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
+import AdminDefenseTedAlerts from "./AdminDefenseTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
 import AdminAccountSecurity from "./AdminAccountSecurity";
 import { openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
@@ -415,6 +416,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span>{t("adm.backToSite")}</span><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             {user?.role === "admin" && <AdminMailboxAlerts key={user.id} adminId={user.id} />}
+            {user?.role === "admin" && <AdminDefenseTedAlerts key={`ted-defense-${user.id}`} adminId={user.id} />}
             <ActivityFeed toolbar />
           </div>
         </header>

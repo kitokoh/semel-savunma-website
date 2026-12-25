@@ -42,6 +42,7 @@ vi.mock("@/_core/trpc", () => ({
 }));
 vi.mock("@/components/SiteHeader", () => ({ Brand: () => <span>SEMEL</span> }));
 vi.mock("./AdminMailboxAlerts", () => ({ default: () => <button aria-label="Notifications Mailbox"/> }));
+vi.mock("./AdminDefenseTedAlerts", () => ({ default: () => <button aria-label="Alertes TED défense"/> }));
 
 afterEach(() => {
   mock.locale = "fr";
