@@ -115,8 +115,10 @@ Quand le dépôt est public, les assets de release sont accessibles sans compte.
 Après le passage du dépôt en privé, les liens GitHub exigent une authentification
 GitHub et ne conviennent plus au téléchargement anonyme depuis le portail client.
 Il faudra alors conserver ou déplacer la distribution client vers un stockage
-public approuvé avant de rendre le dépôt privé. Les deux dernières paires VDS
-restent le point de téléchargement direct actuel.
+public approuvé avant de rendre le dépôt privé. Le téléchargement direct actuel
+reste servi par les pointeurs `latest.apk` du VDS. La réduction vérifiée de son
+historique à deux paires et Firebase App Distribution restent à réaliser dans
+le chantier #163.
 
 Les **visuels produit** sont uniformisés par
 `scripts/python/visuels_produit.py` (carré 760 px, fond commun, filigrane
