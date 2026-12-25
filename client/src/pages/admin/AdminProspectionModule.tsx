@@ -606,7 +606,7 @@ export default function AdminProspectionModule() {
   const [interest, setInterest] = useState("");
   const [discoverResult, setDiscoverResult] = useState<{ found: number; added: number } | null>(null);
   const [draftResult, setDraftResult] = useState<{ drafted: number; total: number } | null>(null);
-  const [sendResult, setSendResult] = useState<{ sent: number; attempted: number } | null>(null);
+  const [sendResult, setSendResult] = useState<{ sent: number; attempted: number; limited?: number } | null>(null);
   const [edits, setEdits] = useState<Record<string, { subject: string; body: string }>>({});
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -880,7 +880,8 @@ export default function AdminProspectionModule() {
                   <button type="button" className={buttonClass} disabled={!approved.length || sendApproved.isPending} onClick={() => { setError(null); sendApproved.mutate({ campaignId, locale: language }); }}>
                     <Send aria-hidden="true" className="size-4" />{copy.sendApproved} ({approved.length})
                   </button>
-                  {sendResult && <p role="status" className="text-sm text-paper/80">{sendResult.sent} {copy.sent} / {sendResult.attempted} {copy.attempted}</p>}
+                  {sendResult && <p role="status" className="text-sm text-paper/80">{sendResult.sent} {copy.sent} / {sendResult.attempted} {copy.attempted}
+                    {!!sendResult.limited && <span className="ms-2 text-amber-300">{copy.dailyLimitReached} ({sendResult.limited})</span>}</p>}
                 </div>
                 <p className="text-xs text-paper/60">{copy.blockedHint}</p>
                 <ul className="space-y-1 text-sm text-paper/80">

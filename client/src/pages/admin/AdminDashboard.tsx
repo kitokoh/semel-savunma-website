@@ -104,6 +104,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     icon: Mail,
     items: [
       { href: "/admin/prospection", key: "adm.prospectionModule", icon: Mail },
+      { href: "/admin/prospection-pieces-detachees", key: "adm.defensePartsProspecting", icon: ShieldCheck },
     ],
   },
   {
