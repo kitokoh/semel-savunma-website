@@ -76,16 +76,21 @@ def free_mib():
     return int(value)
 
 
-def verify_site(active):
-    require(SHA.fullmatch(active) and (ROOT / "current").resolve(strict=True) == ROOT / "releases" / active)
-    health = json.loads(command("curl", "--noproxy", "*", "-fsS", "--max-time", "6",
-                                "http://127.0.0.1:3000/api/health"))
-    require(health["ok"] is True and health["version"]["commit"] == active
-            and health["db"]["status"] == "ok"
-            and health["db"]["applied"] == health["db"]["expected"])
-    app = docker("inspect", "-f", "{{.Image}}", "semel-app-1")
-    require(app == docker("image", "inspect", "-f", "{{.Id}}", "semel-app:latest"))
-    return {app, docker("image", "inspect", "-f", "{{.Id}}", "semel-migrate:latest")}
+def verify_site(active, phase="all"):
+    if phase in {"all", "release_pointer"}:
+        require(SHA.fullmatch(active) and (ROOT / "current").resolve(strict=True) == ROOT / "releases" / active)
+    if phase in {"all", "health"}:
+        health = json.loads(command("curl", "--noproxy", "*", "-fsS", "--max-time", "6",
+                                    "http://127.0.0.1:3000/api/health"))
+        require(health["ok"] is True and health["version"]["commit"] == active
+                and health["db"]["status"] == "ok"
+                and health["db"]["applied"] == health["db"]["expected"])
+    if phase in {"all", "image_tag"}:
+        app = docker("inspect", "-f", "{{.Image}}", "semel-app-1")
+        require(app == docker("image", "inspect", "-f", "{{.Id}}", "semel-app:latest"))
+        if phase == "all":
+            return {app, docker("image", "inspect", "-f", "{{.Id}}", "semel-migrate:latest")}
+    return set()
 
 
 def plan(active, releases, receipts):
@@ -129,8 +134,9 @@ def main(mode, history, receipts=None):
             require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
             observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
             approved = protected_history(observed, active)
-            stage = "active_site_health"
-            verify_site(active)
+            for phase in ("release_pointer", "health", "image_tag"):
+                stage = "active_site_" + phase
+                verify_site(active, phase)
             stage = "docker_image_inventory"
             inventory = plan(active, approved, receipts)
             if mode == "recover":
