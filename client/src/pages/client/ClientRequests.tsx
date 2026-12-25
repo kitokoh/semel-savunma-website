@@ -39,7 +39,7 @@ export default function ClientRequests() {
     <AccountShell>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-display text-xl font-semibold text-ink">{t("cli.requestsTitle")}</h2>
-        <Link href="/iletisim" className="btn btn--primary btn--sm">
+        <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
           {t("nav.quote")} <span className="arw">→</span>
         </Link>
       </div>

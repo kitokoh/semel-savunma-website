@@ -52,8 +52,8 @@ export default function TransferNotice() {
               title={t("trf.empty")}
               hint={t("trf.helpBody")}
               action={
-                <Link href="/hesabim/yeni-siparis" className="btn btn--primary btn--sm">
-                  {t("acc.newOrder")} <span className="arw">→</span>
+                <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
+                  {t("detail.requestQuote")} <span className="arw">→</span>
                 </Link>
               }
             />
