@@ -91,7 +91,7 @@ jobs:
             -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
             -o IdentitiesOnly=yes -o ConnectTimeout=20 -o "UserKnownHostsFile=$hosts" \
             "$VPS_USER@$VPS_HOST" "python3 -I - '$MODE' '$history'" \
-            < scripts/semel-storage-guard.py 2>/dev/null)" || { echo CAPACITY_UNAVAILABLE; exit 1; }
+            < scripts/semel-storage-guard.py 2>/dev/null)" || true
           case "$result" in
             CAPACITY_READY) echo CAPACITY_READY ;;
             CAPACITY_LOW|CAPACITY_BLOCKED|CAPACITY_BLOCKED_ELIGIBLE|CAPACITY_UNAVAILABLE_*) echo "::error::$result"; exit 1 ;;
