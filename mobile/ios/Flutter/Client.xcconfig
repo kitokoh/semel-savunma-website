@@ -2,4 +2,4 @@
 PRODUCT_BUNDLE_IDENTIFIER = com.semelsavunma.client
 APP_DISPLAY_NAME = Semel Client
 FLUTTER_APP_FLAVOR = client
-API_BASE_URL = https://semelsavunma.com.tr
+API_BASE_URL = https://semelsavunma.com

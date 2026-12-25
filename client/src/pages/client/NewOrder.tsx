@@ -108,6 +108,14 @@ export default function NewOrder() {
   } as const)[locale];
   const pageCount = Math.max(1, Math.ceil((products.data?.total ?? 0) / pickPageSizeQuery));
 
+  const minOrderHint = (p: { minOrderQty?: number | null; publicPrice?: { sampleAmount: string | null; currency: string } | null }, quantity: number) => {
+    const moq = Math.max(1, p.minOrderQty ?? 1);
+    if (moq <= 1) return null;
+    if (quantity >= moq) return `${t("detail.minOrder")} : ${moq}`;
+    const samplePrice = p.publicPrice?.sampleAmount ? ` · ${p.publicPrice.sampleAmount} ${p.publicPrice.currency}` : ` · ${t("detail.sampleOnRequest")}`;
+    return `${t("detail.sampleLabel")}${samplePrice}`;
+  };
+
   const selected = lines.filter((l) => byId.has(l.productId));
 
   const missing = lines.filter(line => !byId.has(line.productId));
@@ -152,6 +160,9 @@ export default function NewOrder() {
           clearBasket();
           setLines([]);
           setRequest({ reference: data.reference, email: guestEmail.trim() });
+          if (user?.email) {
+            void utils.quotes.mineByEmail.invalidate({ email: user.email });
+          }
         },
         onError: () => setGuestError(t("con.errorGeneric")),
       },
@@ -189,8 +200,9 @@ export default function NewOrder() {
   }
 
   if (request) {
+    const ConfirmationShell = user ? AccountShell : GuestShell;
     return (
-      <GuestShell>
+      <ConfirmationShell>
         <div className="border border-brand/40 bg-white p-8 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-brand text-brand">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -206,12 +218,15 @@ export default function NewOrder() {
             <Link href="/urunler" className="btn btn--primary btn--sm">
               {t("acc.browse")} <span className="arw">→</span>
             </Link>
+            {user && <Link href="/hesabim/talepler" className="btn btn--ghost btn--sm text-ink">
+              {t("acc.requests")}
+            </Link>}
             {!user && <Link href="/giris" className="btn btn--ghost btn--sm text-ink">
               {t("nav.login")}
             </Link>}
           </div>
         </div>
-      </GuestShell>
+      </ConfirmationShell>
     );
   }
 
@@ -388,6 +403,11 @@ export default function NewOrder() {
                           className="input w-20 py-1 text-sm"
                         />
                       </div>
+                      {minOrderHint(p, l.quantity) && (
+                        <p className={`mt-1 text-[0.6875rem] ${l.quantity < Math.max(1, p.minOrderQty ?? 1) ? "text-brand" : "text-muted-foreground"}`}>
+                          {minOrderHint(p, l.quantity)}
+                        </p>
+                      )}
                     </li>
                   );
                 })}
@@ -438,6 +458,11 @@ export default function NewOrder() {
                         <input disabled={askQuote.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
                         <button type="button" disabled={askQuote.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
                       </div>
+                      {minOrderHint(p, line.quantity) && (
+                        <p className={`mt-1 basis-full text-[0.6875rem] ${line.quantity < Math.max(1, p.minOrderQty ?? 1) ? "text-brand" : "text-muted-foreground"}`}>
+                          {minOrderHint(p, line.quantity)}
+                        </p>
+                      )}
                     </li>
                   );
                 })}
