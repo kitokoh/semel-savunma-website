@@ -79,13 +79,16 @@ jobs:
           [[ "$active" =~ ^/opt/semel/releases/[0-9a-f]{40}$ ]]
           [[ -f "$active/docker-compose.production.yml" ]]
           storage_report() {
-            local root device free used size path key value current budget pairs mobile=''
+            local root device free used size path key value current budget pairs docker_df mobile=''
             root="$(docker info --format '{{.DockerRootDir}}')"
             [[ "$root" == /var/lib/docker && -d "$root" && ! -L "$root" ]] || return 1
             device="$(stat -c %d -- "$root")" || return 1
             read -r size used free < <(df -B1 --output=size,used,avail -- "$root" | tail -1) || return 1
             [[ "$size:$used:$free" =~ ^[0-9]{1,19}:[0-9]{1,19}:[0-9]{1,19}$ ]] || return 1
             printf 'format=storage-v1\ntotal=%s\nused=%s\nfree=%s\n' "$size" "$used" "$free"
+            docker_df="$(docker system df --format '{{.Type}}|{{.TotalCount}}|{{.Size}}|{{.Reclaimable}}' | tr '\n' ';')"
+            [[ "${#docker_df}" -le 180 && "$docker_df" =~ ^[A-Za-z0-9\ ;.,/|]+$ ]] || return 1
+            printf 'docker_df=%s\n' "$docker_df"
             for key in staging releases apk dumps mail logs; do
               budget=3s
               case "$key" in
