@@ -715,6 +715,13 @@
       "when": 1815400340000,
       "tag": "0099_doublons_nsn_nsnlookup",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1815400400000,
+      "tag": "0100_prospection_daily_limit",
+      "breakpoints": true
     }
   ]
 }

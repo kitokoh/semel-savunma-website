@@ -22,7 +22,6 @@ vi.mock("./_core/serve", () => ({ mountClient: vi.fn() }));
 vi.mock("./_core/oauth-routes", () => ({ registerOAuthRoutes: vi.fn() }));
 vi.mock("./routers", () => ({ appRouter: {} }));
 vi.mock("@hono/trpc-server", () => ({ trpcServer: () => async () => new Response(null, { status: 404 }) }));
-vi.mock("./admin-agriculture-ted", () => ({ startAgricultureTedWorker: vi.fn() }));
 vi.mock("./admin-defense-parts-ted", () => ({ startDefensePartsTedWorker: vi.fn() }));
 vi.mock("./admin-posthog-health", () => ({ startPosthogHealthWorker: vi.fn() }));
 

@@ -1,12 +1,11 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { Activity, Bell, CloudDownload, ShieldCheck, Tractor, KeyRound, Mail, MessageCircle, Smartphone, Sparkles } from "lucide-react";
+import { Activity, Bell, CloudDownload, ShieldCheck, KeyRound, Mail, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const integrationTabs = ["channels", "login", "backups", "ai-api", "monitoring", "agriculture", "defense"] as const;
+export const integrationTabs = ["channels", "login", "backups", "ai-api", "monitoring", "defense"] as const;
 export type IntegrationTab = (typeof integrationTabs)[number];
 
 const area = {
-  agriculture: { icon: Tractor, border: "border-emerald-400/50 bg-emerald-400/10", badge: "bg-emerald-400/15 text-emerald-200" },
   defense: { icon: ShieldCheck, border: "border-sky-400/50 bg-sky-400/10", badge: "bg-sky-400/15 text-sky-200" },
   channels: { icon: Bell, border: "border-sky-400/50 bg-sky-400/10", badge: "bg-sky-400/15 text-sky-200" },
   login: { icon: KeyRound, border: "border-indigo-400/50 bg-indigo-400/10", badge: "bg-indigo-400/15 text-indigo-200" },

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { istanbulDayStart } from "./prospection";
 import { renderProspectionHtml, sanitizeForProvider, templateDraft } from "./services/prospection-draft";
 import { guessColumns, mapRows } from "../client/src/pages/admin/prospection-import";
 
@@ -55,9 +56,20 @@ describe("prospection — garde-fou d'envoi", () => {
   test("sendApproved ne sélectionne que les contacts au statut approved", async () => {
     const { readFileSync } = await import("node:fs");
     const source = readFileSync(new URL("./prospection.ts", import.meta.url), "utf8");
-    const block = source.slice(source.indexOf("sendApproved:"), source.indexOf("sendApproved:") + 1200);
+    const block = source.slice(source.indexOf("sendApproved:"), source.indexOf("sendApproved:") + 2400);
     expect(block).toContain('eq(prospectContacts.status, "approved")');
     expect(block).not.toContain('"drafted"');
     expect(block).not.toContain('"pending"');
+  });
+});
+
+describe("prospection — limite quotidienne", () => {
+  test("calcule le début du jour calendaire à Istanbul (UTC+3)", () => {
+  // 2026-12-25 00:30 à Istanbul = 2026-12-24 21:30 UTC
+  expect(istanbulDayStart(new Date("2026-12-24T21:30:00Z")).toISOString()).toBe("2026-12-24T21:00:00.000Z");
+  // 2026-12-25 23:59 à Istanbul = 2026-12-25 20:59 UTC
+  expect(istanbulDayStart(new Date("2026-12-25T20:59:00Z")).toISOString()).toBe("2026-12-24T21:00:00.000Z");
+  // 2026-12-26 00:00 à Istanbul = 2026-12-25 21:00 UTC
+  expect(istanbulDayStart(new Date("2026-12-25T21:00:00Z")).toISOString()).toBe("2026-12-25T21:00:00.000Z");
   });
 });
