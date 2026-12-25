@@ -257,5 +257,38 @@ photo d'une autre pièce, NSN imprimé différent). Photos passées par la chart
 | `WXAD8R7F2B` | `6250-00-563-4462` | [image](https://www.wbparts.com/icvimages/6250-00-563-4462_1088028.jpg) | [page](https://www.wbparts.com/rfq/6250-00-563-4462.html) | `verifie-nsn-6250-00-563-4462.jpg` |
 | `ZGX5BVUSHJ` | `5310-00-682-5930` | [image](https://www.wbparts.com/icvimages/MS35340-44_5310-00-682-5930_745277.jpg) | [page](https://www.wbparts.com/rfq/5310-00-682-5930.html) | `verifie-nsn-5310-00-682-5930.jpg` |
 
-Chiffres actuels (après migration 0095, 25 décembre 2026) : **1 579 fiches
-actives sans photo** : 398 avec un NSN, 1 181 sans NSN.
+Chiffres au 25 décembre 2026 après la migration `0104_photos_wbparts_verifiees_25dec.sql` :
+**5 457 fiches actives**, 3 883 avec photo, **1 574 sans photo** : 393 avec un
+NSN, 1 181 sans NSN.
+
+## Travail Buffy — recherche WBParts (25 décembre 2026)
+
+Script `scripts/recherche-wbparts-images.mjs` (sans écriture en base) :
+pages RFQ WBParts pour les 400 fiches sans photo avec un NSN (terminé : 391
+pages existantes, 16 fiches avec au moins une photo de ce NSN) et recherche
+par P/N pour les 1 181 fiches sans NSN (en cours, `--reprendre`). Résultat à
+contrôler à l'œil dans `docs/photos-wbparts-a-valider.json` ; méthode et règles
+dans `docs/photos-wbparts-a-valider.md`. Inspiration d'interface tirée de
+WBParts : `docs/inspiration-wbparts.md`.
+
+### 7 photos WBParts vérifiées à l'œil (migration 0104)
+
+Photo téléchargée depuis la page RFQ du même NSN, puis passée par
+`scripts/python/visuel_upload.py`. Colonne `image_key` :
+`/images/products/verifie-nsn-<NSN>.jpg`.
+
+| Code | NSN | Nom | Image WBParts | Page |
+|---|---|---|---|---|
+| `5945007687083` | 5945-00-768-7083 | ELECTROMAGNETIC RELAY | `7700026-1_5945-00-768-7083_266180.jpg` | https://www.wbparts.com/rfq/5945-00-768-7083.html |
+| `6YS2PWS58V` | 6615-01-010-3272 | RATE GYROSCOPE | `11608336_6615-01-010-3272_612226.jpg` | https://www.wbparts.com/rfq/6615-01-010-3272.html |
+| `7ADC8TBFT1` | 5310-00-584-5272 | LOCK WASHER | `MS35338-48_5310-00-584-5272_346655.jpg` | https://www.wbparts.com/rfq/5310-00-584-5272.html |
+| `D8NYZFACT5` | 1015-01-006-0620 | TOROID ASSEMBLY | `11608311_1015-01-006-0620_661692.jpg` | https://www.wbparts.com/rfq/1015-01-006-0620.html |
+| `HGPDSUE4C1` | 5330-00-570-4060 | PLAIN ENCASED SEAL | `10942893_5330-00-570-4060_420770.jpg` | https://www.wbparts.com/rfq/5330-00-570-4060.html |
+| `M1KX35KUXL` | 2530-01-360-6198 | BRAKE PNEUMATIC VALVE | `599827_2530-01-360-6198_293027.jpg` | https://www.wbparts.com/rfq/2530-01-360-6198.html |
+| `P1TGDA7B4S` | 5975-00-752-2746 | ELECTRICAL CONDUIT COUPLING NUT | `8395482_5975-00-752-2746_191695.jpg` | https://www.wbparts.com/rfq/5975-00-752-2746.html |
+
+Rejetées à l'œil parmi les 16 fiches avec photo : `163K5S4DZ9` (image
+corrompue), `5965000433463` (étiquette seule), `8PB2D7UMH1` (carton vide),
+`WLDA6FAJXC` (vrac de vis de tailles mêlées). Photos d'emballage (sachets,
+cartons) non retenues pour l'instant : `21HP2Q47FJ`, `32YT7XTKSX`,
+`5315006165526`, `5330007061238`, `A93UCQA1EA`.

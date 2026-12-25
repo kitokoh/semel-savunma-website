@@ -743,6 +743,13 @@
       "when": 1815400580000,
       "tag": "0103_push_marketing_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1815400640000,
+      "tag": "0104_photos_wbparts_verifiees_25dec",
+      "breakpoints": true
     }
   ]
 }
