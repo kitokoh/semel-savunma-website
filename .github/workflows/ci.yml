@@ -427,6 +427,30 @@ jobs:
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
         run: bash scripts/semel-docker-preflight.sh check
 
+      - name: Enforce the full VDS capacity guard before deployment work
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          payload='eyJoaXN0b3J5IjpbXSwiZXhwb3J0cyI6e319'
+          result="$(timeout 45s ssh -T -F /dev/null -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" \
+            "$VPS_USER@$VPS_HOST" "python3 -I - 'check' '$payload'" \
+            < scripts/semel-storage-guard.py 2>/dev/null)" || {
+              echo "::error::The production storage guard could not verify VDS capacity; deployment stopped."
+              exit 1
+            }
+          if [[ "$result" != CAPACITY_READY ]]; then
+            echo "::error::The VDS capacity guard did not return CAPACITY_READY; deployment stopped."
+            exit 1
+          fi
+          echo "VDS capacity guard: CAPACITY_READY"
+
       - name: Transfer validated source to the VDS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
