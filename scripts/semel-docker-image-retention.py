@@ -9,7 +9,7 @@ import json
 import re
 import sys
 
-APP_ORIGIN = "https://semelsavunma.com.tr"
+APP_ORIGIN = "https://semelsavunma.com"
 MIN_DOCKER_FREE_MIB = 5120
 MAX_INPUT_BYTES = 4_194_304
 MAX_LEDGER = 4096

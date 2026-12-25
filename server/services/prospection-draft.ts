@@ -26,6 +26,8 @@ export type ProspectionDraftInput = {
   interest?: string | null;
   brief?: string | null;
   locale: ProspectionLocale;
+  /** Consignes de style apprises des décisions humaines. */
+  guidance?: string | null;
   /** 0 = premier contact, 1..3 = relance (message différent, plus court, qui pousse à répondre). */
   step?: number;
   /** Objet du message précédent, pour une relance dans le même fil. */
@@ -73,6 +75,7 @@ function userPayload(input: ProspectionDraftInput) {
       interest: sanitizeForProvider(input.interest, 200) || undefined,
     },
     campaignBrief: sanitizeForProvider(input.brief, 400) || undefined,
+    styleGuidance: sanitizeForProvider(input.guidance, 900) || undefined,
     followUpNumber: input.step && input.step > 0 ? input.step : undefined,
     previousSubject: input.step && input.step > 0 ? sanitizeForProvider(input.previousSubject, 160) || undefined : undefined,
     sender: "SEMEL Savunma",
@@ -245,14 +248,18 @@ export function templateDraft(input: ProspectionDraftInput): ProspectionDraft {
  * puis le modèle local, puis le gabarit déterministe.
  */
 export async function generateProspectionDraft(input: ProspectionDraftInput): Promise<ProspectionDraft> {
-  if (process.env.PROSPECTION_CLOUD_DRAFTS === "1") for (const provider of cloudDraftProviders) {
+  // Les fournisseurs IA open source configurés dans « Intégrations → API IA »
+  // (OpenRouter, Groq, Cloudflare Workers AI, IBM Granite) sont utilisés en
+  // priorité. Un fournisseur non activé ou indisponible est simplement ignoré :
+  // activeCloudDraftRoute() renvoie null tant que l'administrateur ne l'a pas
+  // activé dans l'écran d'intégration.
+  for (const provider of cloudDraftProviders) {
     try {
       return await callCloudProvider(provider, input);
     } catch {
       // Fournisseur non configuré ou indisponible : on essaie le suivant.
     }
   }
-  if (process.env.PROSPECTION_LOCAL_DRAFTS !== "1") return templateDraft(input);
   try {
     return await callLocalModel(input);
   } catch {
@@ -260,18 +267,69 @@ export async function generateProspectionDraft(input: ProspectionDraftInput): Pr
   }
 }
 
-/** Enveloppe HTML propre et lisible, avec signature et mention de désinscription. */
+/** Enveloppe HTML soignée : en-tête SEMEL, corps lisible, CTA, pied de page. */
 export function renderProspectionHtml(body: string, locale: ProspectionLocale): string {
   const dir = locale === "ar" ? "rtl" : "ltr";
   const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const paragraphs = body.split(/\n{2,}/).map((p) => "<p style=\"margin:0 0 14px\">" + escape(p).replace(/\n/g, "<br>") + "</p>").join("");
-  const footer: Record<ProspectionLocale, string> = {
-    fr: "SEMEL Savunma · contact@semelsavunma.com.tr · Si vous ne souhaitez plus recevoir nos messages, répondez « STOP ».",
-    en: "SEMEL Savunma · contact@semelsavunma.com.tr · To stop receiving our messages, reply \"STOP\".",
-    tr: "SEMEL Savunma · contact@semelsavunma.com.tr · Mesajlarımızı almak istemiyorsanız \"STOP\" yazıp yanıtlayın.",
-    ar: "SEMEL Savunma · contact@semelsavunma.com.tr · لإيقاف استلام رسائلنا، أجب بـ «STOP».",
-    ru: "SEMEL Savunma · contact@semelsavunma.com.tr · Чтобы больше не получать наши письма, ответьте «STOP».",
-    uk: "SEMEL Savunma · contact@semelsavunma.com.tr · Щоб більше не отримувати наші листи, дайте відповідь «STOP».",
+  const paragraphs = body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+    .map((p) => '<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#1f2937">' + escape(p).replace(/\n/g, "<br>") + "</p>").join("");
+  const copy: Record<ProspectionLocale, { tagline: string; cta: string; footer: string; contact: string }> = {
+    fr: {
+      tagline: "Pièces détachées, composants mécaniques et approvisionnement technique",
+      cta: "Répondre à ce message",
+      contact: "contact@semelsavunma.com.tr",
+      footer: "SEMEL Savunma · contact@semelsavunma.com.tr · Si vous ne souhaitez plus recevoir nos messages, répondez « STOP ».",
+    },
+    en: {
+      tagline: "Spare parts, mechanical components and technical procurement",
+      cta: "Reply to this message",
+      contact: "contact@semelsavunma.com.tr",
+      footer: "SEMEL Savunma · contact@semelsavunma.com.tr · To stop receiving our messages, reply \"STOP\".",
+    },
+    tr: {
+      tagline: "Yedek parça, mekanik bileşen ve teknik tedarik",
+      cta: "Bu mesajı yanıtlayın",
+      contact: "contact@semelsavunma.com.tr",
+      footer: "SEMEL Savunma · contact@semelsavunma.com.tr · Mesajlarımızı almak istemiyorsanız \"STOP\" yazıp yanıtlayın.",
+    },
+    ar: {
+      tagline: "قطع غيار ومكونات ميكانيكية وتوريد فني",
+      cta: "أجب على هذه الرسالة",
+      contact: "contact@semelsavunma.com.tr",
+      footer: "SEMEL Savunma · contact@semelsavunma.com.tr · لإيقاف استلام رسائلنا، أجب بـ «STOP».",
+    },
+    ru: {
+      tagline: "Запчасти, механические компоненты и техническое снабжение",
+      cta: "Ответить на это письмо",
+      contact: "contact@semelsavunma.com.tr",
+      footer: "SEMEL Savunma · contact@semelsavunma.com.tr · Чтобы больше не получать наши письма, ответьте «STOP».",
+    },
+    uk: {
+      tagline: "Запчастини, механічні компоненти та технічне постачання",
+      cta: "Відповісти на цей лист",
+      contact: "contact@semelsavunma.com.tr",
+      footer: "SEMEL Savunma · contact@semelsavunma.com.tr · Щоб більше не отримувати наші листи, дайте відповідь «STOP».",
+    },
   };
-  return `<div dir="${dir}" style="font-family:Helvetica,Arial,sans-serif;color:#12161a;max-width:640px;text-align:start;line-height:1.55">${paragraphs}<hr style="border:none;border-top:1px solid #e2e6ea;margin:22px 0 12px"><p style="margin:0;font-size:12px;color:#6b7280">${escape(footer[locale])}</p></div>`;
+  const c = copy[locale];
+  return [
+    '<!DOCTYPE html><html lang="' + locale + '" dir="' + dir + '"><head><meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>SEMEL Savunma</title></head>',
+    '<body style="margin:0;padding:0;background:#f1f5f9">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1f5f9;padding:24px 12px">',
+    '<tr><td align="center">',
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e2e8f0;font-family:Helvetica,Arial,sans-serif">',
+    '<tr><td style="background:#0f172a;padding:22px 28px;text-align:start">',
+    '<div style="font-size:20px;font-weight:700;letter-spacing:0.06em;color:#ffffff">SEMEL SAVUNMA</div>',
+    '<div style="margin-top:4px;font-size:12px;color:#94a3b8">' + escape(c.tagline) + "</div>",
+    "</td></tr>",
+    '<tr><td style="padding:28px 28px 8px;text-align:start">' + paragraphs + "</td></tr>",
+    '<tr><td style="padding:0 28px 24px;text-align:start">',
+    '<a href="mailto:' + c.contact + '" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#0f172a;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none">' + escape(c.cta) + "</a>",
+    "</td></tr>",
+    '<tr><td style="padding:18px 28px;border-top:1px solid #e2e8f0;background:#f8fafc;text-align:start">',
+    '<p style="margin:0;font-size:12px;line-height:1.6;color:#64748b">' + escape(c.footer) + "</p>",
+    "</td></tr>",
+    "</table></td></tr></table></body></html>",
+  ].join("");
 }

@@ -89,24 +89,20 @@ gère l’application, PostgreSQL et Caddy ; Caddy termine HTTPS et transmet les
 requêtes à Hono. L’application écoute localement sur `127.0.0.1:3000`. PostgreSQL
 utilise le volume Docker persistant `semel_postgres_data` et n’est pas exposé
 directement à Internet. Les octets de la médiathèque CMS résident en base.
-Le domaine canonique reste `https://semelsavunma.com.tr` pour ce site
-multilingue : ne pas changer `SITE_URL`, les liens canoniques ni l’adresse
-utilisée par les APK. Sur `semelsavunma.com` et `www.semelsavunma.com`,
-l’application applique la redirection permanente vers le domaine canonique,
-uniquement aux requêtes GET et HEAD visant
-`/sitemap-informations.xml` et aux pages de confidentialité et de protection
-des données dans les six langues. Elle ne transmet pas les chaînes de requête
-et ne modifie pas les autres routes. Caddy conserve son proxy et ses certificats
-sans règle de redirection applicative dupliquée. Ces règles n’ajoutent pas une seconde
-propriété ou seconde copie indexable dans le sitemap d’information.
+Le domaine web canonique est `https://semelsavunma.com`. Le domaine
+`semelsavunma.com.tr` reste utilisé pour les adresses de courrier ; ses
+enregistrements MX, SPF, DKIM et DMARC ne doivent pas être remplacés par cette
+bascule. Caddy redirige les pages publiques du `.com.tr` vers le même chemin
+sur `.com`. Les anciennes routes `/api`, `/trpc` et `/app-storage` restent
+servies sur `.com.tr` afin de garder les versions mobiles déjà installées.
+Les deux hôtes `.com` restent servis pour compatibilité, tandis que les
+canoniques, sitemaps, liens de partage et nouvelles APK utilisent `.com`.
 
-Après déploiement, utiliser `python3 scripts/verify-informational-alias.py --check-live`
-pour vérifier les 52 réponses HTTPS attendues sur les alias et le sitemap
-canonique. Vérifier également les certificats HTTPS des deux alias, leurs
-redirections 301 sur ces chemins, et la réponse HTTP 200 XML du [sitemap
-d’information](https://semelsavunma.com.tr/sitemap-informations.xml) sur le
-domaine canonique. Ses douze URL doivent toutes appartenir à `.com.tr`.
-Enfin, vérifier qu’une page de politique renvoie un lien canonique `.com.tr`.
+Après déploiement, exécuter `node scripts/check-public-domains.mjs <commit>` et
+`python3 scripts/verify-informational-alias.py --check-live`. Vérifier que les
+pages publiques du `.com.tr` redirigent en 301 vers `.com`, que l’API de
+compatibilité reste joignable sur `.com.tr`, et que les URL du sitemap,
+canoniques et alternates `hreflang` utilisent toutes `.com`.
 
 Lors d’une connexion administrative le 16 décembre 2026, la console a affiché
 `psql (17.12)`. Cela établit la version du client `psql` utilisé pour cette
@@ -167,6 +163,17 @@ contenu de la base distante.
    admin et client, les opérations métier et les deux routes APK protégées.
    Un workflow vert n’est pas une preuve de déploiement si le job de déploiement
    est indiqué comme ignoré.
+
+Le transport des images est séparé de l’activation. Le runner crée une archive
+gzip avec les deux images déjà construites, puis l’envoie par SFTP avec reprise.
+Avant de continuer un fichier partiel, le script compare ses octets de préfixe
+au nouvel artefact ; une différence supprime uniquement ce fragment d’import.
+La VDS doit conserver l’archive et une marge libre de 3 Gio. Avant `docker load`,
+la taille et le SHA-256 de l’archive distante doivent correspondre à la copie du
+runner. Après chargement, le workflow compare les identifiants des deux images.
+Ni le transfert ni son échec ne lancent sauvegarde PostgreSQL, migration ou
+activation. Une validation de bout en bout sur le VDS reste nécessaire après
+intégration de cette modification à `main`.
 
 Avant le rechargement de Caddy, `scripts/rollout.sh` conserve aussi la route
 `api.semelsavunma.com.tr` si le service API Leopardo et le réseau Docker

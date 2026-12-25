@@ -12,7 +12,7 @@
 # Usage :
 #   ./scripts/check-sitemap.sh                                  # production
 #   ./scripts/check-sitemap.sh http://127.0.0.1:4178            # local
-#   ./scripts/check-sitemap.sh https://semelsavunma.com.tr 3564 # + fiches attendues
+#   ./scripts/check-sitemap.sh https://semelsavunma.com 3564 # + fiches attendues
 #   SITE_URL=http://127.0.0.1:4178 ./scripts/check-sitemap.sh   # lit les fichiers
 #                                                               # sur la base testée
 #
@@ -20,7 +20,7 @@
 # si au moins un contrôle échoue — utilisable tel quel en CI ou après déploiement.
 set -u
 
-BASE="${1:-https://semelsavunma.com.tr}"
+BASE="${1:-https://semelsavunma.com}"
 BASE="${BASE%/}"
 EXPECTED_PRODUCTS="${2:-}"
 TMP="${TMPDIR:-/tmp}/semel-sitemap.$$"
@@ -48,7 +48,7 @@ for p in /robots.txt /sitemap-informations.xml /sitemap.xml /llms.txt; do
   if [ "$code" = "200" ]; then ok "$p → 200"; else ko "$p → $code (attendu 200)"; fi
 done
 # Examiner toutes les directives, y compris une éventuelle seconde annonce.
-canonical="${CANONICAL_ORIGIN:-https://semelsavunma.com.tr}"
+canonical="${CANONICAL_ORIGIN:-https://semelsavunma.com}"
 canonical="${canonical%/}"
 expected_map="$canonical/sitemap-informations.xml"
 robots_sitemap=$(curl -fsS "$BASE/robots.txt" | tr -d '\r' | awk '

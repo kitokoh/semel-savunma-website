@@ -88,6 +88,9 @@ export const userNotificationPreferences = pgTable("user_notification_preference
 export const pushSubscriptions = pgTable("push_subscriptions", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull(),
+  /** Consentement commercial explicite et révocable (#141). */
+  marketingConsent: boolean("marketing_consent").notNull().default(false),
+  marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
@@ -222,6 +225,8 @@ export const products = pgTable(
     /** Tableau technique de la fiche d'origine (FSG, NIIN, INC…). */
     attributes: jsonb("attributes").$type<{ label: string; value: string }[]>(),
     active: boolean("active").notNull().default(true),
+    /** Quantité minimum de commande. 1 = pas de minimum (échantillon/numune accepté). */
+    minOrderQty: integer("min_order_qty").notNull().default(1),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** Dernière modification réelle d'une fiche : source du `<lastmod>` du sitemap. */
@@ -244,6 +249,10 @@ export const productPrices = pgTable(
     productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     currency: text("currency").notNull().default("EUR"),
+    /** Affiché dans le catalogue public uniquement si vrai. Faux par défaut. */
+    publicVisible: boolean("public_visible").notNull().default(false),
+    /** Prix d'un échantillon/numune (quantité 1 sous le minimum), optionnel. */
+    sampleAmount: numeric("sample_amount", { precision: 14, scale: 2 }),
     validFrom: date("valid_from").notNull(),
     validUntil: date("valid_until"),
     note: text("note"),
@@ -371,7 +380,7 @@ export const quoteRequests = pgTable(
   ],
 );
 
-export type RequestedPart = { id: string; code: string; name: string; quantity: number };
+export type RequestedPart = { id: string; code: string; name: string; quantity: number; minOrderQty?: number };
 export const quoteMailQueue = pgTable("quote_mail_queue", {
   quoteId: uuid("quote_id").primaryKey().references(() => quoteRequests.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<RequestedPart[]>().notNull(),
@@ -579,6 +588,13 @@ export const catalogueLabels = pgTable("catalogue_labels", {
   nsn: text("nsn").notNull(),
   title: text("title").notNull(),
   template: text("template").$type<"semel" | "compact" | "technical">().notNull(),
+  /** Champs optionnels : renseignés uniquement depuis la fiche vérifiée. */
+  lot: text("lot"),
+  serial: text("serial"),
+  location: text("location"),
+  barcode: text("barcode"),
+  qr: text("qr"),
+  marginMm: integer("margin_mm"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("catalogue_labels_by_product").on(t.productId, t.createdAt.desc())]);
@@ -976,6 +992,10 @@ export const prospectCampaigns = pgTable("prospect_campaigns", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   brief: text("brief"),
+  /** Plafond d'envois par jour calendaire (Europe/Istanbul) pour cette campagne. */
+  dailyLimit: integer("daily_limit").notNull().default(50),
+  /** Validation automatique des brouillons (sans revue humaine) quand activée. */
+  autoApprove: boolean("auto_approve").notNull().default(false),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1010,6 +1030,10 @@ export const prospectContacts = pgTable(
     nextFollowUpAt: timestamp("next_follow_up_at", { withTimezone: true }),
     followUpCount: integer("follow_up_count").notNull().default(0),
     unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    /** Fournisseur IA qui a rédigé le brouillon (openrouter, groq, cloudflare, ibm, ollama, template). */
+    draftProvider: text("draft_provider"),
+    /** Brouillon validé automatiquement (campagne en validation automatique). */
+    autoApproved: boolean("auto_approved").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1021,6 +1045,20 @@ export const prospectContacts = pgTable(
     index("prospect_contacts_email_idx").on(sql`lower(${t.email})`),
   ],
 );
+
+/** Signaux d'apprentissage (modifications, approbations, rejets, réponses). */
+export const prospectLearning = pgTable("prospect_learning", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  campaignId: uuid("campaign_id").references(() => prospectCampaigns.id, { onDelete: "cascade" }),
+  contactId: uuid("contact_id").references(() => prospectContacts.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(), // edit | approve | reject | reply | auto_approve
+  locale: text("locale"),
+  signal: jsonb("signal").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("prospect_learning_campaign_idx").on(t.campaignId, t.createdAt),
+  index("prospect_learning_kind_idx").on(t.kind, t.createdAt),
+]);
 
 /** Adresses à ne plus jamais prospecter (désinscription, client, demande explicite). */
 export const prospectSuppressions = pgTable("prospect_suppressions", {

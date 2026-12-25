@@ -82,7 +82,7 @@ void main() {
         failure('updateUnavailable'),
       );
       await expectLater(
-        download(StockApi(baseUrl: 'https://semelsavunma.com.tr')),
+        download(StockApi(baseUrl: 'https://semelsavunma.com')),
         failure(flavor == 'other' ? 'updateIncompatible' : 'updateLogin'),
       );
       expect(await file.exists(), isFalse);

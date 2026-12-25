@@ -460,7 +460,7 @@ test("only the exact VDS preflight workflow and its helper retain the existing A
   }
 });
 
-test("only the exact app-owned alias redirect and allowlist retain the Android pair", t => {
+test("the .com cutover blocks web-only releases until Android is rebuilt", t => {
   const { git, update, decision } = repo(t);
   const serving = "server/_core/serve.ts";
   const seo = "server/seo.ts";
@@ -476,8 +476,10 @@ test("only the exact app-owned alias redirect and allowlist retain the Android p
   const approvedPolicy = readHistorical("b7192e660c2074b459eeb216a0605c866dc7c01e");
   const exact = update({ [serving]: source(serving), [seo]: approvedPolicy, [proxy]: mailboxCaddy() });
   const opts = { event: "release", production: true, deployed: retained, requireRetain: true };
-  assert.equal(git("rev-parse", exact + ":" + serving), "113cce6ef1f155b5305050f351b87468fd0f2da2");
-  assert.deepEqual(decision(exact, opts), { apk: false, retained, reason: "no Android or mobile compatibility change" });
+  assert.notEqual(git("rev-parse", exact + ":" + serving), "113cce6ef1f155b5305050f351b87468fd0f2da2");
+  const webOnly = decision(exact, opts);
+  assert.equal(webOnly.apk, null);
+  assert.match(webOnly.reason, /web-only release cannot build Android/);
   const protectedDownloads = update({ [proxy]: source(proxy) });
   assert.equal(decision(protectedDownloads, opts).apk, null);
   assert.equal(decision(protectedDownloads, {before:exact}).apk, true);

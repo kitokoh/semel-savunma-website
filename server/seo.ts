@@ -35,7 +35,7 @@ import type { productCategories, products } from "../drizzle/schema";
 /** Une ligne du catalogue, telle que la renvoie `getProductByCode`. */
 type ProductRow = typeof products.$inferSelect;
 
-export const SITE_URL = (process.env.SITE_URL ?? "https://semelsavunma.com.tr").replace(/\/$/, "");
+export const SITE_URL = (process.env.SITE_URL ?? "https://semelsavunma.com").replace(/\/$/, "");
 export const DEFAULT_LOCALE: Locale = "tr";
 
 export type RouteDef = {
@@ -1607,16 +1607,17 @@ function productText(product: ProductRow, field: "name" | "spec", locale: Locale
   return "";
 }
 
-/** Description factuelle : spécification, plateforme, référence, fabricant. */
+/** Description factuelle et utile : nom, détail, catégorie et références vérifiées. */
 function productDescription(product: ProductRow, locale: Locale): string {
-  const name = productText(product, "name", locale);
+  const name = productText(product, "name", locale)
+    || (product.nsn ? `NSN ${product.nsn}` : product.partNumber || product.code);
   const spec = productText(product, "spec", locale);
-  const reference = product.nsn
-    ? `NSN ${product.nsn}`
-    : product.partNumber
-      ? `P/N ${product.partNumber}`
-      : product.code;
-  return [spec || name, platformText(product.platform, locale), reference, "Semel Savunma, Konya"]
+  const reference = [
+    product.nsn ? `NSN ${product.nsn}` : "",
+    product.partNumber ? `P/N ${product.partNumber}` : "",
+  ].filter(Boolean).join(" · ") || product.code;
+  return [name, spec !== name ? spec : "", productCategory(product, locale),
+    platformText(product.platform, locale), reference, "Semel Savunma, Konya"]
     .filter((part) => Boolean(part && part.trim()))
     .join(" · ");
 }
@@ -1627,7 +1628,8 @@ function renderProductPage(
   product: ProductRow,
   identity: Record<string, string>,
 ): string {
-  const name = productText(product, "name", locale);
+  const name = productText(product, "name", locale)
+    || (product.nsn ? `NSN ${product.nsn}` : product.partNumber || product.code);
   const spec = productText(product, "spec", locale);
   // Libellé de rameau dans la langue demandée, pas la colonne turque : la
   // fiche russe affichait « Diğer Ürünler » dans ses données structurées.
@@ -1650,29 +1652,8 @@ function renderProductPage(
   const title = productTitle(name, product.nsn);
   const description = clip(productDescription(product, locale));
 
-  // `offers` : la fiche n'affiche aucun prix, mais la commande existe — la
-  // balise dit donc ce qui est vrai (sur demande, sur le territoire desservi)
-  // au lieu de laisser les moteurs déduire une absence de vente. Aucun prix
-  // n'est inventé : la valeur est `0`, que Google traite comme « non
-  // communiqué » et n'affiche pas.
-  const offers = {
-    "@type": "Offer",
-    priceCurrency: "TRY",
-    price: "0",
-    availability: "https://schema.org/InStock",
-    itemCondition: "https://schema.org/NewCondition",
-    url: canonical,
-    seller: { "@id": `${SITE_URL}/#organization` },
-    // Demande de devis : pas de panier, pas de paiement en ligne.
-    potentialAction: {
-      "@type": "ContactAction",
-      target: `${SITE_URL}/en/iletisim`,
-    },
-  };
-
-  // NSN, P/N et code stock sont des propriétés vérifiables : on les expose
-  // plutôt que de fabriquer un prix ou une disponibilité que l'entreprise ne
-  // publie pas.
+  // Les prix et disponibilités ne sont pas publiés pour le catalogue B2B.
+  // Le balisage produit reste descriptif et n'invente ni prix nul ni stock.
   const properties: object[] = [];
   if (product.nsn) properties.push({ "@type": "PropertyValue", propertyID: "NSN", value: product.nsn });
   if (product.partNumber) properties.push({ "@type": "PropertyValue", propertyID: "P/N", value: product.partNumber });
@@ -1703,7 +1684,6 @@ function renderProductPage(
       url: canonical,
       brand: { "@type": "Brand", name: "Semel Savunma" },
       manufacturer: { "@id": `${SITE_URL}/#organization` },
-      offers,
       ...(properties.length > 0 ? { additionalProperty: properties } : {}),
     },
   ];
@@ -1795,7 +1775,7 @@ export function renderNotFoundPage(html: string, pathname: string): string {
     `<title>${esc(copy.title)}</title>`,
     `<meta name="description" content="${esc(copy.text)}" />`,
     // Canonical sur la page 404 elle-même, dans sa langue : sans lui le shell
-    // gardait `https://semelsavunma.com.tr/tr` dans le `<head>`, et un 404
+    // gardait `https://semelsavunma.com/tr` dans le `<head>`, et un 404
     // français se déclarait canonical de l'accueil turc.
     `<link rel="canonical" href="${esc(localizedUrl(locale, "/"))}" />`,
     // `follow` : la page n'existe plus, mais ses liens restent à suivre.

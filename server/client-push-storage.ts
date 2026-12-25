@@ -14,13 +14,31 @@ export async function subscribe(userId: string, enabled: boolean) {
   });
 }
 
+/** Consentement commercial explicite et révocable (#141). */
+export async function setMarketingConsent(userId: string, consent: boolean) {
+  await db.insert(prefs).values({
+    userId, enabled: false, marketingConsent: consent,
+    marketingConsentAt: consent ? sql`now()` : null,
+  }).onConflictDoUpdate({
+    target: prefs.userId,
+    set: { marketingConsent: consent, marketingConsentAt: consent ? sql`now()` : null, updatedAt: sql`now()` },
+  });
+}
+
+export async function marketingConsent(userId: string) {
+  const [row] = await db.select({ consent: prefs.marketingConsent, at: prefs.marketingConsentAt })
+    .from(prefs).where(eq(prefs.userId, userId));
+  return { consent: row?.consent ?? false, at: row?.at ?? null };
+}
+
 export async function audience(filter: { id: string } | { search: string }) {
   const condition = "id" in filter ? eq(users.id, filter.id) :
     or(ilike(users.name, "%"+filter.search+"%"), ilike(users.email, "%"+filter.search+"%"));
   return db.selectDistinct({ id: users.id, email: users.email, name: users.name, locale: users.locale })
     .from(users).innerJoin(prefs, eq(prefs.userId, users.id))
     .innerJoin(pushDevices, eq(pushDevices.userId, users.id))
-    .where(and(condition, eq(users.role, "user"), eq(prefs.enabled, true), eq(pushDevices.app, "client")))
+    .where(and(condition, eq(users.role, "user"), eq(prefs.enabled, true),
+      eq(prefs.marketingConsent, true), eq(pushDevices.app, "client")))
     .orderBy(users.email).limit(25);
 }
 

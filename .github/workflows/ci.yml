@@ -26,6 +26,11 @@ on:
         required: false
         type: boolean
         default: false
+      publish_mobile_assets:
+        description: "Joindre les deux APK signés à cette GitHub Release, sans déployer le site"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -126,6 +131,8 @@ jobs:
       - name: Verify Android deployment policy
         run: |
           node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs scripts/activation.test.mjs scripts/mailbox-diagnostic.test.mjs
+          bash scripts/test-publish-android-release-assets.sh
+          bash scripts/test-transfer-docker-images.sh
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
           python3 -B -m unittest discover -s scripts -p 'test_mailbox_notices.py'
@@ -156,7 +163,7 @@ jobs:
           python3 scripts/persist-production-release.py v2026.12.19-test 0123456789abcdef0123456789abcdef01234567 --file "$test_env"
           grep -Fx 'POSTGRES_PASSWORD=keep-this-secret' "$test_env"
           grep -Fx 'CUSTOM_SETTING=preserve-me' "$test_env"
-          grep -Fx 'SITE_URL=https://semelsavunma.com.tr' "$test_env"
+          grep -Fx 'SITE_URL=https://semelsavunma.com' "$test_env"
           grep -Fx 'APP_VERSION=v2026.12.19-test' "$test_env"
           grep -Fx 'COMMIT_SHA=0123456789abcdef0123456789abcdef01234567' "$test_env"
           test "$(grep -c '^APP_VERSION=' "$test_env")" -eq 1
@@ -187,7 +194,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
@@ -241,12 +248,12 @@ jobs:
           --dart-define=SEMEL_APP_FLAVOR=stock
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
-          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=API_BASE_URL=https://semelsavunma.com
           --dart-define=SESSION_COOKIE_NAME=app_session_app
 
       - name: Build Client APK
         working-directory: mobile
-        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com.tr --dart-define=SESSION_COOKIE_NAME=app_session_app
+        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com --dart-define=SESSION_COOKIE_NAME=app_session_app
       - name: Check both APKs before signing
         run: |
           mkdir candidate
@@ -272,7 +279,7 @@ jobs:
 
   sign-android:
     needs: build-android
-    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true && needs.build-android.result == 'success'
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.publish_mobile_assets == true) && needs.build-android.result == 'success'
     environment: semel-android-signing
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -315,6 +322,15 @@ jobs:
         run: |
           [[ "$ENABLED" == true ]] || { echo 'Android rollover paused until the offline queues are synchronized.'; exit 1; }
           node scripts/android-artifact.mjs seal signed mobile-artifact final
+      - name: Keep signed APKs for GitHub Release upload
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_mobile_assets == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-mobile-${{ github.run_id }}
+          path: mobile-artifact/semel-*-test.apk
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
         with:
@@ -323,6 +339,29 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           overwrite: true
+
+  publish-android-release-assets:
+    name: Ajouter les APK vérifiés à la GitHub Release
+    needs: [build-android, sign-android]
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.publish_mobile_assets == true && needs.build-android.result == 'success' && needs.sign-android.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout exact release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-mobile-${{ github.run_id }}
+          path: mobile-artifact
+      - name: Upload the verified APK pair without deploying production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/publish-android-release-assets.sh
 
   deploy-vps:
     name: Déployer sur le VDS Verinox
@@ -393,6 +432,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          GITHUB_SHA: ${{ github.sha }}
           APK_CHANGED: ${{ needs.build-and-test.outputs.apk }}
           APK_RETAINED: ${{ needs.build-and-test.outputs.retained }}
         run: |
@@ -455,9 +495,7 @@ jobs:
           done
           # Fresh check on the same trusted mount; the earlier result may be stale.
           bash scripts/semel-docker-preflight.sh check
-          echo "Transferring the two verified images to the VDS."
-          timeout 30m bash -o pipefail -c 'docker save semel-app:latest semel-migrate:latest | gzip -1 | ssh "$@"' _ \
-            "${ssh_options[@]}" "$destination" 'docker load'
+          bash scripts/transfer-docker-images.sh
           echo "VDS image transfer complete; checking image digests."
           for image in semel-app:latest semel-migrate:latest; do
             expected="$(docker image inspect -f '{{.Id}}' "$image")"
@@ -578,7 +616,7 @@ jobs:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          origin=https://semelsavunma.com.tr
+          origin=https://semelsavunma.com
           curl -fsS --retry 3 --max-time 20 "$origin/api/health" | tee /tmp/semel-domain-health.json
           jq -e --arg sha "$EXPECTED_COMMIT" '.ok == true and .db.status == "ok" and .version.commit == $sha' /tmp/semel-domain-health.json
           curl -fsSL --max-time 25 "$origin/fr/blog" -o /tmp/semel-blog.html
@@ -626,3 +664,42 @@ jobs:
             docker system df
             df -h /
           '
+
+  build-ios:
+    name: Compiler iOS (sans signature)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-key: flutter-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build iOS Client (no codesign)
+        working-directory: mobile
+        run: >-
+          flutter build ios --release --flavor client --no-codesign
+          --dart-define=SEMEL_APP_FLAVOR=client
+          --dart-define=APP_VERSION=${{ github.ref_name }}
+          --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=SESSION_COOKIE_NAME=app_session_app
+
+      - name: Build iOS Stock (no codesign)
+        working-directory: mobile
+        run: >-
+          flutter build ios --release --flavor stock --no-codesign
+          --dart-define=SEMEL_APP_FLAVOR=stock
+          --dart-define=APP_VERSION=${{ github.ref_name }}
+          --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=SESSION_COOKIE_NAME=app_session_app

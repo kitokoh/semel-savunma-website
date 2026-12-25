@@ -1,20 +1,24 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'app_update_policy.dart';
+import 'core/catalog_cache.dart';
 
 class StockApi {
-  StockApi({String? baseUrl})
-    : _dio = Dio(
+  StockApi({String? baseUrl, CatalogCache? catalogCache})
+    : _catalogCache = catalogCache,
+      _dio = Dio(
         BaseOptions(
           baseUrl:
               (baseUrl ??
                       const String.fromEnvironment(
                         'API_BASE_URL',
-                        defaultValue: 'https://semelsavunma.com.tr',
+                        defaultValue: 'https://semelsavunma.com',
                       ))
                   .replaceFirst(RegExp(r'/$'), ''),
           connectTimeout: const Duration(seconds: 12),
@@ -62,8 +66,136 @@ class StockApi {
     defaultValue: 'app_session_app',
   );
   final Dio _dio;
+  CatalogCache? _catalogCache;
+
+  /// Cache local du catalogue, s'il a été fourni. `null` en test ou si
+  /// l'ouverture de la base a échoué : l'application retombe alors sur le
+  /// comportement réseau d'origine.
+  CatalogCache? get catalogCache => _catalogCache;
+
+  /// Attache le cache une fois la base ouverte (l'ouverture est asynchrone,
+  /// l'API est construite de façon synchrone au démarrage).
+  void attachCatalogCache(CatalogCache cache) => _catalogCache = cache;
 
   Future<bool> hasSession() => _storage.containsKey(key: _cookieKey);
+
+  /// Recherche de produits **cache d'abord**, réseau ensuite.
+  ///
+  /// - Le cache répond immédiatement (mode avion, réseau lent).
+  /// - Le réseau est interrogé en arrière-plan et alimente le cache.
+  /// - Si le réseau échoue et que le cache a des résultats, on les retourne
+  ///   sans erreur : c'est le critère d'acceptation P0.1.
+  Future<List<dynamic>> searchProducts(
+    String term, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final cache = _catalogCache;
+    List<dynamic> cached = const [];
+    if (cache != null) {
+      try {
+        cached = await cache.search(term, limit: limit);
+      } catch (_) {
+        cached = const [];
+      }
+    }
+    try {
+      final remote = await call(
+        'inventory.products',
+        input: {'term': term, 'limit': limit, 'offset': offset},
+      ) as List;
+      if (cache != null && remote.isNotEmpty) {
+        unawaited(
+          cache
+              .upsertAll(
+                remote
+                    .whereType<Map>()
+                    .map((m) => Map<String, dynamic>.from(m))
+                    .toList(growable: false),
+              )
+              .catchError((Object _) {}),
+        );
+      }
+      return remote;
+    } catch (e) {
+      if (cached.isNotEmpty) return cached;
+      rethrow;
+    }
+  }
+
+  /// Résout un code scanné : cache d'abord, réseau ensuite.
+  ///
+  /// Retourne le produit correspondant exactement, ou `null`.
+  Future<Map<String, dynamic>?> resolveProductCode(String identifier) async {
+    final cache = _catalogCache;
+    if (cache != null) {
+      try {
+        final hit = await cache.findByCode(identifier);
+        if (hit != null) return hit;
+      } catch (_) {
+        // Cache illisible : on tente le réseau.
+      }
+    }
+    final result = await call(
+      'inventory.products',
+      input: {'term': identifier, 'limit': 50, 'offset': 0},
+    ) as List;
+    final target = identifier.trim().toLowerCase();
+    final matches = result
+        .map((raw) => Map<String, dynamic>.from(raw as Map))
+        .where((p) {
+          final values = [
+            p['code'],
+            p['barcode'],
+            p['stockCode'],
+            p['nsn'],
+            p['partNumber'],
+            if (p['alternates'] is List) ...(p['alternates'] as List),
+          ];
+          return values.any(
+            (v) => v?.toString().trim().toLowerCase() == target,
+          );
+        })
+        .toList();
+    if (matches.length == 1) {
+      if (cache != null) {
+        unawaited(cache.upsertAll(matches).catchError((Object _) {}));
+      }
+      return matches.first;
+    }
+    return null;
+  }
+
+  /// Synchronisation complète du catalogue (P0.1).
+  ///
+  /// Parcourt `inventory.products` par pages et remplit le cache. Retourne le
+  /// nombre de produits écrits. Ne lève pas : retourne `0` en cas d'échec.
+  Future<int> syncCatalog({int pageSize = 200, int maxPages = 50}) async {
+    final cache = _catalogCache;
+    if (cache == null) return 0;
+    var written = 0;
+    try {
+      for (var page = 0; page < maxPages; page++) {
+        final rows = await call(
+          'inventory.products',
+          input: {'term': '', 'limit': pageSize, 'offset': page * pageSize},
+        ) as List;
+        if (rows.isEmpty) break;
+        final products = rows
+            .whereType<Map>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList(growable: false);
+        await cache.upsertAll(products);
+        written += products.length;
+        if (rows.length < pageSize) break;
+      }
+      await cache.markSynced();
+      await cache.purgeInactive();
+    } catch (_) {
+      // Le cache reste utilisable avec ce qui a déjà été écrit.
+    }
+    return written;
+  }
 
   Future<void> downloadUpdate({
     required String flavor,
@@ -230,6 +362,114 @@ class StockApi {
     await _storage.write(key: _cookieKey, value: session);
     final data = response.data['result']?['data']?['json'];
     return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  /// Crée un compte client (e-mail + mot de passe) et ouvre la session.
+  Future<Map<String, dynamic>> signup({
+    required String email,
+    required String password,
+    String? name,
+    String? locale,
+  }) async {
+    final response = await _dio.post<dynamic>(
+      '/trpc/auth.signup',
+      data: jsonEncode({
+        'json': {
+          'email': email.trim(),
+          'password': password,
+          if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+          if (locale != null) 'locale': locale,
+        },
+      }),
+      options: Options(headers: {'Content-Type': 'application/json'}),
+    );
+    if (response.statusCode == null ||
+        response.statusCode! >= 400 ||
+        response.data is! Map ||
+        response.data['error'] != null) {
+      final message = _errorMessage(response.data) ?? '';
+      if (response.statusCode == 409 ||
+          message.toLowerCase().contains('already registered') ||
+          message.toLowerCase().contains('déjà')) {
+        throw const ApiException('emailTaken');
+      }
+      throw ApiException(message.isEmpty ? 'signUpFailed' : message);
+    }
+    final cookieHeaders = response.headers['set-cookie'] ?? const <String>[];
+    final session = cookieHeaders
+        .map((v) => v.split(';').first)
+        .where((v) => v.startsWith('$_cookieName='))
+        .firstOrNull;
+    if (session == null) {
+      throw const ApiException('signUpFailed');
+    }
+    await _storage.write(key: _cookieKey, value: session);
+    final data = response.data['result']?['data']?['json'];
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  /// Fournisseurs de connexion réellement configurés côté serveur.
+  /// Retourne une liste de `{id, label}` — vide si aucun n'est configuré.
+  Future<List<Map<String, String>>> fetchAuthProviders() async {
+    try {
+      final response = await _dio.get<dynamic>('/api/auth/providers');
+      final data = response.data;
+      if (data is! Map || data['providers'] is! List) return const [];
+      return (data['providers'] as List)
+          .whereType<Map>()
+          .map(
+            (p) => {
+              'id': p['id']?.toString() ?? '',
+              'label': p['label']?.toString() ?? '',
+            },
+          )
+          .where((p) => p['id']!.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Connexion via un fournisseur (Google, Facebook, Microsoft…).
+  ///
+  /// Ouvre le flux OAuth du site dans une vue système, récupère le code à
+  /// usage unique sur `semelclient://auth?code=…`, puis l'échange contre une
+  /// session (cookie stocké comme pour `login`).
+  Future<Map<String, dynamic>> socialLogin(String provider) async {
+    final startUrl =
+        '$baseUrl/api/auth/$provider/start?mobile=1';
+    final String resultUrl;
+    try {
+      resultUrl = await FlutterWebAuth2.authenticate(
+        url: startUrl,
+        callbackUrlScheme: 'semelclient',
+      );
+    } catch (_) {
+      throw const ApiException('socialLoginFailed');
+    }
+    final uri = Uri.tryParse(resultUrl);
+    final code = uri?.queryParameters['code'];
+    if (code == null || code.isEmpty) {
+      throw const ApiException('socialLoginFailed');
+    }
+    final response = await _dio.post<dynamic>(
+      '/api/auth/mobile/exchange',
+      data: jsonEncode({'code': code}),
+      options: Options(headers: {'Content-Type': 'application/json'}),
+    );
+    if (response.statusCode == null || response.statusCode! >= 400) {
+      throw const ApiException('socialLoginFailed');
+    }
+    final cookieHeaders = response.headers['set-cookie'] ?? const <String>[];
+    final session = cookieHeaders
+        .map((v) => v.split(';').first)
+        .where((v) => v.startsWith('$_cookieName='))
+        .firstOrNull;
+    if (session == null) {
+      throw const ApiException('socialLoginFailed');
+    }
+    await _storage.write(key: _cookieKey, value: session);
+    return <String, dynamic>{};
   }
 
   static String? _errorMessage(dynamic data) {

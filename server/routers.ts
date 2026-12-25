@@ -3,7 +3,6 @@ import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
-import { agricultureTedRouter } from "./admin-agriculture-ted";
 import { defensePartsTedRouter } from "./admin-defense-parts-ted";
 import { prospectionRouter } from "./prospection";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
@@ -43,8 +42,9 @@ import { cmsRouter } from "./cms-router";
 import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
 import { catalogueStudio as catalogueStudioRouter } from "./catalogue-studio";
+import { normalizeSuggestion, suggestMobileProduct } from "./services/mobile-product-ai";
 import { getLatestRelease, getMainRevision } from "./services/github-release";
-import { listIntegrationStatuses, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
+import { listIntegrationStatuses, readIntegration, saveIntegration, type IntegrationProvider } from "./services/integration-settings";
 import { isProviderId, readProviders, publicProviders } from "./_core/oauth";
 import { sendIntegrationTestEmail, sendOrderPhotoNotification } from "./services/email";
 import { sendWhatsAppTest, sendAdminNewOrderWhatsApp, sendCustomerStatusWhatsApp, sendCustomerPhotoWhatsApp } from "./services/whatsapp";
@@ -246,6 +246,8 @@ const productInput = z.object({
   specUk: z.string().max(300).nullish(),
   imageKey: z.string().max(300).nullish(),
   active: z.boolean().optional(),
+  /** Quantité minimum de commande : 1 = pas de minimum, 1 seul = échantillon/numune. */
+  minOrderQty: z.number().int().min(1).max(9999).optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
@@ -274,7 +276,8 @@ const productsRouter = router({
     .input(z.object({ ids: z.array(z.uuid()).max(100) }))
     .query(async ({ input }) => {
       const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
-      return rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
+      const active = rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
+      return q.withPublicPrices(active);
     }),
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
@@ -619,6 +622,82 @@ const inventoryRouter = router({
       }
       return result;
     }),
+  // Création mobile : une photo et un nom suffisent. L'IA propose les champs,
+  // l'opérateur confirme, le serveur valide et enregistre.
+  suggestProduct: inventoryOperatorProcedure
+    .input(z.object({ image: z.string().min(60).max(11184860), name: z.string().trim().min(2).max(160) }))
+    .mutation(async ({ input }) => {
+      const conf = await readIntegration("catalogue.openai");
+      if (!conf.secret) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "AI_KEY_REQUIRED" });
+      return suggestMobileProduct(input, conf.secret);
+    }),
+  createProductFromPhoto: inventoryOperatorProcedure
+    .input(z.object({
+      image: z.string().min(60).max(11184860),
+      name: z.string().trim().min(2).max(160),
+      suggestion: z.record(z.string(), z.unknown()).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const fields = normalizeSuggestion(input.suggestion ?? {}, input.name);
+      const code = "SEM-" + randomBytes(5).toString("hex").toUpperCase();
+      const barcode = "SEM-" + randomBytes(6).toString("hex").toUpperCase();
+      const product = {
+        code,
+        barcode,
+        nsn: fields.nsn || null,
+        partNumber: fields.partNumber || null,
+        category: fields.category,
+        platform: fields.platform || "Diğer Ürünler",
+        nameTr: fields.nameTr,
+        nameFr: fields.nameFr,
+        nameEn: fields.nameEn,
+        nameAr: fields.nameAr,
+        nameRu: fields.nameRu,
+        nameUk: fields.nameUk,
+        specTr: fields.specTr || null,
+        specFr: fields.specFr || null,
+        specEn: fields.specEn || null,
+        specAr: fields.specAr || null,
+        specRu: fields.specRu || null,
+        specUk: fields.specUk || null,
+        active: true,
+      };
+      let row;
+      try {
+        row = await q.createProduct(product);
+      } catch (error) {
+        if (error instanceof q.DuplicateCodeError) {
+          throw new TRPCError({ code: "CONFLICT", message: "Ce code existe déjà, réessayez." });
+        }
+        throw error;
+      }
+      const imageType = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(input.image)?.[1] ?? "image/jpeg";
+      const imageExt = imageType === "image/png" ? "png" : imageType === "image/webp" ? "webp" : "jpg";
+      try {
+        const uploaded = await uploadImage({
+          filename: "produit-" + code + "." + imageExt,
+          contentType: imageType,
+          dataBase64: input.image,
+          folder: "produit-" + code,
+          altFr: fields.nameFr,
+          altTr: fields.nameTr,
+          altEn: fields.nameEn,
+          altAr: fields.nameAr,
+          altRu: fields.nameRu,
+          altUk: fields.nameUk,
+        }, ctx.user);
+        const updated = await q.updateProduct(row.id, { imageKey: uploaded.url });
+        if (updated) row = updated;
+      } catch (error) {
+        if (error instanceof UploadError) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: error.message });
+        }
+        throw error;
+      }
+      invalidateSitemapCache();
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "product.create", entity: "product", entityId: row.id, after: { code: row.code, source: "mobile-ai" } });
+      return row;
+    }),
   access: inventoryManagerProcedure.query(() => q.listInventoryAccess()),
   grantAccess: inventoryManagerProcedure.input(z.object({ email: z.email(), role: z.enum(["viewer", "operator", "manager"]) }))
     .mutation(async ({ ctx, input }) => {
@@ -700,14 +779,20 @@ const commercialPricesRouter = router({
     amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/),
     currency: z.enum(["EUR", "TRY", "USD", "GBP"]),
     validFrom: z.iso.date(), validUntil: z.iso.date().nullish(), note: z.string().trim().max(1000).nullish(),
+    /** Prix affiché dans le catalogue public. Faux par défaut. */
+    publicVisible: z.boolean().optional(),
+    /** Prix échantillon/numune (quantité 1 sous le minimum), optionnel. */
+    sampleAmount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/).nullish(),
   }).refine((v) => !v.validUntil || v.validUntil >= v.validFrom, { message: "La fin de validité doit être postérieure au début." }))
     .mutation(async ({ ctx, input }) => {
       if (Number(input.amount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix doit être supérieur à zéro." });
+      if (input.sampleAmount != null && Number(input.sampleAmount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix échantillon doit être supérieur à zéro." });
       try {
         const row = await q.createProductPrice({ ...input, createdBy: ctx.user.id });
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence catalogue introuvable." });
         await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "price.create", entity: "product_price", entityId: row.id,
-          after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil } });
+          after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil,
+            publicVisible: input.publicVisible ?? false, sampleAmount: input.sampleAmount ?? null } });
         return row;
       } catch (error) {
         if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
@@ -737,7 +822,7 @@ const quotesRouter = router({
       ...input,
       productCode: only?.code ?? null,
       quantity: only ? String(only.quantity) : null,
-      message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}`)].filter(Boolean).join("\n"),
+      message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}` + (p.minOrderQty && p.quantity < p.minOrderQty ? ` (échantillon/numune — minimum ${p.minOrderQty})` : ""))].filter(Boolean).join("\n"),
     } : input;
     const receiptOnly = !parts.length && input.contactReceipt === true;
     const row = await q.createQuote(request, parts, receiptOnly);
@@ -1465,7 +1550,6 @@ export const appRouter = router({
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
-  agricultureTed: agricultureTedRouter,
   defensePartsTed: defensePartsTedRouter,
   prospection: prospectionRouter,
   oauth: oauthAdminRouter,

@@ -29,6 +29,7 @@ type Draft = {
   specRu: string;
   specUk: string;
   imageKey: string;
+  minOrderQty: number;
   sortOrder: number;
   active: boolean;
 };
@@ -52,6 +53,7 @@ const EMPTY: Draft = {
   specRu: "",
   specUk: "",
   imageKey: "/images/components.jpg",
+  minOrderQty: 1,
   sortOrder: 0,
   active: true,
 };
@@ -122,6 +124,7 @@ export default function AdminProducts() {
       specRu: p.specRu ?? "",
       specUk: p.specUk ?? "",
       imageKey: p.imageKey ?? "",
+      minOrderQty: p.minOrderQty ?? 1,
       sortOrder: p.sortOrder,
       active: p.active,
     });
@@ -147,6 +150,7 @@ export default function AdminProducts() {
       specRu: draft.specRu.trim() || null,
       specUk: draft.specUk.trim() || null,
       imageKey: draft.imageKey.trim() || null,
+      minOrderQty: Math.max(1, Math.trunc(Number(draft.minOrderQty)) || 1),
       sortOrder: Number(draft.sortOrder) || 0,
       active: draft.active,
     };
@@ -483,6 +487,22 @@ export default function AdminProducts() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor="f-min-order" className="text-paper/50">
+                  {t("adm.minOrder")}
+                </label>
+                <input
+                  id="f-min-order"
+                  type="number"
+                  min={1}
+                  max={9999}
+                  value={draft.minOrderQty}
+                  onChange={(e) => set("minOrderQty", Number(e.target.value))}
+                  className="input border-paper/25 bg-ink/50 text-paper"
+                />
+                <p className="mt-1 text-[0.625rem] text-paper/40">{t("adm.minOrderHint")}</p>
               </div>
 
               <div className="field">

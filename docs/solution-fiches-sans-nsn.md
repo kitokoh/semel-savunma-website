@@ -1,22 +1,26 @@
 # Photos manquantes — solution pour les fiches sans NSN
 
-Relevé du 25 décembre 2026 (base locale, fiches actives sans photo, après les migrations 0094 et 0095 de l'agent parallèle) :
+Relevé du 25 décembre 2026 (base locale, fiches actives, après la migration
+`0104_photos_wbparts_verifiees_25dec.sql`) :
 
 | Point | Nombre |
 |---|---|
-| Fiches actives | 5 397 |
-| Fiches actives avec photo | 3 818 |
-| Fiches actives sans photo | 1 579 |
-| … avec un NSN | 398 |
+| Fiches actives | 5 457 |
+| Fiches actives avec photo | 3 883 |
+| Fiches actives sans photo | 1 574 |
+| … avec un NSN | 393 |
+| … avec un NSN hors format `NNNN-NN-NNN-NNNN` | 9 |
 | … sans NSN | 1 181 |
 | … sans NSN avec au moins un P/N | 1 120 |
-| … sans NSN avec un P/N numérique de 6 chiffres ou plus | 1 025 |
 | … sans NSN sans aucun P/N | 61 |
-| … sans NSN avec un P/N de type `MS-…` | 25 |
 
-Ces chiffres datent du commit `a0cc736` (migration 0095). Les migrations 0094
-et 0095 ajoutent 186 photos nsnlookup (94 + 92). L'agent parallèle peut
-ajouter d'autres lots : revérifier la base avant de citer un chiffre.
+Historique : au commit `a0cc736` (migration 0095) la base comptait 5 397
+fiches actives, 3 818 avec photo et 1 579 sans photo (398 avec NSN, 1 181
+sans NSN). Les migrations 0096 à 0099 et 0100 à 0103 ont fait évoluer le
+catalogue : revérifier la base avant de citer un chiffre.
+
+Recherche WBParts du 25 décembre 2026 : voir
+`docs/photos-wbparts-a-valider.md` et `scripts/recherche-wbparts-images.mjs`.
 
 ## Pourquoi la recherche directe par P/N ne suffit pas
 

@@ -1,8 +1,8 @@
 # Semel Client et Semel Stock
 
 Les variantes Android partagent le projet Flutter et utilisent des identifiants distincts.
-- **Client** — une fois connecté au [portail client](https://semelsavunma.com.tr/fr/hesabim/mobil), télécharger l’application via `/api/mobile/client/latest.apk`. Le compte du site permet de passer et suivre les commandes.
-- **Stock** — le [tableau de bord administrateur](https://semelsavunma.com.tr/fr/admin) propose Stock via `/api/admin/mobile/latest.apk` et Client via `/api/admin/mobile/client/latest.apk`. L’accès aux données du magasin dépend du rôle attribué dans l’administration.
+- **Client** — une fois connecté au [portail client](https://semelsavunma.com/fr/hesabim/mobil), télécharger l’application via `/api/mobile/client/latest.apk`. Le compte du site permet de passer et suivre les commandes.
+- **Stock** — le [tableau de bord administrateur](https://semelsavunma.com/fr/admin) propose Stock via `/api/admin/mobile/latest.apk` et Client via `/api/admin/mobile/client/latest.apk`. L’accès aux données du magasin dépend du rôle attribué dans l’administration.
 
 ### Mises à jour depuis une application déjà installée
 
@@ -52,10 +52,10 @@ Application native Android/iOS pour les opérations quotidiennes du magasin Seme
 
 ## Configuration
 
-L’API par défaut est `https://semelsavunma.com.tr`. Le cookie de session par défaut est `app_session_app`, correspondant à `APP_SLUG=app` côté serveur. Pour un autre slug, fournir les valeurs Dart define correspondantes :
+L’API par défaut est `https://semelsavunma.com`. Le cookie de session par défaut est `app_session_app`, correspondant à `APP_SLUG=app` côté serveur. Pour un autre slug, fournir les valeurs Dart define correspondantes :
 
 ```powershell
-flutter run --dart-define=API_BASE_URL=https://semelsavunma.com.tr --dart-define=SESSION_COOKIE_NAME=app_session_app
+flutter run --dart-define=API_BASE_URL=https://semelsavunma.com --dart-define=SESSION_COOKIE_NAME=app_session_app
 ```
 
 Pour l’émulateur Android, utiliser l’adresse de l’hôte visible depuis l’émulateur, par exemple `http://10.0.2.2:3110`. Le serveur local doit accepter le trafic HTTP en développement. Ne pas utiliser HTTP pour une version distribuée.
