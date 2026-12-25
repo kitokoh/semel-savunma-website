@@ -1,7 +1,6 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
 import { AdminVersionStatus } from "./AdminVersionStatus";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
-import AdminAgricultureTedAlerts from "./AdminAgricultureTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
 import AdminAccountSecurity from "./AdminAccountSecurity";
 import { openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
@@ -31,7 +30,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Tag,
-  Tractor,
   Users,
   X,
   PanelsTopLeft,
@@ -103,10 +101,10 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
   {
     key: "adm.navProspecting",
-    icon: Tractor,
+    icon: Mail,
     items: [
       { href: "/admin/prospection", key: "adm.prospectionModule", icon: Mail },
-      { href: "/admin/prospection-agricole", key: "adm.agriculturalProspecting", icon: Tractor },
+      { href: "/admin/prospection-pieces-detachees", key: "adm.defensePartsProspecting", icon: ShieldCheck },
     ],
   },
   {
@@ -417,7 +415,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span>{t("adm.backToSite")}</span><ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             {user?.role === "admin" && <AdminMailboxAlerts key={user.id} adminId={user.id} />}
-            {user?.role === "admin" && <AdminAgricultureTedAlerts key={`ted-${user.id}`} adminId={user.id} />}
             <ActivityFeed toolbar />
           </div>
         </header>

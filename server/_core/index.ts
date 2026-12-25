@@ -11,7 +11,6 @@ import { Readable } from "node:stream";
 import { compress } from "hono/compress";
 import { trpcServer } from "@hono/trpc-server";
 import { appRouter } from "../routers";
-import { startAgricultureTedWorker } from "../admin-agriculture-ted";
 import { startDefensePartsTedWorker } from "../admin-defense-parts-ted";
 import { startPosthogHealthWorker } from "../admin-posthog-health";
 import { enqueueSentrySignal } from "../sentry-monitoring";
@@ -248,7 +247,6 @@ server.once("listening", () => {
   // lieu de laisser un 500 sur `products.list` servir de diagnostic.
   void warnOnMigrationLag();
 });
-server.once("listening", startAgricultureTedWorker);
 server.once("listening", startDefensePartsTedWorker);
 // Un port déjà pris échouait silencieusement : `serve` lève de façon
 // asynchrone, et le garde-fou `uncaughtException` ci-dessus gardait le process

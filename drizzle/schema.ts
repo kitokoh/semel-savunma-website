@@ -976,6 +976,8 @@ export const prospectCampaigns = pgTable("prospect_campaigns", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   brief: text("brief"),
+  /** Plafond d'envois par jour calendaire (Europe/Istanbul) pour cette campagne. */
+  dailyLimit: integer("daily_limit").notNull().default(50),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

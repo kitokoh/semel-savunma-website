@@ -27,11 +27,11 @@ PostgreSQL/médias ne les couvre pas ; ne pas les transférer implicitement.
 
 ## Ce que TED doit retrouver
 
-- **Dans le code** : uniquement le pilote TED en lecture seule pour le
-  machinisme agricole civil auprès d’INRAE (France) et Teagasc (Irlande).
-  Pas de collecte de contacts, de messagerie, d’envoi ni de surveillance
-  généraliste. Les avis retenus restent à examiner avant usage.
-- **Sur l’hôte** : `AGRICULTURE_TED_READ_ONLY=0` interdit le lancement de la
+- **Dans le code** : uniquement le pilote TED en lecture seule pour les
+  pièces détachées de défense (NSN). Pas de collecte de contacts, de
+  messagerie, d’envoi ni de surveillance généraliste. Les avis retenus
+  restent à examiner avant usage.
+- **Sur l’hôte** : `DEFENSE_PARTS_TED_READ_ONLY=0` interdit le lancement de la
   veille ; `1` permet seulement son exécution si le second verrou est ouvert.
   L’entrée se trouve dans `/opt/semel/.env` et est transmise par
   [Docker Compose](../../docker-compose.production.yml). Le
@@ -70,8 +70,8 @@ concurrente ; réserver aussi ce créneau pour la bascule et les vérifications.
    super-administrateur, affichage de médias, vérification des deux APK et
    accès protégé, ainsi que visibilité de l’historique TED avec verrou fermé.
 3. **Arrêter les écritures et l’ancienne veille.** Sur l’ancien SEMEL, le
-   super-administrateur met en pause **Administration → Intégrations → Veille
-   agricole**. La pause n’interrompt pas une requête déjà partie : attendre
+   super-administrateur met en pause **Administration → Intégrations → Veille pièces
+   détachées de défense**. La pause n’interrompt pas une requête déjà partie : attendre
    qu’aucun passage ne soit en cours, relever le dernier jour UTC réclamé,
    puis fermer aussi le verrou de l’ancien hôte. Faire la copie finale
    cohérente après arrêt des écritures et restaurer cette version sur la cible
@@ -115,5 +115,4 @@ avant d’y rouvrir la veille. Si le dernier jour TED n’est pas attesté, atte
 prochain passage éligible à 05 h 00, heure d’Istanbul. Conserver la source de retour intacte et ne supprimer
 aucune copie jusqu’à validation de la reprise.
 
-Voir aussi le [périmètre et la recette TED](./civilian-agriculture-ted-proof.md)
-et la [continuité des APK](./android-ci-reuse.md).
+Voir aussi la [continuité des APK](./android-ci-reuse.md).
