@@ -2,4 +2,19 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The shared scanner plugin is only used by Semel Stock. -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+
+    <!-- Retour du flux OAuth (Google, Facebook, Microsoft…) : semelclient://auth?code=… -->
+    <application>
+        <activity
+            android:name="com.semelsavunma.semel_stock.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="semelclient" android:host="auth" />
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>
