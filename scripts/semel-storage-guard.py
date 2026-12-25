@@ -1,14 +1,17 @@
-"""Bounded recovery of verifiable obsolete SEMEL Docker images only.
+"""Bounded recovery of verified obsolete SEMEL images and release sources.
 
-Run by the production workflow over SSH. No filesystem traversal or cleanup,
-no docker prune, no host diagnostics in public logs.
+Run by the production workflow over SSH. No Docker prune or database/data
+volume cleanup. Only release directories outside the active release and two
+verified fallbacks can be considered, after mount and container-reference checks.
 """
 import base64
 import datetime as dt
 import fcntl
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -20,6 +23,7 @@ TAG = re.compile(r"v\d{4}\.\d{2}\.\d{2}-[1-9]\d*")
 ROOT = Path("/opt/semel")
 GOAL = 8192
 LIMIT = 5
+RELEASE_LIMIT = 16
 
 
 def require(condition):
@@ -119,6 +123,76 @@ def protected_history(history, active):
     return dict(history[3:])  # Protect latest confirmed production and two fallbacks.
 
 
+def release_references():
+    ids = docker("ps", "-aq", "--no-trunc").splitlines()
+    require(len(ids) <= 200 and all(re.fullmatch("[0-9a-f]{64}", item) for item in ids))
+    if not ids:
+        return set()
+    paths = docker("inspect", "-f", '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}', *ids).splitlines()
+    require(len(paths) == len(ids))
+    return {item for item in paths if item.startswith(str(ROOT / "releases") + "/")}
+
+
+def safe_old_release(sha, references, mounts, now):
+    if not SHA.fullmatch(sha):
+        return None
+    path = ROOT / "releases" / sha
+    try:
+        root_info = path.lstat()
+        if not path.is_dir() or path.is_symlink() or root_info.st_dev != ROOT.stat().st_dev:
+            return None
+        if now - root_info.st_mtime < 24 * 3600 or str(path) in mounts:
+            return None
+        if any(mount.startswith(str(path) + "/") for mount in mounts):
+            return None
+        if any(ref == str(path) or ref.startswith(str(path) + "/") for ref in references):
+            return None
+        if not (path / "docker-compose.production.yml").is_file() or not (path / "scripts" / "rollout.sh").is_file():
+            return None
+        if any((path / name).exists() for name in {"db", "backups", "logs", "mail", "vmail", "downloads"}):
+            return None
+        for directory, dirs, files in os.walk(path, topdown=True, followlinks=False):
+            current = Path(directory)
+            for name in dirs + files:
+                child = current / name
+                info = child.lstat()
+                if child.is_symlink() or info.st_dev != root_info.st_dev or info.st_nlink != 1:
+                    return None
+                if name.startswith(".env") and not name.endswith(".example"):
+                    return None
+        if not shutil.rmtree.avoids_symlink_attacks:
+            return None
+        return path
+    except OSError:
+        return None
+
+
+def recover_old_releases(active, approved):
+    active_path = ROOT / "releases" / active
+    require((ROOT / "current").resolve(strict=True) == active_path)
+    require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
+    mounts = mount_paths(ROOT)
+    references = release_references()
+    now = time.time()
+    choices = []
+    for sha in approved:
+        path = safe_old_release(sha, references, mounts, now)
+        if path is not None and sha != active:
+            choices.append((path.stat().st_mtime, sha, path))
+    for _, sha, path in sorted(choices)[:RELEASE_LIMIT]:
+        if free_mib() >= GOAL:
+            break
+        require(sha != (ROOT / "current").resolve(strict=True).name)
+        require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
+        require(path == ROOT / "releases" / sha and path.is_dir() and not path.is_symlink())
+        require(not any(mount == str(path) or mount.startswith(str(path) + "/") for mount in mount_paths(ROOT)))
+        refs = release_references()
+        require(not any(ref == str(path) or ref.startswith(str(path) + "/") for ref in refs))
+        require(safe_old_release(sha, refs, mount_paths(ROOT), time.time()) == path)
+        shutil.rmtree(path)
+        verify_site(active)
+
+
 def main(mode, history, receipts=None):
     stage = "input"
     try:
@@ -147,6 +221,8 @@ def main(mode, history, receipts=None):
                     require(entry in plan(active, approved, receipts))
                     docker("image", "rm", "--no-prune", entry[1])
                     verify_site(active)
+                stage = "remove_unreferenced_old_releases"
+                recover_old_releases(active, approved)
             stage = "final_capacity_check"
             free = free_mib()
             if free >= GOAL:

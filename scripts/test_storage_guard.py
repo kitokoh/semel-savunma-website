@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -98,6 +99,23 @@ class StorageGuard(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 guard.protected_history(invalid, active)
 
+    def test_old_release_removal_requires_verified_old_unreferenced_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            releases = root / "releases"
+            release = releases / rev
+            (release / "scripts").mkdir(parents=True)
+            (release / "docker-compose.production.yml").write_text("name: semel\n")
+            (release / "scripts" / "rollout.sh").write_text("#!/bin/sh\n")
+            old = 1_700_000_000
+            os.utime(release, (old, old))
+            now = old + 3 * 24 * 3600
+            with patch.object(guard, "ROOT", root):
+                self.assertEqual(guard.safe_old_release(rev, set(), set(), now), release)
+                self.assertIsNone(guard.safe_old_release(rev, {rev}, set(), now))
+                self.assertIsNone(guard.safe_old_release(rev, set(), {str(release)}, now))
+                self.assertIsNone(guard.safe_old_release(rev, set(), set(), old + 60))
+
     def test_bound_and_read_only_check(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -109,7 +127,8 @@ class StorageGuard(unittest.TestCase):
             items = [(i, "sha256:" + str(i) * 64, r) for i, (r, _) in enumerate(history[3:])]
             with patch.object(guard, "ROOT", root), patch.object(guard, "plan", return_value=items) as plan, \
                  patch.object(guard, "free_mib", return_value=4000) as space, \
-                 patch.object(guard, "verify_site"), patch.object(guard, "docker") as docker:
+                 patch.object(guard, "recover_old_releases"), patch.object(guard, "verify_site"), \
+                 patch.object(guard, "docker") as docker:
                 self.assertEqual(guard.main("check", history), "CAPACITY_BLOCKED_ELIGIBLE")
                 docker.assert_not_called()
                 guard.main("recover", history)
