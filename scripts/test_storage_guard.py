@@ -181,6 +181,19 @@ class StorageGuard(unittest.TestCase):
                     guard.main("recover", history)
                 docker.assert_not_called()
 
+    def test_recovery_history_does_not_require_old_source_directories(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = root / "releases" / active
+            current.mkdir(parents=True)
+            (root / "current").symlink_to(current)
+            with patch.object(guard, "ROOT", root), patch.object(guard, "verify_site"), \
+                 patch.object(guard, "plan", return_value=[]) as plan, \
+                 patch.object(guard, "recover_old_releases"), \
+                 patch.object(guard, "free_mib", return_value=9000):
+                self.assertEqual(guard.main("recover", history), "CAPACITY_READY")
+                self.assertEqual(plan.call_args.args[1], dict(history[3:]))
+
 
 if __name__ == "__main__":
     unittest.main()
