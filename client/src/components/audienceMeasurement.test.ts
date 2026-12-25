@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { publicPage, updateAudienceMeasurement } from "./audienceMeasurement";
 
-const origin = "https://semelsavunma.com.tr";
+const origin = "https://semelsavunma.com";
 const page = { origin, pathname: "/fr/urunler" };
 afterEach(() => vi.unstubAllGlobals());
 

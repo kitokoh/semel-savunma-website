@@ -4,7 +4,7 @@ const git = (...args) => execFileSync("git", args, {encoding:"utf8", timeout:150
 const head = git("rev-parse", "HEAD");
 let from;
 try {
-  const response = await fetch("https://semelsavunma.com.tr/api/health", {signal:AbortSignal.timeout(8000), redirect:"error"});
+  const response = await fetch("https://semelsavunma.com/api/health", {signal:AbortSignal.timeout(8000), redirect:"error"});
   if (!response.ok) throw Error();
   const sha = (await response.json()).version?.commit;
   if (/^[a-f0-9]{40}$/.test(sha) && git("merge-base", sha, head) === sha) from = sha;
