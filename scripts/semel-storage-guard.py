@@ -129,7 +129,9 @@ def main(mode, history, receipts=None):
             require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
             observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
             approved = protected_history(observed, active)
-            stage = "active_site_and_image_inventory"
+            stage = "active_site_health"
+            verify_site(active)
+            stage = "docker_image_inventory"
             inventory = plan(active, approved, receipts)
             if mode == "recover":
                 stage = "remove_verified_unused_images"
