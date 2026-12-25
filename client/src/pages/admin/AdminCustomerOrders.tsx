@@ -3,6 +3,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
+import { ProductQuickView } from "@/components/ProductQuickView";
 import { cn } from "@/lib/utils";
 
 const COPY = {
@@ -203,6 +204,7 @@ export default function AdminCustomerOrders() {
   const [docMailto, setDocMailto] = useState<string | null>(null);
   const [smtpOff, setSmtpOff] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [productCode, setProductCode] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
@@ -467,7 +469,10 @@ export default function AdminCustomerOrders() {
             <ul className="divide-y divide-paper/10 border border-paper/15">
               {open.items.map((l, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <span><span className="font-mono text-xs text-brand-soft" dir="ltr">{l.productCode}</span> · {l.productName}</span>
+                  <button type="button" onClick={() => setProductCode(l.productCode)}
+                    aria-label={`${c.code} ${l.productCode}`} className="min-w-0 text-start hover:text-brand-soft hover:underline">
+                    <span className="font-mono text-xs text-brand-soft" dir="ltr">{l.productCode}</span> · {l.productName}
+                  </button>
                   <span className="font-mono text-xs text-paper/60">× {l.quantity} · {l.unitPrice} {open.currency}</span>
                 </li>
               ))}
@@ -584,6 +589,7 @@ export default function AdminCustomerOrders() {
           </div>
         </div>
       )}
+      <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
     </AdminShell>
   );
 }
