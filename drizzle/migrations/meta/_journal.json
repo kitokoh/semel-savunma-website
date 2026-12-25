@@ -715,6 +715,27 @@
       "when": 1815400340000,
       "tag": "0099_doublons_nsn_nsnlookup",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1815400400000,
+      "tag": "0100_photos_et_details_verifies",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1815400500000,
+      "tag": "0101_photos_et_details_verifies_2",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1815400600000,
+      "tag": "0102_photos_et_details_verifies_3",
+      "breakpoints": true
     }
   ]
 }
