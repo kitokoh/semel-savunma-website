@@ -80,6 +80,20 @@ Les tests de logique utilisent SQLite et un modèle simulé. Pour tester aussi l
 Références techniques : https://github.com/ollama/ollama/blob/main/docs/faq.mdx et https://www.postgresql.org/docs/current/sql-select.html .
 
 
+## Version 0.3 — recette civile isolée
+
+- Fournisseurs interchangeables explicites (`ProviderConfig`, `build_provider`) :
+  Ollama local par défaut, alternative externe désactivée par défaut et
+  jamais sélectionnée implicitement. Voir `docs/INTEGRATION.md`.
+- Contrat d'intégration et exemple client backend : `docs/INTEGRATION.md`,
+  `examples/civil_backend_example.py`.
+- Sécurité, rôles, rotation, rétention, sauvegarde/restauration :
+  `docs/SECURITY.md`.
+- Banc d'essai reproductible et seuils : `docs/BENCHMARK.md`
+  (`python -m novatech_ai benchmark --summary`).
+- Recette de préproduction, ressources et retour arrière :
+  `docs/RECETTE_DEPLOIEMENT.md` (`python -m novatech_ai preflight`).
+
 ## Version 0.2 (branche de préparation)
 
 Console autonome à /console/, clés par rôle, rotation/révocation, rétention manuelle, banc d'essai synthétique et client backend de démonstration. Voir [OPERATIONS.md](OPERATIONS.md) pour les commandes, la procédure de recette et les limites. Le modèle réel et les applications civiles ne sont pas encore connectés. L'adaptateur externe reste limité à une évaluation de fixtures avec transport injecté; aucun prestataire actif.

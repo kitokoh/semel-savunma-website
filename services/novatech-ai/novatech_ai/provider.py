@@ -89,3 +89,61 @@ class ExternalDocumentAdapter:
             raise ProviderError("invalid_model_output",False) from None
         except Exception:
             raise ProviderError("external_evaluation_failed",False) from None
+
+
+class ProviderConfig:
+    """Explicit provider selection. Local Ollama is the default and only
+    active engine. An external provider is never selected implicitly: it
+    requires an explicit opt-in flag, a consent flag and a caller-supplied
+    transport (no network client is created by this module)."""
+    LOCAL = "ollama"
+    EXTERNAL = "external"
+
+    def __init__(self, kind="ollama", model=None, external_enabled=False,
+                 external_consent=False, external_model=None):
+        if kind not in (self.LOCAL, self.EXTERNAL):
+            raise ValueError("Unknown provider kind")
+        if kind == self.EXTERNAL:
+            if external_enabled is not True or external_consent is not True:
+                raise ValueError("External provider requires explicit enable and consent")
+            if not external_model:
+                raise ValueError("External provider requires an explicit model")
+        self.kind = kind
+        self.model = model
+        self.external_enabled = external_enabled is True
+        self.external_consent = external_consent is True
+        self.external_model = external_model
+
+    @classmethod
+    def from_env(cls, env):
+        kind = (env.get("NOVATECH_PROVIDER") or cls.LOCAL).strip().lower()
+        enabled = (env.get("NOVATECH_EXTERNAL_ENABLED") or "").strip().lower() == "true"
+        consent = (env.get("NOVATECH_EXTERNAL_CONSENT") or "").strip().lower() == "true"
+        if kind == cls.EXTERNAL and not (enabled and consent and env.get("NOVATECH_EXTERNAL_MODEL")):
+            # Fail closed: an incomplete external configuration stays local.
+            return cls(cls.LOCAL, env.get("NOVATECH_MODEL"))
+        return cls(kind, env.get("NOVATECH_MODEL"), enabled, consent,
+                   env.get("NOVATECH_EXTERNAL_MODEL"))
+
+    def describe(self):
+        return {"kind": self.kind, "model": self.model,
+                "external_enabled": self.external_enabled,
+                "external_consent": self.external_consent,
+                "external_model": self.external_model if self.external_enabled else None}
+
+
+def build_provider(config, *, ollama_factory=None, external_transport=None):
+    """Build the configured provider. Local Ollama by default. The external
+    adapter is only returned when explicitly configured AND a vetted
+    transport is supplied by the caller; otherwise it fails closed."""
+    if config.kind == ProviderConfig.LOCAL:
+        if ollama_factory is None:
+            raise ValueError("Ollama factory required for local provider")
+        return ollama_factory()
+    if config.kind == ProviderConfig.EXTERNAL:
+        if not (config.external_enabled and config.external_consent):
+            raise ValueError("External provider is disabled by default")
+        if external_transport is None:
+            raise ValueError("External provider requires a caller-supplied transport")
+        return ExternalDocumentAdapter(config.external_model, external_transport, consent=True)
+    raise ValueError("Unknown provider kind")
