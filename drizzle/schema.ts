@@ -225,6 +225,8 @@ export const products = pgTable(
     /** Tableau technique de la fiche d'origine (FSG, NIIN, INC…). */
     attributes: jsonb("attributes").$type<{ label: string; value: string }[]>(),
     active: boolean("active").notNull().default(true),
+    /** Quantité minimum de commande. 1 = pas de minimum (échantillon/numune accepté). */
+    minOrderQty: integer("min_order_qty").notNull().default(1),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** Dernière modification réelle d'une fiche : source du `<lastmod>` du sitemap. */
@@ -247,6 +249,10 @@ export const productPrices = pgTable(
     productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
     amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
     currency: text("currency").notNull().default("EUR"),
+    /** Affiché dans le catalogue public uniquement si vrai. Faux par défaut. */
+    publicVisible: boolean("public_visible").notNull().default(false),
+    /** Prix d'un échantillon/numune (quantité 1 sous le minimum), optionnel. */
+    sampleAmount: numeric("sample_amount", { precision: 14, scale: 2 }),
     validFrom: date("valid_from").notNull(),
     validUntil: date("valid_until"),
     note: text("note"),
@@ -374,7 +380,7 @@ export const quoteRequests = pgTable(
   ],
 );
 
-export type RequestedPart = { id: string; code: string; name: string; quantity: number };
+export type RequestedPart = { id: string; code: string; name: string; quantity: number; minOrderQty?: number };
 export const quoteMailQueue = pgTable("quote_mail_queue", {
   quoteId: uuid("quote_id").primaryKey().references(() => quoteRequests.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<RequestedPart[]>().notNull(),

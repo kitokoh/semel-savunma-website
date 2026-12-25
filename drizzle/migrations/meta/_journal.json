@@ -757,6 +757,13 @@
       "when": 1815400700000,
       "tag": "0105_part_number_wbparts_25dec",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1815400760000,
+      "tag": "0106_min_order_public_prices",
+      "breakpoints": true
     }
   ]
 }

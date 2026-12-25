@@ -159,12 +159,15 @@ export default function ProductDetail() {
   const shareText = [shareTitle, product.nsn ? "NSN " + product.nsn : product.code, shareUrl.href].join("\n");
 
   const video = (url: string|null) => media.data?.some(m=>m.url===url && m.contentType==="video/mp4");
+  const publicPrice = product.publicPrice ?? null;
+  const minOrder = Math.max(1, product.minOrderQty ?? 1);
   const rows: { k: string; v: string }[] = [
     ...(product.nsn ? [{ k: "NSN", v: product.nsn }] : []),
     ...(product.partNumber ? [{ k: "P/N", v: product.partNumber }] : []),
     { k: t("detail.stockCode"), v: product.stockCode ?? product.code },
     { k: t("feat.platform"), v: platformLabel(product.platform) },
     { k: t("detail.family"), v: t(`cat.cat.${product.category}` as "cat.cat.hydraulique") },
+    { k: t("detail.minOrder"), v: minOrder === 1 ? `1 — ${t("detail.sampleLabel")}` : String(minOrder) },
   ];
 
   return (
@@ -302,6 +305,32 @@ export default function ProductDetail() {
             <p className="eyebrow mb-2">{t("detail.quoteEyebrow")}</p>
             <h2 className="display-sm text-ink">{t("detail.quoteTitle")}</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t("detail.quoteBody")}</p>
+            {publicPrice && (
+              <div className="mt-5 border border-hairline bg-paper-2 p-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">{t("detail.price")}</span>
+                  <span className="font-mono text-lg font-semibold text-ink" dir="ltr">{publicPrice.amount} {publicPrice.currency}</span>
+                </div>
+                {minOrder > 1 && (
+                  <div className="mt-2 border-t border-hairline pt-3">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs text-muted-foreground">{t("detail.sampleLabel")}</span>
+                      {publicPrice.sampleAmount ? (
+                        <span className="font-mono text-sm font-semibold text-ink" dir="ltr">{publicPrice.sampleAmount} {publicPrice.currency}</span>
+                      ) : (
+                        <span className="text-xs text-ink">{t("detail.sampleOnRequest")}</span>
+                      )}
+                    </div>
+                    <p className="mt-2 text-[0.6875rem] leading-relaxed text-muted-foreground">{t("detail.sampleSingleNote")}</p>
+                    {!publicPrice.sampleAmount && (
+                      <Link href="/hesabim/yeni-siparis?quote=1" onClick={() => { if (!isInBasket(product.id)) addToBasket(product.id, 1); }} className="mt-2 inline-block text-sm font-medium text-brand underline underline-offset-4">
+                        {t("detail.sampleRequestCta")} <span className="arw">→</span>
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="mt-6 flex flex-col gap-2">
               <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary w-full"
                 onClick={() => { if (!isInBasket(product.id)) addToBasket(product.id, 1); }}>
