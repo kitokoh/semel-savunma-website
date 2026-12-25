@@ -113,7 +113,7 @@ jobs:
               fi
               printf '%s=%s\n' "$key" "$value"
             done
-            release_sizes="$(timeout -k 1s 90s nice -n 19 du -sx -B1 -- /opt/semel/releases/[0-9a-f]* 2>/dev/null |
+            release_sizes="$( (timeout -k 1s 90s nice -n 19 du -sx -B1 -- /opt/semel/releases/[0-9a-f]* 2>/dev/null || true) |
               awk '{ n=split($2, p, "/"); if (n && length(p[n]) == 40 && p[n] ~ /^[0-9a-f]+$/) printf "%s:%s;", p[n], $1 }')"
             [[ "${#release_sizes}" -le 1000 ]] || return 1
             printf 'release_sizes=%s\n' "$release_sizes"
