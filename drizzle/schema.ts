@@ -1179,3 +1179,40 @@ export const prospectVeilleVisits = pgTable(
     index("prospect_veille_visits_link_idx").on(t.linkKey, t.visitedAt),
   ],
 );
+
+export const customerOrderPackingLists = pgTable(
+  "customer_order_packing_lists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => customerOrders.id, { onDelete: "restrict" }),
+    number: text("number").notNull(),
+    /** forwarder | carrier */
+    partnerType: text("partner_type").notNull().default("forwarder"),
+    partnerName: text("partner_name").notNull(),
+    partnerEmail: text("partner_email"),
+    partnerContact: text("partner_contact"),
+    partnerAddress: text("partner_address"),
+    trackingNumber: text("tracking_number"),
+    incoterm: text("incoterm"),
+    packages: integer("packages").notNull().default(1),
+    grossWeightKg: numeric("gross_weight_kg", { precision: 12, scale: 2 }),
+    netWeightKg: numeric("net_weight_kg", { precision: 12, scale: 2 }),
+    notes: text("notes"),
+    /** draft | ready | sent */
+    status: text("status").notNull().default("draft"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentTo: text("sent_to"),
+    deliveryStatus: text("delivery_status"),
+    deliveryDetail: text("delivery_detail"),
+    messageId: text("message_id"),
+    pdfBase64: text("pdf_base64"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_order_packing_lists_order_idx").on(t.orderId),
+    uniqueIndex("customer_order_packing_lists_number_uq").on(t.number),
+  ],
+);

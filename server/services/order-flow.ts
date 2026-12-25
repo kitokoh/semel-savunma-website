@@ -19,7 +19,8 @@ import { buildInvoicePdf, invoiceFilename } from "./invoice-pdf";
 import { localReady, submitLocal } from "./vds-mail";
 import { issueEfatura } from "./efatura";
 import { mailPreferences } from "./email";
-import { writeAudit } from "../db";
+import { writeAudit, findUserIdByEmail } from "../db";
+import { sendPushToAdmins, sendPushToUser, orderInvoicePushContent, orderStepPushContent } from "./fcm";
 
 export type OrderStatus =
   | "received" | "offer_sent" | "accepted" | "proforma_sent" | "proforma_signed" | "invoiced";
@@ -286,7 +287,9 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
   }
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.offer",
     entity: "customer_order", entityId: order.id, after: { number, sent: mail.sent, detail: mail.detail } });
-  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null };
+  await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "offer", locale: order.locale, orderId: order.id }));
+  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
+    smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
 }
 
 // ── 3. Acceptation de l'offre par le client ──────────────────────────────────
@@ -309,6 +312,7 @@ export async function acceptOffer(input: { token: string; name: string; ip?: str
     subject: `${copy.acceptedSubject} — ${found.order.reference}`,
     html: `<div lang="${orderLocale(found.order.locale)}" dir="${emailDirection(found.order.locale)}" style="font-family:Helvetica,Arial,sans-serif"><h1>${esc(copy.acceptedTitle)}</h1><p><b>${esc(found.order.reference)}</b> — ${esc(found.order.customerName)} (${esc(found.order.customerEmail)})</p><p>${esc(copy.offer)} ${esc(found.doc.number)} · ${esc(input.name)} · ${now.toISOString()}</p><p>${esc(copy.acceptedNext)}</p></div>`,
   });
+  await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "accepted", locale: "fr", orderId: found.order.id, customerName: found.order.customerName }));
   await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.accepted",
     entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
   return { ok: true as const, already: false, order: found.order, doc: found.doc, teamNotified: teamMail.sent, teamDetail: teamMail.detail };
@@ -355,7 +359,9 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
   }
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.proforma",
     entity: "customer_order", entityId: order.id, after: { number, sent: mail.sent, detail: mail.detail } });
-  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null };
+  await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "proforma", locale: order.locale, orderId: order.id }));
+  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
+    smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };
 }
 
 // ── 5. Signature de la proforma ──────────────────────────────────────────────
@@ -378,6 +384,7 @@ export async function signProforma(input: { token: string; name: string; ip?: st
     subject: `${copy.signedSubject} — ${found.order.reference}`,
     html: `<div lang="${orderLocale(found.order.locale)}" dir="${emailDirection(found.order.locale)}" style="font-family:Helvetica,Arial,sans-serif"><h1>${esc(copy.signedTitle)}</h1><p><b>${esc(found.order.reference)}</b> — ${esc(found.order.customerName)} (${esc(found.order.customerEmail)})</p><p>Proforma ${esc(found.doc.number)} · ${esc(input.name)} · ${now.toISOString()}</p><p>${esc(copy.signedNext)}</p></div>`,
   });
+  await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "proforma_signed", locale: "fr", orderId: found.order.id, customerName: found.order.customerName }));
   await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.proforma_signed",
     entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
   return { ok: true as const, already: false, order: found.order, doc: found.doc, teamNotified: teamMail.sent, teamDetail: teamMail.detail };
@@ -421,10 +428,11 @@ export async function sendInvoice(input: { orderId: string; actorId: string; act
   }
 
   const { pdf } = pdfFor(order, "invoice", number, amount);
+  const issueDate = new Date().toISOString().slice(0, 10);
   const copy = orderCopy(order.locale);
   const mail = await sendMail({
     to: order.customerEmail,
-    subject: `${copy.invoiceSubject} ${number} — ${order.reference}`,
+    subject: `${copy.invoiceSubject} ${number} \u2014 ${order.reference}`,
     html: mailHtml({ title: copy.invoice, intro: copy.invoiceIntro(issued.uuid), order, number, amount }),
     pdf,
   });
@@ -437,9 +445,45 @@ export async function sendInvoice(input: { orderId: string; actorId: string; act
   }).returning();
 
   await db.update(customerOrders).set({ status: "invoiced", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
+  await notifyCustomer(order.customerEmail, order.locale, orderInvoicePushContent({
+    reference: order.reference, number, amount, currency: order.currency, uuid: issued.uuid, issueDate, locale: order.locale, orderId: order.id,
+  }));
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.invoice",
     entity: "customer_order", entityId: order.id, after: { number, uuid: issued.uuid, status: issued.status, sent: mail.sent } });
-  return { ok: true as const, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, uuid: issued.uuid, status: issued.status };
+  return { ok: true as const, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, uuid: issued.uuid, status: issued.status,
+    smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Facture ${number} — ${order.reference}`) };
+}
+
+function mailtoLink(to: string, subject: string) {
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}`;
+}
+
+async function notifyCustomer(email: string, _locale: string | null | undefined, content: { title: string; body: string; data?: Record<string, string> }) {
+  try {
+    const userId = await findUserIdByEmail(email);
+    if (userId) await sendPushToUser(userId, content);
+  } catch {
+    // La notification est au mieux : elle ne doit jamais faire échouer l'envoi.
+  }
+}
+
+/** Marque un document comme envoyé manuellement (sans SMTP). */
+export async function markDocumentSentManually(input: { documentId: string; actorId: string; actorEmail?: string | null }) {
+  const [doc] = await db.select().from(customerOrderDocuments).where(eq(customerOrderDocuments.id, input.documentId)).limit(1);
+  if (!doc) return { ok: false as const, error: "Document introuvable." };
+  await db.update(customerOrderDocuments).set({
+    sentAt: new Date(), deliveryStatus: "manual", deliveryDetail: "Marqué envoyé manuellement.",
+  }).where(eq(customerOrderDocuments.id, doc.id));
+  const nextStatus = doc.kind === "offer" ? "offer_sent" : doc.kind === "proforma" ? "proforma_sent" : null;
+  if (nextStatus) {
+    const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, doc.orderId)).limit(1);
+    if (order && (order.status === "received" || order.status === "accepted")) {
+      await db.update(customerOrders).set({ status: nextStatus, updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
+    }
+  }
+  await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.document_manual",
+    entity: "customer_order", entityId: doc.orderId, after: { number: doc.number, kind: doc.kind } });
+  return { ok: true as const };
 }
 
 export async function getOrderDocumentPdf(documentId: string) {

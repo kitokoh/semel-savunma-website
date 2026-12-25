@@ -110,11 +110,50 @@ const COPY = {
   },
 } as const;
 
+const EXTRA = {
+  fr: {
+    importPdf: "Importer un PDF", importing: "Lecture du PDF…", importHint: "Le PDF est analysé et pré-remplit le formulaire ; rien n'est créé avant votre confirmation.",
+    importWarnings: "Points à vérifier", importFailed: "Import impossible",
+    smtpOff: "Aucun serveur SMTP n'est configuré : l'e-mail ne partira pas. Vous pouvez télécharger le PDF, l'envoyer depuis votre messagerie, puis marquer le document comme envoyé.",
+    downloadPdf: "Télécharger le PDF", openMail: "Ouvrir dans ma messagerie", markSent: "Marquer envoyé manuellement", marked: "Marqué envoyé manuellement.",
+    packingTitle: "Packing list (après facture)", packingHint: "Renseignez le transitaire ou le transporteur, générez le packing list puis envoyez-le.",
+    partnerType: "Partenaire", forwarder: "Transitaire", carrier: "Transporteur", partnerName: "Nom du partenaire",
+    partnerEmail: "E-mail du partenaire", partnerContact: "Contact", partnerAddress: "Adresse", tracking: "N° de suivi",
+    incoterm: "Incoterm", packages: "Nombre de colis", grossWeight: "Poids brut (kg)", netWeight: "Poids net (kg)",
+    savePacking: "Générer le packing list", packingSaved: "Packing list généré.", sendPacking: "Envoyer le packing list",
+    packingSent: "Packing list envoyé", packingFailed: "Packing list non envoyé", packingNeedsInvoice: "Le packing list se génère après l'émission de la facture.",
+  },
+  en: {
+    importPdf: "Import a PDF", importing: "Reading PDF…", importHint: "The PDF is parsed and pre-fills the form; nothing is created until you confirm.",
+    importWarnings: "Points to check", importFailed: "Import failed",
+    smtpOff: "No SMTP server is configured: the email will not be sent. You can download the PDF, send it from your mailbox, then mark the document as sent.",
+    downloadPdf: "Download PDF", openMail: "Open in my mail app", markSent: "Mark as sent manually", marked: "Marked as sent manually.",
+    packingTitle: "Packing list (after invoice)", packingHint: "Fill in the forwarder or carrier, generate the packing list, then send it.",
+    partnerType: "Partner", forwarder: "Forwarder", carrier: "Carrier", partnerName: "Partner name",
+    partnerEmail: "Partner email", partnerContact: "Contact", partnerAddress: "Address", tracking: "Tracking number",
+    incoterm: "Incoterm", packages: "Number of packages", grossWeight: "Gross weight (kg)", netWeight: "Net weight (kg)",
+    savePacking: "Generate packing list", packingSaved: "Packing list generated.", sendPacking: "Send packing list",
+    packingSent: "Packing list sent", packingFailed: "Packing list not sent", packingNeedsInvoice: "The packing list is generated after the invoice is issued.",
+  },
+} as const;
+
 type Line = { productCode: string; productName: string; quantity: number; unitPrice: string };
 
 export default function AdminCustomerOrders() {
   const { locale } = useI18n();
   const c = COPY[locale as keyof typeof COPY] ?? COPY.fr;
+  const x = EXTRA[locale as keyof typeof EXTRA] ?? EXTRA.fr;
+  const [importing, setImporting] = useState(false);
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [packing, setPacking] = useState({
+    partnerType: "forwarder", partnerName: "", partnerEmail: "", partnerContact: "", partnerAddress: "",
+    trackingNumber: "", incoterm: "", packages: 1, grossWeightKg: "", netWeightKg: "", notes: "",
+  });
+  const [packingId, setPackingId] = useState<string | null>(null);
+  const [packingPdf, setPackingPdf] = useState<string | null>(null);
+  const [docPdf, setDocPdf] = useState<string | null>(null);
+  const [docMailto, setDocMailto] = useState<string | null>(null);
+  const [smtpOff, setSmtpOff] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -153,10 +192,80 @@ export default function AdminCustomerOrders() {
   const sendInvoice = trpc.customerOrders.sendInvoice.useMutation({
     onSuccess: (r) => {
       setFeedback({ ok: r.ok, text: r.ok ? `${c.invoiceIssued} · ${c.invoiceUuid} ${r.uuid}` : `${c.invoiceFailed} — ${r.error ?? ""}` });
+      setSmtpOff(r.ok && r.smtpConfigured === false);
+      setDocPdf(r.pdf ?? null); setDocMailto(r.mailto ?? null);
       void list.refetch(); void detail.refetch();
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
+  const importPdf = trpc.customerOrders.importFromPdf.useMutation({
+    onSuccess: (r) => {
+      setImporting(false);
+      if (!r.ok) { setFeedback({ ok: false, text: `${x.importFailed} — ${r.error}` }); return; }
+      const d = r.draft;
+      setForm((v) => ({
+        ...v,
+        customerName: d.customerName ?? v.customerName,
+        customerEmail: d.customerEmail ?? v.customerEmail,
+        customerCompany: d.customerCompany ?? v.customerCompany,
+        customerAddress: d.customerAddress ?? v.customerAddress,
+        customerTaxId: d.customerTaxId ?? v.customerTaxId,
+        customerTaxOffice: d.customerTaxOffice ?? v.customerTaxOffice,
+        currency: d.currency ?? v.currency,
+      }));
+      if (d.lines.length) setLines(d.lines);
+      setImportWarnings(d.warnings);
+      setCreating(true);
+      setFeedback({ ok: true, text: d.reference ? `PDF importé (${d.reference}) — vérifiez puis enregistrez.` : "PDF importé — vérifiez puis enregistrez." });
+    },
+    onError: (e) => { setImporting(false); setFeedback({ ok: false, text: e.message }); },
+  });
+  const savePacking = trpc.customerOrders.savePackingList.useMutation({
+    onSuccess: (r) => {
+      if (!r.ok) { setFeedback({ ok: false, text: r.error }); return; }
+      setPackingId(r.id); setPackingPdf(r.pdf);
+      setFeedback({ ok: true, text: `${x.packingSaved} ${r.number}` });
+      void detail.refetch();
+    },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const sendPacking = trpc.customerOrders.sendPackingList.useMutation({
+    onSuccess: (r) => {
+      setFeedback({ ok: r.ok, text: r.ok ? x.packingSent : `${x.packingFailed} — ${r.detail ?? r.error ?? ""}` });
+      setSmtpOff(r.smtpConfigured === false);
+      setPackingPdf(r.pdf ?? null);
+      void detail.refetch();
+    },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const markDoc = trpc.customerOrders.markDocumentSent.useMutation({
+    onSuccess: () => { setFeedback({ ok: true, text: x.marked }); void detail.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const markPacking = trpc.customerOrders.markPackingListSent.useMutation({
+    onSuccess: () => { setFeedback({ ok: true, text: x.marked }); void detail.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+
+  function onPickPdf(file: File | null) {
+    if (!file) return;
+    setImporting(true); setImportWarnings([]);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = String(reader.result ?? "").split(",")[1] ?? "";
+      importPdf.mutate({ filename: file.name, base64 });
+    };
+    reader.onerror = () => { setImporting(false); setFeedback({ ok: false, text: x.importFailed }); };
+    reader.readAsDataURL(file);
+  }
+
+  function downloadBase64(base64: string, name: string) {
+    const bytes = Uint8Array.from(atob(base64), (ch) => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const rows = list.data ?? [];
   const open = detail.data;
@@ -178,10 +287,27 @@ export default function AdminCustomerOrders() {
     <AdminShell>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl text-paper">{c.title}</h1>
-        <button type="button" onClick={() => setCreating((v) => !v)} className="btn btn--primary btn--sm">
-          {creating ? c.cancel : c.newOrder}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="btn btn--ghost btn--sm cursor-pointer text-paper">
+            {importing ? x.importing : x.importPdf}
+            <input type="file" accept="application/pdf" className="hidden"
+              onChange={(e) => { onPickPdf(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+          </label>
+          <button type="button" onClick={() => setCreating((v) => !v)} className="btn btn--primary btn--sm">
+            {creating ? c.cancel : c.newOrder}
+          </button>
+        </div>
       </div>
+      <p className="mb-3 text-xs text-paper/45">{x.importHint}</p>
+      {importWarnings.length > 0 && (
+        <ul className="mb-4 list-disc border border-amber-400/30 bg-amber-400/10 px-6 py-2 text-xs text-amber-200">
+          <li className="font-semibold">{x.importWarnings}</li>
+          {importWarnings.map((w, i) => <li key={i}>{w}</li>)}
+        </ul>
+      )}
+      {smtpOff && (
+        <p className="mb-4 border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">{x.smtpOff}</p>
+      )}
 
       {efatura.isSuccess && !efatura.data.configured && (
         <p className="mb-4 border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">{c.efaturaMissing}</p>
@@ -319,6 +445,70 @@ export default function AdminCustomerOrders() {
               </button>
             </div>
 
+            {(docPdf || docMailto) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {docPdf && (
+                  <button type="button" className="btn btn--ghost btn--sm text-paper"
+                    onClick={() => downloadBase64(docPdf, "document.pdf")}>{x.downloadPdf}</button>
+                )}
+                {docMailto && (
+                  <a className="btn btn--ghost btn--sm text-paper" href={docMailto}>{x.openMail}</a>
+                )}
+              </div>
+            )}
+
+            {open.status === "invoiced" && (
+              <div className="mt-5 border-t border-paper/15 pt-4">
+                <p className="mb-1 text-xs uppercase tracking-[0.08em] text-paper/40">{x.packingTitle}</p>
+                <p className="mb-3 text-xs text-paper/45">{x.packingHint}</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-xs text-paper/55">{x.partnerType}
+                    <select value={packing.partnerType} onChange={(e) => setPacking((v) => ({ ...v, partnerType: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper">
+                      <option value="forwarder">{x.forwarder}</option>
+                      <option value="carrier">{x.carrier}</option>
+                    </select>
+                  </label>
+                  {([
+                    ["partnerName", x.partnerName], ["partnerEmail", x.partnerEmail], ["partnerContact", x.partnerContact],
+                    ["partnerAddress", x.partnerAddress], ["trackingNumber", x.tracking], ["incoterm", x.incoterm],
+                    ["grossWeightKg", x.grossWeight], ["netWeightKg", x.netWeight],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className="text-xs text-paper/55">{label}
+                      <input value={packing[key]} onChange={(e) => setPacking((v) => ({ ...v, [key]: e.target.value }))}
+                        className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                    </label>
+                  ))}
+                  <label className="text-xs text-paper/55">{x.packages}
+                    <input type="number" min={1} value={packing.packages} onChange={(e) => setPacking((v) => ({ ...v, packages: Number(e.target.value) || 1 }))}
+                      className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                  </label>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" disabled={savePacking.isPending || !packing.partnerName}
+                    onClick={() => savePacking.mutate({
+                      orderId: open.id, partnerType: packing.partnerType as "forwarder" | "carrier",
+                      partnerName: packing.partnerName, partnerEmail: packing.partnerEmail || null,
+                      partnerContact: packing.partnerContact || null, partnerAddress: packing.partnerAddress || null,
+                      trackingNumber: packing.trackingNumber || null, incoterm: packing.incoterm || null,
+                      packages: packing.packages, grossWeightKg: packing.grossWeightKg || null,
+                      netWeightKg: packing.netWeightKg || null, notes: packing.notes || null,
+                    })}
+                    className="btn btn--ghost btn--sm text-paper">{x.savePacking}</button>
+                  <button type="button" disabled={sendPacking.isPending || !packingId}
+                    onClick={() => packingId && sendPacking.mutate({ id: packingId })}
+                    className="btn btn--primary btn--sm">{x.sendPacking}</button>
+                  {packingPdf && (
+                    <button type="button" className="btn btn--ghost btn--sm text-paper"
+                      onClick={() => downloadBase64(packingPdf, "packing-list.pdf")}>{x.downloadPdf}</button>
+                  )}
+                  {packingId && (
+                    <button type="button" className="btn btn--ghost btn--sm text-paper"
+                      onClick={() => markPacking.mutate({ id: packingId })}>{x.markSent}</button>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="mt-5 border-t border-paper/15 pt-4">
               <p className="mb-2 text-xs uppercase tracking-[0.08em] text-paper/40">{c.documents}</p>
               <ul className="space-y-2">
@@ -335,6 +525,10 @@ export default function AdminCustomerOrders() {
                     {d.signedAt && <p className="mt-1 text-paper/60">{c.signedBy} {d.signedName} · {c.at} {new Date(d.signedAt).toLocaleString(locale)}</p>}
                     {d.providerUuid && <p className="mt-1 font-mono text-paper/60" dir="ltr">{c.invoiceUuid}: {d.providerUuid} ({d.providerStatus})</p>}
                     {d.providerError && <p className="mt-1 text-red-200">{d.providerError}</p>}
+                    {d.deliveryStatus !== "sent" && (
+                      <button type="button" className="mt-2 font-mono text-[0.625rem] uppercase text-brand hover:underline"
+                        onClick={() => markDoc.mutate({ documentId: d.id })}>{x.markSent}</button>
+                    )}
                   </li>
                 ))}
               </ul>
