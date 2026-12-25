@@ -80,6 +80,40 @@ def free_mib():
     return int(value)
 
 
+def storage_audit():
+    """Read-only summary for the approved SEMEL mount and Docker categories."""
+    free = free_mib()
+    allowed = {"releases", "downloads", "images", "db", "backups", "logs", "mail", "vmail"}
+    usage = {"root": 0}
+    for line in command("du", "-x", "-m", "--max-depth=1", "--", str(ROOT)).splitlines():
+        match = re.fullmatch(r"([0-9]+)\s+(.+)", line)
+        require(match is not None)
+        size, path = match.groups()
+        require(size.isdecimal())
+        if path == str(ROOT):
+            key = "root"
+        else:
+            require(path.startswith(str(ROOT) + "/"))
+            key = path.removeprefix(str(ROOT) + "/")
+            require("/" not in key)
+            if key not in allowed:
+                continue
+        usage[key] = int(size)
+    docker_rows = docker("system", "df", "--format", "{{.Type}}|{{.Size}}|{{.Reclaimable}}").splitlines()
+    require(1 <= len(docker_rows) <= 4)
+    types = {"Images": "images", "Containers": "containers", "Local Volumes": "volumes", "Build Cache": "build_cache"}
+    docker_usage = {}
+    for line in docker_rows:
+        fields = line.split("|")
+        require(len(fields) == 3 and fields[0] in types)
+        require(all(re.fullmatch(r"[0-9.]+(?:B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?", value) for value in fields[1:]))
+        docker_usage[types[fields[0]]] = fields[1] + ",reclaimable=" + fields[2]
+    details = ["CAPACITY_AUDIT", f"free={free}MiB"]
+    details.extend(f"{key}={usage[key]}MiB" for key in ("root", "releases", "downloads", "images", "db", "backups", "logs", "mail", "vmail") if key in usage)
+    details.extend(f"docker_{key}={value}" for key, value in sorted(docker_usage.items()))
+    return " ".join(details)
+
+
 def mount_paths(root):
     # Detect nested and same-filesystem bind mounts before walking a release.
     prefix = str(root / "releases")
@@ -224,12 +258,15 @@ def recover_old_releases(active, approved):
 def main(mode, history, receipts=None):
     stage = "input"
     try:
-        require(mode in {"check", "recover"})
+        require(mode in {"audit", "check", "recover"})
         require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
                     for key, (rev, role) in (receipts or {}).items()))
         stage = "lock"
         with (ROOT / ".storage-guard.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if mode == "audit":
+                stage = "read_only_audit"
+                return storage_audit()
             stage = "active_release"
             active = (ROOT / "current").resolve(strict=True).name
             if mode == "check":

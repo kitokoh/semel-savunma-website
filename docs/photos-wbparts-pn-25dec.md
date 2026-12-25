@@ -1,39 +1,45 @@
 # Photos WBParts par P/N — relevé du 25 décembre 2026
 
-Relevé des fiches actives **sans image et sans NSN**, qui portent un `part_number` :
-la recherche WBParts (`search.cfm?q=<P/N>`) a été lancée sur les **1 120 fiches**.
-Le relevé a été **interrompu à la 121e fiche** par la fusion de branche de
-15 h 58 (les commits `229e6ec` et `094ebaa` ont été perdus dans le même reset) ;
-le fichier est reprenable.
+Relevé des fiches actives sans image et sans NSN, mais portant un `part_number`.
+La recherche WBParts (`search.cfm?q=<P/N>`) couvre un lot de **1 120 fiches**.
 
-## Ce qui est déjà validé
+## État à 17 h 20
 
-| Code | P/N | NSN retrouvé | Images | Vue retenue |
-|---|---|---|---:|---|
-| `STK-1ZVXXUE4` | GS-2523, 13104854 | 2540-01-310-4854 | 8 | motoréducteur d'essuie-glace, monté |
-| `STK-3C6DCIYO` | — | 2540-01-319-9002 | 16 | rideau véhicule, étalé |
+| Mesure | Résultat |
+|---|---:|
+| Fiches interrogées | 443 |
+| Fiches restantes | 677 |
+| Fiches où la recherche a trouvé des images | 8 |
+| Images trouvées pour ces fiches | 70 |
+| Nouvelles fiches avec image non déjà publiée | 0 |
 
-Ces deux fiches sont dans la migration `0109_wbparts_pn_photos_25dec.sql`
-(commit `1693164`), avec 21 autres photos du lot « photos et détails vérifiés ».
+Les huit fiches avec images trouvées sont déjà couvertes par la migration
+`0109_wbparts_pn_photos_25dec.sql` :
 
-Les 21 fichiers image sont maintenant tous présents dans le dépôt. Les six
-photos du relevé par NSN ont aussi été restaurées et sont liées par la migration
-additive `0118_photos_wbparts_nsn_25dec_recovered.sql`. Les mises à jour ne
-remplacent aucune image déjà renseignée.
+| Code | NSN | Images | Désignation WBParts |
+|---|---|---:|---|
+| `STK-1ZVXXUE4` | 2540-01-310-4854 | 8 | PNEUMATIC WINDSHIELD WIPER MOTOR |
+| `STK-3C6DCIYO` | 2540-01-319-9002 | 16 | VEHICULAR CURTAIN |
+| `STK-8JW2KT1A` | 4140-01-406-8167 | 3 | VANEAXIAL FAN |
+| `STK-9ACZ7CX7` | 2520-01-134-1839 | 10 | COLLAR AND GEAR ASS |
+| `STK-9OMUXJO3` | 5355-01-080-3248 | 5 | KNOB |
+| `STK-CKGZBIZ9` | 5330-00-740-9550 | 3 | PLAIN ENCASED SEAL |
+| `STK-D11AUNLT` | 2815-00-427-0551 | 18 | INTERNAL COMBUSTION ENGINE PISTON |
+| `STK-DRPDH33D` | 4320-01-320-4744 | 7 | HYDRAULIC MOTOR-PUMP |
 
-## Ce qui reste
+## Travaux déjà intégrés au dépôt
 
-- **999 fiches** P/N seul non interrogées (le relevé reprend à la 122e).
-- Le relevé est reprenable : `node .tmp-wbpn.mjs` (script temporaire, relance
-  depuis `.abacusai-bot/wbparts-images-pn-1120.json`).
+Les 23 photos WBParts vérifiées par numéro de pièce sont dans la migration
+`0109`. Les fichiers récupérés sont suivis dans Git, et les six photos du lot
+par NSN ont été restaurées dans `0118_photos_wbparts_nsn_25dec_recovered.sql`.
+La migration `0118` ne renseigne une image que si `image_key` est vide ; elle
+ne remplace pas une photo existante.
 
-## Note sur la fusion de 15 h 58
+## Suite de la recherche
 
-La fusion (`881cd70`, branche `feat/next-release-consolidation`) a remis le
-HEAD sur `1693164` et avait écarté mes deux commits du 25 décembre :
-- `229e6ec` — migration `0108_photos_wbparts_nsn_25dec.sql` (6 photos par NSN)
-- `094ebaa` — 21 photos `verifie-*` hors Git
-
-Ces deux commits ont été récupérés depuis les objets Git locaux après revue.
-Les six photos sont restaurées dans `0118` ; les images déjà présentes ou
-référencées par `0109` n'ont pas été remplacées.
+Il reste 677 fiches à examiner. Le relevé de données de reprise et le script
+temporaire de recherche sont conservés dans le second dossier de travail local
+(`C:\Users\hp\semel-savunma-website`) ; ils ne sont pas versionnés dans ce
+dépôt. Les conserver avant tout nettoyage de cet autre dossier. Le relevé sera
+repris à la 444e fiche, puis chaque image candidate devra être vérifiée par
+correspondance exacte du numéro de pièce avant ajout au catalogue.

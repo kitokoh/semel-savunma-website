@@ -6,10 +6,10 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, recover]
+        options: [check, recover, audit]
         default: check
         required: true
-        description: "check = alerte seule. recover = retirer au plus 5 anciennes images SEMEL vérifiées"
+        description: "check = mesure seule; recover = récupération bornée; audit = inventaire sans modification"
 
 permissions:
   contents: read
@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          [[ "$MODE" == check || ("$MODE" == recover && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]
+          [[ "$MODE" == check || "$MODE" == audit || ("$MODE" == recover && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
           key="$(mktemp)"
           hosts="$(mktemp)"
@@ -94,6 +94,7 @@ jobs:
             < scripts/semel-storage-guard.py 2>/dev/null)" || true
           case "$result" in
             CAPACITY_READY) echo CAPACITY_READY ;;
+            CAPACITY_AUDIT\ free=*) echo "$result" ;;
             CAPACITY_LOW_*|CAPACITY_BLOCKED_*|CAPACITY_UNAVAILABLE_*) echo "::error::$result"; exit 1 ;;
             *) echo CAPACITY_UNAVAILABLE; exit 1 ;;
           esac
