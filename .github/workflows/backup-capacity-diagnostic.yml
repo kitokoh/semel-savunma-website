@@ -79,7 +79,7 @@ jobs:
           [[ "$active" =~ ^/opt/semel/releases/[0-9a-f]{40}$ ]]
           [[ -f "$active/docker-compose.production.yml" ]]
           storage_report() {
-            local root free size used docker_df release_sizes
+            local root free size used docker_df release_sizes mounts
             root="$(docker info --format '{{.DockerRootDir}}')"
             [[ "$root" == /var/lib/docker && -d "$root" && ! -L "$root" ]] || return 1
             read -r size used free < <(df -B1 --output=size,used,avail -- "$root" | tail -1) || return 1
@@ -90,7 +90,9 @@ jobs:
               awk '{ n=split($2, p, "/"); if (n && length(p[n]) == 40 && p[n] ~ /^[0-9a-f]+$/) print $1, p[n] }' |
               sort -nr | head -n 3 | awk '{ printf "%s:%s;", $2, $1 }')"
             [[ "${#release_sizes}" -le 200 ]] || return 1
-            printf 'format=storage-v2\nfree=%s\ndocker_df=%s\nrelease_sizes=%s\n' "$free" "$docker_df" "$release_sizes"
+            mounts="$(awk '$5 == "/opt/semel" || index($5, "/opt/semel/") == 1 { printf "%s;", $5 }' /proc/self/mountinfo | tr -cd 'A-Za-z0-9/_;')"
+            [[ "${#mounts}" -le 120 ]] || return 1
+            printf 'format=storage-v3\nfree=%s\ndocker_df=%s\nrelease_sizes=%s\nmounts=%s\n' "$free" "$docker_df" "$release_sizes" "$mounts"
           }
           seal_report() {
             openssl pkeyutl -encrypt -pubin -keyform DER \
