@@ -308,9 +308,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), '3');
-    await tester.ensureVisible(find.text('Passer la commande'));
-    await tester.tap(find.text('Passer la commande'));
+    await tester.tap(find.textContaining('Suivant'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '3');
+    await tester.tap(find.text('Vérifier la commande'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer la commande'));
     await tester.pumpAndSettle();
     expect(api.submitted, {
       'items': [
