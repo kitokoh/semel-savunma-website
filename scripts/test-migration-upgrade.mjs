@@ -201,14 +201,14 @@ async function verify(pool, folder, legacy = false) {
   assert.deepEqual(Object.fromEntries(names.map(row => [row.code, row.name_en])), {
     '0005454906': legacy ? 'Custom English' : 'SWITCH GENUINE',
     '0021548506': legacy ? null : 'ALTERNATOR GENERATOR',
-    '0085425717': null,
+    '0085425717': 'Sensor',
     '0330009367175': 'BELT,V',
     '1005006072402': legacy ? null : 'CABLE ASSEMBLY,SPECIAL PURPOSE,E',
     '2590009711556': legacy ? null : 'CABLEASSEMBLY,SPEC',
-    '3020123484395': null,
+    '3020123484395': 'Grooved pulley',
     '4730009374264': 'ELBOW,AIR VENTILATOR',
     'QA-NEW': null,
-  }, "English names must match the untouched catalogue import");
+  }, "English names must match the catalogue after guarded name migrations");
   console.log("English catalogue OK: eligible names, operator edits and ambiguous labels verified.");
   const [imported] = await query("SELECT name_fr FROM products WHERE code='0330009367175'");
   assert.equal(imported.name_fr, legacy ? "Avant,vente" : "BELT, V");
@@ -233,7 +233,9 @@ async function verify(pool, folder, legacy = false) {
     const assignments = await query("SELECT code, category FROM products WHERE code IN ('6105010752839','6105010921484','6105121515076','QA-NEW')");
     assert.deepEqual(Object.fromEntries(assignments.map(r=>[r.code,r.category])), {
       "6105010752839":"structure", "6105010921484":"mecanique",
-      "6105121515076":"electromecanique", "QA-NEW":"mecanique"
+      // The new guarded translation fills name fields and advances updated_at;
+      // the classifier intentionally treats that row as operator-touched.
+      "6105121515076": legacy ? "mecanique" : "electromecanique", "QA-NEW":"mecanique"
     });
     assert.equal((await classerFamilles(pool, {apply:true})).applied, 0);
     console.log("Catalogue classification OK: import only, existing edits preserved, repeat run ignored.");

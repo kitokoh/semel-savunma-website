@@ -3,9 +3,13 @@ import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, adminProcedure } from "./_core/trpc";
 import {
   acceptOffer, createCustomerOrder, getCustomerOrder, getDocumentByToken, getOrderDocumentPdf,
-  listCustomerOrders, sendInvoice, sendOffer, sendProforma, signProforma,
+  listCustomerOrders, markDocumentSentManually, sendInvoice, sendOffer, sendProforma, signProforma,
 } from "./services/order-flow";
 import { efaturaStatus } from "./services/efatura";
+import { importOrderFromPdf } from "./services/order-pdf-import";
+import {
+  getPackingListPdf, markPackingListSentManually, savePackingList, sendPackingList,
+} from "./services/packing-list";
 
 const lineInput = z.object({
   productCode: z.string().trim().min(1).max(80),
@@ -74,6 +78,48 @@ export const customerOrdersRouter = router({
   }),
 
   efaturaStatus: adminProcedure.query(() => efaturaStatus()),
+
+  // ── Import depuis un PDF (brouillon à confirmer) ─────────────────────────
+  importFromPdf: adminProcedure
+    .input(z.object({ filename: z.string().max(200).optional(), base64: z.string().min(20).max(6_000_000) }))
+    .mutation(({ input }) => importOrderFromPdf(input.base64)),
+
+  // ── Envoi manuel (sans SMTP) ─────────────────────────────────────────────
+  markDocumentSent: adminProcedure
+    .input(z.object({ documentId: z.uuid() }))
+    .mutation(({ ctx, input }) => markDocumentSentManually({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  // ── Packing list (après facture) ─────────────────────────────────────────
+  savePackingList: adminProcedure
+    .input(z.object({
+      orderId: z.uuid(),
+      partnerType: z.enum(["forwarder", "carrier"]).default("forwarder"),
+      partnerName: z.string().trim().min(2).max(160),
+      partnerEmail: z.email().max(254).nullish(),
+      partnerContact: z.string().max(160).nullish(),
+      partnerAddress: z.string().max(500).nullish(),
+      trackingNumber: z.string().max(120).nullish(),
+      incoterm: z.string().max(40).nullish(),
+      packages: z.number().int().min(1).max(9999).default(1),
+      grossWeightKg: z.string().trim().regex(/^\d{1,9}(?:\.\d{1,2})?$/).nullish(),
+      netWeightKg: z.string().trim().regex(/^\d{1,9}(?:\.\d{1,2})?$/).nullish(),
+      notes: z.string().max(1500).nullish(),
+    }))
+    .mutation(({ ctx, input }) => savePackingList({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  sendPackingList: adminProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(({ ctx, input }) => sendPackingList({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  markPackingListSent: adminProcedure
+    .input(z.object({ id: z.uuid() }))
+    .mutation(({ ctx, input }) => markPackingListSentManually({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  packingListPdf: adminProcedure.input(z.object({ id: z.uuid() })).query(async ({ input }) => {
+    const pdf = await getPackingListPdf(input.id);
+    if (!pdf) throw new TRPCError({ code: "NOT_FOUND", message: "Packing list introuvable." });
+    return { pdf };
+  }),
 
   // ── Public par jeton (lien envoyé au client) ─────────────────────────────
   byToken: publicProcedure.input(z.object({ token: z.string().min(20).max(128) })).query(async ({ input }) => {

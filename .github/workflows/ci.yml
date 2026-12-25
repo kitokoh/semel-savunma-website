@@ -243,6 +243,7 @@ jobs:
         env:
           ANDROID_BUILD_NUMBER: ${{ github.run_number }}
         run: >-
+          bash ../scripts/flutter-build-rate-limit-retry.sh
           flutter build apk --release --flavor stock
           --build-number="$ANDROID_BUILD_NUMBER"
           --dart-define=SEMEL_APP_FLAVOR=stock
@@ -253,7 +254,14 @@ jobs:
 
       - name: Build Client APK
         working-directory: mobile
-        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com --dart-define=SESSION_COOKIE_NAME=app_session_app
+        run: >-
+          bash ../scripts/flutter-build-rate-limit-retry.sh
+          flutter build apk --release --flavor client --build-number=${{ github.run_number }}
+          --dart-define=SEMEL_APP_FLAVOR=client
+          --dart-define=APP_VERSION=${{ github.ref_name }}
+          --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=API_BASE_URL=https://semelsavunma.com
+          --dart-define=SESSION_COOKIE_NAME=app_session_app
       - name: Check both APKs before signing
         run: |
           mkdir candidate
@@ -426,6 +434,30 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
         run: bash scripts/semel-docker-preflight.sh check
+
+      - name: Enforce the full VDS capacity guard before deployment work
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          payload='eyJoaXN0b3J5IjpbXSwiZXhwb3J0cyI6e319'
+          result="$(timeout 45s ssh -T -F /dev/null -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=5 -o ServerAliveCountMax=3 \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o "UserKnownHostsFile=$HOME/.ssh/known_hosts" \
+            "$VPS_USER@$VPS_HOST" "python3 -I - 'check' '$payload'" \
+            < scripts/semel-storage-guard.py 2>/dev/null)" || {
+              echo "::error::The production storage guard could not verify VDS capacity; deployment stopped."
+              exit 1
+            }
+          if [[ "$result" != CAPACITY_READY ]]; then
+            echo "::error::The VDS capacity guard did not return CAPACITY_READY; deployment stopped."
+            exit 1
+          fi
+          echo "VDS capacity guard: CAPACITY_READY"
 
       - name: Transfer validated source to the VDS
         env:
@@ -691,7 +723,7 @@ jobs:
           --dart-define=SEMEL_APP_FLAVOR=client
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
-          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=API_BASE_URL=https://semelsavunma.com
           --dart-define=SESSION_COOKIE_NAME=app_session_app
 
       - name: Build iOS Stock (no codesign)
@@ -701,5 +733,5 @@ jobs:
           --dart-define=SEMEL_APP_FLAVOR=stock
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
-          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=API_BASE_URL=https://semelsavunma.com
           --dart-define=SESSION_COOKIE_NAME=app_session_app

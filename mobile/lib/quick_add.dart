@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
 
 import 'app_strings.dart';
 import 'catalog.dart';
@@ -92,6 +93,47 @@ class _QuickAddPageState extends State<QuickAddPage> {
         mutation: true,
         input: {'image': dataUrl, 'name': label},
       );
+      final fields = suggestion is Map ? suggestion : const <String, dynamic>{};
+      final reviewed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(s['quickAddReviewTitle']),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s['quickAddReviewBody']),
+                const SizedBox(height: 12),
+                for (final key in [
+                  'nameTr', 'nameFr', 'nameEn', 'nameAr', 'nameRu', 'nameUk',
+                  'category', 'nsn', 'partNumber', 'platform',
+                  'specTr', 'specFr', 'specEn', 'specAr', 'specRu', 'specUk',
+                ])
+                  if ((fields[key]?.toString().trim() ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text('$key: ${fields[key]}'),
+                    ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(s['quickAddReviewCancel']),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(s['quickAddReviewConfirm']),
+            ),
+          ],
+        ),
+      );
+      if (reviewed != true) {
+        if (mounted) setState(() => busy = false);
+        return;
+      }
       final created = await widget.api.call(
         'inventory.createProductFromPhoto',
         mutation: true,
@@ -101,6 +143,39 @@ class _QuickAddPageState extends State<QuickAddPage> {
           if (suggestion is Map) 'suggestion': suggestion,
         },
       ) as Map;
+      if (!mounted) return;
+      // Réception immédiate : on saisit la quantité arrivée dans le stock.
+      final quantity = await _askInitialQuantity(s);
+      if (!mounted) return;
+      if (quantity != null && quantity > 0) {
+        try {
+          await widget.api.recordMovement({
+            'operationId': const Uuid().v4(),
+            'productId': created['id'],
+            'action': 'receipt',
+            'quantity': quantity,
+            'lotCode': null,
+            'serialCodes': <String>[],
+            'fromLocationId': null,
+            'toLocationId': null,
+            'reference': null,
+            'note': null,
+            'productCode': created['code'],
+          });
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(s['quickAddQtySaved'])));
+          }
+        } catch (e) {
+          // La fiche s'ouvre quand même : la réception pourra être ressaisie.
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(s['quickAddQtyFailed'])));
+          }
+        }
+      }
       if (!mounted) return;
       setState(() => busy = false);
       await Navigator.of(context).pushReplacement(
@@ -122,6 +197,55 @@ class _QuickAddPageState extends State<QuickAddPage> {
             : message;
       });
     }
+  }
+
+  /// Demande la quantité reçue juste après la création par l'IA.
+  /// Retourne 0 (ou null si fermé) quand l'opérateur préfère saisir plus tard.
+  Future<int?> _askInitialQuantity(AppStrings s) async {
+    final qty = TextEditingController(text: '1');
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s['quickAddQtyTitle']),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              s['quickAddQtyHint'],
+              style: const TextStyle(color: Color(0xFF758197), height: 1.3),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: qty,
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: s['quickAddQtyLabel'],
+                prefixIcon: const Icon(Icons.inventory_2_outlined),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(0),
+            child: Text(s['quickAddQtySkip']),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(qty.text.trim());
+              Navigator.of(ctx).pop(
+                parsed == null || parsed < 1 ? 0 : parsed.clamp(1, 100000),
+              );
+            },
+            child: Text(s['quickAddQtySave']),
+          ),
+        ],
+      ),
+    );
+    qty.dispose();
+    return value;
   }
 
   @override

@@ -7,7 +7,7 @@ import 'package:pdf/widgets.dart' as pdf;
 
 /// Adresse publique de la fiche produit, telle que publiée par le site.
 /// Le code canonique est le code stock quand il existe, sinon le code.
-const siteBaseUrl = 'https://semelsavunma.com.tr';
+const siteBaseUrl = 'https://semelsavunma.com';
 const siteLocales = {'tr', 'fr', 'en', 'ar', 'ru', 'uk'};
 
 String productCanonicalCode(Map<String, dynamic> product) {

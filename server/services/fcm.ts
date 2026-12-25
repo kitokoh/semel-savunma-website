@@ -172,6 +172,109 @@ export function orderPushContent(input: { reference: string; status?: string; lo
   return { title: words.title, body, data: { kind: input.status ? "order_status" : "order_received", reference: input.reference } };
 }
 
+/** Notification d'étape du parcours de commande (offre, proforma, acceptation…). */
+export function orderStepPushContent(input: {
+  reference: string; step: "offer" | "accepted" | "proforma" | "proforma_signed";
+  locale?: string | null; orderId?: string; customerName?: string | null;
+}) {
+  const locale = toEmailLocale(input.locale);
+  const copy = {
+    fr: {
+      offer: { title: "Votre offre est prête", body: "L'offre pour la commande {ref} est disponible : consultez-la et acceptez-la en ligne." },
+      accepted: { title: "Offre acceptée", body: "{customer} a accepté l'offre de la commande {ref}. Vous pouvez envoyer la proforma." },
+      proforma: { title: "Votre proforma est prête", body: "La proforma de la commande {ref} est disponible : signez-la en ligne." },
+      proforma_signed: { title: "Proforma signée", body: "{customer} a signé la proforma de la commande {ref}. Vous pouvez émettre la facture e-Fatura." },
+    },
+    en: {
+      offer: { title: "Your offer is ready", body: "The offer for order {ref} is available: review and accept it online." },
+      accepted: { title: "Offer accepted", body: "{customer} accepted the offer for order {ref}. You can now send the proforma." },
+      proforma: { title: "Your proforma is ready", body: "The proforma for order {ref} is available: sign it online." },
+      proforma_signed: { title: "Proforma signed", body: "{customer} signed the proforma for order {ref}. You can now issue the e-Fatura invoice." },
+    },
+    tr: {
+      offer: { title: "Teklifiniz hazır", body: "{ref} siparişinin teklifi hazır: inceleyip çevrimiçi kabul edin." },
+      accepted: { title: "Teklif kabul edildi", body: "{customer}, {ref} siparişinin teklifini kabul etti. Proformayı gönderebilirsiniz." },
+      proforma: { title: "Proformanız hazır", body: "{ref} siparişinin proforması hazır: çevrimiçi imzalayın." },
+      proforma_signed: { title: "Proforma imzalandı", body: "{customer}, {ref} siparişinin proformasını imzaladı. e-Fatura düzenleyebilirsiniz." },
+    },
+    ar: {
+      offer: { title: "عرضك جاهز", body: "عرض الطلب {ref} متاح: راجعه واقبله عبر الإنترنت." },
+      accepted: { title: "تم قبول العرض", body: "قبل {customer} عرض الطلب {ref}. يمكنك إرسال الفاتورة المبدئية." },
+      proforma: { title: "فاتورتك المبدئية جاهزة", body: "الفاتورة المبدئية للطلب {ref} متاحة: وقّعها عبر الإنترنت." },
+      proforma_signed: { title: "تم توقيع الفاتورة المبدئية", body: "وقّع {customer} الفاتورة المبدئية للطلب {ref}. يمكنك إصدار فاتورة e-Fatura." },
+    },
+    ru: {
+      offer: { title: "Ваше предложение готово", body: "Предложение по заказу {ref} доступно: ознакомьтесь и примите онлайн." },
+      accepted: { title: "Предложение принято", body: "{customer} принял предложение по заказу {ref}. Можно отправить проформу." },
+      proforma: { title: "Ваша проформа готова", body: "Проформа по заказу {ref} доступна: подпишите её онлайн." },
+      proforma_signed: { title: "Проформа подписана", body: "{customer} подписал проформу по заказу {ref}. Можно выставить счёт e-Fatura." },
+    },
+    uk: {
+      offer: { title: "Ваша пропозиція готова", body: "Пропозиція за замовленням {ref} доступна: перегляньте та прийміть онлайн." },
+      accepted: { title: "Пропозицію прийнято", body: "{customer} прийняв пропозицію за замовленням {ref}. Можна надіслати проформу." },
+      proforma: { title: "Ваша проформа готова", body: "Проформа за замовленням {ref} доступна: підпишіть її онлайн." },
+      proforma_signed: { title: "Проформу підписано", body: "{customer} підписав проформу за замовленням {ref}. Можна виставити рахунок e-Fatura." },
+    },
+  }[locale];
+  const entry = copy[input.step];
+  const body = entry.body
+    .replace("{ref}", input.reference)
+    .replace("{customer}", input.customerName || "Le client");
+  return {
+    title: entry.title,
+    body,
+    data: { kind: "order_step", step: input.step, reference: input.reference, ...(input.orderId ? { orderId: input.orderId } : {}) },
+  };
+}
+
+/** Notification de facture : message complet (numéro, montant, ETTN, date). */
+export function orderInvoicePushContent(input: {
+  reference: string; number: string; amount: string; currency: string;
+  uuid: string; issueDate: string; locale?: string | null; orderId?: string;
+}) {
+  const locale = toEmailLocale(input.locale);
+  const copy = {
+    fr: { title: "Votre facture électronique est prête", body: "Facture {number} · {amount} {currency} · émise le {date} via e-Fatura (GİB). ETTN : {uuid}. Commande {ref}." },
+    en: { title: "Your e-invoice is ready", body: "Invoice {number} · {amount} {currency} · issued on {date} via e-Fatura (GİB). ETTN: {uuid}. Order {ref}." },
+    tr: { title: "e-Faturanız hazır", body: "Fatura {number} · {amount} {currency} · {date} tarihinde e-Fatura (GİB) ile düzenlendi. ETTN: {uuid}. Sipariş {ref}." },
+    ar: { title: "فاتورتك الإلكترونية جاهزة", body: "الفاتورة {number} · {amount} {currency} · صدرت في {date} عبر e-Fatura (GİB). ETTN: {uuid}. الطلب {ref}." },
+    ru: { title: "Ваш электронный счёт готов", body: "Счёт {number} · {amount} {currency} · выставлен {date} через e-Fatura (GİB). ETTN: {uuid}. Заказ {ref}." },
+    uk: { title: "Ваш електронний рахунок готовий", body: "Рахунок {number} · {amount} {currency} · виставлено {date} через e-Fatura (GİB). ETTN: {uuid}. Замовлення {ref}." },
+  }[locale];
+  const body = copy.body
+    .replace("{number}", input.number)
+    .replace("{amount}", input.amount)
+    .replace("{currency}", input.currency)
+    .replace("{date}", input.issueDate)
+    .replace("{uuid}", input.uuid)
+    .replace("{ref}", input.reference);
+  return {
+    title: copy.title,
+    body,
+    data: { kind: "order_invoice", reference: input.reference, number: input.number, uuid: input.uuid, ...(input.orderId ? { orderId: input.orderId } : {}) },
+  };
+}
+
+/** Notification de packing list envoyé. */
+export function orderPackingListPushContent(input: {
+  reference: string; number: string; partnerName: string; locale?: string | null; orderId?: string;
+}) {
+  const locale = toEmailLocale(input.locale);
+  const copy = {
+    fr: { title: "Packing list envoyé", body: "Le packing list {number} de la commande {ref} a été envoyé à {partner}." },
+    en: { title: "Packing list sent", body: "Packing list {number} for order {ref} was sent to {partner}." },
+    tr: { title: "Çeki listesi gönderildi", body: "{ref} siparişinin {number} çeki listesi {partner} adresine gönderildi." },
+    ar: { title: "تم إرسال قائمة التعبئة", body: "أُرسلت قائمة التعبئة {number} للطلب {ref} إلى {partner}." },
+    ru: { title: "Упаковочный лист отправлен", body: "Упаковочный лист {number} по заказу {ref} отправлен: {partner}." },
+    uk: { title: "Пакувальний лист надіслано", body: "Пакувальний лист {number} за замовленням {ref} надіслано: {partner}." },
+  }[locale];
+  return {
+    title: copy.title,
+    body: copy.body.replace("{number}", input.number).replace("{ref}", input.reference).replace("{partner}", input.partnerName),
+    data: { kind: "order_packing_list", reference: input.reference, number: input.number, ...(input.orderId ? { orderId: input.orderId } : {}) },
+  };
+}
+
 export function quotationReadyPushContent(input: { productCode: string; quoteId: string; locale?: string | null }) {
   const locale = toEmailLocale(input.locale);
   const copy = {

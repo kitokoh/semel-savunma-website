@@ -13,15 +13,35 @@ const labels = {
 };
 
 export function PushPreference() {
-  const c = labels[useI18n().locale];
+  const { locale } = useI18n();
+  const c = labels[locale];
   const pref = trpc.clientPush.preference.useQuery();
   const save = trpc.clientPush.subscribe.useMutation({ onSuccess: async () => { await pref.refetch(); } });
-  return <div className="my-5">
+  // Consentement commercial explicite et révocable (#141) : case distincte de
+  // l'abonnement technique, décochée par défaut, jamais présumée.
+  const consent = trpc.clientPush.marketingConsent.useQuery();
+  const setConsent = trpc.clientPush.setMarketingConsent.useMutation({
+    onSuccess: async () => { await consent.refetch(); },
+  });
+  const consentLabel = {
+    fr: "J’accepte de recevoir les offres commerciales et nouveautés SEMEL. Je peux retirer ce consentement à tout moment.",
+    en: "I agree to receive SEMEL commercial offers and news. I can withdraw this consent at any time.",
+    tr: "SEMEL ticari teklif ve yeniliklerini almayı kabul ediyorum. Bu onayı istediğim zaman geri çekebilirim.",
+    ar: "أوافق على تلقي العروض التجارية وأخبار SEMEL. يمكنني سحب هذا الموافقة في أي وقت.",
+    ru: "Я согласен получать коммерческие предложения и новости SEMEL. Согласие можно отозвать в любой момент.",
+    uk: "Я погоджуюся отримувати комерційні пропозиції та новини SEMEL. Згоду можна відкликати будь-коли.",
+  }[locale];
+  return <div className="my-5 space-y-3">
     <label className="flex items-center gap-3">
       <input type="checkbox" checked={pref.data === true} disabled={pref.data === undefined || save.isPending}
         onChange={e => save.mutate(e.target.checked)} />{c[0]}
     </label>
-    {(pref.isError || save.isError) && <p role="alert">{c[10]}</p>}
+    <label className="flex items-start gap-3">
+      <input type="checkbox" checked={consent.data?.consent === true}
+        disabled={consent.data === undefined || setConsent.isPending}
+        onChange={e => setConsent.mutate(e.target.checked)} />{consentLabel}
+    </label>
+    {(pref.isError || save.isError || consent.isError || setConsent.isError) && <p role="alert">{c[10]}</p>}
   </div>;
 }
 

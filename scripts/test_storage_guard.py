@@ -129,8 +129,13 @@ class StorageGuard(unittest.TestCase):
                  patch.object(guard, "free_mib", return_value=4000) as space, \
                  patch.object(guard, "recover_old_releases"), patch.object(guard, "verify_site"), \
                  patch.object(guard, "docker") as docker:
-                self.assertEqual(guard.main("check", history), "CAPACITY_BLOCKED_ELIGIBLE")
+                self.assertEqual(guard.main("check", []), "CAPACITY_BLOCKED_4000MIB")
                 docker.assert_not_called()
+                space.return_value = 6000
+                self.assertEqual(guard.main("check", []), "CAPACITY_LOW_6000MIB")
+                docker.assert_not_called()
+                plan.assert_not_called()
+                space.return_value = 4000
                 guard.main("recover", history)
                 self.assertEqual(docker.call_count, 5)
                 self.assertEqual(docker.call_args_list[0].args, ("image", "rm", "--no-prune", items[0][1]))
