@@ -1,24 +1,16 @@
-# Demande de photos aux fournisseurs — 1 579 fiches sans image
+# Demande de photos aux fournisseurs — 1 581 fiches sans image
 
-Relevé du 24 décembre 2026, après application de la migration 0099
-(0 doublon NSN). Ce document remplace les relevés précédents
-(1 574 et 1 736 fiches) : le compte courant est **1 579 fiches actives
-sans image**.
+Relevé local du 25 décembre 2026, après réactivation des fiches concernées par les brouillons de migrations 0098/0099. Le catalogue compte actuellement **1 581 fiches actives sans photo**. Les NSN répétés restent actifs et sont consignés dans [la liste de validation manuelle](doublons-nsn-a-valider.csv).
 
-La recherche web (Bing, 3 passages) est épuisée : ces références ne sont
-pas indexées ou l'image est bloquée. Seul le fournisseur peut fournir la
-photo.
+Les recherches en ligne ont permis d’ajouter des photos à certaines fiches, mais ce relevé n’affirme pas que toutes les sources ont été épuisées. Les sources partenaires autorisées peuvent continuer à être explorées; les photos reçues pourront être nettoyées ultérieurement.
 
-**Rien n'est envoyé** : les textes ci-dessous sont à copier dans votre boîte
-mail, avec la pièce jointe correspondante. Trois versions : **française**
-(section 1), **anglaise** (section 2) et **turque** (section 2 bis, pour les
-fournisseurs locaux de Konya).
+**Aucun courriel n’est envoyé par ces fichiers.** Ils servent de liste de travail par plateforme pour demander ou retrouver les visuels manquants.
 
 ## Fichiers
 
 | Fichier | Contenu |
 |---|---|
-| `docs/fiches-a-demander-fournisseurs-1579.csv` | la demande complète (1 579 lignes) |
+| `docs/fiches-a-demander-fournisseurs-1581.csv` | la demande complète (1 581 lignes) |
 | `docs/photos-fournisseurs-demandes/*.csv` | un extrait par plateforme (23 fichiers) |
 | `docs/photos-fournisseurs-demandes/index.csv` | la liste des extraits |
 | `docs/photos-fournisseurs-demandes/suivi-demandes.csv` | le suivi, une ligne par plateforme |
@@ -113,7 +105,7 @@ Tél. : +90 532 345 18 74 — info@semelsavunma.com.tr
 www.semelsavunma.com.tr
 
 **Pièce jointe :** l'extrait de la plateforme concernée (voir le tableau), ou
-`fiches-a-demander-fournisseurs-1579.csv` pour la demande complète.
+`fiches-a-demander-fournisseurs-1581.csv` pour la demande complète.
 
 ## 2. Mail — version anglaise
 
@@ -152,7 +144,7 @@ Tel.: +90 532 345 18 74 — info@semelsavunma.com.tr
 www.semelsavunma.com.tr
 
 **Attachment:** the extract for the relevant platform (see the table), or
-`fiches-a-demander-fournisseurs-1579.csv` for the full request.
+`fiches-a-demander-fournisseurs-1581.csv` for the full request.
 
 ## 2 bis. Mail — version turque
 
@@ -193,7 +185,7 @@ Tel.: +90 532 345 18 74 — info@semelsavunma.com.tr
 www.semelsavunma.com.tr
 
 **Ek:** ilgili platformun ekstre dosyası (tabloya bakınız) veya tüm talep
-için `fiches-a-demander-fournisseurs-1579.csv`.
+için `fiches-a-demander-fournisseurs-1581.csv`.
 
 ## 3. Suivi
 
@@ -209,4 +201,4 @@ plateforme, colonnes `fournisseur`, `date_envoi`, `statut`,
 3. Écrire `image_key` en conditionnel : jamais sur une fiche qui a déjà une
    photo (`where id = … and (image_key is null or btrim(image_key) = '')`).
 4. Le compteur à suivre : `select count(*) from products where active and image_key is null`
-   (1 579 aujourd'hui).
+   (1 581 aujourd'hui).
