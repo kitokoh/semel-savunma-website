@@ -286,8 +286,12 @@ def main(mode, history, receipts=None):
                 return f"CAPACITY_BLOCKED_{free}MIB"
             stage = "release_history"
             require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
-            observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
-            approved = protected_history(observed, active)
+            # Retention eligibility comes from verified deployment history, not
+            # from whether every historical source directory is still present.
+            # Missing source directories are harmless: release cleanup checks
+            # each path independently, while image cleanup also checks all live
+            # and stopped containers before considering an image.
+            approved = protected_history(history, active)
             for phase in ("release_pointer", "health", "container_image"):
                 stage = "active_site_" + phase
                 verify_site(active, phase)
