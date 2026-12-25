@@ -1,16 +1,22 @@
 # Photos manquantes — solution pour les fiches sans NSN
 
-Relevé du 24 décembre 2026 (base locale, fiches actives sans photo) :
+Relevé du 25 décembre 2026 (base locale, fiches actives sans photo, après les migrations 0094 et 0095 de l'agent parallèle) :
 
 | Point | Nombre |
 |---|---|
-| Fiches actives sans photo | 1 726 |
-| … avec un NSN | 397 |
-| … sans NSN | 1 329 |
-| … sans NSN avec au moins un P/N | 1 268 |
-| … sans NSN avec un P/N numérique de 6 chiffres ou plus | 1 173 |
+| Fiches actives | 5 397 |
+| Fiches actives avec photo | 3 818 |
+| Fiches actives sans photo | 1 579 |
+| … avec un NSN | 398 |
+| … sans NSN | 1 181 |
+| … sans NSN avec au moins un P/N | 1 120 |
+| … sans NSN avec un P/N numérique de 6 chiffres ou plus | 1 025 |
 | … sans NSN sans aucun P/N | 61 |
-| … sans NSN avec un P/N de type `MS-…` | 29 |
+| … sans NSN avec un P/N de type `MS-…` | 25 |
+
+Ces chiffres datent du commit `a0cc736` (migration 0095). Les migrations 0094
+et 0095 ajoutent 186 photos nsnlookup (94 + 92). L'agent parallèle peut
+ajouter d'autres lots : revérifier la base avant de citer un chiffre.
 
 ## Pourquoi la recherche directe par P/N ne suffit pas
 
@@ -49,34 +55,97 @@ requêtes (HTTP 403).
    - Un `UPDATE` conditionnel par code exact avec `image_key` vide, dans une
      migration `DATA-SAFETY-REVIEWED` avec sauvegarde `pg_dump`.
 
-## Déjà fait le 24 décembre 2026
+## Travail déjà fait le 24 et 25 décembre 2026
+
+### Travail demandé (Buffy)
 
 - 16 photos Bing/WBParts (migration 0090) et 10 photos WBParts (migration
   0092) : 26 fiches gagnent une photo réelle, vérifiée à l'œil.
-- WBParts RFQ : les 235 fiches sans photo à NSN ont été passées en revue (11
-  pages avec photo, 10 retenues).
-- 39 photos kkairis déjà présentes dans le dépôt rattachées par la migration
-  0090 (rapprochement NSN/P/N exact).
-- Le sitemap de modelautomotiveparts.com (124 752 produits) donne 3
-  correspondances P/N, dont le relais `0035452705` publié.
-- Le sitemap de hummerpartsguy.com (19 225 produits) donne 2 correspondances
-  P/N exploitables.
+- Les 235 fiches sans photo qui avaient un NSN sont passées sur les pages RFQ
+  WBParts (11 pages avec photo, 10 retenues, 1 rejetée).
+- Migration 0093 : retrait de 39 correspondances Kkairis non vérifiées à l'œil.
+- Sitemap modelautomotiveparts.com (124 752 produits) : 3 correspondances P/N,
+  dont le relais `0035452705` publié.
+- Sitemap hummerpartsguy.com (19 225 produits) : 2 correspondances P/N
+  exploitables.
+- Script `scripts/recherche-nsn-par-pn.mjs` et recherche nsnlookup
+  P/N → NSN : terminée le 25 décembre 2026 (section suivante). Aucune
+  écriture en base.
+
+### Agent parallèle (MES Agent)
+
+- 39 correspondances Kkairis par rapprochement automatique NSN/P/N (migration
+  0090), non vérifiées à l'œil : retirées par la migration 0093.
+- Migration 0091 : 135 clés `web-nsn-*` sans fichier remises à NULL.
+- Migrations 0094 (`7a65197`, 94 fiches) et 0095 (`a0cc736`, 92 fiches) :
+  186 fiches reçoivent un NSN et une photo nsnlookup, pris dans le JSON de la
+  recherche (section suivante). Règle annoncée : P/N exact. Contrôle visuel
+  non tracé.
+  - 153 fiches : un seul NSN candidat porte le P/N exact ; c'est celui retenu.
+  - 27 fiches : plusieurs NSN candidats portent un P/N exact ; le NSN qui a
+    une photo a été retenu. Ambigu : à contrôler à l'œil ou à retirer.
+  - 6 fiches : le NSN retenu n'a pas de P/N exact (exemples `STK-1UTX0NFD`,
+    `STK-61VYXJRK`, `STK-8DAF9ETR`, `STK-ITM2QLZI`). À contrôler à l'œil ou
+    à retirer.
+- Autres commits : `a41ef04` (fiche des migrations à rejouer en production),
+  `8548803` (checklist de mise en production).
 
 ## Limites techniques à connaître
 
 - WBParts limite le débit (~2-3 s entre requêtes ; HTTP 429 sinon). Son API de
   recherche accepte `/search.cfm?q=<P/N>` ; les images bloquent le hotlink
   direct : passer par `https://images.weserv.nl/?url=…&w=900&output=jpg`.
-- nsnlookup répond sans blocage particulier ; garder ~1 s entre requêtes.
+- nsnlookup : Cloudflare renvoie HTTP 429 aux requêtes `fetch` de Node.
+  Utiliser `curl` (voir le script). Le serveur limite fortement le débit :
+  1 seul travailleur, pause de 1,1 à 1,5 s entre fiches, reprise après
+  12 s × numéro d'essai sur HTTP 429 ou 5xx. Débit réel : environ 0,3 fiche
+  par seconde. Plusieurs travailleurs déclenchent des 429 en rafale.
 - Les photos viennent de sites publics de concurrents : les droits d'usage
   restent à confirmer avant diffusion commerciale.
 - Pour les 61 fiches sans NSN ni P/N, il n'y a pas de recherche automatique
   possible : demande fournisseur ou photo maison.
 
-## Mesure sur échantillon (24 décembre 2026)
+## Recherche nsnlookup P/N → NSN (terminée le 25 décembre 2026)
 
-30 fiches sans NSN prises au hasard parmi les 1 173 qui ont un P/N numérique
-(1er P/N interrogé sur nsnlookup) : 16 donnent au moins un NSN candidat,
-5 donnent un seul NSN candidat (sans ambiguïté), 3 ont une photo dans les
-résultats. Le rendement exploitable est donc d'environ 5 fiches sur 30 avant
-contrôle visuel, principalement quand le P/N n'a qu'un seul NSN.
+Script : `scripts/recherche-nsn-par-pn.mjs` (`--reprendre`, `--workers 1`,
+`--limite N`). Résultat brut : `docs/photos-nsnlookup-pn-a-valider.json`
+(1 306 fiches, 1 658 requêtes HTTP, toutes en 200 après reprise). Aucune
+écriture en base.
+
+| Point | Nombre |
+|---|---|
+| Fiches sans NSN interrogées (avec P/N testable) | 1 306 |
+| … avec au moins un NSN candidat | 1 166 |
+| … sans candidat | 140 |
+| … avec un seul candidat | 583 |
+| … avec 2 à 5 candidats | 213 |
+| … avec 6 candidats ou plus | 370 |
+| … avec au moins une photo dans les candidats | 231 |
+
+Détail des 583 fiches à candidat unique : 561 ont un candidat dont le P/N
+correspond exactement à la requête ; 114 ont une photo.
+
+Après les migrations 0094 et 0095 (186 fiches traitées), il reste 1 120
+fiches de cette liste sans NSN : 140 sans candidat, 484 à candidat unique
+(463 avec P/N exact, dont 16 avec photo), 173 avec 2 à 5 candidats et 323
+avec 6 candidats ou plus. 44 fiches ont plusieurs candidats, dont au moins un
+avec P/N exact et une photo.
+
+Méthode : 1 à 2 jetons P/N par fiche (le premier jeton qui donne des
+candidats arrête la recherche). Le JSON est mis à jour au fil de l'eau.
+
+Avant de publier une fiche : ouvrir la page NSN, vérifier que le P/N de la
+fiche y figure, croiser la désignation et la plateforme, puis contrôler la
+photo à l'œil. Rejeter tout autre NSN visible, les schémas, les logos et les
+photos d'une autre pièce. Une désignation qui ne correspond pas est un motif
+de rejet (exemple `A10010` : `DISC SET` → 2540-15-194-3398
+`MOTOR,WINDSHIELD WIPER,ELECTRIC`).
+
+## Mesure sur échantillon (24 décembre 2026, avant 0094 et 0095)
+
+30 fiches sans NSN prises au hasard parmi les 1 211 fiches sans NSN à P/N
+numérique de l'époque (1er P/N interrogé sur nsnlookup) : 16 donnent au moins
+un NSN candidat, 5 donnent un seul NSN candidat (sans ambiguïté), 3 ont une
+photo dans les résultats. Le rendement exploitable est donc d'environ 5
+fiches sur 30 avant contrôle visuel, principalement quand le P/N n'a qu'un
+seul NSN.

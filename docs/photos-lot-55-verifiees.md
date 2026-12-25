@@ -1,5 +1,12 @@
 # Photos produit — lot vérifié
 
+> **Mise à jour du 24 décembre 2026 (migration 0093).** Ce relevé mélange deux travaux.
+> Les 16 photos web « web-recherche-verifiee » sont le travail demandé (Buffy), contrôlé à l'œil.
+> Les 39 correspondances Kkairis « existing-kkairis » viennent de l'agent parallèle (MES Agent) :
+> elles reposent sur un simple rapprochement NSN/P/N, sans contrôle visuel, et sont retirées
+> de la base par la migration 0093 (`image_key = NULL`). Seules les 16 photos web restent rattachées.
+> Voir [photos-web-verifiees.md](./photos-web-verifiees.md) pour la répartition complète et les chiffres actuels.
+
 Lot contrôlé : 55 rattachements conditionnels.
 
 - 16 photos web correspondant à la référence de la fiche ; sources conservées ci-dessous pour la traçabilité.

@@ -165,7 +165,7 @@ Un lot parallèle a publié 26 photos `/images/products/bing-<code>.jpg` (dont 1
 - **1 photo remplacée** par la photo vérifiée de la même fiche : `4720123287841` (4720-12-328-7841) — l’image `bing-` montrait un solénoïde RE526570 alors que la fiche est une conduite P/N 0019978152 ;
 - **1 code corrigé** : la migration 0083 portait `5315123577571` au lieu de `5315123557571` (NSN 5315-12-355-7571) ; la photo vérifiée est maintenant reliée à la bonne fiche.
 
-Bilan final (base locale, fiches actives) :
+Bilan au 23 décembre 2026 (avant les compléments du 24 décembre) :
 
 | Point | Nombre |
 |---|---|
@@ -177,15 +177,65 @@ Bilan final (base locale, fiches actives) :
 
 Photos ajoutées par cette campagne : 130 fiches (119 `verifie-nsn-*` + 22 `bing-*` retenues sur les 26, moins les recoupements et les remplacements).
 
-## Complément — photos rapprochées des références exactes
+## Répartition du travail — 24 décembre 2026
 
-Le lot 0090 regroupe **55 rattachements conditionnels** : 16 images web retenues après vérification de leur référence produit et 39 images Kkairis déjà présentes dans le dépôt, retrouvées par NSN ou numéro fabricant. Les sources des 16 images web et les références associées sont consignées dans [le relevé du lot](./photos-lot-55-verifiees.md).
+### Travail demandé (Buffy)
 
-Les **96 anciens rapprochements Bing** ont été exclus de la migration : plusieurs images correspondaient à une autre pièce ou à un article sans rapport. Les fichiers restent disponibles pour une revue individuelle, mais ils ne sont pas rattachés automatiquement.
+- **16 photos vérifiées à l'œil** (9 Bing, 7 WBParts), rattachées par la migration `0090_photos_catalogue_verifiees.sql` (commit `8bcea1f`). Sources ci-dessous.
+- **10 photos vérifiées à l'œil** issues des pages RFQ WBParts, rattachées par la migration `0092_photos_wbparts_nsn.sql` (commit `e4db0c5`, section suivante).
+- **Nettoyage** de 15 images non référencées (4 `bing-*` + 11 `verifie-nsn-*`, commit `8a56bf4`).
+- **Migration `0093_retirer_kkairis_non_verifiees.sql`** : retrait des 39 correspondances Kkairis non vérifiées à l'œil (voir ci-dessous).
+- **Solution fiches sans NSN** : `docs/solution-fiches-sans-nsn.md` et script `scripts/recherche-nsn-par-pn.mjs`.
+- **Recherche nsnlookup P/N → NSN terminée le 25 décembre 2026** : 1 306 fiches sans NSN interrogées, 1 166 avec au moins un NSN candidat, 583 avec un seul candidat, 231 avec une photo candidate. Résultat dans `docs/photos-nsnlookup-pn-a-valider.json`. Aucune écriture en base. Détail dans `docs/solution-fiches-sans-nsn.md`.
 
-La migration n’écrase aucune image existante. L’état final du catalogue local après le nettoyage des chemins cassés : **1 736 fiches actives sans image**, dont 407 avec NSN et 1 329 sans NSN. Les fichiers manquants sont listés dans [`fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv).
+#### Les 16 photos du 24 décembre (migration 0090)
 
-## Complément du 24 décembre 2026 — 10 photos WBParts (migration 0092)
+| Code | NSN | P/N | Image | Origine | Source |
+|---|---|---|---|---|---|
+| 0035452705 | — | 0035452705 | `verifie-code-0035452705.jpg` | web-recherche-verifiee | https://modelautomotiveparts.com/product/mercedes-benz-genuine-relay-0035452705/ |
+| 2520012126642 | 2520-01-212-6642 | 12300852, 8629531 | `verifie-nsn-2520-01-212-6642.jpg` | web-recherche-verifiee | https://assets-global.website-files.com/5ce57c31ce3f6b82882fdf15/5d83974f9801ce5804d5b759_RB19871_a.jpeg |
+| 2530011797590 | 2530-01-179-7590 | 5582538, 2771301, 2771302 | `verifie-nsn-2530-01-179-7590.jpg` | web-recherche-verifiee | https://www.hummerpartsguy.com/ |
+| 2815014750825 | 2815-01-475-0825 | 12556342, 12559796, 5716380, 12564768, 5715339 | `verifie-nsn-2815-01-475-0825.jpg` | web-recherche-verifiee | https://www.hummerpartsguy.com/ |
+| 3040012127616 | 3040-01-212-7616 | — | `verifie-nsn-3040-01-212-7616.jpg` | web-recherche-verifiee | https://www.hummerpartsguy.com/ |
+| 3120011528200 | 3120-01-152-8200 | 14048455 | `verifie-nsn-3120-01-152-8200.jpg` | web-recherche-verifiee | https://sc01.alicdn.com/kf/A76bbc791413a40c69fc64cdaae981aabJ.jpg |
+| 4710011859665 | 4710-01-185-9665 | 12338300, 5578918 | `verifie-nsn-4710-01-185-9665.jpg` | web-recherche-verifiee | https://i.ebayimg.com/images/g/bFMAAOSw9GhYZB6d/s-l1600.jpg |
+| 4730001506118 | 4730-00-150-6118 | 11663000 | `verifie-nsn-4730-00-150-6118.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/4730-00-150-6118.html |
+| 4820008327013 | 4820-00-832-7013 | 8327013 | `verifie-nsn-4820-00-832-7013.jpg` | web-recherche-verifiee | https://s.turbifycdn.com/aah/yhst-59523690850641/transmission-poppet-air-control-valve-for-m809-m39-series-8327013-26.jpg |
+| 4820014560168 | 4820-01-456-0168 | 12469460, RCSK18136 | `verifie-nsn-4820-01-456-0168.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/4820-01-456-0168.html |
+| 5330013788646 | 5330-01-378-8646 | 12514591 | `verifie-nsn-5330-01-378-8646.jpg` | web-recherche-verifiee | https://i.ebayimg.com/images/g/AKkAAOSwluZl4P4Z/s-l400.jpg |
+| 5331011074950 | 5331-01-107-4950 | 10163380, AMS-P-83461/1, MIL-P-83461/1 | `verifie-nsn-5331-01-107-4950.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/5331-01-107-4950.html |
+| 6680007320561 | 6680-00-732-0561 | 1747920, 7320561, MS51071-5 | `verifie-nsn-6680-00-732-0561.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/6680-00-732-0561.html |
+| B79Q8SFY9N | 5310-00-809-4058 | — | `verifie-nsn-5310-00-809-4058.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/5310-00-809-4058.html |
+| C7R9LPR1F1 | 5935-00-115-2307 | — | `verifie-nsn-5935-00-115-2307.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/5935-00-115-2307.html |
+| STK-SVCQ562K | — | MS35308-365, 5311097 | `verifie-code-STK-SVCQ562K.jpg` | web-recherche-verifiee | https://www.wbparts.com/rfq/5305-00-801-5747.html |
+
+### Agent parallèle (MES Agent)
+
+- 26 photos Bing (commit `688f5c1`), lot de 60 + 14 photos Bing (commits `cb7daad`, `2519d85`).
+- Migration `0085_catalogue_m109_valves.sql` (deux composants M109) et 114 noms français en majuscules (`a9937ce`).
+- **Migration `0090`** : 39 correspondances Kkairis ajoutées par simple rapprochement NSN/P/N, sans contrôle visuel. Elles sont retirées par la migration `0093` (`image_key = NULL`). Les photos Kkairis restent dans le dépôt.
+- **Migration `0091_repair_missing_product_image_files.sql`** : 135 clés `web-nsn-*` sans fichier remises à NULL, 1 clé remplacée par la photo Kkairis du même NSN.
+- **Migrations `0094` (`7a65197`, 94 fiches) et `0095` (`a0cc736`, 92 fiches)** : 186 fiches reçoivent un NSN et une photo nsnlookup, pris dans le résultat de la recherche P/N → NSN ci-dessus. 153 fiches ont un seul NSN à P/N exact ; 27 fiches ont plusieurs NSN à P/N exact et le NSN qui a une photo a été retenu ; 6 fiches n'ont pas de P/N exact sur le NSN retenu. Ces 33 fiches sont à contrôler à l'œil ou à retirer. Contrôle visuel non tracé.
+- Autres commits : `a41ef04` (fiche des migrations à rejouer en production), `8548803` (checklist de mise en production).
+- Listes fournisseurs `fiches-a-demander-fournisseurs-1736.csv` : établies avant les migrations 0092 et 0093.
+
+Les **96 anciens rapprochements Bing** ne sont rattachés à aucune fiche (images écartées après contrôle, fichiers toujours dans le dépôt).
+
+### Chiffres actuels (base locale, 25 décembre 2026, après migration 0095)
+
+| Point | Nombre |
+|---|---|
+| Fiches actives | 5 397 |
+| Avec photo (`image_key` non vide) | 3 818 |
+| Sans photo | 1 579 |
+| … dont avec un NSN | 398 |
+| … dont sans NSN | 1 181 |
+
+Ces chiffres datent du commit `a0cc736`. L'agent parallèle peut ajouter d'autres lots nsnlookup : revérifier la base avant de citer un chiffre.
+
+Les anciens chiffres ne sont plus la référence : 1 765 (après 0093, avant 0094 et 0095), 1 736 (après 0091, comptait les 39 correspondances Kkairis non vérifiées), 1 726 (avant 0093), 1 634 (23 décembre, comptait 135 clés sans fichier).
+
+## Travail Buffy — 10 photos WBParts (migration 0092)
 
 Passage sur les 235 fiches sans photo qui ont un NSN : la page RFQ de WBParts
 (`https://www.wbparts.com/rfq/<NSN>.html`) est ouverte pour chaque NSN. Retenues
@@ -207,5 +257,5 @@ photo d'une autre pièce, NSN imprimé différent). Photos passées par la chart
 | `WXAD8R7F2B` | `6250-00-563-4462` | [image](https://www.wbparts.com/icvimages/6250-00-563-4462_1088028.jpg) | [page](https://www.wbparts.com/rfq/6250-00-563-4462.html) | `verifie-nsn-6250-00-563-4462.jpg` |
 | `ZGX5BVUSHJ` | `5310-00-682-5930` | [image](https://www.wbparts.com/icvimages/MS35340-44_5310-00-682-5930_745277.jpg) | [page](https://www.wbparts.com/rfq/5310-00-682-5930.html) | `verifie-nsn-5310-00-682-5930.jpg` |
 
-Après la migration 0091 (nettoyage des 135 clés `web-nsn-*` sans fichier), le
-catalogue actif compte **1 726 fiches sans photo** : 397 avec un NSN, 1 329 sans NSN.
+Chiffres actuels (après migration 0095, 25 décembre 2026) : **1 579 fiches
+actives sans photo** : 398 avec un NSN, 1 181 sans NSN.

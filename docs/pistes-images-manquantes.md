@@ -159,17 +159,37 @@ Voir la section « Corrections » de [](./photos-web-verifiees.md).
 
 Le fichier docs/photos-bing-tout.json contient aussi 280 résultats de recherche supplémentaires, sans validation visuelle complète. Ils restent des pistes de travail et aucune de ces images n'est intégrée au catalogue par ce relevé.
 
-## Complément photo contrôlé
+## 24 et 25 décembre 2026 — répartition du travail et chiffres actuels
 
-La migration 0090 regroupe 16 images web retenues après rapprochement de la référence, plus 39 images Kkairis déjà présentes dans le dépôt et retrouvées par NSN ou numéro fabricant. Le détail et les sources figurent dans [le relevé du lot](./photos-lot-55-verifiees.md).
+### Travail demandé (Buffy)
 
-Le lot de 96 images Bing non contrôlées visuellement est exclu du rattachement automatique. Plusieurs résultats étaient erronés. Après le nettoyage des références cassées, il reste **1 736 fiches actives sans image** (407 avec NSN, 1 329 sans NSN). Liste à jour : [`fiches-a-demander-fournisseurs-1736.csv`](./fiches-a-demander-fournisseurs-1736.csv).
+- Nettoyage de 15 images non référencées (4 `bing-*`, 11 `verifie-nsn-*`).
+- 16 photos vérifiées à l'œil (9 Bing, 7 WBParts), rattachées par la migration 0090.
+- 10 photos vérifiées à l'œil (pages RFQ WBParts), rattachées par la migration 0092.
+- Migration 0093 : retrait de 39 correspondances Kkairis non vérifiées à l'œil.
+- Solution fiches sans NSN : [](./solution-fiches-sans-nsn.md), script `scripts/recherche-nsn-par-pn.mjs`.
+- Recherche nsnlookup P/N → NSN terminée le 25 décembre 2026 : 1 306 fiches interrogées, 1 166 avec au moins un NSN candidat, 583 avec un seul candidat, 231 avec une photo candidate. Résultat : `docs/photos-nsnlookup-pn-a-valider.json`.
+- Détail et sources : [relevé des photos web vérifiées](./photos-web-verifiees.md).
 
-## Mise à jour du 24 décembre 2026 — 10 photos WBParts (migration 0092)
+### Agent parallèle (MES Agent)
 
-Passage des 235 fiches sans photo à NSN sur les pages RFQ de WBParts :
-11 pages avec photo, 10 retenues après contrôle visuel (1 rejetée).
-Total des photos ajoutées le 24 décembre : 26 (16 Bing/WBParts + 10 WBParts).
-Après le nettoyage des clés sans fichier (migration 0091), il reste **1 726 fiches
-actives sans photo** : 397 avec un NSN, 1 329 sans NSN. Solution proposée pour
-les fiches sans NSN : [](./solution-fiches-sans-nsn.md).
+- 26 photos Bing, puis 60 + 14 photos Bing ; migration 0085 (M109) ; 114 noms français en majuscules.
+- Migration 0090 : 39 correspondances Kkairis par rapprochement automatique NSN/P/N, non vérifiées à l'œil → retirées par la migration 0093.
+- Migration 0091 : 135 clés `web-nsn-*` sans fichier remises à NULL, 1 clé remplacée.
+- Listes fournisseurs `fiches-a-demander-fournisseurs-1736.csv` : antérieures aux migrations 0092 et 0093.
+- Migrations 0094 (`7a65197`, 94 fiches) et 0095 (`a0cc736`, 92 fiches) : 186 fiches reçoivent un NSN et une photo nsnlookup, pris dans le JSON de la recherche. 27 fiches ont plusieurs NSN à P/N exact et 6 n'ont pas de P/N exact sur le NSN retenu : à contrôler à l'œil ou à retirer. Contrôle visuel non tracé.
+- Les 96 rapprochements Bing ne sont rattachés à aucune fiche.
+
+### Chiffres actuels (base locale, 25 décembre 2026, après migration 0095)
+
+| Point | Nombre |
+|---|---|
+| Fiches actives | 5 397 |
+| Avec photo | 3 818 |
+| Sans photo | 1 579 |
+| … dont avec un NSN | 398 |
+| … dont sans NSN | 1 181 |
+
+Ces chiffres datent du commit `a0cc736`. L'agent parallèle peut ajouter d'autres lots nsnlookup : revérifier la base avant de citer un chiffre.
+
+Anciens chiffres, non comparables : 1 765 (après 0093, avant 0094 et 0095), 1 634 (23 décembre, comptait 135 clés sans fichier), 1 736 (après 0091, comptait 39 correspondances Kkairis non vérifiées), 1 726 (avant 0093).
