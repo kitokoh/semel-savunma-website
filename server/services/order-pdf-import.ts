@@ -3,9 +3,7 @@
 // un BROUILLON que l'admin relit et confirme avant création. Aucune commande
 // n'est créée automatiquement : l'import ne fait que pré-remplir le formulaire.
 
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
+import { PDFParse } from "pdf-parse";
 
 export type ImportedLine = {
   productCode: string;
@@ -33,11 +31,13 @@ export type PdfImportDraft = {
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 
 async function extractText(buffer: Buffer): Promise<string> {
-  // pdf-parse 1.1.1 : on charge le module interne pour éviter son bloc de debug
-  // qui lit un fichier de test quand le module est importé directement.
-  const pdfParse = require("pdf-parse/lib/pdf-parse.js") as (b: Buffer) => Promise<{ text: string }>;
-  const result = await pdfParse(buffer);
-  return result.text ?? "";
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const result = await parser.getText();
+    return result.text ?? "";
+  } finally {
+    await parser.destroy();
+  }
 }
 
 function clean(value: string | undefined | null): string | null {
@@ -104,7 +104,7 @@ export function parseOrderPdfText(text: string): PdfImportDraft {
   const imported: ImportedLine[] = [];
   for (const line of lines) {
     // Le texte extrait d'un PDF colle souvent les colonnes : « SEM-100Tactical radio3 ».
-    const m = line.match(/^([A-Z0-9][A-Z0-9._/-]{1,30}?)(?=[A-Z][a-z]|\s)([A-Za-z][^\n]*?)(\d{1,4})(?:\s*([\d.,]+))?$/);
+    const m = line.match(/^([A-Z0-9][A-Z0-9._/-]{1,30})\s+(.+?)\s+(\d{1,4})(?:\s+([\d.,]+))?$/);
     if (!m) continue;
     const code = m[1]!;
     if (/^(CMD|OFF|PRO|FAC|PL)-/i.test(code)) continue;
