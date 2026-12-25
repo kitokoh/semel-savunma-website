@@ -32,7 +32,6 @@ vi.mock("@/_core/trpc", () => {
         markReply: { useMutation: mutation },
         unsubscribe: { useMutation: mutation },
         updateCampaign: { useMutation: mutation },
-        uploadCv: { useMutation: mutation },
         discoverFromStock: { useMutation: mutation },
         learning: { useQuery: query },
       },

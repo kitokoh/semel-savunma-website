@@ -1,17 +1,7 @@
--- Module de prospection : CV candidat, validation automatique, fournisseur IA
--- utilisé et apprentissage des préférences de rédaction.
+-- Module de prospection : validation automatique, fournisseur IA utilisé
+-- et apprentissage des préférences de rédaction.
 ALTER TABLE prospect_campaigns
-  ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'sales',
-  ADD COLUMN IF NOT EXISTS auto_approve boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS cv_name text,
-  ADD COLUMN IF NOT EXISTS cv_text text,
-  ADD COLUMN IF NOT EXISTS cv_profile jsonb,
-  ADD COLUMN IF NOT EXISTS cv_uploaded_at timestamptz;
-
-ALTER TABLE prospect_campaigns
-  DROP CONSTRAINT IF EXISTS prospect_campaigns_mode_check;
-ALTER TABLE prospect_campaigns
-  ADD CONSTRAINT prospect_campaigns_mode_check CHECK (mode IN ('sales', 'recruitment'));
+  ADD COLUMN IF NOT EXISTS auto_approve boolean NOT NULL DEFAULT false;
 
 ALTER TABLE prospect_contacts
   ADD COLUMN IF NOT EXISTS draft_provider text,

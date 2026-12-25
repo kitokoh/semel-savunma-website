@@ -40,11 +40,11 @@ PROSPECTION_WORKER=0 par défaut. Pour les envois programmés, activer explicite
 Tester avec une boîte simulée et une base isolée. SEMEL_PROSPECT_FIXTURE=1 active le test de concurrence PostgreSQL dans server/prospection-safety.test.ts.
 
 
-## CV, découverte liée au stock, validation automatique et apprentissage (branche `feat/prospection-cv-decouverte-apprentissage`)
+## Import CSV, découverte liée au stock, validation automatique et apprentissage (branche `feat/prospection-cv-decouverte-apprentissage`)
 
-Détail complet dans `docs/prospection-cv-decouverte-apprentissage.md`.
+Détail complet dans `docs/prospection-decouverte-apprentissage.md`.
 
-- **Campagne de candidature** : `prospect_campaigns.mode = 'recruitment'` et dépôt d'un CV (`.pdf`, `.docx`, `.txt`, 4 Mo max) via `prospection.uploadCv`. Le texte est extrait localement (`server/services/prospection-cv.ts`), un profil est déduit (titre, compétences, langues, expérience) et un résumé sans e-mail ni téléphone est injecté dans le prompt. Le CV complet n'est jamais envoyé à un fournisseur IA.
+- **Import CSV** : onglet « Importer un fichier » (`.csv` ou `.xlsx`, 2 Mo, 5 000 lignes max). Colonnes reconnues : e-mail (obligatoire), propriétaire, domaine d'intérêt, qualification (facultative). Les e-mails invalides sont ignorés, les doublons (fichier et base) écartés, les contacts `client`, `in_progress` et `do_not_contact` bloqués et visibles dans la revue. Les brouillons sont rédigés puis attendent la validation humaine avant envoi.
 - **Découverte liée au stock** : `prospection.discoverFromStock` prend des produits actifs (en stock ou en rupture) et cherche en ligne par référence (NSN / P/N / code). Les contacts arrivent en `candidate` avec le produit en `interest`.
 - **Validation automatique** : `prospect_campaigns.auto_approve` (désactivé par défaut). Activé, les brouillons passent directement en `approved` (`auto_approved = true`) et partent à la date planifiée ; les garde-fous de qualification et le plafond quotidien restent appliqués.
 - **Apprentissage** : table `prospect_learning` (migration 0102) alimentée par les modifications, approbations, rejets, réponses et validations automatiques. `server/services/prospection-learning.ts` en déduit des consignes de style injectées dans le prompt (`styleGuidance`). Aucune adresse e-mail n'est stockée dans les signaux.

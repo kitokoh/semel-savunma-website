@@ -583,11 +583,7 @@ const EXTRA = {
 
 const NEWCOPY = {
   fr: {
-    mode: "Type de campagne", modeSales: "Prospection commerciale", modeRecruitment: "Candidature (CV)",
     autoApprove: "Validation automatique des brouillons", autoApproveHint: "Si activé, les brouillons rédigés sont validés sans revue humaine et partent à la date planifiée.",
-    cvTitle: "CV du candidat", cvHint: "Déposez un CV (.pdf, .docx, .txt) : le profil est extrait et sert à personnaliser chaque candidature.",
-    cvUpload: "Déposer le CV", cvUploaded: "CV enregistré", cvNone: "Aucun CV déposé.",
-    cvSkills: "Compétences détectées", cvExperience: "Expérience", cvYears: "ans",
     stockDiscover: "Rechercher des contacts liés au stock", stockScope: "Périmètre",
     stockScopeStock: "Produits en stock", stockScopeOut: "Produits en rupture",
     stockHint: "Le module prend des références du catalogue (NSN / P/N) et cherche en ligne des acheteurs ou distributeurs correspondants.",
@@ -599,11 +595,7 @@ const NEWCOPY = {
     provider: "Rédigé par", autoApproved: "Validé automatiquement",
   },
   en: {
-    mode: "Campaign type", modeSales: "Sales prospecting", modeRecruitment: "Job application (CV)",
     autoApprove: "Automatic draft approval", autoApproveHint: "When enabled, drafted emails are approved without human review and sent at the scheduled date.",
-    cvTitle: "Candidate CV", cvHint: "Upload a CV (.pdf, .docx, .txt): the profile is extracted and used to personalize each application.",
-    cvUpload: "Upload CV", cvUploaded: "CV saved", cvNone: "No CV uploaded.",
-    cvSkills: "Detected skills", cvExperience: "Experience", cvYears: "years",
     stockDiscover: "Find contacts linked to stock", stockScope: "Scope",
     stockScopeStock: "Products in stock", stockScopeOut: "Out-of-stock products",
     stockHint: "The module takes catalogue references (NSN / P/N) and searches online for matching buyers or distributors.",
@@ -615,11 +607,7 @@ const NEWCOPY = {
     provider: "Written by", autoApproved: "Auto-approved",
   },
   tr: {
-    mode: "Kampanya türü", modeSales: "Satış prospeksiyonu", modeRecruitment: "İş başvurusu (CV)",
     autoApprove: "Taslakları otomatik onayla", autoApproveHint: "Etkinse taslaklar insan incelemesi olmadan onaylanır ve planlanan tarihte gönderilir.",
-    cvTitle: "Aday CV'si", cvHint: "CV yükleyin (.pdf, .docx, .txt): profil çıkarılır ve her başvuruyu kişiselleştirmek için kullanılır.",
-    cvUpload: "CV yükle", cvUploaded: "CV kaydedildi", cvNone: "CV yüklenmedi.",
-    cvSkills: "Algılanan beceriler", cvExperience: "Deneyim", cvYears: "yıl",
     stockDiscover: "Stokla ilgili kişileri bul", stockScope: "Kapsam",
     stockScopeStock: "Stoktaki ürünler", stockScopeOut: "Stokta olmayan ürünler",
     stockHint: "Modül katalog referanslarını (NSN / P/N) alır ve çevrimiçi alıcı veya distribütör arar.",
@@ -631,11 +619,7 @@ const NEWCOPY = {
     provider: "Yazan", autoApproved: "Otomatik onaylandı",
   },
   ar: {
-    mode: "نوع الحملة", modeSales: "استكشاف تجاري", modeRecruitment: "طلب توظيف (سيرة ذاتية)",
     autoApprove: "موافقة تلقائية على المسودات", autoApproveHint: "عند التفعيل تُعتمد المسودات دون مراجعة بشرية وتُرسل في التاريخ المحدد.",
-    cvTitle: "السيرة الذاتية للمرشح", cvHint: "ارفع سيرة ذاتية (.pdf, .docx, .txt): يُستخرج الملف الشخصي ويُستخدم لتخصيص كل طلب.",
-    cvUpload: "رفع السيرة الذاتية", cvUploaded: "تم حفظ السيرة الذاتية", cvNone: "لم تُرفع سيرة ذاتية.",
-    cvSkills: "المهارات المكتشفة", cvExperience: "الخبرة", cvYears: "سنة",
     stockDiscover: "ابحث عن جهات اتصال مرتبطة بالمخزون", stockScope: "النطاق",
     stockScopeStock: "منتجات في المخزون", stockScopeOut: "منتجات غير متوفرة",
     stockHint: "يأخذ الموديول مراجع الكتالوج (NSN / P/N) ويبحث عبر الإنترنت عن مشترين أو موزعين مطابقين.",
@@ -647,11 +631,7 @@ const NEWCOPY = {
     provider: "كتبه", autoApproved: "موافقة تلقائية",
   },
   ru: {
-    mode: "Тип кампании", modeSales: "Коммерческий поиск", modeRecruitment: "Отклик на вакансию (резюме)",
     autoApprove: "Автоматическое одобрение черновиков", autoApproveHint: "Если включено, черновики одобряются без проверки человеком и отправляются в назначенную дату.",
-    cvTitle: "Резюме кандидата", cvHint: "Загрузите резюме (.pdf, .docx, .txt): профиль извлекается и используется для персонализации каждого отклика.",
-    cvUpload: "Загрузить резюме", cvUploaded: "Резюме сохранено", cvNone: "Резюме не загружено.",
-    cvSkills: "Найденные навыки", cvExperience: "Опыт", cvYears: "лет",
     stockDiscover: "Найти контакты по складу", stockScope: "Область",
     stockScopeStock: "Товары на складе", stockScopeOut: "Товары отсутствуют",
     stockHint: "Модуль берёт артикулы каталога (NSN / P/N) и ищет в интернете подходящих покупателей или дистрибьюторов.",
@@ -663,11 +643,7 @@ const NEWCOPY = {
     provider: "Автор", autoApproved: "Одобрено автоматически",
   },
   uk: {
-    mode: "Тип кампанії", modeSales: "Комерційний пошук", modeRecruitment: "Відгук на вакансію (резюме)",
     autoApprove: "Автоматичне схвалення чернеток", autoApproveHint: "Якщо увімкнено, чернетки схвалюються без перевірки людиною й надсилаються в призначену дату.",
-    cvTitle: "Резюме кандидата", cvHint: "Завантажте резюме (.pdf, .docx, .txt): профіль витягується й використовується для персоналізації кожного відгуку.",
-    cvUpload: "Завантажити резюме", cvUploaded: "Резюме збережено", cvNone: "Резюме не завантажено.",
-    cvSkills: "Виявлені навички", cvExperience: "Досвід", cvYears: "років",
     stockDiscover: "Знайти контакти за складом", stockScope: "Обсяг",
     stockScopeStock: "Товари на складі", stockScopeOut: "Товари відсутні",
     stockHint: "Модуль бере артикули каталогу (NSN / P/N) і шукає в інтернеті відповідних покупців або дистриб'юторів.",
@@ -695,18 +671,15 @@ export default function AdminProspectionModule() {
   const [name, setName] = useState("");
   const [brief, setBrief] = useState("");
   const [dailyLimit, setDailyLimit] = useState("50");
-  const [mode, setMode] = useState<"sales" | "recruitment">("sales");
   const [autoApprove, setAutoApprove] = useState(false);
   const [stockScope, setStockScope] = useState<"stock" | "out_of_stock">("stock");
   const [stockResult, setStockResult] = useState<{ products: number; found: number; added: number } | null>(null);
-  const [cvResult, setCvResult] = useState<{ cvName: string | null; characters: number } | null>(null);
-  const cvRef = useRef<HTMLInputElement>(null);
   const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
   const [sheet, setSheet] = useState<ParsedSheet | null>(null);
   const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
   const [scheduleAt, setScheduleAt] = useState("");
   const [scheduleEdits, setScheduleEdits] = useState<Record<string, string>>({});
-  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number } | null>(null);
+  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number; blocked: number } | null>(null);
   const [query, setQuery] = useState("");
   const [interest, setInterest] = useState("");
   const [discoverResult, setDiscoverResult] = useState<{ found: number; added: number } | null>(null);
@@ -723,7 +696,7 @@ export default function AdminProspectionModule() {
     onError: () => setError(copy.errorGeneric),
   });
   const importContacts = trpc.prospection.importContacts.useMutation({
-    onSuccess: (result) => { setImportResult({ ...result, invalid: 0 }); void utils.prospection.listContacts.invalidate(); },
+    onSuccess: (result) => { setImportResult({ ...result, invalid: mapped?.invalid ?? 0 }); void utils.prospection.listContacts.invalidate(); },
     onError: () => setError(copy.errorGeneric),
   });
   const discover = trpc.prospection.discover.useMutation({
@@ -764,10 +737,6 @@ export default function AdminProspectionModule() {
   });
   const updateCampaign = trpc.prospection.updateCampaign.useMutation({
     onSuccess: () => { void utils.prospection.listCampaigns.invalidate(); },
-    onError: () => setError(copy.errorGeneric),
-  });
-  const uploadCv = trpc.prospection.uploadCv.useMutation({
-    onSuccess: (result) => { setCvResult({ cvName: result.cvName, characters: result.characters }); void utils.prospection.listCampaigns.invalidate(); },
     onError: () => setError(copy.errorGeneric),
   });
   const discoverFromStock = trpc.prospection.discoverFromStock.useMutation({
@@ -852,17 +821,10 @@ export default function AdminProspectionModule() {
                 <input type="number" min={1} max={5000} className={inputClass + " w-24"} value={dailyLimit} onChange={(e) => setDailyLimit(e.currentTarget.value)} />
               </label>
               <label className="flex items-center gap-2 text-xs text-paper/75">
-                <span className="whitespace-nowrap">{copy.mode}</span>
-                <select className={inputClass + " w-48"} value={mode} onChange={(e) => setMode(e.currentTarget.value as "sales" | "recruitment")}>
-                  <option value="sales">{copy.modeSales}</option>
-                  <option value="recruitment">{copy.modeRecruitment}</option>
-                </select>
-              </label>
-              <label className="flex items-center gap-2 text-xs text-paper/75">
                 <input type="checkbox" checked={autoApprove} onChange={(e) => setAutoApprove(e.currentTarget.checked)} />
                 <span>{copy.autoApprove}</span>
               </label>
-              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)), mode, autoApprove })}>{copy.create}</button>
+              <button type="button" className={buttonClass} disabled={!name.trim() || createCampaign.isPending} onClick={() => createCampaign.mutate({ name: name.trim(), brief: brief.trim() || null, dailyLimit: Math.max(1, Math.min(5000, Number(dailyLimit) || 50)), autoApprove })}>{copy.create}</button>
             </div>
           </div>
         </div>
@@ -872,38 +834,9 @@ export default function AdminProspectionModule() {
             {(() => {
               const current = (campaigns.data ?? []).find((c) => c.id === campaignId);
               if (!current) return null;
-              const profile = (current.cvProfile ?? null) as { title?: string | null; skills?: string[]; experienceYears?: number | null } | null;
               return (
                 <div className="space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
-                  {current.mode === "recruitment" && (
-                    <div className="space-y-2">
-                      <h3 className="text-sm font-semibold text-paper">{copy.cvTitle}</h3>
-                      <p className="text-xs text-paper/70">{copy.cvHint}</p>
-                      <input ref={cvRef} type="file" accept=".pdf,.docx,.txt,.md" className="block w-full text-sm text-paper/80"
-                        onChange={(e) => {
-                          const file = e.currentTarget.files?.[0];
-                          if (!file) return;
-                          setError(null);
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            const base64 = String(reader.result ?? "").split(",")[1] ?? "";
-                            uploadCv.mutate({ campaignId, fileName: file.name, contentBase64: base64 });
-                          };
-                          reader.readAsDataURL(file);
-                        }} />
-                      {current.cvName
-                        ? <p className="text-xs text-paper/80">{copy.cvUploaded} : <strong>{current.cvName}</strong>{cvResult ? " · " + cvResult.characters + " car." : ""}</p>
-                        : <p className="text-xs text-paper/60">{copy.cvNone}</p>}
-                      {profile && (
-                        <div className="space-y-1 text-xs text-paper/75">
-                          {profile.title && <p>{profile.title}</p>}
-                          {profile.experienceYears ? <p>{copy.cvExperience} : {profile.experienceYears} {copy.cvYears}</p> : null}
-                          {profile.skills?.length ? <p>{copy.cvSkills} : {profile.skills.slice(0, 12).join(", ")}</p> : null}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  <div className="space-y-1 border-t border-paper/10 pt-3">
+                  <div className="space-y-1">
                     <h3 className="text-sm font-semibold text-paper">{copy.learningTitle}</h3>
                     <p className="text-xs text-paper/70">{copy.learningHint}</p>
                     {learning.data && learning.data.signals > 0 ? (
@@ -923,7 +856,7 @@ export default function AdminProspectionModule() {
               return (
                 <label className="flex items-center gap-2 text-xs text-paper/75">
                   <input type="checkbox" checked={current.autoApprove === true} disabled={updateCampaign.isPending}
-                    onChange={(e) => updateCampaign.mutate({ id: current.id, name: current.name, brief: current.brief ?? null, dailyLimit: current.dailyLimit, mode: current.mode as "sales" | "recruitment", autoApprove: e.currentTarget.checked })} />
+                    onChange={(e) => updateCampaign.mutate({ id: current.id, name: current.name, brief: current.brief ?? null, dailyLimit: current.dailyLimit, autoApprove: e.currentTarget.checked })} />
                   <span>{copy.autoApprove} — {copy.autoApproveHint}</span>
                 </label>
               );
@@ -968,7 +901,7 @@ export default function AdminProspectionModule() {
                       </div>
                     )}
                     <button type="button" className={buttonClass} disabled={!mapped?.contacts.length || importContacts.isPending} onClick={submitImport}>{copy.importBtn}</button>
-                    {importResult && <p role="status" className="text-sm text-paper/80">{importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates}</p>}
+                    {importResult && <p role="status" className="text-sm text-paper/80">{importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates} · {importResult.invalid} {copy.invalidRows} · {importResult.blocked} {copy.blocked}</p>}
                   </>
                 )}
               </div>

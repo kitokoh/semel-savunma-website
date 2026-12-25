@@ -17,7 +17,6 @@ import {
   parseQualification, isSendable, nextFollowUpDate, qualifyContact, sequenceStepFor,
   replyOutcomes, type Qualification,
 } from "./services/prospection-qualification";
-import { extractCv, cvPromptContext, type CvProfile } from "./services/prospection-cv";
 import { loadLearningGuidance, recordLearning, learningStats } from "./services/prospection-learning";
 
 const emailSchema = z.string().trim().toLowerCase().max(254).email();
@@ -37,8 +36,6 @@ const campaignInput = z.object({
   brief: z.string().trim().max(2000).optional().nullable(),
   /** Plafond d'envois par jour calendaire pour cette campagne. */
   dailyLimit: z.number().int().min(1).max(5000).optional(),
-  /** sales = prospection commerciale ; recruitment = candidature (CV). */
-  mode: z.enum(["sales", "recruitment"]).optional(),
   /** Validation automatique des brouillons (sans revue humaine). */
   autoApprove: z.boolean().optional(),
 });
@@ -188,36 +185,6 @@ async function discoverContacts(query: string, interest: string | null) {
 }
 
 export const prospectionRouter = router({
-  /** Dépose un CV (txt/md/pdf/docx, base64) sur une campagne de candidature. */
-  uploadCv: adminProcedure.input(z.object({
-    campaignId: z.uuid(),
-    fileName: z.string().trim().min(1).max(200),
-    contentBase64: z.string().min(1).max(6_000_000),
-  })).mutation(async ({ input }) => {
-    try {
-      const campaign = await requireCampaign(input.campaignId);
-      if (campaign.mode !== "recruitment") {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "PROSPECTION_CV_REQUIRES_RECRUITMENT_MODE" });
-      }
-      const buffer = Buffer.from(input.contentBase64, "base64");
-      const extraction = extractCv(input.fileName, buffer);
-      const [row] = await db.update(prospectCampaigns).set({
-        cvName: input.fileName.slice(0, 200), cvText: extraction.text,
-        cvProfile: extraction.profile as unknown as Record<string, unknown>,
-        cvUploadedAt: new Date(), updatedAt: new Date(),
-      }).where(eq(prospectCampaigns.id, input.campaignId)).returning({
-        id: prospectCampaigns.id, cvName: prospectCampaigns.cvName,
-        cvProfile: prospectCampaigns.cvProfile, cvUploadedAt: prospectCampaigns.cvUploadedAt,
-      });
-      return { ...row, characters: extraction.text.length };
-    } catch (error) {
-      if (error instanceof TRPCError) throw error;
-      const message = error instanceof Error ? error.message : "";
-      if (message.startsWith("CV_")) throw new TRPCError({ code: "BAD_REQUEST", message });
-      throw unavailable();
-    }
-  }),
-
   /** Statistiques et consignes apprises des décisions humaines. */
   learning: adminProcedure.input(z.object({ campaignId: z.uuid().optional() })).query(async ({ input }) => {
     try {
@@ -300,9 +267,8 @@ export const prospectionRouter = router({
     try {
       const rows = await db.select({
         id: prospectCampaigns.id, name: prospectCampaigns.name, brief: prospectCampaigns.brief,
-        dailyLimit: prospectCampaigns.dailyLimit, mode: prospectCampaigns.mode,
-        autoApprove: prospectCampaigns.autoApprove, cvName: prospectCampaigns.cvName,
-        cvProfile: prospectCampaigns.cvProfile, cvUploadedAt: prospectCampaigns.cvUploadedAt,
+        dailyLimit: prospectCampaigns.dailyLimit,
+        autoApprove: prospectCampaigns.autoApprove,
         createdBy: prospectCampaigns.createdBy, createdAt: prospectCampaigns.createdAt,
         updatedAt: prospectCampaigns.updatedAt,
       }).from(prospectCampaigns).orderBy(desc(prospectCampaigns.createdAt)).limit(50);
@@ -327,7 +293,7 @@ export const prospectionRouter = router({
     try {
       const [row] = await db.insert(prospectCampaigns).values({
         name: input.name, brief: input.brief ?? null,
-        dailyLimit: input.dailyLimit ?? 50, mode: input.mode ?? "sales",
+        dailyLimit: input.dailyLimit ?? 50,
         autoApprove: input.autoApprove ?? false, createdBy: ctx.user.id,
       }).returning();
       return row;
@@ -339,7 +305,6 @@ export const prospectionRouter = router({
       const [row] = await db.update(prospectCampaigns).set({
         name: input.name, brief: input.brief ?? null,
         ...(input.dailyLimit !== undefined ? { dailyLimit: input.dailyLimit } : {}),
-        ...(input.mode !== undefined ? { mode: input.mode } : {}),
         ...(input.autoApprove !== undefined ? { autoApprove: input.autoApprove } : {}),
         updatedAt: new Date(),
       }).where(eq(prospectCampaigns.id, input.id)).returning();
@@ -454,9 +419,6 @@ export const prospectionRouter = router({
       // récemment ne reçoit pas de nouveau premier message.
       const context = await loadQualificationContext(rows.map((r) => r.email));
       const guidance = await loadLearningGuidance(input.campaignId);
-      const cvContext = campaign.mode === "recruitment"
-        ? cvPromptContext(campaign.cvProfile as unknown as CvProfile | null, campaign.cvText)
-        : null;
       let drafted = 0;
       let skipped = 0;
       let autoApproved = 0;
@@ -482,8 +444,7 @@ export const prospectionRouter = router({
             ownerName: row.ownerName, interest: row.interest, brief: campaign.brief,
             locale: input.locale as ProspectionLocale, step,
             previousSubject: step > 0 ? row.subject : null,
-            mode: campaign.mode === "recruitment" ? "recruitment" : "sales",
-            cvContext, guidance: guidance.guidance || null,
+            guidance: guidance.guidance || null,
           });
           const auto = campaign.autoApprove === true;
           await db.update(prospectContacts).set({
@@ -763,14 +724,10 @@ export async function draftDueFollowUps(input: { locale?: ProspectionLocale; lim
     const campaign = await requireCampaign(row.campaignId).catch(() => null);
     try {
       const guidance = await loadLearningGuidance(row.campaignId);
-      const cvContext = campaign?.mode === "recruitment"
-        ? cvPromptContext(campaign.cvProfile as unknown as CvProfile | null, campaign.cvText)
-        : null;
       const draft = await generateProspectionDraft({
         ownerName: row.ownerName, interest: row.interest, brief: campaign?.brief ?? null,
         locale: localeSchema.parse(row.draftLocale), step, previousSubject: row.subject,
-        mode: campaign?.mode === "recruitment" ? "recruitment" : "sales",
-        cvContext, guidance: guidance.guidance || null,
+        guidance: guidance.guidance || null,
       });
       const auto = campaign?.autoApprove === true;
       await db.update(prospectContacts).set({

@@ -978,14 +978,8 @@ export const prospectCampaigns = pgTable("prospect_campaigns", {
   brief: text("brief"),
   /** Plafond d'envois par jour calendaire (Europe/Istanbul) pour cette campagne. */
   dailyLimit: integer("daily_limit").notNull().default(50),
-  /** sales = prospection commerciale ; recruitment = candidature (CV) à des postes. */
-  mode: text("mode").notNull().default("sales"),
   /** Validation automatique des brouillons (sans revue humaine) quand activée. */
   autoApprove: boolean("auto_approve").notNull().default(false),
-  cvName: text("cv_name"),
-  cvText: text("cv_text"),
-  cvProfile: jsonb("cv_profile").$type<Record<string, unknown>>(),
-  cvUploadedAt: timestamp("cv_uploaded_at", { withTimezone: true }),
   createdBy: uuid("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
