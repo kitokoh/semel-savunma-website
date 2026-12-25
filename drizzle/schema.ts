@@ -88,6 +88,9 @@ export const userNotificationPreferences = pgTable("user_notification_preference
 export const pushSubscriptions = pgTable("push_subscriptions", {
   userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull(),
+  /** Consentement commercial explicite et révocable (#141). */
+  marketingConsent: boolean("marketing_consent").notNull().default(false),
+  marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

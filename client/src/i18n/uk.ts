@@ -537,7 +537,7 @@ export const ukStrings = {
   "cms.reset": "Скинути",
   "cms.empty": "Порожньо",
   "cms.emptyHint": "Виберіть інший розділ або змініть фільтри.",
-  "cms.groupEditing": "Групове редагування",
+  "cms.groupEditing": "Групове редагування: {lang}",
   "cms.allLocales": "Усі мови",
   "cms.singleLocale": "Одна мова",
   "cms.localeDone": "Переклад готовий",
