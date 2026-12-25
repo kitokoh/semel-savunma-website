@@ -257,8 +257,8 @@ def main(mode, history, receipts=None):
                 return "CAPACITY_READY"
             eligible = bool(plan(active, approved, receipts))
             if free >= 5120:
-                return "CAPACITY_LOW"
-            return "CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED"
+                return f"CAPACITY_LOW_{free}MIB"
+            return ("CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED") + f"_{free}MIB"
     except Exception as error:
         message = str(error)
         if re.fullmatch(r"capacity-release-[a-z_]+", message):
