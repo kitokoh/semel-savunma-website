@@ -243,6 +243,7 @@ jobs:
         env:
           ANDROID_BUILD_NUMBER: ${{ github.run_number }}
         run: >-
+          bash ../scripts/flutter-build-rate-limit-retry.sh
           flutter build apk --release --flavor stock
           --build-number="$ANDROID_BUILD_NUMBER"
           --dart-define=SEMEL_APP_FLAVOR=stock
@@ -253,7 +254,14 @@ jobs:
 
       - name: Build Client APK
         working-directory: mobile
-        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com --dart-define=SESSION_COOKIE_NAME=app_session_app
+        run: >-
+          bash ../scripts/flutter-build-rate-limit-retry.sh
+          flutter build apk --release --flavor client --build-number=${{ github.run_number }}
+          --dart-define=SEMEL_APP_FLAVOR=client
+          --dart-define=APP_VERSION=${{ github.ref_name }}
+          --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=API_BASE_URL=https://semelsavunma.com
+          --dart-define=SESSION_COOKIE_NAME=app_session_app
       - name: Check both APKs before signing
         run: |
           mkdir candidate
