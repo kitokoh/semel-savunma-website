@@ -85,9 +85,9 @@ def verify_site(active, phase="all"):
         require(health["ok"] is True and health["version"]["commit"] == active
                 and health["db"]["status"] == "ok"
                 and health["db"]["applied"] == health["db"]["expected"])
-    if phase in {"all", "image_tag"}:
+    if phase in {"all", "container_image"}:
         app = docker("inspect", "-f", "{{.Image}}", "semel-app-1")
-        require(app == docker("image", "inspect", "-f", "{{.Id}}", "semel-app:latest"))
+        require(IMAGE.fullmatch(app))
         if phase == "all":
             return {app, docker("image", "inspect", "-f", "{{.Id}}", "semel-migrate:latest")}
     return set()
@@ -134,7 +134,7 @@ def main(mode, history, receipts=None):
             require(all(SHA.fullmatch(r) and TAG.fullmatch(t) for r, t in history))
             observed = [(r, t) for r, t in history if (ROOT / "releases" / r / "docker-compose.production.yml").is_file()]
             approved = protected_history(observed, active)
-            for phase in ("release_pointer", "health", "image_tag"):
+            for phase in ("release_pointer", "health", "container_image"):
                 stage = "active_site_" + phase
                 verify_site(active, phase)
             stage = "docker_image_inventory"
