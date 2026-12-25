@@ -757,6 +757,13 @@
       "when": 1815400900000,
       "tag": "0105_photos_et_details_verifies_5",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1815401000000,
+      "tag": "0106_noms_en_ru_uk_manquants_2",
+      "breakpoints": true
     }
   ]
 }
