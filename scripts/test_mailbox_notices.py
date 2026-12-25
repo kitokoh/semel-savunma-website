@@ -59,7 +59,9 @@ class InboxNoticeTests(unittest.TestCase):
         previous = self.signal()["generation"]
         item = self.deliver("info", "unique")
         self.scan("info")
-        item.rename(mail.MAIL / "info" / "cur" / "unique:2,S")
+        # Windows forbids the Maildir flag separator in filenames.
+        name = "unique" if os.name == "nt" else "unique:2,S"
+        item.rename(mail.MAIL / "info" / "cur" / name)
         self.scan("info")
         other = mail.database()
         try:
