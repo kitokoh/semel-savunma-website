@@ -64,3 +64,28 @@ class Ollama:
         except (ValueError, KeyError, TypeError, AttributeError):
             raise ProviderError("invalid_model_output", False) from None
 
+
+class ExternalDocumentAdapter:
+    """Opt-in adapter contract, not wired into queue or production.
+    The caller supplies a vetted transport; no network is created here.
+    Only the separate synthetic benchmark is approved for evaluation.
+    """
+    name = "external-evaluation"
+
+    def __init__(self, model, transport, *, consent=False):
+        if consent is not True or not callable(transport) or not model:
+            raise ValueError("Explicit external evaluation consent and transport required")
+        self.model, self.transport = model, transport
+
+    def generate(self, operation, language, source):
+        # Limit this evaluation path to the public fictional benchmark fixtures.
+        from .benchmark import CASES
+        if (operation,language,source) not in {(o,l,s) for _,o,l,s in CASES}:
+            raise ProviderError("external_fixture_only",False)
+        try:
+            raw = self.transport(self.model,build_messages(operation,language,source),RESULT_SCHEMA)
+            return parse_result(raw)
+        except (ValueError,TypeError,KeyError):
+            raise ProviderError("invalid_model_output",False) from None
+        except Exception:
+            raise ProviderError("external_evaluation_failed",False) from None
