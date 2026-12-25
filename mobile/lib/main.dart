@@ -8,7 +8,8 @@ import 'dart:math';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show WidgetsBinding;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:barcode/barcode.dart' as barcode;
@@ -27,6 +28,7 @@ import 'app_flavor.dart';
 import 'client/auth_screens.dart';
 import 'client/order_flow.dart';
 import 'core/catalog_cache.dart';
+import 'core/connectivity_service.dart';
 
 const _navy = Color(0xFF14264B);
 const _blue = Color(0xFF2588D8);
@@ -795,16 +797,77 @@ class StockHome extends StatefulWidget {
   State<StockHome> createState() => _StockHomeState();
 }
 
-class _StockHomeState extends State<StockHome> {
+class _StockHomeState extends State<StockHome> with WidgetsBindingObserver {
   int tab = 0;
   int? queued;
   String? queueWarning;
   int queueRequest = 0;
   int revision = 0;
+  final _connectivity = ConnectivityService();
+  StreamSubscription<bool>? _connectivitySub;
+  bool _online = true;
+  bool _autoSyncing = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refreshQueue();
+    _startConnectivity();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _connectivitySub?.cancel();
+    _connectivity.dispose();
+    super.dispose();
+  }
+
+  /// P0.2/P0.3 : écoute le retour du réseau et relance la file toute seule.
+  Future<void> _startConnectivity() async {
+    await _connectivity.start();
+    if (!mounted) return;
+    setState(() => _online = _connectivity.isOnline);
+    _connectivitySub = _connectivity.onChanged.listen((online) {
+      if (!mounted) return;
+      setState(() => _online = online);
+      if (online) unawaited(_autoSync());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_autoSync());
+    }
+  }
+
+  /// Synchronise la file sans intervention de l'utilisateur.
+  ///
+  /// Un mouvement refusé n'est jamais bloquant : il est laissé en tête de file
+  /// et l'utilisateur est invité à le corriger (le bouton manuel reste là).
+  Future<void> _autoSync() async {
+    if (_autoSyncing || widget.role == 'viewer') return;
+    _autoSyncing = true;
+    try {
+      final pending = await widget.api.pendingOperations();
+      if (pending.isEmpty) return;
+      await widget.api.syncOperations();
+      if (mounted) {
+        _toast(context, AppStrings.of(context)['syncDone']);
+      }
+    } on MovementRejected {
+      // Laissé en tête de file : l'écran d'accueil affiche le bouton manuel.
+    } catch (_) {
+      // Hors-ligne ou serveur indisponible : on réessaiera au prochain retour.
+    } finally {
+      _autoSyncing = false;
+      if (mounted) {
+        await refreshQueue();
+        setState(() => revision++);
+      }
+    }
   }
 
   Future<void> refreshQueue() async {
@@ -925,7 +988,40 @@ class _StockHomeState extends State<StockHome> {
       ),
     ];
     return Scaffold(
-      body: KeyedSubtree(key: ValueKey(revision), child: pages[tab]),
+      body: Column(
+        children: [
+          if (!_online)
+            Material(
+              color: const Color(0xFFFFF4DA),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          queued == null || queued == 0
+                              ? s['offlineBanner']
+                              : '${s['offlineBanner']} — ${s['pending']}: $queued',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Expanded(
+            child: KeyedSubtree(key: ValueKey(revision), child: pages[tab]),
+          ),
+        ],
+      ),
       floatingActionButton: widget.role == 'viewer' || tab == 3
           ? null
           : FloatingActionButton.extended(

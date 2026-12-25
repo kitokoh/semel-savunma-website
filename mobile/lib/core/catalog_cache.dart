@@ -72,27 +72,60 @@ class CatalogCache {
   Future<void> upsertAll(List<Map<String, dynamic>> products) async {
     if (products.isEmpty) return;
     final now = DateTime.now().millisecondsSinceEpoch;
+
+    // Les lignes déjà connues sont relues pour ne pas écraser un champ par
+    // `null` quand la réponse réseau est partielle (products.search renvoie
+    // moins de colonnes que products.detail).
+    final ids = <String>[];
+    for (final raw in products) {
+      final id = _idOf(raw);
+      if (id != null) ids.add(id);
+    }
+    final existing = <String, Map<String, Object?>>{};
+    if (ids.isNotEmpty) {
+      final placeholders = List.filled(ids.length, '?').join(',');
+      final rows = await _db.query(
+        _table,
+        where: 'id IN ($placeholders)',
+        whereArgs: ids,
+      );
+      for (final row in rows) {
+        existing[row['id'] as String] = row;
+      }
+    }
+
     final batch = _db.batch();
     for (final raw in products) {
       final id = _idOf(raw);
       if (id == null) continue;
+      final prev = existing[id];
+      String? pick(String column, Object? value) {
+        final next = _str(value);
+        if (next != null) return next;
+        return prev?[column] as String?;
+      }
+
       batch.insert(
         _table,
         {
           'id': id,
-          'code': _str(raw['code']),
-          'barcode': _str(raw['barcode']),
-          'stock_code': _str(raw['stockCode']),
-          'nsn': _str(raw['nsn']),
-          'part_number': _str(raw['partNumber']),
-          'name_fr': _str(raw['nameFr']),
-          'name_en': _str(raw['nameEn']),
-          'name_tr': _str(raw['nameTr']),
-          'name_uk': _str(raw['nameUk']),
-          'unit': _str(raw['unit']),
-          'platform': _str(raw['platform']),
-          'image_key': _str(raw['imageKey']),
-          'is_active': raw['isActive'] == false ? 0 : 1,
+          'code': pick('code', raw['code']),
+          'barcode': pick('barcode', raw['barcode']),
+          'stock_code': pick('stock_code', raw['stockCode']),
+          'nsn': pick('nsn', raw['nsn']),
+          'part_number': pick('part_number', raw['partNumber']),
+          'name_fr': pick('name_fr', raw['nameFr']),
+          'name_en': pick('name_en', raw['nameEn']),
+          'name_tr': pick('name_tr', raw['nameTr']),
+          'name_uk': pick('name_uk', raw['nameUk']),
+          'unit': pick('unit', raw['unit']),
+          'platform': pick('platform', raw['platform']),
+          'image_key': pick('image_key', raw['imageKey']),
+          'is_active': raw['isActive'] == false
+              ? 0
+              : (raw['isActive'] == true
+                    ? 1
+                    : (prev?['is_active'] as int? ?? 1)),
           'updated_at': now,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
