@@ -6,7 +6,7 @@ import AdminIntegrations from "./AdminIntegrations";
 import { readFirebaseCredential } from "./firebaseCredential";
 import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
 
-const fixtures = vi.hoisted(() => ({ push: { pending: false, error: false, data: undefined as undefined | { configured: boolean; sent: number; failed: number; detail?: string } }, tedRead: vi.fn(), search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
+const fixtures = vi.hoisted(() => ({ push: { pending: false, error: false, data: undefined as undefined | { configured: boolean; sent: number; failed: number; detail?: string } }, search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES } = await import("@/i18n/dictionary");
   return {
@@ -18,7 +18,6 @@ vi.mock("@/i18n/I18nProvider", async () => {
 });
 vi.mock("wouter", () => ({ useLocation: () => ["/admin/integrations", vi.fn()], useSearch: () => fixtures.search }));
 vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({ user: { id: "fixture-admin", role: "admin" } }) }));
-vi.mock("./AdminAgricultureTedAlerts", () => ({ AgricultureTedSoundControls: () => <p>TED local sound fixture</p> }));
 vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("./SentryMonitoringPanel", () => ({ default: () => <p>Technical errors fixture</p> }));
 vi.mock("./PostHogHealthPanel", () => ({ default: () => <p>Service trends fixture</p> }));
@@ -37,8 +36,8 @@ vi.mock("@/_core/trpc", () => {
     trpc: {
       useUtils: () => ({}),
       campaignDraft: mutation,
-      agricultureTed: {
-        status: { useQuery: () => { fixtures.tedRead(); return { data: { state: "off", enabled: false, canManage: true, nextRunAt: null, lastRun: null } }; } },
+      defensePartsTed: {
+        status: { useQuery: () => ({ data: { state: "off", enabled: false, canManage: true, nextRunAt: null, lastRun: null } }) },
         history: { useQuery: () => ({ data: [] }) },
         opportunities: { useQuery: () => ({ data: [] }) },
         setEnabled: mutation,
@@ -74,7 +73,6 @@ afterEach(() => {
   fixtures.locale = "fr";
   fixtures.statusLoading = false;
   fixtures.push = { pending: false, error: false, data: undefined };
-  fixtures.tedRead.mockClear();
   fixtures.sentryRead.mockClear();
   fixtures.posthogRead.mockClear();
   expect(fixtures.mutate).not.toHaveBeenCalled();
@@ -238,18 +236,12 @@ test("the canonical Monitoring tab alone mounts both read-only status panels", (
   expect(fixtures.posthogRead).toHaveBeenCalledOnce();
 });
 
-test("the TED admin deep link mounts only the real watch view and local sound controls", () => {
-  expect(resolveIntegrationTab("?tab=agriculture")).toBe("agriculture");
-  expect(renderToStaticMarkup(<AdminIntegrations />)).not.toContain("TED local sound fixture");
-  expect(fixtures.tedRead).not.toHaveBeenCalled();
-  fixtures.search = "tab=agriculture";
+test("the defense watch tab is reachable and the agriculture tab is gone", () => {
+  expect(resolveIntegrationTab("?tab=defense")).toBe("defense");
+  expect(resolveIntegrationTab("?tab=agriculture")).toBe("channels");
+  fixtures.search = "tab=defense";
   const html = renderToStaticMarkup(<AdminIntegrations />);
-  expect(html).toContain('id="integration-tab-agriculture" aria-controls="integration-panel-agriculture" aria-selected="true"');
-  expect(html).toContain("Veille en pause");
-  expect(html).toContain("INRAE (France) et Teagasc (Irlande)");
-  expect(html).toContain("TED local sound fixture");
-  expect(html).toContain("Sources officielles par région");
-  expect(html).toContain("Consultation manuelle · non connectée");
-  expect(html).toContain("https://www.fao.org/unfao/procurement/en");
-  expect(fixtures.tedRead).toHaveBeenCalledTimes(1);
+  expect(html).toContain('id="integration-tab-defense" aria-controls="integration-panel-defense" aria-selected="true"');
+  expect(html).not.toContain('id="integration-tab-agriculture"');
 });
+

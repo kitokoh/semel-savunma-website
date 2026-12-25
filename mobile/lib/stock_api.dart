@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'app_update_policy.dart';
 
 class StockApi {
@@ -230,6 +231,114 @@ class StockApi {
     await _storage.write(key: _cookieKey, value: session);
     final data = response.data['result']?['data']?['json'];
     return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  /// Crée un compte client (e-mail + mot de passe) et ouvre la session.
+  Future<Map<String, dynamic>> signup({
+    required String email,
+    required String password,
+    String? name,
+    String? locale,
+  }) async {
+    final response = await _dio.post<dynamic>(
+      '/trpc/auth.signup',
+      data: jsonEncode({
+        'json': {
+          'email': email.trim(),
+          'password': password,
+          if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+          if (locale != null) 'locale': locale,
+        },
+      }),
+      options: Options(headers: {'Content-Type': 'application/json'}),
+    );
+    if (response.statusCode == null ||
+        response.statusCode! >= 400 ||
+        response.data is! Map ||
+        response.data['error'] != null) {
+      final message = _errorMessage(response.data) ?? '';
+      if (response.statusCode == 409 ||
+          message.toLowerCase().contains('already registered') ||
+          message.toLowerCase().contains('déjà')) {
+        throw const ApiException('emailTaken');
+      }
+      throw ApiException(message.isEmpty ? 'signUpFailed' : message);
+    }
+    final cookieHeaders = response.headers['set-cookie'] ?? const <String>[];
+    final session = cookieHeaders
+        .map((v) => v.split(';').first)
+        .where((v) => v.startsWith('$_cookieName='))
+        .firstOrNull;
+    if (session == null) {
+      throw const ApiException('signUpFailed');
+    }
+    await _storage.write(key: _cookieKey, value: session);
+    final data = response.data['result']?['data']?['json'];
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
+  /// Fournisseurs de connexion réellement configurés côté serveur.
+  /// Retourne une liste de `{id, label}` — vide si aucun n'est configuré.
+  Future<List<Map<String, String>>> fetchAuthProviders() async {
+    try {
+      final response = await _dio.get<dynamic>('/api/auth/providers');
+      final data = response.data;
+      if (data is! Map || data['providers'] is! List) return const [];
+      return (data['providers'] as List)
+          .whereType<Map>()
+          .map(
+            (p) => {
+              'id': p['id']?.toString() ?? '',
+              'label': p['label']?.toString() ?? '',
+            },
+          )
+          .where((p) => p['id']!.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Connexion via un fournisseur (Google, Facebook, Microsoft…).
+  ///
+  /// Ouvre le flux OAuth du site dans une vue système, récupère le code à
+  /// usage unique sur `semelclient://auth?code=…`, puis l'échange contre une
+  /// session (cookie stocké comme pour `login`).
+  Future<Map<String, dynamic>> socialLogin(String provider) async {
+    final startUrl =
+        '$baseUrl/api/auth/$provider/start?mobile=1';
+    final String resultUrl;
+    try {
+      resultUrl = await FlutterWebAuth2.authenticate(
+        url: startUrl,
+        callbackUrlScheme: 'semelclient',
+      );
+    } catch (_) {
+      throw const ApiException('socialLoginFailed');
+    }
+    final uri = Uri.tryParse(resultUrl);
+    final code = uri?.queryParameters['code'];
+    if (code == null || code.isEmpty) {
+      throw const ApiException('socialLoginFailed');
+    }
+    final response = await _dio.post<dynamic>(
+      '/api/auth/mobile/exchange',
+      data: jsonEncode({'code': code}),
+      options: Options(headers: {'Content-Type': 'application/json'}),
+    );
+    if (response.statusCode == null || response.statusCode! >= 400) {
+      throw const ApiException('socialLoginFailed');
+    }
+    final cookieHeaders = response.headers['set-cookie'] ?? const <String>[];
+    final session = cookieHeaders
+        .map((v) => v.split(';').first)
+        .where((v) => v.startsWith('$_cookieName='))
+        .firstOrNull;
+    if (session == null) {
+      throw const ApiException('socialLoginFailed');
+    }
+    await _storage.write(key: _cookieKey, value: session);
+    return <String, dynamic>{};
   }
 
   static String? _errorMessage(dynamic data) {

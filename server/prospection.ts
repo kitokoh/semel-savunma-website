@@ -33,7 +33,15 @@ const contactInput = z.object({
 const campaignInput = z.object({
   name: z.string().trim().min(1).max(160),
   brief: z.string().trim().max(2000).optional().nullable(),
+  /** Plafond d'envois par jour calendaire pour cette campagne. */
+  dailyLimit: z.number().int().min(1).max(5000).optional(),
 });
+
+/** Début du jour calendaire courant à Istanbul (UTC+3, sans heure d'été). */
+export function istanbulDayStart(now = new Date()): Date {
+  const shifted = new Date(now.getTime() + 3 * 3_600_000);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - 3 * 3_600_000);
+}
 
 function unavailable() {
   return new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "PROSPECTION_UNAVAILABLE" });
@@ -180,9 +188,16 @@ export const prospectionRouter = router({
       const counts = await db.select({
         campaignId: prospectContacts.campaignId, status: prospectContacts.status, count: sql<number>`count(*)::int`,
       }).from(prospectContacts).groupBy(prospectContacts.campaignId, prospectContacts.status);
+      const dayStart = istanbulDayStart();
+      const sentToday = await db.select({
+        campaignId: prospectContacts.campaignId, count: sql<number>`count(*)::int`,
+      }).from(prospectContacts)
+        .where(and(eq(prospectContacts.status, "sent"), sql`${prospectContacts.sentAt} >= ${dayStart.toISOString()}::timestamptz`))
+        .groupBy(prospectContacts.campaignId);
       return rows.map((campaign) => ({
         ...campaign,
         counts: Object.fromEntries(counts.filter((c) => c.campaignId === campaign.id).map((c) => [c.status, c.count])),
+        sentToday: sentToday.find((c) => c.campaignId === campaign.id)?.count ?? 0,
       }));
     } catch { throw unavailable(); }
   }),
@@ -190,7 +205,8 @@ export const prospectionRouter = router({
   createCampaign: adminProcedure.input(campaignInput).mutation(async ({ ctx, input }) => {
     try {
       const [row] = await db.insert(prospectCampaigns).values({
-        name: input.name, brief: input.brief ?? null, createdBy: ctx.user.id,
+        name: input.name, brief: input.brief ?? null,
+        dailyLimit: input.dailyLimit ?? 50, createdBy: ctx.user.id,
       }).returning();
       return row;
     } catch { throw unavailable(); }
@@ -199,7 +215,9 @@ export const prospectionRouter = router({
   updateCampaign: adminProcedure.input(campaignInput.extend({ id: z.uuid() })).mutation(async ({ input }) => {
     try {
       const [row] = await db.update(prospectCampaigns).set({
-        name: input.name, brief: input.brief ?? null, updatedAt: new Date(),
+        name: input.name, brief: input.brief ?? null,
+        ...(input.dailyLimit !== undefined ? { dailyLimit: input.dailyLimit } : {}),
+        updatedAt: new Date(),
       }).where(eq(prospectCampaigns.id, input.id)).returning();
       if (!row) throw new TRPCError({ code: "NOT_FOUND" });
       return row;
@@ -460,6 +478,22 @@ export const prospectionRouter = router({
  */
 export async function sendDueApproved(input: { scheduledOnly?:boolean; campaignId?: string; locale?: ProspectionLocale; limit?: number }) {
   const now = new Date();
+  // Plafond quotidien par campagne : on ne sélectionne que ce qui reste
+  // disponible aujourd'hui, et on s'arrête dès que le plafond est atteint.
+  const dayStart = istanbulDayStart(now);
+  const campaigns = await db.select({
+    id: prospectCampaigns.id, dailyLimit: prospectCampaigns.dailyLimit,
+  }).from(prospectCampaigns).where(input.campaignId ? eq(prospectCampaigns.id, input.campaignId) : undefined);
+  const sentTodayRows = await db.select({
+    campaignId: prospectContacts.campaignId, count: sql<number>`count(*)::int`,
+  }).from(prospectContacts)
+    .where(and(eq(prospectContacts.status, "sent"), sql`${prospectContacts.sentAt} >= ${dayStart.toISOString()}::timestamptz`))
+    .groupBy(prospectContacts.campaignId);
+  const remaining = new Map<string, number>();
+  for (const campaign of campaigns) {
+    const used = sentTodayRows.find((r) => r.campaignId === campaign.id)?.count ?? 0;
+    remaining.set(campaign.id, Math.max(0, campaign.dailyLimit - used));
+  }
   const rows = await db.select().from(prospectContacts).where(and(
     input.campaignId ? eq(prospectContacts.campaignId, input.campaignId) : undefined,
     eq(prospectContacts.status, "approved"),
@@ -469,7 +503,10 @@ export async function sendDueApproved(input: { scheduledOnly?:boolean; campaignI
   )).orderBy(prospectContacts.updatedAt,prospectContacts.id).limit(input.limit ?? 20);
   let sent = 0;
   let deferred = 0;
+  let limited = 0;
   for (const row of rows) {
+    const left = remaining.get(row.campaignId) ?? 0;
+    if (left <= 0) { limited += 1; continue; }
     if (!row.subject || !row.body || !row.approvedBy || !row.approvedAt ||
         /[\r\n\0]/.test(row.subject) || !emailSchema.safeParse(row.email).success) { deferred++; continue; }
     const claimed = await db.update(prospectContacts).set({status:"sending",updatedAt:new Date()})
@@ -508,13 +545,14 @@ export async function sendDueApproved(input: { scheduledOnly?:boolean; campaignI
         followUpCount, nextFollowUpAt: nextFollowUpDate(sentAt, followUpCount), updatedAt: sentAt,
       }).where(and(eq(prospectContacts.id,row.id),eq(prospectContacts.status,"sending")));
       sent += 1;
+      remaining.set(row.campaignId, left - 1);
     } catch (error) {
       await db.update(prospectContacts).set({
         status: "failed", error: "delivery_unconfirmed", updatedAt: new Date(),
       }).where(and(eq(prospectContacts.id,row.id),eq(prospectContacts.status,"sending")));
     }
   }
-  return { sent, attempted: rows.length, deferred };
+  return { sent, attempted: rows.length, deferred, limited };
 }
 
 /**
