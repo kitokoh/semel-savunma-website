@@ -86,6 +86,10 @@ export const clientPushRouter = router({
   preference: protectedProcedure.query(({ ctx }) => store.subscribed(ctx.user.id)),
   subscribe: protectedProcedure.input(z.boolean())
     .mutation(({ ctx, input }) => store.subscribe(ctx.user.id, input)),
+  // Consentement commercial explicite et révocable (#141).
+  marketingConsent: protectedProcedure.query(({ ctx }) => store.marketingConsent(ctx.user.id)),
+  setMarketingConsent: protectedProcedure.input(z.boolean())
+    .mutation(({ ctx, input }) => store.setMarketingConsent(ctx.user.id, input)),
   audience: superAdminProcedure.input(z.string().trim().max(100))
     .query(({ input }) => store.audience({ search: input })),
   history: superAdminProcedure.query(() => store.history()),

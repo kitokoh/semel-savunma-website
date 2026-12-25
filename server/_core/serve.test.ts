@@ -80,12 +80,12 @@ describe("which files the build hashed", () => {
 describe("informational sitemap", () => {
   it("advertises only the informational sitemap through robots GET and serves both URLs on HEAD", async () => {
     const app = appNow();
-    const headers = { host: "semelsavunma.com.tr" };
+    const headers = { host: "semelsavunma.com" };
     const robots = await app.request("/robots.txt", { headers });
     expect(robots.status).toBe(200);
     expect(robots.headers.get("content-type")).toMatch(/^text\/plain/);
     const advertised = (await robots.text()).split(/\r?\n/).filter((line) => /^sitemap:/i.test(line));
-    expect(advertised).toEqual(["Sitemap: https://semelsavunma.com.tr/sitemap-informations.xml"]);
+    expect(advertised).toEqual(["Sitemap: https://semelsavunma.com/sitemap-informations.xml"]);
 
     const paths = ["/robots.txt", new URL(advertised[0].slice("Sitemap: ".length)).pathname];
     for (const [index, pathname] of paths.entries()) {
@@ -99,7 +99,7 @@ describe("informational sitemap", () => {
 
   it("serves only canonical privacy and data-protection pages", async () => {
     const res = await appNow().request("/sitemap-informations.xml", {
-      headers: { host: "semelsavunma.com.tr" },
+      headers: { host: "semelsavunma.com" },
     });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toMatch(/^application\/xml/);
@@ -108,7 +108,7 @@ describe("informational sitemap", () => {
     expect(urls).toHaveLength(12);
     for (const locale of ["ar", "en", "fr", "ru", "tr", "uk"]) {
       for (const slug of ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"]) {
-        expect(urls).toContain("https://semelsavunma.com.tr/" + locale + "/yasal/" + slug);
+        expect(urls).toContain("https://semelsavunma.com/" + locale + "/yasal/" + slug);
       }
     }
     expect(xml).toContain('hreflang="x-default"');
@@ -116,42 +116,50 @@ describe("informational sitemap", () => {
   });
 });
 
-describe("neutral informational .com alias", () => {
-  const apex = "semelsavunma.com";
-  const canonical = "https://semelsavunma.com.tr";
+describe(".com.tr public web alias", () => {
+  const apex = "semelsavunma.com.tr";
+  const canonical = "https://semelsavunma.com";
   const sitemap = "/sitemap-informations.xml";
   const paths = [sitemap, ...["ar", "en", "fr", "ru", "tr", "uk"].flatMap((locale) =>
     ["gizlilik-ve-guvenlik", "kisisel-veriler-politikasi"].map((slug) => "/" + locale + "/yasal/" + slug),
   )];
 
   it.each([apex, "www." + apex].flatMap((host) => ["GET", "HEAD"].map((method) => [host, method])))(
-    "redirects only information paths for %s via %s",
+    "redirects public pages for %s via %s",
     async (host, method) => {
       const app = appNow();
-      for (const pathname of paths) {
+      for (const pathname of [...paths, "/tr/urunler", "/en/kurumsal"]) {
         const res = await app.request(pathname + "/?ref=private-fixture", { method, headers: { host } });
         expect(res.status, pathname).toBe(301);
-        expect(res.headers.get("Location"), pathname).toBe(canonical + pathname);
+        expect(res.headers.get("Location"), pathname).toBe(canonical + pathname + "/?ref=private-fixture");
       }
     },
   );
 
   it("does not use forwarded hosts, redirect other paths or redirect writes", async () => {
     const app = appNow();
-    for (const host of ["semelsavunma.com.tr", "www.semelsavunma.com.tr", "semelsavunma.com.example.test", "semelsavunma.com:8443"]) {
+    for (const host of ["semelsavunma.com", "www.semelsavunma.com", "semelsavunma.com.example.test", "semelsavunma.com:8443"]) {
       const res = await app.request(sitemap, { headers: { host, "x-forwarded-host": apex, forwarded: "host=" + apex } });
       expect(res.status, host).toBe(200);
       expect(res.headers.get("Location"), host).toBeNull();
     }
-    for (const pathname of ["/robots.txt", "/admin", "/sitemap-informations.xml/other", "/fr/yasal/gizlilik-ve-guvenlik//", "/fr/yasal/iptal-ve-iade", "/fr/yasal/gizlilik-ve-guvenlik%2f"]) {
+    for (const pathname of ["/api/health", "/trpc/user.me", "/app-storage/file.pdf", "/mobile-updates/v1/stock.json", "/media/order-file-access"]) {
       const res = await app.request(pathname, { headers: { host: apex } });
-      expect(res.headers.get("Location")?.startsWith(canonical) ?? false, pathname).toBe(false);
-      expect(res.headers.get("X-Robots-Tag"), pathname).toMatch(/noindex/);
+      expect(res.headers.get("Location"), pathname).toBeNull();
     }
     const write = await app.request(sitemap, { method: "POST", headers: { host: apex } });
     expect(write.headers.get("Location")).toBeNull();
     const overridingForward = await app.request(sitemap, { headers: { host: apex, "x-forwarded-host": "other.example.test" } });
     expect(overridingForward.headers.get("Location")).toBe(canonical + sitemap);
+  });
+});
+
+describe("canonical host selection", () => {
+  it("indexes only the .com host family and redirects public .com.tr pages", () => {
+    expect(serve.isCanonicalHost("semelsavunma.com")).toBe(true);
+    expect(serve.isCanonicalHost("www.semelsavunma.com")).toBe(true);
+    expect(serve.isCanonicalHost("semelsavunma.com.tr")).toBe(false);
+    expect(serve.isCanonicalHost("www.semelsavunma.com.tr")).toBe(false);
   });
 });
 

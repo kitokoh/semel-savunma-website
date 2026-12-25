@@ -110,7 +110,7 @@ export async function sendIntegrationTestEmail(to: string): Promise<EmailOutcome
 
 export async function sendOrderPhotoNotification(input: { to: string; customerName?: string | null; reference: string; orderId: string; locale?: string | null }): Promise<EmailOutcome> {
   const locale = toEmailLocale(input.locale);
-  const origin = env.config("SITE_URL", "https://semelsavunma.com.tr").replace(/\/$/, "");
+  const origin = env.config("SITE_URL", "https://semelsavunma.com").replace(/\/$/, "");
   const url = `${origin}/${locale}/hesabim/siparisler/${encodeURIComponent(input.orderId)}`;
   const [hello, title, text, open] = {
     fr: ["Bonjour", "Nouvelle photo d’expédition", "Connectez-vous à votre espace client pour consulter la photo de votre commande.", "Voir la commande"],

@@ -46,6 +46,9 @@ const ClientMobileApp = lazy(() => import("./pages/client/ClientMobileApp"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
+const AdminCustomerOrders = lazy(() => import("./pages/admin/AdminCustomerOrders"));
+const OfferAccept = lazy(() => import("./pages/OfferAccept"));
+const ProformaSign = lazy(() => import("./pages/ProformaSign"));
 const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
 const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
@@ -63,7 +66,6 @@ const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
 const AdminCommunication = lazy(() => import("./pages/admin/AdminCommunication"));
 const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox"));
 const AdminInboundRequests = lazy(() => import("./pages/admin/AdminInboundRequests"));
-const AdminAgriculturalProspecting = lazy(() => import("./pages/admin/AdminAgriculturalProspecting"));
 const AdminDefensePartsProspecting = lazy(() => import("./pages/admin/AdminDefensePartsProspecting"));
 const AdminProspectionModule = lazy(() => import("./pages/admin/AdminProspectionModule"));
 const AdminTerminology = lazy(() => import("./pages/admin/AdminTerminology"));
@@ -368,6 +370,13 @@ function LocalizedRoutes() {
             <AdminOrders />
           </AdminOnly>
         </Route>
+        <Route path="/admin/commandes-clients">
+          <AdminOnly>
+            <AdminCustomerOrders />
+          </AdminOnly>
+        </Route>
+        <Route path="/offre/:token" component={OfferAccept} />
+        <Route path="/proforma/:token" component={ProformaSign} />
         <Route path="/admin/urunler">
           <AdminOnly>
             <AdminProducts />
@@ -449,9 +458,6 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/demandes-entrantes">
           <AdminOnly><AdminInboundRequests /></AdminOnly>
-        </Route>
-        <Route path="/admin/prospection-agricole">
-          <AdminOnly><AdminAgriculturalProspecting /></AdminOnly>
         </Route>
         <Route path="/admin/prospection-pieces-detachees">
           <AdminOnly><AdminDefensePartsProspecting /></AdminOnly>

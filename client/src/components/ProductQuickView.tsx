@@ -116,6 +116,27 @@ function QuickViewDialog({ code, onClose, actions }: QuickViewProps & { code: st
                   {product.partNumber && <div className="col-span-2 border border-hairline p-3"><dt className="text-xs text-muted-foreground">P/N</dt><dd dir="ltr">{product.partNumber}</dd></div>}
                   {product.material && <div className="col-span-2 border border-hairline p-3"><dt className="text-xs text-muted-foreground">{t("adm.material")}</dt><dd dir="auto">{product.material}</dd></div>}
                 </dl>
+                {product.publicPrice && (
+                  <div className="border border-hairline bg-paper-2 p-3 text-sm">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs text-muted-foreground">{t("detail.price")}</span>
+                      <span className="font-mono font-semibold" dir="ltr">{product.publicPrice.amount} {product.publicPrice.currency}</span>
+                    </div>
+                    {(product.minOrderQty ?? 1) > 1 && (
+                      <div className="mt-2 border-t border-hairline pt-2">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-xs text-muted-foreground">{t("detail.sampleLabel")}</span>
+                          {product.publicPrice.sampleAmount ? (
+                            <span className="font-mono font-semibold" dir="ltr">{product.publicPrice.sampleAmount} {product.publicPrice.currency}</span>
+                          ) : (
+                            <span className="text-xs">{t("detail.sampleOnRequest")}</span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[0.6875rem] leading-relaxed text-muted-foreground">{t("detail.sampleSingleNote")}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {spec && <p className="whitespace-pre-wrap border-s-2 border-brand bg-paper-2 p-3 text-sm leading-relaxed">{spec}</p>}
                 {!!product.alternates?.length && <div><h3 className="mb-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("detail.alternates")}</h3><p className="font-mono text-xs" dir="ltr">{product.alternates.join(" · ")}</p></div>}
                 {!!product.attributes?.length && <div><h3 className="mb-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("detail.attributes")}</h3><dl className="space-y-1.5">{product.attributes.map((item, index) => <div key={`${item.label}-${index}`} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)] gap-3 border-b border-hairline py-1.5 text-xs"><dt className="text-muted-foreground">{item.label}</dt><dd dir="auto">{item.value}</dd></div>)}</dl></div>}

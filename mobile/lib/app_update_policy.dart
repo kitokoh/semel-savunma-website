@@ -1,4 +1,4 @@
-const canonicalUpdateHost = 'semelsavunma.com.tr';
+const canonicalUpdateHost = 'semelsavunma.com';
 
 enum AppUpdateStatus { unavailable, current, incompatible, available }
 

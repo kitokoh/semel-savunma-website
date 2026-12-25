@@ -1,18 +1,18 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { Activity, Bell, CloudDownload, ShieldCheck, Tractor, KeyRound, Mail, MessageCircle, Smartphone, Sparkles } from "lucide-react";
+import { Activity, Bell, CloudDownload, ShieldCheck, KeyRound, Mail, MessageCircle, Smartphone, Sparkles, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const integrationTabs = ["channels", "login", "backups", "ai-api", "monitoring", "agriculture", "defense"] as const;
+export const integrationTabs = ["channels", "login", "backups", "ai-api", "monitoring", "defense", "efatura"] as const;
 export type IntegrationTab = (typeof integrationTabs)[number];
 
 const area = {
-  agriculture: { icon: Tractor, border: "border-emerald-400/50 bg-emerald-400/10", badge: "bg-emerald-400/15 text-emerald-200" },
   defense: { icon: ShieldCheck, border: "border-sky-400/50 bg-sky-400/10", badge: "bg-sky-400/15 text-sky-200" },
   channels: { icon: Bell, border: "border-sky-400/50 bg-sky-400/10", badge: "bg-sky-400/15 text-sky-200" },
   login: { icon: KeyRound, border: "border-indigo-400/50 bg-indigo-400/10", badge: "bg-indigo-400/15 text-indigo-200" },
   backups: { icon: CloudDownload, border: "border-amber-400/50 bg-amber-400/10", badge: "bg-amber-400/15 text-amber-200" },
   "ai-api": { icon: Sparkles, border: "border-violet-400/50 bg-violet-400/10", badge: "bg-violet-400/15 text-violet-200" },
   monitoring: { icon: Activity, border: "border-emerald-400/50 bg-emerald-400/10", badge: "bg-emerald-400/15 text-emerald-200" },
+  efatura: { icon: FileText, border: "border-rose-400/50 bg-rose-400/10", badge: "bg-rose-400/15 text-rose-200" },
 } as const;
 
 export function resolveIntegrationTab(search: string): IntegrationTab {

@@ -131,7 +131,7 @@ export function DefensePartsTedIntegrationView({
     <h3 id="defense-ted-watch-title" className="font-display text-xl">{copy.title}</h3>
     <p className="text-sm leading-relaxed text-paper/85">{copy.intro}</p>
     <p className="text-sm text-paper/75">{copy.coverage} {copy.schedule}</p>
-    <a href="/admin/prospection-agricole#agricultural-tenders-title" className="inline-flex min-h-10 items-center text-sm text-brand-soft underline">{copy.guide}</a>
+    <a href="/admin/prospection-pieces-detachees" className="inline-flex min-h-10 items-center text-sm text-brand-soft underline">{copy.guide}</a>
     {statusLoading && !statusError ? <p role="status" className="text-sm">{copy.loading}</p> : !status ? <>
       <p role="alert" className="text-sm text-amber-200">{copy.unavailable}</p>
       <button type="button" className="btn btn--ghost btn--sm" onClick={refresh}>{copy.retry}</button>

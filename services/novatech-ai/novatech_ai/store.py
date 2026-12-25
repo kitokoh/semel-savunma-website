@@ -14,6 +14,12 @@ SCHEMA = [
         daily_limit INTEGER NOT NULL CHECK(daily_limit BETWEEN 1 AND 1000),
         active INTEGER NOT NULL DEFAULT 1
     )""",
+    """CREATE TABLE IF NOT EXISTS access_keys (
+        id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id),
+        name TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('operator','reviewer','reader')),
+        active INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS jobs (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id),
         operation TEXT NOT NULL, language TEXT NOT NULL, source TEXT NOT NULL,
@@ -82,6 +88,7 @@ class Store:
     def ready(self):
         with self.transaction() as conn:
             self.execute(conn, "SELECT id FROM tenants LIMIT 1").fetchall()
+            self.execute(conn, "SELECT id FROM access_keys LIMIT 1").fetchall()
 
     def create_tenant(self, name, daily_limit=50):
         name = name.strip()
@@ -99,7 +106,69 @@ class Store:
         with self.transaction() as conn:
             row = self.execute(conn, "SELECT id,name,daily_limit FROM tenants WHERE token_hash=? AND active=1",
                                (token_hash(token),)).fetchone()
-        return dict(row) if row else None
+            if row:
+                return dict(row) | {"role":"owner","actor":"tenant"}
+            row = self.execute(conn, """SELECT t.id,t.name,t.daily_limit,k.role,k.id AS key_id
+                FROM access_keys k JOIN tenants t ON k.tenant_id=t.id
+                WHERE k.token_hash=? AND k.active=1 AND t.active=1""",
+                (token_hash(token),)).fetchone()
+            return dict(row) | {"actor":"key:"+row["key_id"]} if row else None
+
+    def issue_key(self, tenant, name, role):
+        name = name.strip()
+        if not 1 <= len(name) <= 120 or role not in {"operator","reviewer","reader"}:
+            raise ValueError("Invalid key name or role")
+        kid, token = uuid.uuid4().hex, "nv_"+secrets.token_urlsafe(32)
+        with self.transaction(write=True) as conn:
+            if not self.execute(conn,"SELECT id FROM tenants WHERE id=? AND active=1",(tenant,)).fetchone():
+                raise NotFound("tenant_not_found")
+            self.execute(conn,"INSERT INTO access_keys(id,tenant_id,name,token_hash,role,created_at) VALUES(?,?,?,?,?,?)",
+                         (kid,tenant,name,token_hash(token),role,utc_now()))
+        return {"id":kid,"tenant_id":tenant,"name":name,"role":role,"token":token}
+
+    def list_keys(self, tenant):
+        with self.transaction() as conn:
+            return [dict(row) for row in self.execute(conn,
+                "SELECT id,name,role,active,created_at FROM access_keys WHERE tenant_id=? ORDER BY created_at,id",(tenant,))]
+
+    def change_key(self, tenant, kid, rotate=False):
+        token = "nv_"+secrets.token_urlsafe(32) if rotate else None
+        with self.transaction(write=True) as conn:
+            if rotate:
+                row = self.execute(conn,"UPDATE access_keys SET token_hash=? WHERE tenant_id=? AND id=? AND active=1",
+                                   (token_hash(token),tenant,kid))
+            else:
+                row = self.execute(conn,"UPDATE access_keys SET active=0 WHERE tenant_id=? AND id=? AND active=1",(tenant,kid))
+            if row.rowcount != 1:
+                raise NotFound("key_not_found")
+        return {"id":kid,"token":token} if rotate else {"id":kid,"revoked":True}
+
+    def rotate_owner(self, tenant):
+        token = "nv_"+secrets.token_urlsafe(32)
+        with self.transaction(write=True) as conn:
+            row = self.execute(conn,"UPDATE tenants SET token_hash=? WHERE id=? AND active=1",(token_hash(token),tenant))
+            if row.rowcount != 1:
+                raise NotFound("tenant_not_found")
+        return {"id":tenant,"token":token}
+
+    def purge(self, tenant, days, apply=False, now=None):
+        """Explicit, tenant-scoped retention of terminal jobs only."""
+        if type(days) is not int or not 7 <= days <= 3650:
+            raise ValueError("Retention must be 7 to 3650 days")
+        now = utc_now() if now is None else now
+        with self.transaction(write=apply) as conn:
+            if not self.execute(conn,"SELECT id FROM tenants WHERE id=?",(tenant,)).fetchone():
+                raise NotFound("tenant_not_found")
+            query = """SELECT id FROM jobs WHERE tenant_id=? AND updated_at<?
+                AND status IN ('approved','rejected','canceled','failed')"""
+            if apply and self.pg:
+                query += " FOR UPDATE"
+            rows = list(self.execute(conn,query,(tenant,now-days*86400)))
+            if apply:
+                for row in rows:
+                    self.execute(conn,"DELETE FROM events WHERE job_id=?",(row["id"],))
+                    self.execute(conn,"DELETE FROM jobs WHERE tenant_id=? AND id=?",(tenant,row["id"]))
+            return {"tenant_id":tenant,"eligible":len(rows),"deleted":len(rows) if apply else 0}
 
     def _event(self, conn, job, now, action, actor):
         seq = self.execute(conn, "SELECT COALESCE(MAX(sequence),0)+1 AS n FROM events WHERE job_id=?", (job,)).fetchone()["n"]
@@ -121,7 +190,7 @@ class Store:
         result["result"] = json.loads(row["result"]) if row["result"] else None
         return result
 
-    def submit(self, tenant, req, now=None):
+    def submit(self, tenant, req, now=None, actor="tenant"):
         now = utc_now() if now is None else now
         with self.transaction(write=True) as conn:
             # Serialize submissions per tenant, including quota and idempotency checks.
@@ -144,7 +213,7 @@ class Store:
                       status,created_at,updated_at,available_at) VALUES(?,?,?,?,?,?,?,'queued',?,?,?)""",
                          (jid, tenant, req.operation, req.language, req.source, req.idempotency_key, req.digest(),
                           now, now, max(now, req.available_at or now)))
-            self._event(conn, jid, now, "queued", "tenant")
+            self._event(conn, jid, now, "queued", actor)
             return self.public(self._get(conn, tenant, jid)), True
 
     def get(self, tenant, jid):
@@ -208,7 +277,7 @@ class Store:
             self._event(conn,row["id"],now,status,"worker")
             return True
 
-    def decide(self, tenant, jid, decision, now=None):
+    def decide(self, tenant, jid, decision, now=None, actor="tenant"):
         now = utc_now() if now is None else now
         targets = {"approve": "approved", "reject": "rejected", "cancel": "canceled"}
         if decision not in targets:
@@ -223,6 +292,6 @@ class Store:
                 raise Conflict("invalid_state_transition")
             self.execute(conn, """UPDATE jobs SET status=?,updated_at=?,lease_token=NULL,lease_until=NULL WHERE id=?""",
                          (target,now,jid))
-            self._event(conn,jid,now,target,"tenant")
+            self._event(conn,jid,now,target,actor)
             return self.public(self._get(conn,tenant,jid))
 

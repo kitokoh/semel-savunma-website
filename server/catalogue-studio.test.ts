@@ -61,3 +61,30 @@ describe("catalogue studio", () => {
     await expect(prepareCataloguePhoto({image,codes,labels:false},"fake","gpt-image-2")).rejects.toThrow("CATALOGUE_PREVIEW_UNAVAILABLE");
   });
 });
+
+describe("atelier photo — validation humaine (#148)", () => {
+  it("interrompt une recherche ambiguë pour choix explicite", async () => {
+    const { classifyLookup } = await import("./services/catalogue-photo");
+    const one = classifyLookup("2520-01-061-5766", [{ id: "a", code: "A", nameTr: "A", available: true }]);
+    expect(one.ambiguous).toBe(false);
+    expect(one.needsChoice).toBe(false);
+    const two = classifyLookup("2520-01-061-5766", [
+      { id: "a", code: "A", nameTr: "A", available: true },
+      { id: "b", code: "B", nameTr: "B", available: true },
+    ]);
+    expect(two.ambiguous).toBe(true);
+    expect(two.needsChoice).toBe(true);
+    const none = classifyLookup("2520-01-061-5766", []);
+    expect(none.needsChoice).toBe(true);
+  });
+
+  it("trace l'approbation humaine et conserve l'original", async () => {
+    const { approvalTrace } = await import("./services/catalogue-photo");
+    const trace = approvalTrace({ actorId: "u1", actorEmail: "admin@example.com",
+      codes: ["2520-01-061-5766"], digest: "a".repeat(32), approvedAt: new Date("2026-12-25T10:00:00Z") });
+    expect(trace.originalKept).toBe(true);
+    expect(trace.approvedAt).toBe("2026-12-25T10:00:00.000Z");
+    expect(() => approvalTrace({ actorId: "u1", actorEmail: "a@b.c", codes: [], digest: "a".repeat(32) })).toThrow();
+    expect(() => approvalTrace({ actorId: "u1", actorEmail: "a@b.c", codes: ["X"], digest: "bad" })).toThrow();
+  });
+});

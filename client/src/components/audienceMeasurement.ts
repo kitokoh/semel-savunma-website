@@ -7,7 +7,7 @@ let lastPage: string | undefined;
 
 /** Never queue private routes, form parameters, URL fragments or login links. */
 export function publicPage({ origin, pathname }: Page) {
-  if (origin !== "https://semelsavunma.com.tr" && origin !== "https://www.semelsavunma.com.tr") return;
+  if (origin !== "https://semelsavunma.com" && origin !== "https://www.semelsavunma.com") return;
   if (!/^\/(tr|fr|ar|en|ru|uk)(\/(kurumsal|kabiliyetler|urunler|iletisim|blog|yasal|urun)(\/[\w.-]+)?)?\/?$/.test(pathname)) return;
   return origin + pathname;
 }
@@ -21,7 +21,7 @@ function forgetCookies() {
   for (const part of document.cookie.split(";")) {
     const name = part.trim().split("=")[0];
     if (name !== "_ga" && name !== "_ga_CW04C11105") continue;
-    for (const domain of ["", "; Domain=semelsavunma.com.tr", "; Domain=www.semelsavunma.com.tr"]) {
+    for (const domain of [""]) {
       document.cookie = name + "=; Path=/; Max-Age=0" + domain;
     }
   }

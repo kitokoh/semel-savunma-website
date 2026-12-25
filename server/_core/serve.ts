@@ -9,7 +9,6 @@ import {
   renderNotFoundPage,
   robotsTxt,
   informationalSitemapXml,
-  informationalAliasPath,
   sitemapXml,
   sitemapFile,
   llmsTxt,
@@ -106,7 +105,7 @@ export function cacheControlFor(file: string, hashed: Set<string> | null): strin
 const CANONICAL_HOST = new URL(SITE_URL).host.toLowerCase();
 
 /**
- * Le site n'a qu'une adresse canonique (`semelsavunma.com.tr`). Quand il répond
+ * Le site n'a qu'une adresse canonique (`semelsavunma.com`). Quand il répond
  * aussi sur une autre — URL de préversion, IP, proxy interne — cette copie est
  * un doublon complet du site, et Google peut la choisir à la place de l'original
  * : deux jeux d'URL pour le même contenu, des signaux divisés, des canonical qui
@@ -127,9 +126,12 @@ export function mountClient(app: Hono): void {
   app.use("*", async (c, next) => {
     if (c.req.method === "GET" || c.req.method === "HEAD") {
       const host = c.req.header("host")?.toLowerCase().replace(/:443$/, "");
-      if (host === "semelsavunma.com" || host === "www.semelsavunma.com") {
-        const target = informationalAliasPath(new URL(c.req.url).pathname);
-        if (target) return c.redirect("https://semelsavunma.com.tr" + target, 301);
+      const path = new URL(c.req.url).pathname;
+      const legacyApi = /^\/(?:api|trpc|app-storage|mobile-updates)(?:\/|$)/.test(path)
+        || path === "/media/order-file-access";
+      if (!legacyApi && (host === "semelsavunma.com.tr" || host === "www.semelsavunma.com.tr")) {
+        const url = new URL(c.req.url);
+        return c.redirect("https://semelsavunma.com" + url.pathname + url.search, 301);
       }
     }
     await next();

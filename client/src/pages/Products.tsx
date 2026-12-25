@@ -473,6 +473,18 @@ export default function Products() {
                                 <dd className="line-clamp-2">{pickLocalized(p, "spec", locale)}</dd>
                               </div>
                             )}
+                            {p.publicPrice && (
+                              <div className="flex gap-1.5">
+                                <dt>{t("detail.price")}</dt>
+                                <dd className="font-mono font-semibold text-ink" dir="ltr">{p.publicPrice.amount} {p.publicPrice.currency}</dd>
+                              </div>
+                            )}
+                            {(p.minOrderQty ?? 1) > 1 && (
+                              <div className="flex gap-1.5">
+                                <dt>{t("detail.minOrder")}</dt>
+                                <dd className="font-medium text-ink">{p.minOrderQty}</dd>
+                              </div>
+                            )}
                           </dl>
 
                           <div className="mt-4 flex items-center justify-between gap-2 border-t border-hairline pt-3">

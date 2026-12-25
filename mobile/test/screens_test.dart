@@ -297,20 +297,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('SEM-01'));
     await tester.pumpAndSettle();
-    expect(find.text('Historique de la commande'), findsOneWidget);
-    expect(find.text('Expédiée'), findsOneWidget);
-    Navigator.pop(tester.element(find.text('Historique de la commande')));
+    expect(find.text('Suivi de la commande'), findsWidgets);
+    expect(find.textContaining('Expédiée'), findsOneWidget);
+    Navigator.pop(tester.element(find.text('Suivi de la commande').first));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nouvelle commande'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'REF');
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byIcon(Icons.search).last);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), '3');
-    await tester.ensureVisible(find.text('Passer la commande'));
-    await tester.tap(find.text('Passer la commande'));
+    await tester.tap(find.textContaining('Suivant'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '3');
+    await tester.tap(find.text('Vérifier la commande'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmer la commande'));
     await tester.pumpAndSettle();
     expect(api.submitted, {
       'items': [

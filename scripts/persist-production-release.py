@@ -26,7 +26,7 @@ def update_env_file(path: Path, version: str, commit: str) -> None:
     original = path.stat()
     lines = path.read_text(encoding="utf-8").splitlines()
     values = {
-        "SITE_URL": "https://semelsavunma.com.tr",
+        "SITE_URL": "https://semelsavunma.com",
         "APP_VERSION": version,
         "COMMIT_SHA": commit,
     }

@@ -156,7 +156,7 @@ jobs:
           python3 scripts/persist-production-release.py v2026.12.19-test 0123456789abcdef0123456789abcdef01234567 --file "$test_env"
           grep -Fx 'POSTGRES_PASSWORD=keep-this-secret' "$test_env"
           grep -Fx 'CUSTOM_SETTING=preserve-me' "$test_env"
-          grep -Fx 'SITE_URL=https://semelsavunma.com.tr' "$test_env"
+          grep -Fx 'SITE_URL=https://semelsavunma.com' "$test_env"
           grep -Fx 'APP_VERSION=v2026.12.19-test' "$test_env"
           grep -Fx 'COMMIT_SHA=0123456789abcdef0123456789abcdef01234567' "$test_env"
           test "$(grep -c '^APP_VERSION=' "$test_env")" -eq 1
@@ -187,7 +187,7 @@ jobs:
           java-version: '17'
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           cache: true
@@ -241,12 +241,12 @@ jobs:
           --dart-define=SEMEL_APP_FLAVOR=stock
           --dart-define=APP_VERSION=${{ github.ref_name }}
           --dart-define=APP_BUILD_NUMBER=${{ github.run_number }}
-          --dart-define=API_BASE_URL=https://semelsavunma.com.tr
+          --dart-define=API_BASE_URL=https://semelsavunma.com
           --dart-define=SESSION_COOKIE_NAME=app_session_app
 
       - name: Build Client APK
         working-directory: mobile
-        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com.tr --dart-define=SESSION_COOKIE_NAME=app_session_app
+        run: flutter build apk --release --flavor client --build-number=${{ github.run_number }} --dart-define=SEMEL_APP_FLAVOR=client --dart-define=APP_VERSION=${{ github.ref_name }} --dart-define=APP_BUILD_NUMBER=${{ github.run_number }} --dart-define=API_BASE_URL=https://semelsavunma.com --dart-define=SESSION_COOKIE_NAME=app_session_app
       - name: Check both APKs before signing
         run: |
           mkdir candidate
@@ -578,7 +578,7 @@ jobs:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
-          origin=https://semelsavunma.com.tr
+          origin=https://semelsavunma.com
           curl -fsS --retry 3 --max-time 20 "$origin/api/health" | tee /tmp/semel-domain-health.json
           jq -e --arg sha "$EXPECTED_COMMIT" '.ok == true and .db.status == "ok" and .version.commit == $sha' /tmp/semel-domain-health.json
           curl -fsSL --max-time 25 "$origin/fr/blog" -o /tmp/semel-blog.html

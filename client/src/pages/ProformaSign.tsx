@@ -1,0 +1,69 @@
+import { useState } from "react";
+import { useParams } from "wouter";
+import { trpc } from "@/_core/trpc";
+import { Brand } from "@/components/SiteHeader";
+
+const COPY = {
+  fr: { title: "Signer la proforma", intro: "Vérifiez les lignes puis signez la proforma pour confirmer votre commande.", name: "Nom du signataire", sign: "Signer la proforma", signing: "Signature…", signed: "Proforma signée. Nous émettrons votre facture.", already: "Cette proforma a déjà été signée.", invalid: "Lien invalide ou expiré.", total: "Total", ref: "Référence", qty: "Qté", unit: "P.U." },
+  en: { title: "Sign the proforma", intro: "Review the lines then sign the proforma to confirm your order.", name: "Signatory name", sign: "Sign the proforma", signing: "Signing…", signed: "Proforma signed. We will issue your invoice.", already: "This proforma has already been signed.", invalid: "Invalid or expired link.", total: "Total", ref: "Reference", qty: "Qty", unit: "Unit price" },
+  tr: { title: "Proformayı imzala", intro: "Satırları kontrol edip siparişinizi onaylamak için proformayı imzalayın.", name: "İmzalayanın adı", sign: "Proformayı imzala", signing: "İmzalanıyor…", signed: "Proforma imzalandı. Faturanızı düzenleyeceğiz.", already: "Bu proforma zaten imzalandı.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", ref: "Referans", qty: "Adet", unit: "Birim fiyat" },
+  ar: { title: "توقيع الفاتورة المبدئية", intro: "راجع البنود ثم وقّع الفاتورة المبدئية لتأكيد طلبك.", name: "اسم الموقّع", sign: "توقيع الفاتورة المبدئية", signing: "جارٍ التوقيع…", signed: "تم توقيع الفاتورة المبدئية. سنصدر فاتورتك.", already: "تم توقيع هذه الفاتورة المبدئية بالفعل.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة" },
+  ru: { title: "Подписать проформу", intro: "Проверьте позиции и подпишите проформу, чтобы подтвердить заказ.", name: "Имя подписанта", sign: "Подписать проформу", signing: "Подписание…", signed: "Проформа подписана. Мы выставим счёт.", already: "Эта проформа уже подписана.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", ref: "Артикул", qty: "Кол-во", unit: "Цена" },
+  uk: { title: "Підписати проформу", intro: "Перевірте позиції та підпишіть проформу, щоб підтвердити замовлення.", name: "Ім'я підписанта", sign: "Підписати проформу", signing: "Підписання…", signed: "Проформу підписано. Ми виставимо рахунок.", already: "Цю проформу вже підписано.", invalid: "Недійсне або прострочене посилання.", total: "Разом", ref: "Артикул", qty: "К-сть", unit: "Ціна" },
+} as const;
+
+export default function ProformaSign() {
+  const params = useParams<{ token: string }>();
+  const token = params.token ?? "";
+  const [name, setName] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const info = trpc.customerOrders.byToken.useQuery({ token }, { enabled: token.length >= 20 });
+  const sign = trpc.customerOrders.signProforma.useMutation({
+    onSuccess: (r) => { if (r.ok) setDone(true); else setError(r.error); },
+    onError: (e) => setError(e.message),
+  });
+  const locale = (info.data?.order.locale ?? "fr") as keyof typeof COPY;
+  const c = COPY[locale] ?? COPY.fr;
+
+  if (info.isLoading) return <main className="mx-auto max-w-2xl p-8"><Brand /><p className="mt-6 text-sm">…</p></main>;
+  if (info.isError || !info.data) return <main className="mx-auto max-w-2xl p-8"><Brand /><p className="mt-6 text-sm text-red-300">{c.invalid}</p></main>;
+
+  const d = info.data;
+  const total = d.order.items.reduce((s, l) => s + (Number(l.unitPrice) || 0) * l.quantity, 0).toFixed(2);
+  const already = Boolean(d.signedAt) || done;
+
+  return (
+    <main className="mx-auto max-w-2xl p-8 text-paper">
+      <Brand />
+      <h1 className="mt-6 font-display text-2xl">{c.title}</h1>
+      <p className="mt-2 text-sm text-paper/70">{c.intro}</p>
+      <p className="mt-4 font-mono text-xs text-paper/50" dir="ltr">{d.number} · {d.order.reference}</p>
+      <table className="mt-4 w-full border-collapse text-sm">
+        <thead><tr className="text-xs text-paper/50"><th className="p-2 text-start">{c.ref}</th><th className="p-2 text-start">{c.qty}</th><th className="p-2 text-start">{c.unit}</th></tr></thead>
+        <tbody>
+          {d.order.items.map((l, i) => (
+            <tr key={i} className="border-t border-paper/10">
+              <td className="p-2"><span className="font-mono text-xs" dir="ltr">{l.productCode}</span> · {l.productName}</td>
+              <td className="p-2">{l.quantity}</td>
+              <td className="p-2">{l.unitPrice} {d.order.currency}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-end text-lg font-semibold">{c.total} : {d.amount ?? total} {d.currency ?? d.order.currency}</p>
+
+      {already ? (
+        <p className="mt-6 border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">{d.signedAt ? c.already : c.signed}</p>
+      ) : (
+        <form className="mt-6 grid gap-3" onSubmit={(e) => { e.preventDefault(); setError(null); sign.mutate({ token, name }); }}>
+          <label className="text-xs text-paper/60">{c.name}
+            <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+          </label>
+          <button type="submit" disabled={sign.isPending} className="btn btn--primary">{sign.isPending ? c.signing : c.sign}</button>
+          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+        </form>
+      )}
+    </main>
+  );
+}

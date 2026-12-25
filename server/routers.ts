@@ -3,7 +3,6 @@ import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
-import { agricultureTedRouter } from "./admin-agriculture-ted";
 import { defensePartsTedRouter } from "./admin-defense-parts-ted";
 import { prospectionRouter } from "./prospection";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
@@ -19,6 +18,7 @@ import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
+import { customerOrdersRouter } from "./customer-orders-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -245,6 +245,8 @@ const productInput = z.object({
   specUk: z.string().max(300).nullish(),
   imageKey: z.string().max(300).nullish(),
   active: z.boolean().optional(),
+  /** Quantité minimum de commande : 1 = pas de minimum, 1 seul = échantillon/numune. */
+  minOrderQty: z.number().int().min(1).max(9999).optional(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
@@ -273,7 +275,8 @@ const productsRouter = router({
     .input(z.object({ ids: z.array(z.uuid()).max(100) }))
     .query(async ({ input }) => {
       const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
-      return rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
+      const active = rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
+      return q.withPublicPrices(active);
     }),
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
@@ -699,14 +702,20 @@ const commercialPricesRouter = router({
     amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/),
     currency: z.enum(["EUR", "TRY", "USD", "GBP"]),
     validFrom: z.iso.date(), validUntil: z.iso.date().nullish(), note: z.string().trim().max(1000).nullish(),
+    /** Prix affiché dans le catalogue public. Faux par défaut. */
+    publicVisible: z.boolean().optional(),
+    /** Prix échantillon/numune (quantité 1 sous le minimum), optionnel. */
+    sampleAmount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/).nullish(),
   }).refine((v) => !v.validUntil || v.validUntil >= v.validFrom, { message: "La fin de validité doit être postérieure au début." }))
     .mutation(async ({ ctx, input }) => {
       if (Number(input.amount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix doit être supérieur à zéro." });
+      if (input.sampleAmount != null && Number(input.sampleAmount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix échantillon doit être supérieur à zéro." });
       try {
         const row = await q.createProductPrice({ ...input, createdBy: ctx.user.id });
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence catalogue introuvable." });
         await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "price.create", entity: "product_price", entityId: row.id,
-          after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil } });
+          after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil,
+            publicVisible: input.publicVisible ?? false, sampleAmount: input.sampleAmount ?? null } });
         return row;
       } catch (error) {
         if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
@@ -736,7 +745,7 @@ const quotesRouter = router({
       ...input,
       productCode: only?.code ?? null,
       quantity: only ? String(only.quantity) : null,
-      message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}`)].filter(Boolean).join("\n"),
+      message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}` + (p.minOrderQty && p.quantity < p.minOrderQty ? ` (échantillon/numune — minimum ${p.minOrderQty})` : ""))].filter(Boolean).join("\n"),
     } : input;
     const receiptOnly = !parts.length && input.contactReceipt === true;
     const row = await q.createQuote(request, parts, receiptOnly);
@@ -1314,7 +1323,7 @@ const integrationsRouter = router({
     .mutation(({ input }) => setProductionBackupEnabled(input.enabled)),
   status: adminProcedure.query(() => listIntegrationStatuses()),
   save: superAdminProcedure.input(z.object({
-    provider: z.enum(["resend", "whatsapp", "firebase"]),
+    provider: z.enum(["resend", "whatsapp", "firebase", "efatura"]),
     secret: z.string().max(8000).optional(),
     clearSecret: z.boolean().optional(),
     settings: z.record(z.string().max(80), z.string().max(500)),
@@ -1455,6 +1464,7 @@ export const appRouter = router({
   returns: returnsRouter,
   support: supportRouter,
   orders: ordersRouter,
+  customerOrders: customerOrdersRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
@@ -1463,7 +1473,6 @@ export const appRouter = router({
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
-  agricultureTed: agricultureTedRouter,
   defensePartsTed: defensePartsTedRouter,
   prospection: prospectionRouter,
   oauth: oauthAdminRouter,

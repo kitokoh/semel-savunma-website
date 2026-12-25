@@ -1,6 +1,7 @@
 """HTTP gateway. Application tokens stay on the calling backend."""
 from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+from pathlib import Path
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
@@ -51,7 +52,7 @@ class BodyLimit:
         await self.app(scope,buffered,send)
 
 def create_app(store=None):
-    app = FastAPI(title="Novatech AI", version="0.1.0", description="Private civil document processing")
+    app = FastAPI(title="Novatech AI", version="0.2.0", description="Private civil document processing")
     app.add_middleware(BodyLimit)
     db = store or Store(Settings.load().database_url)
 
@@ -74,6 +75,35 @@ def create_app(store=None):
             raise HTTPException(401,"unauthorized",headers={"WWW-Authenticate":"Bearer"})
         return account
 
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith(("/v1/", "/console")):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Content-Security-Policy"] = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+        return response
+
+    def require_role(account, allowed):
+        if account["role"] not in allowed:
+            raise HTTPException(403,"role_forbidden")
+
+    console = Path(__file__).parent / "console"
+
+    @app.get("/console/", include_in_schema=False)
+    def console_page():
+        return FileResponse(console/"index.html",media_type="text/html")
+
+    @app.get("/console/app.js", include_in_schema=False)
+    def console_js():
+        return FileResponse(console/"app.js",media_type="text/javascript")
+
+    @app.get("/console/style.css", include_in_schema=False)
+    def console_css():
+        return FileResponse(console/"style.css",media_type="text/css")
+
     @app.get("/health")
     def health():
         return {"status":"ok"}
@@ -89,12 +119,14 @@ def create_app(store=None):
     @app.get("/v1/capabilities")
     def capabilities(account=Depends(tenant)):
         return {"operations":list(OPERATIONS),"languages":list(LANGUAGES),
-                "daily_limit":account["daily_limit"],"provider":"ollama","external_enabled":False}
+                "daily_limit":account["daily_limit"],"role":account["role"],"tenant":account["name"],
+                "provider":"ollama","external_enabled":False}
 
     @app.post("/v1/jobs")
     def submit(data: JobInput, account=Depends(tenant)):
+        require_role(account,{"owner","operator"})
         req = Request.parse(data.model_dump())
-        job, created = db.submit(account["id"],req)
+        job, created = db.submit(account["id"],req,actor=account["actor"])
         return JSONResponse(job,status_code=201 if created else 200)
 
     @app.get("/v1/jobs")
@@ -107,7 +139,9 @@ def create_app(store=None):
 
     @app.post("/v1/jobs/{jid}/decision")
     def decide(jid: str,data: Decision,account=Depends(tenant)):
-        return db.decide(account["id"],jid,data.decision)
+        allowed = {"owner","operator","reviewer"} if data.decision == "cancel" else {"owner","reviewer"}
+        require_role(account,allowed)
+        return db.decide(account["id"],jid,data.decision,actor=account["actor"])
 
     return app
 

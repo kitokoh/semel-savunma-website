@@ -18,7 +18,7 @@ class StockApi {
               (baseUrl ??
                       const String.fromEnvironment(
                         'API_BASE_URL',
-                        defaultValue: 'https://semelsavunma.com.tr',
+                        defaultValue: 'https://semelsavunma.com',
                       ))
                   .replaceFirst(RegExp(r'/$'), ''),
           connectTimeout: const Duration(seconds: 12),

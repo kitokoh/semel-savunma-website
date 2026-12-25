@@ -8,8 +8,8 @@ import { AdminShell } from "./AdminDashboard";
 import LocalMailDraftSettings from "./LocalMailDraftSettings";
 import MailDraftEditorialSettings, { mailDraftTabCopy } from "./MailDraftEditorialSettings";
 import ProductionBackupPanel, { productionBackupTabLabel } from "./ProductionBackupPanel";
-import AgriculturalTedIntegration, { agriculturalTedTabLabel } from "./AgriculturalTedIntegration";
 import DefensePartsTedIntegration, { defensePartsTedTabLabel } from "./DefensePartsTedIntegration";
+import EfaturaIntegration, { efaturaTabLabel } from "./EfaturaIntegration";
 import MonitoringIntegrationsPanel, { monitoringTabLabel } from "./MonitoringIntegrationsPanel";
 import {
   IntegrationChannelCard, IntegrationTabs, NotificationJumpLinks, integrationChannelGrid,
@@ -74,11 +74,11 @@ export default function AdminIntegrations() {
   const activeTab = resolveIntegrationTab(useSearch());
   const aiTab = mailDraftTabCopy(locale);
   const tabLabel = (tab:IntegrationTab) => tab === "channels" ? copy.title : tab === "login" ? loginCopy.tab
-    : tab === "backups" ? productionBackupTabLabel(locale) : tab === "monitoring" ? monitoringTabLabel(locale) : tab === "agriculture" ? agriculturalTedTabLabel(locale) : tab === "defense" ? defensePartsTedTabLabel(locale) : aiTab.tab;
+    : tab === "backups" ? productionBackupTabLabel(locale) : tab === "monitoring" ? monitoringTabLabel(locale) : tab === "defense" ? defensePartsTedTabLabel(locale) : tab === "efatura" ? efaturaTabLabel(locale) : aiTab.tab;
   function setActiveTab(tab: IntegrationTab) {
     navigate(tab === "channels" ? "/admin/integrations" : `/admin/integrations?tab=${tab}`, { replace: true });
   }
-  const save = trpc.integrations.save.useMutation({onSuccess:(_,input)=>{setDraft((v)=>({...v,[input.provider]:{...v[input.provider],secret:"",clearSecret:false}}));setMessage((v)=>({...v,[input.provider]:copy.saved}));void utils.integrations.status.invalidate();},onError:(e,input)=>setMessage((v)=>({...v,[input.provider]:e.message}))});
+  const save = trpc.integrations.save.useMutation({onSuccess:(_,input)=>{if(input.provider==="efatura"){void utils.integrations.status.invalidate();return;}const p=input.provider as Provider;setDraft((v)=>({...v,[p]:{...v[p],secret:"",clearSecret:false}}));setMessage((v)=>({...v,[p]:copy.saved}));void utils.integrations.status.invalidate();},onError:(e,input)=>{if(input.provider==="efatura")return;const p=input.provider as Provider;setMessage((v)=>({...v,[p]:e.message}));}});
   const testEmail=trpc.integrations.testEmail.useMutation({onSuccess:(r)=>setMessage(v=>({...v,resend:r.sent?"E-mail de test envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,resend:e.message}))});
   const testWa=trpc.integrations.testWhatsApp.useMutation({onSuccess:(r)=>setMessage(v=>({...v,whatsapp:r.sent?"Message WhatsApp envoyé.":r.detail??"Échec de l’envoi."})),onError:e=>setMessage(v=>({...v,whatsapp:e.message}))});
   const testFcm = trpc.integrations.testPush.useMutation({
@@ -120,7 +120,7 @@ export default function AdminIntegrations() {
       {activeTab === "ai-api" && <p className="mb-4 max-w-3xl text-sm leading-relaxed text-paper/70">{aiTab.top}</p>}
       {activeTab === "backups" ? <ProductionBackupPanel /> : activeTab === "login" ? <LoginProvidersSection copy={loginCopy} />
         : activeTab === "ai-api" ? <><MailDraftEditorialSettings /><LocalMailDraftSettings /></>
-        : activeTab === "monitoring" ? <MonitoringIntegrationsPanel /> : activeTab === "agriculture" ? <AgriculturalTedIntegration /> : activeTab === "defense" ? <DefensePartsTedIntegration /> : (
+        : activeTab === "monitoring" ? <MonitoringIntegrationsPanel /> : activeTab === "defense" ? <DefensePartsTedIntegration /> : activeTab === "efatura" ? <EfaturaIntegration /> : (
         <div className="space-y-4">
           <p className="max-w-3xl text-sm leading-relaxed text-paper/70">{copy.intro}</p>
           {!status.isLoading && <NotificationJumpLinks locale={locale}

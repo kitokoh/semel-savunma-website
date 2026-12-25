@@ -36,6 +36,14 @@ class PostgresTest(unittest.TestCase):
                 claim=next(x for x in claims if x)
                 self.assertTrue(store.finish(claim,{"text":"done","warnings":[]},now=102))
                 self.assertEqual(store.decide(a["id"],jid,"approve",now=103)["status"],"approved")
+                key=store.issue_key(a["id"],"Reviewer","reviewer")
+                self.assertEqual(store.authenticate(key["token"])["role"],"reviewer")
+                new=store.change_key(a["id"],key["id"],rotate=True)
+                self.assertIsNone(store.authenticate(key["token"]))
+                self.assertEqual(store.authenticate(new["token"])["id"],a["id"])
+                self.assertEqual(store.purge(a["id"],7,now=7*86400+200)["eligible"],1)
+                self.assertEqual(store.purge(a["id"],7,apply=True,now=7*86400+200)["deleted"],1)
+                with self.assertRaises(NotFound): store.get(a["id"],jid)
             finally:
                 admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 

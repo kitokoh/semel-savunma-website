@@ -5,7 +5,7 @@ import { readIntegration } from "./integration-settings";
 // Only pre-approved public copy. Never import customers, quotes or orders.
 const campaigns = {
   greetings: ["İyi yıllar · Bonne année", "Semel Savunma vous souhaite une excellente année. Mutlu yıllar!"],
-  news: ["Semel Savunma · Actualités", "Retrouvez nos actualités sur https://semelsavunma.com.tr/fr/blog"],
+  news: ["Semel Savunma · Actualités", "Retrouvez nos actualités sur https://semelsavunma.com/fr/blog"],
 };
 export const campaignInput = z.object({template:z.enum(["greetings","news"])}).strict();
 export function broadcast(input: z.infer<typeof campaignInput>, segment: string) {

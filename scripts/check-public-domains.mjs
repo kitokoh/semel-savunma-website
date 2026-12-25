@@ -2,8 +2,8 @@
 // node scripts/check-public-domains.mjs --test
 import assert from "node:assert/strict";
 
-const hosts = ["semelsavunma.com.tr", "www.semelsavunma.com.tr",
-  "semelsavunma.com", "www.semelsavunma.com"];
+const hosts = ["semelsavunma.com", "www.semelsavunma.com"];
+const aliases = ["semelsavunma.com.tr", "www.semelsavunma.com.tr"];
 
 async function probe(host, request) {
   const origin = "https://" + host;
@@ -58,6 +58,27 @@ async function check(request, expected) {
         row.app !== reference.app || row.migrations !== reference.migrations))
       row.error = "release mismatch";
   }
+  for (const host of aliases) {
+    try {
+      const response = await request(`https://${host}/tr/urunler?source=alias`, {
+        redirect: "manual", signal: AbortSignal.timeout(15000),
+      });
+      if (response.status !== 301 || response.headers.get("location") !==
+          "https://semelsavunma.com/tr/urunler?source=alias") {
+        results.push({ host, error: "canonical redirect" });
+      } else {
+        const api = await request(`https://${host}/api/health`, {
+          redirect: "manual", signal: AbortSignal.timeout(15000),
+        });
+        if (api.status !== 200) results.push({ host, error: "legacy API compatibility" });
+        else if (!reference) results.push({ host });
+        else if (expected && reference.commit !== expected) results.push({ host, error: "release mismatch" });
+        else results.push({ host, commit: reference.commit, app: reference.app, migrations: reference.migrations });
+      }
+    } catch {
+      results.push({ host, error: "alias connection or response error" });
+    }
+  }
   return results;
 }
 
@@ -68,7 +89,12 @@ if (process.argv[2] === "--test") {
   const fixture = override => async (url, options) => {
     assert.equal(options.redirect, "manual");
     const { hostname, pathname } = new URL(url);
-    if (hostname === hosts[2]) {
+    if (aliases.includes(hostname)) {
+      if (pathname === "/api/health") return Response.json(health);
+      return new Response(null, { status: 301,
+        headers: { location: "https://semelsavunma.com" + pathname + "?source=alias" } });
+    }
+    if (hostname === hosts[0]) {
       const result = override?.(pathname);
       if (result) return result;
     }
@@ -82,7 +108,7 @@ if (process.argv[2] === "--test") {
   assert.ok((await check(fixture(), "b".repeat(40))).every(row => row.error));
   for (const [path, result, reason] of [
     ["/", new Response(null, { status: 301 }), "home / unexpected redirect"],
-    ["/", Response.redirect("https://semelsavunma.com.tr/tr", 301), "home / unexpected redirect"],
+    ["/", Response.redirect("https://example.invalid/tr", 301), "home / unexpected redirect"],
     ["/tr", Response.redirect("https://semelsavunma.com/tr", 302), "home / HTTP 302"],
     ["/assets/index-abc.js", response("<html>", "text/html"), "JavaScript / MIME"],
     ["/assets/index-abc.js", response("", "application/javascript"), "JavaScript / invalid bundle"],
@@ -91,9 +117,11 @@ if (process.argv[2] === "--test") {
     ["/api/health", Response.json({ ...health, version: { ...health.version, commit: "b".repeat(40) } }), "release mismatch"],
   ]) {
     const rows = await check(fixture(p => p === path && result));
-    assert.deepEqual(rows.filter(row => row.error).map(row => [row.host, row.error]), [[hosts[2], reason]]);
+    const failures = rows.filter(row => row.error);
+    assert.ok(failures.some(row => row.error === reason), reason);
+    assert.ok(failures.every(row => hosts.includes(row.host)), "only the .com probes should fail here");
   }
-  console.log("10 domain checks passed");
+  console.log("10 public-domain checks passed");
 } else {
   const rows = await check(fetch, process.argv[2]);
   for (const row of rows) console.log(row.host, row.error || "OK", row.app || "", row.commit || "", row.migrations || "");

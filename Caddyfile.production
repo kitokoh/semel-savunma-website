@@ -30,9 +30,16 @@ semelsavunma.com, www.semelsavunma.com {
 }
 
 www.semelsavunma.com.tr, semelsavunma.com.tr {
-  import order_file_access
-  import mailbox_upload_limit
-  reverse_proxy app:3000
+  # Keep existing mobile clients working while moving public pages to .com.
+  @legacy_api path /api/* /trpc/* /app-storage/* /mobile-updates/*
+  handle @legacy_api {
+    import order_file_access
+    import mailbox_upload_limit
+    reverse_proxy app:3000
+  }
+  handle {
+    redir https://semelsavunma.com{uri} permanent
+  }
 }
 
 mail.semelsavunma.com.tr {
