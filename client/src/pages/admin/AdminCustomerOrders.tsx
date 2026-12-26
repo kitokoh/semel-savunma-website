@@ -113,6 +113,8 @@ const COPY = {
 
 const EXTRA = {
   fr: {
+    editLines: "Modifier les lignes et les prix", saveLines: "Enregistrer la nouvelle version", removeLine: "Retirer", linesUpdated: "Lignes mises à jour. L’ancienne offre est expirée.",
+    recordAcceptance: "Consigner l’accord reçu hors du site", acceptanceName: "Nom de la personne ayant accepté", acceptanceEvidence: "Trace de l’accord (appel, e-mail ou WhatsApp)", acceptanceHint: "Cette action sera enregistrée comme saisie par un administrateur, pas comme un clic du client.", acceptanceSaved: "Accord client consigné.", offerValidityHelp: "Durée par défaut réglable dans Paramètres → Parcours commercial.",
     importPdf: "Importer un PDF", importing: "Lecture du PDF…", importHint: "Le PDF est analysé et pré-remplit le formulaire ; rien n'est créé avant votre confirmation.",
     importWarnings: "Points à vérifier", importFailed: "Import impossible",
     smtpOff: "Aucun serveur SMTP n'est configuré : l'e-mail ne partira pas. Vous pouvez télécharger le PDF, l'envoyer depuis votre messagerie, puis marquer le document comme envoyé.",
@@ -125,6 +127,8 @@ const EXTRA = {
     packingSent: "Packing list envoyé", packingFailed: "Packing list non envoyé", packingNeedsInvoice: "Le packing list se génère après l'émission de la facture.",
   },
   en: {
+    editLines: "Edit lines and prices", saveLines: "Save revised lines", removeLine: "Remove", linesUpdated: "Lines updated. The previous offer has expired.",
+    recordAcceptance: "Record acceptance received outside the site", acceptanceName: "Name of the person who accepted", acceptanceEvidence: "Evidence (call, email or WhatsApp)", acceptanceHint: "This is recorded as an administrator entry, not as a customer click.", acceptanceSaved: "Customer acceptance recorded.", offerValidityHelp: "Default duration is adjustable in Settings → Commercial workflow.",
     importPdf: "Import a PDF", importing: "Reading PDF…", importHint: "The PDF is parsed and pre-fills the form; nothing is created until you confirm.",
     importWarnings: "Points to check", importFailed: "Import failed",
     smtpOff: "No SMTP server is configured: the email will not be sent. You can download the PDF, send it from your mailbox, then mark the document as sent.",
@@ -137,6 +141,8 @@ const EXTRA = {
     packingSent: "Packing list sent", packingFailed: "Packing list not sent", packingNeedsInvoice: "The packing list is generated after the invoice is issued.",
   },
   tr: {
+    editLines: "Satırları ve fiyatları düzenle", saveLines: "Yeni sürümü kaydet", removeLine: "Kaldır", linesUpdated: "Satırlar güncellendi. Önceki teklifin süresi sona erdi.",
+    recordAcceptance: "Site dışından alınan kabulü kaydet", acceptanceName: "Kabul eden kişinin adı", acceptanceEvidence: "Kabul kaydı (arama, e-posta veya WhatsApp)", acceptanceHint: "Bu işlem müşteri tıklaması olarak değil, yönetici kaydı olarak tutulur.", acceptanceSaved: "Müşteri kabulü kaydedildi.", offerValidityHelp: "Varsayılan süre Ayarlar → Ticari süreç bölümünden değiştirilebilir.",
     importPdf: "PDF içe aktar", importing: "PDF okunuyor…", importHint: "PDF analiz edilip formu doldurur; onayınız olmadan sipariş oluşturulmaz.",
     importWarnings: "Kontrol edilmesi gerekenler", importFailed: "İçe aktarma başarısız",
     smtpOff: "SMTP sunucusu yapılandırılmamış; e-posta gönderilmeyecek. PDF’yi indirip e-posta uygulamanızdan gönderin, ardından belgeyi manuel olarak gönderildi işaretleyin.",
@@ -149,6 +155,8 @@ const EXTRA = {
     packingSent: "Paketleme listesi gönderildi", packingFailed: "Paketleme listesi gönderilemedi", packingNeedsInvoice: "Paketleme listesi fatura düzenlendikten sonra oluşturulur.",
   },
   ar: {
+    editLines: "تعديل البنود والأسعار", saveLines: "حفظ النسخة المعدلة", removeLine: "إزالة", linesUpdated: "تم تحديث البنود وانتهت صلاحية العرض السابق.",
+    recordAcceptance: "تسجيل الموافقة المستلمة خارج الموقع", acceptanceName: "اسم الشخص الذي وافق", acceptanceEvidence: "دليل الموافقة (مكالمة أو بريد أو واتساب)", acceptanceHint: "سيُسجّل هذا الإجراء كإدخال من المسؤول، وليس كنقرة من العميل.", acceptanceSaved: "تم تسجيل موافقة العميل.", offerValidityHelp: "يمكن تعديل المدة الافتراضية من الإعدادات ← المسار التجاري.",
     importPdf: "استيراد PDF", importing: "جارٍ قراءة PDF…", importHint: "يُحلَّل الملف ويملأ النموذج؛ لا يُنشأ شيء قبل تأكيدك.",
     importWarnings: "نقاط للمراجعة", importFailed: "تعذّر الاستيراد",
     smtpOff: "لم يُعدّ خادم SMTP؛ لن يُرسل البريد. نزّل PDF وأرسله من تطبيق البريد ثم علّم المستند بأنه أُرسل يدويًا.",
@@ -161,6 +169,8 @@ const EXTRA = {
     packingSent: "تم إرسال قائمة التعبئة", packingFailed: "تعذّر إرسال قائمة التعبئة", packingNeedsInvoice: "تُنشأ قائمة التعبئة بعد إصدار الفاتورة.",
   },
   ru: {
+    editLines: "Изменить позиции и цены", saveLines: "Сохранить новую версию", removeLine: "Удалить", linesUpdated: "Позиции обновлены. Срок прежнего предложения истёк.",
+    recordAcceptance: "Записать согласие, полученное вне сайта", acceptanceName: "Имя согласившегося лица", acceptanceEvidence: "Подтверждение (звонок, письмо или WhatsApp)", acceptanceHint: "Действие будет записано администратором, а не как нажатие клиента.", acceptanceSaved: "Согласие клиента записано.", offerValidityHelp: "Срок по умолчанию меняется в Настройки → Коммерческий процесс.",
     importPdf: "Импорт PDF", importing: "Чтение PDF…", importHint: "PDF заполняет форму; заказ не создаётся до вашего подтверждения.",
     importWarnings: "Проверьте данные", importFailed: "Не удалось импортировать",
     smtpOff: "SMTP-сервер не настроен; письмо не отправится. Скачайте PDF, отправьте его из почты и отметьте документ как отправленный вручную.",
@@ -173,6 +183,8 @@ const EXTRA = {
     packingSent: "Упаковочный лист отправлен", packingFailed: "Не удалось отправить упаковочный лист", packingNeedsInvoice: "Упаковочный лист создаётся после выставления счёта.",
   },
   uk: {
+    editLines: "Змінити позиції та ціни", saveLines: "Зберегти нову версію", removeLine: "Видалити", linesUpdated: "Позиції оновлено. Попередня пропозиція втратила чинність.",
+    recordAcceptance: "Зафіксувати згоду, отриману поза сайтом", acceptanceName: "Ім’я особи, яка погодилася", acceptanceEvidence: "Підтвердження (дзвінок, лист або WhatsApp)", acceptanceHint: "Дію буде записано адміністратором, а не як натискання клієнта.", acceptanceSaved: "Згоду клієнта зафіксовано.", offerValidityHelp: "Типовий строк можна змінити в Налаштування → Комерційний процес.",
     importPdf: "Імпортувати PDF", importing: "Читання PDF…", importHint: "PDF заповнить форму; замовлення не створюється без вашого підтвердження.",
     importWarnings: "Перевірте дані", importFailed: "Не вдалося імпортувати",
     smtpOff: "SMTP-сервер не налаштовано; лист не буде надіслано. Завантажте PDF, надішліть його зі своєї пошти й позначте документ як надісланий вручну.",
@@ -187,6 +199,24 @@ const EXTRA = {
 } as const;
 
 type Line = { productCode: string; productName: string; quantity: number; unitPrice: string };
+
+function priceCents(value: string): bigint {
+  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  return match ? BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0") : 0n;
+}
+
+function formattedTotal(lines: Line[]): string {
+  const cents = lines.reduce((sum, line) => sum + priceCents(line.unitPrice) * BigInt(Math.max(1, Math.trunc(line.quantity))), 0n);
+  return formatCents(cents);
+}
+
+function formatCents(cents: bigint): string {
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
+function lineSubtotal(line: Line): string {
+  return formatCents(priceCents(line.unitPrice) * BigInt(Math.max(1, Math.trunc(line.quantity))));
+}
 
 export default function AdminCustomerOrders() {
   const { locale } = useI18n();
@@ -213,14 +243,27 @@ export default function AdminCustomerOrders() {
     customerCountry: "", customerTaxId: "", customerTaxOffice: "", locale: "fr", currency: "EUR", note: "",
   });
   const [lines, setLines] = useState<Line[]>([{ productCode: "", productName: "", quantity: 1, unitPrice: "" }]);
-  const [offer, setOffer] = useState({ amount: "", validUntil: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), note: "" });
+  const [offer, setOffer] = useState({ validUntil: "", note: "" });
+  const [acceptanceName, setAcceptanceName] = useState("");
+  const [acceptanceEvidence, setAcceptanceEvidence] = useState("");
+  const [editingLines, setEditingLines] = useState(false);
+  const [draftLines, setDraftLines] = useState<Line[]>([]);
 
   const list = trpc.customerOrders.list.useQuery({});
   const detail = trpc.customerOrders.get.useQuery({ id: openId ?? "" }, { enabled: Boolean(openId) });
   const efatura = trpc.customerOrders.efaturaStatus.useQuery();
+  const commercialSettings = trpc.cms.adminSettings.useQuery();
+  const defaultOfferDays = Number(commercialSettings.data?.find((row) => row.key === "commercial.offerValidityDays")?.value ?? 30);
 
   const create = trpc.customerOrders.create.useMutation({
     onSuccess: () => { setCreating(false); setFeedback({ ok: true, text: c.create }); void list.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const updateLines = trpc.customerOrders.updateLines.useMutation({
+    onSuccess: (r) => {
+      setFeedback({ ok: r.ok, text: r.ok ? x.linesUpdated : r.error });
+      if (r.ok) { setEditingLines(false); void list.refetch(); void detail.refetch(); }
+    },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const sendOffer = trpc.customerOrders.sendOffer.useMutation({
@@ -228,6 +271,13 @@ export default function AdminCustomerOrders() {
       setFeedback({ ok: r.ok, text: r.ok ? c.offerSent : `${c.offerFailed} — ${r.detail ?? ""}` });
       setLink(r.link ?? null);
       void list.refetch(); void detail.refetch();
+    },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const recordAcceptance = trpc.customerOrders.recordOfferAcceptance.useMutation({
+    onSuccess: (r) => {
+      setFeedback({ ok: r.ok, text: r.ok ? x.acceptanceSaved : r.error });
+      if (r.ok) { setAcceptanceName(""); setAcceptanceEvidence(""); void list.refetch(); void detail.refetch(); }
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
@@ -440,7 +490,7 @@ export default function AdminCustomerOrders() {
                   <td className="font-mono text-xs" dir="ltr">{r.customerEmail}</td>
                   <td><StatusPill status={r.status} /></td>
                   <td className="text-end">
-                    <button type="button" onClick={() => { setOpenId(r.id); setFeedback(null); setLink(null); }} className="font-mono text-[0.625rem] uppercase text-brand hover:underline">
+                    <button type="button" onClick={() => { setOpenId(r.id); setDraftLines(r.items.map((item) => ({ ...item }))); setEditingLines(false); setAcceptanceName(""); setAcceptanceEvidence(""); setFeedback(null); setLink(null); }} className="font-mono text-[0.625rem] uppercase text-brand hover:underline">
                       {c.actions} →
                     </button>
                   </td>
@@ -466,37 +516,79 @@ export default function AdminCustomerOrders() {
 
             <p className="mb-3"><StatusPill status={open.status} /></p>
 
-            <ul className="divide-y divide-paper/10 border border-paper/15">
-              {open.items.map((l, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <button type="button" onClick={() => setProductCode(l.productCode)}
-                    aria-label={`${c.code} ${l.productCode}`} className="min-w-0 text-start hover:text-brand-soft hover:underline">
-                    <span className="font-mono text-xs text-brand-soft" dir="ltr">{l.productCode}</span> · {l.productName}
-                  </button>
-                  <span className="font-mono text-xs text-paper/60">× {l.quantity} · {l.unitPrice} {open.currency}</span>
-                </li>
-              ))}
-            </ul>
+            {editingLines ? (
+              <div className="space-y-2 border border-paper/15 p-3">
+                {draftLines.map((line, index) => (
+                  <div key={index} className="grid gap-2 sm:grid-cols-[1fr_2fr_5rem_7rem_auto]">
+                    <input aria-label={c.code} value={line.productCode} onChange={(e) => setDraftLines((v) => v.map((item, i) => i === index ? { ...item, productCode: e.target.value } : item))} className="input border-paper/20 bg-ink text-paper" />
+                    <input aria-label={c.name} value={line.productName} onChange={(e) => setDraftLines((v) => v.map((item, i) => i === index ? { ...item, productName: e.target.value } : item))} className="input border-paper/20 bg-ink text-paper" />
+                    <input aria-label={c.qty} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => setDraftLines((v) => v.map((item, i) => i === index ? { ...item, quantity: Math.max(1, Number(e.target.value) || 1) } : item))} className="input border-paper/20 bg-ink text-paper" />
+                    <input aria-label={c.unit} inputMode="decimal" value={line.unitPrice} onChange={(e) => setDraftLines((v) => v.map((item, i) => i === index ? { ...item, unitPrice: e.target.value } : item))} className="input border-paper/20 bg-ink text-paper" />
+                    <button type="button" disabled={draftLines.length < 2} onClick={() => setDraftLines((v) => v.filter((_, i) => i !== index))} className="btn btn--ghost btn--sm text-paper">{x.removeLine}</button>
+                  </div>
+                ))}
+                <button type="button" onClick={() => setDraftLines((v) => [...v, { productCode: "", productName: "", quantity: 1, unitPrice: "" }])} className="btn btn--ghost btn--sm text-paper">{c.addLine}</button>
+                <button type="button" disabled={updateLines.isPending || draftLines.some((line) => !line.productCode.trim() || !line.productName.trim() || !/^\d{1,12}(?:\.\d{1,2})?$/.test(line.unitPrice.trim()))}
+                  onClick={() => updateLines.mutate({ orderId: open.id, items: draftLines.map((line) => ({ ...line, productCode: line.productCode.trim(), productName: line.productName.trim(), unitPrice: line.unitPrice.trim() })) })}
+                  className="btn btn--primary btn--sm">{x.saveLines}</button>
+              </div>
+            ) : (
+              <ul className="divide-y divide-paper/10 border border-paper/15">
+                {open.items.map((l, i) => (
+                  <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <button type="button" onClick={() => setProductCode(l.productCode)}
+                      aria-label={`${c.code} ${l.productCode}`} className="min-w-0 text-start hover:text-brand-soft hover:underline">
+                      <span className="font-mono text-xs text-brand-soft" dir="ltr">{l.productCode}</span> · {l.productName}
+                    </button>
+                    <span className="shrink-0 text-end font-mono text-xs text-paper/60">× {l.quantity} · {l.unitPrice} {open.currency}<br /><b className="text-paper">{lineSubtotal(l)} {open.currency}</b></span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(open.status === "received" || open.status === "offer_sent") && !editingLines && (
+              <button type="button" onClick={() => { setDraftLines(open.items.map((item) => ({ ...item }))); setEditingLines(true); }} className="btn btn--ghost btn--sm mt-2 text-paper">{x.editLines}</button>
+            )}
 
             <div className="mt-4 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2">
               <label className="text-xs text-paper/55">{c.offerAmount}
-                <input type="number" min="0.01" step="0.01" value={offer.amount} onChange={(e) => setOffer((v) => ({ ...v, amount: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                <input type="text" inputMode="decimal" value={open ? formattedTotal(open.items) : "0.00"} readOnly className="input mt-1 w-full border-paper/20 bg-ink/60 text-paper" />
               </label>
               <label className="text-xs text-paper/55">{c.validUntil}
                 <input type="date" value={offer.validUntil} onChange={(e) => setOffer((v) => ({ ...v, validUntil: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                <span className="mt-1 block text-[0.6875rem] text-paper/40">{x.offerValidityHelp} ({Number.isInteger(defaultOfferDays) && defaultOfferDays >= 1 && defaultOfferDays <= 180 ? defaultOfferDays : 30} {locale === "fr" ? "jours" : locale === "tr" ? "gün" : "days"})</span>
               </label>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={sendOffer.isPending || !offer.amount} onClick={() => sendOffer.mutate({ orderId: open.id, amount: offer.amount, validUntil: offer.validUntil, note: offer.note || null })} className="btn btn--primary btn--sm">
+              <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm">
                 {c.sendOffer}
               </button>
-              <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, amount: offer.amount || undefined, validUntil: offer.validUntil || null })} className="btn btn--ghost btn--sm text-paper">
+              <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, validUntil: offer.validUntil || null })} className="btn btn--ghost btn--sm text-paper">
                 {c.sendProforma}
               </button>
               <button type="button" disabled={sendInvoice.isPending} onClick={() => sendInvoice.mutate({ orderId: open.id })} className="btn btn--primary btn--sm">
                 {c.sendInvoice}
               </button>
             </div>
+
+            {open.status === "offer_sent" && (
+              <section className="mt-4 border border-paper/15 bg-ink/30 p-3">
+                <h4 className="text-sm font-semibold">{x.recordAcceptance}</h4>
+                <p className="mt-1 text-xs text-paper/50">{x.acceptanceHint}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <label className="text-xs text-paper/60">{x.acceptanceName}
+                    <input value={acceptanceName || open.customerName} onChange={(e) => setAcceptanceName(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                  </label>
+                  <label className="text-xs text-paper/60">{x.acceptanceEvidence}
+                    <textarea value={acceptanceEvidence} onChange={(e) => setAcceptanceEvidence(e.target.value)} rows={2} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                  </label>
+                </div>
+                <button type="button" disabled={recordAcceptance.isPending || acceptanceEvidence.trim().length < 12 || (acceptanceName || open.customerName).trim().length < 2}
+                  onClick={() => recordAcceptance.mutate({ orderId: open.id, customerName: (acceptanceName || open.customerName).trim(), evidence: acceptanceEvidence.trim() })}
+                  className="btn btn--ghost btn--sm mt-3 text-paper">
+                  {x.recordAcceptance}
+                </button>
+              </section>
+            )}
 
             {(docPdf || docMailto) && (
               <div className="mt-3 flex flex-wrap gap-2">

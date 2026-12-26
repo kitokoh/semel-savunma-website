@@ -256,6 +256,16 @@ export const cmsRouter = router({
       return cms.saveSettings(input.items.map((item) => ({ ...item, value: item.value.trim() })), actor(ctx));
     }),
 
+  saveCommercialSettings: adminProcedure
+    .input(z.object({ offerValidityDays: z.number().int().min(1).max(180) }))
+    .mutation(({ ctx, input }) => cms.saveSettings([{
+      key: "commercial.offerValidityDays",
+      value: String(input.offerValidityDays),
+      label: "Validité par défaut des offres (jours)",
+      group: "commercial",
+      kind: "text",
+    }], actor(ctx))),
+
   revisions: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(300).optional() }).optional())
     .query(({ input }) => cms.listRevisions(input?.limit ?? 100)),

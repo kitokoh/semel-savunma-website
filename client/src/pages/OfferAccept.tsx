@@ -4,13 +4,19 @@ import { trpc } from "@/_core/trpc";
 import { Brand } from "@/components/SiteHeader";
 
 const COPY = {
-  fr: { title: "Accepter l'offre", intro: "Vérifiez les lignes ci-dessous puis confirmez votre acceptation.", name: "Votre nom complet", accept: "Accepter l'offre", accepting: "Envoi…", accepted: "Offre acceptée. Nous vous enverrons la proforma.", already: "Cette offre a déjà été acceptée.", invalid: "Lien invalide ou expiré.", total: "Total", valid: "Valable jusqu'au", ref: "Référence", qty: "Qté", unit: "P.U." },
-  en: { title: "Accept the offer", intro: "Review the lines below and confirm your acceptance.", name: "Your full name", accept: "Accept the offer", accepting: "Sending…", accepted: "Offer accepted. We will send you the proforma.", already: "This offer has already been accepted.", invalid: "Invalid or expired link.", total: "Total", valid: "Valid until", ref: "Reference", qty: "Qty", unit: "Unit price" },
-  tr: { title: "Teklifi kabul et", intro: "Aşağıdaki satırları kontrol edip kabulünüzü onaylayın.", name: "Adınız soyadınız", accept: "Teklifi kabul et", accepting: "Gönderiliyor…", accepted: "Teklif kabul edildi. Proformayı göndereceğiz.", already: "Bu teklif zaten kabul edildi.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", valid: "Geçerlilik tarihi", ref: "Referans", qty: "Adet", unit: "Birim fiyat" },
-  ar: { title: "قبول العرض", intro: "راجع البنود أدناه ثم أكّد قبولك.", name: "اسمك الكامل", accept: "قبول العرض", accepting: "جارٍ الإرسال…", accepted: "تم قبول العرض. سنرسل لك الفاتورة المبدئية.", already: "تم قبول هذا العرض بالفعل.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", valid: "صالح حتى", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة" },
-  ru: { title: "Принять предложение", intro: "Проверьте позиции ниже и подтвердите принятие.", name: "Ваше полное имя", accept: "Принять предложение", accepting: "Отправка…", accepted: "Предложение принято. Мы отправим вам проформу.", already: "Это предложение уже принято.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", valid: "Действует до", ref: "Артикул", qty: "Кол-во", unit: "Цена" },
-  uk: { title: "Прийняти пропозицію", intro: "Перевірте позиції нижче та підтвердьте прийняття.", name: "Ваше повне ім'я", accept: "Прийняти пропозицію", accepting: "Надсилання…", accepted: "Пропозицію прийнято. Ми надішлемо вам проформу.", already: "Цю пропозицію вже прийнято.", invalid: "Недійсне або прострочене посилання.", total: "Разом", valid: "Дійсна до", ref: "Артикул", qty: "К-сть", unit: "Ціна" },
+  fr: { title: "Accepter l'offre", intro: "Vérifiez les lignes ci-dessous puis confirmez votre acceptation.", name: "Votre nom complet", accept: "Accepter l'offre", accepting: "Envoi…", accepted: "Offre acceptée. Nous vous enverrons la proforma.", already: "Cette offre a déjà été acceptée.", invalid: "Lien invalide ou expiré.", total: "Total", valid: "Valable jusqu'au", ref: "Référence", qty: "Qté", unit: "P.U.", subtotal: "Sous-total" },
+  en: { title: "Accept the offer", intro: "Review the lines below and confirm your acceptance.", name: "Your full name", accept: "Accept the offer", accepting: "Sending…", accepted: "Offer accepted. We will send you the proforma.", already: "This offer has already been accepted.", invalid: "Invalid or expired link.", total: "Total", valid: "Valid until", ref: "Reference", qty: "Qty", unit: "Unit price", subtotal: "Subtotal" },
+  tr: { title: "Teklifi kabul et", intro: "Aşağıdaki satırları kontrol edip kabulünüzü onaylayın.", name: "Adınız soyadınız", accept: "Teklifi kabul et", accepting: "Gönderiliyor…", accepted: "Teklif kabul edildi. Proformayı göndereceğiz.", already: "Bu teklif zaten kabul edildi.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", valid: "Geçerlilik tarihi", ref: "Referans", qty: "Adet", unit: "Birim fiyat", subtotal: "Ara toplam" },
+  ar: { title: "قبول العرض", intro: "راجع البنود أدناه ثم أكّد قبولك.", name: "اسمك الكامل", accept: "قبول العرض", accepting: "جارٍ الإرسال…", accepted: "تم قبول العرض. سنرسل لك الفاتورة المبدئية.", already: "تم قبول هذا العرض بالفعل.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", valid: "صالح حتى", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة", subtotal: "الإجمالي الفرعي" },
+  ru: { title: "Принять предложение", intro: "Проверьте позиции ниже и подтвердите принятие.", name: "Ваше полное имя", accept: "Принять предложение", accepting: "Отправка…", accepted: "Предложение принято. Мы отправим вам проформу.", already: "Это предложение уже принято.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", valid: "Действует до", ref: "Артикул", qty: "Кол-во", unit: "Цена", subtotal: "Сумма позиции" },
+  uk: { title: "Прийняти пропозицію", intro: "Перевірте позиції нижче та підтвердьте прийняття.", name: "Ваше повне ім'я", accept: "Прийняти пропозицію", accepting: "Надсилання…", accepted: "Пропозицію прийнято. Ми надішлемо вам проформу.", already: "Цю пропозицію вже прийнято.", invalid: "Недійсне або прострочене посилання.", total: "Разом", valid: "Дійсна до", ref: "Артикул", qty: "К-сть", unit: "Ціна", subtotal: "Сума позиції" },
 } as const;
+
+function lineTotal(unitPrice: string, quantity: number) {
+  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(unitPrice.trim());
+  const cents = match ? (BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0")) * BigInt(quantity) : 0n;
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
 
 export default function OfferAccept() {
   const params = useParams<{ token: string }>();
@@ -30,7 +36,8 @@ export default function OfferAccept() {
   if (info.isError || !info.data) return <main className="mx-auto max-w-2xl p-8"><Brand /><p className="mt-6 text-sm text-red-300">{c.invalid}</p></main>;
 
   const d = info.data;
-  const total = d.order.items.reduce((s, l) => s + (Number(l.unitPrice) || 0) * l.quantity, 0).toFixed(2);
+  const total = d.order.items.reduce((s, l) => s + BigInt(lineTotal(l.unitPrice, l.quantity).replace(".", "")), 0n);
+  const fallbackTotal = `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
   const already = Boolean(d.acceptedAt) || done;
 
   return (
@@ -40,18 +47,19 @@ export default function OfferAccept() {
       <p className="mt-2 text-sm text-paper/70">{c.intro}</p>
       <p className="mt-4 font-mono text-xs text-paper/50" dir="ltr">{d.number} · {d.order.reference}</p>
       <table className="mt-4 w-full border-collapse text-sm">
-        <thead><tr className="text-start text-xs text-paper/50"><th className="p-2 text-start">{c.ref}</th><th className="p-2 text-start">{c.qty}</th><th className="p-2 text-start">{c.unit}</th></tr></thead>
+        <thead><tr className="text-start text-xs text-paper/50"><th className="p-2 text-start">{c.ref}</th><th className="p-2 text-start">{c.qty}</th><th className="p-2 text-start">{c.unit}</th><th className="p-2 text-start">{c.subtotal}</th></tr></thead>
         <tbody>
           {d.order.items.map((l, i) => (
             <tr key={i} className="border-t border-paper/10">
               <td className="p-2"><span className="font-mono text-xs" dir="ltr">{l.productCode}</span> · {l.productName}</td>
               <td className="p-2">{l.quantity}</td>
               <td className="p-2">{l.unitPrice} {d.order.currency}</td>
+              <td className="p-2">{lineTotal(l.unitPrice, l.quantity)} {d.order.currency}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mt-3 text-end text-lg font-semibold">{c.total} : {d.amount ?? total} {d.currency ?? d.order.currency}</p>
+      <p className="mt-3 text-end text-lg font-semibold">{c.total} : {d.amount ?? fallbackTotal} {d.currency ?? d.order.currency}</p>
       {d.validUntil && <p className="text-end text-xs text-paper/50">{c.valid} {d.validUntil}</p>}
 
       {already ? (
