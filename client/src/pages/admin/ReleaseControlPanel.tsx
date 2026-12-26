@@ -59,7 +59,7 @@ const copy = {
 type Copy = (typeof copy)["fr"];
 
 function labels(locale: Locale): Copy {
-  return (copy as Record<string, Copy>)[locale] ?? copy.en;
+  return (copy as unknown as Record<string, Copy>)[locale] ?? copy.en;
 }
 
 export function ReleaseControlPanel({ locale }: { locale: Locale }) {
