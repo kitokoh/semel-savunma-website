@@ -51,6 +51,7 @@
     "read-excel-file": "9.3.32",
     "superjson": "2.2.6",
     "tailwind-merge": "3.6.0",
+    "unzipper-esm": "^0.13.3",
     "wouter": "3.10.0",
     "zod": "4.6.7"
   },
