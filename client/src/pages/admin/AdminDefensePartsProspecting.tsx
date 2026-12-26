@@ -179,7 +179,7 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
   }
 
   const shown = DEFENSE_PARTS_SOURCES.filter(({ id }) => filter === "all" || filter === (progress[id] ?? "pending"));
-  const reviewedCount = DEFENSE_PARTS_SOURCES.filter(({ id }) => progress[id] && progress[id] !== "pending").length;
+  const reviewedCount = DEFENSE_PARTS_SOURCES.filter(({ id }) => progress[id] !== undefined).length;
   const pendingCount = DEFENSE_PARTS_SOURCES.length - reviewedCount;
   const control = "min-h-10 max-w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
 
