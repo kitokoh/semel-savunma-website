@@ -24,6 +24,7 @@ vi.mock("@/_core/trpc",()=>({trpc: {
       return {data:{data:state.rows,has_more:false},isSuccess:!state.listError,
         isLoading:false,isFetching:false,isError:state.listError,refetch:state.refetch};
     }},
+    contactsCreate:{useMutation:()=>({})},
     contactsUpdate:{useMutation:()=>({})},
     contactsExport:{useMutation:()=>({})},
   },
@@ -67,6 +68,8 @@ test("ready empty and populated address books preserve independent provenance an
   state.availability="ready";
   const empty=renderToStaticMarkup(<MailboxContacts />);
   expect(empty).toContain("No contacts.");
+  expect(empty).toContain("Add a contact");
+  expect(empty).toContain("No message or mailing-list subscription.");
   expect(empty).not.toContain('role="alert"');
   state.rows=[{email:"office@example.test",status:"reviewed",category:"administrative",
     first_seen:1_798_089_200_123,received:1_798_089_200_123,sent:null}];

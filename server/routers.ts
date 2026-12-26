@@ -1,3 +1,5 @@
+import { loginSecurityAuditRouter, recordPasswordLogin } from "./login-security-audit";
+import { startLoginRetentionWorker } from "./login-security-retention";
 import { startProspectionWorker } from "./prospection-worker";
 import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
@@ -213,7 +215,9 @@ const authRouter = router({
     .input(z.object({ email: z.email(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
       try {
-        return await authProvider().login(ctx.c, input.email, input.password);
+        const user = await authProvider().login(ctx.c, input.email, input.password);
+        await recordPasswordLogin(user.id, ctx.c);
+        return user;
       } catch (e) {
         if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
         throw e;
@@ -787,6 +791,7 @@ const inventoryRouter = router({
 // ── Demandes de devis ───────────────────────────────────────────────────────
 startQuoteMailWorker();
 startProspectionWorker();
+startLoginRetentionWorker();
 const quoteInput = z.object({
   contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
@@ -1158,6 +1163,7 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  loginSecurityAudit: loginSecurityAuditRouter,
   releaseControl: adminProcedure.query(async ({ ctx }) => {
     const [maintenance, decisions, active, candidates] = await Promise.all([
       readMaintenance(),

@@ -21,6 +21,16 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Security-only successful session events. No analytics, payload, tokens or raw headers.
+export const loginSecurityEvents = pgTable("login_security_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  method: text("method").$type<"password" | "oauth">().notNull(),
+  agentFamily: text("agent_family").notNull(),
+  trustedIp: text("trusted_ip"),
+}, (t) => [index("login_security_events_user_time_idx").on(t.userId, t.occurredAt.desc(), t.id.desc()), index("login_security_events_time_idx").on(t.occurredAt)]);
+
 export const productionBackupControl = pgTable("production_backup_control", {
   id: integer("id").primaryKey(),
   enabled: boolean("enabled").notNull().default(false),

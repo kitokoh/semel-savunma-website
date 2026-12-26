@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
  * personne n'ouvre l'admin. Le serveur le refuse déjà ; l'écran le dit avant.
  */
 export default function AdminUsers() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [securityUser, setSecurityUser] = useState<string | null>(null);
   const users = trpc.admin.users.useQuery();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "user">("all");
@@ -170,6 +171,9 @@ export default function AdminUsers() {
                       {new Date(u.createdAt).toLocaleDateString()}
                     </td>
                     <td className="whitespace-nowrap text-end">
+                      {privileges.data?.superAdmin && <button type="button" className="btn btn--ghost btn--sm" onClick={() => {setSecurityUser(u.id);}}>
+                        {auditLabels[locale].title}
+                      </button>}
                       <button
                         type="button"
                         disabled={!privileges.data?.superAdmin || reset.isPending}
@@ -192,6 +196,7 @@ export default function AdminUsers() {
         </div>
       )}
 
+      {privileges.data?.superAdmin && securityUser && <SecurityAudit key={securityUser} userId={securityUser} onClose={() => setSecurityUser(null)} />}
       {token && (
         <div className="mt-4 border border-brand/40 bg-brand/10 p-4 text-sm text-paper">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -217,4 +222,41 @@ export default function AdminUsers() {
       )}
     </AdminShell>
   );
+}
+
+
+const auditLabels = {
+  fr: {notice:"Connexions par mot de passe uniquement ; historique incomplet avant activation.", title:"Connexions", from:"Du", until:"Au", previous:"Précédent", next:"Suivant", none:"Aucune connexion enregistrée", time:"Date", method:"Méthode", browser:"Navigateur", password:"Mot de passe"},
+  en: {notice:"Password sign-ins only; history before activation is incomplete.", title:"Sign-ins", from:"From", until:"Until", previous:"Previous", next:"Next", none:"No sign-ins recorded", time:"Date", method:"Method", browser:"Browser", password:"Password"},
+  tr: {notice:"Yalnızca parola ile girişler; etkinleştirme öncesindeki geçmiş eksiktir.", title:"Girişler", from:"Başlangıç", until:"Bitiş", previous:"Önceki", next:"Sonraki", none:"Kayıtlı giriş yok", time:"Tarih", method:"Yöntem", browser:"Tarayıcı", password:"Parola"},
+  ar: {notice:"تسجيل الدخول بكلمة المرور فقط؛ السجل قبل التفعيل غير مكتمل.", title:"تسجيل الدخول", from:"من", until:"إلى", previous:"السابق", next:"التالي", none:"لا توجد عمليات دخول مسجلة", time:"التاريخ", method:"الطريقة", browser:"المتصفح", password:"كلمة المرور"},
+  ru: {notice:"Только входы по паролю; история до активации неполная.", title:"Входы", from:"От", until:"До", previous:"Назад", next:"Далее", none:"Нет записей о входах", time:"Дата", method:"Способ", browser:"Браузер", password:"Пароль"},
+  uk: {notice:"Лише входи за паролем; історія до активації неповна.", title:"Входи", from:"Від", until:"До", previous:"Назад", next:"Далі", none:"Немає записів про входи", time:"Дата", method:"Спосіб", browser:"Браузер", password:"Пароль"},
+};
+
+function SecurityAudit({userId,onClose}:{userId:string;onClose:()=>void}) {
+  const { locale,t } = useI18n();
+  const l = auditLabels[locale];
+  const [from,setFrom]=useState("");
+  const [until,setUntil]=useState("");
+  const [offset,setOffset]=useState(0);
+  const valid= !from || !until || from <= until;
+  const audit=trpc.admin.loginSecurityAudit.list.useQuery({
+    userId, offset,
+    from: from ? new Date(from+"T00:00:00").toISOString() : undefined,
+    until: until ? new Date(new Date(until+"T00:00:00").setDate(new Date(until+"T00:00:00").getDate()+1)).toISOString() : undefined,
+  },{enabled:valid, retry:false, gcTime:0});
+  return <section className="mt-4 border border-paper/20 p-4 text-paper">
+    <div className="flex items-center justify-between"><h2 className="text-lg">{l.title}</h2><button type="button" onClick={onClose}>{t("cms.close")}</button></div>
+    <p className="mt-2 text-xs text-paper/70">{l.notice}</p>
+    <div className="flex flex-wrap gap-3 my-3">
+      <label>{l.from}<input type="date" className="input" value={from} onChange={e=>{setFrom(e.target.value);setOffset(0)}}/></label>
+      <label>{l.until}<input type="date" className="input" value={until} onChange={e=>{setUntil(e.target.value);setOffset(0)}}/></label>
+    </div>
+    {!valid || audit.isError ? <p role="alert">{t("adm.error")}</p> : audit.isFetching ? <Spinner label={t("adm.loading")}/> :
+      audit.data?.rows.length ? <table className="dtable"><thead><tr><th>{l.time}</th><th>{l.method}</th><th>{l.browser}</th><th>IP</th></tr></thead><tbody>
+        {audit.data.rows.map(row=><tr key={row.id}><td>{new Date(row.occurredAt).toLocaleString(locale)}</td><td>{row.method==="password"?l.password:"OAuth"}</td><td>{row.agentFamily}</td><td>{row.trustedIp ?? "—"}</td></tr>)}
+      </tbody></table> : <p>{l.none}</p>}
+    <div className="mt-3 flex gap-3"><button type="button" disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-50))}>{l.previous}</button><button type="button" disabled={!audit.data?.nextOffset || !valid} onClick={()=>setOffset(audit.data?.nextOffset ?? offset)}>{l.next}</button></div>
+  </section>;
 }

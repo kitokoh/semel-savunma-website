@@ -28,6 +28,23 @@ class MailTests(unittest.TestCase):
     def call(self, action="list", folder="inbox", account="info", **kwargs):
         return mail.handle(self.db, dict(action=action, account=account, folder=folder, **kwargs))
 
+    def test_manual_contacts_create_is_idempotent_and_preserves_archived(self):
+        address = "fixture@example.com"
+        self.assertEqual(self.call("contactsCreate", email=" Fixture@Example.COM "), {"created": True})
+        self.assertEqual(self.call("contactsList")["data"][0]["email"], address)
+        row = self.call("contactsList")["data"][0]
+        self.assertIsNone(row["received"])
+        self.assertIsNone(row["sent"])
+        self.assertEqual(row["status"], "new")
+        self.call("contactsUpdate", email=address, status="archived", category="administrative")
+        self.assertEqual(self.call("contactsCreate", email="FIXTURE@EXAMPLE.COM"), {"created": False})
+        row = self.call("contactsList", state="all")["data"][0]
+        self.assertEqual((row["status"], row["category"]), ("archived", "administrative"))
+        for invalid in ("invalid", "no-reply@example.com", "Bad <fixture@example.com>", None):
+            with self.assertRaises(ValueError):
+                self.call("contactsCreate", email=invalid)
+        self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 1)
+
     def test_inbox(self):
         f = mail.MAIL / "info/new/example"
         f.write_bytes(b"From: client@example.com\r\nReply-To: reply@example.com\r\n"
