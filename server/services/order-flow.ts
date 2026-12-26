@@ -22,6 +22,7 @@ import { mailPreferences } from "./email";
 import { writeAudit, findUserIdByEmail } from "../db";
 import { readStoredSettings } from "../cms";
 import { sendPushToAdmins, sendPushToUser, orderInvoicePushContent, orderStepPushContent } from "./fcm";
+import { isPastDocumentValidity } from "./document-validity";
 
 export type OrderStatus =
   | "received" | "offer_sent" | "accepted" | "proforma_sent" | "proforma_signed" | "invoiced";
@@ -34,6 +35,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
   proforma: string; proformaIntro: string; signProforma: string; signedSubject: string; signedTitle: string; signedNext: string;
   invoice: string; invoiceSubject: string; invoiceIntro: (uuid: string) => string;
   reference: string; customer: string; code: string; product: string; quantity: string; unitPrice: string; lineTotal: string; total: string; validUntil: string; attachment: string;
+  expiredDocument: string;
 }> = {
   tr: {
     offer: "Teklifiniz", offerIntro: "Siparişiniz için teklifimizi inceleyip çevrim içi olarak kabul edebilirsiniz.", acceptOffer: "Teklifi kabul et",
@@ -41,7 +43,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
     proforma: "Proforma faturanız", proformaIntro: "Siparişinizi onaylamak için ekteki proformayı imzalayın.", signProforma: "Proformayı imzala",
     signedSubject: "Proforma imzalandı", signedTitle: "Proforma imzalandı", signedNext: "Şimdi e-Fatura faturası düzenlenebilir.",
     invoice: "Elektronik faturanız", invoiceSubject: "Fatura", invoiceIntro: uuid => `Faturanız e-Fatura (GİB) sistemi üzerinden düzenlendi. UUID: ${uuid}`,
-    reference: "Referans", customer: "Müşteri", code: "Parça no.", product: "Ürün", quantity: "Miktar", unitPrice: "Birim fiyat", lineTotal: "Satır toplamı", total: "Toplam", validUntil: "Geçerlilik tarihi", attachment: "PDF belge bu e-postaya eklenmiştir.",
+    reference: "Referans", customer: "Müşteri", code: "Parça no.", product: "Ürün", quantity: "Miktar", unitPrice: "Birim fiyat", lineTotal: "Satır toplamı", total: "Toplam", validUntil: "Geçerlilik tarihi", attachment: "PDF belge bu e-postaya eklenmiştir.", expiredDocument: "Bu belgenin geçerlilik tarihi geçti. Lütfen güncel bir teklif isteyin.",
   },
   fr: {
     offer: "Votre offre", offerIntro: "Voici notre offre pour votre demande. Vous pouvez l’accepter en ligne.", acceptOffer: "Accepter l’offre",
@@ -49,7 +51,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
     proforma: "Votre facture proforma", proformaIntro: "Veuillez signer la proforma jointe pour confirmer votre commande.", signProforma: "Signer la proforma",
     signedSubject: "Proforma signée", signedTitle: "Proforma signée", signedNext: "La facture e-Fatura peut maintenant être émise.",
     invoice: "Votre facture électronique", invoiceSubject: "Facture", invoiceIntro: uuid => `Votre facture a été émise via le système e-Fatura (GİB). UUID : ${uuid}`,
-    reference: "Référence", customer: "Client", code: "Réf.", product: "Produit", quantity: "Qté", unitPrice: "Prix unitaire", lineTotal: "Sous-total", total: "Total", validUntil: "Valable jusqu’au", attachment: "Le document PDF est joint à cet e-mail.",
+    reference: "Référence", customer: "Client", code: "Réf.", product: "Produit", quantity: "Qté", unitPrice: "Prix unitaire", lineTotal: "Sous-total", total: "Total", validUntil: "Valable jusqu’au", attachment: "Le document PDF est joint à cet e-mail.", expiredDocument: "La date de validité de ce document est dépassée. Demandez une offre actualisée.",
   },
   en: {
     offer: "Your quotation", offerIntro: "Here is our quotation for your request. You can accept it online.", acceptOffer: "Accept quotation",
@@ -57,7 +59,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
     proforma: "Your proforma invoice", proformaIntro: "Please sign the attached proforma to confirm your order.", signProforma: "Sign proforma",
     signedSubject: "Proforma signed", signedTitle: "Proforma signed", signedNext: "The e-Fatura invoice can now be issued.",
     invoice: "Your electronic invoice", invoiceSubject: "Invoice", invoiceIntro: uuid => `Your invoice was issued through e-Fatura (GİB). UUID: ${uuid}`,
-    reference: "Reference", customer: "Customer", code: "Part no.", product: "Product", quantity: "Qty", unitPrice: "Unit price", lineTotal: "Line total", total: "Total", validUntil: "Valid until", attachment: "The PDF document is attached to this email.",
+    reference: "Reference", customer: "Customer", code: "Part no.", product: "Product", quantity: "Qty", unitPrice: "Unit price", lineTotal: "Line total", total: "Total", validUntil: "Valid until", attachment: "The PDF document is attached to this email.", expiredDocument: "This document has passed its validity date. Please request an updated quotation.",
   },
   ar: {
     offer: "عرض السعر الخاص بكم", offerIntro: "نرفق عرض السعر لطلبكم. يمكنكم قبوله عبر الإنترنت.", acceptOffer: "قبول العرض",
@@ -65,7 +67,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
     proforma: "الفاتورة الأولية الخاصة بكم", proformaIntro: "يرجى توقيع الفاتورة الأولية المرفقة لتأكيد طلبكم.", signProforma: "توقيع الفاتورة الأولية",
     signedSubject: "تم توقيع الفاتورة الأولية", signedTitle: "تم توقيع الفاتورة الأولية", signedNext: "يمكن الآن إصدار فاتورة e-Fatura.",
     invoice: "فاتورتكم الإلكترونية", invoiceSubject: "فاتورة", invoiceIntro: uuid => `تم إصدار فاتورتكم عبر نظام e-Fatura (GİB). UUID: ${uuid}`,
-    reference: "المرجع", customer: "العميل", code: "رقم القطعة", product: "المنتج", quantity: "الكمية", unitPrice: "سعر الوحدة", lineTotal: "إجمالي البند", total: "الإجمالي", validUntil: "صالحة حتى", attachment: "مستند PDF مرفق بهذه الرسالة.",
+    reference: "المرجع", customer: "العميل", code: "رقم القطعة", product: "المنتج", quantity: "الكمية", unitPrice: "سعر الوحدة", lineTotal: "إجمالي البند", total: "الإجمالي", validUntil: "صالحة حتى", attachment: "مستند PDF مرفق بهذه الرسالة.", expiredDocument: "انتهت صلاحية هذا المستند. يُرجى طلب عرض سعر مُحدّث.",
   },
   ru: {
     offer: "Ваше предложение", offerIntro: "Направляем предложение по вашему запросу. Его можно принять онлайн.", acceptOffer: "Принять предложение",
@@ -73,7 +75,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
     proforma: "Ваш счёт-проформа", proformaIntro: "Подпишите приложенную проформу, чтобы подтвердить заказ.", signProforma: "Подписать проформу",
     signedSubject: "Проформа подписана", signedTitle: "Проформа подписана", signedNext: "Теперь можно выставить счёт e-Fatura.",
     invoice: "Ваш электронный счёт", invoiceSubject: "Счёт", invoiceIntro: uuid => `Счёт выставлен через систему e-Fatura (GİB). UUID: ${uuid}`,
-    reference: "Номер", customer: "Клиент", code: "Код детали", product: "Товар", quantity: "Кол-во", unitPrice: "Цена за единицу", lineTotal: "Итого по позиции", total: "Итого", validUntil: "Действует до", attachment: "Документ PDF приложен к этому письму.",
+    reference: "Номер", customer: "Клиент", code: "Код детали", product: "Товар", quantity: "Кол-во", unitPrice: "Цена за единицу", lineTotal: "Итого по позиции", total: "Итого", validUntil: "Действует до", attachment: "Документ PDF приложен к этому письму.", expiredDocument: "Срок действия документа истёк. Запросите обновлённое предложение.",
   },
   uk: {
     offer: "Ваша пропозиція", offerIntro: "Надсилаємо пропозицію за вашим запитом. Її можна прийняти онлайн.", acceptOffer: "Прийняти пропозицію",
@@ -81,7 +83,7 @@ const orderEmailCopy: Record<OrderEmailLocale, {
     proforma: "Ваш рахунок-проформа", proformaIntro: "Підпишіть додану проформу, щоб підтвердити замовлення.", signProforma: "Підписати проформу",
     signedSubject: "Проформу підписано", signedTitle: "Проформу підписано", signedNext: "Тепер можна виставити рахунок e-Fatura.",
     invoice: "Ваш електронний рахунок", invoiceSubject: "Рахунок", invoiceIntro: uuid => `Рахунок виставлено через систему e-Fatura (GİB). UUID: ${uuid}`,
-    reference: "Номер", customer: "Клієнт", code: "Код деталі", product: "Товар", quantity: "К-сть", unitPrice: "Ціна за одиницю", lineTotal: "Сума за позицією", total: "Разом", validUntil: "Дійсний до", attachment: "Документ PDF додано до цього листа.",
+    reference: "Номер", customer: "Клієнт", code: "Код деталі", product: "Товар", quantity: "К-сть", unitPrice: "Ціна за одиницю", lineTotal: "Сума за позицією", total: "Разом", validUntil: "Дійсний до", attachment: "Документ PDF додано до цього листа.", expiredDocument: "Строк дії документа минув. Запитайте оновлену пропозицію.",
   },
 };
 
@@ -317,6 +319,7 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
     validUntil = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
   }
   const copy = orderCopy(order.locale);
+  if (isPastDocumentValidity(validUntil)) return { ok: false as const, error: "La date de validité de l’offre doit être aujourd’hui ou plus tard." };
 
   const number = await nextOfferNumber(order.id, order.reference);
   const token = newToken();
@@ -364,6 +367,7 @@ export async function acceptOffer(input: { token: string; name: string; ip?: str
 
   const now = new Date();
   const copy = orderCopy(found.order.locale);
+  if (isPastDocumentValidity(found.doc.validUntil)) return { ok: false as const, error: copy.expiredDocument };
   const [moved] = await db.update(customerOrders).set({ status: "accepted", updatedAt: now })
     .where(and(eq(customerOrders.id, found.order.id), eq(customerOrders.status, "offer_sent")))
     .returning({ id: customerOrders.id });
@@ -399,6 +403,7 @@ export async function recordOfferAcceptance(input: {
   if (!offer || offer.deliveryStatus !== "sent" || !offer.sentAt) {
     return { ok: false as const, error: "Aucune offre envoyée n’est disponible pour cette commande." };
   }
+  if (isPastDocumentValidity(offer.validUntil)) return { ok: false as const, error: orderCopy(order.locale).expiredDocument };
   const now = new Date();
   const [moved] = await db.update(customerOrders).set({ status: "accepted", updatedAt: now })
     .where(and(eq(customerOrders.id, order.id), eq(customerOrders.status, "offer_sent")))
@@ -422,6 +427,9 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
   if (!order) return { ok: false as const, error: "Commande introuvable." };
   if (order.status !== "accepted") return { ok: false as const, error: "L’offre doit être acceptée avant l’envoi de la proforma." };
   const copy = orderCopy(order.locale);
+  if (input.validUntil && isPastDocumentValidity(input.validUntil)) {
+    return { ok: false as const, error: "La date de validité de la proforma doit être aujourd’hui ou plus tard." };
+  }
 
   const [offer] = await db.select().from(customerOrderDocuments)
     .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "offer")))
@@ -473,6 +481,7 @@ export async function signProforma(input: { token: string; name: string; ip?: st
 
   const now = new Date();
   const copy = orderCopy(found.order.locale);
+  if (isPastDocumentValidity(found.doc.validUntil)) return { ok: false as const, error: copy.expiredDocument };
   await db.update(customerOrderDocuments).set({ signedAt: now, signedName: input.name, signedIp: input.ip ?? null })
     .where(eq(customerOrderDocuments.id, found.doc.id));
   await db.update(customerOrders).set({ status: "proforma_signed", updatedAt: now }).where(eq(customerOrders.id, found.order.id));
