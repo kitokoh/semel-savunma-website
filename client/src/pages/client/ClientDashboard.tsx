@@ -56,7 +56,7 @@ export function AccountNav() {
   );
 }
 
-export function AccountShell({ children }: { children: React.ReactNode }) {
+export function AccountShell({ children, showActivity = false }: { children: React.ReactNode; showActivity?: boolean }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
@@ -94,7 +94,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <AccountNav />
-        <div className="pt-6"><Activity />{children}</div>
+        <div className="pt-6">{showActivity && <Activity />}{children}</div>
       </div>
       {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>
@@ -232,7 +232,7 @@ export default function ClientDashboard() {
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
 
   return (
-    <AccountShell>
+    <AccountShell showActivity>
       {user?.role === "user" && (
         <section className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-hairline bg-white p-5">
           <div className="max-w-xl">
