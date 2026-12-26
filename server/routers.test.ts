@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { makeCaller } from "./_core/test-caller";
+import { trustedActivityIp } from "./routers";
+
+describe("trusted login activity IP", () => {
+  it("accepts a single forwarded IP only from the configured proxy peer", () => {
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7", "192.0.2.2")).toBe("198.51.100.7");
+    expect(trustedActivityIp("203.0.113.8", "198.51.100.7", "192.0.2.2")).toBeNull();
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7, 203.0.113.8", "192.0.2.2")).toBeNull();
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7", undefined)).toBeNull();
+  });
+});
 
 // Mock every _core module routers.ts touches (see _core/test-caller.ts).
 vi.mock("./_core/auth", () => {
@@ -61,6 +71,8 @@ vi.mock("./db", () => ({
   registerPushDevice: vi.fn(async () => ({ ok: true })),
   unregisterPushDevice: vi.fn(async () => ({ ok: true })),
   writeAudit: vi.fn(),
+  recordUserActivity: vi.fn(),
+  listUserActivity: vi.fn(async () => []),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
     items.map(item => ({...item, code:item.productCode, name:"Référence test", id:"test"}))),

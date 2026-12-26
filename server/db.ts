@@ -1,10 +1,11 @@
 import { describeProduct } from "./catalogue-descriptions";
 import { detailPhotos, displayPhoto } from "./catalogue-photos";
 import { purchaseStatuses } from "../shared/mobile";
+import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
-import { and, asc, desc, eq, gte, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
@@ -1851,7 +1852,69 @@ export async function writeAudit(input: {
 }
 
 export async function listAudit(limit = 200) {
-  return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(limit);
+  return db.select().from(auditLog)
+    .where(sql`${auditLog.entity} <> 'auth'`)
+    .orderBy(desc(auditLog.createdAt)).limit(limit);
+}
+
+const AUTH_ACTIVITY_ENTITY = "auth";
+
+/**
+ * Stores one explicit authentication or account event (login, logout, password
+ * change, role change). No page navigation, user-agent or message content is
+ * collected. Entries older than the retention window are removed on write.
+ */
+export async function recordUserActivity(input: {
+  event: UserActivityEvent;
+  userId?: string | null;
+  email?: string | null;
+  ip?: string | null;
+}) {
+  await db.insert(auditLog).values({
+    actorId: input.userId ?? null,
+    actorEmail: input.email ?? null,
+    action: USER_ACTIVITY_ACTION_PREFIX + input.event,
+    entity: AUTH_ACTIVITY_ENTITY,
+    after: { ip: input.ip ?? null },
+  });
+  const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
+  await db.delete(auditLog).where(and(
+    eq(auditLog.entity, AUTH_ACTIVITY_ENTITY),
+    lt(auditLog.createdAt, cutoff),
+  ));
+}
+
+export async function listUserActivity(input: {
+  userId?: string;
+  event?: UserActivityEvent;
+  limit?: number;
+} = {}) {
+  const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
+  const filters = [eq(auditLog.entity, AUTH_ACTIVITY_ENTITY), gte(auditLog.createdAt, cutoff)];
+  if (input.userId) filters.push(eq(auditLog.actorId, input.userId));
+  if (input.event) filters.push(eq(auditLog.action, USER_ACTIVITY_ACTION_PREFIX + input.event));
+  const rows = await db.select({
+    id: auditLog.id,
+    createdAt: auditLog.createdAt,
+    userId: auditLog.actorId,
+    email: auditLog.actorEmail,
+    action: auditLog.action,
+    after: auditLog.after,
+  }).from(auditLog).where(and(...filters))
+    .orderBy(desc(auditLog.createdAt)).limit(Math.min(input.limit ?? 100, 200));
+  return rows.flatMap((row) => {
+    const event = userActivityEventFromAction(row.action);
+    if (!event) return [];
+    const stored = row.after && typeof row.after === "object" ? row.after as { ip?: unknown } : undefined;
+    return [{
+      id: row.id,
+      createdAt: row.createdAt.toISOString(),
+      userId: row.userId,
+      email: row.email,
+      event,
+      ip: typeof stored?.ip === "string" ? stored.ip : null,
+    }];
+  });
 }
 export async function registerPushDevice(input: { userId: string; token: string; app: "stock" | "client" }) {
   const [row] = await db.insert(pushDevices).values({

@@ -1,6 +1,8 @@
 import { loginSecurityAuditRouter, recordPasswordLogin } from "./login-security-audit";
 import { startLoginRetentionWorker } from "./login-security-retention";
 import { startProspectionWorker } from "./prospection-worker";
+import { getConnInfo } from "@hono/node-server/conninfo";
+import { isIP } from "node:net";
 import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
@@ -20,6 +22,8 @@ import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import { stockBulletinRouter } from "./stock-bulletin-router";
+import { userActivityRouter } from "./user-activity";
+import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
@@ -92,6 +96,38 @@ const publicProcedure = basePublicProcedure.use(maintenanceGuard);
 const protectedProcedure = baseProtectedProcedure.use(maintenanceGuard);
 const adminProcedure = baseAdminProcedure.use(maintenanceGuard);
 
+// ── Journal de connexion et d'activité (événements explicites uniquement) ────
+export function trustedActivityIp(peer: unknown, forwarded: unknown, configured: unknown): string | null {
+  if (typeof configured !== "string" || isIP(configured) === 0 || configured === "127.0.0.1" || configured === "::1") return null;
+  if (peer !== configured || typeof forwarded !== "string" || forwarded.includes(",") || isIP(forwarded) === 0 || forwarded.includes("%")) return null;
+  return normalizeActivityIp(forwarded);
+}
+
+function activityIp(ctx: { c?: { req?: { header?: (name: string) => string | undefined } } }): string | null {
+  const c = ctx.c;
+  const header = c?.req?.header;
+  if (!c || typeof header !== "function") return null;
+  try {
+    const peer = getConnInfo(c as never).remote.address;
+    return trustedActivityIp(peer, header.call(c.req, "x-forwarded-for"), process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER);
+  } catch {
+    return null;
+  }
+}
+
+async function journalActivity(entry: {
+  event: UserActivityEvent;
+  userId?: string | null;
+  email?: string | null;
+  ip?: string | null;
+}) {
+  try {
+    await q.recordUserActivity(entry);
+  } catch {
+    // The journal must never block sign-in or an account action.
+  }
+}
+
 // ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
@@ -155,6 +191,7 @@ const authRouter = router({
       const hash = await bcryptHash(input.next, 10);
       await q.setUserPasswordHash(ctx.user.id, hash);
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "password.change", entity: "user", entityId: ctx.user.id });
+      await journalActivity({ event: "passwordChanged", userId: ctx.user.id, email: ctx.user.email, ip: activityIp(ctx) });
       return { ok: true };
     }),
 
@@ -177,7 +214,7 @@ const authRouter = router({
 
   resetPassword: publicProcedure
     .input(z.object({ token: z.string().min(20), password: z.string().min(8) }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const tokenHash = createHash("sha256").update(input.token).digest("hex");
       const row = await q.findPasswordReset(tokenHash);
       if (!row || row.usedAt || new Date(row.expiresAt) < new Date()) {
@@ -186,6 +223,7 @@ const authRouter = router({
       const hash = await bcryptHash(input.password, 10);
       await q.setUserPasswordHash(row.userId, hash);
       await q.consumePasswordReset(row.id);
+      await journalActivity({ event: "passwordReset", userId: row.userId, ip: activityIp(ctx) });
       return { ok: true };
     }),
 
@@ -203,6 +241,7 @@ const authRouter = router({
       try {
         const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
+        await journalActivity({ event: "login", userId: user.id, email: user.email, ip: activityIp(ctx) });
         void notifySignup().catch(() => console.warn("signup.mail unavailable"));
         return user;
       } catch (e: unknown) {
@@ -214,12 +253,17 @@ const authRouter = router({
   login: publicProcedure
     .input(z.object({ email: z.email(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      const ip = activityIp(ctx);
       try {
         const user = await authProvider().login(ctx.c, input.email, input.password);
         await recordPasswordLogin(user.id, ctx.c);
+        await journalActivity({ event: "login", userId: user.id, email: user.email, ip });
         return user;
       } catch (e) {
-        if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
+        if (e instanceof AuthError) {
+          await journalActivity({ event: "loginFailed", email: input.email.trim().toLowerCase(), ip });
+          throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
+        }
         throw e;
       }
     }),
@@ -264,7 +308,9 @@ const authRouter = router({
     }),
 
   logout: publicProcedure.mutation(async ({ ctx }) => {
+    const user = ctx.user;
     await authProvider().logout(ctx.c);
+    if (user) await journalActivity({ event: "logout", userId: user.id, email: user.email, ip: activityIp(ctx) });
     return { ok: true };
   }),
 });
@@ -1468,6 +1514,7 @@ const adminRouter = router({
       const row = await q.setUserRole(input.id, input.role);
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Utilisateur introuvable." });
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "user.role", entity: "user", entityId: input.id, after: { role: input.role } });
+      await journalActivity({ event: "roleChanged", userId: row.id, email: (row as { email?: string | null }).email ?? null, ip: activityIp(ctx) });
       return row;
     }),
 
@@ -1727,6 +1774,7 @@ export const appRouter = router({
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
+  userActivity: userActivityRouter,
   communication: adminCommunicationRouter,
   stockBulletin: stockBulletinRouter,
   adminInterfaceLabels: adminInterfaceLabelsRouter,

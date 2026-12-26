@@ -30,6 +30,8 @@ const copy = {
     separation: "Ces vérifications ne livrent et ne lisent aucun message. La réception réelle n’est pas testée.",
     errors: { unavailable:"Cette action n’a pas abouti.", date:"Choisissez une date comprise entre une minute et un an dans le futur.", cooldown:"Attendez 30 secondes avant de relancer les vérifications.", changed:"Ce rappel a déjà été modifié. Actualisez la liste." },
     event: { simulation:"Simulation", planned:"Rappel inscrit", planUpdated:"Rappel mis à jour", transportChecked:"Contrôle des transports" },
+    sendsTitle: "Envois enregistrés", noSends: "Aucun envoi enregistré.", sentOk: "Transmis", sentNo: "Non transmis",
+    sendActions: { mailbox: "Message envoyé", quoteSend: "Offre envoyée", quoteReply: "Réponse envoyée", quoteProforma: "Proforma envoyée" },
     guide: ["Choisir et relire un modèle", "Vérifier les transports si nécessaire", "Inscrire un rappel manuel", "Consulter l’historique et clôturer le rappel"],
   },
   en: {
@@ -50,6 +52,8 @@ const copy = {
     separation: "These checks do not deliver or read any messages. Actual receipt is not tested.",
     errors: { unavailable:"This action did not complete.", date:"Choose a date between one minute and one year in the future.", cooldown:"Wait 30 seconds before running checks again.", changed:"This reminder has already changed. Refresh the list." },
     event: { simulation:"Dry test", planned:"Reminder scheduled", planUpdated:"Reminder updated", transportChecked:"Transports checked" },
+    sendsTitle: "Recorded sends", noSends: "No recorded sends.", sentOk: "Sent", sentNo: "Not sent",
+    sendActions: { mailbox: "Message sent", quoteSend: "Quotation sent", quoteReply: "Reply sent", quoteProforma: "Proforma sent" },
     guide: ["Choose and review a template", "Check transports if needed", "Schedule a manual reminder", "Review the history and close the reminder"],
   },
   tr: {
@@ -69,6 +73,8 @@ const copy = {
     separation: "Bu kontroller ileti göndermez veya okumaz. Gerçek alım test edilmez.",
     errors: { unavailable:"İşlem tamamlanmadı.", date:"Gelecekte bir dakika ile bir yıl arasında bir tarih seçin.", cooldown:"Yeni kontrolden önce 30 saniye bekleyin.", changed:"Hatırlatıcı zaten değiştirildi. Listeyi yenileyin." },
     event: { simulation:"Deneme", planned:"Hatırlatıcı planlandı", planUpdated:"Hatırlatıcı güncellendi", transportChecked:"Bağlantılar kontrol edildi" },
+    sendsTitle: "Kayıtlı gönderimler", noSends: "Kayıtlı gönderim yok.", sentOk: "İletildi", sentNo: "İletilmedi",
+    sendActions: { mailbox: "İleti gönderildi", quoteSend: "Teklif gönderildi", quoteReply: "Yanıt gönderildi", quoteProforma: "Proforma gönderildi" },
     guide: ["Şablonu seçip inceleyin", "Gerekirse bağlantıları kontrol edin", "Manuel hatırlatıcı planlayın", "Geçmişi inceleyip hatırlatıcıyı kapatın"],
   },
   ar: {
@@ -88,6 +94,8 @@ const copy = {
     separation: "لا تُرسل أو تُقرأ رسائل بهذه الفحوص. لم يُختبر الاستلام الحقيقي.",
     errors: { unavailable:"لم يكتمل الإجراء.", date:"اختر موعداً بين دقيقة وعام في المستقبل.", cooldown:"انتظر 30 ثانية قبل إعادة الفحوص.", changed:"تغير التذكير بالفعل. حدّث القائمة." },
     event: { simulation:"محاكاة", planned:"تذكير مجدول", planUpdated:"تحديث تذكير", transportChecked:"فحص الاتصالات" },
+    sendsTitle: "الإرسالات المسجلة", noSends: "لا إرسالات مسجلة.", sentOk: "أُرسل", sentNo: "لم يُرسل",
+    sendActions: { mailbox: "أُرسلت رسالة", quoteSend: "أُرسل العرض", quoteReply: "أُرسل الرد", quoteProforma: "أُرسلت الفاتورة المبدئية" },
     guide: ["اختيار قالب ومراجعته", "فحص الاتصالات عند الحاجة", "جدولة تذكير يدوي", "مراجعة السجل وإغلاق التذكير"],
   },
   ru: {
@@ -107,6 +115,8 @@ const copy = {
     separation: "При этих проверках письма не доставляются и не читаются. Фактическое получение не проверяется.",
     errors: { unavailable:"Операция не завершена.", date:"Выберите дату между одной минутой и одним годом в будущем.", cooldown:"Подождите 30 секунд перед повторной проверкой.", changed:"Напоминание изменено. Обновите список." },
     event: { simulation:"Пробный запуск", planned:"Добавлено напоминание", planUpdated:"Напоминание обновлено", transportChecked:"Проверены соединения" },
+    sendsTitle: "Отправленные сообщения", noSends: "Отправлений не записано.", sentOk: "Отправлено", sentNo: "Не отправлено",
+    sendActions: { mailbox: "Письмо отправлено", quoteSend: "Коммерческое предложение отправлено", quoteReply: "Ответ отправлен", quoteProforma: "Проформа отправлена" },
     guide: ["Выбрать и проверить шаблон", "При необходимости проверить соединения", "Запланировать ручное напоминание", "Проверить историю и закрыть напоминание"],
   },
   uk: {
@@ -126,6 +136,8 @@ const copy = {
     separation: "Під час перевірок листи не надсилаються й не читаються. Фактичне отримання не перевірено.",
     errors: { unavailable:"Дію не завершено.", date:"Виберіть дату між однією хвилиною й одним роком у майбутньому.", cooldown:"Перед повторною перевіркою зачекайте 30 секунд.", changed:"Нагадування змінилося. Оновіть список." },
     event: { simulation:"Пробний запуск", planned:"Заплановано нагадування", planUpdated:"Оновлено нагадування", transportChecked:"Перевірено з’єднання" },
+    sendsTitle: "Надіслані повідомлення", noSends: "Надіслань не записано.", sentOk: "Надіслано", sentNo: "Не надіслано",
+    sendActions: { mailbox: "Лист надіслано", quoteSend: "Комерційну пропозицію надіслано", quoteReply: "Відповідь надіслано", quoteProforma: "Проформу надіслано" },
     guide: ["Вибрати й переглянути шаблон", "За потреби перевірити з’єднання", "Запланувати ручне нагадування", "Перевірити історію й закрити нагадування"],
   },
 } as const;
@@ -332,6 +344,22 @@ export default function AdminCommunication() {
           </ul>}
         </li>)}
         {data.data?.history.length===0 && <li>{c.noHistory}</li>}
+      </ul>
+      <h3 className="mt-6 mb-2 font-display text-lg">{c.sendsTitle}</h3>
+      <ul className="space-y-2 text-sm">
+        {data.data?.sends?.map(row=>{
+          const label = row.action==="mailbox.send" ? c.sendActions.mailbox
+            : row.action==="quote.send" ? c.sendActions.quoteSend
+            : row.action==="quote.reply" ? c.sendActions.quoteReply : c.sendActions.quoteProforma;
+          return <li key={row.id} className="rounded-md border border-paper/15 p-3">
+            <time dateTime={new Date(row.date).toISOString()}>{formatDate(row.date)}</time>
+            {" · "}<strong>{label}</strong>
+            {row.actorEmail && <> · <span dir="ltr">{row.actorEmail}</span></>}
+            {row.recipient && <> · <span dir="auto">{row.recipient}</span></>}
+            {row.ok !== null && row.ok !== undefined && <> · {row.ok ? c.sentOk : c.sentNo}</>}
+          </li>;
+        })}
+        {(!data.data?.sends || data.data.sends.length===0) && <li>{c.noSends}</li>}
       </ul>
     </section>}
   </AdminShell>;

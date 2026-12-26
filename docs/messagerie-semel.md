@@ -55,3 +55,17 @@ Seul le superadministrateur peut enregistrer ou supprimer la clé OpenRouter dan
 ## Accès indépendant
 
 Dans un client IMAP, ajouter séparément info@semelsavunma.com.tr et contact@semelsavunma.com.tr. Le serveur entrant est mail.semelsavunma.com.tr sur le port 993 en SSL/TLS. Utiliser l’adresse complète et le mot de passe de la boîte. Le certificat et la connexion TLS ont été vérifiés depuis le VDS. La connexion depuis un appareil externe et les mots de passe restent à vérifier. Le serveur web répond volontairement 404 à cette adresse. La soumission SMTP authentifiée pour les clients externes est désactivée. Ne pas utiliser le port 25 comme serveur d’envoi pour un client externe.
+
+## Signature HTML avec images — étude, non activée
+
+La signature de la messagerie reste en texte brut, limitée à 1 200 caractères, sans balises HTML. La lecture des messages convertit le HTML entrant en texte et l’affiche comme texte dans React : aucun balisage reçu n’est injecté dans la page.
+
+Une signature HTML avec images n’est pas activée. Le chemin d’envoi actuel (`mailbox.send`) transmet un corps texte au pont VDS, sans partie HTML. Un rendu HTML sûr exigerait : (1) un assainisseur à liste blanche exécuté côté serveur à l’enregistrement et à l’envoi, refusant scripts, styles, gestionnaires d’événements, liens `javascript:`/`data:` et cadres ; (2) des images limitées à HTTPS ou à des pièces jointes CID, sans pixel de suivi distant ; (3) une partie HTML acceptée par le pont VDS. Aucune de ces conditions n’est réunie aujourd’hui. Activer l’affichage HTML sans ces contrôles ouvrirait une injection de contenu et une fuite d’adresse IP par image distante. Ne pas ajouter de HTML à la signature avant ces trois points.
+
+## Journal de connexion et d’activité
+
+Dans Administration → Utilisateurs, le journal affiche la date, l’adresse IP et l’événement : connexion, échec de connexion, déconnexion, mot de passe modifié, mot de passe réinitialisé ou rôle modifié. Seuls ces événements explicites sont enregistrés ; aucune page visitée, aucun clic et aucun user-agent ne sont collectés. L’adresse IP provient de `x-forwarded-for` ou `x-real-ip` et n’est conservée que si elle a un format IP valide.
+
+Les événements sont conservés 90 jours puis supprimés automatiquement à la prochaine écriture ; la lecture masque aussi les entrées plus anciennes. Un administrateur voit uniquement ses propres événements. Le super-administrateur voit tous les comptes et peut filtrer par utilisateur ou par événement. Le journal est stocké dans `audit_log` avec l’entité `auth` et n’apparaît pas dans `admin.audit`, qui reste réservé aux modifications d’administration.
+
+Les envois réels de la messagerie, des offres et des proformas ajoutent une ligne de suivi (destinataire, auteur, résultat) visible dans Administration → Communication → Historique. Le corps des messages n’est pas enregistré.

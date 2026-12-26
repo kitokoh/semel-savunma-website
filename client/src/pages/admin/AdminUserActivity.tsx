@@ -1,0 +1,188 @@
+import { useState } from "react";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+import { USER_ACTIVITY_EVENTS, type UserActivityEvent } from "@shared/userActivity";
+
+const COPY = {
+  fr: {
+    title: "Journal de connexion et d’activité",
+    intro: "Date, adresse IP et événement de compte. La navigation dans les pages n’est pas enregistrée.",
+    retention: "Conservé {days} jours, puis supprimé automatiquement.",
+    selfOnly: "Vous voyez uniquement vos propres événements. Le super-administrateur voit tous les comptes.",
+    user: "Utilisateur", allUsers: "Tous les utilisateurs",
+    event: "Événement", allEvents: "Tous les événements",
+    date: "Date", email: "E-mail", ip: "Adresse IP",
+    loading: "Chargement du journal…", error: "Impossible de charger le journal.", retry: "Réessayer",
+    empty: "Aucun événement enregistré.",
+    events: {
+      login: "Connexion", loginFailed: "Échec de connexion", logout: "Déconnexion",
+      passwordChanged: "Mot de passe modifié", passwordReset: "Mot de passe réinitialisé", roleChanged: "Rôle modifié",
+    },
+  },
+  en: {
+    title: "Login and activity log",
+    intro: "Date, IP address and account event. Page navigation is not recorded.",
+    retention: "Kept for {days} days, then deleted automatically.",
+    selfOnly: "You see only your own events. The super administrator sees all accounts.",
+    user: "User", allUsers: "All users",
+    event: "Event", allEvents: "All events",
+    date: "Date", email: "Email", ip: "IP address",
+    loading: "Loading the log…", error: "Could not load the log.", retry: "Retry",
+    empty: "No events recorded.",
+    events: {
+      login: "Sign-in", loginFailed: "Failed sign-in", logout: "Sign-out",
+      passwordChanged: "Password changed", passwordReset: "Password reset", roleChanged: "Role changed",
+    },
+  },
+  tr: {
+    title: "Giriş ve etkinlik günlüğü",
+    intro: "Tarih, IP adresi ve hesap olayı. Sayfalar arası gezinme kaydedilmez.",
+    retention: "{days} gün saklanır, sonra otomatik olarak silinir.",
+    selfOnly: "Yalnızca kendi olaylarınızı görürsünüz. Süper yönetici tüm hesapları görür.",
+    user: "Kullanıcı", allUsers: "Tüm kullanıcılar",
+    event: "Olay", allEvents: "Tüm olaylar",
+    date: "Tarih", email: "E-posta", ip: "IP adresi",
+    loading: "Günlük yükleniyor…", error: "Günlük yüklenemedi.", retry: "Yeniden dene",
+    empty: "Kayıtlı olay yok.",
+    events: {
+      login: "Giriş", loginFailed: "Başarısız giriş", logout: "Çıkış",
+      passwordChanged: "Parola değiştirildi", passwordReset: "Parola sıfırlandı", roleChanged: "Rol değiştirildi",
+    },
+  },
+  ar: {
+    title: "سجل الدخول والنشاط",
+    intro: "التاريخ وعنوان IP وحدث الحساب. لا يُسجَّل التنقل بين الصفحات.",
+    retention: "يُحفظ {days} يومًا ثم يُحذف تلقائيًا.",
+    selfOnly: "ترى أحداثك فقط. يرى المدير الأعلى جميع الحسابات.",
+    user: "المستخدم", allUsers: "جميع المستخدمين",
+    event: "الحدث", allEvents: "جميع الأحداث",
+    date: "التاريخ", email: "البريد الإلكتروني", ip: "عنوان IP",
+    loading: "جارٍ تحميل السجل…", error: "تعذّر تحميل السجل.", retry: "إعادة المحاولة",
+    empty: "لا أحداث مسجلة.",
+    events: {
+      login: "تسجيل الدخول", loginFailed: "فشل تسجيل الدخول", logout: "تسجيل الخروج",
+      passwordChanged: "تم تغيير كلمة المرور", passwordReset: "تمت إعادة تعيين كلمة المرور", roleChanged: "تم تغيير الدور",
+    },
+  },
+  ru: {
+    title: "Журнал входов и активности",
+    intro: "Дата, IP-адрес и событие учётной записи. Переходы по страницам не записываются.",
+    retention: "Хранится {days} дней, затем удаляется автоматически.",
+    selfOnly: "Вы видите только свои события. Суперадминистратор видит все учётные записи.",
+    user: "Пользователь", allUsers: "Все пользователи",
+    event: "Событие", allEvents: "Все события",
+    date: "Дата", email: "Эл. почта", ip: "IP-адрес",
+    loading: "Загрузка журнала…", error: "Не удалось загрузить журнал.", retry: "Повторить",
+    empty: "Событий не записано.",
+    events: {
+      login: "Вход", loginFailed: "Неудачный вход", logout: "Выход",
+      passwordChanged: "Пароль изменён", passwordReset: "Пароль сброшен", roleChanged: "Роль изменена",
+    },
+  },
+  uk: {
+    title: "Журнал входів і активності",
+    intro: "Дата, IP-адреса та подія облікового запису. Переходи сторінками не записуються.",
+    retention: "Зберігається {days} днів, потім видаляється автоматично.",
+    selfOnly: "Ви бачите лише власні події. Суперадміністратор бачить усі облікові записи.",
+    user: "Користувач", allUsers: "Усі користувачі",
+    event: "Подія", allEvents: "Усі події",
+    date: "Дата", email: "Ел. пошта", ip: "IP-адреса",
+    loading: "Завантаження журналу…", error: "Не вдалося завантажити журнал.", retry: "Повторити",
+    empty: "Подій не записано.",
+    events: {
+      login: "Вхід", loginFailed: "Невдалий вхід", logout: "Вихід",
+      passwordChanged: "Пароль змінено", passwordReset: "Пароль скинуто", roleChanged: "Роль змінено",
+    },
+  },
+} as const;
+
+export default function AdminUserActivity({ users }: { users: { id: string; email: string }[] }) {
+  const { locale } = useI18n();
+  const c = COPY[locale];
+  const [event, setEvent] = useState<"" | UserActivityEvent>("");
+  const [userId, setUserId] = useState("");
+  const query = trpc.userActivity.journal.useQuery({
+    ...(userId ? { userId } : {}),
+    ...(event ? { event } : {}),
+  });
+  const data = query.data;
+  const canSeeAll = data?.scope === "all";
+  const retentionDays = data?.retentionDays ?? 90;
+
+  return (
+    <section aria-labelledby="user-activity-title" className="mt-8">
+      <h2 id="user-activity-title" className="font-display text-lg font-semibold text-paper">{c.title}</h2>
+      <p className="mt-1 text-sm text-paper/65">{c.intro}</p>
+      <p className="mt-1 text-xs text-paper/50">{c.retention.replace("{days}", String(retentionDays))}</p>
+      {data && !canSeeAll && <p className="mt-1 text-xs text-paper/50">{c.selfOnly}</p>}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {canSeeAll && (
+          <select
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            aria-label={c.user}
+            className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+          >
+            <option value="">{c.allUsers}</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>{u.email}</option>
+            ))}
+          </select>
+        )}
+        <select
+          value={event}
+          onChange={(e) => setEvent(e.target.value as "" | UserActivityEvent)}
+          aria-label={c.event}
+          className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
+        >
+          <option value="">{c.allEvents}</option>
+          {USER_ACTIVITY_EVENTS.map((value) => (
+            <option key={value} value={value}>{c.events[value]}</option>
+          ))}
+        </select>
+      </div>
+
+      {query.isLoading && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
+      {query.isError && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+          <span>{c.error}</span>
+          <button type="button" onClick={() => void query.refetch()} className="btn btn--ghost btn--sm text-paper">
+            {c.retry}
+          </button>
+        </div>
+      )}
+      {data && data.rows.length === 0 && <p className="mt-3 text-sm text-paper/60">{c.empty}</p>}
+      {data && data.rows.length > 0 && (
+        <div className="mt-3 overflow-x-auto border border-paper/15 bg-steel">
+          <table className="dtable text-paper">
+            <thead>
+              <tr className="[&>th]:border-paper/15 [&>th]:text-paper/45">
+                <th>{c.date}</th>
+                <th>{c.email}</th>
+                <th>{c.event}</th>
+                <th>{c.ip}</th>
+              </tr>
+            </thead>
+            <tbody className="[&>tr]:border-paper/10 [&>tr:hover]:bg-ink/40">
+              {data.rows.map((row) => (
+                <tr key={row.id}>
+                  <td className="whitespace-nowrap font-mono text-[0.6875rem] text-paper/50">
+                    <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(locale)}</time>
+                  </td>
+                  <td className="font-mono text-[0.75rem] text-paper/80" dir="ltr">{row.email ?? "—"}</td>
+                  <td>
+                    <span className="inline-block border border-brand/40 bg-brand/10 px-2 py-0.5 text-xs text-brand-soft">
+                      {c.events[row.event]}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap font-mono text-[0.75rem] text-paper/70" dir="ltr">{row.ip ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

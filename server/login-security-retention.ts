@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "./_core/db";
+import { auditLog } from "../drizzle/schema";
+import { USER_ACTIVITY_RETENTION_DAYS } from "@shared/userActivity";
 
 // Same long-lived application worker pattern as other server jobs.
 // This housekeeping worker never records or transmits data.
@@ -36,7 +38,11 @@ export function createLoginRetentionWorker(expire: () => Promise<unknown>) {
 
 // Only call the bounded expiration routine installed by the official migration.
 // It uses the database clock; a caller cannot choose a cutoff or the affected rows.
-const worker = createLoginRetentionWorker(() => db.execute(sql`SELECT public.expire_login_security_events()`));
+const worker = createLoginRetentionWorker(async () => {
+  await db.execute(sql`SELECT public.expire_login_security_events()`);
+  const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
+  await db.delete(auditLog).where(and(eq(auditLog.entity, "auth"), lt(auditLog.createdAt, cutoff)));
+});
 export function startLoginRetentionWorker() {
   worker.start(process.env.NODE_ENV === "production");
 }

@@ -3,7 +3,8 @@ import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { localAvailability, localReply } from "./browserMailAI";
-import { mailboxUi, signedBody } from "./mailbox-compose";
+import { applyMailTemplate, mailboxUi, signedBody } from "./mailbox-compose";
+import { communicationModels, getCommunicationTemplate } from "@shared/admin-communication";
 import { MailboxSignatureEditor, MailboxSignatureForDraft, signatureCopy, useMailboxSignature } from "./MailboxSignature";
 import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
 import { draftLanguages, mailDraftTabCopy } from "./MailDraftEditorialSettings";
@@ -23,7 +24,7 @@ import { attachmentErrorCode, type AttachmentIssue } from "@shared/mailboxAttach
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const plain = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
 const primary = "btn btn--sm btn--primary disabled:opacity-40";
-const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-4 sm:p-6";
+const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-3 sm:p-4";
 type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
 type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[] };
@@ -217,42 +218,42 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const showNavigation = contacts || view === "list";
   const toolbar = showNavigation ? "flex" : "hidden lg:flex";
   return <AdminShell>
-    {!contacts && <div className={toolbar+" mb-4 flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5"}>
-      <p className="text-sm text-paper/70">{u.intro}</p>
-      <select className={field+" min-w-0 max-w-full sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
+    {!contacts && view === "list" && <p className="mb-2 text-xs text-paper/55">{u.intro}</p>}
+    <div className={toolbar+" mb-3 flex-wrap items-center gap-2 rounded-lg border border-paper/15 bg-steel p-2.5 text-sm"}>
+      <button type="button" className={!contacts?primary:plain} aria-pressed={!contacts}
+        onClick={()=>showContacts(false)}>{t("adm.mailbox")}</button>
+      <button type="button" className={contacts?primary:plain} aria-pressed={contacts}
+        onClick={()=>showContacts(true)}>{contactCopy[locale].title}</button>
+      {!contacts && <>
+      <select className={field+" min-w-0 max-w-full py-1.5 sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
         onChange={e=>{if(leave()){setSignatureOpen(false);choose(e.target.value as Account);changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
         <option value="contact">contact@semelsavunma.com.tr</option>
         {status.data?.configured && <option value="resend">Resend</option>}
       </select>
-      <div className="flex flex-wrap items-center gap-2">
-        {!remote && owner && <button ref={signatureTrigger} type="button" className={plain} aria-expanded={signatureOpen}
-          aria-controls={signatureId} onClick={event=>signatureOpen ? closeSignature() : openSignature(event.currentTarget)}>{signatureCopy[locale][0]}</button>}
-        {view !== "composer" && <button type="button" className={primary} disabled={busy || remote || (!draft && !ready)}
-          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose(false, "", event.currentTarget)}>
-          <PenLine size={16} aria-hidden="true"/>{draft ? nav.resume : c.write}
-        </button>}
-      </div>
-    </div>}
-    <div className={toolbar+" mb-4 flex-wrap gap-2"}>
-      <button type="button" className={contacts?plain:primary} aria-pressed={!contacts}
-        onClick={()=>showContacts(false)}>{t("adm.mailbox")}</button>
-      <button type="button" className={contacts?primary:plain} aria-pressed={contacts}
-        onClick={()=>showContacts(true)}>{contactCopy[locale].title}</button>
-    </div>
-    {contacts ? <MailboxContacts /> : <>
-    <div className={toolbar+" mb-4 flex-wrap items-center gap-2"}>
       {(["inbox","sent"] as const).map(f=><button key={f} className={folder===f?primary:plain}
         aria-pressed={folder===f} onClick={()=>{
           if (busy || folder === f) return;
           backToMessages(); setFolder(f); changeScope();
         }}>
-        {f==="inbox"?<Inbox size={16}/>:<Send size={16}/>}{c[f]}</button>)}
+        {f==="inbox"?<Inbox size={15} aria-hidden="true"/>:<Send size={15} aria-hidden="true"/>}{c[f]}</button>)}
       <button type="button" className={plain} disabled={!ready || list.isFetching} onClick={()=>void list.refetch()}>
-        <RefreshCw size={16} aria-hidden="true"/>{c.refresh}
+        <RefreshCw size={15} aria-hidden="true"/>{c.refresh}
       </button>
-      <Link className="ms-auto text-sm text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
+      <span className="ms-auto flex flex-wrap items-center gap-2">
+        {!remote && owner && <button ref={signatureTrigger} type="button" className={plain} aria-expanded={signatureOpen}
+          aria-controls={signatureId} onClick={event=>signatureOpen ? closeSignature() : openSignature(event.currentTarget)}>{signatureCopy[locale][0]}</button>}
+        {view !== "composer" && <button type="button" className={primary} disabled={busy || remote || (!draft && !ready)}
+          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose(false, "", event.currentTarget)}>
+          <PenLine size={15} aria-hidden="true"/>{draft ? nav.resume : c.write}
+        </button>}
+        <Link className="text-xs text-brand-soft underline" href="/admin/emails">{u.templates}</Link>
+        <Link className="text-xs text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
+      </span>
+      </>}
     </div>
+    {contacts && <MailboxContacts />}
+    {!contacts && <>
     {remote && view === "list" && <p className="mb-3 text-sm text-paper/70">{c.setup}</p>}
     {!remote && <details className={((view === "list") ? "" : "hidden lg:block ")+"mb-4 text-sm text-paper/75"}>
       <summary className="cursor-pointer text-brand-soft">IMAP · Outlook / Thunderbird</summary>
@@ -267,10 +268,10 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
       <MailboxIssue text={remote ? c.setup : c.offline} locale={locale}
         pending={status.isFetching} retry={()=>void status.refetch()} />
     </div>}
-    <div className="grid items-start gap-4 text-paper lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <div className="grid items-start gap-3 text-paper lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       <section aria-labelledby={listId} className={(view === "list" ? "" : "hidden lg:block ")+"min-w-0 overflow-hidden rounded-xl border border-paper/15 bg-steel"}>
-        <header className="border-b border-paper/15 px-4 py-3">
-          <h2 tabIndex={-1} ref={listTitle} id={listId} className="font-display text-lg font-semibold">{c[folder]}</h2>
+        <header className="border-b border-paper/15 px-3 py-2">
+          <h2 tabIndex={-1} ref={listTitle} id={listId} className="font-display text-base font-semibold">{c[folder]}</h2>
         </header>
         {(status.isLoading || list.isLoading) && <p role="status" className="p-5 text-sm">{t("adm.loading")}</p>}
         {list.isError && <div className="px-4 py-3">
@@ -281,14 +282,14 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
         </p>}
         {!!page?.length && <MailboxPageFilter locale={locale} filter={filter} onFilter={setFilter}
           shown={visible?.length ?? 0} total={page.length} />}
-        <ul className="divide-y divide-paper/10 lg:max-h-[60vh] lg:overflow-y-auto">
+        <ul className="divide-y divide-paper/10 lg:max-h-[65vh] lg:overflow-y-auto">
           {visible?.map(m=><li key={m.id} className="min-w-0">
             <button type="button" disabled={busy} aria-pressed={view==="reader" && id===m.id}
-              className="block w-full px-4 py-3 text-start hover:bg-paper/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft aria-pressed:bg-brand/20"
+              className="block w-full px-3 py-2 text-start hover:bg-paper/5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft aria-pressed:bg-brand/20"
               onClick={event=>openMessage(m, event.currentTarget)}>
               <span className="block truncate text-xs text-paper/65" dir="auto">{folder==="sent"?m.to?.join(", "):m.from}</span>
-              <strong className="my-1 block truncate" dir="auto">{m.logOnly?c.log:m.subject || "—"}</strong>
-              <span className="text-xs text-paper/60"><time dateTime={m.created_at}>{new Date(m.created_at).toLocaleString(locale)}</time> · {m.last_event || c.inbox}</span>
+              <strong className="my-0.5 block truncate text-sm" dir="auto">{m.logOnly?c.log:m.subject || "—"}</strong>
+              <span className="text-[0.6875rem] text-paper/60"><time dateTime={m.created_at}>{new Date(m.created_at).toLocaleString(locale)}</time> · {m.last_event || c.inbox}</span>
             </button>
           </li>)}
         </ul>
@@ -307,6 +308,17 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
         <fieldset disabled={busy} className="space-y-3">
           <label className="block">{c.to}<input type="email" required className={field} value={draft.to} onChange={e=>update({to:e.target.value})}/></label>
           <label className="block">{c.subject}<input required maxLength={500} className={field} value={draft.subject} onChange={e=>update({subject:e.target.value})}/></label>
+          <label className="block text-sm">{u.insertTemplate}
+            <select className={field} value="" disabled={busy} onChange={e=>{
+              const model = communicationModels.find(id=>id===e.target.value);
+              if (!model) return;
+              update(applyMailTemplate({subject:draft.subject,body:draft.body}, getCommunicationTemplate(locale, model)));
+            }}>
+              <option value="">{u.insertTemplate}</option>
+              {communicationModels.map(id=><option key={id} value={id}>{getCommunicationTemplate(locale,id).subject}</option>)}
+            </select>
+            <span className="mt-1 block text-xs text-paper/60">{u.templateHelp}</span>
+          </label>
           <details className="rounded border border-paper/15 p-3">
             <summary className="cursor-pointer text-brand-soft">{u.draftHelp}</summary>
             <p className="my-2 text-sm text-paper/70">{u.notesHelp}{" "}

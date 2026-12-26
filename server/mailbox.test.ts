@@ -7,12 +7,14 @@ import { MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_AT
   MAILBOX_ATTACHMENT_TOTAL } from "@shared/mailboxAttachments";
 import type { AppContext } from "./_core/context";
 import { mailboxRouter, plainBody } from "./mailbox";
-import { signedBody, signatureKey } from "../client/src/pages/admin/mailbox-compose";
+import { applyMailTemplate, signedBody, signatureKey } from "../client/src/pages/admin/mailbox-compose";
+import { recordMailboxSend } from "./services/mailbox-audit";
 import { outboundFetch } from "./_core/fetch";
 import { readIntegration } from "./services/integration-settings";
 
 vi.mock("./services/email",()=>({mailPreferences:async()=>({apiKey:"test",from:"info@example.com"})}));
 vi.mock("./services/integration-settings",()=>({readIntegration:vi.fn(async()=>({secret:"test"}))}));
+vi.mock("./services/mailbox-audit",()=>({recordMailboxSend:vi.fn(async()=>undefined)}));
 vi.mock("./_core/fetch",()=>({outboundFetch:vi.fn()}));
 vi.mock("node:http",()=>({request:vi.fn()}));
 
@@ -36,6 +38,10 @@ test("signature settings are scoped by account and administrator",()=>{
   expect(signatureKey("one","info")).not.toBe(signatureKey("two","info"));
   expect(signedBody("  Bonjour  ","   ")).toBe("Bonjour");
   expect(signedBody("   ","Signature")).toBe("");
+  const template = { subject: "Point sur le service", body: "Texte du modèle" };
+  expect(applyMailTemplate({ subject: "", body: "" }, template)).toEqual(template);
+  expect(applyMailTemplate({ subject: "Objet", body: "Bonjour" }, template))
+    .toEqual({ subject: "Objet", body: "Bonjour\n\nTexte du modèle" });
 });
 test("Resend send validates headers and uses idempotency",async()=>{
   const data = {account:"resend" as const,to:"client@example.com",subject:"Bonjour",body:"Test",nonce:id};
@@ -44,6 +50,9 @@ test("Resend send validates headers and uses idempotency",async()=>{
   expect(await admin.send(data)).toEqual({id});
   expect(outboundFetch).toHaveBeenLastCalledWith("https://api.resend.com/emails",
     expect.objectContaining({headers:expect.objectContaining({"Idempotency-Key":id})}));
+  expect(recordMailboxSend).toHaveBeenCalledWith(expect.objectContaining({
+    actorId:"staff", account:"resend", to:"client@example.com", attachments:0,
+  }));
 });
 
 test("admin reads a synthetic internal message, then explicitly sends a signed reply",async()=>{
