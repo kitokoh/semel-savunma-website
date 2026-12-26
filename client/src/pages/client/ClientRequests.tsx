@@ -7,6 +7,7 @@ import { AccountShell } from "./ClientDashboard";
 import { useSupportCopy } from "./supportCopy";
 import { Link } from "wouter";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { ProductVisual } from "@/components/ProductVisual";
 
 /**
  * Mes demandes de devis.
@@ -34,6 +35,16 @@ export default function ClientRequests() {
     items: row.items ?? (row.productCode
       ? [{productCode: row.productCode, name: null, quantity: row.quantity}] : []),
   }));
+
+  // Image et famille des pièces demandées, pour une ligne lisible.
+  const codes = [...new Set(rows.flatMap(row => row.items.map(item => item.productCode)).filter(Boolean))].slice(0, 60);
+  const products = trpc.products.byCodes.useQuery({ codes }, { enabled: codes.length > 0, staleTime: 5 * 60_000 });
+  const productsByCode = new Map<string, { imageKey?: string | null; category?: string | null }>();
+  for (const product of products.data ?? []) {
+    for (const key of [product.code, product.stockCode, product.nsn]) {
+      if (key) productsByCode.set(key.toLowerCase(), product);
+    }
+  }
 
   return (
     <AccountShell>
@@ -84,12 +95,17 @@ export default function ClientRequests() {
 
             {r.items.length > 0 && (
               <ul className="divide-y divide-hairline" aria-label={t("cli.product")}>
-                {r.items.map(item => (
+                {r.items.map(item => {
+                  const product = productsByCode.get(item.productCode.toLowerCase());
+                  return (
                   <li key={item.productCode}>
                     <button type="button" onClick={() => setProductCode(item.productCode)}
                       aria-label={[`${t("detail.open")} ${item.productCode}`, item.name,
                         item.quantity != null && `${t("cli.qty")} ${item.quantity}`].filter(Boolean).join(" · ")}
                       className="group flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 text-start transition-colors hover:bg-brand/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand">
+                      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2">
+                        <ProductVisual src={product?.imageKey} alt={item.name ?? item.productCode} category={product?.category ?? "mecanique"} code={item.productCode} photoPendingLabel={t("cat.photoPending")} />
+                      </span>
                       <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
                         <bdi dir="ltr" className="font-mono text-xs font-bold text-brand">{item.productCode}</bdi>
                         {item.name && <span dir="auto" className="mt-1 block font-medium text-ink">{item.name}</span>}
@@ -104,7 +120,8 @@ export default function ClientRequests() {
                       </span>
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
 

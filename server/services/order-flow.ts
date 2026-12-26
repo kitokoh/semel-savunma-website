@@ -11,7 +11,7 @@
 // e-Fatura répond par un succès explicite. Aucune simulation.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { customerOrderDocuments, customerOrders, type CustomerOrderLine } from "../../drizzle/schema";
 import { db } from "../_core/db";
 import { env } from "../_core/env";
@@ -489,4 +489,54 @@ export async function markDocumentSentManually(input: { documentId: string; acto
 export async function getOrderDocumentPdf(documentId: string) {
   const [doc] = await db.select().from(customerOrderDocuments).where(eq(customerOrderDocuments.id, documentId)).limit(1);
   return doc?.pdfBase64 ?? null;
+}
+
+
+// -- Espace client connecte : offres, proformas et factures du dossier -----
+// Lecture seule, limitee a l'adresse du compte connecte. Aucun jeton brut
+// n'est expose (seul son hachage est stocke) et le PDF n'est servi qu'au
+// titulaire de l'adresse du dossier.
+export async function listCustomerOrdersForEmail(email: string) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return [];
+  const rows = await db.select().from(customerOrders)
+    .where(sql`lower(${customerOrders.customerEmail}) = ${normalized}`)
+    .orderBy(desc(customerOrders.createdAt)).limit(100);
+  if (!rows.length) return [];
+  const docs = await db.select({
+    id: customerOrderDocuments.id, orderId: customerOrderDocuments.orderId,
+    kind: customerOrderDocuments.kind, number: customerOrderDocuments.number,
+    amount: customerOrderDocuments.amount, currency: customerOrderDocuments.currency,
+    validUntil: customerOrderDocuments.validUntil, sentAt: customerOrderDocuments.sentAt,
+    acceptedAt: customerOrderDocuments.acceptedAt, signedAt: customerOrderDocuments.signedAt,
+    issuedAt: customerOrderDocuments.issuedAt, createdAt: customerOrderDocuments.createdAt,
+    hasPdf: sql<boolean>`${customerOrderDocuments.pdfBase64} IS NOT NULL`,
+  }).from(customerOrderDocuments)
+    .where(inArray(customerOrderDocuments.orderId, rows.map((row) => row.id)))
+    .orderBy(desc(customerOrderDocuments.createdAt));
+  const byOrder = new Map<string, typeof docs>();
+  for (const doc of docs) {
+    const list = byOrder.get(doc.orderId) ?? [];
+    list.push(doc);
+    byOrder.set(doc.orderId, list);
+  }
+  return rows.map((row) => ({
+    id: row.id, reference: row.reference, status: row.status,
+    currency: row.currency, locale: row.locale,
+    items: row.items, createdAt: row.createdAt, updatedAt: row.updatedAt,
+    documents: byOrder.get(row.id) ?? [],
+  }));
+}
+
+export async function getCustomerOrderPdfForEmail(documentId: string, email: string) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+  const [row] = await db.select({ pdf: customerOrderDocuments.pdfBase64 })
+    .from(customerOrderDocuments)
+    .innerJoin(customerOrders, eq(customerOrderDocuments.orderId, customerOrders.id))
+    .where(and(
+      eq(customerOrderDocuments.id, documentId),
+      sql`lower(${customerOrders.customerEmail}) = ${normalized}`,
+    )).limit(1);
+  return row?.pdf ?? null;
 }

@@ -14,6 +14,7 @@ export function AccountNav() {
   const [location, navigate] = useLocation();
   const items = [
     { href: "/hesabim", key: "acc.overview" as const },
+    { href: "/hesabim/dossiers", key: "acc.dossiers" as const },
     { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
@@ -325,9 +326,14 @@ export default function ClientDashboard() {
       <div className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold text-ink">{dossierTitle}</h2>
-          <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
-            {requestAction} <span className="arw">→</span>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/hesabim/dossiers" className="btn btn--ghost btn--sm text-ink">
+              {t("cli.viewDossiers")} <span className="arw">→</span>
+            </Link>
+            <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
+              {requestAction} <span className="arw">→</span>
+            </Link>
+          </div>
         </div>
 
         {(orders.isLoading || requests.isLoading) && <Spinner label={t("acc.loading")} />}
