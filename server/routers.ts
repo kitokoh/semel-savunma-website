@@ -281,6 +281,15 @@ const productsRouter = router({
       return q.withPublicPrices(active);
     }),
 
+  /** Fiches de plusieurs references (code, code stock ou NSN), pour les lignes client. */
+  byCodes: publicProcedure
+    .input(z.object({ codes: z.array(z.string().trim().min(1).max(80)).max(60) }))
+    .query(async ({ input }) => {
+      const unique = [...new Set(input.codes)];
+      const rows = await Promise.all(unique.map((code) => q.getProductByCode(code)));
+      return rows.filter((product): product is NonNullable<typeof product> => Boolean(product));
+    }),
+
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
   categories: publicProcedure.query(() => q.listProductCategories()),
 

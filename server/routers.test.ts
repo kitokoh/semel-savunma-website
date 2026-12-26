@@ -29,6 +29,18 @@ vi.mock("./services/email", () => ({
   })),
 }));
 
+const orderFiles = vi.hoisted(() => ({
+  listCustomerOrdersForEmail: vi.fn(),
+  getCustomerOrderPdfForEmail: vi.fn(),
+}));
+vi.mock("./services/order-flow", () => ({
+  acceptOffer: vi.fn(), createCustomerOrder: vi.fn(), getCustomerOrder: vi.fn(), getDocumentByToken: vi.fn(),
+  getOrderDocumentPdf: vi.fn(), listCustomerOrders: vi.fn(), markDocumentSentManually: vi.fn(),
+  sendInvoice: vi.fn(), sendOffer: vi.fn(), sendProforma: vi.fn(), signProforma: vi.fn(),
+  listCustomerOrdersForEmail: orderFiles.listCustomerOrdersForEmail,
+  getCustomerOrderPdfForEmail: orderFiles.getCustomerOrderPdfForEmail,
+}));
+
 const inventoryRole = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
 const accountRequests = vi.hoisted(() => vi.fn());
 
@@ -239,6 +251,25 @@ describe("customer quote history", () => {
     await expect(makeCaller(owner).quotes.mineByEmail({email:"other@example.org"})).resolves.toEqual([]);
     await expect(makeCaller(anonymous).quotes.mineByEmail({email})).rejects.toMatchObject({code:"UNAUTHORIZED"});
     expect(accountRequests).not.toHaveBeenCalled();
+  });
+});
+
+describe("customer commercial files", () => {
+  const owner = { ...client, user: { id: "customer", email: "Client@Example.org", role: "user" } as never };
+  it("lists only the logged-in email commercial files", async () => {
+    orderFiles.listCustomerOrdersForEmail.mockResolvedValueOnce([{ id: "c1", reference: "CMD-2026-001" }]);
+    const rows = await makeCaller(owner).customerOrders.mine();
+    expect(rows).toEqual([{ id: "c1", reference: "CMD-2026-001" }]);
+    expect(orderFiles.listCustomerOrdersForEmail).toHaveBeenCalledWith("Client@Example.org");
+    await expect(makeCaller(anonymous).customerOrders.mine()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+  it("serves a document PDF only to the matching email", async () => {
+    const documentId = "11111111-1111-4111-8111-111111111111";
+    orderFiles.getCustomerOrderPdfForEmail.mockResolvedValueOnce("JVBERi0=");
+    await expect(makeCaller(owner).customerOrders.myDocumentPdf({ documentId })).resolves.toEqual({ pdf: "JVBERi0=" });
+    expect(orderFiles.getCustomerOrderPdfForEmail).toHaveBeenCalledWith(documentId, "Client@Example.org");
+    orderFiles.getCustomerOrderPdfForEmail.mockResolvedValueOnce(null);
+    await expect(makeCaller(owner).customerOrders.myDocumentPdf({ documentId })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 

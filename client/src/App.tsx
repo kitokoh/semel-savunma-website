@@ -33,6 +33,7 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const ClientDashboard = lazy(() => import("./pages/client/ClientDashboard"));
+const ClientDossiers = lazy(() => import("./pages/client/ClientDossiers"));
 const ClientOrders = lazy(() => import("./pages/client/ClientOrders"));
 const ClientRequests = lazy(() => import("./pages/client/ClientRequests"));
 const OrderTracking = lazy(() => import("./pages/client/OrderTracking"));
@@ -305,6 +306,11 @@ function LocalizedRoutes() {
         <Route path="/hesabim">
           <Protected>
             <ClientDashboard />
+          </Protected>
+        </Route>
+        <Route path="/hesabim/dossiers">
+          <Protected>
+            <ClientDossiers />
           </Protected>
         </Route>
         <Route path="/hesabim/talepler">

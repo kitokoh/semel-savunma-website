@@ -934,7 +934,10 @@ export async function listOrdersByUser(userId: string) {
     .from(orders)
     .where(eq(orders.userId, userId))
     .orderBy(desc(orders.createdAt));
-  return attachItems(rows);
+  const withItems = await attachItems(rows);
+  // Documents lisibles par le client (photos d'expedition, PDF joints) :
+  // uniquement le lien et le titre, jamais la cle de stockage brute.
+  return Promise.all(withItems.map(async (order) => ({ ...order, documents: await listOrderDocuments(order.id) })));
 }
 
 export async function getOrderForUser(id: string, userId: string) {
