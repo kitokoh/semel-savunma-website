@@ -1,61 +1,25 @@
-const measurementId = "G-CW04C11105";
+// External audience collection is disabled pending an independently approved
+// provider configuration. Consent alone never creates a new data flow.
 const disableKey = "ga-disable-G-CW04C11105";
-type Browser = Window & { dataLayer?: IArguments[]; [disableKey]?: boolean };
+type Browser = Window & { [disableKey]?: boolean };
 type Page = Pick<Location, "origin" | "pathname">;
-let initialized = false;
-let lastPage: string | undefined;
 
-/** Never queue private routes, form parameters, URL fragments or login links. */
+/** Institutional routes only; no catalogue, searches, account or order paths. */
 export function publicPage({ origin, pathname }: Page) {
   if (origin !== "https://semelsavunma.com" && origin !== "https://www.semelsavunma.com") return;
-  if (!/^\/(tr|fr|ar|en|ru|uk)(\/(kurumsal|kabiliyetler|urunler|iletisim|blog|yasal|urun)(\/[\w.-]+)?)?\/?$/.test(pathname)) return;
+  if (!/^\/(tr|fr|ar|en|ru|uk)\/(iletisim|yasal\/(gizlilik-ve-guvenlik|kvkk))\/?$/.test(pathname)) return;
   return origin + pathname;
 }
 
-function tag(..._args: unknown[]) {
-  const browser = window as Browser;
-  (browser.dataLayer ??= []).push(arguments);
-}
-
-function forgetCookies() {
+export function updateAudienceMeasurement(_allowed: boolean, _location: Page) {
+  (window as Browser)[disableKey] = true;
+  // Remove only legacy measurement cookies. Never clear session/preference cookies.
   for (const part of document.cookie.split(";")) {
     const name = part.trim().split("=")[0];
-    if (name !== "_ga" && name !== "_ga_CW04C11105") continue;
-    for (const domain of [""]) {
-      document.cookie = name + "=; Path=/; Max-Age=0" + domain;
-    }
+    if (name !== "_ga" && !/^_ga_[A-Z0-9]+$/.test(name)) continue;
+    document.cookie = name + "=; Path=/; Max-Age=0";
+    const host = window.location?.hostname;
+    if (host === "semelsavunma.com" || host === "www.semelsavunma.com")
+      document.cookie = name + "=; Path=/; Max-Age=0; Domain=semelsavunma.com";
   }
-}
-
-export function updateAudienceMeasurement(allowed: boolean, location: Page) {
-  const browser = window as Browser;
-  const page = allowed ? publicPage(location) : undefined;
-  if (!page) {
-    browser[disableKey] = true;
-    if (initialized && lastPage) tag("consent", "update", { analytics_storage: "denied" });
-    if (!allowed) forgetCookies();
-    lastPage = undefined;
-    return;
-  }
-  if (page === lastPage) return;
-  browser[disableKey] = false;
-  if (!initialized) {
-    initialized = true;
-    tag("consent", "default", { analytics_storage: "granted", ad_storage: "denied",
-      ad_user_data: "denied", ad_personalization: "denied" });
-    tag("js", new Date());
-    tag("config", measurementId, {
-      send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
-      page_location: page, page_referrer: "", cookie_expires: 15552000, cookie_update: false,
-    });
-    const script = document.createElement("script");
-    script.async = true;
-    script.referrerPolicy = "no-referrer";
-    script.src = "https://www.googletagmanager.com/gtag/js?id=" + measurementId;
-    document.head.appendChild(script);
-  } else if (!lastPage) {
-    tag("consent", "update", { analytics_storage: "granted" });
-  }
-  tag("event", "page_view", { page_location: page, page_referrer: lastPage ?? "", send_to: measurementId });
-  lastPage = page;
 }
