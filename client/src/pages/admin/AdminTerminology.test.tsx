@@ -1,11 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { LOCALES, LOCALE_META } from "@/i18n/dictionary";
+import { DICTIONARIES, LOCALES, LOCALE_META } from "@/i18n/dictionary";
 import AdminTerminology, { LanguageDetails } from "./AdminTerminology";
 import { explorationCopy } from "./admin-terminology-labels";
 
-vi.mock("@/i18n/I18nProvider", () => ({ useI18n: () => ({ locale: "fr" }) }));
+const localeFixture = vi.hoisted(() => ({ locale: "fr" }));
+vi.mock("@/i18n/I18nProvider", () => ({ useI18n: () => ({ locale: localeFixture.locale }) }));
 vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 const labelFixture = vi.hoisted(() => ({
   query: { data: { canEdit: false, revision: null, overrides: {} } as undefined | {
@@ -19,6 +20,7 @@ vi.mock("@/_core/trpc", () => ({ trpc: {
   adminInterfaceLabels: { labels: { useQuery: () => labelFixture.query } },
 } }));
 afterEach(() => {
+  localeFixture.locale = "fr";
   labelFixture.query = { data: { canEdit: false, revision: null, overrides: {} }, isError: false, refetch: vi.fn() };
 });
 
@@ -101,5 +103,19 @@ test("Terminology links to separate editable and searchable regions with focus t
   expect(html).toContain('<section id="' + glossaryId + '" tabindex="-1"');
   expect(html.indexOf('href="#' + editorId + '"')).toBeLessThan(html.indexOf('<section id="' + editorId + '"'));
   expect(html).toContain("Seul le super-administrateur peut modifier");
+  expect(labelFixture.save).not.toHaveBeenCalled();
+});
+
+ test("interface terminology heading and request-access explanation render in every language", () => {
+  for (const locale of LOCALES) {
+    localeFixture.locale = locale;
+    const html = renderToStaticMarkup(<AdminTerminology />);
+    expect(html).toContain(DICTIONARIES[locale]["adm.qualityTitle"]);
+    expect(html).toContain(DICTIONARIES[locale]["adm.qualitySub"]);
+    expect(html).not.toContain('type="submit"');
+    expect(html).toContain('id="terminology-title"');
+  }
+  expect(DICTIONARIES.uk["adm.qualityTitle"]).toBe("Термінологія та мови інтерфейсу");
+  expect(DICTIONARIES.uk["adm.quality"]).toBe("Термінологія інтерфейсу");
   expect(labelFixture.save).not.toHaveBeenCalled();
 });
