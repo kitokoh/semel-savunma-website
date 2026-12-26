@@ -1238,3 +1238,79 @@ export const customerOrderPackingLists = pgTable(
     uniqueIndex("customer_order_packing_lists_number_uq").on(t.number),
   ],
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Bulletin de stock opt-in (issue #185)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Consentement explicite d'un destinataire au bulletin de disponibilité. */
+export const stockBulletinOptIns = pgTable(
+  "stock_bulletin_opt_ins",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    locale: text("locale").notNull().default("fr"),
+    /** Preuve de consentement : date d'acceptation explicite. */
+    consentAt: timestamp("consent_at", { withTimezone: true }).notNull(),
+    consentSource: text("consent_source").notNull(),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    excluded: boolean("excluded").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("stock_bulletin_opt_ins_email_uq").on(sql`lower(${t.email})`),
+    index("stock_bulletin_opt_ins_active_idx").on(t.excluded, t.unsubscribedAt),
+  ],
+);
+
+/** Planification récurrente du bulletin (une seule ligne active). */
+export const stockBulletinSchedules = pgTable(
+  "stock_bulletin_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    frequency: text("frequency").notNull().default("weekly"),
+    weekday: integer("weekday"),
+    dayOfMonth: integer("day_of_month"),
+    hourUtc: integer("hour_utc").notNull().default(8),
+    categories: text("categories").array().notNull().default(sql`ARRAY[]::text[]`),
+    references: text("references").array().notNull().default(sql`ARRAY[]::text[]`),
+    showQuantities: boolean("show_quantities").notNull().default(true),
+    enabled: boolean("enabled").notNull().default(false),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    lastSlotKey: text("last_slot_key"),
+    lastError: text("last_error"),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("stock_bulletin_schedules_due_idx").on(t.enabled, t.nextRunAt)],
+);
+
+/** Historique des envois : contenu, audience, planification, erreurs, annulation. */
+export const stockBulletinRuns = pgTable(
+  "stock_bulletin_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slotKey: text("slot_key").notNull(),
+    generatedAt: timestamp("generated_at", { withTimezone: true }).notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    audience: integer("audience").notNull().default(0),
+    sent: integer("sent").notNull().default(0),
+    failed: integer("failed").notNull().default(0),
+    /** scheduled | manual | test */
+    trigger: text("trigger").notNull().default("manual"),
+    /** sent | partial | failed | cancelled */
+    status: text("status").notNull().default("sent"),
+    error: text("error"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("stock_bulletin_runs_slot_uq").on(t.slotKey),
+    index("stock_bulletin_runs_created_idx").on(t.createdAt),
+  ],
+);
