@@ -1,5 +1,1 @@
-export function classifyProvenance(filename: string): {
-  source: string;
-  licence: string;
-  note: string;
-};
+export function classifyProvenance(fileName: string): { source: string; licence: string };
