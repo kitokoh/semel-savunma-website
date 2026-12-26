@@ -210,3 +210,23 @@ kkairis : elles gardent le visuel de secours.
 3. Pour `a_traiter` et `introuvable` : fournir les visuels ; ils se rattachent par le code produit, sans toucher au code du site.
 
 4. Après chaque lot : `UPDATE products SET image_key = …` par code, puis régénérer ce manifeste.
+
+## Manifeste de provenance (issue #20)
+
+`scripts/build-visuels-manifest.mjs` produit, à partir de l'inventaire
+`visuels-produit.csv` et du dossier `client/public/images/products` :
+
+- `docs/visuels-produit-provenance.csv` — une ligne par référence active avec
+  `source`, `licence`, `fichier_present`, `ko` et `note_provenance` ;
+- `docs/visuels-produit-provenance.json` — même contenu, structuré.
+
+La provenance est déduite du **préfixe du fichier** (`kkairis-nsn-`,
+`verifie-nsn-`, `web-nsn-`, `bing-`, `wbparts-`, `nsnlookup-`), jamais d'une
+ressemblance visuelle. Un préfixe non reconnu reste `inconnue` ; un visuel
+`*-adsiz-tasarim-*` est classé `logo_marque` (pas une pièce). Les fichiers
+`web-nsn-` restent `non_verifiee` et ne sont jamais affichés.
+
+```bash
+node scripts/build-visuels-manifest.mjs          # régénère le manifeste
+node scripts/build-visuels-manifest.mjs --check  # résumé par source
+```
