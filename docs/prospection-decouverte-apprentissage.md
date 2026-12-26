@@ -117,7 +117,7 @@ la liste de suppression.
 
 ### 3.3 Apprentissage des préférences de rédaction
 
-- Table `prospect_learning` (migration 0102) : `kind` (`edit`, `approve`,
+- Table `prospect_learning` (migration 0107) : `kind` (`edit`, `approve`,
   `reject`, `reply`, `auto_approve`), `locale`, `signal` JSONB. Aucune adresse
   e-mail n'y est stockée.
 - `server/services/prospection-learning.ts` :
@@ -157,7 +157,7 @@ fournisseur retenu est stocké sur le contact.
 
 ## 6. Ce qui reste à valider en préproduction
 
-- Appliquer la migration `0102` sur une base isolée (le script
+- Appliquer la migration `0107` sur une base isolée (le script
   `scripts/migrate-catalogue-safely.mjs` vérifie l'ordre du journal).
 - Vérifier l'envoi réel (pont de messagerie local ou Resend) et le worker
   `PROSPECTION_WORKER=1` avec une boîte simulée.
