@@ -726,3 +726,51 @@ describe("mail draft editorial preferences", () => {
     }
   });
 });
+
+vi.mock("./services/release-control", () => ({
+  readMaintenance: vi.fn(async () => ({ active: false, message: null, until: null, updatedAt: null })),
+  setMaintenance: vi.fn(async (input: { active: boolean; message?: string | null }) => ({
+    active: input.active, message: input.message ?? null, until: null, updatedAt: new Date(),
+  })),
+  listDecisions: vi.fn(async () => []),
+  activeDecision: vi.fn(async () => null),
+  listReleaseCandidates: vi.fn(async () => ({
+    main: "a".repeat(40),
+    candidates: [{ tag: "v2026.12.26-1", url: "https://example.test/r", commit: "a".repeat(40), publishedAt: null, eligible: true, reason: "eligible" }],
+  })),
+  requestReleaseAction: vi.fn(async (input: { action: string; tag: string }) => ({
+    decision: { id: "11111111-1111-4111-8111-111111111111", action: input.action, tag: input.tag, commitSha: "a".repeat(40), status: "requested", createdAt: new Date() },
+    candidate: { tag: input.tag, url: "https://example.test/r", commit: "a".repeat(40), publishedAt: null, eligible: true, reason: "eligible" },
+  })),
+  finishDecision: vi.fn(async (input: { id: string; status: string }) => ({ id: input.id, status: input.status })),
+}));
+
+describe("release control permissions", () => {
+  it("keeps the release control screen for administrators only", async () => {
+    await expect(makeCaller(anonymous).admin.releaseControl()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(makeCaller(client).admin.releaseControl()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("restricts maintenance and deployment decisions to the super administrator", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID", "");
+    try {
+      await expect(makeCaller(admin).admin.setMaintenance({ active: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(makeCaller(admin).admin.requestReleaseAction({
+        action: "deploy", tag: "v2026.12.26-1", confirmTag: "v2026.12.26-1",
+      })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+      await expect(makeCaller(admin).admin.setMaintenance({ active: true, message: "Mise à jour" }))
+        .resolves.toMatchObject({ active: true, message: "Mise à jour" });
+      await expect(makeCaller(admin).admin.requestReleaseAction({
+        action: "deploy", tag: "v2026.12.26-1", confirmTag: "v2026.12.26-1",
+      })).resolves.toMatchObject({ decision: { status: "requested", tag: "v2026.12.26-1" } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("exposes the maintenance state and candidates to admins", async () => {
+    const result = await makeCaller(admin).admin.releaseControl();
+    expect(result).toMatchObject({ maintenance: { active: false }, candidates: [{ tag: "v2026.12.26-1" }] });
+  });
+});

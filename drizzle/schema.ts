@@ -28,6 +28,28 @@ export const productionBackupControl = pgTable("production_backup_control", {
   checkedAt: timestamp("checked_at", { withTimezone: true }),
 });
 
+export const productionReleaseControl = pgTable("production_release_control", {
+  id: integer("id").primaryKey(),
+  maintenance: boolean("maintenance").notNull().default(false),
+  maintenanceMessage: text("maintenance_message"),
+  maintenanceUntil: timestamp("maintenance_until", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const productionReleaseDecisions = pgTable("production_release_decisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  action: text("action").$type<"deploy" | "rollback" | "maintenance_on" | "maintenance_off">().notNull(),
+  tag: text("tag"),
+  commitSha: text("commit_sha"),
+  status: text("status").$type<"requested" | "running" | "succeeded" | "failed" | "rejected">().notNull().default("requested"),
+  detail: text("detail"),
+  actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+  actorEmail: text("actor_email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (table) => [index("production_release_decisions_created_idx").on(table.createdAt.desc())]);
+
 export const productionBackupActivity = pgTable("production_backup_activity", {
   id: uuid("id").primaryKey().defaultRandom(),
   status: text("status").$type<"running" | "success" | "failed" | "skipped" | "enabled" | "disabled">().notNull(),
