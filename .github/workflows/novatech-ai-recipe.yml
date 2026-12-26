@@ -33,7 +33,6 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       NOVATECH_TEST_POSTGRES_URL: postgresql://test:test-only-password@127.0.0.1:5432/novatech_test
-      NOVATECH_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
       NOVATECH_TEST_BROWSER: "1"
       NOVATECH_TEST_RESTORE: "1"
     steps:
@@ -47,6 +46,8 @@ jobs:
       - run: pip install -r requirements-dev.txt 'playwright>=1.50,<2'
       - run: python -m playwright install --with-deps chromium
       - name: Verify real browser and live backup/restore
+        env:
+          NOVATECH_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: python -m unittest tests.test_browser_recipe tests.test_restore_recipe -v
   ollama-real:
     runs-on: ubuntu-24.04
