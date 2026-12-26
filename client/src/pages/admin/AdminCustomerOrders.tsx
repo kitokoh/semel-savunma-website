@@ -222,6 +222,16 @@ export default function AdminCustomerOrders() {
   const { locale } = useI18n();
   const c = COPY[locale as keyof typeof COPY] ?? COPY.fr;
   const x = EXTRA[locale as keyof typeof EXTRA] ?? EXTRA.fr;
+  const flowHints: Record<string, string> = {
+    fr: { received: "Étape 1 · Vérifiez les lignes et les prix, puis envoyez l’offre. La demande n’est pas encore une commande acceptée.", offer_sent: "Étape 2 · Attendez la décision du client. Une révision des lignes invalide l’offre précédente.", accepted: "Étape 3 · L’offre est acceptée. Préparez puis envoyez la proforma.", proforma_sent: "Étape 4 · La proforma est envoyée. La facture attend la signature du client.", proforma_signed: "Étape 5 · La proforma est signée. Vous pouvez émettre la facture e-Fatura.", invoiced: "Étape 6 · Facture émise. Préparez les informations de transport et le packing list." },
+    en: { received: "Step 1 · Review the lines and prices, then send the offer. The request is not an accepted order yet.", offer_sent: "Step 2 · Wait for the customer’s decision. Revising lines invalidates the previous offer.", accepted: "Step 3 · The offer is accepted. Prepare and send the proforma.", proforma_sent: "Step 4 · The proforma was sent. Invoicing waits for the customer’s signature.", proforma_signed: "Step 5 · The proforma is signed. You can issue the e-Fatura invoice.", invoiced: "Step 6 · Invoice issued. Prepare shipping details and the packing list." },
+    tr: { received: "1. adım · Satırları ve fiyatları kontrol edip teklifi gönderin. Talep henüz kabul edilmiş sipariş değildir.", offer_sent: "2. adım · Müşterinin kararını bekleyin. Satırları değiştirmek önceki teklifi geçersiz kılar.", accepted: "3. adım · Teklif kabul edildi. Proformayı hazırlayıp gönderin.", proforma_sent: "4. adım · Proforma gönderildi. Fatura için müşterinin imzası bekleniyor.", proforma_signed: "5. adım · Proforma imzalandı. e-Fatura düzenleyebilirsiniz.", invoiced: "6. adım · Fatura düzenlendi. Nakliye bilgilerini ve paketleme listesini hazırlayın." },
+    ar: { received: "الخطوة 1 · راجع البنود والأسعار ثم أرسل العرض. لم يصبح الطلب مقبولًا بعد.", offer_sent: "الخطوة 2 · انتظر قرار العميل. تعديل البنود يُبطل العرض السابق.", accepted: "الخطوة 3 · تم قبول العرض. أعد الفاتورة الأولية وأرسلها.", proforma_sent: "الخطوة 4 · أُرسلت الفاتورة الأولية. ننتظر توقيع العميل قبل إصدار الفاتورة.", proforma_signed: "الخطوة 5 · وُقّعت الفاتورة الأولية. يمكنك إصدار فاتورة e-Fatura.", invoiced: "الخطوة 6 · أُصدرت الفاتورة. جهّز بيانات الشحن وقائمة التعبئة." },
+    ru: { received: "Шаг 1 · Проверьте позиции и цены, затем отправьте предложение. Запрос ещё не стал принятым заказом.", offer_sent: "Шаг 2 · Дождитесь решения клиента. Изменение позиций аннулирует предыдущее предложение.", accepted: "Шаг 3 · Предложение принято. Подготовьте и отправьте проформу.", proforma_sent: "Шаг 4 · Проформа отправлена. Для выставления счёта нужна подпись клиента.", proforma_signed: "Шаг 5 · Проформа подписана. Можно выставить счёт e-Fatura.", invoiced: "Шаг 6 · Счёт выставлен. Подготовьте данные перевозки и упаковочный лист." },
+    uk: { received: "Крок 1 · Перевірте позиції та ціни й надішліть пропозицію. Запит ще не став прийнятим замовленням.", offer_sent: "Крок 2 · Дочекайтеся рішення клієнта. Зміна позицій анулює попередню пропозицію.", accepted: "Крок 3 · Пропозицію прийнято. Підготуйте та надішліть проформу.", proforma_sent: "Крок 4 · Проформу надіслано. Для рахунку потрібен підпис клієнта.", proforma_signed: "Крок 5 · Проформу підписано. Можна виставити рахунок e-Fatura.", invoiced: "Крок 6 · Рахунок виставлено. Підготуйте дані перевезення та пакувальний лист." },
+  }[locale] ?? {
+    received: "Review the lines and prices, then send the offer.", offer_sent: "Wait for the customer’s decision.", accepted: "Prepare and send the proforma.", proforma_sent: "Wait for the customer’s signature.", proforma_signed: "Issue the e-Fatura invoice.", invoiced: "Prepare shipping details and the packing list.",
+  };
   const [importing, setImporting] = useState(false);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
   const [packing, setPacking] = useState({
@@ -515,6 +525,7 @@ export default function AdminCustomerOrders() {
             </div>
 
             <p className="mb-3"><StatusPill status={open.status} /></p>
+            {flowHints[open.status] && <p className="mb-4 border-s-2 border-brand/60 bg-ink/35 px-3 py-2 text-xs leading-relaxed text-paper/70">{flowHints[open.status]}</p>}
 
             {editingLines ? (
               <div className="space-y-2 border border-paper/15 p-3">
@@ -558,17 +569,15 @@ export default function AdminCustomerOrders() {
                 <span className="mt-1 block text-[0.6875rem] text-paper/40">{x.offerValidityHelp} ({Number.isInteger(defaultOfferDays) && defaultOfferDays >= 1 && defaultOfferDays <= 180 ? defaultOfferDays : 30} {locale === "fr" ? "jours" : locale === "tr" ? "gün" : "days"})</span>
               </label>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm">
+            {(open.status === "received" || open.status === "offer_sent") && <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm mt-3">
                 {c.sendOffer}
-              </button>
-              <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, validUntil: offer.validUntil || null })} className="btn btn--ghost btn--sm text-paper">
+              </button>}
+            {open.status === "accepted" && <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, validUntil: offer.validUntil || null })} className="btn btn--primary btn--sm mt-3">
                 {c.sendProforma}
-              </button>
-              <button type="button" disabled={sendInvoice.isPending} onClick={() => sendInvoice.mutate({ orderId: open.id })} className="btn btn--primary btn--sm">
+              </button>}
+            {open.status === "proforma_signed" && <button type="button" disabled={sendInvoice.isPending} onClick={() => sendInvoice.mutate({ orderId: open.id })} className="btn btn--primary btn--sm mt-3">
                 {c.sendInvoice}
-              </button>
-            </div>
+              </button>}
 
             {open.status === "offer_sent" && (
               <section className="mt-4 border border-paper/15 bg-ink/30 p-3">
