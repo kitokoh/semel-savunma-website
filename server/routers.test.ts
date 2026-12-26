@@ -42,6 +42,7 @@ vi.mock("./db", () => ({
   listInventoryAccess: vi.fn(async () => []),
   applyInventoryOperation: vi.fn(async () => ({movementId: "11111111-1111-4111-8111-111111111111"})),
   getQuoteById: vi.fn(async (id:string) => ({id,email:"buyer@example.org",fullName:"Buyer",productCode:"REF-01"})),
+  getQuoteRequestedParts: vi.fn(async () => [] as { id: string; code: string; name: string; quantity: number }[]),
   saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
@@ -261,6 +262,21 @@ it("publishes the quotation in the account even when email fails", async () => {
   const result=await makeCaller(admin).quotes.sendQuotation(offer);
   expect(saveQuoteResponse).toHaveBeenCalledWith(expect.objectContaining(offer));
   expect(result).toMatchObject({published:true,sent:false});
+});
+
+it("does not send a single-price quotation for a multi-reference request", async () => {
+  const { getQuoteRequestedParts, saveQuoteResponse } = await import("./db");
+  vi.mocked(getQuoteRequestedParts).mockResolvedValue([
+    { id: "a", code: "REF-01", name: "Part one", quantity: 1 },
+    { id: "b", code: "REF-02", name: "Part two", quantity: 2 },
+  ]);
+  const result = await makeCaller(admin).quotes.sendQuotation({
+    id: "11111111-1111-4111-8111-111111111111", amount: "25.00", currency: "EUR", validUntil: "2099-01-01",
+  });
+  expect(result).toMatchObject({ sent: false });
+  expect(result.detail).toContain("plusieurs références");
+  expect(saveQuoteResponse).not.toHaveBeenCalled();
+  vi.mocked(getQuoteRequestedParts).mockResolvedValue([]);
 });
 
 describe("quotes.submit", () => {

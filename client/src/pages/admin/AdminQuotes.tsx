@@ -18,12 +18,12 @@ const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 export default function AdminQuotes() {
   const { t, locale } = useI18n();
   const mail = {
-    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Accusé envoyé · attente de tous les tarifs","Traité manuellement","Échec d’envoi","À chiffrer"],
-    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Receipt sent · waiting for all prices","Handled manually","Delivery failed","Needs pricing"],
-    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Alındı bildirildi · tüm fiyatlar bekleniyor","Elle işlendi","Gönderilemedi","Fiyat gerekli"],
-    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Подтверждение отправлено · ожидаются все цены","Обработано вручную","Ошибка отправки","Нужно указать цену"],
-    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Підтвердження надіслано · очікуються всі ціни","Опрацьовано вручну","Помилка надсилання","Потрібно вказати ціну"],
-    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم إرسال التأكيد · بانتظار جميع الأسعار","تمت المعالجة يدويًا","تعذر الإرسال","يتطلب التسعير"],
+    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Accusé envoyé · attente de tous les tarifs","Traité manuellement","Échec d’envoi","À chiffrer","Créer l’offre multi-lignes dans Commandes clients."],
+    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Receipt sent · waiting for all prices","Handled manually","Delivery failed","Needs pricing","Create the multi-line offer in Customer orders."],
+    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Alındı bildirildi · tüm fiyatlar bekleniyor","Elle işlendi","Gönderilemedi","Fiyat gerekli","Çok satırlı teklifi Müşteri siparişlerinde oluşturun."],
+    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Подтверждение отправлено · ожидаются все цены","Обработано вручную","Ошибка отправки","Нужно указать цену","Создайте предложение с несколькими позициями в разделе заказов."],
+    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Підтвердження надіслано · очікуються всі ціни","Опрацьовано вручну","Помилка надсилання","Потрібно вказати ціну","Створіть пропозицію з кількома позиціями в розділі замовлень."],
+    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم إرسال التأكيد · بانتظار جميع الأسعار","تمت المعالجة يدويًا","تعذر الإرسال","يتطلب التسعير","أنشئ عرضًا متعدد البنود في قسم طلبات العملاء."],
   }[locale];
   const l = useSupportCopy();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -81,6 +81,10 @@ export default function AdminQuotes() {
     setOpenId(row.id);
   }
   function prepareBatch() {
+    if (selectedRows.some((row) => row.summary.lines.length > 1)) {
+      setQuotationFeedback(mail[9]);
+      return;
+    }
     setQuotationFeedback(null);
     setQuotationNote("");
     const firstPrice = selectedRows.map(row => priceFor(row.productCode)).find(Boolean);
@@ -89,6 +93,10 @@ export default function AdminQuotes() {
   }
   function sendSelected() {
     setQuotationFeedback(null);
+    if (selectedRows.some((row) => row.summary.lines.length > 1)) {
+      setQuotationFeedback(mail[9]);
+      return;
+    }
     if (selectedRows.some((row) => !/^\d{1,12}(?:\.\d{1,2})?$/.test(amountFor(row)) || Number(amountFor(row)) <= 0)) {
       setQuotationFeedback(t("adm.priceMissing"));
       return;
@@ -131,9 +139,10 @@ export default function AdminQuotes() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <span className="text-xs text-paper/55">{selected.length} {t("adm.selectedCount")}</span>
-        <button type="button" disabled={!selected.length || sendBatch.isPending} onClick={prepareBatch} className="btn btn--primary btn--sm">
+        <button type="button" disabled={!selected.length || sendBatch.isPending || selectedRows.some((row) => row.summary.lines.length > 1)} onClick={prepareBatch} className="btn btn--primary btn--sm">
           {t("adm.sendSelected")}
         </button>
+        {selectedRows.some((row) => row.summary.lines.length > 1) && <span className="text-xs text-amber-200">{mail[9]}</span>}
         {quotationFeedback && <span role="status" className="text-xs text-brand-soft">{quotationFeedback}</span>}
       </div>
 
@@ -353,7 +362,7 @@ export default function AdminQuotes() {
               <label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label>
               <label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input required type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
               <label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
-              <div className="sm:col-span-2"><button type="submit" disabled={sendBatch.isPending || !open.productCode} className="btn btn--primary btn--sm">{sendBatch.isPending ? t("adm.saving") : t("adm.sendQuotation")}</button>{!open.productCode && <p className="mt-2 text-xs text-brand-soft">{t("adm.priceMissing")}</p>}</div>
+              <div className="sm:col-span-2"><button type="submit" disabled={sendBatch.isPending || !open.productCode || open.summary.lines.length > 1} className="btn btn--primary btn--sm">{sendBatch.isPending ? t("adm.saving") : t("adm.sendQuotation")}</button>{!open.productCode && <p className="mt-2 text-xs text-brand-soft">{t("adm.priceMissing")}</p>}{open.summary.lines.length > 1 && <p className="mt-2 text-xs text-amber-200">{mail[9]}</p>}</div>
             </form>
 
             {!open.emailSent && open.emailError && (

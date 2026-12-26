@@ -745,6 +745,10 @@ const quotationLineInput = z.object({
 async function deliverQuotation(input: z.infer<typeof quotationLineInput>, adminId: string) {
   const row = await q.getQuoteById(input.id);
   if (!row) return { id: input.id, sent: false, detail: "Demande introuvable." };
+  const requestedParts = await q.getQuoteRequestedParts(row.id);
+  if (requestedParts && requestedParts.length > 1) {
+    return { id: input.id, sent: false, detail: "Cette demande contient plusieurs références. Établissez une offre multi-lignes dans Commandes clients avant de l’envoyer." };
+  }
   if (!row.productCode?.trim()) return { id: input.id, sent: false, detail: "La demande ne contient pas de référence produit." };
   if (Number(input.amount) <= 0) return { id: input.id, sent: false, detail: "Le prix doit être supérieur à zéro." };
   if (input.validUntil < new Date().toISOString().slice(0, 10)) return { id: input.id, sent: false, detail: "La date de validité est déjà passée." };
