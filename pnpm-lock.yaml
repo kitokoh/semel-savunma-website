@@ -89,6 +89,9 @@ importers:
       tailwind-merge:
         specifier: 3.6.0
         version: 3.6.0
+      unzipper-esm:
+        specifier: ^0.13.3
+        version: 0.13.3
       wouter:
         specifier: 3.10.0
         version: 3.10.0(react@19.2.8)
