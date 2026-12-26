@@ -3,7 +3,6 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +42,6 @@ export default function AdminEmails() {
 
   return (
     <AdminShell>
-      <CommunicationWorkspaceNav active="templates" />
       <p className="mb-6 max-w-3xl text-sm leading-relaxed text-paper/60">
         {t("adm.emailsIntro")}
       </p>

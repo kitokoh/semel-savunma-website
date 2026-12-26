@@ -7,17 +7,16 @@ import { mailboxUi, signedBody } from "./mailbox-compose";
 import { MailboxSignatureEditor, MailboxSignatureForDraft, signatureCopy, useMailboxSignature } from "./MailboxSignature";
 import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
 import { draftLanguages, mailDraftTabCopy } from "./MailDraftEditorialSettings";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
 import { mailCopy } from "./mailCopy";
 import { MailboxBackButton, MailboxIssue, mailboxNavigationCopy, mailboxPane, type MailboxPane } from "./MailboxNavigation";
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { filterMailboxPage, MailboxPageFilter } from "./MailboxPageFilter";
-import { MailboxContacts } from "./MailboxContacts";
+import { MailboxContacts, contactCopy } from "./MailboxContacts";
 import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
 import { attachmentErrorCode, type AttachmentIssue } from "@shared/mailboxAttachments";
 
@@ -46,6 +45,7 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   const [attachmentSelectionIssue,setAttachmentSelectionIssue] = useState<AttachmentIssue>();
   const preparingFiles = useRef(false);
   const cloud = cloudDraftCopy[locale];
+  const [location, navigate] = useLocation();
   const search = useSearch();
   const contacts = new URLSearchParams(search).get("tab") === "contacts";
   const status = trpc.mailbox.status.useQuery(undefined, {enabled:!contacts});
@@ -207,10 +207,16 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
     select(undefined);
     setPane("composer");
   }
+  function showContacts(value:boolean) {
+    if (value === contacts || busy) return;
+    const params = new URLSearchParams(search);
+    if (value) { select(undefined); setPane("list"); setSignatureOpen(false); params.set("tab","contacts"); }
+    else params.delete("tab");
+    navigate(location + (params.size ? "?" + params.toString() : ""));
+  }
   const showNavigation = contacts || view === "list";
   const toolbar = showNavigation ? "flex" : "hidden lg:flex";
   return <AdminShell>
-    <CommunicationWorkspaceNav active={contacts ? "contacts" : "mailbox"} />
     {!contacts && <div className={toolbar+" mb-4 flex-wrap items-center justify-between gap-3 rounded-xl border border-paper/15 bg-steel p-4 sm:p-5"}>
       <p className="text-sm text-paper/70">{u.intro}</p>
       <select className={field+" min-w-0 max-w-full sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
@@ -228,6 +234,12 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
         </button>}
       </div>
     </div>}
+    <div className={toolbar+" mb-4 flex-wrap gap-2"}>
+      <button type="button" className={contacts?plain:primary} aria-pressed={!contacts}
+        onClick={()=>showContacts(false)}>{t("adm.mailbox")}</button>
+      <button type="button" className={contacts?primary:plain} aria-pressed={contacts}
+        onClick={()=>showContacts(true)}>{contactCopy[locale].title}</button>
+    </div>
     {contacts ? <MailboxContacts /> : <>
     <div className={toolbar+" mb-4 flex-wrap items-center gap-2"}>
       {(["inbox","sent"] as const).map(f=><button key={f} className={folder===f?primary:plain}

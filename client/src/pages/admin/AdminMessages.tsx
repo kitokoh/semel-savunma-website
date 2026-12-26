@@ -3,7 +3,6 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
 import { cn } from "@/lib/utils";
 
 const TABS = ["reviews", "transfers", "newsletter"] as const;
@@ -59,7 +58,6 @@ export default function AdminMessages() {
 
   return (
     <AdminShell>
-      <CommunicationWorkspaceNav active="channels" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1">
           {TABS.map((key) => (
