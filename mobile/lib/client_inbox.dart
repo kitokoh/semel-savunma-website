@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'app_strings.dart';
 import 'catalog.dart';
 import 'push_notifications.dart';
@@ -15,10 +16,38 @@ class ClientInbox extends StatefulWidget {
 
 class _ClientInboxState extends State<ClientInbox> {
   static const copy = {
-    'fr': ['Nouveautés et offres SEMEL', 'Aucune annonce', 'Actualiser', 'Service indisponible', 'Lecture non synchronisée', 'Préférences'],
-    'en': ['SEMEL news and offers', 'No announcements', 'Refresh', 'Service unavailable', 'Read status not synced', 'Preferences'],
-    'tr': ['SEMEL haber ve teklifleri', 'Duyuru yok', 'Yenile', 'Hizmet kullanılamıyor', 'Okundu bilgisi eşitlenemedi', 'Tercihler'],
-    'uk': ['Новини та пропозиції SEMEL', 'Немає оголошень', 'Оновити', 'Сервіс недоступний', 'Статус читання не синхронізовано', 'Налаштування'],
+    'fr': [
+      'Nouveautés et offres SEMEL',
+      'Aucune annonce',
+      'Actualiser',
+      'Service indisponible',
+      'Lecture non synchronisée',
+      'Préférences',
+    ],
+    'en': [
+      'SEMEL news and offers',
+      'No announcements',
+      'Refresh',
+      'Service unavailable',
+      'Read status not synced',
+      'Preferences',
+    ],
+    'tr': [
+      'SEMEL haber ve teklifleri',
+      'Duyuru yok',
+      'Yenile',
+      'Hizmet kullanılamıyor',
+      'Okundu bilgisi eşitlenemedi',
+      'Tercihler',
+    ],
+    'uk': [
+      'Новини та пропозиції SEMEL',
+      'Немає оголошень',
+      'Оновити',
+      'Сервіс недоступний',
+      'Статус читання не синхронізовано',
+      'Налаштування',
+    ],
   };
   static const consentCopy = {
     'fr': 'J’accepte de recevoir les offres commerciales et nouveautés SEMEL. Je peux retirer ce consentement à tout moment.',
@@ -59,7 +88,8 @@ class _ClientInboxState extends State<ClientInbox> {
       ]);
       if (!mounted || current != request) return;
       final items = (results[0] as List)
-          .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
       final consentRow = results[2];
       setState(() {
         entries = items;
@@ -75,7 +105,11 @@ class _ClientInboxState extends State<ClientInbox> {
   Future<void> _subscribe(bool value) async {
     setState(() => saving = true);
     try {
-      await widget.api.call('clientPush.subscribe', mutation: true, input: value);
+      await widget.api.call(
+        'clientPush.subscribe',
+        mutation: true,
+        input: value,
+      );
       if (mounted) setState(() => subscribed = value);
     } catch (_) {
       if (mounted) _warn(labels[3]);
@@ -90,8 +124,11 @@ class _ClientInboxState extends State<ClientInbox> {
   Future<void> _setConsent(bool value) async {
     setState(() => saving = true);
     try {
-      await widget.api.call('clientPush.setMarketingConsent',
-          mutation: true, input: value);
+      await widget.api.call(
+        'clientPush.setMarketingConsent',
+        mutation: true,
+        input: value,
+      );
       if (mounted) setState(() => consent = value);
     } catch (_) {
       if (mounted) _warn(labels[3]);
@@ -109,16 +146,25 @@ class _ClientInboxState extends State<ClientInbox> {
 
   Future<void> _openProduct(String code) async {
     try {
-      final data = await widget.api.call('products.detail', input: {'code': code});
+      final data = await widget.api.call(
+        'products.detail',
+        input: {'code': code},
+      );
       if (!mounted) return;
       final product = data is Map ? data['product'] : null;
       if (product is! Map || product['code'] != code) {
         _warn(labels[3]);
         return;
       }
-      await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ProductPage(widget.api, false, Map<String, dynamic>.from(product)),
-      ));
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductPage(
+            widget.api,
+            false,
+            Map<String, dynamic>.from(product),
+          ),
+        ),
+      );
     } catch (_) {
       if (mounted) _warn(labels[3]);
     }
@@ -127,8 +173,11 @@ class _ClientInboxState extends State<ClientInbox> {
   Future<void> _read(Map<String, dynamic> row) async {
     if (row['openedAt'] != null) return;
     try {
-      final ok = await widget.api.call('clientPush.acknowledge',
-          mutation: true, input: {'id': row['id'], 'event': 'read'});
+      final ok = await widget.api.call(
+        'clientPush.acknowledge',
+        mutation: true,
+        input: {'id': row['id'], 'event': 'read'},
+      );
       if (!mounted) return;
       if (ok == true) {
         setState(() => row['openedAt'] = true);
@@ -147,13 +196,17 @@ class _ClientInboxState extends State<ClientInbox> {
       appBar: AppBar(
         title: Text(AppStrings.of(context)['notificationSettings']),
         actions: [
-          IconButton(tooltip: c[2], onPressed: _reload, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: c[2],
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh),
+          ),
           IconButton(
             tooltip: c[5],
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => widget.settings),
-            ),
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => widget.settings)),
           ),
         ],
       ),
@@ -163,7 +216,9 @@ class _ClientInboxState extends State<ClientInbox> {
           SwitchListTile(
             title: Text(c[0]),
             value: subscribed == true,
-            onChanged: saving || subscribed == null || failed ? null : _subscribe,
+            onChanged: saving || subscribed == null || failed
+                ? null
+                : _subscribe,
           ),
           CheckboxListTile(
             title: Text(consentLabel),
@@ -180,23 +235,64 @@ class _ClientInboxState extends State<ClientInbox> {
           else if (entries!.isEmpty)
             Center(child: Text(c[1])),
           for (final row in entries ?? <Map<String, dynamic>>[])
-            Card(
-              key: ValueKey(row['id']),
-              child: ExpansionTile(
-                leading: Icon(row['openedAt'] == null ? Icons.mark_email_unread : Icons.drafts_outlined),
-                title: Text(row['title'] as String),
-                subtitle: Text(DateTime.parse(row['createdAt'] as String).toLocal().toString().split('.')[0]),
-                onExpansionChanged: (open) { if (open) _read(row); },
-                children: [
-                  Padding(padding: const EdgeInsets.all(16), child: Text(row['body'] as String)),
-                  if (row['productCode'] is String)
-                    TextButton(
-                      onPressed: () => _openProduct(row['productCode'] as String),
-                      child: Text("${AppStrings.of(context)['product']} · ${row['productCode']}"),
+            if (row['productCode'] is String)
+              Card(
+                key: ValueKey(row['id']),
+                child: ListTile(
+                  leading: Icon(
+                    row['openedAt'] == null
+                        ? Icons.mark_email_unread
+                        : Icons.drafts_outlined,
+                  ),
+                  title: Text(row['title'] as String),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(row['body'] as String),
+                      Text(
+                        DateTime.parse(row['createdAt'] as String)
+                            .toLocal()
+                            .toString()
+                            .split('.')[0],
+                      ),
+                    ],
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await _read(row);
+                    if (mounted) {
+                      await _openProduct(row['productCode'] as String);
+                    }
+                  },
+                ),
+              )
+            else
+              Card(
+                key: ValueKey(row['id']),
+                child: ExpansionTile(
+                  leading: Icon(
+                    row['openedAt'] == null
+                        ? Icons.mark_email_unread
+                        : Icons.drafts_outlined,
+                  ),
+                  title: Text(row['title'] as String),
+                  subtitle: Text(
+                    DateTime.parse(row['createdAt'] as String)
+                        .toLocal()
+                        .toString()
+                        .split('.')[0],
+                  ),
+                  onExpansionChanged: (open) {
+                    if (open) _read(row);
+                  },
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(row['body'] as String),
                     ),
-                ],
+                  ],
+                ),
               ),
-            ),
         ],
       ),
     );
