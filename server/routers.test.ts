@@ -76,6 +76,7 @@ vi.mock("./db", () => ({
     listActiveProducts: vi.fn(async () => []),
     listAllProducts: vi.fn(async () => []),
     searchActiveProducts: vi.fn(async () => []),
+    searchGlobalProducts: vi.fn(async () => []),
     getOrderCustomerEmail: vi.fn(async () => null),
     getOrderById: vi.fn(async () => null),
     createOrder: vi.fn(async () => ({ id: "o-1", reference: "SS-2026-0001" })),
@@ -448,6 +449,28 @@ describe("products", () => {
     const err = await caller.products.adminList().catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("FORBIDDEN");
+  });
+});
+
+describe("products.globalSearch", () => {
+  it("is open to visitors and only searches active references", async () => {
+    const { searchGlobalProducts } = await import("./db");
+    const res = await makeCaller(anonymous).products.globalSearch({ term: "5945" });
+    expect(res.includeInactive).toBe(false);
+    expect(searchGlobalProducts).toHaveBeenCalledWith("5945", { limit: undefined, includeInactive: false });
+  });
+
+  it("lets an administrator include inactive references", async () => {
+    const { searchGlobalProducts } = await import("./db");
+    const res = await makeCaller(admin).products.globalSearch({ term: "filtre", limit: 10 });
+    expect(res.includeInactive).toBe(true);
+    expect(searchGlobalProducts).toHaveBeenCalledWith("filtre", { limit: 10, includeInactive: true });
+  });
+
+  it("rejects an empty term", async () => {
+    await expect(makeCaller(anonymous).products.globalSearch({ term: "   " })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
   });
 });
 

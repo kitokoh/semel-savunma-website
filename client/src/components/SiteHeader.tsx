@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { COMPANY } from "@/content/legal";
 import { getBasket } from "@/lib/basket";
 import { SelectionLink } from "@/components/SelectionButton";
+import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 
 const NAV = [
   { href: "/", key: "nav.home" as const },
@@ -328,6 +329,7 @@ export default function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <GlobalProductSearch className="shrink-0" />
             <SelectionLink className="shrink-0 max-sm:px-1" />
             <div className="hidden sm:block">
               <LanguageSwitcher />

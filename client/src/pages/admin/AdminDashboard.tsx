@@ -47,6 +47,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
+import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 import type { Locale, TranslationKey } from "@/i18n/dictionary";
 import { getAdminLabelOverride, type AdminLabelOverrides } from "@shared/admin-interface-labels";
 import { cn } from "@/lib/utils";
@@ -602,6 +603,8 @@ export default function AdminDashboard() {
           )}
         </div>
       </div>
+
+      <GlobalProductSearch variant="panel" className="mb-5" />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((s) => (
