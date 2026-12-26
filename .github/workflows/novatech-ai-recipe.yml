@@ -1,0 +1,97 @@
+name: Novatech AI - recette civile effective
+on:
+  push:
+    branches:
+      - feature/novatech-ai-real-recipe
+    paths:
+      - 'services/novatech-ai/**'
+      - '.github/workflows/novatech-ai-recipe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: novatech-civil-recipe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser-restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/novatech-ai
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: novatech_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d novatech_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      NOVATECH_TEST_POSTGRES_URL: postgresql://test:test-only-password@127.0.0.1:5432/novatech_test
+      NOVATECH_TEST_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+      NOVATECH_TEST_BROWSER: "1"
+      NOVATECH_TEST_RESTORE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: services/novatech-ai
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt 'playwright>=1.50,<2'
+      - run: python -m playwright install --with-deps chromium
+      - name: Verify real browser and live backup/restore
+        run: python -m unittest tests.test_browser_recipe tests.test_restore_recipe -v
+  ollama-real:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/novatech-ai
+    env:
+      NOVATECH_OLLAMA_URL: http://127.0.0.1:11434
+      NOVATECH_MODEL: qwen3:4b
+      NOVATECH_MODEL_THREADS: "3"
+      NOVATECH_MODEL_TIMEOUT: "180"
+      NOVATECH_MIN_FREE_MB: "4096"
+      NOVATECH_CONTEXT_TOKENS: "8192"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: services/novatech-ai
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Start real local-only Ollama on disposable runner
+        run: |
+          set -euo pipefail
+          docker pull ollama/ollama:latest
+          docker image inspect ollama/ollama:latest --format '{{json .RepoDigests}}'
+          docker run --detach --name novatech-recipe-ollama --memory=8g --cpus=3 \
+            --publish 127.0.0.1:11434:11434 \
+            --env OLLAMA_NO_CLOUD=1 --env OLLAMA_NUM_PARALLEL=1 \
+            --env OLLAMA_MAX_LOADED_MODELS=1 --env OLLAMA_KEEP_ALIVE=0 \
+            ollama/ollama:latest
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:11434/api/version
+          docker exec novatech-recipe-ollama ollama pull qwen3:4b
+          docker exec novatech-recipe-ollama ollama list
+      - name: Generate nine fictional civil documents with actual model
+        run: |
+          # No API credentials; no production data; quality requires manual review.
+          python -m novatech_ai benchmark --summary --max-seconds 120 --min-free-mb 4096
+      - name: Stop only disposable benchmark container
+        if: always()
+        run: |
+          docker stats --no-stream novatech-recipe-ollama || true
+          docker rm -f novatech-recipe-ollama || true
