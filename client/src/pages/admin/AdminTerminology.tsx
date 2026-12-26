@@ -150,6 +150,10 @@ export default function AdminTerminology() {
   const exploration = explorationCopy[locale];
   return <AdminShell>
     <div className="space-y-4">
+      <section className="space-y-1" aria-labelledby="terminology-title">
+        <h2 id="terminology-title" className="text-xl font-semibold text-paper">{DICTIONARIES[locale]["adm.qualityTitle"]}</h2>
+        <p className="text-sm text-paper/75">{DICTIONARIES[locale]["adm.qualitySub"]}</p>
+      </section>
       <section aria-labelledby="terminology-purpose" className="rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5">
         <h2 id="terminology-purpose" className="flex items-center gap-2 text-lg font-semibold">
           <BookOpen size={18} aria-hidden="true" />{labels.purpose}

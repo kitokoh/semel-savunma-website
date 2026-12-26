@@ -23,9 +23,9 @@ export const LOCALE_META: Record<
 };
 
 const tr = {
-  "adm.quality": "Terminoloji",
-  "adm.qualityTitle": "Katalog terminolojisi",
-  "adm.qualitySub": "Referansların adı ve açıklaması hangi dillerde hazır, hangi terim eksik — buradan yönetilir.",
+  "adm.quality": "Arayüz terminolojisi",
+  "adm.qualityTitle": "Arayüz terminolojisi ve dilleri",
+  "adm.qualitySub": "Arayüz metinlerini ve izin verilen etiketleri inceleyin.",
   "adm.qLabels": "Etiketler",
   "adm.qFull": "tam çevrilmiş",
   "adm.qPartial": "kelime kelime",
@@ -1165,9 +1165,9 @@ const tr = {
 export type TranslationKey = keyof typeof tr;
 
 const fr: Record<TranslationKey, string> = {
-  "adm.quality": "Terminologie",
-  "adm.qualityTitle": "Terminologie du catalogue",
-  "adm.qualitySub": "Quelles désignations et descriptions sont prêtes dans chaque langue, et quels termes restent à traduire.",
+  "adm.quality": "Terminologie de l’interface",
+  "adm.qualityTitle": "Terminologie et langues de l’interface",
+  "adm.qualitySub": "Consultez les textes de l’interface et les libellés autorisés.",
   "adm.qLabels": "Libellés",
   "adm.qFull": "traduits en entier",
   "adm.qPartial": "mot à mot",
@@ -2304,9 +2304,9 @@ const fr: Record<TranslationKey, string> = {
 };
 
 const ar: Record<TranslationKey, string> = {
-  "adm.quality": "المصطلحات واللغات",
-  "adm.qualityTitle": "مصطلحات الكتالوج",
-  "adm.qualitySub": "أي التسميات والأوصاف جاهزة في كل لغة، وأي المصطلحات لا تزال بحاجة إلى ترجمة.",
+  "adm.quality": "مصطلحات الواجهة",
+  "adm.qualityTitle": "مصطلحات الواجهة ولغاتها",
+  "adm.qualitySub": "راجع نصوص الواجهة والتسميات المسموح بتعديلها.",
   "adm.qLabels": "التسميات",
   "adm.qFull": "مترجمة بالكامل",
   "adm.qPartial": "كلمة بكلمة",
@@ -3443,9 +3443,9 @@ const ar: Record<TranslationKey, string> = {
 };
 
 const en: Record<TranslationKey, string> = {
-  "adm.quality": "Terminology",
-  "adm.qualityTitle": "Catalogue terminology",
-  "adm.qualitySub": "Which designations and descriptions are ready in each language, and which terms remain to translate.",
+  "adm.quality": "Interface terminology",
+  "adm.qualityTitle": "Interface terminology and languages",
+  "adm.qualitySub": "Review interface text and the permitted labels.",
   "adm.qLabels": "Labels",
   "adm.qFull": "fully translated",
   "adm.qPartial": "word by word",
@@ -4582,9 +4582,9 @@ const en: Record<TranslationKey, string> = {
 };
 
 const ru: Record<TranslationKey, string> = {
-  "adm.quality": "Терминология",
-  "adm.qualityTitle": "Терминология каталога",
-  "adm.qualitySub": "Какие обозначения и описания готовы на каждом языке и какие термины ещё предстоит перевести.",
+  "adm.quality": "Терминология интерфейса",
+  "adm.qualityTitle": "Терминология и языки интерфейса",
+  "adm.qualitySub": "Просматривайте тексты интерфейса и допустимые подписи.",
   "adm.qLabels": "Обозначения",
   "adm.qFull": "переведены полностью",
   "adm.qPartial": "пословно",
