@@ -57,3 +57,23 @@ sans contrôle.
 
 Aucune de ces 40 fiches n'est active ; aucune suppression de produit n'est
 proposée.
+
+## Migration 0120 — appliquée en local le 26 décembre
+
+`drizzle/migrations/0120_vider_photos_fiches_desactivees.sql` : 40 UPDATE
+conditionnels (`active IS NOT TRUE`, code exact, `image_key` exact), entrée
+ajoutée au journal (`idx` 123), contrôle `node scripts/check-migrations.mjs`
+OK.
+
+Résultat après `npm run db:migrate` :
+
+| Mesure | Avant | Après |
+|---|---:|---:|
+| Fiches inactives avec photo | 40 | **0** |
+| Fiches actives avec photo | 3 900 | 3 900 |
+| Actifs sans photo | 1 557 | 1 557 |
+| Migrations appliquées en local | 116 | **117** |
+
+Aucune photo perdue : les 40 fichiers `kkairis-nsn-*.jpg` restent référencés par
+les fiches actives du même NSN. Retour arrière possible en relisant
+`docs/photos-orphelines-fiches-desactivees.csv`.
