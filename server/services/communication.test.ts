@@ -26,6 +26,16 @@ it("encodes a PDF only on individual commercial messages",()=>{
  expect(mime).toContain("multipart/mixed");
  expect(mime).toContain(pdf);
 });
+it("attaches a validated XLSX bulletin to a commercial message",()=>{
+ const xlsx={filename:"semel-stock-202612261200.xlsx",base64:Buffer.from("PK\u0003\u0004fixture").toString("base64")};
+ expect(()=>prepareMail({...msg,xlsx:{...xlsx,filename:"../evil.xlsx"}})).toThrow();
+ expect(()=>prepareMail({...msg,xlsx:{...xlsx,base64:"not-base64"}})).toThrow();
+ const mime=prepareMail({...msg,sales:true,xlsx}).data;
+ expect(mime).toContain("multipart/mixed");
+ expect(mime).toContain("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+ expect(mime).toContain('filename="semel-stock-202612261200.xlsx"');
+ expect(mime).toContain(xlsx.base64);
+});
 it("never falls back to a marketing provider",async()=>{
  vi.stubEnv("VDS_MAIL_ENABLED","false");
  vi.stubEnv("RESEND_API_KEY","fake");
