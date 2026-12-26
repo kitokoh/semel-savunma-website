@@ -39,3 +39,18 @@ commande, recherche ou contenu libre n'est collecté. Pas de publication,
 de fusion, de déploiement ou de migration sur la base de production par
 ce livrable. Le lot nécessite le contrôle de migration officiel dans un
 environnement jetable et la validation des écrans avant mise en service.
+
+## Résultats du lot assemblé
+
+- 24 tests Vitest ciblés : contacts (17) et journal/expiration (7).
+- 3 tests de régression des autorisations dans le routeur.
+- 30 tests Python du pont de messagerie.
+- TypeScript : `tsc --noEmit` réussi, sans diagnostic.
+- 76 tests supplémentaires sur la base exacte (IA/supervision) réussis.
+
+La rétention est appelée au démarrage puis chaque heure en production ;
+les tests simulent ces appels. La migration PostgreSQL n'a pas été exécutée
+contre un serveur jetable (serveur et Docker indisponibles dans cet environnement).
+L'OAuth reste hors périmètre de cette version : le SDK ne fournit pas de hook
+de réussite externe approuvé. La collecte IP reste désactivée par défaut jusqu'à
+validation de la frontière proxy et de la réception des en-têtes fiables.
