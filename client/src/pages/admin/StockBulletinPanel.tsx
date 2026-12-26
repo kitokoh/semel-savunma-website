@@ -1,0 +1,253 @@
+import { useState } from "react";
+import { trpc } from "@/_core/trpc";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { Locale } from "@/i18n/dictionary";
+
+const copy = {
+  fr: {
+    title: "Bulletin de stock opt-in",
+    intro: "Préparez, prévisualisez et envoyez ou programmez le bulletin de disponibilité. Aucun prix n'est inclus.",
+    scope: "Périmètre",
+    categories: "Catégories (séparées par des virgules)",
+    references: "Références / NSN (séparées par des virgules)",
+    showQuantities: "Afficher les quantités",
+    preview: "Prévisualiser",
+    exportXlsx: "Télécharger le XLSX",
+    sendTest: "Envoyer un test",
+    send: "Envoyer aux consentants",
+    schedule: "Programmer",
+    frequency: "Fréquence",
+    weekly: "Hebdomadaire",
+    monthly: "Mensuelle",
+    weekday: "Jour (0 = lundi … 6 = dimanche)",
+    dayOfMonth: "Jour du mois (1-28)",
+    hourUtc: "Heure UTC",
+    enabled: "Activer la programmation",
+    recipients: "destinataires consentants",
+    noRecipients: "Aucun destinataire consentant.",
+    optIn: "Ajouter un consentement",
+    email: "E-mail",
+    locale: "Langue",
+    consentSource: "Source du consentement",
+    saveOptIn: "Enregistrer le consentement",
+    unsubscribe: "Désabonner",
+    history: "Historique",
+    noHistory: "Aucun envoi.",
+    generatedAt: "Instantané du",
+    rows: "lignes",
+    sent: "envoyés",
+    failed: "échecs",
+    cancel: "Annuler",
+    readOnly: "Seul le super-administrateur peut envoyer ou programmer.",
+    error: "Cette action n'a pas abouti.",
+    noRecipientsError: "Aucun destinataire consentant : envoi refusé.",
+    testTo: "Adresse de test",
+  },
+  en: {
+    title: "Opt-in stock bulletin",
+    intro: "Prepare, preview and send or schedule the availability bulletin. No prices are included.",
+    scope: "Scope",
+    categories: "Categories (comma separated)",
+    references: "References / NSN (comma separated)",
+    showQuantities: "Show quantities",
+    preview: "Preview",
+    exportXlsx: "Download XLSX",
+    sendTest: "Send a test",
+    send: "Send to opted-in contacts",
+    schedule: "Schedule",
+    frequency: "Frequency",
+    weekly: "Weekly",
+    monthly: "Monthly",
+    weekday: "Day (0 = Monday … 6 = Sunday)",
+    dayOfMonth: "Day of month (1-28)",
+    hourUtc: "Hour UTC",
+    enabled: "Enable schedule",
+    recipients: "opted-in recipients",
+    noRecipients: "No opted-in recipient.",
+    optIn: "Add a consent",
+    email: "Email",
+    locale: "Language",
+    consentSource: "Consent source",
+    saveOptIn: "Save consent",
+    unsubscribe: "Unsubscribe",
+    history: "History",
+    noHistory: "No send yet.",
+    generatedAt: "Snapshot of",
+    rows: "rows",
+    sent: "sent",
+    failed: "failed",
+    cancel: "Cancel",
+    readOnly: "Only the super administrator can send or schedule.",
+    error: "This action did not complete.",
+    noRecipientsError: "No opted-in recipient: send refused.",
+    testTo: "Test address",
+  },
+} as const satisfies Record<"fr" | "en", Record<string, string>>;
+
+const panel = "rounded-lg border border-paper/15 bg-steel p-4 text-paper sm:p-6";
+const inputClass = "input mt-1 w-full";
+const button = "btn btn--primary btn--sm disabled:opacity-50";
+const quiet = "btn btn--ghost btn--sm disabled:opacity-50";
+
+function splitList(value: string): string[] {
+  return value.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+export default function StockBulletinPanel() {
+  const { locale } = useI18n();
+  const c = copy[locale === "en" ? "en" : "fr"];
+  const utils = trpc.useUtils();
+  const overview = trpc.stockBulletin.overview.useQuery();
+  const canManage = overview.data?.canManage === true;
+
+  const [categories, setCategories] = useState("");
+  const [references, setReferences] = useState("");
+  const [showQuantities, setShowQuantities] = useState(true);
+  const [frequency, setFrequency] = useState<"weekly" | "monthly">("weekly");
+  const [weekday, setWeekday] = useState(0);
+  const [dayOfMonth, setDayOfMonth] = useState(1);
+  const [hourUtc, setHourUtc] = useState(8);
+  const [enabled, setEnabled] = useState(false);
+  const [testTo, setTestTo] = useState("");
+  const [email, setEmail] = useState("");
+  const [optInLocale, setOptInLocale] = useState<Locale>("fr");
+  const [consentSource, setConsentSource] = useState("admin");
+  const [feedback, setFeedback] = useState("");
+
+  const scope = { categories: splitList(categories), references: splitList(references), showQuantities };
+  const preview = trpc.stockBulletin.preview.useQuery({ scope, locale: locale === "en" ? "en" : "fr" });
+  const exportXlsx = trpc.stockBulletin.exportXlsx.useMutation();
+  const send = trpc.stockBulletin.send.useMutation();
+  const saveSchedule = trpc.stockBulletin.saveSchedule.useMutation();
+  const saveOptIn = trpc.stockBulletin.saveOptIn.useMutation();
+  const unsubscribe = trpc.stockBulletin.unsubscribe.useMutation();
+  const cancelRun = trpc.stockBulletin.cancelRun.useMutation();
+  const refresh = () => void utils.stockBulletin.overview.invalidate();
+
+  function downloadXlsx() {
+    exportXlsx.mutate({ scope, locale: locale === "en" ? "en" : "fr" }, {
+      onSuccess: (data) => {
+        const binary = atob(data.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = data.filename;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      onError: () => setFeedback(c.error),
+    });
+  }
+
+  return <section className={panel}>
+    <h2 className="text-lg font-semibold">{c.title}</h2>
+    <p className="mb-4 text-sm text-paper/70">{c.intro}</p>
+    {overview.data && <p className="mb-3 text-sm text-paper/75">
+      <strong>{overview.data.recipients}</strong> {c.recipients}
+      {overview.data.recipients === 0 && <> · {c.noRecipients}</>}
+    </p>}
+    {!canManage && <p className="mb-3 text-sm text-paper/70">{c.readOnly}</p>}
+
+    <fieldset className="mb-4 space-y-3">
+      <legend className="text-sm font-semibold">{c.scope}</legend>
+      <label className="block text-sm">{c.categories}
+        <input className={inputClass} value={categories} onChange={(e) => setCategories(e.target.value)} /></label>
+      <label className="block text-sm">{c.references}
+        <input className={inputClass} value={references} onChange={(e) => setReferences(e.target.value)} /></label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={showQuantities} onChange={(e) => setShowQuantities(e.target.checked)} />{c.showQuantities}
+      </label>
+    </fieldset>
+
+    <div className="mb-4 flex flex-wrap gap-2">
+      <button type="button" className={quiet} disabled={preview.isFetching}>{c.preview}</button>
+      <button type="button" className={quiet} disabled={exportXlsx.isPending} onClick={downloadXlsx}>{c.exportXlsx}</button>
+    </div>
+
+    {preview.data && <div className="mb-4 rounded-md border border-paper/15 p-4" dir="auto">
+      <p className="text-xs text-paper/65">{c.generatedAt} {preview.data.snapshot.generatedAt} · {preview.data.snapshot.rows.length} {c.rows}</p>
+      <p className="mt-2 text-sm"><strong>{preview.data.draft.subject}</strong></p>
+      <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-paper/80">{preview.data.draft.body}</pre>
+    </div>}
+
+    <div className="mb-4 flex flex-wrap items-end gap-2">
+      <label className="block text-sm">{c.testTo}
+        <input type="email" className={inputClass} value={testTo} onChange={(e) => setTestTo(e.target.value)} /></label>
+      <button type="button" className={quiet} disabled={!canManage || !testTo || send.isPending}
+        onClick={() => send.mutate({ scope, locale: locale === "en" ? "en" : "fr", testTo }, {
+          onSuccess: () => setFeedback(c.sent + " 1"),
+          onError: () => setFeedback(c.error),
+        })}>{c.sendTest}</button>
+      <button type="button" className={button} disabled={!canManage || send.isPending}
+        onClick={() => send.mutate({ scope, locale: locale === "en" ? "en" : "fr" }, {
+          onSuccess: (data) => { setFeedback(`${data.sent} ${c.sent} · ${data.failed} ${c.failed}`); refresh(); },
+          onError: (error) => setFeedback(error.message === "BULLETIN_NO_RECIPIENTS" ? c.noRecipientsError : c.error),
+        })}>{c.send}</button>
+    </div>
+
+    <fieldset className="mb-4 space-y-3 rounded-md border border-paper/15 p-4">
+      <legend className="text-sm font-semibold">{c.schedule}</legend>
+      <label className="block text-sm">{c.frequency}
+        <select className={inputClass} value={frequency} onChange={(e) => setFrequency(e.target.value as "weekly" | "monthly")}>
+          <option value="weekly">{c.weekly}</option>
+          <option value="monthly">{c.monthly}</option>
+        </select></label>
+      {frequency === "weekly"
+        ? <label className="block text-sm">{c.weekday}
+            <input type="number" min={0} max={6} className={inputClass} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} /></label>
+        : <label className="block text-sm">{c.dayOfMonth}
+            <input type="number" min={1} max={28} className={inputClass} value={dayOfMonth} onChange={(e) => setDayOfMonth(Number(e.target.value))} /></label>}
+      <label className="block text-sm">{c.hourUtc}
+        <input type="number" min={0} max={23} className={inputClass} value={hourUtc} onChange={(e) => setHourUtc(Number(e.target.value))} /></label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{c.enabled}
+      </label>
+      <button type="button" className={button} disabled={!canManage || saveSchedule.isPending}
+        onClick={() => saveSchedule.mutate({
+          schedule: frequency === "weekly" ? { frequency, weekday, hourUtc } : { frequency, dayOfMonth, hourUtc },
+          scope, enabled,
+        }, { onSuccess: () => { setFeedback(c.schedule); refresh(); }, onError: () => setFeedback(c.error) })}>{c.schedule}</button>
+      {overview.data?.schedule?.nextRunAt && <p className="text-xs text-paper/70">{overview.data.schedule.nextRunAt}</p>}
+    </fieldset>
+
+    <fieldset className="mb-4 space-y-3 rounded-md border border-paper/15 p-4">
+      <legend className="text-sm font-semibold">{c.optIn}</legend>
+      <label className="block text-sm">{c.email}
+        <input type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      <label className="block text-sm">{c.locale}
+        <select className={inputClass} value={optInLocale} onChange={(e) => setOptInLocale(e.target.value as Locale)}>
+          {(["fr", "en", "tr", "ar", "ru", "uk"] as const).map((value) => <option key={value} value={value}>{value}</option>)}
+        </select></label>
+      <label className="block text-sm">{c.consentSource}
+        <input className={inputClass} value={consentSource} onChange={(e) => setConsentSource(e.target.value)} /></label>
+      <button type="button" className={quiet} disabled={!email || saveOptIn.isPending}
+        onClick={() => saveOptIn.mutate({ email, locale: optInLocale, consentSource, excluded: false }, {
+          onSuccess: () => { setEmail(""); setFeedback(c.saveOptIn); refresh(); },
+          onError: () => setFeedback(c.error),
+        })}>{c.saveOptIn}</button>
+      <ul className="space-y-1 text-sm">
+        {overview.data?.optIns.map((row) => <li key={row.email} className="flex flex-wrap items-center justify-between gap-2">
+          <span>{row.email} · {row.locale} · {row.unsubscribedAt ? "unsubscribed" : row.excluded ? "excluded" : "active"}</span>
+          {!row.unsubscribedAt && <button type="button" className={quiet} disabled={unsubscribe.isPending}
+            onClick={() => unsubscribe.mutate({ email: row.email }, { onSuccess: refresh, onError: () => setFeedback(c.error) })}>{c.unsubscribe}</button>}
+        </li>)}
+      </ul>
+    </fieldset>
+
+    {feedback && <p role="status" className="mb-3 text-sm text-emerald-300">{feedback}</p>}
+
+    <h3 className="mb-2 text-sm font-semibold">{c.history}</h3>
+    <ul className="space-y-2 text-sm">
+      {overview.data?.runs.map((run) => <li key={run.id} className="rounded-md border border-paper/15 p-3">
+        <p><strong>{run.subject}</strong> · {run.status} · {run.sent} {c.sent} · {run.failed} {c.failed}</p>
+        <p className="text-xs text-paper/65">{run.generatedAt} · {run.trigger}</p>
+        {run.status === "sent" && canManage && <button type="button" className={quiet} disabled={cancelRun.isPending}
+          onClick={() => cancelRun.mutate({ id: run.id }, { onSuccess: refresh, onError: () => setFeedback(c.error) })}>{c.cancel}</button>}
+      </li>)}
+      {overview.data?.runs.length === 0 && <li className="text-paper/70">{c.noHistory}</li>}
+    </ul>
+  </section>;
+}
