@@ -7,7 +7,8 @@ import { AdminShell } from "./AdminDashboard";
 import {
   DEFENSE_PARTS_HINTS, DEFENSE_PARTS_REVIEW_STATES, DEFENSE_PARTS_SOURCES,
   checkDefenseNsn, readDefensePartsProgress, setDefensePartsProgress,
-  type DefensePartsProgress, type DefensePartsReviewState,
+  readDefenseDecisions, appendDefenseDecision,
+  type DefensePartsProgress, type DefensePartsReviewState, type DefenseDecisionEntry,
 } from "./defense-parts-prospecting";
 
 const COPY = {
@@ -22,6 +23,15 @@ const COPY = {
     nsnTitle: "Qualification NSN", nsnHelp: "Saisissez un NSN pour vérifier son format. Aucun NSN n’est enregistré, aucun contact n’est collecté.",
     nsnLabel: "Numéro de stock (NSN)", nsnCheck: "Vérifier", nsnValid: "Format NSN valide", nsnInvalid: "Format NSN invalide (attendu : NNNN-NN-NNN-NNNN).",
     hints: "Repères de recherche",
+    dashboard: "Tableau de bord",
+    dashSources: "sources suivies", dashReviewed: "sources consultées", dashPending: "à consulter", dashDecisions: "décisions humaines",
+    decisionTitle: "Décision humaine sur une référence",
+    decisionHelp: "Choisissez une source et saisissez un NSN, puis validez, rejetez ou mettez en attente. La décision reste dans ce navigateur et ne modifie ni le catalogue ni les fiches produits.",
+    decisionSource: "Source", decisionValidate: "Valider", decisionReject: "Rejeter", decisionHold: "Mettre en attente",
+    decisionSaved: "Décision enregistrée.", decisionInvalid: "Saisissez un NSN valide avant de décider.",
+    decisionHistory: "Historique des décisions", decisionEmpty: "Aucune décision enregistrée pour le moment.",
+    d_validated: "Validée", d_rejected: "Rejetée", d_on_hold: "En attente",
+    decisionNote: "Une validation humaine ne publie rien automatiquement : toute publication produit reste confirmée par un humain.",
   },
   en: {
     title: "Prospecting · defense spare parts",
@@ -34,6 +44,15 @@ const COPY = {
     nsnTitle: "NSN qualification", nsnHelp: "Enter an NSN to check its format. No NSN is stored and no contact is collected.",
     nsnLabel: "Stock number (NSN)", nsnCheck: "Check", nsnValid: "Valid NSN format", nsnInvalid: "Invalid NSN format (expected NNNN-NN-NNN-NNNN).",
     hints: "Search hints",
+    dashboard: "Dashboard",
+    dashSources: "sources tracked", dashReviewed: "sources reviewed", dashPending: "to review", dashDecisions: "human decisions",
+    decisionTitle: "Human decision on a reference",
+    decisionHelp: "Pick a source and enter an NSN, then validate, reject or put it on hold. The decision stays in this browser and changes neither the catalogue nor product records.",
+    decisionSource: "Source", decisionValidate: "Validate", decisionReject: "Reject", decisionHold: "Put on hold",
+    decisionSaved: "Decision saved.", decisionInvalid: "Enter a valid NSN before deciding.",
+    decisionHistory: "Decision history", decisionEmpty: "No decision recorded yet.",
+    d_validated: "Validated", d_rejected: "Rejected", d_on_hold: "On hold",
+    decisionNote: "A human validation publishes nothing automatically: any product publication is still confirmed by a human.",
   },
   tr: {
     title: "Fırsat araştırması · savunma yedek parçaları",
@@ -46,6 +65,15 @@ const COPY = {
     nsnTitle: "NSN doğrulaması", nsnHelp: "Biçimini denetlemek için bir NSN girin. Hiçbir NSN kaydedilmez, kişi bilgisi toplanmaz.",
     nsnLabel: "Stok numarası (NSN)", nsnCheck: "Denetle", nsnValid: "Geçerli NSN biçimi", nsnInvalid: "Geçersiz NSN biçimi (beklenen: NNNN-NN-NNN-NNNN).",
     hints: "Arama ipuçları",
+    dashboard: "Gösterge paneli",
+    dashSources: "izlenen kaynak", dashReviewed: "incelenen kaynak", dashPending: "incelenecek", dashDecisions: "insan kararı",
+    decisionTitle: "Bir referans için insan kararı",
+    decisionHelp: "Bir kaynak seçin ve NSN girin, ardından onaylayın, reddedin veya beklemeye alın. Karar bu tarayıcıda kalır; kataloğu ve ürün kayıtlarını değiştirmez.",
+    decisionSource: "Kaynak", decisionValidate: "Onayla", decisionReject: "Reddet", decisionHold: "Beklemeye al",
+    decisionSaved: "Karar kaydedildi.", decisionInvalid: "Karar vermeden önce geçerli bir NSN girin.",
+    decisionHistory: "Karar geçmişi", decisionEmpty: "Henüz kayıtlı karar yok.",
+    d_validated: "Onaylandı", d_rejected: "Reddedildi", d_on_hold: "Beklemede",
+    decisionNote: "İnsan onayı hiçbir şeyi otomatik yayımlamaz: her ürün yayını yine bir insan tarafından onaylanır.",
   },
   ar: {
     title: "البحث عن الفرص · قطع غيار الدفاع",
@@ -58,6 +86,15 @@ const COPY = {
     nsnTitle: "التحقق من NSN", nsnHelp: "أدخل رقم NSN للتحقق من صيغته. لا يُحفظ أي NSN ولا تُجمع أي جهة اتصال.",
     nsnLabel: "رقم المخزون (NSN)", nsnCheck: "تحقق", nsnValid: "صيغة NSN صحيحة", nsnInvalid: "صيغة NSN غير صحيحة (المتوقع: NNNN-NN-NNN-NNNN).",
     hints: "إرشادات البحث",
+    dashboard: "لوحة المعلومات",
+    dashSources: "مصادر متابَعة", dashReviewed: "مصادر تمت مراجعتها", dashPending: "بانتظار المراجعة", dashDecisions: "قرارات بشرية",
+    decisionTitle: "قرار بشري على مرجع",
+    decisionHelp: "اختر مصدرًا وأدخل رقم NSN ثم وافق أو ارفض أو ضع في الانتظار. يبقى القرار في هذا المتصفح ولا يغيّر الكتالوج أو بطاقات المنتجات.",
+    decisionSource: "المصدر", decisionValidate: "موافقة", decisionReject: "رفض", decisionHold: "وضع في الانتظار",
+    decisionSaved: "تم حفظ القرار.", decisionInvalid: "أدخل رقم NSN صالحًا قبل اتخاذ القرار.",
+    decisionHistory: "سجل القرارات", decisionEmpty: "لا توجد قرارات مسجلة بعد.",
+    d_validated: "موافق عليه", d_rejected: "مرفوض", d_on_hold: "في الانتظار",
+    decisionNote: "الموافقة البشرية لا تنشر شيئًا تلقائيًا: كل نشر لمنتج يبقى مؤكدًا من إنسان.",
   },
   ru: {
     title: "Поиск возможностей · запчасти для обороны",
@@ -70,6 +107,15 @@ const COPY = {
     nsnTitle: "Проверка NSN", nsnHelp: "Введите NSN для проверки формата. Номер не сохраняется, контакты не собираются.",
     nsnLabel: "Складской номер (NSN)", nsnCheck: "Проверить", nsnValid: "Формат NSN верный", nsnInvalid: "Неверный формат NSN (ожидается NNNN-NN-NNN-NNNN).",
     hints: "Подсказки для поиска",
+    dashboard: "Панель",
+    dashSources: "отслеживаемых источников", dashReviewed: "проверенных источников", dashPending: "к проверке", dashDecisions: "решений человека",
+    decisionTitle: "Решение человека по позиции",
+    decisionHelp: "Выберите источник и введите NSN, затем утвердите, отклоните или отложите. Решение остаётся в этом браузере и не меняет каталог или карточки товаров.",
+    decisionSource: "Источник", decisionValidate: "Утвердить", decisionReject: "Отклонить", decisionHold: "Отложить",
+    decisionSaved: "Решение сохранено.", decisionInvalid: "Введите корректный NSN перед решением.",
+    decisionHistory: "История решений", decisionEmpty: "Решений пока нет.",
+    d_validated: "Утверждено", d_rejected: "Отклонено", d_on_hold: "Отложено",
+    decisionNote: "Решение человека ничего не публикует автоматически: любая публикация товара подтверждается человеком.",
   },
   uk: {
     title: "Пошук можливостей · запчастини для оборони",
@@ -82,6 +128,15 @@ const COPY = {
     nsnTitle: "Перевірка NSN", nsnHelp: "Введіть NSN для перевірки формату. Номер не зберігається, контакти не збираються.",
     nsnLabel: "Складський номер (NSN)", nsnCheck: "Перевірити", nsnValid: "Формат NSN правильний", nsnInvalid: "Неправильний формат NSN (очікується NNNN-NN-NNN-NNNN).",
     hints: "Підказки для пошуку",
+    dashboard: "Панель",
+    dashSources: "відстежуваних джерел", dashReviewed: "перевірених джерел", dashPending: "до перевірки", dashDecisions: "рішень людини",
+    decisionTitle: "Рішення людини щодо позиції",
+    decisionHelp: "Виберіть джерело та введіть NSN, потім затвердіть, відхиліть або відкладіть. Рішення залишається в цьому браузері й не змінює каталог чи картки товарів.",
+    decisionSource: "Джерело", decisionValidate: "Затвердити", decisionReject: "Відхилити", decisionHold: "Відкласти",
+    decisionSaved: "Рішення збережено.", decisionInvalid: "Введіть коректний NSN перед рішенням.",
+    decisionHistory: "Історія рішень", decisionEmpty: "Рішень ще немає.",
+    d_validated: "Затверджено", d_rejected: "Відхилено", d_on_hold: "Відкладено",
+    decisionNote: "Рішення людини нічого не публікує автоматично: будь-яка публікація товару підтверджується людиною.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -93,11 +148,28 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
   const [failed, setFailed] = useState(false);
   const [nsn, setNsn] = useState("");
   const [checked, setChecked] = useState<"valid" | "invalid" | null>(null);
+  const [decisions, setDecisions] = useState<DefenseDecisionEntry[]>([]);
+  const [decisionSource, setDecisionSource] = useState<string>(DEFENSE_PARTS_SOURCES[0].id);
+  const [decisionNsn, setDecisionNsn] = useState("");
+  const [decisionMessage, setDecisionMessage] = useState<"saved" | "invalid" | null>(null);
 
   useEffect(() => {
-    try { setProgress(readDefensePartsProgress(window.localStorage, accountId)); }
+    try {
+      setProgress(readDefensePartsProgress(window.localStorage, accountId));
+      setDecisions(readDefenseDecisions(window.localStorage, accountId));
+    }
     catch { setFailed(true); }
   }, [accountId]);
+
+  function decide(decision: string) {
+    try {
+      const next = appendDefenseDecision(window.localStorage, accountId, { nsn: decisionNsn, sourceId: decisionSource, decision });
+      if (!next) { setDecisionMessage("invalid"); return; }
+      setDecisions(next);
+      setDecisionMessage("saved");
+      setFailed(false);
+    } catch { setFailed(true); }
+  }
 
   function update(source: string, state: string) {
     try {
@@ -107,6 +179,8 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
   }
 
   const shown = DEFENSE_PARTS_SOURCES.filter(({ id }) => filter === "all" || filter === (progress[id] ?? "pending"));
+  const reviewedCount = DEFENSE_PARTS_SOURCES.filter(({ id }) => progress[id] && progress[id] !== "pending").length;
+  const pendingCount = DEFENSE_PARTS_SOURCES.length - reviewedCount;
   const control = "min-h-10 max-w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
 
   return (
@@ -114,6 +188,15 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
       <h2 id="defense-parts-research-title" className="text-2xl font-semibold text-paper">{copy.title}</h2>
       <p className="max-w-3xl text-sm leading-relaxed text-paper/85">{copy.intro}</p>
       <p className="text-sm text-paper/75">{copy.local}</p>
+      <section aria-labelledby="defense-parts-dashboard-title" className="space-y-2 rounded-xl border border-paper/20 bg-steel p-4">
+        <h3 id="defense-parts-dashboard-title" className="font-semibold text-paper">{copy.dashboard}</h3>
+        <dl className="grid grid-cols-2 gap-3 text-sm text-paper sm:grid-cols-4">
+          <div><dt className="text-paper/70">{copy.dashSources}</dt><dd className="text-lg font-semibold">{DEFENSE_PARTS_SOURCES.length}</dd></div>
+          <div><dt className="text-paper/70">{copy.dashReviewed}</dt><dd className="text-lg font-semibold">{reviewedCount}</dd></div>
+          <div><dt className="text-paper/70">{copy.dashPending}</dt><dd className="text-lg font-semibold">{pendingCount}</dd></div>
+          <div><dt className="text-paper/70">{copy.dashDecisions}</dt><dd className="text-lg font-semibold">{decisions.length}</dd></div>
+        </dl>
+      </section>
       <label className="flex flex-wrap items-center gap-2 text-sm text-paper">{copy.filter}
         <select className={control} value={filter} onChange={(event) => {
           const value = event.currentTarget.value;
@@ -159,6 +242,42 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
         </div>
         {checked && <p role="status" className="text-sm font-semibold text-paper">{checked === "valid" ? copy.nsnValid : copy.nsnInvalid}</p>}
         <p className="text-sm text-paper/75" dir="ltr">{copy.hints} : {DEFENSE_PARTS_HINTS}</p>
+      </section>
+      <section aria-labelledby="defense-parts-decision-title" className="space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
+        <h3 id="defense-parts-decision-title" className="font-semibold text-paper">{copy.decisionTitle}</h3>
+        <p className="text-sm leading-relaxed text-paper/85">{copy.decisionHelp}</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm text-paper">{copy.decisionSource}
+            <select className={control} value={decisionSource} onChange={(event) => setDecisionSource(event.currentTarget.value)}>
+              {DEFENSE_PARTS_SOURCES.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
+            </select>
+          </label>
+          <label className="text-sm text-paper">{copy.nsnLabel}
+            <input type="text" inputMode="numeric" dir="ltr" value={decisionNsn}
+              onChange={(event) => { setDecisionNsn(event.currentTarget.value); setDecisionMessage(null); }}
+              className="input mt-1 w-64 max-w-full border-paper/20 bg-ink text-paper" />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn--ghost btn--sm text-paper" onClick={() => decide("validated")}>{copy.decisionValidate}</button>
+          <button type="button" className="btn btn--ghost btn--sm text-paper" onClick={() => decide("rejected")}>{copy.decisionReject}</button>
+          <button type="button" className="btn btn--ghost btn--sm text-paper" onClick={() => decide("on_hold")}>{copy.decisionHold}</button>
+        </div>
+        {decisionMessage && <p role="status" className="text-sm font-semibold text-paper">{decisionMessage === "saved" ? copy.decisionSaved : copy.decisionInvalid}</p>}
+        <p className="text-xs text-paper/70">{copy.decisionNote}</p>
+        <h4 className="text-sm font-semibold text-paper">{copy.decisionHistory}</h4>
+        {!decisions.length ? <p role="status" className="text-sm text-paper/75">{copy.decisionEmpty}</p> : (
+          <ul className="space-y-1 text-sm text-paper/85">
+            {decisions.slice(0, 20).map((entry, index) => (
+              <li key={entry.at + "-" + index} className="flex flex-wrap gap-2 border-t border-paper/10 py-1">
+                <span dir="ltr" className="font-medium">{entry.nsn}</span>
+                <span className="text-paper/60">{DEFENSE_PARTS_SOURCES.find((s) => s.id === entry.sourceId)?.label ?? entry.sourceId}</span>
+                <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs">{copy[("d_" + entry.decision) as keyof typeof copy]}</span>
+                <span className="text-xs text-paper/50">{new Date(entry.at).toLocaleString()}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </section>
   );
