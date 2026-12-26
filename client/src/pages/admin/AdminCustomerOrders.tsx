@@ -560,18 +560,20 @@ export default function AdminCustomerOrders() {
               <button type="button" onClick={() => { setDraftLines(open.items.map((item) => ({ ...item }))); setEditingLines(true); }} className="btn btn--ghost btn--sm mt-2 text-paper">{x.editLines}</button>
             )}
 
-            <div className="mt-4 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2">
-              <label className="text-xs text-paper/55">{c.offerAmount}
-                <input type="text" inputMode="decimal" value={open ? formattedTotal(open.items) : "0.00"} readOnly className="input mt-1 w-full border-paper/20 bg-ink/60 text-paper" />
-              </label>
-              <label className="text-xs text-paper/55">{c.validUntil}
-                <input type="date" value={offer.validUntil} onChange={(e) => setOffer((v) => ({ ...v, validUntil: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
-                <span className="mt-1 block text-[0.6875rem] text-paper/40">{x.offerValidityHelp} ({Number.isInteger(defaultOfferDays) && defaultOfferDays >= 1 && defaultOfferDays <= 180 ? defaultOfferDays : 30} {locale === "fr" ? "jours" : locale === "tr" ? "gün" : "days"})</span>
-              </label>
-            </div>
-            {(open.status === "received" || open.status === "offer_sent") && <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm mt-3">
+            {(open.status === "received" || open.status === "offer_sent") && <>
+              <div className="mt-4 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2">
+                <label className="text-xs text-paper/55">{c.offerAmount}
+                  <input type="text" inputMode="decimal" value={open ? formattedTotal(open.items) : "0.00"} readOnly className="input mt-1 w-full border-paper/20 bg-ink/60 text-paper" />
+                </label>
+                <label className="text-xs text-paper/55">{c.validUntil}
+                  <input type="date" value={offer.validUntil} onChange={(e) => setOffer((v) => ({ ...v, validUntil: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                  <span className="mt-1 block text-[0.6875rem] text-paper/40">{x.offerValidityHelp} ({Number.isInteger(defaultOfferDays) && defaultOfferDays >= 1 && defaultOfferDays <= 180 ? defaultOfferDays : 30} {locale === "fr" ? "jours" : locale === "tr" ? "gün" : "days"})</span>
+                </label>
+              </div>
+              <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm mt-3">
                 {c.sendOffer}
-              </button>}
+              </button>
+            </>}
             {open.status === "accepted" && <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, validUntil: offer.validUntil || null })} className="btn btn--primary btn--sm mt-3">
                 {c.sendProforma}
               </button>}
