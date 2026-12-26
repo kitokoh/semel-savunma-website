@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_core/trpc";
+import { sendCustomerQuoteReceipt, sendQuoteNotification } from "./services/email";
+import { sendPushToAdmins } from "./services/fcm";
 import {
   acceptOfferByToken, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
+  createCustomerDossier,
   declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
   markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
@@ -218,6 +221,66 @@ export const commercialFlowRouter = router({
 
   // ── Espace client connecté ────────────────────────────────────────────────
   mine: protectedProcedure.query(({ ctx }) => listDossiersForEmail(ctx.user.email ?? "")),
+
+  /** Customer basket entry point. The caller identity, product names and
+   * reference codes are always resolved on the server. This is a quote request,
+   * never a purchase or stock reservation.
+   */
+  request: protectedProcedure
+    .input(z.object({
+      locale,
+      currency: currency.optional(),
+      customerMessage: z.string().trim().max(4000).nullish(),
+      lines: z.array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(9999) })).min(1).max(50),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      try {
+        const dossier = await createCustomerDossier({
+          customerId: ctx.user.id,
+          customerName: ctx.user.name?.trim() || ctx.user.email,
+          customerEmail: ctx.user.email,
+          locale: input.locale,
+          currency: input.currency,
+          customerMessage: input.customerMessage,
+          lines: input.lines,
+        });
+        const message = [input.customerMessage?.trim(), ...dossier.lines.map((line) => `${line.productCode} · ${line.productName} × ${line.quantity}`)].filter(Boolean).join("\n");
+        const [customerEmail, adminEmail, push] = await Promise.all([
+          sendCustomerQuoteReceipt({
+            to: ctx.user.email,
+            customerName: ctx.user.name?.trim() || ctx.user.email,
+            reference: dossier.reference,
+            locale: input.locale,
+            lines: dossier.lines.map((line) => ({ productCode: line.productCode, productName: line.productName, quantity: line.quantity })),
+          }).catch((error) => ({ sent: false as const, reason: "provider_error" as const, detail: error instanceof Error ? error.message : "Email delivery failed." })),
+          sendQuoteNotification({
+            fullName: ctx.user.name?.trim() || ctx.user.email,
+            email: ctx.user.email,
+            message,
+            locale: input.locale,
+            reference: dossier.reference,
+            productCode: dossier.lines.length === 1 ? dossier.lines[0]?.productCode : `${dossier.lines.length} items`,
+            quantity: dossier.lines.length === 1 ? String(dossier.lines[0]?.quantity) : null,
+          }).catch((error) => ({ sent: false as const, reason: "provider_error" as const, detail: error instanceof Error ? error.message : "Email delivery failed." })),
+          sendPushToAdmins({ title: "Nouvelle demande de devis", body: `${dossier.reference} · ${ctx.user.name ?? ctx.user.email}`, data: { kind: "commercial_request", reference: dossier.reference } })
+            .catch((error) => ({ sent: 0, failed: 1, detail: error instanceof Error ? error.message : "Push delivery failed." })),
+        ]);
+        return {
+          ...dossier,
+          notification: {
+            customerEmailSent: customerEmail.sent,
+            internalEmailSent: adminEmail.sent,
+            adminPushSent: push.sent,
+          },
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message === "One or more requested products are unavailable.") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Un produit demandé n’est plus disponible dans le catalogue." });
+        }
+        throw error;
+      }
+    }),
 
   // ── Public par jeton (lien envoyé au client) ──────────────────────────────
   byToken: publicProcedure.input(z.object({ token: z.string().min(20).max(128) })).query(async ({ input }) => {

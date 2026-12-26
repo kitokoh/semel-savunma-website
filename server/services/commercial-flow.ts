@@ -329,6 +329,63 @@ export async function createDossier(input: DossierInput) {
   return { ...dossier, lines };
 }
 
+/** Create a customer-owned quotation request from catalogue product IDs.
+ * Identity and product descriptions are resolved server-side so the browser
+ * cannot submit a request on behalf of another customer or inject line data.
+ */
+export async function createCustomerDossier(input: {
+  customerId: string;
+  customerName: string;
+  customerEmail: string;
+  locale?: string;
+  currency?: string;
+  customerMessage?: string | null;
+  lines: Array<{ productId: string; quantity: number }>;
+}) {
+  const productIds = [...new Set(input.lines.map((line) => line.productId))];
+  const found = productIds.length
+    ? await db.select({
+      id: products.id, code: products.code, nsn: products.nsn,
+      nameFr: products.nameFr, nameTr: products.nameTr, nameEn: products.nameEn,
+      nameAr: products.nameAr, nameRu: products.nameRu, nameUk: products.nameUk,
+      active: products.active,
+    }).from(products).where(inArray(products.id, productIds))
+    : [];
+  const byId = new Map(found.map((product) => [product.id, product]));
+  if (byId.size !== productIds.length || found.some((product) => !product.active)) {
+    throw new Error("One or more requested products are unavailable.");
+  }
+  const locale = normalizeLocale(input.locale);
+  const nameFor = (product: (typeof found)[number]) => {
+    const localized = locale === "tr" ? product.nameTr
+      : locale === "en" ? product.nameEn
+        : locale === "ar" ? product.nameAr
+          : locale === "ru" ? product.nameRu
+            : locale === "uk" ? product.nameUk
+              : product.nameFr;
+    return localized?.trim() || product.nameEn?.trim() || product.nameFr;
+  };
+  const lines = input.lines.map((line) => {
+    const product = byId.get(line.productId)!;
+    return {
+      productCode: product.code,
+      productName: nameFor(product),
+      quantity: line.quantity,
+      fulfillmentPath: "stock" as const,
+    };
+  });
+  return createDossier({
+    customerName: input.customerName,
+    customerEmail: input.customerEmail,
+    locale,
+    currency: input.currency ?? "EUR",
+    customerMessage: input.customerMessage ?? null,
+    lines,
+    actorId: input.customerId,
+    actorEmail: input.customerEmail,
+  });
+}
+
 export async function listDossiers(filter?: { status?: string; term?: string; email?: string }) {
   const rows = await db.select().from(commercialDossiers).orderBy(desc(commercialDossiers.createdAt)).limit(200);
   return rows.filter((row) => {

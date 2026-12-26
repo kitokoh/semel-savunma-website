@@ -51,7 +51,6 @@ export default function NewOrder() {
   const search = new URLSearchParams(useSearch());
   const catalogue = search.get("quote") === "1";
   const [step, setStep] = useState<1 | 2>(catalogue ? 2 : 1);
-  const [created, setCreated] = useState<{ id: string; reference: string } | null>(null);
   const [request, setRequest] = useState<{ reference: string; email: string } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [guestName, setGuestName] = useState("");
@@ -60,7 +59,9 @@ export default function NewOrder() {
 
   const offerId = search.get("offer");
   const { user, isLoading } = useAuth();
-  const quote = catalogue || !user;
+  // Customer baskets always start as a quotation request. Acceptance of an
+  // issued offer is the only path that creates an order.
+  const quote = true;
   useEffect(() => {
     if (!catalogue || !user) return;
     setGuestName(user.name ?? "");
@@ -79,8 +80,8 @@ export default function NewOrder() {
   const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: pickPageSizeQuery });
   const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
   const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
-  const create = trpc.orders.create.useMutation();
   const askQuote = trpc.quotes.submit.useMutation();
+  const requestDossier = trpc.commercialFlow.request.useMutation();
   const utils = trpc.useUtils();
 
   useEffect(() => {
@@ -127,26 +128,28 @@ export default function NewOrder() {
     setLines(getBasket());
   }
 
-  function submit() {
-    if (selected.length === 0) return;
-    create.mutate(
-      { items: selected.map((l) => ({ productId: l.productId, quantity: l.quantity })), customerNote: note.trim() || null },
-      {
-        onSuccess: (order) => {
-          clearBasket();
-          setLines([]);
-          setCreated({ id: order.id, reference: order.reference });
-          utils.orders.mine.invalidate();
-        },
-      },
-    );
-  }
-
   function submitGuest() {
-    if (incomplete || askQuote.isPending) return;
-    if (guestName.trim().length < 2) { setGuestError(t("con.required")); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { setGuestError(t("con.required")); return; }
+    if (incomplete || askQuote.isPending || requestDossier.isPending) return;
+    if (!user && guestName.trim().length < 2) { setGuestError(t("con.required")); return; }
+    if (!user && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { setGuestError(t("con.required")); return; }
     setGuestError(null);
+    const complete = (reference: string, email: string) => {
+      clearBasket();
+      setLines([]);
+      setRequest({ reference, email });
+      if (user) void utils.commercialFlow.mine.invalidate();
+    };
+    if (user) {
+      requestDossier.mutate({
+        locale,
+        customerMessage: note.trim(),
+        lines: selected.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+      }, {
+        onSuccess: (data) => complete(data.reference, user.email ?? ""),
+        onError: (error) => setGuestError(error.message || t("con.errorGeneric")),
+      });
+      return;
+    }
     askQuote.mutate(
       {
         fullName: guestName.trim(),
@@ -156,46 +159,9 @@ export default function NewOrder() {
         locale,
       },
       {
-        onSuccess: (data) => {
-          clearBasket();
-          setLines([]);
-          setRequest({ reference: data.reference, email: guestEmail.trim() });
-          if (user?.email) {
-            void utils.quotes.mineByEmail.invalidate({ email: user.email });
-          }
-        },
+        onSuccess: (data) => complete(data.reference, guestEmail.trim()),
         onError: () => setGuestError(t("con.errorGeneric")),
       },
-    );
-  }
-
-  if (created) {
-    return (
-      <AccountShell>
-        <div className="border border-brand/40 bg-white p-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center border border-brand text-brand">
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="m5 13 4 4L19 7" />
-            </svg>
-          </div>
-          <h2 className="font-display text-2xl font-semibold text-ink">{t("acc.orderCreated")}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{t("acc.orderCreatedBody")}</p>
-          <p className="mx-auto mt-3 max-w-md border-s-2 border-brand bg-paper-2 px-3 py-2 text-start text-[0.6875rem] leading-relaxed text-ink">
-            {t("acc.noPayment")}
-          </p>
-          <p className="mt-4 font-mono text-sm font-medium text-brand" dir="ltr">
-            {created.reference}
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href={`/hesabim/siparisler/${created.id}`} className="btn btn--primary btn--sm">
-              {t("acc.seeOrder")} <span className="arw">→</span>
-            </Link>
-            <Link href="/hesabim/siparisler" className="btn btn--ghost btn--sm text-ink">
-              {t("acc.orders")}
-            </Link>
-          </div>
-        </div>
-      </AccountShell>
     );
   }
 
@@ -455,8 +421,8 @@ export default function NewOrder() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <label className="sr-only" htmlFor={`review-q-${line.productId}`}>{t("acc.qty")}</label>
-                        <input disabled={askQuote.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
-                        <button type="button" disabled={askQuote.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
+                        <input disabled={askQuote.isPending || requestDossier.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
+                        <button type="button" disabled={askQuote.isPending || requestDossier.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
                       </div>
                       {minOrderHint(p, line.quantity) && (
                         <p className={`mt-1 basis-full text-[0.6875rem] ${line.quantity < Math.max(1, p.minOrderQty ?? 1) ? "text-brand" : "text-muted-foreground"}`}>
@@ -470,8 +436,8 @@ export default function NewOrder() {
             )}
             <div className="border-t border-hairline p-4 sm:p-5">
               <label htmlFor="note" className="mb-1.5 block font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{t("acc.noteLabel")}</label>
-              <textarea id="note" maxLength={4000} disabled={askQuote.isPending} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
-              {create.isError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{create.error.message || t("acc.orderError")}</p>}
+              <textarea id="note" maxLength={4000} disabled={askQuote.isPending || requestDossier.isPending} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
+              {requestDossier.isError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{requestDossier.error.message || t("con.errorGeneric")}</p>}
             </div>
           </section>
 
@@ -483,30 +449,21 @@ export default function NewOrder() {
             </div>
             <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{quote ? t("cli.quoteNotice") : t("acc.noPayment")}</p>
             {selected.length > 50 && <p role="alert">{t("acc.orderLimit")}</p>}
-            {!quote ? (
-              <>
-                <button type="button" onClick={submit} disabled={incomplete || create.isPending} className="btn btn--primary mt-4 w-full">
-                  {create.isPending ? t("acc.submitting") : t("acc.submitOrder")} <span className="arw">→</span>
-                </button>
-                <button type="button" onClick={() => setStep(1)} disabled={create.isPending} className="btn btn--ghost mt-2 w-full text-ink">← {t("acc.backToSelection")}</button>
-              </>
-            ) : (
-              <form onSubmit={event => { event.preventDefault(); submitGuest(); }} className="mt-4 space-y-3">
+            <form onSubmit={event => { event.preventDefault(); submitGuest(); }} className="mt-4 space-y-3">
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("acc.guestHint")}</p>
-                <label className="block text-sm font-medium" htmlFor="guest-name">{t("acc.guestName")}
+                {!user && <label className="block text-sm font-medium" htmlFor="guest-name">{t("acc.guestName")}
                   <input id="guest-name" required minLength={2} maxLength={160} value={guestName} disabled={askQuote.isPending} onChange={e => { setGuestName(e.target.value); setGuestError(null); }} autoComplete="name" className="input mt-1.5 w-full" />
-                </label>
-                <label className="block text-sm font-medium" htmlFor="guest-email">{t("acc.guestEmail")}
+                </label>}
+                {!user && <label className="block text-sm font-medium" htmlFor="guest-email">{t("acc.guestEmail")}
                   <input id="guest-email" type="email" required maxLength={254} value={guestEmail} disabled={askQuote.isPending} onChange={e => { setGuestEmail(e.target.value); setGuestError(null); }} autoComplete="email" dir="ltr" className="input mt-1.5 w-full" />
-                </label>
+                </label>}
                 {guestError && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{guestError}</p>}
-                <button type="submit" disabled={incomplete || askQuote.isPending} className="btn btn--primary w-full">
-                  {askQuote.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
+                <button type="submit" disabled={incomplete || askQuote.isPending || requestDossier.isPending} className="btn btn--primary w-full">
+                  {askQuote.isPending || requestDossier.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
                 </button>
-                <button type="button" onClick={() => setStep(1)} disabled={askQuote.isPending} className="btn btn--ghost w-full text-ink">← {t("acc.backToSelection")}</button>
+                <button type="button" onClick={() => setStep(1)} disabled={askQuote.isPending || requestDossier.isPending} className="btn btn--ghost w-full text-ink">← {t("acc.backToSelection")}</button>
                 <Link href="/urunler" className="block text-center text-sm text-brand underline underline-offset-4">{t("acc.browse")}</Link>
-              </form>
-            )}
+            </form>
           </aside>
         </div>
       )}
