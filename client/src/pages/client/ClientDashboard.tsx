@@ -8,6 +8,8 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
 import { ClientNotificationBell } from "@/components/ClientNotificationBell";
+import { GlobalProductSearch } from "@/components/GlobalProductSearch";
+import { safeGoogleReviewUrl } from "@shared/public-settings";
 
 export function AccountNav() {
   const { t } = useI18n();
@@ -110,13 +112,7 @@ function GoogleReviewPrompt({ userId }: { userId: string }) {
   const storageKey = `semel-review-prompt:${userId}`;
   const delivered = orders.data?.some((order) => order.status === "delivered") ?? false;
   const reviewUrl = settings.data?.["reviews.googleUrl"];
-  const safeReviewUrl = (() => {
-    if (!reviewUrl) return null;
-    try {
-      const url = new URL(reviewUrl);
-      return url.protocol === "https:" && ["google.com", "www.google.com", "g.page", "maps.app.goo.gl"].includes(url.hostname) ? url.toString() : null;
-    } catch { return null; }
-  })();
+  const safeReviewUrl = safeGoogleReviewUrl(reviewUrl);
 
   useEffect(() => {
     if (!delivered || !safeReviewUrl) return;
@@ -287,6 +283,8 @@ export default function ClientDashboard() {
           )}
         </div>
       </div>
+
+      <GlobalProductSearch variant="panel" className="mb-6" />
 
       <div className="grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
         {[

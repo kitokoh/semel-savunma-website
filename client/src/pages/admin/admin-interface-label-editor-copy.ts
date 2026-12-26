@@ -2,7 +2,7 @@ export const labelEditorCopy = {
   fr: {
     title:"Libellés personnalisables", scope:"Seuls ces cinq libellés de navigation du contenu peuvent changer. Ni les droits d’accès, ni les contenus publics, ni le catalogue ne sont modifiés.",
     language:"Langue à modifier", label:"Libellé", baseline:"Original", active:"Affiché actuellement", preview:"Aperçu avant enregistrement", customized:"Personnalisé", default:"Original utilisé",
-    loading:"Chargement des libellés…", failure:"Impossible de charger les libellés. Les réglages ne peuvent pas être modifiés.", readonly:"Lecture seule. Seul le super-administrateur peut modifier un libellé.",
+    loading:"Chargement des libellés…", failure:"Impossible de charger les libellés. Les réglages ne peuvent pas être modifiés.", readonly:"Lecture seule. Seul le super-administrateur peut modifier un libellé. Contactez-le si vous souhaitez demander une modification.",
     draft:"Nouveau libellé", hint:"64 caractères au maximum, sur une seule ligne. Lettres, chiffres et ponctuation simple.", empty:"Aucun aperçu : saisissez un libellé valide.",
     save:"Enregistrer", cancel:"Annuler le brouillon", reset:"Rétablir l’original", resetQuestion:"Rétablir uniquement ce libellé dans cette langue ?", resetConfirm:"Confirmer le rétablissement", back:"Retour",
     saved:"Libellé enregistré dans le menu d’administration.", restored:"Libellé original rétabli.", conflict:"Les libellés ont changé. Vérifiez la version actuelle puis ressaisissez le brouillon.", error:"La modification n’a pas été confirmée.", retry:"Recharger les libellés",
@@ -11,7 +11,7 @@ export const labelEditorCopy = {
   en: {
     title:"Editable labels", scope:"Only these five content navigation labels can change. Access rights, public content and the catalogue are unaffected.",
     language:"Language to edit", label:"Label", baseline:"Original", active:"Currently displayed", preview:"Preview before saving", customized:"Customized", default:"Using original",
-    loading:"Loading labels…", failure:"Could not load labels. Changes are unavailable.", readonly:"Read-only. Only the super-admin can change a label.",
+    loading:"Loading labels…", failure:"Could not load labels. Changes are unavailable.", readonly:"Read-only. Only the super-admin can change a label. Contact them to request a change.",
     draft:"New label", hint:"Up to 64 characters on one line. Letters, numbers and simple punctuation.", empty:"No preview: enter a valid label.",
     save:"Save", cancel:"Discard draft", reset:"Restore original", resetQuestion:"Restore only this label in this language?", resetConfirm:"Confirm restore", back:"Back",
     saved:"Label saved in the admin menu.", restored:"Original label restored.", conflict:"The labels changed. Check the current version and re-enter your draft.", error:"The change was not confirmed.", retry:"Reload labels",
@@ -20,7 +20,7 @@ export const labelEditorCopy = {
   tr: {
     title:"Düzenlenebilir etiketler", scope:"Yalnızca içerik gezinmesindeki bu beş etiket değişebilir. Erişim hakları, herkese açık içerik ve katalog değişmez.",
     language:"Düzenlenecek dil", label:"Etiket", baseline:"Orijinal", active:"Şu anda görünen", preview:"Kaydetmeden önce önizleme", customized:"Özelleştirilmiş", default:"Orijinal kullanılıyor",
-    loading:"Etiketler yükleniyor…", failure:"Etiketler yüklenemedi. Değişiklik yapılamıyor.", readonly:"Salt okunur. Etiketleri yalnızca süper yönetici değiştirebilir.",
+    loading:"Etiketler yükleniyor…", failure:"Etiketler yüklenemedi. Değişiklik yapılamıyor.", readonly:"Salt okunur. Etiketleri yalnızca süper yönetici değiştirebilir. Değişiklik talebi için kendisine başvurun.",
     draft:"Yeni etiket", hint:"Tek satırda en fazla 64 karakter. Harfler, sayılar ve basit noktalama.", empty:"Önizleme yok: geçerli bir etiket girin.",
     save:"Kaydet", cancel:"Taslağı iptal et", reset:"Orijinali geri yükle", resetQuestion:"Yalnızca bu dildeki bu etiket geri yüklensin mi?", resetConfirm:"Geri yüklemeyi onayla", back:"Geri",
     saved:"Etiket yönetim menüsüne kaydedildi.", restored:"Orijinal etiket geri yüklendi.", conflict:"Etiketler değişti. Güncel sürümü kontrol edin ve taslağı yeniden girin.", error:"Değişiklik doğrulanmadı.", retry:"Etiketleri yeniden yükle",
@@ -29,7 +29,7 @@ export const labelEditorCopy = {
   ar: {
     title:"تسميات قابلة للتعديل", scope:"يمكن تغيير هذه التسميات الخمس للتنقل في المحتوى فقط. لا تتغير صلاحيات الوصول ولا المحتوى العام ولا الكتالوج.",
     language:"لغة التعديل", label:"التسمية", baseline:"الأصل", active:"المعروض حالياً", preview:"معاينة قبل الحفظ", customized:"مخصّصة", default:"تُستخدم التسمية الأصلية",
-    loading:"جارٍ تحميل التسميات…", failure:"تعذر تحميل التسميات. التعديلات غير متاحة.", readonly:"للقراءة فقط. لا يغيّر التسمية سوى المشرف الأعلى.",
+    loading:"جارٍ تحميل التسميات…", failure:"تعذر تحميل التسميات. التعديلات غير متاحة.", readonly:"للقراءة فقط. لا يغيّر التسمية سوى المشرف الأعلى. تواصل معه لطلب التغيير.",
     draft:"تسمية جديدة", hint:"حتى 64 حرفاً في سطر واحد. حروف وأرقام وعلامات ترقيم بسيطة.", empty:"لا معاينة: أدخل تسمية صالحة.",
     save:"حفظ", cancel:"إلغاء المسودة", reset:"استعادة الأصل", resetQuestion:"هل تريد استعادة هذه التسمية فقط بهذه اللغة؟", resetConfirm:"تأكيد الاستعادة", back:"رجوع",
     saved:"حُفظت التسمية في قائمة الإدارة.", restored:"استُعيدت التسمية الأصلية.", conflict:"تغيّرت التسميات. تحقق من الإصدار الحالي ثم أدخل المسودة مجدداً.", error:"لم يتأكد التعديل.", retry:"إعادة تحميل التسميات",
@@ -38,7 +38,7 @@ export const labelEditorCopy = {
   ru: {
     title:"Настраиваемые подписи", scope:"Меняются только пять подписей навигации по содержимому. Права доступа, открытые материалы и каталог не затрагиваются.",
     language:"Язык для изменения", label:"Подпись", baseline:"Оригинал", active:"Текущая подпись", preview:"Просмотр перед сохранением", customized:"Изменено", default:"Используется оригинал",
-    loading:"Загрузка подписей…", failure:"Не удалось загрузить подписи. Изменения недоступны.", readonly:"Только чтение. Менять подписи может лишь суперадминистратор.",
+    loading:"Загрузка подписей…", failure:"Не удалось загрузить подписи. Изменения недоступны.", readonly:"Только чтение. Менять подписи может лишь суперадминистратор. Обратитесь к нему с запросом на изменение.",
     draft:"Новая подпись", hint:"До 64 символов в строке. Буквы, цифры и обычные знаки препинания.", empty:"Нет предпросмотра: введите допустимую подпись.",
     save:"Сохранить", cancel:"Отменить черновик", reset:"Восстановить оригинал", resetQuestion:"Восстановить только эту подпись на этом языке?", resetConfirm:"Подтвердить восстановление", back:"Назад",
     saved:"Подпись сохранена в меню администратора.", restored:"Исходная подпись восстановлена.", conflict:"Подписи изменились. Проверьте текущую версию и повторите ввод.", error:"Изменение не подтверждено.", retry:"Загрузить подписи заново",
@@ -47,7 +47,7 @@ export const labelEditorCopy = {
   uk: {
     title:"Підписи для редагування", scope:"Можна змінити лише п’ять підписів навігації вмістом. Права доступу, відкритий вміст і каталог не змінюються.",
     language:"Мова для редагування", label:"Підпис", baseline:"Оригінал", active:"Поточний підпис", preview:"Перегляд перед збереженням", customized:"Змінено", default:"Використовується оригінал",
-    loading:"Завантаження підписів…", failure:"Не вдалося завантажити підписи. Зміни недоступні.", readonly:"Лише читання. Підписи може змінювати лише суперадміністратор.",
+    loading:"Завантаження підписів…", failure:"Не вдалося завантажити підписи. Зміни недоступні.", readonly:"Лише читання. Підписи може змінювати лише суперадміністратор. Зверніться до нього, щоб запросити зміну.",
     draft:"Новий підпис", hint:"До 64 символів в одному рядку. Літери, цифри й прості розділові знаки.", empty:"Немає перегляду: введіть допустимий підпис.",
     save:"Зберегти", cancel:"Скасувати чернетку", reset:"Відновити оригінал", resetQuestion:"Відновити лише цей підпис цією мовою?", resetConfirm:"Підтвердити відновлення", back:"Назад",
     saved:"Підпис збережено в меню адміністратора.", restored:"Початковий підпис відновлено.", conflict:"Підписи змінилися. Перевірте поточну версію та повторіть введення.", error:"Зміну не підтверджено.", retry:"Завантажити підписи знову",

@@ -1,4 +1,8 @@
+import { loginSecurityAuditRouter, recordPasswordLogin } from "./login-security-audit";
+import { startLoginRetentionWorker } from "./login-security-retention";
 import { startProspectionWorker } from "./prospection-worker";
+import { getConnInfo } from "@hono/node-server/conninfo";
+import { isIP } from "node:net";
 import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
@@ -18,9 +22,12 @@ import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import { stockBulletinRouter } from "./stock-bulletin-router";
+import { userActivityRouter } from "./user-activity";
+import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
+import { commercialFlowRouter } from "./commercial-flow-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -89,6 +96,38 @@ const publicProcedure = basePublicProcedure.use(maintenanceGuard);
 const protectedProcedure = baseProtectedProcedure.use(maintenanceGuard);
 const adminProcedure = baseAdminProcedure.use(maintenanceGuard);
 
+// ── Journal de connexion et d'activité (événements explicites uniquement) ────
+export function trustedActivityIp(peer: unknown, forwarded: unknown, configured: unknown): string | null {
+  if (typeof configured !== "string" || isIP(configured) === 0 || configured === "127.0.0.1" || configured === "::1") return null;
+  if (peer !== configured || typeof forwarded !== "string" || forwarded.includes(",") || isIP(forwarded) === 0 || forwarded.includes("%")) return null;
+  return normalizeActivityIp(forwarded);
+}
+
+function activityIp(ctx: { c?: { req?: { header?: (name: string) => string | undefined } } }): string | null {
+  const c = ctx.c;
+  const header = c?.req?.header;
+  if (!c || typeof header !== "function") return null;
+  try {
+    const peer = getConnInfo(c as never).remote.address;
+    return trustedActivityIp(peer, header.call(c.req, "x-forwarded-for"), process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER);
+  } catch {
+    return null;
+  }
+}
+
+async function journalActivity(entry: {
+  event: UserActivityEvent;
+  userId?: string | null;
+  email?: string | null;
+  ip?: string | null;
+}) {
+  try {
+    await q.recordUserActivity(entry);
+  } catch {
+    // The journal must never block sign-in or an account action.
+  }
+}
+
 // ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
   me: publicProcedure.query(({ ctx }) => ctx.user),
@@ -97,7 +136,20 @@ const authRouter = router({
 
   registerPushDevice: protectedProcedure.input(z.object({
     token: z.string().trim().min(10).max(256), app: z.enum(["stock", "client"]),
-  })).mutation(({ ctx, input }) => q.registerPushDevice({ userId: ctx.user.id, ...input })),
+  })).mutation(async ({ ctx, input }) => {
+    // Cloisonnement par rôle et application (#75) : un appareil Stock n'est
+    // inscrit que pour un administrateur ou un compte autorisé au magasin ;
+    // un appareil Client n'est inscrit que pour un compte client.
+    if (input.app === "stock") {
+      const inventoryRole = ctx.user.role === "admin" ? "manager" : await q.inventoryRoleForUser(ctx.user.id);
+      if (inventoryRole !== "operator" && inventoryRole !== "manager") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Ce compte n’a pas accès à l’application Stock." });
+      }
+    } else if (ctx.user.role === "admin") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Un compte administrateur n’inscrit pas d’appareil Client." });
+    }
+    return q.registerPushDevice({ userId: ctx.user.id, ...input });
+  }),
 
   unregisterPushDevice: protectedProcedure.input(z.object({ token: z.string().trim().min(10).max(256) }))
     .mutation(({ ctx, input }) => q.unregisterPushDevice(ctx.user.id, input.token)),
@@ -139,6 +191,7 @@ const authRouter = router({
       const hash = await bcryptHash(input.next, 10);
       await q.setUserPasswordHash(ctx.user.id, hash);
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "password.change", entity: "user", entityId: ctx.user.id });
+      await journalActivity({ event: "passwordChanged", userId: ctx.user.id, email: ctx.user.email, ip: activityIp(ctx) });
       return { ok: true };
     }),
 
@@ -161,7 +214,7 @@ const authRouter = router({
 
   resetPassword: publicProcedure
     .input(z.object({ token: z.string().min(20), password: z.string().min(8) }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const tokenHash = createHash("sha256").update(input.token).digest("hex");
       const row = await q.findPasswordReset(tokenHash);
       if (!row || row.usedAt || new Date(row.expiresAt) < new Date()) {
@@ -170,6 +223,7 @@ const authRouter = router({
       const hash = await bcryptHash(input.password, 10);
       await q.setUserPasswordHash(row.userId, hash);
       await q.consumePasswordReset(row.id);
+      await journalActivity({ event: "passwordReset", userId: row.userId, ip: activityIp(ctx) });
       return { ok: true };
     }),
 
@@ -187,6 +241,7 @@ const authRouter = router({
       try {
         const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
+        await journalActivity({ event: "login", userId: user.id, email: user.email, ip: activityIp(ctx) });
         void notifySignup().catch(() => console.warn("signup.mail unavailable"));
         return user;
       } catch (e: unknown) {
@@ -198,10 +253,17 @@ const authRouter = router({
   login: publicProcedure
     .input(z.object({ email: z.email(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      const ip = activityIp(ctx);
       try {
-        return await authProvider().login(ctx.c, input.email, input.password);
+        const user = await authProvider().login(ctx.c, input.email, input.password);
+        await recordPasswordLogin(user.id, ctx.c);
+        await journalActivity({ event: "login", userId: user.id, email: user.email, ip });
+        return user;
       } catch (e) {
-        if (e instanceof AuthError) throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
+        if (e instanceof AuthError) {
+          await journalActivity({ event: "loginFailed", email: input.email.trim().toLowerCase(), ip });
+          throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
+        }
         throw e;
       }
     }),
@@ -246,7 +308,9 @@ const authRouter = router({
     }),
 
   logout: publicProcedure.mutation(async ({ ctx }) => {
+    const user = ctx.user;
     await authProvider().logout(ctx.c);
+    if (user) await journalActivity({ event: "logout", userId: user.id, email: user.email, ip: activityIp(ctx) });
     return { ok: true };
   }),
 });
@@ -435,6 +499,27 @@ const productsRouter = router({
   search: publicProcedure
     .input(z.object({ term: z.string().min(1).max(80) }))
     .query(({ input }) => q.searchActiveProducts(input.term)),
+
+  /**
+   * Recherche globale produit / NSN depuis la vitrine, l'espace client et
+   * l'administration. Ouverte à tous ; un administrateur voit en plus les
+   * références désactivées (statut `active` renvoyé sur chaque fiche).
+   */
+  globalSearch: publicProcedure
+    .input(
+      z.object({
+        term: z.string().trim().min(1).max(80),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const includeInactive = ctx.user?.role === "admin";
+      const items = await q.searchGlobalProducts(input.term, {
+        limit: input.limit,
+        includeInactive,
+      });
+      return { term: input.term, items, includeInactive };
+    }),
 
   /** Fiche d'une référence : `/urun/<code>` (code stock, NSN ou code interne). */
   detail: publicProcedure
@@ -752,6 +837,7 @@ const inventoryRouter = router({
 // ── Demandes de devis ───────────────────────────────────────────────────────
 startQuoteMailWorker();
 startProspectionWorker();
+startLoginRetentionWorker();
 const quoteInput = z.object({
   contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
@@ -1123,6 +1209,7 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  loginSecurityAudit: loginSecurityAuditRouter,
   releaseControl: adminProcedure.query(async ({ ctx }) => {
     const [maintenance, decisions, active, candidates] = await Promise.all([
       readMaintenance(),
@@ -1427,6 +1514,7 @@ const adminRouter = router({
       const row = await q.setUserRole(input.id, input.role);
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Utilisateur introuvable." });
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "user.role", entity: "user", entityId: input.id, after: { role: input.role } });
+      await journalActivity({ event: "roleChanged", userId: row.id, email: (row as { email?: string | null }).email ?? null, ip: activityIp(ctx) });
       return row;
     }),
 
@@ -1682,9 +1770,11 @@ export const appRouter = router({
   support: supportRouter,
   orders: ordersRouter,
   customerOrders: customerOrdersRouter,
+  commercialFlow: commercialFlowRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
+  userActivity: userActivityRouter,
   communication: adminCommunicationRouter,
   stockBulletin: stockBulletinRouter,
   adminInterfaceLabels: adminInterfaceLabelsRouter,

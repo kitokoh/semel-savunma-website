@@ -3,51 +3,38 @@ import { afterEach, expect, test, vi } from "vitest";
 import { publicPage, updateAudienceMeasurement } from "./audienceMeasurement";
 
 const origin = "https://semelsavunma.com";
-const page = { origin, pathname: "/fr/urunler" };
+const page = { origin, pathname: "/fr/iletisim" };
 afterEach(() => vi.unstubAllGlobals());
 
 test("no unconditional measurement script in the initial HTML", () => {
   expect(readFileSync("client/index.html", "utf8")).not.toMatch(/googletagmanager|gtag\(/);
 });
-
-test("only public production URLs are eligible", () => {
-  for (const pathname of ["/en/admin", "/tr/giris", "/fr/hesabim/mobil", "/fr/sifre-sifirla", "/tr/admin/mailbox", "/foo"]) {
+test("only neutral institutional production URLs are eligible; strip query and hash", () => {
+  for (const pathname of ["/en/admin", "/tr/giris", "/fr/hesabim/mobil", "/fr/urunler", "/fr/urun/fixture", "/fr/yasal/other", "/foo"]) {
     expect(publicPage({ origin, pathname })).toBeUndefined();
   }
   expect(publicPage({ ...page, origin: "http://localhost:3110" })).toBeUndefined();
   for (const locale of ["tr", "en", "fr", "ar", "ru", "uk"]) {
-    expect(publicPage(new URL(origin + "/" + locale + "/urun/EX-1?q=private#private")))
-      .toBe(origin + "/" + locale + "/urun/EX-1");
+    expect(publicPage(new URL(origin + "/" + locale + "/iletisim?q=private#private")))
+      .toBe(origin + "/" + locale + "/iletisim");
   }
 });
-
-test("opt-in loads once, and withdrawal stops measurement and clears only GA cookies", () => {
+test("neither missing consent nor opt-in starts an unconfigured external provider", () => {
   const appendChild = vi.fn();
+  const createElement = vi.fn();
   const cookies: string[] = [];
-  const browser = { dataLayer: [] as IArguments[], "ga-disable-G-CW04C11105": false };
+  const browser = { dataLayer: [] as IArguments[], location: { hostname: "semelsavunma.com" } };
   vi.stubGlobal("window", browser);
   vi.stubGlobal("document", {
     get cookie() { return "_ga=old; app_session_app=keep; _ga_CW04C11105=test"; },
     set cookie(value: string) { cookies.push(value); },
-    createElement: () => ({}), head: { appendChild },
+    createElement, head: { appendChild },
   });
-  updateAudienceMeasurement(false, page);
-  updateAudienceMeasurement(true, { origin, pathname: "/tr/admin" });
+  for (const allowed of [false, true, false]) updateAudienceMeasurement(allowed, page);
   expect(appendChild).not.toHaveBeenCalled();
+  expect(createElement).not.toHaveBeenCalled();
   expect(browser.dataLayer).toHaveLength(0);
-  updateAudienceMeasurement(true, page);
-  updateAudienceMeasurement(true, page);
-  expect(appendChild).toHaveBeenCalledTimes(1);
-  expect(browser.dataLayer.filter(event => event[1] === "page_view")).toHaveLength(1);
-  updateAudienceMeasurement(true, { origin, pathname: "/fr/hesabim" });
-  expect(browser["ga-disable-G-CW04C11105"]).toBe(true);
-  expect(JSON.stringify(browser.dataLayer)).not.toContain("hesabim");
-  updateAudienceMeasurement(true, page);
-  expect(browser["ga-disable-G-CW04C11105"]).toBe(false);
-  cookies.length = 0;
-  updateAudienceMeasurement(false, page);
-  expect(browser["ga-disable-G-CW04C11105"]).toBe(true);
   expect(cookies).toContain("_ga=; Path=/; Max-Age=0");
+  expect(cookies).toContain("_ga=; Path=/; Max-Age=0; Domain=semelsavunma.com");
   expect(cookies.join(" ")).not.toContain("app_session_app");
-  expect(appendChild).toHaveBeenCalledTimes(1);
 });

@@ -9,6 +9,7 @@ import { env } from "./_core/env";
 import { outboundFetch } from "./_core/fetch";
 import { mailPreferences } from "./services/email";
 import { readIntegration, readMailboxSignature, saveMailboxSignature } from "./services/integration-settings";
+import { recordMailboxSend } from "./services/mailbox-audit";
 import { MAILBOX_SIGNATURE_LIMIT, normalizeMailboxSignature } from "@shared/mailboxSignatures";
 
 const folder = z.enum(["inbox", "sent"]);
@@ -214,6 +215,12 @@ export const mailboxRouter = router({
     ctx.c?.header("Cache-Control","private, no-store");
     return local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}));
   }),
+  contactsCreate: adminProcedure.input(z.object({
+    email:z.string().trim().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),
+  }).strict()).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsCreate",{email:input.email.toLowerCase()},z.object({created:z.boolean()}));
+  }),
   contactsUpdate: adminProcedure.input(z.object({
     email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,
   }))
@@ -259,7 +266,13 @@ export const mailboxRouter = router({
     body:z.string().trim().min(1).max(50000), nonce:z.uuid(),
     messageId:z.string().regex(/^<[^\s<>]{1,900}>$/).optional(),
     attachments:uploads.optional(),
-  })).mutation(async ({input}) => {
+  })).mutation(async ({ctx,input}) => {
+    const track = (result: {id: string}) => {
+      void recordMailboxSend({ actorId: ctx.user.id, actorEmail: ctx.user.email, account: input.account,
+        to: input.to, attachments: input.attachments?.length ?? 0 })
+        .catch(() => console.warn("mailbox.send audit failed"));
+      return result;
+    };
     if (input.account !== "resend") {
       if (input.attachments?.length) {
         const capability = await local("attachmentCapability",{account:input.account},
@@ -270,14 +283,14 @@ export const mailboxRouter = router({
           throw new TRPCError({code:"PAYLOAD_TOO_LARGE",message:"ATTACHMENT_BRIDGE_LIMIT"});
         }
       }
-      return local("send",input,z.object({id:z.uuid()}));
+      return track(await local("send",input,z.object({id:z.uuid()})));
     }
     if (input.attachments?.length) throw new TRPCError({code:"BAD_REQUEST",message:"ATTACHMENT_FORMAT"});
     const {apiKey,from} = await mailboxPreferences();
     if (!from || /[\r\n]/.test(from)) throw new TRPCError({code:"BAD_REQUEST",message:"CONFIG"});
-    return request(resend + "/emails", apiKey, z.object({id:z.uuid()}), {
+    return track(await request(resend + "/emails", apiKey, z.object({id:z.uuid()}), {
       from,to:[input.to],subject:input.subject,text:input.body,
       ...(input.messageId ? {headers:{"In-Reply-To":input.messageId, References:input.messageId}} : {}),
-    },input.nonce);
+    },input.nonce));
   }),
 });

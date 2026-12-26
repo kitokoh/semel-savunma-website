@@ -1,10 +1,11 @@
 import { describeProduct } from "./catalogue-descriptions";
 import { detailPhotos, displayPhoto } from "./catalogue-photos";
 import { purchaseStatuses } from "../shared/mobile";
+import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
-import { and, asc, desc, eq, gte, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
@@ -511,6 +512,51 @@ export async function searchActiveProducts(term: string, limit = 100) {
     .orderBy(asc(products.sortOrder), asc(products.code))
     .limit(limit);
   return rows.map(displayPhoto);
+}
+
+/**
+ * Recherche globale produit / NSN (vitrine, espace client, administration).
+ *
+ * Même périmètre de champs que `searchActiveProducts`, mais la fiche renvoyée
+ * porte tout ce qu'il faut pour afficher un résultat sans requête
+ * supplémentaire : photo d'affichage, famille, plateforme, statut et prix
+ * public. Les administrateurs voient aussi les références désactivées, pour
+ * pouvoir les retrouver et les réactiver depuis la recherche.
+ */
+export async function searchGlobalProducts(
+  term: string,
+  options: { limit?: number; includeInactive?: boolean } = {},
+) {
+  const limit = Math.min(50, Math.max(1, options.limit ?? 20));
+  const t = `%${term.trim()}%`;
+  const filters = [
+    or(
+      ilike(products.code, t),
+      ilike(products.nsn, t),
+      ilike(products.partNumber, t),
+      ilike(products.stockCode, t),
+      ilike(products.platform, t),
+      ilike(products.nameFr, t),
+      ilike(products.nameTr, t),
+      ilike(products.nameEn, t),
+      ilike(products.nameAr, t),
+      ilike(products.nameRu, t),
+      ilike(products.nameUk, t),
+    )!,
+  ];
+  if (!options.includeInactive) filters.push(eq(products.active, true));
+  const rows = await db
+    .select()
+    .from(products)
+    .where(and(...filters))
+    .orderBy(
+      sql`(${products.code} ILIKE ${`${term.trim()}%`} OR ${products.nsn} ILIKE ${`${term.trim()}%`} OR ${products.partNumber} ILIKE ${`${term.trim()}%`} OR ${products.stockCode} ILIKE ${`${term.trim()}%`}) DESC`,
+      asc(products.sortOrder),
+      asc(products.code),
+    )
+    .limit(limit);
+  const described = rows.map((row) => displayPhoto(describeProduct(row)));
+  return withPublicPrices(described);
 }
 
 /**
@@ -1806,7 +1852,69 @@ export async function writeAudit(input: {
 }
 
 export async function listAudit(limit = 200) {
-  return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(limit);
+  return db.select().from(auditLog)
+    .where(sql`${auditLog.entity} <> 'auth'`)
+    .orderBy(desc(auditLog.createdAt)).limit(limit);
+}
+
+const AUTH_ACTIVITY_ENTITY = "auth";
+
+/**
+ * Stores one explicit authentication or account event (login, logout, password
+ * change, role change). No page navigation, user-agent or message content is
+ * collected. Entries older than the retention window are removed on write.
+ */
+export async function recordUserActivity(input: {
+  event: UserActivityEvent;
+  userId?: string | null;
+  email?: string | null;
+  ip?: string | null;
+}) {
+  await db.insert(auditLog).values({
+    actorId: input.userId ?? null,
+    actorEmail: input.email ?? null,
+    action: USER_ACTIVITY_ACTION_PREFIX + input.event,
+    entity: AUTH_ACTIVITY_ENTITY,
+    after: { ip: input.ip ?? null },
+  });
+  const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
+  await db.delete(auditLog).where(and(
+    eq(auditLog.entity, AUTH_ACTIVITY_ENTITY),
+    lt(auditLog.createdAt, cutoff),
+  ));
+}
+
+export async function listUserActivity(input: {
+  userId?: string;
+  event?: UserActivityEvent;
+  limit?: number;
+} = {}) {
+  const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
+  const filters = [eq(auditLog.entity, AUTH_ACTIVITY_ENTITY), gte(auditLog.createdAt, cutoff)];
+  if (input.userId) filters.push(eq(auditLog.actorId, input.userId));
+  if (input.event) filters.push(eq(auditLog.action, USER_ACTIVITY_ACTION_PREFIX + input.event));
+  const rows = await db.select({
+    id: auditLog.id,
+    createdAt: auditLog.createdAt,
+    userId: auditLog.actorId,
+    email: auditLog.actorEmail,
+    action: auditLog.action,
+    after: auditLog.after,
+  }).from(auditLog).where(and(...filters))
+    .orderBy(desc(auditLog.createdAt)).limit(Math.min(input.limit ?? 100, 200));
+  return rows.flatMap((row) => {
+    const event = userActivityEventFromAction(row.action);
+    if (!event) return [];
+    const stored = row.after && typeof row.after === "object" ? row.after as { ip?: unknown } : undefined;
+    return [{
+      id: row.id,
+      createdAt: row.createdAt.toISOString(),
+      userId: row.userId,
+      email: row.email,
+      event,
+      ip: typeof stored?.ip === "string" ? stored.ip : null,
+    }];
+  });
 }
 export async function registerPushDevice(input: { userId: string; token: string; app: "stock" | "client" }) {
   const [row] = await db.insert(pushDevices).values({
@@ -1832,10 +1940,23 @@ export async function listPushDevicesForUser(userId: string, app?: "client" | "s
     .where(and(eq(pushDevices.userId, userId), app ? eq(pushDevices.app, app) : undefined));
 }
 
+/**
+ * Appareils Stock devant recevoir les alertes de gestion : administrateurs et
+ * comptes explicitement autorisés au magasin (opérateur ou responsable).
+ * Un compte client sans accès magasin n'est jamais inclus, même s'il a
+ * enregistré un appareil avec l'application « stock ».
+ */
 export async function listAdminPushDevices() {
   return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
     .innerJoin(users, eq(pushDevices.userId, users.id))
-    .where(and(eq(users.role, "admin"), eq(pushDevices.app, "stock")));
+    .leftJoin(inventoryAccess, eq(inventoryAccess.userId, users.id))
+    .where(and(
+      eq(pushDevices.app, "stock"),
+      or(
+        eq(users.role, "admin"),
+        inArray(inventoryAccess.role, ["operator", "manager"]),
+      ),
+    ));
 }
 
 export async function removePushDevicesById(ids: string[]) {

@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { makeCaller } from "./_core/test-caller";
+import { trustedActivityIp } from "./routers";
+
+describe("trusted login activity IP", () => {
+  it("accepts a single forwarded IP only from the configured proxy peer", () => {
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7", "192.0.2.2")).toBe("198.51.100.7");
+    expect(trustedActivityIp("203.0.113.8", "198.51.100.7", "192.0.2.2")).toBeNull();
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7, 203.0.113.8", "192.0.2.2")).toBeNull();
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7", undefined)).toBeNull();
+  });
+});
 
 // Mock every _core module routers.ts touches (see _core/test-caller.ts).
 vi.mock("./_core/auth", () => {
@@ -58,7 +68,11 @@ vi.mock("./db", () => ({
   saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
+  registerPushDevice: vi.fn(async () => ({ ok: true })),
+  unregisterPushDevice: vi.fn(async () => ({ ok: true })),
   writeAudit: vi.fn(),
+  recordUserActivity: vi.fn(),
+  listUserActivity: vi.fn(async () => []),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
     items.map(item => ({...item, code:item.productCode, name:"Référence test", id:"test"}))),
@@ -74,6 +88,7 @@ vi.mock("./db", () => ({
     listActiveProducts: vi.fn(async () => []),
     listAllProducts: vi.fn(async () => []),
     searchActiveProducts: vi.fn(async () => []),
+    searchGlobalProducts: vi.fn(async () => []),
     getOrderCustomerEmail: vi.fn(async () => null),
     getOrderById: vi.fn(async () => null),
     createOrder: vi.fn(async () => ({ id: "o-1", reference: "SS-2026-0001" })),
@@ -449,6 +464,28 @@ describe("products", () => {
   });
 });
 
+describe("products.globalSearch", () => {
+  it("is open to visitors and only searches active references", async () => {
+    const { searchGlobalProducts } = await import("./db");
+    const res = await makeCaller(anonymous).products.globalSearch({ term: "5945" });
+    expect(res.includeInactive).toBe(false);
+    expect(searchGlobalProducts).toHaveBeenCalledWith("5945", { limit: undefined, includeInactive: false });
+  });
+
+  it("lets an administrator include inactive references", async () => {
+    const { searchGlobalProducts } = await import("./db");
+    const res = await makeCaller(admin).products.globalSearch({ term: "filtre", limit: 10 });
+    expect(res.includeInactive).toBe(true);
+    expect(searchGlobalProducts).toHaveBeenCalledWith("filtre", { limit: 10, includeInactive: true });
+  });
+
+  it("rejects an empty term", async () => {
+    await expect(makeCaller(anonymous).products.globalSearch({ term: "   " })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+  });
+});
+
 describe("products.categories (admin)", () => {
   const CATEGORY = {
     slug: "m-113",
@@ -772,5 +809,39 @@ describe("release control permissions", () => {
   it("exposes the maintenance state and candidates to admins", async () => {
     const result = await makeCaller(admin).admin.releaseControl();
     expect(result).toMatchObject({ maintenance: { active: false }, candidates: [{ tag: "v2026.12.26-1" }] });
+  });
+});
+
+describe("push device registration isolation (#75)", () => {
+  const token = "fid-abcdefghijklmnopqrstuvwxyz0123456789";
+
+  it("refuses a Stock device for a customer without store access", async () => {
+    inventoryRole.mockResolvedValue(null);
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    inventoryRole.mockResolvedValue("viewer");
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("accepts a Stock device for a store operator or manager and for an admin", async () => {
+    const db = await import("./db");
+    for (const role of ["operator", "manager"]) {
+      inventoryRole.mockResolvedValue(role);
+      await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+        .resolves.toEqual({ ok: true });
+      expect(db.registerPushDevice).toHaveBeenLastCalledWith({ userId: "user-1", token, app: "stock" });
+    }
+    await expect(makeCaller(admin).auth.registerPushDevice({ token, app: "stock" }))
+      .resolves.toEqual({ ok: true });
+  });
+
+  it("accepts a Client device only for a customer account", async () => {
+    const db = await import("./db");
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "client" }))
+      .resolves.toEqual({ ok: true });
+    expect(db.registerPushDevice).toHaveBeenLastCalledWith({ userId: "user-1", token, app: "client" });
+    await expect(makeCaller(admin).auth.registerPushDevice({ token, app: "client" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

@@ -23,9 +23,9 @@ afterEach(() => vi.unstubAllEnvs());
 test("entry point denies unauthenticated and regular users; administrators can view but not write", async () => {
   await expect(caller(null).overview()).rejects.toMatchObject({ code:"UNAUTHORIZED" });
   await expect(caller({ id:adminId, role:"user" }).overview()).rejects.toMatchObject({ code:"FORBIDDEN" });
-  vi.mocked(listCommunication).mockResolvedValue({ plans: [], history: [] });
+  vi.mocked(listCommunication).mockResolvedValue({ plans: [], history: [], sends: [] });
   const reader = caller({ id: "someone-else", role:"admin" });
-  expect(await reader.overview()).toEqual({ canManage: false, plans: [], history: [], schedulerAvailable:false, schedulerEnabled:false });
+  expect(await reader.overview()).toEqual({ canManage: false, plans: [], history: [], sends: [], schedulerAvailable:false, schedulerEnabled:false });
   await expect(reader.simulate(basic)).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(reader.probe()).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(reader.plan({ ...basic, dueAt: new Date().toISOString() })).rejects.toMatchObject({code:"FORBIDDEN"});

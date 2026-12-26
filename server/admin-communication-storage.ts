@@ -1,4 +1,4 @@
-import { desc, eq, like, sql } from "drizzle-orm";
+import { desc, eq, inArray, like, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { auditLog, integrationSettings } from "../drizzle/schema";
 import { atomic, db } from "./_core/db";
@@ -26,14 +26,29 @@ export async function auditCommunication(actorId: string, entry: CommunicationAu
   await db.insert(auditLog).values(finding(actorId, entry, entityId));
 }
 
+const trackedActions = ["mailbox.send", "quote.send", "quote.reply", "quote.proforma"] as const;
+
+function trackedSend(row: { id: string; date: Date; action: string; actorEmail: string | null; after: unknown }) {
+  const data = row.after && typeof row.after === "object" ? row.after as Record<string, unknown> : {};
+  const recipient = row.action === "mailbox.send" && typeof data.to === "string" ? data.to.slice(0, 254) : null;
+  const ok = typeof data.emailSent === "boolean" ? data.emailSent
+    : typeof data.accepted === "boolean" ? data.accepted
+    : row.action === "mailbox.send" ? true : null;
+  return { id: row.id, date: row.date, action: row.action, actorEmail: row.actorEmail, recipient, ok };
+}
+
 export async function listCommunication() {
-  const [plans, history] = await Promise.all([
+  const [plans, history, sends] = await Promise.all([
     db.select({ key: integrationSettings.provider, settings: integrationSettings.settings })
       .from(integrationSettings).where(like(integrationSettings.provider, prefix + "%"))
       .orderBy(desc(integrationSettings.updatedAt)).limit(limit),
     db.select({ id: auditLog.id, date: auditLog.createdAt, entry: auditLog.after })
       .from(auditLog).where(eq(auditLog.entity, entity))
       .orderBy(desc(auditLog.createdAt)).limit(limit),
+    db.select({ id: auditLog.id, date: auditLog.createdAt, action: auditLog.action,
+      actorEmail: auditLog.actorEmail, after: auditLog.after })
+      .from(auditLog).where(inArray(auditLog.action, trackedActions))
+      .orderBy(desc(auditLog.createdAt)).limit(30),
   ]);
   return {
     plans: plans.flatMap(({ key, settings }) => {
@@ -44,6 +59,7 @@ export async function listCommunication() {
       const entry = communicationAudit.safeParse(row.entry);
       return entry.success ? [{ id: row.id, date: row.date, entry: entry.data }] : [];
     }),
+    sends: sends.map(trackedSend),
   };
 }
 

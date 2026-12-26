@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
@@ -18,7 +19,7 @@ class CatalogCache {
 
   static const _table = 'products_cache';
   static const _meta = 'catalog_meta';
-  static const _schemaVersion = 1;
+  static const _schemaVersion = 2;
 
   /// Ouvre (ou crée) la base. `path` est injectable pour les tests.
   static Future<CatalogCache> open({String? path}) async {
@@ -42,6 +43,7 @@ class CatalogCache {
             unit TEXT,
             platform TEXT,
             image_key TEXT,
+            alternates TEXT,
             is_active INTEGER NOT NULL DEFAULT 1,
             updated_at INTEGER NOT NULL
           )
@@ -58,6 +60,12 @@ class CatalogCache {
             value TEXT
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        // v2 : références alternatives (codes fournisseur, anciens codes).
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE $_table ADD COLUMN alternates TEXT');
+        }
       },
     );
     return CatalogCache._(db);
@@ -121,6 +129,7 @@ class CatalogCache {
           'unit': pick('unit', raw['unit']),
           'platform': pick('platform', raw['platform']),
           'image_key': pick('image_key', raw['imageKey']),
+          'alternates': _alternatesOf(raw) ?? prev?['alternates'] as String?,
           'is_active': raw['isActive'] == false
               ? 0
               : (raw['isActive'] == true
@@ -156,13 +165,14 @@ class CatalogCache {
                 lower(stock_code) LIKE ? OR
                 lower(nsn) LIKE ? OR
                 lower(part_number) LIKE ? OR
+                lower(alternates) LIKE ? OR
                 lower(name_fr) LIKE ? OR
                 lower(name_en) LIKE ? OR
                 lower(name_tr) LIKE ? OR
                 lower(name_uk) LIKE ?
               )
             ''',
-            whereArgs: List.filled(9, '%$q%'),
+            whereArgs: List.filled(10, '%$q%'),
             orderBy: 'code COLLATE NOCASE',
             limit: limit,
           );
@@ -182,10 +192,11 @@ class CatalogCache {
           lower(barcode) = ? OR
           lower(stock_code) = ? OR
           lower(nsn) = ? OR
-          lower(part_number) = ?
+          lower(part_number) = ? OR
+          lower(alternates) LIKE ?
         )
       ''',
-      whereArgs: List.filled(5, q),
+      whereArgs: [...List.filled(5, q), '%"$q"%'],
       limit: 1,
     );
     return rows.isEmpty ? null : _toProduct(rows.first);
@@ -243,6 +254,33 @@ class CatalogCache {
     return null;
   }
 
+  /// Sérialise les références alternatives en JSON pour la recherche locale.
+  ///
+  /// Le serveur renvoie `alternates` sous forme de liste de chaînes ; on la
+  /// stocke telle quelle pour retrouver une pièce par une référence
+  /// alternative même hors ligne.
+  static String? _alternatesOf(Map<String, dynamic> raw) {
+    final value = raw['alternates'];
+    if (value is! List) return null;
+    final items = value
+        .map((item) => item?.toString().trim() ?? '')
+        .where((item) => item.isNotEmpty)
+        .toList(growable: false);
+    if (items.isEmpty) return null;
+    return jsonEncode(items);
+  }
+
+  static List<String>? _alternatesFrom(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is! List) return null;
+      return decoded.map((item) => item.toString()).toList(growable: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
   static String? _str(Object? value) {
     if (value == null) return null;
     final s = value.toString().trim();
@@ -263,6 +301,7 @@ class CatalogCache {
     'unit': row['unit'],
     'platform': row['platform'],
     'imageKey': row['image_key'],
+    'alternates': _alternatesFrom(row['alternates']),
     'isActive': row['is_active'] == 1,
     'fromCache': true,
   };

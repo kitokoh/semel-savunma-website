@@ -55,6 +55,14 @@ export function PushCenter() {
     ru: ["Получение", "Открытие", "Не подтверждено"],
     ar: ["إشعار الاستلام", "الفتح", "غير مؤكد"],
   }[locale];
+  const dev = {
+    fr: ["Appareils enregistrés", "Aucun appareil enregistré", "Application", "Rôle", "Appareils", "Vue agrégée, sans jeton ni identifiant"],
+    en: ["Registered devices", "No device registered", "Application", "Role", "Devices", "Aggregated view, no token or identifier"],
+    tr: ["Kayıtlı cihazlar", "Kayıtlı cihaz yok", "Uygulama", "Rol", "Cihaz", "Toplu görünüm, belirteç veya kimlik yok"],
+    ar: ["الأجهزة المسجّلة", "لا يوجد جهاز مسجّل", "التطبيق", "الدور", "الأجهزة", "عرض مجمّع بلا رمز أو معرّف"],
+    ru: ["Зарегистрированные устройства", "Нет зарегистрированных устройств", "Приложение", "Роль", "Устройства", "Сводный вид без токена и идентификатора"],
+    uk: ["Зареєстровані пристрої", "Немає зареєстрованих пристроїв", "Застосунок", "Роль", "Пристрої", "Зведений вид без токена та ідентифікатора"],
+  }[locale];
   const c = labels[locale];
   const [search, setSearch] = useState("");
   const [selected, select] = useState<Record<string,string>>({});
@@ -81,6 +89,7 @@ export function PushCenter() {
   const [body, setBody] = useState("");
   const audience = trpc.clientPush.audience.useQuery(search, { enabled: !id });
   const history = trpc.clientPush.history.useQuery(undefined, { refetchInterval: 30000 });
+  const devices = trpc.clientPush.devices.useQuery(undefined, { refetchInterval: 60000 });
   const queue = trpc.clientPush.scheduled.useQuery(undefined, {refetchInterval: 30000});
   const refresh = async () => { await Promise.all([history.refetch(), queue.refetch()]); };
   const send = trpc.clientPush.campaign.useMutation({retry:false, onSettled:refresh});
@@ -156,7 +165,23 @@ export function PushCenter() {
       </div>)}
       <h2 className="text-xl font-semibold">{c[8]}</h2>
       <p className="my-3 text-sm opacity-75">{c[17]}</p>
-      {history.isLoading && <p role="status">…</p>}
+      <section aria-label={dev[0]} className="mb-4 rounded-lg border border-paper/15 p-3">
+        <h3 className="font-semibold">{dev[0]}</h3>
+        <p className="text-sm opacity-75">{dev[5]}</p>
+        {devices.isLoading && <p role="status">…</p>}
+        {devices.isError && <p role="alert">{c[13]}</p>}
+        {devices.data?.length === 0 && <p>{dev[1]}</p>}
+        {devices.data && devices.data.length > 0 && <table className="mt-2 w-full text-sm">
+          <thead><tr className="text-start opacity-75">
+            <th className="text-start">{dev[2]}</th><th className="text-start">{dev[3]}</th>
+            <th className="text-start">{dev[4]}</th><th className="text-start">{c[8]}</th>
+          </tr></thead>
+          <tbody>{devices.data.map(row => <tr key={row.app + row.role}>
+            <td>{row.app}</td><td>{row.role}</td><td>{row.count}</td>
+            <td>{row.lastSeen ? new Date(row.lastSeen).toLocaleString(locale) : "—"}</td>
+          </tr>)}</tbody>
+        </table>}
+      </section>
       {history.isError && <p role="alert">{c[13]}</p>}
       {!history.data?.length && history.isSuccess && <p>{c[15]}</p>}
       {history.data?.map(({entry,email})=><details key={entry.id} className="border-t border-white/15 py-3 break-words">

@@ -79,6 +79,8 @@ export async function saveBulletinOptIn(input: {
       excluded: input.excluded,
     })
     .onConflictDoUpdate({
+      // Drizzle's index target type omits SQL expressions; the migration uses
+      // the same lower(email) unique index and this expression must stay intact.
       target: sql`lower(${stockBulletinOptIns.email})` as unknown as typeof stockBulletinOptIns.email,
       set: {
         locale: input.locale,

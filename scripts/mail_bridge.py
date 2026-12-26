@@ -280,6 +280,19 @@ def address_book_ready(db):
 
 def contact_action(db, data):
     action = data["action"]
+    if action == "contactsCreate":
+        raw = data.get("email")
+        address = contact_address(raw) if isinstance(raw, str) else None
+        if not address:
+            raise ValueError()
+        # Insert once; don't overwrite archived status, category, or provenance.
+        with db:
+            created = db.execute(
+                "insert into address_book(email, first_seen) "
+                "select ?, ? where not exists(select 1 from address_book where lower(email)=?) "
+                "on conflict(email) do nothing", (address, int(datetime.now().timestamp() * 1000), address)
+            ).rowcount
+        return {"created": bool(created)}
     if action == "contactsUpdate":
         address, state, category = data["email"], data["status"], data["category"]
         if contact_address(address) != address or state not in CONTACT_STATES or category not in CONTACT_CLASSES:
@@ -633,7 +646,7 @@ def handle(db, data):
         return communication_probe()
     if data.get("action") == "inboxNotices":
         return inbox_notices(db)
-    if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport"):
+    if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport", "contactsCreate"):
         return contact_action(db, data)
     account = data["account"]
     if account not in ACCOUNTS:
