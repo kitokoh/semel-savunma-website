@@ -3,18 +3,23 @@
 Relevé des fiches actives sans image et sans NSN, mais portant un `part_number`.
 La recherche WBParts (`search.cfm?q=<P/N>`) couvre un lot de **1 120 fiches**.
 
-## État à 17 h 20
+## État au 26 décembre, 10 h 40 (reprise du relevé)
 
 | Mesure | Résultat |
 |---|---:|
-| Fiches interrogées | 443 |
-| Fiches restantes | 677 |
-| Fiches où la recherche a trouvé des images | 8 |
-| Images trouvées pour ces fiches | 70 |
-| Nouvelles fiches avec image non déjà publiée | 0 |
+| Fiches du lot | 1 120 |
+| Fiches interrogées | **740** |
+| Fiches restantes | **380** |
+| Fiches où la recherche a trouvé des images | 16 |
+| Images trouvées pour ces fiches | 168 |
+| Nouvelles fiches avec image non déjà publiée | **0** |
 
-Les huit fiches avec images trouvées sont déjà couvertes par la migration
-`0109_wbparts_pn_photos_25dec.sql` :
+Les 16 fiches avec image sont **toutes déjà publiées** : 9 dans la migration
+`0109` et 7 dans `0119_wbparts_pn_photos_26dec.sql`. Aucune fiche nouvelle à
+publier depuis la reprise du relevé (443 → 740).
+
+Les seize fiches avec images trouvées sont déjà couvertes par les migrations
+`0109_wbparts_pn_photos_25dec.sql` (9) et `0119_wbparts_pn_photos_26dec.sql` (7) :
 
 | Code | NSN | Images | Désignation WBParts |
 |---|---|---:|---|
@@ -26,6 +31,14 @@ Les huit fiches avec images trouvées sont déjà couvertes par la migration
 | `STK-CKGZBIZ9` | 5330-00-740-9550 | 3 | PLAIN ENCASED SEAL |
 | `STK-D11AUNLT` | 2815-00-427-0551 | 18 | INTERNAL COMBUSTION ENGINE PISTON |
 | `STK-DRPDH33D` | 4320-01-320-4744 | 7 | HYDRAULIC MOTOR-PUMP |
+| `STK-DXFBAKOP` | 8125-01-082-9697 | 11 | OIL SAMPLE BOTTLES |
+| `STK-H3GGRXNI` | 4720-01-121-7749 | 6 | NONMETALLIC HOSE |
+| `STK-HHM3IUYJ` | 6150-01-022-6004 | 7 | ELECTRICAL POWER CABLE ASSEMBLY |
+| `STK-HP8OWSNG` | 6615-01-010-3272 | 14 | RATE GYROSCOPE |
+| `STK-K55N314V` | 2530-01-274-4457 | 16 | VEHICULAR POWER STEERING PUMP ASSEMBLY |
+| `STK-K62W45ZD` | 6680-01-109-3930 | 15 | ELECTRICAL TACHOMETER TRANSMITTER |
+| `STK-L7YDYMCZ` | 2530-01-204-2583 | 9 | SINGLE DISK BRAKE |
+| `STK-L94SWL20` | 5930-01-491-9893 | 20 | SWITCH ASSEMBLY |
 
 ## Travaux déjà intégrés au dépôt
 
@@ -37,11 +50,11 @@ ne remplace pas une photo existante.
 
 ## Suite de la recherche
 
-Il reste 677 fiches à examiner. Le relevé de données de reprise et le script
+Il reste **380 fiches** à examiner (relevé repris jusqu'à la 740e fiche). Le relevé de données de reprise et le script
 temporaire de recherche sont conservés dans le second dossier de travail local
 (`C:\Users\hp\semel-savunma-website`) ; ils ne sont pas versionnés dans ce
 dépôt. Les conserver avant tout nettoyage de cet autre dossier. Le relevé sera
-repris à la 444e fiche, puis chaque image candidate devra être vérifiée par
+repris à la 741e fiche, puis chaque image candidate devra être vérifiée par
 correspondance exacte du numéro de pièce avant ajout au catalogue.
 
 ## 7 photos WBParts mode P/N — complément (migration 0119, 26 déc. 2026)
