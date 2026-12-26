@@ -3,6 +3,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
+import AdminUserActivity from "./AdminUserActivity";
 import { cn } from "@/lib/utils";
 
 /**
@@ -191,6 +192,8 @@ export default function AdminUsers() {
           </table>
         </div>
       )}
+
+      <AdminUserActivity users={rows.map((u) => ({ id: u.id, email: u.email }))} />
 
       {token && (
         <div className="mt-4 border border-brand/40 bg-brand/10 p-4 text-sm text-paper">
