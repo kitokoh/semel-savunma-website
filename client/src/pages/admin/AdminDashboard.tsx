@@ -1,5 +1,6 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
 import { AdminVersionStatus } from "./AdminVersionStatus";
+import { ReleaseControlPanel } from "./ReleaseControlPanel";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
 import AdminDefenseTedAlerts from "./AdminDefenseTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
@@ -636,6 +637,8 @@ export default function AdminDashboard() {
         release={latestRelease.isError ? null : latestRelease.data}
         main={mainRevision.isError ? null : mainRevision.data}
       />
+
+      <ReleaseControlPanel locale={locale} />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {/* dernières demandes */}

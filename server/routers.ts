@@ -25,6 +25,16 @@ import { customerOrdersRouter } from "./customer-orders-router";
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
+import {
+  activeDecision,
+  finishDecision,
+  listDecisions,
+  listReleaseCandidates,
+  readMaintenance,
+  requestReleaseAction,
+  setMaintenance,
+} from "./services/release-control";
+import { assertWritesAllowed, clearMaintenanceCache } from "./services/maintenance-guard";
 import { deploymentModel, generateLocalMailDraft, LocalMailDraftError, localMailDraftInput } from "./services/local-mail-draft";
 import { CloudDraftError, cloudMailDraftInput, generateCloudMailDraft } from "./services/cloud-mail-draft";
 import { activeCloudDraftRoute, CloudDraftConfigurationError, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./services/cloud-mail-draft-settings";
@@ -33,7 +43,13 @@ import { readMailDraftPreferences, saveMailDraftPreferences } from "./services/m
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
-import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
+import {
+  router,
+  middleware,
+  publicProcedure as basePublicProcedure,
+  protectedProcedure as baseProtectedProcedure,
+  adminProcedure as baseAdminProcedure,
+} from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
 import { db } from "./_core/db";
@@ -59,6 +75,18 @@ import {
   sendCustomerQuotation,
   sendReturnNotification,
 } from "./services/email";
+
+// Maintenance mode: every mutation is refused while the switch is on, except
+// the documented exemptions (sign-in, the release control itself). Queries keep
+// serving so the public site and the admin screen stay readable.
+const maintenanceGuard = middleware(async ({ type, path, next }) => {
+  if (type === "mutation") await assertWritesAllowed(path);
+  return next();
+});
+
+const publicProcedure = basePublicProcedure.use(maintenanceGuard);
+const protectedProcedure = baseProtectedProcedure.use(maintenanceGuard);
+const adminProcedure = baseAdminProcedure.use(maintenanceGuard);
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 const authRouter = router({
@@ -1081,6 +1109,103 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  releaseControl: adminProcedure.query(async ({ ctx }) => {
+    const [maintenance, decisions, active, candidates] = await Promise.all([
+      readMaintenance(),
+      listDecisions(50),
+      activeDecision(),
+      listReleaseCandidates(process.env.COMMIT_SHA ?? null),
+    ]);
+    return {
+      maintenance,
+      decisions,
+      active: active
+        ? { id: active.id, action: active.action, tag: active.tag, status: active.status, createdAt: active.createdAt }
+        : null,
+      candidates: candidates.candidates,
+      main: candidates.main,
+      canManage: isSuperAdmin(ctx.user.id),
+    };
+  }),
+  setMaintenance: superAdminProcedure
+    .input(z.object({
+      active: z.boolean(),
+      message: z.string().max(300).optional(),
+      until: z.string().datetime().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await setMaintenance({
+        active: input.active,
+        message: input.message ?? null,
+        until: input.until ? new Date(input.until) : null,
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+      });
+      clearMaintenanceCache();
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: input.active ? "release.maintenance_on" : "release.maintenance_off",
+        entity: "production_release_control",
+        entityId: "1",
+        after: { active: result.active, message: result.message, until: result.until },
+      });
+      return result;
+    }),
+  requestReleaseAction: superAdminProcedure
+    .input(z.object({
+      action: z.enum(["deploy", "rollback"]),
+      tag: z.string().max(80),
+      confirmTag: z.string().max(80),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await requestReleaseAction({
+        action: input.action,
+        tag: input.tag,
+        confirmTag: input.confirmTag,
+        deployedCommit: process.env.COMMIT_SHA ?? null,
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+      });
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: `release.${input.action}_requested`,
+        entity: "production_release_decisions",
+        entityId: result.decision.id,
+        after: { tag: result.candidate.tag, commit: result.candidate.commit },
+      });
+      return {
+        decision: {
+          id: result.decision.id,
+          action: result.decision.action,
+          tag: result.decision.tag,
+          commitSha: result.decision.commitSha,
+          status: result.decision.status,
+          createdAt: result.decision.createdAt,
+        },
+        candidate: result.candidate,
+      };
+    }),
+  finishReleaseDecision: superAdminProcedure
+    .input(z.object({
+      id: z.uuid(),
+      status: z.enum(["running", "succeeded", "failed", "rejected"]),
+      detail: z.string().max(500).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await finishDecision({ id: input.id, status: input.status, detail: input.detail ?? null });
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "RELEASE_DECISION_NOT_FOUND" });
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "release.decision_finished",
+        entity: "production_release_decisions",
+        entityId: input.id,
+        after: { status: input.status },
+      });
+      return { id: row.id, status: row.status };
+    }),
   releaseStatus: adminProcedure.query(() => getLatestRelease()),
   mainRevision: adminProcedure.query(() => getMainRevision()),
 
