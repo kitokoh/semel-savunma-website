@@ -41,6 +41,11 @@ export function currentTariff(prices: Tariff[], code: string | null, today: stri
       || a.id.localeCompare(b.id))[0];
 }
 
+export function missingQuotePrices(lines: QuoteLine[], prices: Tariff[], today: string) {
+  return [...new Set(lines.filter(line => !currentTariff(prices, line.productCode, today))
+    .map(line => line.productCode))];
+}
+
 export function quoteAmount(drafts: Record<string,string>, id: string, currency: string, price?: Tariff) {
   return drafts[id + ":" + currency] ?? (price?.currency === currency ? price.amount : "");
 }
