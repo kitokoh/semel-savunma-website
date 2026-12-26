@@ -3,7 +3,8 @@ import { Check, Globe, Inbox, Mail, Send, Sparkles, Upload, X } from "lucide-rea
 import { useI18n } from "@/i18n/I18nProvider";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "./AdminDashboard";
-import { guessColumns, mapRows, parseSpreadsheet, type ImportRow, type ParsedSheet } from "./prospection-import";
+import { guessColumns, mapRows, parseSpreadsheet, validateRows, buildImportReportCsv, type ImportRow, type ParsedSheet } from "./prospection-import";
+import { filterContacts, paginate, CONTACT_STATUSES } from "./prospection-list";
 import ProspectionVeilleTab from "./ProspectionVeilleTab";
 
 const COPY = {
@@ -389,7 +390,7 @@ const COPY = {
 
 const EXTRA = {
   fr: {
-    downloadTemplate: "Télécharger le modèle CSV", templateHint: "Colonnes : email, owner_name, interest, qualification. La ligne d’exemple est fictive et marquée « ne pas contacter ». Le fichier reste à prévisualiser avant import.",
+    downloadTemplate: "Télécharger le modèle CSV", downloadTemplateXlsx: "Télécharger le modèle XLSX", importFormats: "Formats acceptés : CSV UTF-8 ou XLSX · 2 Mo maximum · 5 000 lignes maximum · champs requis : email (obligatoire), owner_name, interest, qualification.", issuesTitle: "Lignes écartées", issueInvalidEmail: "adresse e-mail invalide ou qualification inconnue", issueDuplicate: "doublon dans le fichier", issueConflicting: "doublon avec une qualification différente : marqué « ne pas contacter »", downloadReport: "Télécharger le rapport des lignes écartées", noIssues: "Aucune ligne écartée.", searchPlaceholder: "Rechercher un e-mail, un propriétaire ou un domaine", filterStatus: "Filtrer par état", filterQualification: "Filtrer par qualification", allStatuses: "Tous les états", allQualifications: "Toutes les qualifications", page: "Page", of: "sur", previous: "Précédent", next: "Suivant", results: "résultats", actionsHelp: "Actions : Enregistrer conserve vos modifications, Valider autorise l'envoi (rien n'est envoyé sans validation), Rejeter écarte le contact, Reprogrammer change la date d'envoi.", templateHint: "Colonnes : email, owner_name, interest, qualification. La ligne d’exemple est fictive et marquée « ne pas contacter ». Le fichier reste à prévisualiser avant import.",
     dailyLimit: "Limite d'envoi quotidienne",
     dailyLimitHint: "Nombre maximal d'e-mails envoyés par jour pour cette campagne.",
     sentToday: "envoyés aujourd'hui",
@@ -423,7 +424,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification mise à jour",
   },
   en: {
-    downloadTemplate: "Download CSV template", templateHint: "Columns: email, owner_name, interest, qualification. The example row is fictional and marked “do not contact”. Review the file before importing.",
+    downloadTemplate: "Download CSV template", downloadTemplateXlsx: "Download XLSX template", importFormats: "Accepted formats: UTF-8 CSV or XLSX · 2 MB maximum · 5,000 rows maximum · required fields: email (required), owner_name, interest, qualification.", issuesTitle: "Skipped rows", issueInvalidEmail: "invalid email address or unknown qualification", issueDuplicate: "duplicate in the file", issueConflicting: "duplicate with a different qualification: marked “do not contact”", downloadReport: "Download the skipped-rows report", noIssues: "No skipped rows.", searchPlaceholder: "Search an email, owner or area", filterStatus: "Filter by status", filterQualification: "Filter by qualification", allStatuses: "All statuses", allQualifications: "All qualifications", page: "Page", of: "of", previous: "Previous", next: "Next", results: "results", actionsHelp: "Actions: Save keeps your edits, Approve allows sending (nothing is sent without approval), Reject discards the contact, Reschedule changes the send date.", templateHint: "Columns: email, owner_name, interest, qualification. The example row is fictional and marked “do not contact”. Review the file before importing.",
     dailyLimit: "Daily send limit",
     dailyLimitHint: "Maximum number of emails sent per day for this campaign.",
     sentToday: "sent today",
@@ -457,7 +458,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification updated",
   },
   tr: {
-    downloadTemplate: "CSV şablonunu indir", templateHint: "Sütunlar: email, owner_name, interest, qualification. Örnek satır kurgusaldır ve “iletişim kurmayın” olarak işaretlidir. İçe aktarmadan önce dosyayı inceleyin.",
+    downloadTemplate: "CSV şablonunu indir", downloadTemplateXlsx: "XLSX şablonunu indir", importFormats: "Kabul edilen biçimler: UTF-8 CSV veya XLSX · en fazla 2 MB · en fazla 5.000 satır · zorunlu alanlar: email (zorunlu), owner_name, interest, qualification.", issuesTitle: "Atlanan satırlar", issueInvalidEmail: "geçersiz e-posta adresi veya bilinmeyen nitelik", issueDuplicate: "dosyada yinelenen", issueConflicting: "farklı nitelikle yinelenen: “iletişim kurmayın” olarak işaretlendi", downloadReport: "Atlanan satırlar raporunu indir", noIssues: "Atlanan satır yok.", searchPlaceholder: "E-posta, sahip veya alan ara", filterStatus: "Duruma göre süz", filterQualification: "Nitele göre süz", allStatuses: "Tüm durumlar", allQualifications: "Tüm nitelikler", page: "Sayfa", of: "/", previous: "Önceki", next: "Sonraki", results: "sonuç", actionsHelp: "İşlemler: Kaydet düzenlemelerinizi korur, Onayla gönderime izin verir (onay olmadan hiçbir şey gönderilmez), Reddet kişiyi eler, Yeniden planla gönderim tarihini değiştirir.", templateHint: "Sütunlar: email, owner_name, interest, qualification. Örnek satır kurgusaldır ve “iletişim kurmayın” olarak işaretlidir. İçe aktarmadan önce dosyayı inceleyin.",
     dailyLimit: "Günlük gönderim sınırı",
     dailyLimitHint: "Bu kampanya için günde gönderilecek en fazla e-posta sayısı.",
     sentToday: "bugün gönderildi",
@@ -491,7 +492,7 @@ const EXTRA = {
     qualificationUpdated: "Nitelik güncellendi",
   },
   ar: {
-    downloadTemplate: "تنزيل نموذج CSV", templateHint: "الأعمدة: email, owner_name, interest, qualification. الصف تجريبي وموسوم «لا تتواصل». راجع الملف قبل الاستيراد.",
+    downloadTemplate: "تنزيل نموذج CSV", downloadTemplateXlsx: "تنزيل نموذج XLSX", importFormats: "الصيغ المقبولة: CSV بترميز UTF-8 أو XLSX · 2 ميغابايت كحد أقصى · 5000 سطر كحد أقصى · الحقول المطلوبة: email (إلزامي)، owner_name، interest، qualification.", issuesTitle: "الأسطر المستبعدة", issueInvalidEmail: "عنوان بريد غير صالح أو تصنيف غير معروف", issueDuplicate: "مكرر في الملف", issueConflicting: "مكرر بتصنيف مختلف: وُسم «لا تتواصل»", downloadReport: "تنزيل تقرير الأسطر المستبعدة", noIssues: "لا توجد أسطر مستبعدة.", searchPlaceholder: "ابحث عن بريد أو مالك أو مجال", filterStatus: "تصفية حسب الحالة", filterQualification: "تصفية حسب التصنيف", allStatuses: "كل الحالات", allQualifications: "كل التصنيفات", page: "صفحة", of: "من", previous: "السابق", next: "التالي", results: "نتيجة", actionsHelp: "الإجراءات: حفظ يبقي تعديلاتك، موافقة تسمح بالإرسال (لا يُرسل شيء دون موافقة)، رفض يستبعد الجهة، إعادة الجدولة تغيّر تاريخ الإرسال.", templateHint: "الأعمدة: email, owner_name, interest, qualification. الصف تجريبي وموسوم «لا تتواصل». راجع الملف قبل الاستيراد.",
     dailyLimit: "الحد اليومي للإرسال",
     dailyLimitHint: "الحد الأقصى لعدد الرسائل المرسلة يوميًا لهذه الحملة.",
     sentToday: "أُرسلت اليوم",
@@ -525,7 +526,7 @@ const EXTRA = {
     qualificationUpdated: "تم تحديث التصنيف",
   },
   ru: {
-    downloadTemplate: "Скачать шаблон CSV", templateHint: "Столбцы: email, owner_name, interest, qualification. Строка вымышленная и помечена «не связываться». Проверьте файл перед импортом.",
+    downloadTemplate: "Скачать шаблон CSV", downloadTemplateXlsx: "Скачать шаблон XLSX", importFormats: "Допустимые форматы: CSV UTF-8 или XLSX · не более 2 МБ · не более 5000 строк · обязательные поля: email (обязательно), owner_name, interest, qualification.", issuesTitle: "Пропущенные строки", issueInvalidEmail: "неверный адрес почты или неизвестная квалификация", issueDuplicate: "дубликат в файле", issueConflicting: "дубликат с другой квалификацией: помечен «не связываться»", downloadReport: "Скачать отчёт о пропущенных строках", noIssues: "Пропущенных строк нет.", searchPlaceholder: "Поиск по почте, владельцу или сфере", filterStatus: "Фильтр по статусу", filterQualification: "Фильтр по квалификации", allStatuses: "Все статусы", allQualifications: "Все квалификации", page: "Страница", of: "из", previous: "Назад", next: "Вперёд", results: "результатов", actionsHelp: "Действия: Сохранить сохраняет правки, Утвердить разрешает отправку (без утверждения ничего не отправляется), Отклонить исключает контакт, Перенести меняет дату отправки.", templateHint: "Столбцы: email, owner_name, interest, qualification. Строка вымышленная и помечена «не связываться». Проверьте файл перед импортом.",
     dailyLimit: "Дневной лимит отправки",
     dailyLimitHint: "Максимальное число писем в день для этой кампании.",
     sentToday: "отправлено сегодня",
@@ -559,7 +560,7 @@ const EXTRA = {
     qualificationUpdated: "Квалификация обновлена",
   },
   uk: {
-    downloadTemplate: "Завантажити шаблон CSV", templateHint: "Стовпці: email, owner_name, interest, qualification. Рядок вигаданий і позначений «не зв’язуватися». Перевірте файл перед імпортом.",
+    downloadTemplate: "Завантажити шаблон CSV", downloadTemplateXlsx: "Завантажити шаблон XLSX", importFormats: "Допустимі формати: CSV UTF-8 або XLSX · не більше 2 МБ · не більше 5000 рядків · обов'язкові поля: email (обов'язково), owner_name, interest, qualification.", issuesTitle: "Пропущені рядки", issueInvalidEmail: "недійсна адреса пошти або невідома кваліфікація", issueDuplicate: "дублікат у файлі", issueConflicting: "дублікат з іншою кваліфікацією: позначено «не зв'язуватися»", downloadReport: "Завантажити звіт про пропущені рядки", noIssues: "Пропущених рядків немає.", searchPlaceholder: "Пошук за поштою, власником або сферою", filterStatus: "Фільтр за статусом", filterQualification: "Фільтр за кваліфікацією", allStatuses: "Усі статуси", allQualifications: "Усі кваліфікації", page: "Сторінка", of: "з", previous: "Назад", next: "Далі", results: "результатів", actionsHelp: "Дії: Зберегти зберігає правки, Затвердити дозволяє надсилання (без затвердження нічого не надсилається), Відхилити виключає контакт, Перенести змінює дату надсилання.", templateHint: "Стовпці: email, owner_name, interest, qualification. Рядок вигаданий і позначений «не зв’язуватися». Перевірте файл перед імпортом.",
     dailyLimit: "Денний ліміт надсилання",
     dailyLimitHint: "Максимальна кількість листів на день для цієї кампанії.",
     sentToday: "надіслано сьогодні",
@@ -700,6 +701,10 @@ export default function AdminProspectionModule() {
   const [sendResult, setSendResult] = useState<{ sent: number; attempted: number; limited?: number } | null>(null);
   const [edits, setEdits] = useState<Record<string, { subject: string; body: string }>>({});
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [qualificationFilter, setQualificationFilter] = useState("all");
+  const [page, setPage] = useState(1);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const campaigns = trpc.prospection.listCampaigns.useQuery();
@@ -763,11 +768,13 @@ export default function AdminProspectionModule() {
   });
 
   const rows = contacts.data ?? [];
-  const mapped = useMemo(() => (sheet ? mapRows(sheet.rows, mapping) : null), [sheet, mapping]);
+  const mapped = useMemo(() => (sheet ? validateRows(sheet.rows, mapping) : null), [sheet, mapping]);
   const candidates = rows.filter((r) => r.status === "candidate");
   const drafts = rows.filter((r) => r.status === "drafted");
   const approved = rows.filter((r) => r.status === "approved");
   const sent = rows.filter((r) => r.status === "sent");
+  const filtered = filterContacts(rows, { query: search, status: statusFilter, qualification: qualificationFilter });
+  const paged = paginate(filtered, page);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -895,7 +902,9 @@ export default function AdminProspectionModule() {
                 </label>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <a href="/templates/prospection-import-modele.csv" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplate}</a>
+                  <a href="/templates/prospection-import-modele.xlsx" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplateXlsx}</a>
                   <span className="max-w-3xl text-paper/55">{copy.templateHint}</span>
+                  <span className="w-full text-paper/55">{copy.importFormats}</span>
                 </div>
                 {sheet && (
                   <>
@@ -913,6 +922,20 @@ export default function AdminProspectionModule() {
                     {mapped && (
                       <div className="space-y-2 text-sm text-paper/80">
                         <p>{copy.preview} : {mapped.contacts.length} · {copy.invalidRows} : {mapped.invalid} · {copy.duplicates} : {mapped.duplicates}</p>
+                        {mapped.issues.length > 0 && (
+                          <div className="space-y-1 rounded-lg border border-amber-400/30 bg-amber-500/5 p-2 text-xs text-paper/80">
+                            <p className="font-medium">{copy.issuesTitle} ({mapped.issues.length})</p>
+                            <ul className="max-h-32 space-y-0.5 overflow-auto">
+                              {mapped.issues.slice(0, 50).map((issue, index) => (
+                                <li key={issue.line + "-" + index}>
+                                  {issue.line} · {issue.email || "—"} · {issue.reason === "invalid_email" ? copy.issueInvalidEmail : issue.reason === "conflicting_qualification" ? copy.issueConflicting : copy.issueDuplicate}
+                                </li>
+                              ))}
+                            </ul>
+                            <a href={"data:text/csv;charset=utf-8," + encodeURIComponent(buildImportReportCsv(mapped.issues))}
+                              download="prospection-rapport-import.csv" className="inline-block font-semibold text-brand-soft underline underline-offset-4">{copy.downloadReport}</a>
+                          </div>
+                        )}
                         <div className="max-h-48 overflow-auto rounded-lg border border-paper/15">
                           <table className="w-full text-start text-xs">
                             <thead className="bg-white/5 text-paper/70"><tr><th className="p-2 text-start">E-mail</th><th className="p-2 text-start">{copy.owner}</th><th className="p-2 text-start">{copy.interest}</th><th className="p-2 text-start">{copy.qualification}</th></tr></thead>
@@ -980,9 +1003,31 @@ export default function AdminProspectionModule() {
                     <input type="datetime-local" className={inputClass} value={scheduleAt} onChange={(e) => setScheduleAt(e.currentTarget.value)} /></label>
                   <p className="text-xs text-paper/60">{copy.scheduleHint}</p>
                 </div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <label className="space-y-1 text-sm text-paper"><span className="sr-only">{copy.searchPlaceholder}</span>
+                    <input className={inputClass} placeholder={copy.searchPlaceholder} value={search}
+                      onChange={(e) => { setSearch(e.currentTarget.value); setPage(1); }} /></label>
+                  <label className="space-y-1 text-sm text-paper"><span className="sr-only">{copy.filterStatus}</span>
+                    <select className={inputClass} aria-label={copy.filterStatus} value={statusFilter}
+                      onChange={(e) => { setStatusFilter(e.currentTarget.value); setPage(1); }}>
+                      <option value="all">{copy.allStatuses}</option>
+                      {CONTACT_STATUSES.map((s) => <option key={s} value={s}>{copy[("st_" + s) as keyof typeof copy]}</option>)}
+                    </select></label>
+                  <label className="space-y-1 text-sm text-paper"><span className="sr-only">{copy.filterQualification}</span>
+                    <select className={inputClass} aria-label={copy.filterQualification} value={qualificationFilter}
+                      onChange={(e) => { setQualificationFilter(e.currentTarget.value); setPage(1); }}>
+                      <option value="all">{copy.allQualifications}</option>
+                      <option value="client">{copy.q_client}</option>
+                      <option value="in_progress">{copy.q_in_progress}</option>
+                      <option value="prospect">{copy.q_prospect}</option>
+                      <option value="do_not_contact">{copy.q_do_not_contact}</option>
+                    </select></label>
+                </div>
+                <p className="text-xs text-paper/60">{copy.actionsHelp}</p>
+                <p role="status" className="text-xs text-paper/70">{paged.total} {copy.results} · {copy.page} {paged.page} {copy.of} {paged.pages}</p>
                 {!rows.length ? <p className="text-sm text-paper/75">{copy.noContacts}</p> : (
                   <ul className="space-y-3">
-                    {rows.filter((r) => ["pending", "drafted", "failed", "approved"].includes(r.status)).map((c) => {
+                    {paged.items.filter((r) => ["pending", "drafted", "failed", "approved"].includes(r.status)).map((c) => {
                       const edit = edits[c.id] ?? { subject: c.subject ?? "", body: c.body ?? "" };
                       const scheduledIso = scheduleAt ? new Date(scheduleAt).toISOString() : null;
                       const qual = c.qualification ? copy[("q_" + c.qualification) as keyof typeof copy] ?? c.qualification : copy.q_none;
@@ -1026,6 +1071,13 @@ export default function AdminProspectionModule() {
                 )}
                 {drafts.length > 0 && (
                   <button type="button" className={buttonClass} disabled={approve.isPending} onClick={() => approve.mutate({ ids: drafts.map((d) => d.id), scheduledAt: scheduleAt ? new Date(scheduleAt).toISOString() : null })}>{scheduleAt ? copy.approveScheduled : copy.approveAll}</button>
+                )}
+                {paged.pages > 1 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className={buttonClass} disabled={paged.page <= 1} onClick={() => setPage(paged.page - 1)}>{copy.previous}</button>
+                    <span className="text-xs text-paper/70">{copy.page} {paged.page} {copy.of} {paged.pages}</span>
+                    <button type="button" className={buttonClass} disabled={paged.page >= paged.pages} onClick={() => setPage(paged.page + 1)}>{copy.next}</button>
+                  </div>
                 )}
               </div>
             )}
