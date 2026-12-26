@@ -254,6 +254,7 @@ export default function AdminCustomerOrders() {
   });
   const [lines, setLines] = useState<Line[]>([{ productCode: "", productName: "", quantity: 1, unitPrice: "" }]);
   const [offer, setOffer] = useState({ validUntil: "", note: "" });
+  const [proforma, setProforma] = useState({ validUntil: "", note: "" });
   const [acceptanceName, setAcceptanceName] = useState("");
   const [acceptanceEvidence, setAcceptanceEvidence] = useState("");
   const [editingLines, setEditingLines] = useState(false);
@@ -264,6 +265,7 @@ export default function AdminCustomerOrders() {
   const efatura = trpc.customerOrders.efaturaStatus.useQuery();
   const commercialSettings = trpc.cms.adminSettings.useQuery();
   const defaultOfferDays = Number(commercialSettings.data?.find((row) => row.key === "commercial.offerValidityDays")?.value ?? 30);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
 
   const create = trpc.customerOrders.create.useMutation({
     onSuccess: () => { setCreating(false); setFeedback({ ok: true, text: c.create }); void list.refetch(); },
@@ -500,7 +502,7 @@ export default function AdminCustomerOrders() {
                   <td className="font-mono text-xs" dir="ltr">{r.customerEmail}</td>
                   <td><StatusPill status={r.status} /></td>
                   <td className="text-end">
-                    <button type="button" onClick={() => { setOpenId(r.id); setDraftLines(r.items.map((item) => ({ ...item }))); setEditingLines(false); setAcceptanceName(""); setAcceptanceEvidence(""); setFeedback(null); setLink(null); }} className="font-mono text-[0.625rem] uppercase text-brand hover:underline">
+                    <button type="button" onClick={() => { setOpenId(r.id); setDraftLines(r.items.map((item) => ({ ...item }))); setEditingLines(false); setAcceptanceName(""); setAcceptanceEvidence(""); setOffer({ validUntil: "", note: "" }); setProforma({ validUntil: "", note: "" }); setFeedback(null); setLink(null); }} className="font-mono text-[0.625rem] uppercase text-brand hover:underline">
                       {c.actions} →
                     </button>
                   </td>
@@ -560,21 +562,34 @@ export default function AdminCustomerOrders() {
               <button type="button" onClick={() => { setDraftLines(open.items.map((item) => ({ ...item }))); setEditingLines(true); }} className="btn btn--ghost btn--sm mt-2 text-paper">{x.editLines}</button>
             )}
 
-            <div className="mt-4 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2">
-              <label className="text-xs text-paper/55">{c.offerAmount}
-                <input type="text" inputMode="decimal" value={open ? formattedTotal(open.items) : "0.00"} readOnly className="input mt-1 w-full border-paper/20 bg-ink/60 text-paper" />
-              </label>
-              <label className="text-xs text-paper/55">{c.validUntil}
-                <input type="date" value={offer.validUntil} onChange={(e) => setOffer((v) => ({ ...v, validUntil: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
-                <span className="mt-1 block text-[0.6875rem] text-paper/40">{x.offerValidityHelp} ({Number.isInteger(defaultOfferDays) && defaultOfferDays >= 1 && defaultOfferDays <= 180 ? defaultOfferDays : 30} {locale === "fr" ? "jours" : locale === "tr" ? "gün" : "days"})</span>
-              </label>
-            </div>
-            {(open.status === "received" || open.status === "offer_sent") && <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm mt-3">
+            {(open.status === "received" || open.status === "offer_sent") && <>
+              <div className="mt-4 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2">
+                <label className="text-xs text-paper/55">{c.offerAmount}
+                  <input type="text" inputMode="decimal" value={open ? formattedTotal(open.items) : "0.00"} readOnly className="input mt-1 w-full border-paper/20 bg-ink/60 text-paper" />
+                </label>
+                <label className="text-xs text-paper/55">{c.validUntil}
+                  <input type="date" min={today} value={offer.validUntil} onChange={(e) => setOffer((v) => ({ ...v, validUntil: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                  <span className="mt-1 block text-[0.6875rem] text-paper/40">{x.offerValidityHelp} ({Number.isInteger(defaultOfferDays) && defaultOfferDays >= 1 && defaultOfferDays <= 180 ? defaultOfferDays : 30} {locale === "fr" ? "jours" : locale === "tr" ? "gün" : "days"})</span>
+                </label>
+                <label className="text-xs text-paper/55 sm:col-span-2">{c.note}
+                  <textarea maxLength={1500} value={offer.note} onChange={(e) => setOffer((v) => ({ ...v, note: e.target.value }))} rows={2} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+                </label>
+              </div>
+              <button type="button" disabled={sendOffer.isPending || !open.items.length} onClick={() => sendOffer.mutate({ orderId: open.id, amount: formattedTotal(open.items), validUntil: offer.validUntil || undefined, note: offer.note || null })} className="btn btn--primary btn--sm mt-3">
                 {c.sendOffer}
-              </button>}
-            {open.status === "accepted" && <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, validUntil: offer.validUntil || null })} className="btn btn--primary btn--sm mt-3">
+              </button>
+            </>}
+            {open.status === "accepted" && <div className="mt-4 grid gap-3 border-t border-paper/15 pt-4 sm:grid-cols-2">
+              <label className="text-xs text-paper/55">{c.validUntil}
+                <input type="date" min={today} value={proforma.validUntil} onChange={(e) => setProforma((v) => ({ ...v, validUntil: e.target.value }))} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+              </label>
+              <label className="text-xs text-paper/55 sm:col-span-2">{c.note}
+                <textarea maxLength={1500} value={proforma.note} onChange={(e) => setProforma((v) => ({ ...v, note: e.target.value }))} rows={2} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
+              </label>
+              <button type="button" disabled={sendProforma.isPending} onClick={() => sendProforma.mutate({ orderId: open.id, validUntil: proforma.validUntil || null, note: proforma.note || null })} className="btn btn--primary btn--sm">
                 {c.sendProforma}
-              </button>}
+              </button>
+            </div>}
             {open.status === "proforma_signed" && <button type="button" disabled={sendInvoice.isPending} onClick={() => sendInvoice.mutate({ orderId: open.id })} className="btn btn--primary btn--sm mt-3">
                 {c.sendInvoice}
               </button>}

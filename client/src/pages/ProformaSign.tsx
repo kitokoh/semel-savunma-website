@@ -4,12 +4,12 @@ import { trpc } from "@/_core/trpc";
 import { Brand } from "@/components/SiteHeader";
 
 const COPY = {
-  fr: { title: "Signer la proforma", intro: "Vérifiez les lignes puis signez la proforma pour confirmer votre commande.", name: "Nom du signataire", sign: "Signer la proforma", signing: "Signature…", signed: "Proforma signée. Nous émettrons votre facture.", already: "Cette proforma a déjà été signée.", invalid: "Lien invalide ou expiré.", total: "Total", ref: "Référence", qty: "Qté", unit: "P.U.", subtotal: "Sous-total" },
-  en: { title: "Sign the proforma", intro: "Review the lines then sign the proforma to confirm your order.", name: "Signatory name", sign: "Sign the proforma", signing: "Signing…", signed: "Proforma signed. We will issue your invoice.", already: "This proforma has already been signed.", invalid: "Invalid or expired link.", total: "Total", ref: "Reference", qty: "Qty", unit: "Unit price", subtotal: "Subtotal" },
-  tr: { title: "Proformayı imzala", intro: "Satırları kontrol edip siparişinizi onaylamak için proformayı imzalayın.", name: "İmzalayanın adı", sign: "Proformayı imzala", signing: "İmzalanıyor…", signed: "Proforma imzalandı. Faturanızı düzenleyeceğiz.", already: "Bu proforma zaten imzalandı.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", ref: "Referans", qty: "Adet", unit: "Birim fiyat", subtotal: "Ara toplam" },
-  ar: { title: "توقيع الفاتورة المبدئية", intro: "راجع البنود ثم وقّع الفاتورة المبدئية لتأكيد طلبك.", name: "اسم الموقّع", sign: "توقيع الفاتورة المبدئية", signing: "جارٍ التوقيع…", signed: "تم توقيع الفاتورة المبدئية. سنصدر فاتورتك.", already: "تم توقيع هذه الفاتورة المبدئية بالفعل.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة", subtotal: "الإجمالي الفرعي" },
-  ru: { title: "Подписать проформу", intro: "Проверьте позиции и подпишите проформу, чтобы подтвердить заказ.", name: "Имя подписанта", sign: "Подписать проформу", signing: "Подписание…", signed: "Проформа подписана. Мы выставим счёт.", already: "Эта проформа уже подписана.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", ref: "Артикул", qty: "Кол-во", unit: "Цена", subtotal: "Сумма позиции" },
-  uk: { title: "Підписати проформу", intro: "Перевірте позиції та підпишіть проформу, щоб підтвердити замовлення.", name: "Ім'я підписанта", sign: "Підписати проформу", signing: "Підписання…", signed: "Проформу підписано. Ми виставимо рахунок.", already: "Цю проформу вже підписано.", invalid: "Недійсне або прострочене посилання.", total: "Разом", ref: "Артикул", qty: "К-сть", unit: "Ціна", subtotal: "Сума позиції" },
+  fr: { title: "Signer la proforma", intro: "Vérifiez les lignes puis signez la proforma pour confirmer votre commande.", name: "Nom du signataire", sign: "Signer la proforma", signing: "Signature…", signed: "Proforma signée. Nous émettrons votre facture.", already: "Cette proforma a déjà été signée.", expired: "Cette proforma a expiré. Contactez-nous pour recevoir une version actualisée.", invalid: "Lien invalide ou expiré.", total: "Total", valid: "Valable jusqu'au", ref: "Référence", qty: "Qté", unit: "P.U.", subtotal: "Sous-total" },
+  en: { title: "Sign the proforma", intro: "Review the lines then sign the proforma to confirm your order.", name: "Signatory name", sign: "Sign the proforma", signing: "Signing…", signed: "Proforma signed. We will issue your invoice.", already: "This proforma has already been signed.", expired: "This proforma has expired. Contact us for an updated version.", invalid: "Invalid or expired link.", total: "Total", valid: "Valid until", ref: "Reference", qty: "Qty", unit: "Unit price", subtotal: "Subtotal" },
+  tr: { title: "Proformayı imzala", intro: "Satırları kontrol edip siparişinizi onaylamak için proformayı imzalayın.", name: "İmzalayanın adı", sign: "Proformayı imzala", signing: "İmzalanıyor…", signed: "Proforma imzalandı. Faturanızı düzenleyeceğiz.", already: "Bu proforma zaten imzalandı.", expired: "Bu proformanın süresi doldu. Güncel bir belge için bizimle iletişime geçin.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", valid: "Geçerlilik tarihi", ref: "Referans", qty: "Adet", unit: "Birim fiyat", subtotal: "Ara toplam" },
+  ar: { title: "توقيع الفاتورة المبدئية", intro: "راجع البنود ثم وقّع الفاتورة المبدئية لتأكيد طلبك.", name: "اسم الموقّع", sign: "توقيع الفاتورة المبدئية", signing: "جارٍ التوقيع…", signed: "تم توقيع الفاتورة المبدئية. سنصدر فاتورتك.", already: "تم توقيع هذه الفاتورة المبدئية بالفعل.", expired: "انتهت صلاحية الفاتورة المبدئية. تواصل معنا للحصول على نسخة محدّثة.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", valid: "صالحة حتى", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة", subtotal: "الإجمالي الفرعي" },
+  ru: { title: "Подписать проформу", intro: "Проверьте позиции и подпишите проформу, чтобы подтвердить заказ.", name: "Имя подписанта", sign: "Подписать проформу", signing: "Подписание…", signed: "Проформа подписана. Мы выставим счёт.", already: "Эта проформа уже подписана.", expired: "Срок действия проформы истёк. Свяжитесь с нами, чтобы получить новую версию.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", valid: "Действует до", ref: "Артикул", qty: "Кол-во", unit: "Цена", subtotal: "Сумма позиции" },
+  uk: { title: "Підписати проформу", intro: "Перевірте позиції та підпишіть проформу, щоб підтвердити замовлення.", name: "Ім'я підписанта", sign: "Підписати проформу", signing: "Підписання…", signed: "Проформу підписано. Ми виставимо рахунок.", already: "Цю проформу вже підписано.", expired: "Строк дії проформи минув. Зв’яжіться з нами, щоб отримати оновлену версію.", invalid: "Недійсне або прострочене посилання.", total: "Разом", valid: "Дійсна до", ref: "Артикул", qty: "К-сть", unit: "Ціна", subtotal: "Сума позиції" },
 } as const;
 
 function lineTotal(unitPrice: string, quantity: number) {
@@ -39,6 +39,8 @@ export default function ProformaSign() {
   const total = d.order.items.reduce((s, l) => s + BigInt(lineTotal(l.unitPrice, l.quantity).replace(".", "")), 0n);
   const fallbackTotal = `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
   const already = Boolean(d.signedAt) || done;
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
+  const expired = Boolean(d.validUntil && d.validUntil < today);
 
   return (
     <main className="mx-auto max-w-2xl p-8 text-paper">
@@ -60,9 +62,12 @@ export default function ProformaSign() {
         </tbody>
       </table>
       <p className="mt-3 text-end text-lg font-semibold">{c.total} : {d.amount ?? fallbackTotal} {d.currency ?? d.order.currency}</p>
+      {d.validUntil && <p className="text-end text-xs text-paper/50">{c.valid} {d.validUntil}</p>}
 
       {already ? (
         <p className="mt-6 border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">{d.signedAt ? c.already : c.signed}</p>
+      ) : expired ? (
+        <p className="mt-6 border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{c.expired}</p>
       ) : (
         <form className="mt-6 grid gap-3" onSubmit={(e) => { e.preventDefault(); setError(null); sign.mutate({ token, name }); }}>
           <label className="text-xs text-paper/60">{c.name}
