@@ -20,7 +20,6 @@ import {
   Image,
   LayoutDashboard,
   Mail,
-  MailOpen,
   Inbox,
   ListChecks,
   Menu,
@@ -86,9 +85,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     icon: Mail,
     items: [
       { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
-      { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
-      { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
-      { href: "/admin/emails", key: "adm.emailPreviews", icon: MailOpen },
+      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
@@ -98,7 +95,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
       { href: "/admin/commandes-clients", key: "adm.customerOrders", icon: ShoppingCart },
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
-      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
