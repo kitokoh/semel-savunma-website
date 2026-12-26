@@ -154,8 +154,11 @@ def plan(active, releases, receipts):
     require(containers and all(re.fullmatch("[0-9a-f]{64}", i) for i in containers))
     used.update(docker("container", "inspect", "-f", "{{.Image}}", *containers).splitlines())
     require(all(IMAGE.fullmatch(i) for i in used))
-    available = {rev: tag for rev, tag in releases.items() if rev != active
-                 and (ROOT / "releases" / rev / "docker-compose.production.yml").is_file()}
+    # Image eligibility comes from the verified deployment history alone. An old
+    # release whose source directory was already removed still leaves its image
+    # behind, and that image is exactly what has to be reclaimed; requiring the
+    # directory here made every such image permanently ineligible (#94).
+    available = {rev: tag for rev, tag in releases.items() if rev != active}
     ids = set(docker("image", "ls", "-q", "--no-trunc", "--filter", "dangling=true").splitlines())
     require(len(ids) <= 200 and all(IMAGE.fullmatch(i) for i in ids))
     if not ids:
@@ -164,6 +167,55 @@ def plan(active, releases, receipts):
     require({i["Id"] for i in images} == ids)
     now = time.time()
     return sorted(row for image in images if (row := candidate(image, used, available, now, receipts)))
+
+
+def image_inventory(active, releases, receipts):
+    """Aggregate, path-free counts explaining why images are or are not eligible.
+
+    Only totals leave the VDS: no image ID, no tag, no path, no row data. This is
+    what turns a bare CAPACITY_BLOCKED into an actionable measurement (#94).
+    """
+    used = verify_site(active)
+    containers = docker("ps", "-aq", "--no-trunc").splitlines()
+    require(containers and all(re.fullmatch("[0-9a-f]{64}", i) for i in containers))
+    used.update(docker("container", "inspect", "-f", "{{.Image}}", *containers).splitlines())
+    require(all(IMAGE.fullmatch(i) for i in used))
+    available = {rev: tag for rev, tag in releases.items() if rev != active}
+    ids = set(docker("image", "ls", "-q", "--no-trunc", "--filter", "dangling=true").splitlines())
+    require(len(ids) <= 200 and all(IMAGE.fullmatch(i) for i in ids))
+    counts = {"dangling": len(ids), "eligible": 0, "in_use": 0, "tagged": 0,
+              "unapproved_revision": 0, "unexpected_config": 0, "too_recent": 0}
+    if not ids:
+        return counts
+    images = json.loads(docker("image", "inspect", *sorted(ids)))
+    require({i["Id"] for i in images} == ids)
+    now = time.time()
+    for image in images:
+        if candidate(image, used, available, now, receipts):
+            counts["eligible"] += 1
+            continue
+        if image["Id"] in used:
+            counts["in_use"] += 1
+        elif image.get("RepoTags"):
+            counts["tagged"] += 1
+        else:
+            config = image.get("Config") or {}
+            env = dict(item.split("=", 1) for item in config.get("Env") or [] if "=" in item)
+            record = (receipts or {}).get(image["Id"])
+            rev = record[0] if record and record[1] == "app" else env.get("VITE_COMMIT_SHA")
+            if rev not in available:
+                counts["unapproved_revision"] += 1
+            elif (config.get("WorkingDir") != "/app" or config.get("Entrypoint") != ["docker-entrypoint.sh"]
+                  or (record and record[1] == "app" and (config.get("Cmd") != ["node", "dist/index.js"]
+                                                         or config.get("User") != "node"
+                                                         or env.get("NODE_ENV") != "production"))
+                  or (not (record and record[1] == "app") and (config.get("Cmd") != ["node"]
+                                                               or env.get("PNPM_HOME") != "/pnpm"
+                                                               or env.get("VITE_APP_VERSION") != available.get(rev)))):
+                counts["unexpected_config"] += 1
+            else:
+                counts["too_recent"] += 1
+    return counts
 
 
 def protected_history(history, active):
@@ -314,7 +366,14 @@ def main(mode, history, receipts=None):
             eligible = bool(plan(active, approved, receipts))
             if free >= 5120:
                 return f"CAPACITY_LOW_{free}MIB"
-            return ("CAPACITY_BLOCKED_ELIGIBLE" if eligible else "CAPACITY_BLOCKED") + f"_{free}MIB"
+            if eligible:
+                return f"CAPACITY_BLOCKED_ELIGIBLE_{free}MIB"
+            # Nothing can be reclaimed: say why, in aggregate and without any
+            # path, image ID or row data, so the next step is a measurement and
+            # not a guess (#94).
+            counts = image_inventory(active, approved, receipts)
+            detail = " ".join(f"{key}={value}" for key, value in counts.items())
+            return f"CAPACITY_BLOCKED_{free}MIB {detail}"
     except Exception as error:
         message = str(error)
         if re.fullmatch(r"capacity-release-[a-z_]+", message):

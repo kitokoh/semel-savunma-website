@@ -181,6 +181,51 @@ class StorageGuard(unittest.TestCase):
                     guard.main("recover", history)
                 docker.assert_not_called()
 
+    def test_image_eligibility_does_not_require_the_old_source_directory(self):
+        # #94: an old release whose source directory is already gone still leaves
+        # its image behind. That image must stay reclaimable, otherwise the guard
+        # reports CAPACITY_BLOCKED forever with nothing eligible.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = root / "releases" / active
+            current.mkdir(parents=True)
+            (current / "docker-compose.production.yml").touch()
+            (root / "current").symlink_to(current)
+            approved = guard.protected_history(history, active)
+            self.assertFalse((root / "releases" / rev).exists())
+            self.image["Config"].update(User="node", Cmd=["node", "dist/index.js"], Env=["NODE_ENV=production"])
+            receipts = {ident: [rev, "app"]}
+            with patch.object(guard, "ROOT", root), patch.object(guard, "verify_site", return_value=set()), \
+                 patch.object(guard, "docker") as docker:
+                docker.side_effect = lambda *args: {
+                    ("ps", "-aq", "--no-trunc"): "b" * 64,
+                    ("container", "inspect", "-f", "{{.Image}}", "b" * 64): "sha256:" + "c" * 64,
+                    ("image", "ls", "-q", "--no-trunc", "--filter", "dangling=true"): ident,
+                    ("image", "inspect", ident): __import__("json").dumps([self.image]),
+                }[args]
+                rows = guard.plan(active, approved, receipts)
+                self.assertEqual([row[1] for row in rows], [ident])
+
+    def test_blocked_result_explains_itself_without_paths_or_ids(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            current = root / "releases" / active
+            current.mkdir(parents=True)
+            (root / "current").symlink_to(current)
+            counts = {"dangling": 3, "eligible": 0, "in_use": 1, "tagged": 0,
+                      "unapproved_revision": 2, "unexpected_config": 0, "too_recent": 0}
+            with patch.object(guard, "ROOT", root), patch.object(guard, "verify_site"), \
+                 patch.object(guard, "plan", return_value=[]), \
+                 patch.object(guard, "image_inventory", return_value=counts), \
+                 patch.object(guard, "recover_old_releases"), \
+                 patch.object(guard, "free_mib", return_value=3000):
+                result = guard.main("recover", history)
+                self.assertTrue(result.startswith("CAPACITY_BLOCKED_3000MIB "))
+                self.assertIn("dangling=3", result)
+                self.assertIn("unapproved_revision=2", result)
+                self.assertNotIn(ident, result)
+                self.assertNotIn(str(root), result)
+
     def test_recovery_history_does_not_require_old_source_directories(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
