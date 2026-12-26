@@ -11,6 +11,22 @@ import 'app_flavor.dart';
 @pragma('vm:entry-point')
 Future<void> semelFirebaseBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+  // Confirmation de réception en arrière-plan, distincte de l'ouverture
+  // (#141). Le cookie de session stocké appartient au compte connecté : un
+  // message d'un autre compte est refusé par le serveur et n'est pas rejoué.
+  if (appAudience != 'client') return;
+  if (message.data['kind'] != 'announcement') return;
+  final id = message.data['dispatchId'];
+  if (id is! String || id.isEmpty) return;
+  try {
+    await StockApi().call(
+      'clientPush.acknowledge',
+      mutation: true,
+      input: {'id': id, 'event': 'received'},
+    );
+  } catch (_) {
+    // Hors ligne ou session absente : la réception reste non confirmée.
+  }
 }
 
 class PushNotifications {
