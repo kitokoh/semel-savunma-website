@@ -31,6 +31,11 @@ on:
         required: false
         type: boolean
         default: false
+      publish_firebase_testers:
+        description: "Envoyer la paire signée au groupe de testeurs Firebase App Distribution (canal de test séparé)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -132,6 +137,7 @@ jobs:
         run: |
           node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs scripts/activation.test.mjs scripts/mailbox-diagnostic.test.mjs
           bash scripts/test-publish-android-release-assets.sh
+          bash scripts/test-publish-firebase-testers.sh
           bash scripts/test-transfer-docker-images.sh
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
@@ -287,7 +293,7 @@ jobs:
 
   sign-android:
     needs: build-android
-    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.publish_mobile_assets == true) && needs.build-android.result == 'success'
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && (inputs.deploy_production == true || inputs.publish_mobile_assets == true || inputs.publish_firebase_testers == true) && needs.build-android.result == 'success'
     environment: semel-android-signing
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -331,7 +337,7 @@ jobs:
           [[ "$ENABLED" == true ]] || { echo 'Android rollover paused until the offline queues are synchronized.'; exit 1; }
           node scripts/android-artifact.mjs seal signed mobile-artifact final
       - name: Keep signed APKs for GitHub Release upload
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_mobile_assets == true
+        if: github.event_name == 'workflow_dispatch' && (inputs.publish_mobile_assets == true || inputs.publish_firebase_testers == true)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-mobile-${{ github.run_id }}
@@ -370,6 +376,44 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: bash scripts/publish-android-release-assets.sh
+
+  firebase-app-distribution:
+    name: Envoyer la paire signée aux testeurs Firebase
+    needs: [build-android, sign-android]
+    if: github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.publish_firebase_testers == true && needs.build-android.result == 'success' && needs.sign-android.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-mobile-${{ github.run_id }}
+          path: mobile-artifact
+      - name: Require the signed pair and the Firebase test configuration
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_APP_ID_STOCK: ${{ secrets.FIREBASE_APP_ID_STOCK }}
+          FIREBASE_APP_ID_CLIENT: ${{ secrets.FIREBASE_APP_ID_CLIENT }}
+          FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+        run: |
+          set -euo pipefail
+          test -s mobile-artifact/semel-stock-test.apk
+          test -s mobile-artifact/semel-client-test.apk
+          for name in FIREBASE_SERVICE_ACCOUNT_JSON FIREBASE_APP_ID_STOCK FIREBASE_APP_ID_CLIENT FIREBASE_TESTER_GROUPS; do
+            test -n "${!name}" || { echo "Missing GitHub secret $name" >&2; exit 1; }
+          done
+      - name: Distribute the signed pair to internal testers only
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIREBASE_APP_ID_STOCK: ${{ secrets.FIREBASE_APP_ID_STOCK }}
+          FIREBASE_APP_ID_CLIENT: ${{ secrets.FIREBASE_APP_ID_CLIENT }}
+          FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/publish-firebase-testers.sh
 
   deploy-vps:
     name: Déployer sur le VDS Verinox
