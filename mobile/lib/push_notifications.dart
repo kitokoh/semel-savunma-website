@@ -69,6 +69,7 @@ class PushNotifications {
         next,
       ) {
         _token = next;
+        unawaited(_remember(next));
         unawaited(_register(next));
       });
       _unregisteredSubscription ??= FirebaseMessaging.instance.onUnregistered
@@ -84,8 +85,21 @@ class PushNotifications {
               );
             }
             if (_token == value) _token = null;
+            final api = _api;
+            if (api != null) {
+              unawaited(api.setLocalPreference('push_fid', ''));
+            }
           });
       await FirebaseMessaging.instance.register();
+
+      // Reconnexion : onRegistered ne se déclenche qu'à l'inscription. Le FID
+      // mémorisé localement est réinscrit au compte qui vient de se connecter
+      // pour que la reconnexion reçoive de nouveau les notifications (#75).
+      final remembered = await api.localPreference('push_fid');
+      if (remembered != null && remembered.isNotEmpty) {
+        _token = remembered;
+        unawaited(_register(remembered));
+      }
 
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null) _notify(initial, foreground: false);
@@ -157,6 +171,14 @@ class PushNotifications {
     } catch (_) {
       // Offline receipts remain unconfirmed. Do not replay under another account.
     }
+  }
+
+  static Future<void> _remember(String token) async {
+    final api = _api;
+    if (api == null) return;
+    try {
+      await api.setLocalPreference('push_fid', token);
+    } catch (_) {}
   }
 
   static Future<void> _register(String token) async {
