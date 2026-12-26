@@ -3,20 +3,20 @@
 Relevé des fiches actives sans image et sans NSN, mais portant un `part_number`.
 La recherche WBParts (`search.cfm?q=<P/N>`) couvre un lot de **1 120 fiches**.
 
-## État au 26 décembre, 11 h 45 (reprise du relevé)
+## Relevé terminé le 26 décembre — 1 120 fiches sur 1 120
 
 | Mesure | Résultat |
 |---|---:|
 | Fiches du lot | 1 120 |
-| Fiches interrogées | **986** |
-| Fiches restantes | **134** |
-| Fiches où la recherche a trouvé des images | 22 |
-| Images trouvées pour ces fiches | 255 |
+| Fiches interrogées | **1 120** |
+| Fiches restantes | **0** |
+| Fiches où la recherche a trouvé des images | 27 |
+| Images trouvées pour ces fiches | 329 |
 | Nouvelles fiches avec image non déjà publiée | **0** |
 
-Les 22 fiches avec image sont **toutes déjà publiées** : 20 dans la migration
-`0109` et 2 dans `0119_wbparts_pn_photos_26dec.sql`. Aucune fiche nouvelle à
-publier depuis la reprise du relevé (443 → 986).
+Les 27 fiches avec image sont **toutes déjà publiées** : 20 dans la migration
+`0109_wbparts_pn_photos_25dec.sql` et 7 dans `0119_wbparts_pn_photos_26dec.sql`.
+Le relevé est terminé : aucune fiche nouvelle à publier.
 
 | Code | NSN | Images | Désignation WBParts |
 |---|---|---:|---|
@@ -42,6 +42,11 @@ publier depuis la reprise du relevé (443 → 986).
 | `STK-U2NT1IJX` | 6680-00-933-3600 | 2 | LIQUID QUANTITY INDICATOR |
 | `STK-VEBBZAGW` | 5940-00-549-6583 | 20 | BATTERY TERMINAL ADAPTER |
 | `STK-WGC3HO7K` | 4820-01-056-1116 | 18 | TEE VALVE |
+| `STK-WPCEXRL0` | 2510-01-321-1221 | 20 | LEAF SPRING ASSEMBLY SHACKLE |
+| `STK-WQENCVIV` | 5140-00-473-6256 | 16 | TOOL BAG |
+| `STK-X88U2RZE` | 5930-00-126-2470 | 8 | SENSITIVE SWITCH |
+| `STK-YMF70RR0` | 2530-01-243-1343 | 10 | AIR PRESSURE RELAY VALVE PARTS KIT |
+| `STK-YP3E9TQG` | 2940-01-129-7473 | 20 | INTAKE AIR CLEANER |
 
 ## Travaux déjà intégrés au dépôt
 
@@ -53,12 +58,11 @@ ne remplace pas une photo existante.
 
 ## Suite de la recherche
 
-Il reste **134 fiches** à examiner (relevé repris jusqu'à la 986e fiche). Le relevé de données de reprise et le script
-temporaire de recherche sont conservés dans le second dossier de travail local
-(`C:\Users\hp\semel-savunma-website`) ; ils ne sont pas versionnés dans ce
-dépôt. Les conserver avant tout nettoyage de cet autre dossier. Le relevé sera
-repris à la 987e fiche, puis chaque image candidate devra être vérifiée par
-correspondance exacte du numéro de pièce avant ajout au catalogue.
+Le relevé est terminé (1 120/1 120). Le relevé de données et le script temporaire
+de recherche sont conservés dans le dossier de travail local
+(`.local-research/2026-12-25/.abacusai-bot/wbparts-images-pn-1120.json`) ; ils ne
+sont pas versionnés. Les 27 images candidates ont été vérifiées par correspondance
+exacte du numéro de pièce et publiées dans `0109` et `0119`.
 
 ## 7 photos WBParts mode P/N — complément (migration 0119, 26 déc. 2026)
 Candidats `pnExact` restants du relevé P/N, contrôlés à l'œil, passés par `visuel_upload.py`, publiés par `drizzle/migrations/0119_wbparts_pn_photos_26dec.sql` (7 fiches actives sans photo, `image_key` vide exigé).
