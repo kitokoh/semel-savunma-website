@@ -6,6 +6,7 @@ import {
   declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
   markShipmentDelivered, publishOffer, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
+  validateOffer, publishOfferValidated, issueProforma, listProformas, createShipmentWithLines,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -91,9 +92,39 @@ export const commercialFlowRouter = router({
     }))
     .mutation(({ ctx, input }) => saveOfferDraft({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
+  validateOffer: adminProcedure
+    .input(z.object({ offerId: z.uuid(), note: z.string().max(2000).nullish() }))
+    .mutation(({ ctx, input }) => validateOffer({
+      ...input, actorId: ctx.user.id, actorEmail: ctx.user.email, actorRole: ctx.user.role ?? "user",
+    })),
+
   publishOffer: adminProcedure
     .input(z.object({ offerId: z.uuid(), validUntil: z.iso.date().nullish() }))
-    .mutation(({ ctx, input }) => publishOffer({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+    .mutation(({ ctx, input }) => publishOfferValidated({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  issueProforma: adminProcedure
+    .input(z.object({
+      orderId: z.uuid(),
+      deliveryTerms: z.string().max(2000).nullish(),
+      validUntil: z.iso.date().nullish(),
+    }))
+    .mutation(({ ctx, input }) => issueProforma({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  proformas: adminProcedure
+    .input(z.object({ orderId: z.uuid() }))
+    .query(({ input }) => listProformas(input.orderId)),
+
+  createShipmentWithLines: adminProcedure
+    .input(z.object({
+      orderId: z.uuid(),
+      carrier: z.string().max(160).nullish(),
+      trackingNumber: z.string().max(120).nullish(),
+      shippedAt: z.string().max(40).nullish(),
+      proofReference: z.string().max(500).nullish(),
+      note: z.string().max(1000).nullish(),
+      lines: z.array(z.object({ orderLineId: z.uuid(), quantity: z.number().int().min(1).max(9999) })).min(1).max(100),
+    }))
+    .mutation(({ ctx, input }) => createShipmentWithLines({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
   // ── Admin : exécution par ligne ───────────────────────────────────────────
   updateLine: adminProcedure

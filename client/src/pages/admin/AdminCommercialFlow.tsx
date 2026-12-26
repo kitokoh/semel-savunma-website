@@ -54,6 +54,14 @@ export default function AdminCommercialFlow() {
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
+  const validateOffer = trpc.commercialFlow.validateOffer.useMutation({
+    onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const issueProforma = trpc.commercialFlow.issueProforma.useMutation({
+    onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
   const publish = trpc.commercialFlow.publishOffer.useMutation({
     onSuccess: (r) => {
       setFeedback({ ok: r.ok, text: r.ok ? t("cf.published") : `${t("cf.error")} — ${r.detail ?? ""}` });
@@ -281,7 +289,13 @@ export default function AdminCommercialFlow() {
                       })}>
                       {t("cf.saveDraft")}
                     </button>
-                    {latestOffer?.status === "draft" && (
+                    {latestOffer?.status === "draft" && !latestOffer.validatedAt && (
+                      <button type="button" className="btn btn--ghost btn--sm" disabled={validateOffer.isPending}
+                        onClick={() => validateOffer.mutate({ offerId: latestOffer.id })}>
+                        {t("cf.validate")}
+                      </button>
+                    )}
+                    {latestOffer?.status === "draft" && latestOffer.validatedAt && (
                       <button type="button" className="btn btn--primary btn--sm" disabled={publish.isPending}
                         onClick={() => publish.mutate({ offerId: latestOffer.id, validUntil: offerMeta.validUntil || null })}>
                         {t("cf.publish")}
@@ -337,6 +351,14 @@ export default function AdminCommercialFlow() {
                       </li>
                     ))}
                   </ul>
+
+                  <div className="mt-3 border-t border-hairline pt-3">
+                    <h4 className="mb-2 text-sm font-semibold text-ink">{t("cf.proforma")}</h4>
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={issueProforma.isPending}
+                      onClick={() => issueProforma.mutate({ orderId: dossier.order!.id })}>
+                      {t("cf.issueProforma")}
+                    </button>
+                  </div>
 
                   <div className="mt-3 border-t border-hairline pt-3">
                     <h4 className="mb-2 text-sm font-semibold text-ink">{t("cf.afterSales")}</h4>

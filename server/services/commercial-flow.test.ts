@@ -126,3 +126,17 @@ describe("parcours commercial — prévisualisation", () => {
     expect(model.labels.total).toBe("Total");
   });
 });
+
+import { computeBackorder } from "./commercial-flow";
+
+describe("parcours commercial — reliquat et colis", () => {
+  it("calcule le reste à expédier et à livrer par ligne", () => {
+    const rows = computeBackorder([
+      { quantity: 5, shippedQuantity: 3, deliveredQuantity: 2 },
+      { quantity: 2, shippedQuantity: 2, deliveredQuantity: 2 },
+    ]);
+    expect(rows[0]).toEqual({ quantity: 5, shipped: 3, delivered: 2, remainingToShip: 2, remainingToDeliver: 1 });
+    expect(rows[1]?.remainingToShip).toBe(0);
+    expect(rows[1]?.remainingToDeliver).toBe(0);
+  });
+});

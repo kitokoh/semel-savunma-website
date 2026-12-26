@@ -1225,4 +1225,7 @@ export const ukStrings = {
   "cf.lineBackorder": "Остаток",
   "cf.afterSales": "Післяпродажне обслуговування",
   "cf.addAfterSales": "Додати звернення",
+  "cf.validate": "Затвердити пропозицію",
+  "cf.proforma": "Проформа",
+  "cf.issueProforma": "Виставити проформу",
 } satisfies Record<TranslationKey,string>;

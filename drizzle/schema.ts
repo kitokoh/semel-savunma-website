@@ -1337,6 +1337,9 @@ export const commercialOffers = pgTable(
     deliveryStatus: text("delivery_status"),
     deliveryDetail: text("delivery_detail"),
     messageId: text("message_id"),
+    validatedBy: uuid("validated_by").references(() => users.id, { onDelete: "set null" }),
+    validatedAt: timestamp("validated_at", { withTimezone: true }),
+    validationNote: text("validation_note"),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     acceptedBy: text("accepted_by"),
     acceptedIp: text("accepted_ip"),
@@ -1551,5 +1554,52 @@ export const commercialAfterSales = pgTable(
     index("commercial_after_sales_order_idx").on(t.orderId),
     index("commercial_after_sales_line_idx").on(t.lineId),
     index("commercial_after_sales_status_idx").on(t.status),
+  ],
+);
+
+/** Proforma : document commercial distinct de la facture fiscale (#81/#85). */
+export const commercialProformas = pgTable(
+  "commercial_proformas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => commercialOrders.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    currency: text("currency").notNull().default("EUR"),
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull().default("0"),
+    shippingAmount: numeric("shipping_amount", { precision: 14, scale: 2 }),
+    taxAmount: numeric("tax_amount", { precision: 14, scale: 2 }),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    deliveryTerms: text("delivery_terms"),
+    validUntil: date("valid_until"),
+    pdfBase64: text("pdf_base64"),
+    issuedBy: uuid("issued_by").references(() => users.id, { onDelete: "set null" }),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("commercial_proformas_number_uq").on(t.number),
+    index("commercial_proformas_order_idx").on(t.orderId),
+  ],
+);
+
+/** Colis d'une expédition : plusieurs colis, quantités partielles, reliquat. */
+export const commercialShipmentLines = pgTable(
+  "commercial_shipment_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    shipmentId: uuid("shipment_id")
+      .notNull()
+      .references(() => commercialShipments.id, { onDelete: "cascade" }),
+    orderLineId: uuid("order_line_id")
+      .notNull()
+      .references(() => commercialOrderLines.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_shipment_lines_shipment_idx").on(t.shipmentId),
+    index("commercial_shipment_lines_line_idx").on(t.orderLineId),
   ],
 );

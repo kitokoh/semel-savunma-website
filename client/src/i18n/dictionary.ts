@@ -1248,6 +1248,9 @@ const tr = {
   "cf.lineBackorder": "Beklemede (reliquat)",
   "cf.afterSales": "Satış sonrası",
   "cf.addAfterSales": "Talep ekle",
+  "cf.validate": "Teklifi doğrula",
+  "cf.proforma": "Proforma",
+  "cf.issueProforma": "Proforma oluştur",
 };
 
 export type TranslationKey = keyof typeof tr;
@@ -2477,6 +2480,9 @@ const fr: Record<TranslationKey, string> = {
   "cf.lineBackorder": "Reliquat",
   "cf.afterSales": "Après-vente",
   "cf.addAfterSales": "Ajouter une demande",
+  "cf.validate": "Valider l’offre",
+  "cf.proforma": "Facture proforma",
+  "cf.issueProforma": "Émettre la proforma",
 };
 
 const ar: Record<TranslationKey, string> = {
@@ -3704,6 +3710,9 @@ const ar: Record<TranslationKey, string> = {
   "cf.lineBackorder": "مؤجل",
   "cf.afterSales": "خدمة ما بعد البيع",
   "cf.addAfterSales": "إضافة طلب",
+  "cf.validate": "التحقق من العرض",
+  "cf.proforma": "الفاتورة المبدئية",
+  "cf.issueProforma": "إصدار الفاتورة المبدئية",
 };
 
 const en: Record<TranslationKey, string> = {
@@ -4931,6 +4940,9 @@ const en: Record<TranslationKey, string> = {
   "cf.lineBackorder": "Backorder",
   "cf.afterSales": "After-sales",
   "cf.addAfterSales": "Add request",
+  "cf.validate": "Validate offer",
+  "cf.proforma": "Proforma invoice",
+  "cf.issueProforma": "Issue proforma",
 };
 
 const ru: Record<TranslationKey, string> = {
@@ -6158,6 +6170,9 @@ const ru: Record<TranslationKey, string> = {
   "cf.lineBackorder": "Остаток",
   "cf.afterSales": "Послепродажное обслуживание",
   "cf.addAfterSales": "Добавить обращение",
+  "cf.validate": "Утвердить предложение",
+  "cf.proforma": "Проформа",
+  "cf.issueProforma": "Выставить проформу",
 };
 
 import {ukStrings} from "./uk";

@@ -17,6 +17,8 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   commercialAfterSales,
   commercialDateChanges,
+  commercialProformas,
+  commercialShipmentLines,
   commercialDossierLines,
   commercialDossiers,
   commercialNotifications,
@@ -1314,4 +1316,194 @@ export function canAcceptOffer(input: {
   if (!input.isLatestRevision) return { ok: false as const, reason: "superseded" as const };
   if (input.validUntil && input.validUntil < input.today) return { ok: false as const, reason: "expired" as const };
   return { ok: true as const };
+}
+
+// ── Validation par rôle habilité, proforma, colis multiples (#81/#85/#162) ───
+
+/**
+ * Validation d'une offre par un rôle habilité avant envoi. Un nouvel essai sur
+ * une offre déjà validée ne crée pas de doublon : il renvoie l'état existant.
+ */
+export async function validateOffer(input: {
+  offerId: string;
+  note?: string | null;
+  actorId: string;
+  actorEmail?: string | null;
+  actorRole: string;
+}) {
+  if (input.actorRole !== "admin") {
+    return { ok: false as const, error: "Rôle non habilité à valider une offre." };
+  }
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
+  if (!offer) return { ok: false as const, error: "Offre introuvable." };
+  if (offer.status !== "draft") {
+    return { ok: false as const, error: "Seul un brouillon peut être validé avant publication." };
+  }
+  if (offer.validatedAt) {
+    return { ok: true as const, already: true, offer };
+  }
+  const now = new Date();
+  const [updated] = await db.update(commercialOffers).set({
+    validatedBy: input.actorId, validatedAt: now, validationNote: input.note ?? null, updatedAt: now,
+  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "draft"))).returning();
+  if (!updated) return { ok: false as const, error: "L'offre a changé entre-temps." };
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_offer.validated",
+    entity: "commercial_offer", entityId: offer.id, after: { note: input.note ?? null },
+  });
+  return { ok: true as const, already: false, offer: updated };
+}
+
+/** La publication exige une validation préalable par un rôle habilité. */
+export async function publishOfferValidated(input: {
+  offerId: string;
+  validUntil?: string | null;
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
+  if (!offer) return { ok: false as const, error: "Offre introuvable." };
+  if (offer.status === "draft" && !offer.validatedAt) {
+    return { ok: false as const, error: "L'offre doit être validée par un rôle habilité avant publication." };
+  }
+  return publishOffer(input);
+}
+
+/**
+ * Émet une proforma pour une commande : document commercial (acompte, délais)
+ * explicitement distinct de la facture fiscale. Numérotation PF-… unique.
+ */
+export async function issueProforma(input: {
+  orderId: string;
+  deliveryTerms?: string | null;
+  validUntil?: string | null;
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const [order] = await db.select().from(commercialOrders).where(eq(commercialOrders.id, input.orderId)).limit(1);
+  if (!order) return { ok: false as const, error: "Commande introuvable." };
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, order.dossierId)).limit(1);
+  if (!dossier) return { ok: false as const, error: "Dossier introuvable." };
+  const lines = await db.select().from(commercialOrderLines)
+    .where(eq(commercialOrderLines.orderId, order.id)).orderBy(asc(commercialOrderLines.position));
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, order.offerId)).limit(1);
+  const number = `PF-${order.reference.replace(/^CMD-/, "")}`;
+  const subtotal = lines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
+  const shipping = offer?.shippingAmount ?? null;
+  const tax = offer?.taxAmount ?? null;
+  const total = subtotal + (shipping ? priceCents(shipping) : 0n) + (tax ? priceCents(tax) : 0n);
+  const pdf = buildInvoicePdf({
+    reference: number,
+    date: new Date().toISOString().slice(0, 10),
+    customerName: dossier.customerName,
+    customerEmail: dossier.customerEmail,
+    customerCompany: dossier.customerCompany,
+    customerAddress: dossier.customerAddress,
+    status: "PROFORMA",
+    note: input.deliveryTerms ?? null,
+    lines: lines.map((line) => ({
+      productCode: line.productCode, productName: line.productName,
+      quantity: line.quantity, unitPrice: line.unitPrice,
+      lineTotal: formatCents(lineTotalCents(line.unitPrice, line.quantity)),
+    })),
+    locale: dossier.locale,
+    currency: order.currency,
+    totalAmount: formatCents(total),
+  }).toString("base64");
+  const [proforma] = await db.insert(commercialProformas).values({
+    orderId: order.id, number, currency: order.currency,
+    subtotal: formatCents(subtotal), shippingAmount: shipping, taxAmount: tax,
+    total: formatCents(total), deliveryTerms: input.deliveryTerms ?? null,
+    validUntil: input.validUntil ?? null, pdfBase64: pdf, issuedBy: input.actorId,
+  }).returning();
+  await db.insert(commercialOrderEvents).values({
+    orderId: order.id, type: "proforma", status: "issued",
+    note: `Proforma ${number} émise (document commercial, non fiscal).`,
+    actorId: input.actorId, actorEmail: input.actorEmail ?? null,
+  });
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_order.proforma_issued",
+    entity: "commercial_proforma", entityId: proforma.id, after: { number, total: formatCents(total) },
+  });
+  return { ok: true as const, proforma };
+}
+
+export async function listProformas(orderId: string) {
+  return db.select().from(commercialProformas)
+    .where(eq(commercialProformas.orderId, orderId))
+    .orderBy(desc(commercialProformas.createdAt));
+}
+
+/**
+ * Expédition multi-colis : chaque colis porte ses lignes et quantités. Les
+ * quantités expédiées sont cumulées par ligne ; le reliquat reste visible.
+ */
+export async function createShipmentWithLines(input: {
+  orderId: string;
+  carrier?: string | null;
+  trackingNumber?: string | null;
+  shippedAt?: string | null;
+  proofReference?: string | null;
+  note?: string | null;
+  lines: Array<{ orderLineId: string; quantity: number }>;
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const [order] = await db.select().from(commercialOrders).where(eq(commercialOrders.id, input.orderId)).limit(1);
+  if (!order) return { ok: false as const, error: "Commande introuvable." };
+  if (!input.lines.length) return { ok: false as const, error: "Ajoutez au moins une ligne au colis." };
+  const orderLines = await db.select().from(commercialOrderLines).where(eq(commercialOrderLines.orderId, order.id));
+  for (const item of input.lines) {
+    const line = orderLines.find((candidate) => candidate.id === item.orderLineId);
+    if (!line) return { ok: false as const, error: "Ligne de commande introuvable dans cette commande." };
+    const remaining = line.quantity - line.shippedQuantity;
+    if (item.quantity < 1 || item.quantity > remaining) {
+      return { ok: false as const, error: `Quantité invalide pour ${line.productCode} (reste ${remaining}).` };
+    }
+  }
+  const now = new Date();
+  const shipmentId = randomUUID();
+  const [shipment] = await atomic((d) => [
+    d.insert(commercialShipments).values({
+      id: shipmentId, orderId: order.id, carrier: input.carrier ?? null,
+      trackingNumber: input.trackingNumber ?? null,
+      shippedAt: input.shippedAt ? new Date(input.shippedAt) : now,
+      proofReference: input.proofReference ?? null, status: "in_transit", note: input.note ?? null,
+    }).returning(),
+    d.insert(commercialShipmentLines).values(input.lines.map((item) => ({
+      shipmentId, orderLineId: item.orderLineId, quantity: item.quantity,
+    }))).returning(),
+  ]);
+  for (const item of input.lines) {
+    const line = orderLines.find((candidate) => candidate.id === item.orderLineId)!;
+    const shipped = line.shippedQuantity + item.quantity;
+    await db.update(commercialOrderLines).set({
+      shippedQuantity: shipped,
+      status: shipped >= line.quantity ? "shipped" : "allocated",
+      updatedAt: now,
+    }).where(eq(commercialOrderLines.id, line.id));
+  }
+  await db.insert(commercialOrderEvents).values({
+    orderId: order.id, type: "shipment", status: "in_transit",
+    note: [input.carrier, input.trackingNumber].filter(Boolean).join(" · ") || null,
+    actorId: input.actorId, actorEmail: input.actorEmail ?? null,
+  });
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_order.shipment_created",
+    entity: "commercial_shipment", entityId: shipmentId,
+    after: { lines: input.lines, carrier: input.carrier ?? null, trackingNumber: input.trackingNumber ?? null },
+  });
+  await refreshOrderStatus(order.id);
+  return { ok: true as const, shipment };
+}
+
+/** Reliquat par ligne : ce qui reste à expédier, sans bloquer les lignes terminées. */
+export function computeBackorder(lines: Array<{ quantity: number; shippedQuantity: number; deliveredQuantity: number }>) {
+  return lines.map((line) => ({
+    quantity: line.quantity,
+    shipped: line.shippedQuantity,
+    delivered: line.deliveredQuantity,
+    remainingToShip: Math.max(0, line.quantity - line.shippedQuantity),
+    remainingToDeliver: Math.max(0, line.shippedQuantity - line.deliveredQuantity),
+  }));
 }
