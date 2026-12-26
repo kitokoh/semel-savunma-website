@@ -23,6 +23,7 @@ test("mailbox permissions",async()=>{
   await expect(caller("user").list({account:"info",folder:"inbox"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").status()).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsList({})).rejects.toMatchObject({code:"FORBIDDEN"});
+  await expect(caller("user").contactsCreate({email:"fictional@example.com"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsAvailability()).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsUpdate({email:"fixture@example.com",status:"reviewed",category:"administrative"})).rejects.toMatchObject({code:"FORBIDDEN"});
   await expect(caller("user").contactsExport({})).rejects.toMatchObject({code:"FORBIDDEN"});
@@ -104,6 +105,7 @@ test("address book lists, qualifies, and exports VDS test contacts without touch
         const data = JSON.parse(raw);
         actions.push(data);
         const result = data.action==="contactsList" ? {data:[source],has_more:false}
+          : data.action==="contactsCreate" ? {created:true}
           : data.action==="contactsUpdate" ? {ok:data.email===email}
           : data.action==="contactsExport" ? {csv} : {};
         callback(Object.assign(Readable.from([JSON.stringify(result)]),{statusCode:200}));
@@ -115,11 +117,14 @@ test("address book lists, qualifies, and exports VDS test contacts without touch
   vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
   const externalCalls = vi.mocked(outboundFetch).mock.calls.length;
   try {
+    expect(await admin.contactsCreate({email:" Fixture@Example.COM "})).toEqual({created:true});
+    await expect(admin.contactsCreate({email:"bad address"})).rejects.toMatchObject({code:"BAD_REQUEST"});
     expect(await admin.contactsList({q:"fixture",state:"active",category:"general"})).toEqual({data:[source],has_more:false});
     expect(await admin.contactsUpdate({email,status:"reviewed",category:"administrative"})).toEqual({ok:true});
     await expect(admin.contactsUpdate({email:"missing@example.com",status:"reviewed",category:"other"})).rejects.toMatchObject({code:"NOT_FOUND"});
     expect(await admin.contactsExport({q:"fixture",state:"reviewed",category:"administrative"})).toEqual({csv});
     expect(actions).toEqual([
+      {action:"contactsCreate",email:"fixture@example.com"},
       {action:"contactsList",q:"fixture",state:"active",category:"general"},
       {action:"contactsUpdate",email,status:"reviewed",category:"administrative"},
       {action:"contactsUpdate",email:"missing@example.com",status:"reviewed",category:"other"},

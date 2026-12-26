@@ -214,6 +214,12 @@ export const mailboxRouter = router({
     ctx.c?.header("Cache-Control","private, no-store");
     return local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}));
   }),
+  contactsCreate: adminProcedure.input(z.object({
+    email:z.string().trim().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),
+  }).strict()).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsCreate",{email:input.email.toLowerCase()},z.object({created:z.boolean()}));
+  }),
   contactsUpdate: adminProcedure.input(z.object({
     email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,
   }))
