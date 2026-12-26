@@ -85,9 +85,9 @@ class PushNotifications {
               );
             }
             if (_token == value) _token = null;
-            final api = _api;
-            if (api != null) {
-              unawaited(api.setLocalPreference('push_fid', ''));
+            final storageApi = _api;
+            if (storageApi != null) {
+              unawaited(storageApi.setLocalPreference('push_fid', ''));
             }
           });
       await FirebaseMessaging.instance.register();
