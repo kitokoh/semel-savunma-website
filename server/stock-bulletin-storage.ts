@@ -79,7 +79,7 @@ export async function saveBulletinOptIn(input: {
       excluded: input.excluded,
     })
     .onConflictDoUpdate({
-      target: sql`lower(${stockBulletinOptIns.email})`,
+      target: sql`lower(${stockBulletinOptIns.email})` as unknown as typeof stockBulletinOptIns.email,
       set: {
         locale: input.locale,
         consentSource: input.consentSource,
