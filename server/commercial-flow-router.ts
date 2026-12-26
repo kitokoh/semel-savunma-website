@@ -4,9 +4,9 @@ import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_
 import {
   acceptOfferByToken, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
   declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
-  markShipmentDelivered, publishOffer, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
+  markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
-  validateOffer, publishOfferValidated, issueProforma, listProformas, createShipmentWithLines,
+  validateOffer, publishOfferValidated, resendOffer, issueProforma, listProformas, createShipmentWithLines,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -101,6 +101,10 @@ export const commercialFlowRouter = router({
   publishOffer: adminProcedure
     .input(z.object({ offerId: z.uuid(), validUntil: z.iso.date().nullish() }))
     .mutation(({ ctx, input }) => publishOfferValidated({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  resendOffer: adminProcedure
+    .input(z.object({ offerId: z.uuid() }))
+    .mutation(({ ctx, input }) => resendOffer({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
   issueProforma: adminProcedure
     .input(z.object({

@@ -13,7 +13,7 @@
 //  - un envoi n'est « envoyé » que si le transport SMTP le confirme.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   commercialAfterSales,
   commercialDateChanges,
@@ -838,8 +838,6 @@ export const LINE_STATUSES = [
 ] as const;
 export type LineStatus = (typeof LINE_STATUSES)[number];
 
-const PRODUCTION_FLOW: LineStatus[] = ["pending", "in_production", "qc", "ready", "shipped", "delivered"];
-
 export async function updateOrderLine(input: {
   lineId: string;
   status?: LineStatus;
@@ -1506,4 +1504,46 @@ export function computeBackorder(lines: Array<{ quantity: number; shippedQuantit
     remainingToShip: Math.max(0, line.quantity - line.shippedQuantity),
     remainingToDeliver: Math.max(0, line.shippedQuantity - line.deliveredQuantity),
   }));
+}
+
+/**
+ * Reprise d'envoi : une offre publiée dont l'e-mail a échoué peut être
+ * renvoyée sans créer de nouvelle révision. Le jeton reste le même.
+ */
+export async function resendOffer(input: { offerId: string; actorId: string; actorEmail?: string | null }) {
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
+  if (!offer) return { ok: false as const, error: "Offre introuvable." };
+  if (offer.status !== "published") {
+    return { ok: false as const, error: "Seule une offre publiée peut être renvoyée." };
+  }
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
+  if (!dossier) return { ok: false as const, error: "Dossier introuvable." };
+  const lines = await db.select().from(commercialOfferLines)
+    .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
+  const token = newToken();
+  const expires = new Date(Date.now() + 30 * 86_400_000);
+  const link = `${siteUrl()}/offre-commerciale/${token}`;
+  const c = copyFor(dossier.locale);
+  const mail = await sendMail({
+    to: dossier.customerEmail,
+    subject: `${c.offer} ${offer.number} — ${dossier.reference}`,
+    html: offerMailHtml({ dossier, offer, lines, link }),
+    pdf: offer.pdfBase64 ?? undefined,
+  });
+  const now = new Date();
+  await db.update(commercialOffers).set({
+    tokenHash: hashToken(token), tokenExpiresAt: expires,
+    sentAt: mail.sent ? now : offer.sentAt, sentTo: dossier.customerEmail,
+    deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail,
+    messageId: mail.messageId ?? offer.messageId, updatedAt: now,
+  }).where(eq(commercialOffers.id, offer.id));
+  await logNotification({
+    dossierId: dossier.id, recipient: dossier.customerEmail, template: "offer_resent",
+    locale: dossier.locale, status: mail.sent ? "sent" : "failed", detail: mail.detail,
+  });
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_offer.resent",
+    entity: "commercial_offer", entityId: offer.id, after: { sent: mail.sent, detail: mail.detail },
+  });
+  return { ok: mail.sent, sent: mail.sent, detail: mail.detail, link: mail.sent ? link : null };
 }
