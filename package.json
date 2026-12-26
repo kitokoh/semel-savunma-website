@@ -21,7 +21,8 @@
     "parity": "node scripts/parity-report.mjs",
     "i18n:check": "node scripts/check-i18n.mjs",
     "blog:seed": "tsx scripts/seed-blog-depot.ts",
-    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply"
+    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply",
+    "visuels:manifest": "node scripts/build-visuels-manifest.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
