@@ -60,7 +60,7 @@ try {
     assert.equal(data.history.filter(event => event.entry.kind === "probeClaimed").length, 1);
     assert.equal(data.history.filter(event => event.entry.kind === "probeFinished").length, 1);
     // Exercise the exact production DDL against this disposable database only.
-    for (const migration of ["0060_push_notifications", "0086_client_push", "0087_client_push_receipts", "0088_push_campaigns", "0089_push_product"]) {
+    for (const migration of ["0060_push_notifications", "0086_client_push", "0087_client_push_receipts", "0088_push_campaigns", "0089_push_product", "0103_push_marketing_consent"]) {
       await sql.query(await readFile(new URL("../drizzle/migrations/" + migration + ".sql", import.meta.url), "utf8"));
     }
     const push = await import("../server/client-push-storage");
