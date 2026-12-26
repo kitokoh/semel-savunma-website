@@ -131,8 +131,10 @@ await query("UPDATE product_prices SET valid_until=current_date-2 WHERE product_
 await now(next.id);
 await deliverNextQuote(next.id,capture);
 assert.equal((await read(next.id)).result,"waiting");
-assert.match(messages[3].html,/Vérification en cours/);
-assert.doesNotMatch(messages[3].html,/EUR|TRY/);
+// Un prix manquant ne déclenche plus de second e-mail : le client a déjà reçu
+// l'accusé de réception, la file reste visible pour l'administrateur.
+assert.equal(messages.length,3);
+assert.doesNotMatch(messages[2].html,/EUR|TRY/);
 
 // A product may have been assigned a different code between messages.
 const changed = await createQuote(input,[parts[0]]);
@@ -141,14 +143,15 @@ await query("UPDATE products SET code='QA-RENUMBERED' WHERE id=$1",[parts[0].id]
 await now(changed.id);
 await deliverNextQuote(changed.id,capture);
 assert.equal((await read(changed.id)).result,"waiting");
-assert.doesNotMatch(messages[5].html,/EUR/);
+assert.equal(messages.length,4);
+assert.doesNotMatch(messages[3].html,/EUR/);
 const handled = await createQuote(input,parts);
 await deliverNextQuote(handled.id,capture);
 await query("UPDATE quote_requests SET status='quoted' WHERE id=$1",[handled.id]);
 await now(handled.id);
 await deliverNextQuote(handled.id,capture);
 assert.equal((await read(handled.id)).result,"handled");
-assert.equal(messages.length,7);
+assert.equal(messages.length,5);
 const admin = await listQuotesFiltered({term:"semel@example.invalid"});
 assert.equal(admin.find(row=>row.id===id).followUp.result,"priced");
 assert.equal(admin.find(row=>row.id===next.id).followUp.items.length,3);
@@ -164,7 +167,7 @@ assert.ok(saved.receipt_at && saved.completed_at);
 assert.equal(saved.result,"received");
 await now(contact.id);
 assert.equal(await deliverNextQuote(contact.id,capture),false);
-assert.equal(messages.length,8);
+assert.equal(messages.length,6);
 assert.doesNotMatch(messages.at(-1).html,/DO-NOT-RELAY|<table/);
 assert.match(messages.at(-1).subject,new RegExp(contact.id.slice(0,6).toUpperCase()));
 for (const locale of ["fr","tr","en","ar","uk","ru"]) {
