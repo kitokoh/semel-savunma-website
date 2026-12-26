@@ -90,7 +90,7 @@ jobs:
       - name: Generate nine fictional civil documents with actual model
         run: |
           # No API credentials; no production data; quality requires manual review.
-          python -m novatech_ai benchmark --summary --max-seconds 120 --min-free-mb 4096
+          python -m novatech_ai benchmark --summary --max-seconds 120 --min-free-mb 4096 --require-language-screen
       - name: Stop only disposable benchmark container
         if: always()
         run: |
