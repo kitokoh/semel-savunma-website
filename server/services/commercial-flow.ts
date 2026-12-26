@@ -609,7 +609,7 @@ export async function publishOffer(input: {
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86_400_000);
   const { pdf } = offerPdf(dossier, { ...offer, validUntil }, lines);
-  const link = `${siteUrl()}/offre/${token}`;
+  const link = `${siteUrl()}/offre-commerciale/${token}`;
   const c = copyFor(dossier.locale);
 
   const mail = await sendMail({

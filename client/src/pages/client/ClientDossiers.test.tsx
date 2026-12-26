@@ -9,6 +9,7 @@ const model = vi.hoisted(() => ({
   orders: [] as Record<string, unknown>[],
   requests: [] as Record<string, unknown>[],
   customerOrders: [] as Record<string, unknown>[],
+  commercialDossiers: [] as Record<string, unknown>[],
   products: [] as Record<string, unknown>[],
 }));
 
@@ -17,6 +18,7 @@ vi.mock("@/_core/trpc", () => ({
     orders: { mine: { useQuery: () => ({ data: model.orders, isLoading: false, isError: false, isSuccess: true }) } },
     quotes: { mineByEmail: { useQuery: () => ({ data: model.requests, isLoading: false, isError: false, isSuccess: true }) } },
     customerOrders: { mine: { useQuery: () => ({ data: model.customerOrders, isLoading: false, isError: false, isSuccess: true }) } },
+    commercialFlow: { mine: { useQuery: () => ({ data: model.commercialDossiers, isLoading: false, isError: false, isSuccess: true }) } },
     products: { byCodes: { useQuery: () => ({ data: model.products, isLoading: false, isError: false }) } },
     useUtils: () => ({ customerOrders: { myDocumentPdf: { fetch: async () => ({ pdf: "" }) } } }),
   },
