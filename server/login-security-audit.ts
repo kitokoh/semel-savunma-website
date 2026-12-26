@@ -54,7 +54,8 @@ export function retainedWindow(now: Date, from?: string, until?: string) {
   };
 }
 export const loginSecurityAuditRouter = router({
-  list: superAdminProcedure.input(queryInput).query(async ({ input }) => {
+  list: superAdminProcedure.input(queryInput).query(async ({ ctx, input }) => {
+    ctx.c?.header("Cache-Control", "private, no-store");
     const { from, until } = retainedWindow(new Date(), input.from, input.until);
     const rows = await db.select({
       id: loginSecurityEvents.id, occurredAt: loginSecurityEvents.occurredAt,

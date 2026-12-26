@@ -45,8 +45,10 @@ describe("login security",()=>{
         const caller=loginSecurityAuditRouter.createCaller({user} as never);
         await expect(caller.list({userId})).rejects.toMatchObject({code:user?"FORBIDDEN":"UNAUTHORIZED"});
       }
-      const caller=loginSecurityAuditRouter.createCaller({user:{id:userId,role:"admin"}} as never);
+      const header=vi.fn();
+      const caller=loginSecurityAuditRouter.createCaller({user:{id:userId,role:"admin"},c:{header}} as never);
       await expect(caller.list({userId})).resolves.toEqual({rows:[],nextOffset:null});
+      expect(header).toHaveBeenCalledWith("Cache-Control","private, no-store");
       await expect(caller.list({userId,from:"not-a-date"})).rejects.toMatchObject({code:"BAD_REQUEST"});
       await expect(caller.list({userId,from:"2026-12-26T12:00:00Z",until:"2026-12-25T12:00:00Z"})).rejects.toMatchObject({code:"BAD_REQUEST"});
     } finally{if(former===undefined)delete process.env.SUPER_ADMIN_ID;else process.env.SUPER_ADMIN_ID=former;}

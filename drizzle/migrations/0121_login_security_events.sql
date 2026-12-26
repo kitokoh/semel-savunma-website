@@ -5,7 +5,7 @@ CREATE TABLE "login_security_events" (
   "method" text NOT NULL CHECK ("method" IN ('password','oauth')),
   "agent_family" text NOT NULL CHECK ("agent_family" IN ('Firefox','Edge','Chrome','Safari','Other')),
   -- NULL unless an explicitly trusted dedicated direct proxy supplies one valid address.
-  "trusted_ip" text CHECK ("trusted_ip" IS NULL OR length("trusted_ip") <= 45)
+  "trusted_ip" text CHECK ("trusted_ip" IS NULL OR (length("trusted_ip") <= 45 AND position('/' in "trusted_ip") = 0 AND masklen("trusted_ip"::inet) = CASE family("trusted_ip"::inet) WHEN 4 THEN 32 ELSE 128 END))
 );
 --> statement-breakpoint
 CREATE INDEX "login_security_events_user_time_idx" ON "login_security_events" ("user_id", "occurred_at" DESC, "id" DESC);

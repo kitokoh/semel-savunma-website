@@ -226,12 +226,12 @@ export default function AdminUsers() {
 
 
 const auditLabels = {
-  fr: {title:"Connexions", from:"Du", until:"Au", previous:"Précédent", next:"Suivant", none:"Aucune connexion enregistrée", time:"Date", method:"Méthode", browser:"Navigateur", password:"Mot de passe"},
-  en: {title:"Sign-ins", from:"From", until:"Until", previous:"Previous", next:"Next", none:"No sign-ins recorded", time:"Date", method:"Method", browser:"Browser", password:"Password"},
-  tr: {title:"Girişler", from:"Başlangıç", until:"Bitiş", previous:"Önceki", next:"Sonraki", none:"Kayıtlı giriş yok", time:"Tarih", method:"Yöntem", browser:"Tarayıcı", password:"Parola"},
-  ar: {title:"تسجيل الدخول", from:"من", until:"إلى", previous:"السابق", next:"التالي", none:"لا توجد عمليات دخول مسجلة", time:"التاريخ", method:"الطريقة", browser:"المتصفح", password:"كلمة المرور"},
-  ru: {title:"Входы", from:"От", until:"До", previous:"Назад", next:"Далее", none:"Нет записей о входах", time:"Дата", method:"Способ", browser:"Браузер", password:"Пароль"},
-  uk: {title:"Входи", from:"Від", until:"До", previous:"Назад", next:"Далі", none:"Немає записів про входи", time:"Дата", method:"Спосіб", browser:"Браузер", password:"Пароль"},
+  fr: {notice:"Connexions par mot de passe uniquement ; historique incomplet avant activation.", title:"Connexions", from:"Du", until:"Au", previous:"Précédent", next:"Suivant", none:"Aucune connexion enregistrée", time:"Date", method:"Méthode", browser:"Navigateur", password:"Mot de passe"},
+  en: {notice:"Password sign-ins only; history before activation is incomplete.", title:"Sign-ins", from:"From", until:"Until", previous:"Previous", next:"Next", none:"No sign-ins recorded", time:"Date", method:"Method", browser:"Browser", password:"Password"},
+  tr: {notice:"Yalnızca parola ile girişler; etkinleştirme öncesindeki geçmiş eksiktir.", title:"Girişler", from:"Başlangıç", until:"Bitiş", previous:"Önceki", next:"Sonraki", none:"Kayıtlı giriş yok", time:"Tarih", method:"Yöntem", browser:"Tarayıcı", password:"Parola"},
+  ar: {notice:"تسجيل الدخول بكلمة المرور فقط؛ السجل قبل التفعيل غير مكتمل.", title:"تسجيل الدخول", from:"من", until:"إلى", previous:"السابق", next:"التالي", none:"لا توجد عمليات دخول مسجلة", time:"التاريخ", method:"الطريقة", browser:"المتصفح", password:"كلمة المرور"},
+  ru: {notice:"Только входы по паролю; история до активации неполная.", title:"Входы", from:"От", until:"До", previous:"Назад", next:"Далее", none:"Нет записей о входах", time:"Дата", method:"Способ", browser:"Браузер", password:"Пароль"},
+  uk: {notice:"Лише входи за паролем; історія до активації неповна.", title:"Входи", from:"Від", until:"До", previous:"Назад", next:"Далі", none:"Немає записів про входи", time:"Дата", method:"Спосіб", browser:"Браузер", password:"Пароль"},
 };
 
 function SecurityAudit({userId,onClose}:{userId:string;onClose:()=>void}) {
@@ -248,11 +248,12 @@ function SecurityAudit({userId,onClose}:{userId:string;onClose:()=>void}) {
   },{enabled:valid, retry:false, gcTime:0});
   return <section className="mt-4 border border-paper/20 p-4 text-paper">
     <div className="flex items-center justify-between"><h2 className="text-lg">{l.title}</h2><button type="button" onClick={onClose}>{t("cms.close")}</button></div>
+    <p className="mt-2 text-xs text-paper/70">{l.notice}</p>
     <div className="flex flex-wrap gap-3 my-3">
       <label>{l.from}<input type="date" className="input" value={from} onChange={e=>{setFrom(e.target.value);setOffset(0)}}/></label>
       <label>{l.until}<input type="date" className="input" value={until} onChange={e=>{setUntil(e.target.value);setOffset(0)}}/></label>
     </div>
-    {!valid || audit.isError ? <p role="alert">{t("adm.error")}</p> : audit.isLoading ? <Spinner label={t("adm.loading")}/> :
+    {!valid || audit.isError ? <p role="alert">{t("adm.error")}</p> : audit.isFetching ? <Spinner label={t("adm.loading")}/> :
       audit.data?.rows.length ? <table className="dtable"><thead><tr><th>{l.time}</th><th>{l.method}</th><th>{l.browser}</th><th>IP</th></tr></thead><tbody>
         {audit.data.rows.map(row=><tr key={row.id}><td>{new Date(row.occurredAt).toLocaleString(locale)}</td><td>{row.method==="password"?l.password:"OAuth"}</td><td>{row.agentFamily}</td><td>{row.trustedIp ?? "—"}</td></tr>)}
       </tbody></table> : <p>{l.none}</p>}

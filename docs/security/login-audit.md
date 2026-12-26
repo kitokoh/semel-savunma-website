@@ -18,15 +18,16 @@ via le bouton Connexions. Les dates sont présentées dans la langue choisie.
 La migration 0121 est enregistrée dans le journal de migrations officiel ; ne
 pas créer la table directement en production. La lecture exclut les données
 de plus de 30 jours. Une insertion réussie purge les événements expirés. Une
-fonction dédiée `expire_login_security_events()` peut être intégrée à une
-tâche de maintenance quotidienne autorisée afin d'assurer la purge même sans
-connexion récente ; cette tâche récurrente reste à raccorder et valider avant
-activation. Le déclencheur refuse les mises à jour et les suppressions non
+fonction dédiée `expire_login_security_events()` est appelée au démarrage et
+toutes les heures par le worker serveur de production, même sans connexion
+récente. Un échec est journalisé sans données et retenté au prochain tick.
+La rétention physique ne peut pas être garantie pendant une panne prolongée ;
+la purge reprend au redémarrage. Vérifier ce worker sur le VDS avant activation. Le déclencheur refuse les mises à jour et les suppressions non
 expirées ; il ne protège pas d'un administrateur PostgreSQL privilégié.
 
 Restent à vérifier : migration sur PostgreSQL jetable avec l'outil officiel,
 test d'expiration/faux en-têtes sur le chemin HTTP authentique, affichage réel
-dans l'admin, purge quotidienne hors trafic. OAuth est dans le SDK core
+dans l'admin, worker de purge sur PostgreSQL hors trafic. OAuth est dans le SDK core
 intouchable et n'est pas raccordé. Le futur raccordement doit utiliser une
 interface approuvée après succès de session, jamais une redirection manipulable
 par le client. L'identité du titulaire Super Admin en production est hors

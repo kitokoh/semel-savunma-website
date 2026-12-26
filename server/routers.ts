@@ -1,4 +1,5 @@
 import { loginSecurityAuditRouter, recordPasswordLogin } from "./login-security-audit";
+import { startLoginRetentionWorker } from "./login-security-retention";
 import { startProspectionWorker } from "./prospection-worker";
 import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
@@ -754,6 +755,7 @@ const inventoryRouter = router({
 // ── Demandes de devis ───────────────────────────────────────────────────────
 startQuoteMailWorker();
 startProspectionWorker();
+startLoginRetentionWorker();
 const quoteInput = z.object({
   contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
