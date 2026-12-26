@@ -20,6 +20,7 @@ import { mailboxRouter } from "./mailbox";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
+import { commercialFlowRouter } from "./commercial-flow-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -1681,6 +1682,7 @@ export const appRouter = router({
   support: supportRouter,
   orders: ordersRouter,
   customerOrders: customerOrdersRouter,
+  commercialFlow: commercialFlowRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,

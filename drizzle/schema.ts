@@ -1238,3 +1238,290 @@ export const customerOrderPackingLists = pgTable(
     uniqueIndex("customer_order_packing_lists_number_uq").on(t.number),
   ],
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Parcours commercial B2B unifié (#158/#159/#160/#162)
+// Source de vérité additive : un dossier multi-lignes porte les offres
+// versionnées, l'acceptation horodatée, la commande unique et l'exécution par
+// ligne. Les tables historiques (quote_requests, customer_orders, orders) sont
+// conservées et rattachées par `legacy_*` sans réécriture.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export type CommercialFulfillmentPath = "stock" | "production" | "procurement";
+
+export const commercialDossiers = pgTable(
+  "commercial_dossiers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reference: text("reference").notNull(),
+    customerName: text("customer_name").notNull(),
+    customerEmail: text("customer_email").notNull(),
+    customerCompany: text("customer_company"),
+    customerPhone: text("customer_phone"),
+    customerAddress: text("customer_address"),
+    customerCountry: text("customer_country"),
+    customerTaxId: text("customer_tax_id"),
+    customerTaxOffice: text("customer_tax_office"),
+    locale: text("locale").notNull().default("fr"),
+    currency: text("currency").notNull().default("EUR"),
+    /** open | offer_published | accepted | declined | revision_requested | ordered | closed */
+    status: text("status").notNull().default("open"),
+    customerMessage: text("customer_message"),
+    internalNote: text("internal_note"),
+    /** Origine historique du dossier, sans suppression de la table source. */
+    legacyQuoteRequestId: uuid("legacy_quote_request_id"),
+    legacyCustomerOrderId: uuid("legacy_customer_order_id"),
+    legacyOrderId: uuid("legacy_order_id"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("commercial_dossiers_reference_uq").on(t.reference),
+    index("commercial_dossiers_email_idx").on(t.customerEmail),
+    index("commercial_dossiers_status_idx").on(t.status),
+    index("commercial_dossiers_created_idx").on(t.createdAt),
+    uniqueIndex("commercial_dossiers_legacy_quote_uq").on(t.legacyQuoteRequestId),
+    uniqueIndex("commercial_dossiers_legacy_customer_order_uq").on(t.legacyCustomerOrderId),
+  ],
+);
+
+export const commercialDossierLines = pgTable(
+  "commercial_dossier_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dossierId: uuid("dossier_id")
+      .notNull()
+      .references(() => commercialDossiers.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    productCode: text("product_code").notNull(),
+    productName: text("product_name").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    /** Prix interne / de revient : jamais exposé au client. */
+    internalUnitCost: numeric("internal_unit_cost", { precision: 14, scale: 2 }),
+    fulfillmentPath: text("fulfillment_path").$type<CommercialFulfillmentPath>().notNull().default("stock"),
+    promisedQuantity: integer("promised_quantity"),
+    targetDate: date("target_date"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_dossier_lines_dossier_idx").on(t.dossierId),
+    uniqueIndex("commercial_dossier_lines_pos_uq").on(t.dossierId, t.position),
+  ],
+);
+
+export const commercialOffers = pgTable(
+  "commercial_offers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dossierId: uuid("dossier_id")
+      .notNull()
+      .references(() => commercialDossiers.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull().default(1),
+    number: text("number").notNull(),
+    /** draft | published | superseded | accepted | declined | expired */
+    status: text("status").notNull().default("draft"),
+    currency: text("currency").notNull().default("EUR"),
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull().default("0"),
+    shippingAmount: numeric("shipping_amount", { precision: 14, scale: 2 }),
+    taxAmount: numeric("tax_amount", { precision: 14, scale: 2 }),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    validUntil: date("valid_until"),
+    customerMessage: text("customer_message"),
+    internalNote: text("internal_note"),
+    pdfBase64: text("pdf_base64"),
+    tokenHash: text("token_hash"),
+    tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentTo: text("sent_to"),
+    deliveryStatus: text("delivery_status"),
+    deliveryDetail: text("delivery_detail"),
+    messageId: text("message_id"),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: text("accepted_by"),
+    acceptedIp: text("accepted_ip"),
+    declinedAt: timestamp("declined_at", { withTimezone: true }),
+    declinedReason: text("declined_reason"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("commercial_offers_dossier_rev_uq").on(t.dossierId, t.revision),
+    uniqueIndex("commercial_offers_number_uq").on(t.number),
+    uniqueIndex("commercial_offers_token_uq").on(t.tokenHash),
+    index("commercial_offers_dossier_idx").on(t.dossierId),
+    index("commercial_offers_status_idx").on(t.status),
+  ],
+);
+
+export const commercialOfferLines = pgTable(
+  "commercial_offer_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    offerId: uuid("offer_id")
+      .notNull()
+      .references(() => commercialOffers.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+    productCode: text("product_code").notNull(),
+    productName: text("product_name").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
+    lineTotal: numeric("line_total", { precision: 14, scale: 2 }).notNull(),
+    fulfillmentPath: text("fulfillment_path").$type<CommercialFulfillmentPath>().notNull().default("stock"),
+    promisedQuantity: integer("promised_quantity"),
+    targetDate: date("target_date"),
+  },
+  (t) => [
+    index("commercial_offer_lines_offer_idx").on(t.offerId),
+    uniqueIndex("commercial_offer_lines_pos_uq").on(t.offerId, t.position),
+  ],
+);
+
+export const commercialOrders = pgTable(
+  "commercial_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dossierId: uuid("dossier_id")
+      .notNull()
+      .references(() => commercialDossiers.id, { onDelete: "restrict" }),
+    /** Offre acceptée : unique, garantit une seule commande par acceptation. */
+    offerId: uuid("offer_id")
+      .notNull()
+      .references(() => commercialOffers.id, { onDelete: "restrict" }),
+    reference: text("reference").notNull(),
+    /** confirmed | in_progress | partially_shipped | shipped | delivered | cancelled */
+    status: text("status").notNull().default("confirmed"),
+    currency: text("currency").notNull().default("EUR"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    /** Clé d'idempotence fournie par l'appelant (double clic / rejeu). */
+    idempotencyKey: text("idempotency_key"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("commercial_orders_offer_uq").on(t.offerId),
+    uniqueIndex("commercial_orders_reference_uq").on(t.reference),
+    uniqueIndex("commercial_orders_idem_uq").on(t.idempotencyKey),
+    index("commercial_orders_dossier_idx").on(t.dossierId),
+    index("commercial_orders_status_idx").on(t.status),
+  ],
+);
+
+export const commercialOrderLines = pgTable(
+  "commercial_order_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => commercialOrders.id, { onDelete: "cascade" }),
+    offerLineId: uuid("offer_line_id").references(() => commercialOfferLines.id, { onDelete: "set null" }),
+    position: integer("position").notNull().default(0),
+    productCode: text("product_code").notNull(),
+    productName: text("product_name").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
+    fulfillmentPath: text("fulfillment_path").$type<CommercialFulfillmentPath>().notNull().default("stock"),
+    /** pending | allocated | in_production | qc | ready | shipped | delivered | backorder */
+    status: text("status").notNull().default("pending"),
+    shippedQuantity: integer("shipped_quantity").notNull().default(0),
+    deliveredQuantity: integer("delivered_quantity").notNull().default(0),
+    targetDate: date("target_date"),
+    actualDate: date("actual_date"),
+    owner: text("owner"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_order_lines_order_idx").on(t.orderId),
+    uniqueIndex("commercial_order_lines_pos_uq").on(t.orderId, t.position),
+  ],
+);
+
+export const commercialOrderEvents = pgTable(
+  "commercial_order_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => commercialOrders.id, { onDelete: "cascade" }),
+    lineId: uuid("line_id").references(() => commercialOrderLines.id, { onDelete: "set null" }),
+    /** line_status | shipment | date_change | notification | order_status */
+    type: text("type").notNull(),
+    status: text("status"),
+    note: text("note"),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    actorEmail: text("actor_email"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_order_events_order_idx").on(t.orderId),
+    index("commercial_order_events_line_idx").on(t.lineId),
+  ],
+);
+
+export const commercialShipments = pgTable(
+  "commercial_shipments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => commercialOrders.id, { onDelete: "cascade" }),
+    carrier: text("carrier"),
+    trackingNumber: text("tracking_number"),
+    shippedAt: timestamp("shipped_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    /** proof | photo : référence de preuve de livraison. */
+    proofReference: text("proof_reference"),
+    /** prepared | in_transit | delivered | exception */
+    status: text("status").notNull().default("prepared"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_shipments_order_idx").on(t.orderId),
+    index("commercial_shipments_tracking_idx").on(t.trackingNumber),
+  ],
+);
+
+export const commercialDateChanges = pgTable(
+  "commercial_date_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => commercialOrders.id, { onDelete: "cascade" }),
+    lineId: uuid("line_id").references(() => commercialOrderLines.id, { onDelete: "set null" }),
+    previousDate: date("previous_date"),
+    newDate: date("new_date"),
+    reasonInternal: text("reason_internal"),
+    customerMessage: text("customer_message"),
+    locale: text("locale").notNull().default("fr"),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("commercial_date_changes_order_idx").on(t.orderId)],
+);
+
+export const commercialNotifications = pgTable(
+  "commercial_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    dossierId: uuid("dossier_id").references(() => commercialDossiers.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id").references(() => commercialOrders.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull().default("email"),
+    recipient: text("recipient"),
+    template: text("template").notNull(),
+    locale: text("locale").notNull().default("fr"),
+    /** sent | failed | skipped */
+    status: text("status").notNull(),
+    detail: text("detail"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_notifications_dossier_idx").on(t.dossierId),
+    index("commercial_notifications_order_idx").on(t.orderId),
+  ],
+);

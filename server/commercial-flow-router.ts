@@ -1,0 +1,185 @@
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_core/trpc";
+import {
+  acceptOfferByToken, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
+  declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
+  markShipmentDelivered, publishOffer, requestOfferRevisionByToken, saveOfferDraft, updateOrderLine,
+  LINE_STATUSES,
+} from "./services/commercial-flow";
+
+const money = z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/, "Montant invalide.");
+const locale = z.enum(["fr", "en", "ar", "tr", "ru", "uk"]).default("fr");
+const currency = z.enum(["EUR", "TRY", "USD", "GBP"]).default("EUR");
+const path = z.enum(["stock", "production", "procurement"]).default("stock");
+
+const dossierLineInput = z.object({
+  productCode: z.string().trim().min(1).max(80),
+  productName: z.string().trim().min(1).max(300),
+  quantity: z.number().int().min(1).max(9999),
+  internalUnitCost: money.nullish(),
+  fulfillmentPath: path,
+  promisedQuantity: z.number().int().min(0).max(9999).nullish(),
+  targetDate: z.iso.date().nullish(),
+});
+
+const offerLineInput = z.object({
+  productCode: z.string().trim().min(1).max(80),
+  productName: z.string().trim().min(1).max(300),
+  quantity: z.number().int().min(1).max(9999),
+  unitPrice: money,
+  fulfillmentPath: path,
+  promisedQuantity: z.number().int().min(0).max(9999).nullish(),
+  targetDate: z.iso.date().nullish(),
+});
+
+const dossierInput = z.object({
+  customerName: z.string().trim().min(2).max(160),
+  customerEmail: z.email().max(254),
+  customerCompany: z.string().max(160).nullish(),
+  customerPhone: z.string().max(60).nullish(),
+  customerAddress: z.string().max(500).nullish(),
+  customerCountry: z.string().max(80).nullish(),
+  customerTaxId: z.string().max(40).nullish(),
+  customerTaxOffice: z.string().max(120).nullish(),
+  locale,
+  currency,
+  customerMessage: z.string().max(4000).nullish(),
+  internalNote: z.string().max(4000).nullish(),
+  lines: z.array(dossierLineInput).min(1, "Ajoutez au moins une ligne.").max(50),
+  legacyQuoteRequestId: z.uuid().nullish(),
+  legacyCustomerOrderId: z.uuid().nullish(),
+  legacyOrderId: z.uuid().nullish(),
+});
+
+export const commercialFlowRouter = router({
+  // ── Admin : dossiers ──────────────────────────────────────────────────────
+  list: adminProcedure
+    .input(z.object({ status: z.string().max(40).optional(), term: z.string().max(80).optional() }).optional())
+    .query(({ input }) => listDossiers(input)),
+
+  get: adminProcedure.input(z.object({ id: z.uuid() })).query(async ({ input }) => {
+    const dossier = await getDossier(input.id);
+    if (!dossier) throw new TRPCError({ code: "NOT_FOUND", message: "Dossier introuvable." });
+    return dossier;
+  }),
+
+  create: adminProcedure.input(dossierInput).mutation(({ ctx, input }) =>
+    createDossier({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  linkLegacy: adminProcedure
+    .input(z.object({
+      dossierId: z.uuid(),
+      legacyQuoteRequestId: z.uuid().nullish(),
+      legacyCustomerOrderId: z.uuid().nullish(),
+      legacyOrderId: z.uuid().nullish(),
+    }))
+    .mutation(({ ctx, input }) => linkLegacyDossier({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  // ── Admin : offres versionnées ────────────────────────────────────────────
+  saveOfferDraft: adminProcedure
+    .input(z.object({
+      dossierId: z.uuid(),
+      lines: z.array(offerLineInput).min(1).max(50),
+      currency: currency.optional(),
+      shippingAmount: money.nullish(),
+      taxAmount: money.nullish(),
+      validUntil: z.iso.date().nullish(),
+      customerMessage: z.string().max(4000).nullish(),
+      internalNote: z.string().max(4000).nullish(),
+    }))
+    .mutation(({ ctx, input }) => saveOfferDraft({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  publishOffer: adminProcedure
+    .input(z.object({ offerId: z.uuid(), validUntil: z.iso.date().nullish() }))
+    .mutation(({ ctx, input }) => publishOffer({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  // ── Admin : exécution par ligne ───────────────────────────────────────────
+  updateLine: adminProcedure
+    .input(z.object({
+      lineId: z.uuid(),
+      status: z.enum(LINE_STATUSES).optional(),
+      shippedQuantity: z.number().int().min(0).max(9999).optional(),
+      deliveredQuantity: z.number().int().min(0).max(9999).optional(),
+      targetDate: z.iso.date().nullish(),
+      actualDate: z.iso.date().nullish(),
+      owner: z.string().max(160).nullish(),
+      note: z.string().max(2000).nullish(),
+    }))
+    .mutation(({ ctx, input }) => updateOrderLine({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  allocateStock: adminProcedure
+    .input(z.object({ lineId: z.uuid(), quantity: z.number().int().min(1).max(9999), note: z.string().max(1000).nullish() }))
+    .mutation(({ ctx, input }) => allocateStockForLine({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  createShipment: adminProcedure
+    .input(z.object({
+      orderId: z.uuid(),
+      carrier: z.string().max(160).nullish(),
+      trackingNumber: z.string().max(120).nullish(),
+      shippedAt: z.string().max(40).nullish(),
+      proofReference: z.string().max(500).nullish(),
+      note: z.string().max(1000).nullish(),
+    }))
+    .mutation(({ ctx, input }) => createShipment({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  markShipmentDelivered: adminProcedure
+    .input(z.object({ shipmentId: z.uuid(), proofReference: z.string().max(500).nullish(), deliveredAt: z.string().max(40).nullish() }))
+    .mutation(({ ctx, input }) => markShipmentDelivered({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  changeTargetDate: adminProcedure
+    .input(z.object({
+      lineId: z.uuid(),
+      newDate: z.iso.date(),
+      reasonInternal: z.string().max(2000).nullish(),
+      customerMessage: z.string().max(2000).nullish(),
+    }))
+    .mutation(({ ctx, input }) => changeLineTargetDate({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  // ── Espace client connecté ────────────────────────────────────────────────
+  mine: protectedProcedure.query(({ ctx }) => listDossiersForEmail(ctx.user.email ?? "")),
+
+  // ── Public par jeton (lien envoyé au client) ──────────────────────────────
+  byToken: publicProcedure.input(z.object({ token: z.string().min(20).max(128) })).query(async ({ input }) => {
+    const found = await getOfferByToken(input.token);
+    if (!found) throw new TRPCError({ code: "NOT_FOUND", message: "Lien invalide ou expiré." });
+    return {
+      offer: {
+        id: found.offer.id, revision: found.offer.revision, number: found.offer.number,
+        status: found.offer.status, currency: found.offer.currency, subtotal: found.offer.subtotal,
+        shippingAmount: found.offer.shippingAmount, taxAmount: found.offer.taxAmount,
+        total: found.offer.total, validUntil: found.offer.validUntil,
+        customerMessage: found.offer.customerMessage, acceptedAt: found.offer.acceptedAt,
+        declinedAt: found.offer.declinedAt,
+      },
+      dossier: {
+        reference: found.dossier.reference, customerName: found.dossier.customerName,
+        customerEmail: found.dossier.customerEmail, customerCompany: found.dossier.customerCompany,
+        locale: found.dossier.locale, currency: found.dossier.currency, status: found.dossier.status,
+      },
+      lines: found.lines.map((line) => ({
+        productCode: line.productCode, productName: line.productName, quantity: line.quantity,
+        unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
+        promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
+      })),
+    };
+  }),
+
+  accept: publicProcedure
+    .input(z.object({ token: z.string().min(20).max(128), name: z.string().trim().min(2).max(160) }))
+    .mutation(({ input, ctx }) => acceptOfferByToken({ token: input.token, name: input.name, ip: clientIp(ctx) })),
+
+  decline: publicProcedure
+    .input(z.object({ token: z.string().min(20).max(128), reason: z.string().max(1000).nullish() }))
+    .mutation(({ input }) => declineOfferByToken({ token: input.token, reason: input.reason ?? null })),
+
+  requestRevision: publicProcedure
+    .input(z.object({ token: z.string().min(20).max(128), message: z.string().trim().min(2).max(2000) }))
+    .mutation(({ input }) => requestOfferRevisionByToken({ token: input.token, message: input.message })),
+});
+
+function clientIp(ctx: { c: { req: { header: (name: string) => string | undefined } } }): string | null {
+  const forwarded = ctx.c.req.header("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0]?.trim() || null;
+  return ctx.c.req.header("x-real-ip") ?? null;
+}
