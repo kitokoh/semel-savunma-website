@@ -25,6 +25,7 @@ const fixture = vi.hoisted(() => ({
   ],
 }));
 
+vi.mock("wouter", () => ({ Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock("@/_core/trpc", () => ({
   trpc: {
     products: {
@@ -48,7 +49,7 @@ test("the header trigger opens a dialog labelled for the visitor", () => {
   fixture.user = null;
   const html = renderToStaticMarkup(<GlobalProductSearch />);
   expect(html).toContain("gs.trigger");
-  expect(html).toContain("gs.title");
+  expect(html).toContain('aria-label="gs.trigger"');
 });
 
 test("the panel shows the role-specific actions for a visitor", () => {

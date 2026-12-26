@@ -7,7 +7,7 @@ import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { ProductVisual } from "@/components/ProductVisual";
 import { Spinner } from "@/components/ui-kit";
-import { addToBasket, getBasket, isInBasket, removeFromBasket } from "@/lib/basket";
+import { addToBasket, isInBasket, removeFromBasket } from "@/lib/basket";
 import { cn } from "@/lib/utils";
 
 type Role = "visitor" | "client" | "admin";
