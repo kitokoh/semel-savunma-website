@@ -112,6 +112,13 @@ function ResultRow({
           <button type="button" onClick={() => onOpen(code)} className="btn btn--ghost btn--sm text-ink">
             {t("gs.view")}
           </button>
+          <Link
+            href={`/urun/${encodeURIComponent(code)}`}
+            onClick={onClose}
+            className="btn btn--ghost btn--sm text-ink"
+          >
+            {t("detail.open")}
+          </Link>
           {role !== "admin" && (
             <button
               type="button"

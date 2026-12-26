@@ -57,3 +57,14 @@ sans contrôle.
 
 Aucune de ces 40 fiches n'est active ; aucune suppression de produit n'est
 proposée.
+
+## Décision d’intégration
+
+La branche locale de catalogue ajoutait cette opération sous le numéro
+`0120`, déjà attribué dans la branche d’intégration à la migration de contrôle
+des releases. La version revue a donc été renumérotée en
+`0126_vider_photos_fiches_desactivees.sql`. Elle n’a pas encore été exécutée
+sur la base de production : le contrôle de journal confirme seulement que
+l’entrée `0126` est cohérente dans le dépôt. Chaque UPDATE garde les trois
+conditions exactes (fiche inactive, code et ancienne clé d’image), ne supprime
+aucune fiche ni aucun fichier et ne remplace aucune autre valeur.
