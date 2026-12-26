@@ -5,6 +5,7 @@ import 'package:semel_stock/stock_api.dart';
 
 class InboxApi extends StockApi {
   bool enabled = false;
+  bool consent = false;
   final reads = <Object?>[];
 
   @override
@@ -17,6 +18,11 @@ class InboxApi extends StockApi {
         ];
       case 'clientPush.preference':
         return enabled;
+      case 'clientPush.marketingConsent':
+        return {'consent': consent, 'at': null};
+      case 'clientPush.setMarketingConsent':
+        consent = input as bool;
+        return null;
       case 'clientPush.subscribe':
         enabled = input as bool;
         return null;
@@ -49,5 +55,23 @@ void main() {
     await tester.tap(find.text('Catalogue'));
     await tester.pumpAndSettle();
     expect(api.reads, hasLength(1));
+  });
+
+  testWidgets('commercial consent is explicit, unchecked by default and revocable', (tester) async {
+    final api = InboxApi();
+    await tester.pumpWidget(MaterialApp(
+      home: ClientInbox(api: api, settings: const SizedBox()),
+    ));
+    await tester.pumpAndSettle();
+    expect(api.consent, isFalse);
+    final box = find.byType(CheckboxListTile);
+    expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(api.consent, isTrue);
+    expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(api.consent, isFalse);
   });
 }
