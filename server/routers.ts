@@ -17,6 +17,7 @@ import { notifySignup } from "./services/email";
 import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
+import { stockBulletinRouter } from "./stock-bulletin-router";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
@@ -1685,6 +1686,7 @@ export const appRouter = router({
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
   communication: adminCommunicationRouter,
+  stockBulletin: stockBulletinRouter,
   adminInterfaceLabels: adminInterfaceLabelsRouter,
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
