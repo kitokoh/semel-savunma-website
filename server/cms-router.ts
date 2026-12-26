@@ -11,6 +11,7 @@ import { uploadImage, UploadError } from "./media-service";
 import { uniformiserVisuel, VisuelError } from "./visuel-service";
 import { invalidateSitemapCache } from "./seo";
 import { emailDeliveryStatus, sendTestEmail } from "./services/email";
+import { normalizeVerificationCode, safeGoogleReviewUrl } from "../shared/public-settings";
 
 const localeEnum = z.enum(cms.LOCALES);
 
@@ -242,14 +243,10 @@ export const cmsRouter = router({
     })).min(1).max(3) }))
     .mutation(({ ctx, input }) => {
       for (const item of input.items) {
-        if (item.key === "reviews.googleUrl" && item.value) {
-          let url: URL;
-          try { url = new URL(item.value); } catch { throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien Google doit être une URL valide." }); }
-          if (url.protocol !== "https:" || !["google.com", "www.google.com", "g.page", "maps.app.goo.gl"].includes(url.hostname)) {
-            throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps." });
-          }
+        if (item.key === "reviews.googleUrl" && item.value && !safeGoogleReviewUrl(item.value)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps en HTTPS." });
         }
-        if (item.key !== "reviews.googleUrl" && item.value && !/^[A-Za-z0-9_-]{8,200}$/.test(item.value.trim())) {
+        if (item.key !== "reviews.googleUrl" && item.value && normalizeVerificationCode(item.value) === null) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le code de validation doit contenir 8 à 200 lettres, chiffres, tirets ou tirets bas." });
         }
       }

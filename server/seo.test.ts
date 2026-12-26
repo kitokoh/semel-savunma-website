@@ -594,6 +594,19 @@ describe("données structurées", () => {
 
 // robots.txt et llms.txt sont la porte d'entrée des moteurs et des IA : une
 // faute ici retire le site des réponses générées.
+describe("vérification du domaine", () => {
+  it("publishes valid verification codes and rejects markup or arbitrary HTML", () => {
+    const html = seo.verificationMeta({
+      googleVerification: "abcDEF123_-",
+      bingVerification: 'abc" /><script>alert(1)</script>',
+    });
+    expect(html).toContain('<meta name="google-site-verification" content="abcDEF123_-" />');
+    expect(html).not.toContain("msvalidate.01");
+    expect(html).not.toContain("<script>");
+    expect(seo.verificationMeta({ googleVerification: "short", bingVerification: "" })).toBe("");
+  });
+});
+
 describe("robots.txt et llms.txt", () => {
   it("robots.txt interdit les espaces privés et autorise nommément les IA", () => {
     const txt = seo.robotsTxt();

@@ -2,12 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useId, useRef, useSt
 import { Link, useLocation } from "wouter";
 import { updateAudienceMeasurement } from "./audienceMeasurement";
 import { useI18n } from "@/i18n/I18nProvider";
+import {
+  CONSENT_MAX_AGE_SECONDS,
+  consentCookieHeader,
+  createConsent,
+  readConsentFromCookie,
+  type Consent,
+} from "@/lib/cookieConsent";
 
-const COOKIE = "semel_cookie_consent";
-// Bump this when optional tracking purposes or providers change so old choices
-// are asked again under the updated notice.
-const CONSENT_VERSION = 2;
-const MAX_AGE = 60 * 60 * 24 * 180;
+const MAX_AGE = CONSENT_MAX_AGE_SECONDS;
 
 const COOKIE_PREFERENCES_EVENT = "semel:cookie-preferences";
 const ProfileCookieAccess = createContext<(() => () => void) | undefined>(undefined);
@@ -39,7 +42,6 @@ export function cookieConsentPresentation(visible: boolean, hasChoice: boolean, 
   return hasChoice && showFloatingShortcut ? "shortcut" : "hidden";
 }
 
-type Consent = { version: number; analytics: boolean; marketing: boolean; savedAt: number };
 type Copy = {
   title: string; body: string; necessary: string; necessaryText: string;
   analytics: string; analyticsText: string; marketing: string; marketingText: string;
@@ -57,14 +59,7 @@ const COPY: Record<string, Copy> = {
 
 function readConsent(): Consent | null {
   if (typeof document === "undefined") return null;
-  const raw = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(decodeURIComponent(raw)) as Consent;
-    if (value.version !== CONSENT_VERSION || typeof value.analytics !== "boolean" || typeof value.marketing !== "boolean" || !Number.isFinite(value.savedAt)) return null;
-    if (value.savedAt > Date.now() || Date.now() - value.savedAt >= MAX_AGE * 1000) return null;
-    return value;
-  } catch { return null; }
+  return readConsentFromCookie(document.cookie);
 }
 
 export default function CookieConsent({ showFloatingShortcut = true }: { showFloatingShortcut?: boolean } = {}) {
@@ -150,10 +145,9 @@ export default function CookieConsent({ showFloatingShortcut = true }: { showFlo
 
   function save(nextAnalytics: boolean, nextMarketing: boolean) {
     restoreFocus.current = true;
-    const value: Consent = { version: CONSENT_VERSION, analytics: nextAnalytics, marketing: nextMarketing, savedAt: Date.now() };
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(value))}; Path=/; Max-Age=${MAX_AGE}; SameSite=Lax${secure}`;
-    updateAudienceMeasurement(nextAnalytics && readConsent()?.analytics === true, window.location);
+    const value = createConsent({ analytics: nextAnalytics, marketing: nextMarketing });
+    document.cookie = consentCookieHeader(value, window.location.protocol === "https:");
+    updateAudienceMeasurement(value.analytics, window.location);
     setConsent(value);
     setVisible(false);
     setExpanded(false);

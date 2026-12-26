@@ -12,6 +12,7 @@
 import { DICTIONARIES, LOCALE_META, LOCALES, type Locale } from "../client/src/i18n/dictionary";
 import { loadCatalogueLexicon } from "./catalogue-terminologie";
 import { platformLabel } from "../shared/catalogue-terminologie";
+import { normalizeVerificationCode } from "../shared/public-settings";
 import { INSTITUTIONAL } from "../client/src/content/institutional";
 import { mesafeliSatis } from "../client/src/content/legal-mesafeli";
 import { kisiselVeriler } from "../client/src/content/legal-kvkk";
@@ -1252,13 +1253,14 @@ type HeadInput = {
   jsonLd: string;
 };
 
-function verificationMeta(identity: Record<string, string>): string {
+export function verificationMeta(identity: Record<string, string>): string {
   const values: [string, string | undefined][] = [
     ["google-site-verification", identity.googleVerification],
     ["msvalidate.01", identity.bingVerification],
   ];
   return values
-    .filter((entry): entry is [string, string] => Boolean(entry[1] && /^[A-Za-z0-9_-]{8,200}$/.test(entry[1])))
+    .map(([name, raw]) => [name, normalizeVerificationCode(raw)] as const)
+    .filter((entry): entry is readonly [string, string] => Boolean(entry[1]))
     .map(([name, value]) => `<meta name="${name}" content="${esc(value)}" />`)
     .join("\n    ");
 }
