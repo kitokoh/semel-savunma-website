@@ -8,6 +8,7 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
 import { ClientNotificationBell } from "@/components/ClientNotificationBell";
+import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 
 export function AccountNav() {
   const { t } = useI18n();
@@ -287,6 +288,8 @@ export default function ClientDashboard() {
           )}
         </div>
       </div>
+
+      <GlobalProductSearch variant="panel" className="mb-6" />
 
       <div className="grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
         {[

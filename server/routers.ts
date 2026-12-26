@@ -435,6 +435,27 @@ const productsRouter = router({
     .input(z.object({ term: z.string().min(1).max(80) }))
     .query(({ input }) => q.searchActiveProducts(input.term)),
 
+  /**
+   * Recherche globale produit / NSN depuis la vitrine, l'espace client et
+   * l'administration. Ouverte à tous ; un administrateur voit en plus les
+   * références désactivées (statut `active` renvoyé sur chaque fiche).
+   */
+  globalSearch: publicProcedure
+    .input(
+      z.object({
+        term: z.string().trim().min(1).max(80),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const includeInactive = ctx.user?.role === "admin";
+      const items = await q.searchGlobalProducts(input.term, {
+        limit: input.limit,
+        includeInactive,
+      });
+      return { term: input.term, items, includeInactive };
+    }),
+
   /** Fiche d'une référence : `/urun/<code>` (code stock, NSN ou code interne). */
   detail: publicProcedure
     .input(z.object({ code: z.string().min(1).max(80) }))

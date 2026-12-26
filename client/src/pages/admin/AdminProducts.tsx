@@ -1,5 +1,6 @@
 import {GalleryFiles,useGalleryUpload} from "@/components/GalleryFiles";
 import { useState } from "react";
+import { useSearchParams } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { MediaPicker } from "@/components/MediaPicker";
@@ -65,7 +66,9 @@ const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "E
 
 export default function AdminProducts() {
   const { t, locale } = useI18n();
-  const [search, setSearch] = useState("");
+  // La recherche globale de l'accueil admin ouvre cette page avec `?q=<code>`.
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => (params.get("q") ?? "").trim());
   const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [imageStatus, setImageStatus] = useState<"all" | "present" | "missing">("all");

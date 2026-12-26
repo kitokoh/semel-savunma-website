@@ -514,6 +514,51 @@ export async function searchActiveProducts(term: string, limit = 100) {
 }
 
 /**
+ * Recherche globale produit / NSN (vitrine, espace client, administration).
+ *
+ * Même périmètre de champs que `searchActiveProducts`, mais la fiche renvoyée
+ * porte tout ce qu'il faut pour afficher un résultat sans requête
+ * supplémentaire : photo d'affichage, famille, plateforme, statut et prix
+ * public. Les administrateurs voient aussi les références désactivées, pour
+ * pouvoir les retrouver et les réactiver depuis la recherche.
+ */
+export async function searchGlobalProducts(
+  term: string,
+  options: { limit?: number; includeInactive?: boolean } = {},
+) {
+  const limit = Math.min(50, Math.max(1, options.limit ?? 20));
+  const t = `%${term.trim()}%`;
+  const filters = [
+    or(
+      ilike(products.code, t),
+      ilike(products.nsn, t),
+      ilike(products.partNumber, t),
+      ilike(products.stockCode, t),
+      ilike(products.platform, t),
+      ilike(products.nameFr, t),
+      ilike(products.nameTr, t),
+      ilike(products.nameEn, t),
+      ilike(products.nameAr, t),
+      ilike(products.nameRu, t),
+      ilike(products.nameUk, t),
+    )!,
+  ];
+  if (!options.includeInactive) filters.push(eq(products.active, true));
+  const rows = await db
+    .select()
+    .from(products)
+    .where(and(...filters))
+    .orderBy(
+      sql`(${products.code} ILIKE ${`${term.trim()}%`} OR ${products.nsn} ILIKE ${`${term.trim()}%`} OR ${products.partNumber} ILIKE ${`${term.trim()}%`} OR ${products.stockCode} ILIKE ${`${term.trim()}%`}) DESC`,
+      asc(products.sortOrder),
+      asc(products.code),
+    )
+    .limit(limit);
+  const described = rows.map((row) => displayPhoto(describeProduct(row)));
+  return withPublicPrices(described);
+}
+
+/**
  * Fiche produit d'une référence du catalogue.
  *
  * Le site d'origine publie une page par référence (`/urun/<slug>`), avec le
