@@ -61,4 +61,16 @@ describe("prospecting import validation", () => {
     expect(csv.split("\n")[0]).toBe("line,email,reason");
     expect(csv).toContain("3,not-an-email,invalid_email");
   });
+
+  it("neutralizes spreadsheet formulas in rejected email values", async () => {
+    const { buildImportReportCsv } = await import("./prospection-import");
+    const csv = buildImportReportCsv([
+      { line: 2, email: "=HYPERLINK(\"https://example.invalid\")", reason: "invalid_email" },
+      { line: 3, email: "  +SUM(1,2)", reason: "invalid_email" },
+      { line: 4, email: "@example.invalid", reason: "invalid_email" },
+    ]);
+    expect(csv).toContain(`2,"'=HYPERLINK(""https://example.invalid"")",invalid_email`);
+    expect(csv).toContain(`3,"'  +SUM(1,2)",invalid_email`);
+    expect(csv).toContain("4,'@example.invalid,invalid_email");
+  });
 });

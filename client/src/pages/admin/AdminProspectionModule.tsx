@@ -3,7 +3,7 @@ import { Check, Globe, Inbox, Mail, Send, Sparkles, Upload, X } from "lucide-rea
 import { useI18n } from "@/i18n/I18nProvider";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "./AdminDashboard";
-import { guessColumns, mapRows, parseSpreadsheet, validateRows, buildImportReportCsv, type ImportRow, type ParsedSheet } from "./prospection-import";
+import { guessColumns, parseSpreadsheet, validateRows, buildImportReportCsv, type ImportRow, type ParsedSheet } from "./prospection-import";
 import ProspectionVeilleTab from "./ProspectionVeilleTab";
 
 const COPY = {
