@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Open } from "unzipper-esm";
+import { inflateRawSync } from "node:zlib";
 import { buildStockBulletinXlsx, crc32, stockBulletinFilename } from "./services/stock-bulletin-xlsx";
 import { bulletinProductUrl, bulletinSnapshot } from "@shared/stock-bulletin";
 
@@ -12,12 +12,20 @@ const snapshot = bulletinSnapshot.parse({
 });
 
 async function readEntries(buffer: Buffer) {
-  const directory = await Open.buffer(buffer);
   const files = new Map<string, string>();
-  for (const file of directory.files) {
-    if (file.type === "Directory") continue;
-    const content = await file.buffer();
-    files.set(file.path, content.toString("utf8"));
+  let offset = 0;
+  while (buffer.readUInt32LE(offset) === 0x04034b50) {
+    const method = buffer.readUInt16LE(offset + 8);
+    const compressedSize = buffer.readUInt32LE(offset + 18);
+    const nameLength = buffer.readUInt16LE(offset + 26);
+    const extraLength = buffer.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLength + extraLength;
+    const name = buffer.subarray(nameStart, nameStart + nameLength).toString("utf8");
+    const compressed = buffer.subarray(dataStart, dataStart + compressedSize);
+    const content = method === 8 ? inflateRawSync(compressed) : compressed;
+    files.set(name, content.toString("utf8"));
+    offset = dataStart + compressedSize;
   }
   return files;
 }

@@ -135,9 +135,6 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
-      unzipper-esm:
-        specifier: 0.13.3
-        version: 0.13.3
       vite:
         specifier: 8.4.4
         version: 8.4.4(@types/node@24.13.3)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.16)
