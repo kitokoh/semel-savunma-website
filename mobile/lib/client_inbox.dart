@@ -20,9 +20,18 @@ class _ClientInboxState extends State<ClientInbox> {
     'tr': ['SEMEL haber ve teklifleri', 'Duyuru yok', 'Yenile', 'Hizmet kullanılamıyor', 'Okundu bilgisi eşitlenemedi', 'Tercihler'],
     'uk': ['Новини та пропозиції SEMEL', 'Немає оголошень', 'Оновити', 'Сервіс недоступний', 'Статус читання не синхронізовано', 'Налаштування'],
   };
+  static const consentCopy = {
+    'fr': 'J’accepte de recevoir les offres commerciales et nouveautés SEMEL. Je peux retirer ce consentement à tout moment.',
+    'en': 'I agree to receive SEMEL commercial offers and news. I can withdraw this consent at any time.',
+    'tr': 'SEMEL ticari teklif ve yeniliklerini almayı kabul ediyorum. Bu onayı istediğim zaman geri çekebilirim.',
+    'uk': 'Я погоджуюся отримувати комерційні пропозиції та новини SEMEL. Згоду можна відкликати будь-коли.',
+  };
   List<String> get labels => copy[AppStrings.of(context).locale] ?? copy['fr']!;
+  String get consentLabel =>
+      consentCopy[AppStrings.of(context).locale] ?? consentCopy['fr']!;
   List<Map<String, dynamic>>? entries;
   bool? subscribed;
+  bool? consent;
   bool saving = false;
   bool failed = false;
   int request = 0;
@@ -46,13 +55,16 @@ class _ClientInboxState extends State<ClientInbox> {
       final results = await Future.wait([
         widget.api.call('clientPush.inbox'),
         widget.api.call('clientPush.preference'),
+        widget.api.call('clientPush.marketingConsent'),
       ]);
       if (!mounted || current != request) return;
       final items = (results[0] as List)
           .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      final consentRow = results[2];
       setState(() {
         entries = items;
         if (!saving) subscribed = results[1] == true;
+        consent = consentRow is Map && consentRow['consent'] == true;
         failed = false;
       });
     } catch (_) {
@@ -65,6 +77,22 @@ class _ClientInboxState extends State<ClientInbox> {
     try {
       await widget.api.call('clientPush.subscribe', mutation: true, input: value);
       if (mounted) setState(() => subscribed = value);
+    } catch (_) {
+      if (mounted) _warn(labels[3]);
+    } finally {
+      if (mounted) {
+        setState(() => saving = false);
+        await _reload();
+      }
+    }
+  }
+
+  Future<void> _setConsent(bool value) async {
+    setState(() => saving = true);
+    try {
+      await widget.api.call('clientPush.setMarketingConsent',
+          mutation: true, input: value);
+      if (mounted) setState(() => consent = value);
     } catch (_) {
       if (mounted) _warn(labels[3]);
     } finally {
@@ -136,6 +164,13 @@ class _ClientInboxState extends State<ClientInbox> {
             title: Text(c[0]),
             value: subscribed == true,
             onChanged: saving || subscribed == null || failed ? null : _subscribe,
+          ),
+          CheckboxListTile(
+            title: Text(consentLabel),
+            value: consent == true,
+            onChanged: saving || consent == null || failed
+                ? null
+                : (value) => _setConsent(value == true),
           ),
           const Divider(),
           if (failed)
