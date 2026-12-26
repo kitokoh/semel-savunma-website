@@ -97,7 +97,20 @@ const authRouter = router({
 
   registerPushDevice: protectedProcedure.input(z.object({
     token: z.string().trim().min(10).max(256), app: z.enum(["stock", "client"]),
-  })).mutation(({ ctx, input }) => q.registerPushDevice({ userId: ctx.user.id, ...input })),
+  })).mutation(async ({ ctx, input }) => {
+    // Cloisonnement par rôle et application (#75) : un appareil Stock n'est
+    // inscrit que pour un administrateur ou un compte autorisé au magasin ;
+    // un appareil Client n'est inscrit que pour un compte client.
+    if (input.app === "stock") {
+      const inventoryRole = ctx.user.role === "admin" ? "manager" : await q.inventoryRoleForUser(ctx.user.id);
+      if (inventoryRole !== "operator" && inventoryRole !== "manager") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Ce compte n’a pas accès à l’application Stock." });
+      }
+    } else if (ctx.user.role === "admin") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Un compte administrateur n’inscrit pas d’appareil Client." });
+    }
+    return q.registerPushDevice({ userId: ctx.user.id, ...input });
+  }),
 
   unregisterPushDevice: protectedProcedure.input(z.object({ token: z.string().trim().min(10).max(256) }))
     .mutation(({ ctx, input }) => q.unregisterPushDevice(ctx.user.id, input.token)),

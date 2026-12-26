@@ -93,6 +93,7 @@ export const clientPushRouter = router({
   audience: superAdminProcedure.input(z.string().trim().max(100))
     .query(({ input }) => store.audience({ search: input })),
   history: superAdminProcedure.query(() => store.history()),
+  devices: superAdminProcedure.query(() => store.devices()),
   send: superAdminProcedure.input(draft).mutation(async ({ ctx, input }) => {
     if (!await store.claim({ ...input, author: ctx.user.id })) {
       throw new TRPCError({ code: "CONFLICT" });
