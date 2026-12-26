@@ -34,6 +34,7 @@ const GROUP_LABELS: Record<string, string> = {
   general: "Général",
   seo: "Référencement et vérification du domaine",
   reviews: "Avis clients",
+  commercial: "Parcours commercial",
 };
 
 export default function AdminSettings() {
@@ -60,6 +61,14 @@ export default function AdminSettings() {
       setDraft({});
       utils.cms.adminSettings.invalidate();
       utils.cms.publicSettings.invalidate();
+    },
+    onError: (e) => setMsg({ ok: false, text: e.message || t("cms.saveError") }),
+  });
+  const saveCommercial = trpc.cms.saveCommercialSettings.useMutation({
+    onSuccess: (r) => {
+      setMsg({ ok: true, text: `${t("cms.settingsSaved")} (${r.changed})` });
+      setDraft({});
+      utils.cms.adminSettings.invalidate();
     },
     onError: (e) => setMsg({ ok: false, text: e.message || t("cms.saveError") }),
   });
@@ -145,6 +154,8 @@ export default function AdminSettings() {
           type="button"
           onClick={() => {
             const publicKeys = new Set(["seo.googleVerification", "seo.bingVerification", "reviews.googleUrl"]);
+            const commercialKeys = new Set(["commercial.offerValidityDays", "commercial.quoteDelayMinMinutes", "commercial.quoteDelayMaxMinutes"]);
+            const commercialOnly = dirty.length > 0 && dirty.every((row) => commercialKeys.has(row.key));
             const publicOnly = dirty.length > 0 && dirty.every((row) => publicKeys.has(row.key));
             const items = dirty.map((r) => ({
                 key: r.key,
@@ -153,15 +164,26 @@ export default function AdminSettings() {
                 group: r.group,
                 kind: r.kind as "text" | "textarea" | "email" | "tel" | "url" | "toggle",
               }));
-            if (publicOnly) savePublicSearch.mutate({
+            if (commercialOnly) {
+              const value = (key: string) => Number(draft[key] ?? rows.find((row) => row.key === key)?.value);
+              const offerValidityDays = value("commercial.offerValidityDays");
+              const quoteDelayMinMinutes = value("commercial.quoteDelayMinMinutes");
+              const quoteDelayMaxMinutes = value("commercial.quoteDelayMaxMinutes");
+              if (!Number.isInteger(offerValidityDays) || offerValidityDays < 1 || offerValidityDays > 180) {
+                setMsg({ ok: false, text: "La validité doit être un nombre entier entre 1 et 180 jours." });
+              } else if (!Number.isInteger(quoteDelayMinMinutes) || !Number.isInteger(quoteDelayMaxMinutes) ||
+                quoteDelayMinMinutes < 1 || quoteDelayMaxMinutes > 30 || quoteDelayMaxMinutes < quoteDelayMinMinutes) {
+                setMsg({ ok: false, text: "Le délai doit être compris entre 1 et 30 minutes, avec un maximum supérieur ou égal au minimum." });
+              } else saveCommercial.mutate({ offerValidityDays, quoteDelayMinMinutes, quoteDelayMaxMinutes });
+            } else if (publicOnly) savePublicSearch.mutate({
               items: items.map((item) => ({ ...item, key: item.key as "seo.googleVerification" | "seo.bingVerification" | "reviews.googleUrl" })),
             });
             else save.mutate({ items });
           }}
-          disabled={dirty.length === 0 || save.isPending || savePublicSearch.isPending}
+          disabled={dirty.length === 0 || save.isPending || savePublicSearch.isPending || saveCommercial.isPending}
           className="btn btn--primary btn--sm disabled:opacity-40"
         >
-          {save.isPending || savePublicSearch.isPending ? t("cms.saving") : t("cms.save")}
+          {save.isPending || savePublicSearch.isPending || saveCommercial.isPending ? t("cms.saving") : t("cms.save")}
           {dirty.length > 0 && <span className="ms-2 font-mono text-[0.625rem]">({dirty.length})</span>}
           </button>
         </div>
@@ -261,6 +283,11 @@ export default function AdminSettings() {
               Expéditeurs locaux fixes sur le VDS. Resend est réservé aux campagnes.
             </p>
           )}
+          {group === "commercial" && (
+            <p className="mb-3 max-w-3xl text-xs leading-relaxed text-paper/45">
+              La validité s’applique aux nouvelles offres sans date choisie. Le suivi tarifé est envoyé après un délai aléatoire dans la plage configurée; s’il manque un prix, la demande attend dans la file. Les documents déjà envoyés gardent leur date.
+            </p>
+          )}
             <div className="space-y-3">
               {items.map((r) => {
                 const value = draft[r.key] ?? r.value;
@@ -308,7 +335,10 @@ export default function AdminSettings() {
                       />
                     ) : (
                       <input
-                        type={r.kind === "email" ? "email" : r.kind === "tel" ? "tel" : r.kind === "url" ? "url" : "text"}
+                        type={r.key.startsWith("commercial.") ? "number" : r.kind === "email" ? "email" : r.kind === "tel" ? "tel" : r.kind === "url" ? "url" : "text"}
+                        min={r.key === "commercial.offerValidityDays" ? 1 : r.key.startsWith("commercial.quoteDelay") ? 1 : undefined}
+                        max={r.key === "commercial.offerValidityDays" ? 180 : r.key.startsWith("commercial.quoteDelay") ? 30 : undefined}
+                        step={r.key.startsWith("commercial.") ? 1 : undefined}
                         value={value}
                         onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
                         dir={r.kind === "email" || r.kind === "tel" || r.kind === "url" ? "ltr" : undefined}

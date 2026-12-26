@@ -1674,6 +1674,12 @@ export async function getQuoteById(id: string) {
   return row ?? null;
 }
 
+export async function getQuoteRequestedParts(id: string) {
+  const [row] = await db.select({ items: quoteMailQueue.items }).from(quoteMailQueue)
+    .where(eq(quoteMailQueue.quoteId, id)).limit(1);
+  return row?.items ?? null;
+}
+
 export async function markQuotationEmail(id: string, publishedAt: Date, emailId: string) {
   await db.update(quoteRequests).set({ quotationEmailId: emailId })
     .where(and(eq(quoteRequests.id, id), eq(quoteRequests.quotationSentAt, publishedAt)));

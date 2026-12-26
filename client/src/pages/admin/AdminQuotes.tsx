@@ -6,7 +6,7 @@ import { useSupportCopy } from "../client/supportCopy";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
-import { currentTariff, quoteAmount, quoteSummary } from "@/lib/quoteLines";
+import { currentTariff, missingQuotePrices, quoteAmount, quoteSummary } from "@/lib/quoteLines";
 
 const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
@@ -18,12 +18,12 @@ const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 export default function AdminQuotes() {
   const { t, locale } = useI18n();
   const mail = {
-    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Suivi envoyé · à chiffrer","Traité manuellement","Échec d’envoi"],
-    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Update sent · needs pricing","Handled manually","Delivery failed"],
-    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Bilgi verildi · fiyat gerekli","Elle işlendi","Gönderilemedi"],
-    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Уведомление отправлено · нужны цены","Обработано вручную","Ошибка отправки"],
-    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Сповіщено · потрібні ціни","Опрацьовано вручну","Помилка надсилання"],
-    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم الإشعار · يلزم التسعير","تمت المعالجة يدويًا","تعذر الإرسال"],
+    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Accusé envoyé · attente de tous les tarifs","Traité manuellement","Échec d’envoi","À chiffrer","Créer l’offre multi-lignes dans Commandes clients."],
+    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Receipt sent · waiting for all prices","Handled manually","Delivery failed","Needs pricing","Create the multi-line offer in Customer orders."],
+    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Alındı bildirildi · tüm fiyatlar bekleniyor","Elle işlendi","Gönderilemedi","Fiyat gerekli","Çok satırlı teklifi Müşteri siparişlerinde oluşturun."],
+    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Подтверждение отправлено · ожидаются все цены","Обработано вручную","Ошибка отправки","Нужно указать цену","Создайте предложение с несколькими позициями в разделе заказов."],
+    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Підтвердження надіслано · очікуються всі ціни","Опрацьовано вручну","Помилка надсилання","Потрібно вказати ціну","Створіть пропозицію з кількома позиціями в розділі замовлень."],
+    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم إرسال التأكيد · بانتظار جميع الأسعار","تمت المعالجة يدويًا","تعذر الإرسال","يتطلب التسعير","أنشئ عرضًا متعدد البنود في قسم طلبات العملاء."],
   }[locale];
   const l = useSupportCopy();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
@@ -62,10 +62,16 @@ export default function AdminQuotes() {
     onError: (error) => setQuotationFeedback(error.message),
   });
 
-  const rows = (quotes.data ?? []).map(row => ({ ...row, summary: quoteSummary(row) }));
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
+  const rows = (quotes.data ?? []).map(row => {
+    const summary = quoteSummary(row);
+    const requestedLines = summary.lines.length ? summary.lines : row.productCode
+      ? [{ productCode: row.productCode, quantity: Number(row.quantity) || 1 }]
+      : [];
+    return { ...row, summary, missingPrices: missingQuotePrices(requestedLines, priceHistory.data ?? [], today) };
+  });
   const open = rows.find((r) => r.id === openId) ?? null;
   const selectedRows = rows.filter((r) => selected.includes(r.id));
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
   const priceFor = (code: string | null) => currentTariff(priceHistory.data ?? [], code, today);
   const amountFor = (row: typeof rows[number]) => quoteAmount(amounts, row.id, currency, priceFor(row.productCode));
   function startQuote(row: typeof rows[number]) {
@@ -75,6 +81,10 @@ export default function AdminQuotes() {
     setOpenId(row.id);
   }
   function prepareBatch() {
+    if (selectedRows.some((row) => row.summary.lines.length > 1)) {
+      setQuotationFeedback(mail[9]);
+      return;
+    }
     setQuotationFeedback(null);
     setQuotationNote("");
     const firstPrice = selectedRows.map(row => priceFor(row.productCode)).find(Boolean);
@@ -83,6 +93,10 @@ export default function AdminQuotes() {
   }
   function sendSelected() {
     setQuotationFeedback(null);
+    if (selectedRows.some((row) => row.summary.lines.length > 1)) {
+      setQuotationFeedback(mail[9]);
+      return;
+    }
     if (selectedRows.some((row) => !/^\d{1,12}(?:\.\d{1,2})?$/.test(amountFor(row)) || Number(amountFor(row)) <= 0)) {
       setQuotationFeedback(t("adm.priceMissing"));
       return;
@@ -125,9 +139,10 @@ export default function AdminQuotes() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <span className="text-xs text-paper/55">{selected.length} {t("adm.selectedCount")}</span>
-        <button type="button" disabled={!selected.length || sendBatch.isPending} onClick={prepareBatch} className="btn btn--primary btn--sm">
+        <button type="button" disabled={!selected.length || sendBatch.isPending || selectedRows.some((row) => row.summary.lines.length > 1)} onClick={prepareBatch} className="btn btn--primary btn--sm">
           {t("adm.sendSelected")}
         </button>
+        {selectedRows.some((row) => row.summary.lines.length > 1) && <span className="text-xs text-amber-200">{mail[9]}</span>}
         {quotationFeedback && <span role="status" className="text-xs text-brand-soft">{quotationFeedback}</span>}
       </div>
 
@@ -212,13 +227,20 @@ export default function AdminQuotes() {
                     >
                       {mail[0]} · {r.emailSent ? t("adm.mailSent") : t("adm.mailFailed")}
                     </span>
-                    {r.followUp && <p className={cn("mt-1 text-xs", r.followUp.result==="failed" ? "text-red-200" :
-                      r.followUp.result==="waiting" ? "text-amber-200" : "text-paper/80")}>
-                      {mail[1]} · {r.followUp.result === "received" ? t("adm.mailSent")
-                        : r.followUp.result === "priced" ? mail[4] : r.followUp.result === "waiting" ? mail[5]
-                        : r.followUp.result === "handled" ? mail[6] : r.followUp.result === "failed" ? mail[7]
-                        : !r.followUp.receiptAt ? mail[2] : mail[3]+" "+r.followUp.dueAt.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}
-                    </p>}
+                    {r.followUp && <div>
+                      <p className={cn("mt-1 text-xs", r.followUp.result==="failed" ? "text-red-200" :
+                        r.followUp.result==="waiting" ? "text-amber-200" : "text-paper/80")}>
+                        {mail[1]} · {r.followUp.result === "received" ? t("adm.mailSent")
+                          : r.followUp.result === "priced" ? mail[4] : r.followUp.result === "waiting" ? mail[5]
+                          : r.followUp.result === "handled" ? mail[6] : r.followUp.result === "failed" ? mail[7]
+                          : !r.followUp.receiptAt ? mail[2] : mail[3]+" "+r.followUp.dueAt.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}
+                      </p>
+                      {r.followUp.result === "waiting" && r.missingPrices.length > 0 && (
+                        <span className="mt-1 block font-mono text-[0.625rem] text-paper/60" dir="ltr">
+                          {mail[8]}: {r.missingPrices.join(", ")}
+                        </span>
+                      )}
+                    </div>}
                   </td>
                   <td>
                     <StatusPill status={r.status} />
@@ -340,7 +362,7 @@ export default function AdminQuotes() {
               <label className="text-xs text-paper/55">{t("adm.currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label>
               <label className="text-xs text-paper/55">{t("adm.quoteValidity")}<input required type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
               <label className="text-xs text-paper/55">{t("adm.quoteNote")}<input maxLength={1500} value={quotationNote} onChange={(e) => setQuotationNote(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
-              <div className="sm:col-span-2"><button type="submit" disabled={sendBatch.isPending || !open.productCode} className="btn btn--primary btn--sm">{sendBatch.isPending ? t("adm.saving") : t("adm.sendQuotation")}</button>{!open.productCode && <p className="mt-2 text-xs text-brand-soft">{t("adm.priceMissing")}</p>}</div>
+              <div className="sm:col-span-2"><button type="submit" disabled={sendBatch.isPending || !open.productCode || open.summary.lines.length > 1} className="btn btn--primary btn--sm">{sendBatch.isPending ? t("adm.saving") : t("adm.sendQuotation")}</button>{!open.productCode && <p className="mt-2 text-xs text-brand-soft">{t("adm.priceMissing")}</p>}{open.summary.lines.length > 1 && <p className="mt-2 text-xs text-amber-200">{mail[9]}</p>}</div>
             </form>
 
             {!open.emailSent && open.emailError && (
