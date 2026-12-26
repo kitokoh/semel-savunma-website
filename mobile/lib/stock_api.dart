@@ -573,23 +573,65 @@ class StockApi {
     return raw != null && raw != '[]';
   }
 
+  /// Retire un mouvement de la file locale.
+  ///
+  /// Seul l'élément en tête peut être retiré tant qu'il est en attente : la
+  /// file est ordonnée et un mouvement plus récent peut dépendre du précédent.
+  /// Un élément **refusé** par le serveur peut en revanche être retiré où qu'il
+  /// soit, puisque l'opérateur a tranché sur son sort.
   Future<void> discardRejected(String operationId) => _withQueue((key) async {
     final pending = await _readPending(key);
-    if (pending.isEmpty || pending.first['operationId'] != operationId) return;
-    pending.removeAt(0);
+    if (pending.isEmpty) return;
+    final head = pending.first['operationId'] == operationId;
+    final rejected = pending.any(
+      (item) =>
+          item['operationId'] == operationId && item['status'] == 'rejected',
+    );
+    if (!head && !rejected) return;
+    pending.removeWhere((item) => item['operationId'] == operationId);
     await _storage.write(key: key, value: jsonEncode(pending));
   });
 
+  /// Rejoue la file dans l'ordre.
+  ///
+  /// Un mouvement refusé par le serveur (stock insuffisant, emplacement
+  /// inconnu…) est marqué `rejected` avec le message du serveur et **ne bloque
+  /// pas** les suivants : l'opérateur décide ensuite de le corriger ou de le
+  /// retirer. Une erreur réseau ou de session, elle, arrête la boucle pour
+  /// préserver l'ordre et les dépendances (réception avant sortie).
   Future<int> syncOperations() => _withQueue((key) async {
     final pending = await _readPending(key);
-    while (pending.isNotEmpty) {
-      // Preserve dependencies (e.g. receipt before issue), even on a timeout.
-      await _sendMovement(pending.first, key);
-      pending.removeAt(0);
+    var index = 0;
+    while (index < pending.length) {
+      final item = pending[index];
+      if (item['status'] == 'rejected') {
+        index++;
+        continue;
+      }
+      try {
+        await _sendMovement(item, key);
+      } on MovementRejected catch (error) {
+        pending[index] = {
+          ...item,
+          'status': 'rejected',
+          'error': error.message,
+          'rejectedAt': DateTime.now().toIso8601String(),
+        };
+        await _storage.write(key: key, value: jsonEncode(pending));
+        index++;
+        continue;
+      }
+      pending.removeAt(index);
       await _storage.write(key: key, value: jsonEncode(pending));
     }
     return pending.length;
   });
+
+  /// Nombre de mouvements refusés en attente de décision de l'opérateur.
+  Future<int> rejectedCount() async {
+    final pending = await pendingOperations();
+    return pending.where((item) => item['status'] == 'rejected').length;
+  }
 }
 
 class UpdateFailure implements Exception {
