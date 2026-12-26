@@ -320,3 +320,15 @@ Photos WBParts retenues par correspondance P/N exacte (`pnExact`), contrôlées 
 | `STK-VEBBZAGW` | 5940-00-549-6583 | `verifie-nsn-5940-00-549-6583.jpg` |
 | `STK-WGC3HO7K` | 4820-01-056-1116 | `verifie-nsn-4820-01-056-1116.jpg` |
 | `STK-HP8OWSNG` | 6615-01-010-3272 | `verifie-nsn-6615-01-010-3272.jpg` |
+
+## 7 photos WBParts mode P/N — complément (migration 0119, 26 déc. 2026)
+Candidats `pnExact` restants du relevé P/N, contrôlés à l'œil, passés par `visuel_upload.py`, publiés par `drizzle/migrations/0119_wbparts_pn_photos_26dec.sql` (7 fiches actives sans photo, `image_key` vide exigé).
+| Code | NSN | Désignation | Fichier |
+|---|---|---|---|
+| `STK-SPRMXZRB` | 4930-00-477-8276 | SEPARATOR,W / LIQUID FUEL WATER SEPARATOR | `verifie-nsn-4930-00-477-8276.jpg` |
+| `STK-U2NT1IJX` | 6680-00-933-3600 | INDICATOR,L / LIQUID QUANTITY INDICATOR | `verifie-nsn-6680-00-933-3600.jpg` |
+| `STK-WPCEXRL0` | 2510-01-321-1221 | SCREW PIN / LEAF SPRING ASSEMBLY SHACKLE | `verifie-nsn-2510-01-321-1221.jpg` |
+| `STK-WQENCVIV` | 5140-00-473-6256 | BAG,TOOL / TOOL BAG | `verifie-nsn-5140-00-473-6256.jpg` |
+| `STK-X88U2RZE` | 5930-00-126-2470 | SWITCH,SENS / SENSITIVE SWITCH | `verifie-nsn-5930-00-126-2470.jpg` |
+| `STK-YMF70RR0` | 2530-01-243-1343 | PARTS KIT,R / AIR PRESSURE RELAY VALVE PARTS KIT | `verifie-nsn-2530-01-243-1343.jpg` |
+| `STK-YP3E9TQG` | 2940-01-129-7473 | AIRCLEANER / INTAKE AIR CLEANER | `verifie-nsn-2940-01-129-7473.jpg` |

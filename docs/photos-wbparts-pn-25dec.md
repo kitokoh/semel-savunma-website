@@ -43,3 +43,15 @@ temporaire de recherche sont conservés dans le second dossier de travail local
 dépôt. Les conserver avant tout nettoyage de cet autre dossier. Le relevé sera
 repris à la 444e fiche, puis chaque image candidate devra être vérifiée par
 correspondance exacte du numéro de pièce avant ajout au catalogue.
+
+## 7 photos WBParts mode P/N — complément (migration 0119, 26 déc. 2026)
+Candidats `pnExact` restants du relevé P/N, contrôlés à l'œil, passés par `visuel_upload.py`, publiés par `drizzle/migrations/0119_wbparts_pn_photos_26dec.sql` (7 fiches actives sans photo, `image_key` vide exigé).
+| Code | NSN | Désignation | Fichier |
+|---|---|---|---|
+| `STK-SPRMXZRB` | 4930-00-477-8276 | SEPARATOR,W / LIQUID FUEL WATER SEPARATOR | `verifie-nsn-4930-00-477-8276.jpg` |
+| `STK-U2NT1IJX` | 6680-00-933-3600 | INDICATOR,L / LIQUID QUANTITY INDICATOR | `verifie-nsn-6680-00-933-3600.jpg` |
+| `STK-WPCEXRL0` | 2510-01-321-1221 | SCREW PIN / LEAF SPRING ASSEMBLY SHACKLE | `verifie-nsn-2510-01-321-1221.jpg` |
+| `STK-WQENCVIV` | 5140-00-473-6256 | BAG,TOOL / TOOL BAG | `verifie-nsn-5140-00-473-6256.jpg` |
+| `STK-X88U2RZE` | 5930-00-126-2470 | SWITCH,SENS / SENSITIVE SWITCH | `verifie-nsn-5930-00-126-2470.jpg` |
+| `STK-YMF70RR0` | 2530-01-243-1343 | PARTS KIT,R / AIR PRESSURE RELAY VALVE PARTS KIT | `verifie-nsn-2530-01-243-1343.jpg` |
+| `STK-YP3E9TQG` | 2940-01-129-7473 | AIRCLEANER / INTAKE AIR CLEANER | `verifie-nsn-2940-01-129-7473.jpg` |
