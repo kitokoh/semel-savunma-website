@@ -6,6 +6,7 @@ import { sendPushToAdmins } from "./services/fcm";
 import {
   acceptOfferByToken, acceptOfferForCustomer, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
   createCustomerDossier,
+  recentCommercialDossierCount,
   declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
   markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
@@ -56,6 +57,45 @@ const dossierInput = z.object({
   legacyCustomerOrderId: z.uuid().nullish(),
   legacyOrderId: z.uuid().nullish(),
 });
+
+async function notifyCustomerDossier(input: {
+  dossier: Awaited<ReturnType<typeof createCustomerDossier>>;
+  customerName: string;
+  customerEmail: string;
+  locale: string;
+  customerMessage?: string | null;
+}) {
+  const { dossier } = input;
+  const message = [input.customerMessage?.trim(), ...dossier.lines.map((line) => `${line.productCode} · ${line.productName} × ${line.quantity}`)].filter(Boolean).join("\n");
+  const [customerEmail, adminEmail, push] = await Promise.all([
+    sendCustomerQuoteReceipt({
+      to: input.customerEmail,
+      customerName: input.customerName,
+      reference: dossier.reference,
+      locale: input.locale,
+      lines: dossier.lines.map((line) => ({ productCode: line.productCode, productName: line.productName, quantity: line.quantity })),
+    }).catch((error) => ({ sent: false as const, reason: "provider_error" as const, detail: error instanceof Error ? error.message : "Email delivery failed." })),
+    sendQuoteNotification({
+      fullName: input.customerName,
+      email: input.customerEmail,
+      company: dossier.customerCompany,
+      phone: dossier.customerPhone,
+      country: dossier.customerCountry,
+      message,
+      locale: input.locale,
+      reference: dossier.reference,
+      productCode: dossier.lines.length === 1 ? dossier.lines[0]?.productCode : `${dossier.lines.length} items`,
+      quantity: dossier.lines.length === 1 ? String(dossier.lines[0]?.quantity) : null,
+    }).catch((error) => ({ sent: false as const, reason: "provider_error" as const, detail: error instanceof Error ? error.message : "Email delivery failed." })),
+    sendPushToAdmins({ title: "Nouvelle demande de devis", body: `${dossier.reference} · ${input.customerName}`, data: { kind: "commercial_request", reference: dossier.reference } })
+      .catch((error) => ({ sent: 0, failed: 1, detail: error instanceof Error ? error.message : "Push delivery failed." })),
+  ]);
+  return {
+    customerEmailSent: customerEmail.sent,
+    internalEmailSent: adminEmail.sent,
+    adminPushSent: push.sent,
+  };
+}
 
 export const commercialFlowRouter = router({
   // ── Admin : dossiers ──────────────────────────────────────────────────────
@@ -235,6 +275,9 @@ export const commercialFlowRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      if (await recentCommercialDossierCount(ctx.user.email, 10) >= 3) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Trop de demandes récentes. Réessayez dans quelques minutes." });
+      }
       try {
         const dossier = await createCustomerDossier({
           customerId: ctx.user.id,
@@ -245,34 +288,54 @@ export const commercialFlowRouter = router({
           customerMessage: input.customerMessage,
           lines: input.lines,
         });
-        const message = [input.customerMessage?.trim(), ...dossier.lines.map((line) => `${line.productCode} · ${line.productName} × ${line.quantity}`)].filter(Boolean).join("\n");
-        const [customerEmail, adminEmail, push] = await Promise.all([
-          sendCustomerQuoteReceipt({
-            to: ctx.user.email,
-            customerName: ctx.user.name?.trim() || ctx.user.email,
-            reference: dossier.reference,
-            locale: input.locale,
-            lines: dossier.lines.map((line) => ({ productCode: line.productCode, productName: line.productName, quantity: line.quantity })),
-          }).catch((error) => ({ sent: false as const, reason: "provider_error" as const, detail: error instanceof Error ? error.message : "Email delivery failed." })),
-          sendQuoteNotification({
-            fullName: ctx.user.name?.trim() || ctx.user.email,
-            email: ctx.user.email,
-            message,
-            locale: input.locale,
-            reference: dossier.reference,
-            productCode: dossier.lines.length === 1 ? dossier.lines[0]?.productCode : `${dossier.lines.length} items`,
-            quantity: dossier.lines.length === 1 ? String(dossier.lines[0]?.quantity) : null,
-          }).catch((error) => ({ sent: false as const, reason: "provider_error" as const, detail: error instanceof Error ? error.message : "Email delivery failed." })),
-          sendPushToAdmins({ title: "Nouvelle demande de devis", body: `${dossier.reference} · ${ctx.user.name ?? ctx.user.email}`, data: { kind: "commercial_request", reference: dossier.reference } })
-            .catch((error) => ({ sent: 0, failed: 1, detail: error instanceof Error ? error.message : "Push delivery failed." })),
-        ]);
         return {
           ...dossier,
-          notification: {
-            customerEmailSent: customerEmail.sent,
-            internalEmailSent: adminEmail.sent,
-            adminPushSent: push.sent,
-          },
+          notification: await notifyCustomerDossier({
+            dossier, customerName: ctx.user.name?.trim() || ctx.user.email, customerEmail: ctx.user.email,
+            locale: input.locale, customerMessage: input.customerMessage,
+          }),
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message === "One or more requested products are unavailable.") {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Un produit demandé n’est plus disponible dans le catalogue." });
+        }
+        throw error;
+      }
+    }),
+
+  requestPublic: publicProcedure
+    .input(z.object({
+      fullName: z.string().trim().min(2).max(160),
+      email: z.email().max(254),
+      company: z.string().trim().max(160).nullish(),
+      phone: z.string().trim().max(60).nullish(),
+      country: z.string().trim().max(80).nullish(),
+      locale,
+      customerMessage: z.string().trim().max(4000).nullish(),
+      lines: z.array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(9999) })).min(1).max(50),
+    }))
+    .mutation(async ({ input }) => {
+      const email = input.email.trim().toLowerCase();
+      if (await recentCommercialDossierCount(email, 10) >= 3) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Trop de demandes récentes. Réessayez dans quelques minutes." });
+      }
+      try {
+        const dossier = await createCustomerDossier({
+          customerName: input.fullName,
+          customerEmail: email,
+          customerCompany: input.company,
+          customerPhone: input.phone,
+          customerCountry: input.country,
+          locale: input.locale,
+          customerMessage: input.customerMessage,
+          lines: input.lines,
+        });
+        return {
+          ...dossier,
+          notification: await notifyCustomerDossier({
+            dossier, customerName: input.fullName, customerEmail: email,
+            locale: input.locale, customerMessage: input.customerMessage,
+          }),
         };
       } catch (error) {
         if (error instanceof Error && error.message === "One or more requested products are unavailable.") {

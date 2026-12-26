@@ -80,7 +80,7 @@ export default function NewOrder() {
   const products = trpc.products.paged.useQuery({ categorySlug: null, term: searchTerm || null, family: null, sort: searchTerm ? "pertinence" : "code", page: pickPage, pageSize: pickPageSizeQuery });
   const selectedIds = [...new Set(lines.map((line) => line.productId))].filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)).slice(0, 100);
   const selectedProducts = trpc.products.byIds.useQuery({ ids: selectedIds }, { enabled: selectedIds.length > 0, staleTime: 60_000 });
-  const askQuote = trpc.quotes.submit.useMutation();
+  const requestPublic = trpc.commercialFlow.requestPublic.useMutation();
   const requestDossier = trpc.commercialFlow.request.useMutation();
   const utils = trpc.useUtils();
 
@@ -129,7 +129,7 @@ export default function NewOrder() {
   }
 
   function submitGuest() {
-    if (incomplete || askQuote.isPending || requestDossier.isPending) return;
+    if (incomplete || requestPublic.isPending || requestDossier.isPending) return;
     if (!user && guestName.trim().length < 2) { setGuestError(t("con.required")); return; }
     if (!user && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { setGuestError(t("con.required")); return; }
     setGuestError(null);
@@ -150,17 +150,17 @@ export default function NewOrder() {
       });
       return;
     }
-    askQuote.mutate(
+    requestPublic.mutate(
       {
         fullName: guestName.trim(),
         email: guestEmail.trim(),
-        message: note.trim(),
-        items: selected.map((line) => ({ productCode: byId.get(line.productId)!.code, quantity: line.quantity })),
+        customerMessage: note.trim(),
+        lines: selected.map((line) => ({ productId: line.productId, quantity: line.quantity })),
         locale,
       },
       {
         onSuccess: (data) => complete(data.reference, guestEmail.trim()),
-        onError: () => setGuestError(t("con.errorGeneric")),
+        onError: (error) => setGuestError(error.message || t("con.errorGeneric")),
       },
     );
   }
@@ -421,8 +421,8 @@ export default function NewOrder() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <label className="sr-only" htmlFor={`review-q-${line.productId}`}>{t("acc.qty")}</label>
-                        <input disabled={askQuote.isPending || requestDossier.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
-                        <button type="button" disabled={askQuote.isPending || requestDossier.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
+                        <input disabled={requestPublic.isPending || requestDossier.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
+                        <button type="button" disabled={requestPublic.isPending || requestDossier.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
                       </div>
                       {minOrderHint(p, line.quantity) && (
                         <p className={`mt-1 basis-full text-[0.6875rem] ${line.quantity < Math.max(1, p.minOrderQty ?? 1) ? "text-brand" : "text-muted-foreground"}`}>
@@ -436,7 +436,7 @@ export default function NewOrder() {
             )}
             <div className="border-t border-hairline p-4 sm:p-5">
               <label htmlFor="note" className="mb-1.5 block font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{t("acc.noteLabel")}</label>
-              <textarea id="note" maxLength={4000} disabled={askQuote.isPending || requestDossier.isPending} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
+              <textarea id="note" maxLength={4000} disabled={requestPublic.isPending || requestDossier.isPending} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("acc.notePh")} className="textarea min-h-[6rem]" />
               {requestDossier.isError && <p className="mt-3 border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{requestDossier.error.message || t("con.errorGeneric")}</p>}
             </div>
           </section>
@@ -452,16 +452,16 @@ export default function NewOrder() {
             <form onSubmit={event => { event.preventDefault(); submitGuest(); }} className="mt-4 space-y-3">
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("acc.guestHint")}</p>
                 {!user && <label className="block text-sm font-medium" htmlFor="guest-name">{t("acc.guestName")}
-                  <input id="guest-name" required minLength={2} maxLength={160} value={guestName} disabled={askQuote.isPending} onChange={e => { setGuestName(e.target.value); setGuestError(null); }} autoComplete="name" className="input mt-1.5 w-full" />
+                  <input id="guest-name" required minLength={2} maxLength={160} value={guestName} disabled={requestPublic.isPending} onChange={e => { setGuestName(e.target.value); setGuestError(null); }} autoComplete="name" className="input mt-1.5 w-full" />
                 </label>}
                 {!user && <label className="block text-sm font-medium" htmlFor="guest-email">{t("acc.guestEmail")}
-                  <input id="guest-email" type="email" required maxLength={254} value={guestEmail} disabled={askQuote.isPending} onChange={e => { setGuestEmail(e.target.value); setGuestError(null); }} autoComplete="email" dir="ltr" className="input mt-1.5 w-full" />
+                  <input id="guest-email" type="email" required maxLength={254} value={guestEmail} disabled={requestPublic.isPending} onChange={e => { setGuestEmail(e.target.value); setGuestError(null); }} autoComplete="email" dir="ltr" className="input mt-1.5 w-full" />
                 </label>}
                 {guestError && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{guestError}</p>}
-                <button type="submit" disabled={incomplete || askQuote.isPending || requestDossier.isPending} className="btn btn--primary w-full">
-                  {askQuote.isPending || requestDossier.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
+                <button type="submit" disabled={incomplete || requestPublic.isPending || requestDossier.isPending} className="btn btn--primary w-full">
+                  {requestPublic.isPending || requestDossier.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
                 </button>
-                <button type="button" onClick={() => setStep(1)} disabled={askQuote.isPending || requestDossier.isPending} className="btn btn--ghost w-full text-ink">← {t("acc.backToSelection")}</button>
+                <button type="button" onClick={() => setStep(1)} disabled={requestPublic.isPending || requestDossier.isPending} className="btn btn--ghost w-full text-ink">← {t("acc.backToSelection")}</button>
                 <Link href="/urunler" className="block text-center text-sm text-brand underline underline-offset-4">{t("acc.browse")}</Link>
             </form>
           </aside>

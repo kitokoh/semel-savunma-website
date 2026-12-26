@@ -13,7 +13,7 @@
 //  - un envoi n'est « envoyé » que si le transport SMTP le confirme.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   commercialAfterSales,
   commercialDateChanges,
@@ -334,9 +334,12 @@ export async function createDossier(input: DossierInput) {
  * cannot submit a request on behalf of another customer or inject line data.
  */
 export async function createCustomerDossier(input: {
-  customerId: string;
+  customerId?: string | null;
   customerName: string;
   customerEmail: string;
+  customerCompany?: string | null;
+  customerPhone?: string | null;
+  customerCountry?: string | null;
   locale?: string;
   currency?: string;
   customerMessage?: string | null;
@@ -377,13 +380,23 @@ export async function createCustomerDossier(input: {
   return createDossier({
     customerName: input.customerName,
     customerEmail: input.customerEmail,
+    customerCompany: input.customerCompany ?? null,
+    customerPhone: input.customerPhone ?? null,
+    customerCountry: input.customerCountry ?? null,
     locale,
     currency: input.currency ?? "EUR",
     customerMessage: input.customerMessage ?? null,
     lines,
-    actorId: input.customerId,
+    actorId: input.customerId ?? null,
     actorEmail: input.customerEmail,
   });
+}
+
+export async function recentCommercialDossierCount(email: string, minutes = 10) {
+  const since = new Date(Date.now() - Math.max(1, Math.min(minutes, 60)) * 60_000);
+  const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(commercialDossiers)
+    .where(and(sql`lower(${commercialDossiers.customerEmail}) = ${email.trim().toLowerCase()}`, gte(commercialDossiers.createdAt, since)));
+  return row?.n ?? 0;
 }
 
 export async function listDossiers(filter?: { status?: string; term?: string; email?: string }) {
