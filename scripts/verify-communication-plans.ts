@@ -71,6 +71,7 @@ try {
     assert.equal(await push.subscribed(recipient), false);
     await push.subscribe(recipient, true);
     assert.equal((await push.audience({id:recipient})).length, 0);
+    await push.setMarketingConsent(recipient, true);
     await sql.query("insert into push_devices(user_id,token,app) values ($1,'fixture-client','client')", [recipient]);
     assert.equal((await push.audience({search:"test@"})).length, 1);
     await sql.query("create table products(code text, active boolean); insert into products values ('DEMO',true), ('HIDDEN',false)");
