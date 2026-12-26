@@ -183,8 +183,8 @@ const menuGroups = [
   ["adm.navCommunication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/communication", "/admin/emails"],
   ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/talepler", "/admin/messages"],
   ["adm.navProspecting", "/admin/prospection", "/admin/prospection-pieces-detachees"],
-  ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/kkairis", "/admin/prix", "/admin/terminoloji"],
-  ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
+  ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/kkairis", "/admin/prix"],
+  ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias", "/admin/terminoloji"],
   ["adm.navAdministration", "/admin/reglages", "/admin/integrations", "/admin/kullanicilar", "/admin/analiz", "/admin/denetim", "/admin/historique"],
 ] as const;
 const defaultOpen = new Set(["adm.navCommunication", "adm.navMain", "adm.navProspecting"]);

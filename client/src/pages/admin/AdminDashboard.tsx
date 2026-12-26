@@ -117,7 +117,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/categories", key: "adm.categories", icon: FolderTree },
       { href: "/admin/kkairis", key: "adm.kkairis", icon: RefreshCw },
       { href: "/admin/prix", key: "adm.prices", icon: Tag },
-      { href: ADMIN_TERMINOLOGY_PATH, key: "adm.quality", icon: Languages },
     ],
   },
   {
@@ -128,6 +127,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/contenu", key: "adm.content", icon: FileText },
       { href: "/admin/blog", key: "adm.blog", icon: Newspaper },
       { href: "/admin/medias", key: "adm.media", icon: Image },
+      { href: ADMIN_TERMINOLOGY_PATH, key: "adm.quality", icon: Languages },
     ],
   },
   {
