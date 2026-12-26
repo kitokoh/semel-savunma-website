@@ -869,6 +869,27 @@
       "when": 1815401009000,
       "tag": "0121_stock_bulletin",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1815401010000,
+      "tag": "0122_commercial_quote_order_flow",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1815401011000,
+      "tag": "0123_commercial_after_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1815401012000,
+      "tag": "0124_commercial_validation_proforma",
+      "breakpoints": true
     }
   ]
 }

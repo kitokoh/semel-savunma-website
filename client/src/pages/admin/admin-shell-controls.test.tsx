@@ -181,7 +181,7 @@ test("profile supplies a return-focus target and never suppresses the consent no
 
 const menuGroups = [
   ["adm.navCommunication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/communication", "/admin/emails"],
-  ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/talepler", "/admin/messages"],
+  ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/parcours-commercial", "/admin/talepler", "/admin/messages"],
   ["adm.navProspecting", "/admin/prospection", "/admin/prospection-pieces-detachees"],
   ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/kkairis", "/admin/prix"],
   ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias", "/admin/terminoloji"],

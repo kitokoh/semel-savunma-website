@@ -71,6 +71,22 @@ type CustomerOrderRow = {
   documents?: CustomerOrderDoc[];
 };
 
+type CommercialDossierRow = {
+  id: string;
+  reference: string;
+  status: string;
+  currency: string;
+  createdAt: string | Date;
+  lines: { id: string; productCode: string; productName: string; quantity: number }[];
+  offers?: {
+    id: string; revision: number; number: string; status: string; currency: string;
+    total?: string | number | null; validUntil?: string | null;
+    acceptedAt?: string | Date | null; declinedAt?: string | Date | null;
+    lines?: { productCode: string; unitPrice: string }[];
+  }[];
+  order?: { id: string; reference: string; status: string } | null;
+};
+
 type Line = {
   code: string;
   name: string;
@@ -134,16 +150,19 @@ export default function ClientDossiers() {
     { enabled: Boolean(user?.email), refetchInterval: 30000 },
   );
   const customerOrders = trpc.customerOrders.mine.useQuery();
+  const commercialDossiers = trpc.commercialFlow.mine.useQuery();
 
   const orderRows = (orders.data ?? []) as unknown as OrderRow[];
   const quoteRows = (requests.data ?? []) as unknown as QuoteRow[];
   const customerRows = (customerOrders.data ?? []) as unknown as CustomerOrderRow[];
+  const commercialRows = (commercialDossiers.data ?? []) as unknown as CommercialDossierRow[];
 
   const codes = [
     ...new Set([
       ...orderRows.flatMap((order) => order.items.map((item) => item.productCode)),
       ...quoteRows.flatMap((quote) => (quote.items ?? []).map((item) => item.productCode)),
       ...customerRows.flatMap((row) => row.items.map((item) => item.productCode)),
+      ...commercialRows.flatMap((row) => row.lines.map((item) => item.productCode)),
     ].filter((code): code is string => Boolean(code))),
   ].slice(0, 60);
   const products = trpc.products.byCodes.useQuery(
@@ -284,6 +303,41 @@ export default function ClientDossiers() {
     });
   }
 
+  for (const row of commercialRows) {
+    const latestOffer = row.offers?.[0];
+    const docs: DocChip[] = (row.offers ?? []).map((offer) => ({
+      key: offer.id,
+      label: `${t("cli.kindOffer")} R${offer.revision}`,
+      detail: cleanDetail([
+        offer.number,
+        offer.total != null ? `${offer.total} ${offer.currency ?? row.currency}` : null,
+        offer.validUntil ? `${t("cli.until")} ${offer.validUntil}` : null,
+        offer.acceptedAt ? t("cli.offerAccepted") : offer.declinedAt ? t("cf.offerDeclined") : null,
+      ]),
+    }));
+    dossiers.push({
+      key: `commercial:${row.id}`,
+      reference: row.reference,
+      createdAt: row.createdAt,
+      status: row.order?.status ?? latestOffer?.status ?? row.status,
+      kind: row.order ? "order" : latestOffer ? "offer" : "request",
+      kindKey: row.order ? "cli.kindOrder" : latestOffer ? "cli.kindOffer" : "cli.kindRequest",
+      lines: row.lines.map((line) => {
+        const product = findProduct(line.productCode);
+        return {
+          code: line.productCode,
+          name: productName(line.productCode, line.productName),
+          quantity: line.quantity,
+          imageKey: product?.imageKey,
+          category: product?.category,
+          unitPrice: latestOffer?.lines?.find((l) => l.productCode === line.productCode)?.unitPrice ?? null,
+          currency: row.currency,
+        };
+      }),
+      docs,
+    });
+  }
+
   dossiers.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   const counts: Record<KindFilter, number> = {
     all: dossiers.length,
@@ -293,8 +347,8 @@ export default function ClientDossiers() {
   };
   const visible = filter === "all" ? dossiers : dossiers.filter((d) => d.kind === filter);
 
-  const isLoading = orders.isLoading || requests.isLoading || customerOrders.isLoading;
-  const isError = orders.isError || requests.isError || customerOrders.isError;
+  const isLoading = orders.isLoading || requests.isLoading || customerOrders.isLoading || commercialDossiers.isLoading;
+  const isError = orders.isError || requests.isError || customerOrders.isError || commercialDossiers.isError;
 
   async function downloadDoc(doc: DocChip) {
     if (!doc.downloadId) return;
@@ -343,6 +397,7 @@ export default function ClientDossiers() {
               void orders.refetch();
               void requests.refetch();
               void customerOrders.refetch();
+              void commercialDossiers.refetch();
             }}
             className="btn btn--ghost btn--sm text-ink"
           >
