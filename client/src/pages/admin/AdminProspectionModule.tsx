@@ -389,6 +389,7 @@ const COPY = {
 
 const EXTRA = {
   fr: {
+    downloadTemplate: "Télécharger le modèle CSV", templateHint: "Colonnes : email, owner_name, interest, qualification. La ligne d’exemple est fictive et marquée « ne pas contacter ». Le fichier reste à prévisualiser avant import.",
     dailyLimit: "Limite d'envoi quotidienne",
     dailyLimitHint: "Nombre maximal d'e-mails envoyés par jour pour cette campagne.",
     sentToday: "envoyés aujourd'hui",
@@ -422,6 +423,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification mise à jour",
   },
   en: {
+    downloadTemplate: "Download CSV template", templateHint: "Columns: email, owner_name, interest, qualification. The example row is fictional and marked “do not contact”. Review the file before importing.",
     dailyLimit: "Daily send limit",
     dailyLimitHint: "Maximum number of emails sent per day for this campaign.",
     sentToday: "sent today",
@@ -455,6 +457,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification updated",
   },
   tr: {
+    downloadTemplate: "CSV şablonunu indir", templateHint: "Sütunlar: email, owner_name, interest, qualification. Örnek satır kurgusaldır ve “iletişim kurmayın” olarak işaretlidir. İçe aktarmadan önce dosyayı inceleyin.",
     dailyLimit: "Günlük gönderim sınırı",
     dailyLimitHint: "Bu kampanya için günde gönderilecek en fazla e-posta sayısı.",
     sentToday: "bugün gönderildi",
@@ -488,6 +491,7 @@ const EXTRA = {
     qualificationUpdated: "Nitelik güncellendi",
   },
   ar: {
+    downloadTemplate: "تنزيل نموذج CSV", templateHint: "الأعمدة: email, owner_name, interest, qualification. الصف تجريبي وموسوم «لا تتواصل». راجع الملف قبل الاستيراد.",
     dailyLimit: "الحد اليومي للإرسال",
     dailyLimitHint: "الحد الأقصى لعدد الرسائل المرسلة يوميًا لهذه الحملة.",
     sentToday: "أُرسلت اليوم",
@@ -521,6 +525,7 @@ const EXTRA = {
     qualificationUpdated: "تم تحديث التصنيف",
   },
   ru: {
+    downloadTemplate: "Скачать шаблон CSV", templateHint: "Столбцы: email, owner_name, interest, qualification. Строка вымышленная и помечена «не связываться». Проверьте файл перед импортом.",
     dailyLimit: "Дневной лимит отправки",
     dailyLimitHint: "Максимальное число писем в день для этой кампании.",
     sentToday: "отправлено сегодня",
@@ -554,6 +559,7 @@ const EXTRA = {
     qualificationUpdated: "Квалификация обновлена",
   },
   uk: {
+    downloadTemplate: "Завантажити шаблон CSV", templateHint: "Стовпці: email, owner_name, interest, qualification. Рядок вигаданий і позначений «не зв’язуватися». Перевірте файл перед імпортом.",
     dailyLimit: "Денний ліміт надсилання",
     dailyLimitHint: "Максимальна кількість листів на день для цієї кампанії.",
     sentToday: "надіслано сьогодні",
@@ -887,6 +893,10 @@ export default function AdminProspectionModule() {
                   <span className="font-medium">{copy.dropFile}</span>
                   <input ref={fileRef} type="file" accept=".xlsx,.csv" className="block w-full text-sm text-paper/80" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
                 </label>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <a href="/templates/prospection-import-modele.csv" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplate}</a>
+                  <span className="max-w-3xl text-paper/55">{copy.templateHint}</span>
+                </div>
                 {sheet && (
                   <>
                     <div className="grid gap-3 sm:grid-cols-3">

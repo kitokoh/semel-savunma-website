@@ -23,7 +23,7 @@ export const LOCALE_META: Record<
 };
 
 const tr = {
-  "adm.quality": "Terminoloji kalitesi",
+  "adm.quality": "Terminoloji",
   "adm.qualityTitle": "Katalog terminolojisi",
   "adm.qualitySub": "Referansların adı ve açıklaması hangi dillerde hazır, hangi terim eksik — buradan yönetilir.",
   "adm.qLabels": "Etiketler",
@@ -1137,7 +1137,7 @@ const tr = {
 export type TranslationKey = keyof typeof tr;
 
 const fr: Record<TranslationKey, string> = {
-  "adm.quality": "Qualité terminologique",
+  "adm.quality": "Terminologie",
   "adm.qualityTitle": "Terminologie du catalogue",
   "adm.qualitySub": "Quelles désignations et descriptions sont prêtes dans chaque langue, et quels termes restent à traduire.",
   "adm.qLabels": "Libellés",
@@ -2248,7 +2248,7 @@ const fr: Record<TranslationKey, string> = {
 };
 
 const ar: Record<TranslationKey, string> = {
-  "adm.quality": "جودة المصطلحات",
+  "adm.quality": "المصطلحات واللغات",
   "adm.qualityTitle": "مصطلحات الكتالوج",
   "adm.qualitySub": "أي التسميات والأوصاف جاهزة في كل لغة، وأي المصطلحات لا تزال بحاجة إلى ترجمة.",
   "adm.qLabels": "التسميات",
@@ -3359,7 +3359,7 @@ const ar: Record<TranslationKey, string> = {
 };
 
 const en: Record<TranslationKey, string> = {
-  "adm.quality": "Terminology quality",
+  "adm.quality": "Terminology",
   "adm.qualityTitle": "Catalogue terminology",
   "adm.qualitySub": "Which designations and descriptions are ready in each language, and which terms remain to translate.",
   "adm.qLabels": "Labels",
@@ -4470,7 +4470,7 @@ const en: Record<TranslationKey, string> = {
 };
 
 const ru: Record<TranslationKey, string> = {
-  "adm.quality": "Качество терминологии",
+  "adm.quality": "Терминология",
   "adm.qualityTitle": "Терминология каталога",
   "adm.qualitySub": "Какие обозначения и описания готовы на каждом языке и какие термины ещё предстоит перевести.",
   "adm.qLabels": "Обозначения",

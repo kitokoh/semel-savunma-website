@@ -1078,7 +1078,7 @@ export const ukStrings = {
   "blogAdmin.publishFirst": "Напишіть текст хоча б однією мовою перед публікацією.",
   "blogAdmin.readingAuto": "Час читання рахується автоматично.",
   "blogAdmin.requiredTr": "Обов’язкове поле",
-  "adm.quality": "Качество терминологии",
+  "adm.quality": "Термінологія",
   "adm.qualityTitle": "Терминология каталога",
   "adm.qualitySub": "Какие обозначения и описания готовы на каждом языке и какие термины ещё предстоит перевести.",
   "adm.qLabels": "Обозначения",
