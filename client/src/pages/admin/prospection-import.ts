@@ -140,7 +140,12 @@ export function validateRows(
 
 /** Construit le rapport CSV des lignes écartées (RFC 4180). */
 export function buildImportReportCsv(issues: ImportIssue[]): string {
-  const cell = (value: string) => (/[",\r\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value);
+  const cell = (value: string) => {
+    // Spreadsheet apps may execute cells beginning with formula markers. Neutralize
+    // them even when whitespace/control characters precede the marker.
+    const safe = /^[\s\u0000-\u001f]*[=+\-@]/.test(value) ? `'${value}` : value;
+    return (/[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe);
+  };
   const lines = ["line,email,reason"];
   for (const issue of issues) lines.push([String(issue.line), cell(issue.email), issue.reason].join(","));
   return lines.join("\n") + "\n";
