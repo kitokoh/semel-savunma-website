@@ -1,3 +1,4 @@
+-- DATA-SAFETY-REVIEWED: Retention deletes only new, privacy-minimized login event rows older than the documented 30-day window; no existing product, order or customer records are touched. Take the normal pre-release database backup first. Rollback disables the retention trigger/function; rows already expired by policy are intentionally not restored.
 CREATE TABLE "login_security_events" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "user_id" uuid NOT NULL,
