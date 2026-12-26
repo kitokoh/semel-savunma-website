@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "../_core/db";
-import { deliverNextQuote } from "./quote-mail";
+import { deliverNextQuote, quoteReplyDelayBounds } from "./quote-mail";
 import type { RequestedPart } from "../../drizzle/schema";
 import { submitLocal } from "./vds-mail";
 
@@ -16,6 +16,18 @@ const job = {
 afterEach(() => vi.restoreAllMocks());
 
 describe("quote follow-up pricing gate", () => {
+  it("uses the configured bounded delay with a five-to-ten minute default", () => {
+    expect(quoteReplyDelayBounds({})).toEqual({ minSeconds: 300, maxSeconds: 600 });
+    expect(quoteReplyDelayBounds({
+      "commercial.quoteDelayMinMinutes": "3",
+      "commercial.quoteDelayMaxMinutes": "8",
+    })).toEqual({ minSeconds: 180, maxSeconds: 480 });
+    expect(quoteReplyDelayBounds({
+      "commercial.quoteDelayMinMinutes": "29",
+      "commercial.quoteDelayMaxMinutes": "2",
+    })).toEqual({ minSeconds: 1740, maxSeconds: 1740 });
+  });
+
   it("keeps the follow-up queued and does not email the customer if any line lacks a valid price", async () => {
     const execute = vi.spyOn(db, "execute");
     execute

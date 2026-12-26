@@ -154,7 +154,8 @@ export default function AdminSettings() {
           type="button"
           onClick={() => {
             const publicKeys = new Set(["seo.googleVerification", "seo.bingVerification", "reviews.googleUrl"]);
-            const commercialOnly = dirty.length === 1 && dirty[0]?.key === "commercial.offerValidityDays";
+            const commercialKeys = new Set(["commercial.offerValidityDays", "commercial.quoteDelayMinMinutes", "commercial.quoteDelayMaxMinutes"]);
+            const commercialOnly = dirty.length > 0 && dirty.every((row) => commercialKeys.has(row.key));
             const publicOnly = dirty.length > 0 && dirty.every((row) => publicKeys.has(row.key));
             const items = dirty.map((r) => ({
                 key: r.key,
@@ -164,9 +165,16 @@ export default function AdminSettings() {
                 kind: r.kind as "text" | "textarea" | "email" | "tel" | "url" | "toggle",
               }));
             if (commercialOnly) {
-              const days = Number(draft["commercial.offerValidityDays"] ?? dirty[0]?.value);
-              if (Number.isInteger(days) && days >= 1 && days <= 180) saveCommercial.mutate({ offerValidityDays: days });
-              else setMsg({ ok: false, text: "La validité doit être un nombre entier entre 1 et 180 jours." });
+              const value = (key: string) => Number(draft[key] ?? rows.find((row) => row.key === key)?.value);
+              const offerValidityDays = value("commercial.offerValidityDays");
+              const quoteDelayMinMinutes = value("commercial.quoteDelayMinMinutes");
+              const quoteDelayMaxMinutes = value("commercial.quoteDelayMaxMinutes");
+              if (!Number.isInteger(offerValidityDays) || offerValidityDays < 1 || offerValidityDays > 180) {
+                setMsg({ ok: false, text: "La validité doit être un nombre entier entre 1 et 180 jours." });
+              } else if (!Number.isInteger(quoteDelayMinMinutes) || !Number.isInteger(quoteDelayMaxMinutes) ||
+                quoteDelayMinMinutes < 1 || quoteDelayMaxMinutes > 30 || quoteDelayMaxMinutes < quoteDelayMinMinutes) {
+                setMsg({ ok: false, text: "Le délai doit être compris entre 1 et 30 minutes, avec un maximum supérieur ou égal au minimum." });
+              } else saveCommercial.mutate({ offerValidityDays, quoteDelayMinMinutes, quoteDelayMaxMinutes });
             } else if (publicOnly) savePublicSearch.mutate({
               items: items.map((item) => ({ ...item, key: item.key as "seo.googleVerification" | "seo.bingVerification" | "reviews.googleUrl" })),
             });
@@ -277,7 +285,7 @@ export default function AdminSettings() {
           )}
           {group === "commercial" && (
             <p className="mb-3 max-w-3xl text-xs leading-relaxed text-paper/45">
-              La durée par défaut s’applique uniquement aux nouvelles offres sans date choisie. Une offre déjà envoyée garde sa date et son PDF; l’acceptation et la traçabilité restent obligatoires.
+              La validité s’applique aux nouvelles offres sans date choisie. Le suivi tarifé est envoyé après un délai aléatoire dans la plage configurée; s’il manque un prix, la demande attend dans la file. Les documents déjà envoyés gardent leur date.
             </p>
           )}
             <div className="space-y-3">
@@ -327,9 +335,10 @@ export default function AdminSettings() {
                       />
                     ) : (
                       <input
-                        type={r.key === "commercial.offerValidityDays" ? "number" : r.kind === "email" ? "email" : r.kind === "tel" ? "tel" : r.kind === "url" ? "url" : "text"}
-                        min={r.key === "commercial.offerValidityDays" ? 1 : undefined}
-                        max={r.key === "commercial.offerValidityDays" ? 180 : undefined}
+                        type={r.key.startsWith("commercial.") ? "number" : r.kind === "email" ? "email" : r.kind === "tel" ? "tel" : r.kind === "url" ? "url" : "text"}
+                        min={r.key === "commercial.offerValidityDays" ? 1 : r.key.startsWith("commercial.quoteDelay") ? 1 : undefined}
+                        max={r.key === "commercial.offerValidityDays" ? 180 : r.key.startsWith("commercial.quoteDelay") ? 30 : undefined}
+                        step={r.key.startsWith("commercial.") ? 1 : undefined}
                         value={value}
                         onChange={(e) => setDraft((d) => ({ ...d, [r.key]: e.target.value }))}
                         dir={r.kind === "email" || r.kind === "tel" || r.kind === "url" ? "ltr" : undefined}

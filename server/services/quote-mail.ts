@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { RequestedPart } from "../../drizzle/schema";
 import { db } from "../_core/db";
+import { readStoredSettings } from "../cms";
 import { dirOf, emailLabel, toEmailLocale } from "./email-i18n";
 import { localReady, submitLocal } from "./vds-mail";
 
@@ -11,6 +12,14 @@ type Job = {
 };
 type Price = {id:string; amount:string; currency:string};
 type Delivery = typeof submitLocal;
+
+export function quoteReplyDelayBounds(settings: Record<string, string>) {
+  const min = Number(settings["commercial.quoteDelayMinMinutes"] ?? "5");
+  const max = Number(settings["commercial.quoteDelayMaxMinutes"] ?? "10");
+  const validMin = Number.isInteger(min) && min >= 1 && min <= 30 ? min : 5;
+  const validMax = Number.isInteger(max) && max >= validMin && max <= 30 ? max : Math.max(validMin, 10);
+  return { minSeconds: validMin * 60, maxSeconds: validMax * 60 };
+}
 
 const copy = {
   fr:["Votre demande de devis","Demande bien reçue","Merci pour votre demande. Nous vérifions les tarifs des pièces ci-dessous et vous répondrons dans ce fil.","Vos prix","Voici les prix unitaires et les montants pour les quantités demandées. Le transport et les taxes restent à confirmer.","Vérification en cours","Nous devons encore vérifier certains tarifs. Un membre de notre équipe vous contactera dès que le devis sera prêt.","Prix unitaire","Montant","Total","Pour toute question, répondez à cet e-mail en conservant la référence."],
@@ -115,7 +124,13 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
     return true;
   }
   let result;
+  let delayBounds: ReturnType<typeof quoteReplyDelayBounds> | null = null;
   try {
+    delayBounds = job.stage === "receipt"
+      ? quoteReplyDelayBounds(await readStoredSettings([
+        "commercial.quoteDelayMinMinutes", "commercial.quoteDelayMaxMinutes",
+      ]))
+      : null;
     // Price only still-active products using today's commercial date in Türkiye.
     const prices = job.stage === "receipt" ? [] : (await db.execute<Price>(sql`
       SELECT DISTINCT ON (p.id) p.id, pp.amount::text, pp.currency
@@ -148,8 +163,9 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
     await db.execute(sql`UPDATE quote_mail_queue SET receipt_at=now(),completed_at=now(),
       result='received',lease=null,error_stage=null WHERE ${owned}`);
   } else if (job.stage === "receipt") {
+    const bounds = delayBounds ?? { minSeconds: 300, maxSeconds: 600 };
     await db.execute(sql`UPDATE quote_mail_queue SET stage='reply',attempts=0,lease=null,error_stage=null,
-      receipt_at=now(),due_at=now()+(${randomInt(300,596)}::int * interval '1 second') WHERE ${owned}`);
+      receipt_at=now(),due_at=now()+(${randomInt(bounds.minSeconds,bounds.maxSeconds+1)}::int * interval '1 second') WHERE ${owned}`);
   } else {
     await db.execute(sql`UPDATE quote_mail_queue SET completed_at=now(),lease=null,error_stage=null,
       result=${result} WHERE ${owned}`);

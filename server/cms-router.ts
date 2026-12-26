@@ -257,14 +257,19 @@ export const cmsRouter = router({
     }),
 
   saveCommercialSettings: adminProcedure
-    .input(z.object({ offerValidityDays: z.number().int().min(1).max(180) }))
-    .mutation(({ ctx, input }) => cms.saveSettings([{
-      key: "commercial.offerValidityDays",
-      value: String(input.offerValidityDays),
-      label: "Validité par défaut des offres (jours)",
-      group: "commercial",
-      kind: "text",
-    }], actor(ctx))),
+    .input(z.object({
+      offerValidityDays: z.number().int().min(1).max(180),
+      quoteDelayMinMinutes: z.number().int().min(1).max(30),
+      quoteDelayMaxMinutes: z.number().int().min(1).max(30),
+    }).refine((v) => v.quoteDelayMaxMinutes >= v.quoteDelayMinMinutes, {
+      message: "Le délai maximum doit être supérieur ou égal au délai minimum.",
+      path: ["quoteDelayMaxMinutes"],
+    }))
+    .mutation(({ ctx, input }) => cms.saveSettings([
+      { key: "commercial.offerValidityDays", value: String(input.offerValidityDays), label: "Validité par défaut des offres (jours)", group: "commercial", kind: "text" },
+      { key: "commercial.quoteDelayMinMinutes", value: String(input.quoteDelayMinMinutes), label: "Délai minimum avant le suivi de devis (minutes)", group: "commercial", kind: "text" },
+      { key: "commercial.quoteDelayMaxMinutes", value: String(input.quoteDelayMaxMinutes), label: "Délai maximum avant le suivi de devis (minutes)", group: "commercial", kind: "text" },
+    ], actor(ctx))),
 
   revisions: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(300).optional() }).optional())

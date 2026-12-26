@@ -31,6 +31,8 @@ const ADMIN_EMAIL_SETTING_DEFAULTS: Omit<SettingRow, "id" | "updatedAt">[] = [
   { key: "seo.bingVerification", value: "", label: "Code de validation Bing Webmaster Tools", group: "seo", kind: "text" },
   { key: "reviews.googleUrl", value: "", label: "Lien public pour laisser un avis Google", group: "reviews", kind: "url" },
   { key: "commercial.offerValidityDays", value: "30", label: "Validité par défaut des offres (jours)", group: "commercial", kind: "text" },
+  { key: "commercial.quoteDelayMinMinutes", value: "5", label: "Délai minimum avant le suivi de devis (minutes)", group: "commercial", kind: "text" },
+  { key: "commercial.quoteDelayMaxMinutes", value: "10", label: "Délai maximum avant le suivi de devis (minutes)", group: "commercial", kind: "text" },
 ];
 
 // ── Contenu ──────────────────────────────────────────────────────────────────
