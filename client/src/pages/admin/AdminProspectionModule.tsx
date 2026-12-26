@@ -389,7 +389,7 @@ const COPY = {
 
 const EXTRA = {
   fr: {
-    downloadTemplate: "Télécharger le modèle CSV", templateHint: "Colonnes : email, owner_name, interest, qualification. La ligne d’exemple est fictive et marquée « ne pas contacter ». Le fichier reste à prévisualiser avant import.",
+    downloadTemplate: "Télécharger le modèle CSV", downloadTemplateXlsx: "Télécharger le modèle XLSX", importFormats: "Formats acceptés : CSV UTF-8 ou XLSX · 2 Mo maximum · 5 000 lignes maximum · champs requis : email (obligatoire), owner_name, interest, qualification.", templateHint: "Colonnes : email, owner_name, interest, qualification. La ligne d’exemple est fictive et marquée « ne pas contacter ». Le fichier reste à prévisualiser avant import.",
     dailyLimit: "Limite d'envoi quotidienne",
     dailyLimitHint: "Nombre maximal d'e-mails envoyés par jour pour cette campagne.",
     sentToday: "envoyés aujourd'hui",
@@ -423,7 +423,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification mise à jour",
   },
   en: {
-    downloadTemplate: "Download CSV template", templateHint: "Columns: email, owner_name, interest, qualification. The example row is fictional and marked “do not contact”. Review the file before importing.",
+    downloadTemplate: "Download CSV template", downloadTemplateXlsx: "Download XLSX template", importFormats: "Accepted formats: UTF-8 CSV or XLSX · 2 MB maximum · 5,000 rows maximum · required fields: email (required), owner_name, interest, qualification.", templateHint: "Columns: email, owner_name, interest, qualification. The example row is fictional and marked “do not contact”. Review the file before importing.",
     dailyLimit: "Daily send limit",
     dailyLimitHint: "Maximum number of emails sent per day for this campaign.",
     sentToday: "sent today",
@@ -457,7 +457,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification updated",
   },
   tr: {
-    downloadTemplate: "CSV şablonunu indir", templateHint: "Sütunlar: email, owner_name, interest, qualification. Örnek satır kurgusaldır ve “iletişim kurmayın” olarak işaretlidir. İçe aktarmadan önce dosyayı inceleyin.",
+    downloadTemplate: "CSV şablonunu indir", downloadTemplateXlsx: "XLSX şablonunu indir", importFormats: "Kabul edilen biçimler: UTF-8 CSV veya XLSX · en fazla 2 MB · en fazla 5.000 satır · zorunlu alanlar: email (zorunlu), owner_name, interest, qualification.", templateHint: "Sütunlar: email, owner_name, interest, qualification. Örnek satır kurgusaldır ve “iletişim kurmayın” olarak işaretlidir. İçe aktarmadan önce dosyayı inceleyin.",
     dailyLimit: "Günlük gönderim sınırı",
     dailyLimitHint: "Bu kampanya için günde gönderilecek en fazla e-posta sayısı.",
     sentToday: "bugün gönderildi",
@@ -491,7 +491,7 @@ const EXTRA = {
     qualificationUpdated: "Nitelik güncellendi",
   },
   ar: {
-    downloadTemplate: "تنزيل نموذج CSV", templateHint: "الأعمدة: email, owner_name, interest, qualification. الصف تجريبي وموسوم «لا تتواصل». راجع الملف قبل الاستيراد.",
+    downloadTemplate: "تنزيل نموذج CSV", downloadTemplateXlsx: "تنزيل نموذج XLSX", importFormats: "الصيغ المقبولة: CSV بترميز UTF-8 أو XLSX · 2 ميغابايت كحد أقصى · 5000 سطر كحد أقصى · الحقول المطلوبة: email (إلزامي)، owner_name، interest، qualification.", templateHint: "الأعمدة: email, owner_name, interest, qualification. الصف تجريبي وموسوم «لا تتواصل». راجع الملف قبل الاستيراد.",
     dailyLimit: "الحد اليومي للإرسال",
     dailyLimitHint: "الحد الأقصى لعدد الرسائل المرسلة يوميًا لهذه الحملة.",
     sentToday: "أُرسلت اليوم",
@@ -525,7 +525,7 @@ const EXTRA = {
     qualificationUpdated: "تم تحديث التصنيف",
   },
   ru: {
-    downloadTemplate: "Скачать шаблон CSV", templateHint: "Столбцы: email, owner_name, interest, qualification. Строка вымышленная и помечена «не связываться». Проверьте файл перед импортом.",
+    downloadTemplate: "Скачать шаблон CSV", downloadTemplateXlsx: "Скачать шаблон XLSX", importFormats: "Допустимые форматы: CSV UTF-8 или XLSX · не более 2 МБ · не более 5000 строк · обязательные поля: email (обязательно), owner_name, interest, qualification.", templateHint: "Столбцы: email, owner_name, interest, qualification. Строка вымышленная и помечена «не связываться». Проверьте файл перед импортом.",
     dailyLimit: "Дневной лимит отправки",
     dailyLimitHint: "Максимальное число писем в день для этой кампании.",
     sentToday: "отправлено сегодня",
@@ -559,7 +559,7 @@ const EXTRA = {
     qualificationUpdated: "Квалификация обновлена",
   },
   uk: {
-    downloadTemplate: "Завантажити шаблон CSV", templateHint: "Стовпці: email, owner_name, interest, qualification. Рядок вигаданий і позначений «не зв’язуватися». Перевірте файл перед імпортом.",
+    downloadTemplate: "Завантажити шаблон CSV", downloadTemplateXlsx: "Завантажити шаблон XLSX", importFormats: "Допустимі формати: CSV UTF-8 або XLSX · не більше 2 МБ · не більше 5000 рядків · обов'язкові поля: email (обов'язково), owner_name, interest, qualification.", templateHint: "Стовпці: email, owner_name, interest, qualification. Рядок вигаданий і позначений «не зв’язуватися». Перевірте файл перед імпортом.",
     dailyLimit: "Денний ліміт надсилання",
     dailyLimitHint: "Максимальна кількість листів на день для цієї кампанії.",
     sentToday: "надіслано сьогодні",
@@ -895,7 +895,9 @@ export default function AdminProspectionModule() {
                 </label>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <a href="/templates/prospection-import-modele.csv" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplate}</a>
+                  <a href="/templates/prospection-import-modele.xlsx" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplateXlsx}</a>
                   <span className="max-w-3xl text-paper/55">{copy.templateHint}</span>
+                  <span className="w-full text-paper/55">{copy.importFormats}</span>
                 </div>
                 {sheet && (
                   <>

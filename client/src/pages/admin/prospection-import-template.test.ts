@@ -19,3 +19,20 @@ describe("prospecting CSV template", () => {
     expect(result.contacts[0]?.qualification).toBe("do_not_contact");
   });
 });
+
+describe("prospecting XLSX template", () => {
+  it("ships an equivalent workbook with headers, fictional example and Instructions sheet", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { default: readXlsxFile } = await import("read-excel-file/node");
+    const path = new URL("../../../public/templates/prospection-import-modele.xlsx", import.meta.url);
+    const buffer = readFileSync(path);
+    expect(buffer.length).toBeGreaterThan(1000);
+    const sheets = await readXlsxFile(buffer);
+    expect(sheets.map((s) => s.sheet)).toEqual(["Contacts", "Instructions"]);
+    const rows = sheets[0]!.data;
+    expect(rows[0]).toEqual(["email", "owner_name", "interest", "qualification"]);
+    expect(rows[1]?.[0]).toBe("demo@example.invalid");
+    expect(rows[1]?.[3]).toBe("do_not_contact");
+    expect(sheets[1]!.data.flat().join(" ")).toContain("2 Mo");
+  });
+});
