@@ -73,3 +73,75 @@ export function mapRows(
   }
   return { contacts, invalid, duplicates };
 }
+
+export type ImportIssue = {
+  /** Numéro de ligne dans le fichier (en-tête = ligne 1). */
+  line: number;
+  email: string;
+  reason: "invalid_email" | "duplicate" | "conflicting_qualification";
+};
+
+export type ImportValidation = {
+  contacts: ImportRow[];
+  issues: ImportIssue[];
+  invalid: number;
+  duplicates: number;
+};
+
+const KNOWN_QUALIFICATIONS = new Set(["client", "in_progress", "prospect", "do_not_contact"]);
+
+/** Valide chaque ligne et renvoie les contacts retenus + les lignes écartées avec leur motif. */
+export function validateRows(
+  rows: Record<string, string>[],
+  mapping: { email: string; owner: string; interest: string; qualification?: string },
+): ImportValidation {
+  const seen = new Map<string, ImportRow>();
+  const contacts: ImportRow[] = [];
+  const issues: ImportIssue[] = [];
+  let invalid = 0;
+  let duplicates = 0;
+  rows.forEach((row, index) => {
+    const line = index + 2;
+    const email = (row[mapping.email] ?? "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      invalid += 1;
+      issues.push({ line, email, reason: "invalid_email" });
+      return;
+    }
+    const rawQualification = mapping.qualification ? (row[mapping.qualification] ?? "").trim().slice(0, 80) : "";
+    const qualification = rawQualification || null;
+    if (qualification && !KNOWN_QUALIFICATIONS.has(qualification)) {
+      invalid += 1;
+      issues.push({ line, email, reason: "invalid_email" });
+      return;
+    }
+    const previous = seen.get(email);
+    if (previous) {
+      duplicates += 1;
+      if (qualification && previous.qualification !== qualification) {
+        previous.qualification = "do_not_contact";
+        issues.push({ line, email, reason: "conflicting_qualification" });
+      } else {
+        issues.push({ line, email, reason: "duplicate" });
+      }
+      return;
+    }
+    const contact: ImportRow = {
+      email,
+      ownerName: (row[mapping.owner] ?? "").trim().slice(0, 160) || null,
+      interest: (row[mapping.interest] ?? "").trim().slice(0, 200) || null,
+      qualification,
+    };
+    seen.set(email, contact);
+    contacts.push(contact);
+  });
+  return { contacts, issues, invalid, duplicates };
+}
+
+/** Construit le rapport CSV des lignes écartées (RFC 4180). */
+export function buildImportReportCsv(issues: ImportIssue[]): string {
+  const cell = (value: string) => (/[",\r\n]/.test(value) ? '"' + value.replace(/"/g, '""') + '"' : value);
+  const lines = ["line,email,reason"];
+  for (const issue of issues) lines.push([String(issue.line), cell(issue.email), issue.reason].join(","));
+  return lines.join("\n") + "\n";
+}

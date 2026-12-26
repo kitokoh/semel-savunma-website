@@ -36,3 +36,29 @@ describe("prospecting XLSX template", () => {
     expect(sheets[1]!.data.flat().join(" ")).toContain("2 Mo");
   });
 });
+
+describe("prospecting import validation", () => {
+  it("reports each skipped row with a line number and reason, and builds a CSV report", async () => {
+    const { validateRows, buildImportReportCsv } = await import("./prospection-import");
+    const mapping = { email: "email", owner: "owner_name", interest: "interest", qualification: "qualification" };
+    const rows = [
+      { email: "a@example.invalid", owner_name: "A", interest: "x", qualification: "prospect" },
+      { email: "not-an-email", owner_name: "B", interest: "x", qualification: "" },
+      { email: "a@example.invalid", owner_name: "A", interest: "x", qualification: "prospect" },
+      { email: "c@example.invalid", owner_name: "C", interest: "x", qualification: "inconnue" },
+      { email: "d@example.invalid", owner_name: "D", interest: "x", qualification: "client" },
+      { email: "d@example.invalid", owner_name: "D", interest: "x", qualification: "prospect" },
+    ];
+    const result = validateRows(rows, mapping);
+    expect(result.contacts.map((c) => c.email)).toEqual(["a@example.invalid", "d@example.invalid"]);
+    expect(result.contacts[1]?.qualification).toBe("do_not_contact");
+    expect(result.invalid).toBe(2);
+    expect(result.duplicates).toBe(2);
+    expect(result.issues.map((i) => [i.line, i.reason])).toEqual([
+      [3, "invalid_email"], [4, "duplicate"], [5, "invalid_email"], [7, "conflicting_qualification"],
+    ]);
+    const csv = buildImportReportCsv(result.issues);
+    expect(csv.split("\n")[0]).toBe("line,email,reason");
+    expect(csv).toContain("3,not-an-email,invalid_email");
+  });
+});
