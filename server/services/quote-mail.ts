@@ -126,6 +126,14 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
       ORDER BY p.id,pp.valid_from DESC,pp.created_at DESC,pp.id`)).rows;
     const mail = quoteMessage(job, prices);
     result = mail.result;
+    // Do not send a second customer email while even one requested line is
+    // unpriced. Keep the durable job visible to the admin and recheck later;
+    // the first receipt already told the customer the request was received.
+    if (job.stage === "reply" && mail.result === "waiting") {
+      await db.execute(sql`UPDATE quote_mail_queue SET lease=null,attempts=0,error_stage=null,
+        result='waiting',due_at=now()+interval '1 minute' WHERE ${owned}`);
+      return true;
+    }
     await deliver(mail.message);
   } catch {
     const failed = job.attempts >= 7;

@@ -18,12 +18,12 @@ const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 export default function AdminQuotes() {
   const { t, locale } = useI18n();
   const mail = {
-    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Suivi envoyé · à chiffrer","Traité manuellement","Échec d’envoi"],
-    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Update sent · needs pricing","Handled manually","Delivery failed"],
-    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Bilgi verildi · fiyat gerekli","Elle işlendi","Gönderilemedi"],
-    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Уведомление отправлено · нужны цены","Обработано вручную","Ошибка отправки"],
-    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Сповіщено · потрібні ціни","Опрацьовано вручну","Помилка надсилання"],
-    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم الإشعار · يلزم التسعير","تمت المعالجة يدويًا","تعذر الإرسال"],
+    fr:["Équipe","Client","Accusé en attente","Accusé envoyé · suivi prévu","Tarifs envoyés","Accusé envoyé · attente de tous les tarifs","Traité manuellement","Échec d’envoi"],
+    en:["Team","Customer","Receipt pending","Receipt sent · follow-up due","Prices sent","Receipt sent · waiting for all prices","Handled manually","Delivery failed"],
+    tr:["Ekip","Müşteri","Onay bekliyor","Onay gönderildi · takip zamanı","Fiyatlar gönderildi","Alındı bildirildi · tüm fiyatlar bekleniyor","Elle işlendi","Gönderilemedi"],
+    ru:["Отдел","Клиент","Ожидает отправки","Подтверждено · ответ в","Цены отправлены","Подтверждение отправлено · ожидаются все цены","Обработано вручную","Ошибка отправки"],
+    uk:["Відділ","Клієнт","Очікує надсилання","Підтверджено · відповідь о","Ціни надіслано","Підтвердження надіслано · очікуються всі ціни","Опрацьовано вручну","Помилка надсилання"],
+    ar:["الفريق","العميل","التأكيد قيد الانتظار","تم التأكيد · المتابعة في","تم إرسال الأسعار","تم إرسال التأكيد · بانتظار جميع الأسعار","تمت المعالجة يدويًا","تعذر الإرسال"],
   }[locale];
   const l = useSupportCopy();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
