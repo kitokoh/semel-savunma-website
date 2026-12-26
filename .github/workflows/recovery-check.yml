@@ -1,0 +1,112 @@
+name: SEMEL recovery and access checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recovery-check.yml']
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/recovery-check.yml
+      - scripts/backup-production.sh
+      - scripts/test-backup-restore-local.sh
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Restore synthetic database, shipment photos and media in isolation
+        run: |
+          set -euo pipefail
+          docker build -t recovery-test - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends restic python3 util-linux
+          USER postgres
+          DOCKER
+          docker run --rm --network none --entrypoint bash -v "$PWD/scripts:/fixture/scripts:ro" -v "$PWD/drizzle/migrations:/fixture/drizzle/migrations:ro" recovery-test \
+            /fixture/scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
+
+  verify:
+    needs: restore
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    concurrency:
+      group: semel-production
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify active deployment without exporting data
+        env:
+          DAILY: ${{ vars.PRODUCTION_BACKUPS_ENABLED }}
+          BACKUP_KEY_PRESENT: ${{ secrets.VPS_BACKUP_SSH_PRIVATE_KEY != '' }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          umask 077
+          sshdir="$(mktemp -d)"
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$sshdir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$sshdir/known_hosts"
+          unset VPS_SSH_PRIVATE_KEY VPS_KNOWN_HOSTS
+          if [[ "$DAILY" == true ]]; then echo SCHEDULE_ON; else echo SCHEDULE_OFF; fi
+          remote=(ssh -T -F /dev/null -i "$sshdir/key" -p "$VPS_SSH_PORT"
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null
+            -o UserKnownHostsFile="$sshdir/known_hosts" "$VPS_USER@$VPS_HOST")
+          ledger="$(timeout 90 "${remote[@]}" 'bash -s' < scripts/probe-production-ledger.sh 2>/dev/null)"
+          [[ "$ledger" == *:verified:* ]] && echo ARCHIVE_READABLE || echo ARCHIVE_UNCONFIRMED
+          report="$(timeout 60 "${remote[@]}" 'bash -s' 2>/dev/null <<'REMOTE'
+          set -euo pipefail
+          rev="$(readlink -f /opt/semel/current)"
+          [[ "$rev" =~ ^/opt/semel/releases/[a-f0-9]{40}$ ]]
+          cfg=ready
+          for f in config.sh restic-password rclone.conf; do
+            [[ -s "/opt/semel/backup/$f" ]] || cfg=incomplete
+          done
+          uid="$(docker exec semel-app-1 node -p 'process.env.SUPER_ADMIN_ID || ""')"
+          [[ "$uid" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || uid=''
+          flags="$(docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=8000' semel-db-1 sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
+          SELECT EXISTS(SELECT 1 FROM public.users WHERE id::text='$uid' AND role='admin'),
+            EXISTS(SELECT 1 FROM public.production_backup_control WHERE id=1 AND ready),
+            EXISTS(SELECT 1 FROM public.production_backup_control WHERE id=1 AND enabled),
+            EXISTS(SELECT 1 FROM public.production_backup_activity WHERE status='success' AND finished_at > now()-interval '36 hours');
+          SQL
+          )"
+          [[ "$(readlink -f /opt/semel/current)" == "$rev" ]]
+          printf '%s|%s' "$cfg" "$flags"
+          REMOTE
+          )"
+          [[ "$report" =~ ^(ready|incomplete)(\|[tf]){4}$ ]] || exit 1
+          IFS='|' read -r config role ready enabled recent <<< "$report"
+          [[ "$role" == t ]] && echo ADMIN_BINDING_VERIFIED || echo ADMIN_BINDING_UNCONFIRMED
+          if [[ "$config" == ready && "$ready" == t && "$BACKUP_KEY_PRESENT" == true ]]; then
+            echo BACKUP_PREREQUISITES_PRESENT
+          else
+            echo BACKUP_PREREQUISITES_UNCONFIRMED
+          fi
+          active="$(timeout 45 "${remote[@]}" 'python3 - /opt/semel/downloads/mobile' < scripts/check-retained-apks.py 2>/dev/null)"
+          [[ "$active" =~ ^[a-f0-9]{40}$ ]]
+          echo "Verified both active APK archives from $active"
+          node scripts/check-public-domains.mjs
+          [[ "$role" == t && "$ledger" == *:verified:* ]] || exit 1
+          if [[ "$DAILY" == true ]]; then
+            [[ "$BACKUP_KEY_PRESENT" == true && "$report" == 'ready|t|t|t|t' ]]
+          else
+            echo "::warning::Scheduled backup disabled. No off-site recovery proof."
+          fi
