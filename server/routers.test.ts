@@ -58,6 +58,8 @@ vi.mock("./db", () => ({
   saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
+  registerPushDevice: vi.fn(async () => ({ ok: true })),
+  unregisterPushDevice: vi.fn(async () => ({ ok: true })),
   writeAudit: vi.fn(),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
@@ -772,5 +774,39 @@ describe("release control permissions", () => {
   it("exposes the maintenance state and candidates to admins", async () => {
     const result = await makeCaller(admin).admin.releaseControl();
     expect(result).toMatchObject({ maintenance: { active: false }, candidates: [{ tag: "v2026.12.26-1" }] });
+  });
+});
+
+describe("push device registration isolation (#75)", () => {
+  const token = "fid-abcdefghijklmnopqrstuvwxyz0123456789";
+
+  it("refuses a Stock device for a customer without store access", async () => {
+    inventoryRole.mockResolvedValue(null);
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    inventoryRole.mockResolvedValue("viewer");
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("accepts a Stock device for a store operator or manager and for an admin", async () => {
+    const db = await import("./db");
+    for (const role of ["operator", "manager"]) {
+      inventoryRole.mockResolvedValue(role);
+      await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+        .resolves.toEqual({ ok: true });
+      expect(db.registerPushDevice).toHaveBeenLastCalledWith({ userId: "user-1", token, app: "stock" });
+    }
+    await expect(makeCaller(admin).auth.registerPushDevice({ token, app: "stock" }))
+      .resolves.toEqual({ ok: true });
+  });
+
+  it("accepts a Client device only for a customer account", async () => {
+    const db = await import("./db");
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "client" }))
+      .resolves.toEqual({ ok: true });
+    expect(db.registerPushDevice).toHaveBeenLastCalledWith({ userId: "user-1", token, app: "client" });
+    await expect(makeCaller(admin).auth.registerPushDevice({ token, app: "client" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

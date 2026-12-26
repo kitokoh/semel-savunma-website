@@ -33,7 +33,6 @@ class PushNotifications {
   static Future<void> bind(StockApi api) async {
     if (!Platform.isAndroid) return;
     try {
-      _api = api;
       if (!_firebaseReady) await _initializeFirebase();
       if (!_firebaseReady) return;
 
@@ -42,7 +41,12 @@ class PushNotifications {
         badge: true,
         sound: true,
       );
-      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+      if (settings.authorizationStatus == AuthorizationStatus.denied) {
+        // Refus de permission : aucun appareil n'est inscrit pour ce compte.
+        _api = null;
+        return;
+      }
+      _api = api;
 
       await _tokenSubscription?.cancel();
       _tokenSubscription = FirebaseMessaging.instance.onRegistered.listen((
@@ -108,6 +112,9 @@ class PushNotifications {
 
   static void _notify(RemoteMessage message, {required bool foreground}) {
     final api = _api;
+    // Aucune session ouverte : un message destiné au compte précédent ne doit
+    // ni s'afficher ni être acquitté sous un autre compte (#75).
+    if (api == null) return;
     final id = message.data['dispatchId'];
     if (api != null && appAudience == 'client' &&
         message.data['kind'] == 'announcement' && id is String) {
@@ -156,6 +163,9 @@ class PushNotifications {
     await _tokenSubscription?.cancel();
     _tokenSubscription = null;
     _api = null;
+    // Le message du compte précédent ne doit plus apparaître après la
+    // déconnexion ni être repris par le compte suivant (#75).
+    latestMessage.value = null;
     if (token != null) {
       try {
         await api.call(
@@ -166,10 +176,8 @@ class PushNotifications {
       } catch (_) {}
     }
     _token = null;
-    if (_firebaseReady) {
-      try {
-        await FirebaseMessaging.instance.unregister();
-      } catch (_) {}
-    }
+    // Ne pas appeler FirebaseMessaging.unregister() ici : il invaliderait le
+    // FID de l'installation et empêcherait la reconnexion de recevoir des
+    // notifications. Le retrait côté serveur suffit à cloisonner le compte.
   }
 }

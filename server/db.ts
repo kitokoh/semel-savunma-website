@@ -1832,10 +1832,23 @@ export async function listPushDevicesForUser(userId: string, app?: "client" | "s
     .where(and(eq(pushDevices.userId, userId), app ? eq(pushDevices.app, app) : undefined));
 }
 
+/**
+ * Appareils Stock devant recevoir les alertes de gestion : administrateurs et
+ * comptes explicitement autorisés au magasin (opérateur ou responsable).
+ * Un compte client sans accès magasin n'est jamais inclus, même s'il a
+ * enregistré un appareil avec l'application « stock ».
+ */
 export async function listAdminPushDevices() {
   return db.select({ id: pushDevices.id, token: pushDevices.token }).from(pushDevices)
     .innerJoin(users, eq(pushDevices.userId, users.id))
-    .where(and(eq(users.role, "admin"), eq(pushDevices.app, "stock")));
+    .leftJoin(inventoryAccess, eq(inventoryAccess.userId, users.id))
+    .where(and(
+      eq(pushDevices.app, "stock"),
+      or(
+        eq(users.role, "admin"),
+        inArray(inventoryAccess.role, ["operator", "manager"]),
+      ),
+    ));
 }
 
 export async function removePushDevicesById(ids: string[]) {
