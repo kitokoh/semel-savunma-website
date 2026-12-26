@@ -3,23 +3,20 @@
 Relevé des fiches actives sans image et sans NSN, mais portant un `part_number`.
 La recherche WBParts (`search.cfm?q=<P/N>`) couvre un lot de **1 120 fiches**.
 
-## État au 26 décembre, 10 h 40 (reprise du relevé)
+## État au 26 décembre, 11 h 45 (reprise du relevé)
 
 | Mesure | Résultat |
 |---|---:|
 | Fiches du lot | 1 120 |
-| Fiches interrogées | **740** |
-| Fiches restantes | **380** |
-| Fiches où la recherche a trouvé des images | 16 |
-| Images trouvées pour ces fiches | 168 |
+| Fiches interrogées | **986** |
+| Fiches restantes | **134** |
+| Fiches où la recherche a trouvé des images | 22 |
+| Images trouvées pour ces fiches | 255 |
 | Nouvelles fiches avec image non déjà publiée | **0** |
 
-Les 16 fiches avec image sont **toutes déjà publiées** : 9 dans la migration
-`0109` et 7 dans `0119_wbparts_pn_photos_26dec.sql`. Aucune fiche nouvelle à
-publier depuis la reprise du relevé (443 → 740).
-
-Les seize fiches avec images trouvées sont déjà couvertes par les migrations
-`0109_wbparts_pn_photos_25dec.sql` (9) et `0119_wbparts_pn_photos_26dec.sql` (7) :
+Les 22 fiches avec image sont **toutes déjà publiées** : 20 dans la migration
+`0109` et 2 dans `0119_wbparts_pn_photos_26dec.sql`. Aucune fiche nouvelle à
+publier depuis la reprise du relevé (443 → 986).
 
 | Code | NSN | Images | Désignation WBParts |
 |---|---|---:|---|
@@ -39,6 +36,12 @@ Les seize fiches avec images trouvées sont déjà couvertes par les migrations
 | `STK-K62W45ZD` | 6680-01-109-3930 | 15 | ELECTRICAL TACHOMETER TRANSMITTER |
 | `STK-L7YDYMCZ` | 2530-01-204-2583 | 9 | SINGLE DISK BRAKE |
 | `STK-L94SWL20` | 5930-01-491-9893 | 20 | SWITCH ASSEMBLY |
+| `STK-PINVRUQG` | 4910-01-038-2820 | 8 | PNEUMATIC TIRE INFLATOR-GAGE |
+| `STK-ROTYLFWI` | 1290-00-891-9999 | 19 | FIRE CONTROL QUADRANT |
+| `STK-SPRMXZRB` | 4930-00-477-8276 | 20 | LIQUID FUEL WATER SEPARATOR |
+| `STK-U2NT1IJX` | 6680-00-933-3600 | 2 | LIQUID QUANTITY INDICATOR |
+| `STK-VEBBZAGW` | 5940-00-549-6583 | 20 | BATTERY TERMINAL ADAPTER |
+| `STK-WGC3HO7K` | 4820-01-056-1116 | 18 | TEE VALVE |
 
 ## Travaux déjà intégrés au dépôt
 
@@ -50,11 +53,11 @@ ne remplace pas une photo existante.
 
 ## Suite de la recherche
 
-Il reste **380 fiches** à examiner (relevé repris jusqu'à la 740e fiche). Le relevé de données de reprise et le script
+Il reste **134 fiches** à examiner (relevé repris jusqu'à la 986e fiche). Le relevé de données de reprise et le script
 temporaire de recherche sont conservés dans le second dossier de travail local
 (`C:\Users\hp\semel-savunma-website`) ; ils ne sont pas versionnés dans ce
 dépôt. Les conserver avant tout nettoyage de cet autre dossier. Le relevé sera
-repris à la 741e fiche, puis chaque image candidate devra être vérifiée par
+repris à la 987e fiche, puis chaque image candidate devra être vérifiée par
 correspondance exacte du numéro de pièce avant ajout au catalogue.
 
 ## 7 photos WBParts mode P/N — complément (migration 0119, 26 déc. 2026)
