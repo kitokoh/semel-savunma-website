@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { communicationModels, communicationChannels, communicationLocales, getCommunicationTemplate,
   type CommunicationChannel, type CommunicationLocale, type CommunicationModel } from "@shared/admin-communication";
 import { AdminShell } from "./AdminDashboard";
+import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
 import CommunicationProcessPreview from "./CommunicationProcessPreview";
 import { playMailboxSound, unlockMailboxSound } from "./mailbox-alerts-sound";
 
@@ -221,6 +222,7 @@ export default function AdminCommunication() {
   }
 
   return <AdminShell>
+    <CommunicationWorkspaceNav active="workflow" />
     <p className="mb-4 text-sm text-paper/70">{c.intro}</p>
     <nav aria-label={t("adm.communication")} className="mb-4 flex flex-wrap gap-2">
       {tabs.map((value,index)=>{
