@@ -4,7 +4,8 @@ import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_
 import {
   acceptOfferByToken, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
   declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
-  markShipmentDelivered, publishOffer, requestOfferRevisionByToken, saveOfferDraft, updateOrderLine,
+  markShipmentDelivered, publishOffer, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
+  updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -135,6 +136,50 @@ export const commercialFlowRouter = router({
       customerMessage: z.string().max(2000).nullish(),
     }))
     .mutation(({ ctx, input }) => changeLineTargetDate({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  // ── Prévisualisation, envoi groupé isolé, après-vente ─────────────────────
+  previewOffer: adminProcedure
+    .input(z.object({
+      reference: z.string().max(80),
+      customerName: z.string().max(160),
+      customerEmail: z.email().max(254),
+      customerCompany: z.string().max(160).nullish(),
+      customerAddress: z.string().max(500).nullish(),
+      locale,
+      currency,
+      lines: z.array(offerLineInput).min(1).max(50),
+      shippingAmount: money.nullish(),
+      taxAmount: money.nullish(),
+      validUntil: z.iso.date().nullish(),
+      customerMessage: z.string().max(4000).nullish(),
+    }))
+    .query(({ input }) => previewOfferModel(input)),
+
+  publishOfferBatch: adminProcedure
+    .input(z.object({ offerIds: z.array(z.uuid()).min(1).max(50) }))
+    .mutation(({ ctx, input }) => publishOfferBatch({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  afterSalesList: adminProcedure
+    .input(z.object({ orderId: z.uuid() }))
+    .query(({ input }) => listAfterSales(input.orderId)),
+
+  afterSalesCreate: adminProcedure
+    .input(z.object({
+      orderId: z.uuid(),
+      lineId: z.uuid().nullish(),
+      kind: z.enum(["return", "repair", "warranty", "complaint"]).default("return"),
+      message: z.string().max(2000).nullish(),
+      attachmentReference: z.string().max(500).nullish(),
+    }))
+    .mutation(({ ctx, input }) => createAfterSales({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  afterSalesUpdate: adminProcedure
+    .input(z.object({
+      id: z.uuid(),
+      status: z.enum(["open", "in_review", "resolved", "closed"]),
+      resolution: z.string().max(2000).nullish(),
+    }))
+    .mutation(({ ctx, input }) => updateAfterSales({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
   // ── Espace client connecté ────────────────────────────────────────────────
   mine: protectedProcedure.query(({ ctx }) => listDossiersForEmail(ctx.user.email ?? "")),

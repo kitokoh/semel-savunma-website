@@ -43,3 +43,86 @@ describe("parcours commercial — montants", () => {
     expect(totals.total).toBe("30.00");
   });
 });
+
+import { canAcceptOffer, computeOrderStatus, isLineTransitionAllowed, previewOfferModel } from "./commercial-flow";
+
+describe("parcours commercial — statut global et transitions", () => {
+  it("une commande mixte reste en cours tant qu'une ligne n'est pas livrée", () => {
+    expect(computeOrderStatus([
+      { quantity: 2, shippedQuantity: 2, deliveredQuantity: 2, status: "delivered" },
+      { quantity: 3, shippedQuantity: 1, deliveredQuantity: 0, status: "shipped" },
+    ])).toBe("partially_shipped");
+  });
+
+  it("toutes les lignes expédiées donnent le statut expédié", () => {
+    expect(computeOrderStatus([
+      { quantity: 2, shippedQuantity: 2, deliveredQuantity: 0, status: "shipped" },
+      { quantity: 1, shippedQuantity: 1, deliveredQuantity: 0, status: "shipped" },
+    ])).toBe("shipped");
+  });
+
+  it("toutes les lignes livrées donnent le statut livré", () => {
+    expect(computeOrderStatus([
+      { quantity: 2, shippedQuantity: 2, deliveredQuantity: 2, status: "delivered" },
+    ])).toBe("delivered");
+  });
+
+  it("une ligne en fabrication ne saute pas le contrôle qualité", () => {
+    expect(isLineTransitionAllowed("production", "in_production", "qc")).toBe(true);
+    expect(isLineTransitionAllowed("production", "in_production", "shipped")).toBe(false);
+    expect(isLineTransitionAllowed("production", "qc", "ready")).toBe(true);
+  });
+
+  it("une ligne stock peut être allouée puis expédiée", () => {
+    expect(isLineTransitionAllowed("stock", "pending", "allocated")).toBe(true);
+    expect(isLineTransitionAllowed("stock", "allocated", "shipped")).toBe(true);
+    expect(isLineTransitionAllowed("stock", "pending", "delivered")).toBe(false);
+  });
+});
+
+describe("parcours commercial — acceptation d'offre", () => {
+  const base = { status: "published", deliveryStatus: "sent", validUntil: "2027-01-31", isLatestRevision: true, today: "2026-12-26" };
+
+  it("accepte une offre publiée, envoyée, à jour et non expirée", () => {
+    expect(canAcceptOffer(base)).toEqual({ ok: true });
+  });
+
+  it("refuse une révision remplacée", () => {
+    expect(canAcceptOffer({ ...base, isLatestRevision: false })).toEqual({ ok: false, reason: "superseded" });
+  });
+
+  it("refuse une offre expirée", () => {
+    expect(canAcceptOffer({ ...base, validUntil: "2026-12-25" })).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("refuse une offre non envoyée", () => {
+    expect(canAcceptOffer({ ...base, deliveryStatus: "failed" })).toEqual({ ok: false, reason: "not_sent" });
+  });
+
+  it("refuse une offre déjà acceptée ou refusée", () => {
+    expect(canAcceptOffer({ ...base, status: "accepted" })).toEqual({ ok: false, reason: "status" });
+    expect(canAcceptOffer({ ...base, status: "declined" })).toEqual({ ok: false, reason: "status" });
+  });
+});
+
+describe("parcours commercial — prévisualisation", () => {
+  it("produit les totaux et libellés sans écrire en base", () => {
+    const model = previewOfferModel({
+      reference: "DOS-2026-ABC123",
+      customerName: "Client Test",
+      customerEmail: "client@example.test",
+      locale: "fr",
+      currency: "EUR",
+      lines: [
+        { productCode: "A-1", productName: "Filtre", quantity: 2, unitPrice: "12.50" },
+        { productCode: "B-2", productName: "Interrupteur", quantity: 1, unitPrice: "8.00" },
+      ],
+      shippingAmount: "15.00",
+      taxAmount: "5.00",
+    });
+    expect(model.subtotal).toBe("33.00");
+    expect(model.total).toBe("53.00");
+    expect(model.lines[0]?.lineTotal).toBe("25.00");
+    expect(model.labels.total).toBe("Total");
+  });
+});

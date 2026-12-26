@@ -35,6 +35,7 @@ export default function AdminCommercialFlow() {
   const [offerMeta, setOfferMeta] = useState({ validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" });
   const [dateEdit, setDateEdit] = useState<{ lineId: string; newDate: string; reasonInternal: string; customerMessage: string } | null>(null);
   const [shipment, setShipment] = useState({ carrier: "", trackingNumber: "", proofReference: "" });
+  const [afterSales, setAfterSales] = useState({ lineId: "", kind: "return", message: "" });
 
   const list = trpc.commercialFlow.list.useQuery({});
   const detail = trpc.commercialFlow.get.useQuery({ id: openId ?? "" }, { enabled: Boolean(openId) });
@@ -74,6 +75,18 @@ export default function AdminCommercialFlow() {
   });
   const markDelivered = trpc.commercialFlow.markShipmentDelivered.useMutation({
     onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const afterSalesList = trpc.commercialFlow.afterSalesList.useQuery(
+    { orderId: dossier?.order?.id ?? "" },
+    { enabled: Boolean(dossier?.order?.id) },
+  );
+  const createAfterSales = trpc.commercialFlow.afterSalesCreate.useMutation({
+    onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void afterSalesList.refetch(); },
+    onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const updateAfterSales = trpc.commercialFlow.afterSalesUpdate.useMutation({
+    onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void afterSalesList.refetch(); },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const changeDate = trpc.commercialFlow.changeTargetDate.useMutation({
@@ -324,6 +337,44 @@ export default function AdminCommercialFlow() {
                       </li>
                     ))}
                   </ul>
+
+                  <div className="mt-3 border-t border-hairline pt-3">
+                    <h4 className="mb-2 text-sm font-semibold text-ink">{t("cf.afterSales")}</h4>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <select className="input" value={afterSales.lineId} onChange={(e) => setAfterSales({ ...afterSales, lineId: e.target.value })}>
+                        <option value="">—</option>
+                        {dossier.order.lines.map((line) => (
+                          <option key={line.id} value={line.id}>{line.productCode}</option>
+                        ))}
+                      </select>
+                      <select className="input" value={afterSales.kind} onChange={(e) => setAfterSales({ ...afterSales, kind: e.target.value })}>
+                        {["return", "repair", "warranty", "complaint"].map((k) => <option key={k} value={k}>{k}</option>)}
+                      </select>
+                      <input className="input" placeholder={t("cf.message")} value={afterSales.message} onChange={(e) => setAfterSales({ ...afterSales, message: e.target.value })} />
+                    </div>
+                    <button type="button" className="btn btn--ghost btn--sm mt-2" disabled={createAfterSales.isPending}
+                      onClick={() => createAfterSales.mutate({
+                        orderId: dossier.order!.id,
+                        lineId: afterSales.lineId || null,
+                        kind: afterSales.kind as "return" | "repair" | "warranty" | "complaint",
+                        message: afterSales.message || null,
+                      })}>
+                      {t("cf.addAfterSales")}
+                    </button>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      {(afterSalesList.data ?? []).map((row) => (
+                        <li key={row.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span>{row.kind} · {row.status} · {row.message ?? "—"}</span>
+                          {row.status !== "closed" && (
+                            <button type="button" className="btn btn--ghost btn--sm"
+                              onClick={() => updateAfterSales.mutate({ id: row.id, status: "closed" })}>
+                              {t("cf.close")}
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
 
                   <div className="mt-3 border-t border-hairline pt-3">
                     <h4 className="mb-2 text-sm font-semibold text-ink">{t("cf.shipment")}</h4>

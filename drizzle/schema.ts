@@ -1525,3 +1525,31 @@ export const commercialNotifications = pgTable(
     index("commercial_notifications_order_idx").on(t.orderId),
   ],
 );
+
+/** Après-vente rattachée à la même ligne de commande (#85). */
+export const commercialAfterSales = pgTable(
+  "commercial_after_sales",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => commercialOrders.id, { onDelete: "cascade" }),
+    lineId: uuid("line_id").references(() => commercialOrderLines.id, { onDelete: "set null" }),
+    /** return | repair | warranty | complaint */
+    kind: text("kind").notNull().default("return"),
+    message: text("message"),
+    attachmentReference: text("attachment_reference"),
+    /** open | in_review | resolved | closed */
+    status: text("status").notNull().default("open"),
+    resolution: text("resolution"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("commercial_after_sales_order_idx").on(t.orderId),
+    index("commercial_after_sales_line_idx").on(t.lineId),
+    index("commercial_after_sales_status_idx").on(t.status),
+  ],
+);

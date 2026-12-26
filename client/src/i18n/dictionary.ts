@@ -1246,6 +1246,8 @@ const tr = {
   "cf.lineShipped": "Sevk edildi",
   "cf.lineDelivered": "Teslim edildi",
   "cf.lineBackorder": "Beklemede (reliquat)",
+  "cf.afterSales": "Satış sonrası",
+  "cf.addAfterSales": "Talep ekle",
 };
 
 export type TranslationKey = keyof typeof tr;
@@ -2473,6 +2475,8 @@ const fr: Record<TranslationKey, string> = {
   "cf.lineShipped": "Expédié",
   "cf.lineDelivered": "Livré",
   "cf.lineBackorder": "Reliquat",
+  "cf.afterSales": "Après-vente",
+  "cf.addAfterSales": "Ajouter une demande",
 };
 
 const ar: Record<TranslationKey, string> = {
@@ -3698,6 +3702,8 @@ const ar: Record<TranslationKey, string> = {
   "cf.lineShipped": "مشحون",
   "cf.lineDelivered": "مُسلَّم",
   "cf.lineBackorder": "مؤجل",
+  "cf.afterSales": "خدمة ما بعد البيع",
+  "cf.addAfterSales": "إضافة طلب",
 };
 
 const en: Record<TranslationKey, string> = {
@@ -4923,6 +4929,8 @@ const en: Record<TranslationKey, string> = {
   "cf.lineShipped": "Shipped",
   "cf.lineDelivered": "Delivered",
   "cf.lineBackorder": "Backorder",
+  "cf.afterSales": "After-sales",
+  "cf.addAfterSales": "Add request",
 };
 
 const ru: Record<TranslationKey, string> = {
@@ -6148,6 +6156,8 @@ const ru: Record<TranslationKey, string> = {
   "cf.lineShipped": "Отгружено",
   "cf.lineDelivered": "Доставлено",
   "cf.lineBackorder": "Остаток",
+  "cf.afterSales": "Послепродажное обслуживание",
+  "cf.addAfterSales": "Добавить обращение",
 };
 
 import {ukStrings} from "./uk";

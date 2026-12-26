@@ -1223,4 +1223,6 @@ export const ukStrings = {
   "cf.lineShipped": "Отгружено",
   "cf.lineDelivered": "Доставлено",
   "cf.lineBackorder": "Остаток",
+  "cf.afterSales": "Післяпродажне обслуговування",
+  "cf.addAfterSales": "Додати звернення",
 } satisfies Record<TranslationKey,string>;

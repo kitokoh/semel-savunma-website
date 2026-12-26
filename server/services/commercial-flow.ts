@@ -15,6 +15,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
+  commercialAfterSales,
   commercialDateChanges,
   commercialDossierLines,
   commercialDossiers,
@@ -859,8 +860,13 @@ export async function updateOrderLine(input: {
   if (input.status && !(LINE_STATUSES as readonly string[]).includes(input.status)) {
     return { ok: false as const, error: "Statut de ligne invalide." };
   }
-  if (line.fulfillmentPath === "production" && input.status && !PRODUCTION_FLOW.includes(input.status)) {
-    return { ok: false as const, error: "Une ligne en fabrication suit : en production → contrôle qualité → prêt → expédié → livré." };
+  if (input.status && !isLineTransitionAllowed(line.fulfillmentPath, line.status, input.status)) {
+    return {
+      ok: false as const,
+      error: line.fulfillmentPath === "production"
+        ? "Une ligne en fabrication suit : en production → contrôle qualité → prêt → expédié → livré, une étape à la fois."
+        : "Une ligne sur stock suit : en attente → stock alloué → expédié → livré, une étape à la fois.",
+    };
   }
   const shipped = input.shippedQuantity ?? line.shippedQuantity;
   const delivered = input.deliveredQuantity ?? line.deliveredQuantity;
@@ -1118,4 +1124,194 @@ export async function linkLegacyDossier(input: {
     },
   });
   return { ok: true as const, dossier: updated };
+}
+
+// ── Prévisualisation, envoi groupé isolé, après-vente (#81/#85/#160) ─────────
+
+/** Prévisualisation du modèle d'offre : mêmes données que le PDF, sans envoi ni écriture. */
+export function previewOfferModel(input: {
+  reference: string;
+  customerName: string;
+  customerEmail: string;
+  customerCompany?: string | null;
+  customerAddress?: string | null;
+  locale?: string | null;
+  currency: string;
+  lines: Array<{ productCode: string; productName: string; quantity: number; unitPrice: string }>;
+  shippingAmount?: string | null;
+  taxAmount?: string | null;
+  validUntil?: string | null;
+  customerMessage?: string | null;
+}) {
+  const totals = offerTotals(input.lines, input.shippingAmount, input.taxAmount);
+  const c = copyFor(input.locale);
+  return {
+    reference: input.reference,
+    locale: normalizeLocale(input.locale),
+    currency: input.currency,
+    subtotal: totals.subtotal,
+    total: totals.total,
+    validUntil: input.validUntil ?? null,
+    customerMessage: input.customerMessage ?? null,
+    labels: {
+      offer: c.offer, reference: c.reference, customer: c.customer, code: c.code,
+      product: c.product, quantity: c.quantity, unitPrice: c.unitPrice,
+      lineTotal: c.lineTotal, total: c.total, validUntil: c.validUntil,
+      shipping: c.shipping, tax: c.tax,
+    },
+    lines: input.lines.map((line) => ({
+      ...line,
+      lineTotal: formatCents(lineTotalCents(line.unitPrice, line.quantity)),
+    })),
+  };
+}
+
+/**
+ * Envoi groupé : chaque offre est traitée isolément (un échec n'interrompt pas
+ * les autres, aucun destinataire n'est mélangé). Le résultat par offre est
+ * journalisé dans `commercial_notifications`.
+ */
+export async function publishOfferBatch(input: {
+  offerIds: string[];
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const results: Array<{ offerId: string; ok: boolean; sent: boolean; detail: string | null; number?: string }> = [];
+  for (const offerId of input.offerIds) {
+    try {
+      const result = await publishOffer({ offerId, actorId: input.actorId, actorEmail: input.actorEmail });
+      results.push({
+        offerId,
+        ok: result.ok,
+        sent: "sent" in result ? Boolean(result.sent) : false,
+        detail: "detail" in result ? (result.detail ?? null) : ("error" in result ? result.error : null),
+        number: "number" in result ? result.number : undefined,
+      });
+    } catch (error) {
+      results.push({
+        offerId, ok: false, sent: false,
+        detail: error instanceof Error ? error.message : "Erreur inattendue.",
+      });
+    }
+  }
+  return {
+    total: results.length,
+    sent: results.filter((r) => r.sent).length,
+    failed: results.filter((r) => !r.sent).length,
+    results,
+  };
+}
+
+export async function createAfterSales(input: {
+  orderId: string;
+  lineId?: string | null;
+  kind?: "return" | "repair" | "warranty" | "complaint";
+  message?: string | null;
+  attachmentReference?: string | null;
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const [order] = await db.select().from(commercialOrders).where(eq(commercialOrders.id, input.orderId)).limit(1);
+  if (!order) return { ok: false as const, error: "Commande introuvable." };
+  if (input.lineId) {
+    const [line] = await db.select().from(commercialOrderLines).where(eq(commercialOrderLines.id, input.lineId)).limit(1);
+    if (!line || line.orderId !== order.id) return { ok: false as const, error: "Ligne de commande introuvable." };
+  }
+  const [row] = await db.insert(commercialAfterSales).values({
+    orderId: order.id,
+    lineId: input.lineId ?? null,
+    kind: input.kind ?? "return",
+    message: input.message ?? null,
+    attachmentReference: input.attachmentReference ?? null,
+    status: "open",
+    createdBy: input.actorId,
+  }).returning();
+  await db.insert(commercialOrderEvents).values({
+    orderId: order.id, lineId: input.lineId ?? null, type: "after_sales", status: "open",
+    note: input.message ?? null, actorId: input.actorId, actorEmail: input.actorEmail ?? null,
+  });
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_order.after_sales_created",
+    entity: "commercial_after_sales", entityId: row.id,
+    after: { kind: row.kind, lineId: row.lineId },
+  });
+  return { ok: true as const, afterSales: row };
+}
+
+export async function updateAfterSales(input: {
+  id: string;
+  status: "open" | "in_review" | "resolved" | "closed";
+  resolution?: string | null;
+  actorId: string;
+  actorEmail?: string | null;
+}) {
+  const [row] = await db.select().from(commercialAfterSales).where(eq(commercialAfterSales.id, input.id)).limit(1);
+  if (!row) return { ok: false as const, error: "Demande après-vente introuvable." };
+  const now = new Date();
+  const [updated] = await db.update(commercialAfterSales).set({
+    status: input.status,
+    resolution: input.resolution ?? row.resolution,
+    closedAt: input.status === "closed" ? now : null,
+    updatedAt: now,
+  }).where(eq(commercialAfterSales.id, row.id)).returning();
+  await db.insert(commercialOrderEvents).values({
+    orderId: row.orderId, lineId: row.lineId, type: "after_sales", status: input.status,
+    note: input.resolution ?? null, actorId: input.actorId, actorEmail: input.actorEmail ?? null,
+  });
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_order.after_sales_updated",
+    entity: "commercial_after_sales", entityId: row.id,
+    before: { status: row.status }, after: { status: input.status },
+  });
+  return { ok: true as const, afterSales: updated };
+}
+
+export async function listAfterSales(orderId: string) {
+  return db.select().from(commercialAfterSales)
+    .where(eq(commercialAfterSales.orderId, orderId))
+    .orderBy(desc(commercialAfterSales.createdAt));
+}
+
+// ── Fonctions pures (testables sans base) ────────────────────────────────────
+
+/** Statut global déduit des lignes : jamais bloqué par une ligne terminée. */
+export function computeOrderStatus(lines: Array<{ quantity: number; shippedQuantity: number; deliveredQuantity: number; status: string }>) {
+  if (!lines.length) return "confirmed";
+  const allDelivered = lines.every((line) => line.deliveredQuantity >= line.quantity);
+  const allShipped = lines.every((line) => line.shippedQuantity >= line.quantity);
+  const anyShipped = lines.some((line) => line.shippedQuantity > 0);
+  const anyProgress = lines.some((line) => line.status !== "pending");
+  return allDelivered ? "delivered"
+    : allShipped ? "shipped"
+      : anyShipped ? "partially_shipped"
+        : anyProgress ? "in_progress"
+          : "confirmed";
+}
+
+/** Une ligne en fabrication suit un ordre strict ; une ligne stock peut être allouée puis expédiée. */
+export function isLineTransitionAllowed(path: CommercialFulfillmentPath, from: string, to: string) {
+  if (from === to) return true;
+  const order = path === "production"
+    ? ["pending", "in_production", "qc", "ready", "shipped", "delivered"]
+    : ["pending", "allocated", "shipped", "delivered"];
+  const a = order.indexOf(from);
+  const b = order.indexOf(to);
+  if (a === -1 || b === -1) return false;
+  // Une seule étape à la fois : on ne saute ni le contrôle qualité ni l'allocation.
+  return b === a + 1;
+}
+
+/** Une offre n'est acceptable que si elle est publiée, envoyée, non expirée et la dernière révision. */
+export function canAcceptOffer(input: {
+  status: string;
+  deliveryStatus: string | null;
+  validUntil: string | null;
+  isLatestRevision: boolean;
+  today: string;
+}) {
+  if (input.status !== "published") return { ok: false as const, reason: "status" as const };
+  if (input.deliveryStatus !== "sent" && input.deliveryStatus !== "manual") return { ok: false as const, reason: "not_sent" as const };
+  if (!input.isLatestRevision) return { ok: false as const, reason: "superseded" as const };
+  if (input.validUntil && input.validUntil < input.today) return { ok: false as const, reason: "expired" as const };
+  return { ok: true as const };
 }
