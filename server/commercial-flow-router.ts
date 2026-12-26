@@ -4,7 +4,7 @@ import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_
 import { sendCustomerQuoteReceipt, sendQuoteNotification } from "./services/email";
 import { sendPushToAdmins } from "./services/fcm";
 import {
-  acceptOfferByToken, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
+  acceptOfferByToken, acceptOfferForCustomer, allocateStockForLine, changeLineTargetDate, createDossier, createShipment,
   createCustomerDossier,
   declineOfferByToken, getDossier, getOfferByToken, linkLegacyDossier, listDossiers, listDossiersForEmail,
   markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
@@ -280,6 +280,21 @@ export const commercialFlowRouter = router({
         }
         throw error;
       }
+    }),
+
+  acceptMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid() }))
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const result = await acceptOfferForCustomer({
+        offerId: input.offerId,
+        customerId: ctx.user.id,
+        email: ctx.user.email,
+        name: ctx.user.name?.trim() || ctx.user.email,
+        ip: clientIp(ctx),
+      });
+      if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
     }),
 
   // ── Public par jeton (lien envoyé au client) ──────────────────────────────

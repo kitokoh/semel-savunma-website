@@ -731,6 +731,26 @@ export async function getOfferByToken(token: string) {
 export async function acceptOfferByToken(input: { token: string; name: string; ip?: string | null }) {
   const found = await getOfferByToken(input.token);
   if (!found) return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
+  return acceptOfferRecord(found, input);
+}
+
+/** Account-scoped decision path used by the customer portal; never exposes a raw decision token. */
+export async function acceptOfferForCustomer(input: {
+  offerId: string; customerId: string; email: string; name: string; ip?: string | null;
+}) {
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
+  if (!offer) return { ok: false as const, error: "Offre introuvable." };
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
+  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) {
+    return { ok: false as const, error: "Offre introuvable." };
+  }
+  return acceptOfferRecord({ offer, dossier }, { name: input.name, ip: input.ip, actorId: input.customerId });
+}
+
+async function acceptOfferRecord(
+  found: { offer: typeof commercialOffers.$inferSelect; dossier: typeof commercialDossiers.$inferSelect },
+  input: { name: string; ip?: string | null; actorId?: string | null },
+) {
   const { offer, dossier } = found;
   if (offer.status === "accepted") {
     const order = await ensureOrderForAcceptedOffer(offer, dossier);
@@ -781,7 +801,7 @@ export async function acceptOfferByToken(input: { token: string; name: string; i
     reference: dossier.reference, step: "accepted", locale: "fr", orderId: dossier.id, customerName: dossier.customerName,
   }));
   await writeAudit({
-    actorId: null, actorEmail: dossier.customerEmail, action: "commercial_offer.accepted",
+    actorId: input.actorId ?? null, actorEmail: dossier.customerEmail, action: "commercial_offer.accepted",
     entity: "commercial_offer", entityId: offer.id,
     after: { name: input.name, ip: input.ip ?? null, revision: offer.revision, orderId: order?.id ?? null, teamNotified: teamMail.sent },
   });

@@ -110,6 +110,7 @@ type Dossier = {
   lines: Line[];
   docs: DocChip[];
   orderOfferHref?: string;
+  acceptOfferId?: string;
 };
 
 const FILTERS: { key: KindFilter; labelKey: "cli.dossierAll" | "cli.dossierRequests" | "cli.dossierOffers" | "cli.dossierOrders" }[] = [
@@ -143,6 +144,12 @@ export default function ClientDossiers() {
   const utils = trpc.useUtils();
   const [filter, setFilter] = useState<KindFilter>("all");
   const [productCode, setProductCode] = useState<string | null>(null);
+  const acceptOffer = trpc.commercialFlow.acceptMine.useMutation({
+    onSuccess: () => {
+      void utils.commercialFlow.mine.invalidate();
+      void utils.customerOrders.mine.invalidate();
+    },
+  });
 
   const orders = trpc.orders.mine.useQuery();
   const requests = trpc.quotes.mineByEmail.useQuery(
@@ -322,6 +329,7 @@ export default function ClientDossiers() {
       status: row.order?.status ?? latestOffer?.status ?? row.status,
       kind: row.order ? "order" : latestOffer ? "offer" : "request",
       kindKey: row.order ? "cli.kindOrder" : latestOffer ? "cli.kindOffer" : "cli.kindRequest",
+      acceptOfferId: !row.order && latestOffer?.status === "published" ? latestOffer.id : undefined,
       lines: row.lines.map((line) => {
         const product = findProduct(line.productCode);
         return {
@@ -502,6 +510,16 @@ export default function ClientDossiers() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {dossier.acceptOfferId && (
+                      <button
+                        type="button"
+                        disabled={acceptOffer.isPending}
+                        onClick={() => acceptOffer.mutate({ offerId: dossier.acceptOfferId! })}
+                        className="btn btn--primary btn--sm"
+                      >
+                        {acceptOffer.isPending ? t("acc.submitting") : t("cf.accept")} <span className="arw">→</span>
+                      </button>
+                    )}
                     {dossier.orderOfferHref && (
                       <Link href={dossier.orderOfferHref} className="btn btn--primary btn--sm">
                         {t("cli.orderOffer")} <span className="arw">→</span>
@@ -514,6 +532,11 @@ export default function ClientDossiers() {
                     )}
                   </div>
                 </footer>
+                {acceptOffer.isError && dossier.acceptOfferId && (
+                  <p role="alert" className="border-t border-destructive/20 bg-destructive/5 px-4 py-2 text-sm text-destructive sm:px-5">
+                    {acceptOffer.error.message || t("adm.error")}
+                  </p>
+                )}
               </article>
             );
           })}

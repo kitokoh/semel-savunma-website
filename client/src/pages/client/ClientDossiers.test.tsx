@@ -18,9 +18,15 @@ vi.mock("@/_core/trpc", () => ({
     orders: { mine: { useQuery: () => ({ data: model.orders, isLoading: false, isError: false, isSuccess: true }) } },
     quotes: { mineByEmail: { useQuery: () => ({ data: model.requests, isLoading: false, isError: false, isSuccess: true }) } },
     customerOrders: { mine: { useQuery: () => ({ data: model.customerOrders, isLoading: false, isError: false, isSuccess: true }) } },
-    commercialFlow: { mine: { useQuery: () => ({ data: model.commercialDossiers, isLoading: false, isError: false, isSuccess: true }) } },
+    commercialFlow: {
+      mine: { useQuery: () => ({ data: model.commercialDossiers, isLoading: false, isError: false, isSuccess: true }) },
+      acceptMine: { useMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }) },
+    },
     products: { byCodes: { useQuery: () => ({ data: model.products, isLoading: false, isError: false }) } },
-    useUtils: () => ({ customerOrders: { myDocumentPdf: { fetch: async () => ({ pdf: "" }) } } }),
+    useUtils: () => ({
+      commercialFlow: { mine: { invalidate: vi.fn() } },
+      customerOrders: { mine: { invalidate: vi.fn() }, myDocumentPdf: { fetch: async () => ({ pdf: "" }) } },
+    }),
   },
 }));
 vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({ user: { email: "a@example.org" } }) }));
@@ -107,4 +113,18 @@ it("hides the order action for an expired offer and keeps its trace", () => {
   expect(html).toContain("DEV-2026-EXP999");
   expect(html).not.toContain("yeni-siparis?offer=q9");
   expect(html).toContain(DICTIONARIES.fr["cli.expired"]);
+});
+
+it("offers acceptance of a published unified offer from the authenticated portal", () => {
+  model.locale = "fr";
+  fill();
+  model.commercialDossiers = [{
+    id: "d1", reference: "DOS-2026-ABC123", status: "offered", currency: "EUR", createdAt: "2026-02-04T10:00:00Z",
+    lines: [{ id: "l1", productCode: "A-1", productName: "Filtre à huile", quantity: 2 }],
+    offers: [{ id: "offer-1", revision: 1, number: "OFF-2026-ABC123-R1", status: "published", currency: "EUR", total: "25.00", lines: [{ productCode: "A-1", unitPrice: "12.50" }] }],
+  }];
+  const html = renderToStaticMarkup(<ClientDossiers />);
+  expect(html).toContain(DICTIONARIES.fr["cf.accept"]);
+  expect(html).toContain("DOS-2026-ABC123");
+  expect(html).toContain("25.00 EUR");
 });
