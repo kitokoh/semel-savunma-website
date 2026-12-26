@@ -22,12 +22,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install PostgreSQL 17 and Restic
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends postgresql-17 restic
       - name: Restore synthetic database, shipment photos and media in isolation
-        run: bash scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
+        run: |
+          set -euo pipefail
+          docker build -t recovery-test - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends restic python3 util-linux
+          USER postgres
+          DOCKER
+          docker run --rm --network none --entrypoint bash -v "$PWD/scripts:/fixture/scripts:ro" recovery-test \
+            /fixture/scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
 
   verify:
     needs: restore
