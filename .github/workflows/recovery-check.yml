@@ -30,7 +30,7 @@ jobs:
           RUN apt-get update -qq && apt-get install -y --no-install-recommends restic python3 util-linux
           USER postgres
           DOCKER
-          docker run --rm --network none --entrypoint bash -v "$PWD/scripts:/fixture/scripts:ro" recovery-test \
+          docker run --rm --network none --entrypoint bash -v "$PWD/scripts:/fixture/scripts:ro" -v "$PWD/drizzle/migrations:/fixture/drizzle/migrations:ro" recovery-test \
             /fixture/scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
 
   verify:
