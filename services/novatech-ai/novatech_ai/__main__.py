@@ -35,6 +35,7 @@ def main():
     bench.add_argument("--min-free-mb",type=int,default=None)
     bench.add_argument("--output",default=None,help="Write the JSON report to this file")
     bench.add_argument("--summary",action="store_true",help="Print the per-language summary")
+    bench.add_argument("--require-language-screen",action="store_true",help="Fail on obvious untranslated/script/number regressions")
     pre = subs.add_parser("preflight")
     pre.add_argument("--backup",default=None,help="Backup archive to verify (optional)")
     subs.add_parser("worker")
@@ -69,7 +70,8 @@ def main():
             from pathlib import Path
             Path(args.output).write_text(text,encoding="utf-8")
         print(text)
-        if not report["automated_checks_passed"]:
+        if (not report["automated_checks_passed"] or
+                (args.require_language_screen and not report["language_screen"]["passed"])):
             raise SystemExit(1)
     elif args.command == "preflight":
         from .preflight import check_resources, check_config, check_backup_restore, rollback_plan

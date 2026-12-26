@@ -8,6 +8,8 @@ review every generated text for linguistic quality.
 from pathlib import Path
 from time import perf_counter
 from statistics import median
+import re
+import unicodedata
 from .contracts import LANGUAGES, parse_result, canonical
 from .provider import ProviderError
 
@@ -61,13 +63,65 @@ def benchmark(provider, max_seconds=120, min_free_mb=0, memory=available_mb, clo
         except (ValueError, TypeError):
             rows.append({"case": case, "status": "invalid_output"})
     durations = [r["seconds"] for r in rows if "seconds" in r]
-    return {"provider": provider.name, "model": provider.model, "case_count": len(CASES),
-            "completed": len(rows), "max_seconds_per_case": max_seconds,
+    report = {"provider": provider.name, "model": provider.model, "case_count": len(CASES),
+            "completed": len(rows), "max_seconds_per_case": max_seconds, "min_free_mb": min_free_mb,
             "median_seconds": median(durations) if durations else None,
             "automated_checks_passed": len(rows) == len(CASES) and all(r["status"] == "ok" for r in rows),
             "quality_validated": False,
             "notes": "Memory is host MemAvailable, not model peak RSS; review each result manually.",
             "cases": rows}
+    report["language_screen"] = screen_translation(report)
+    return report
+
+
+def _normalized_words(value):
+    return " ".join(re.findall(r"\w+", value.casefold()))
+
+
+def _number_tokens(value):
+    chars = []
+    for char in value:
+        try:
+            chars.append(str(unicodedata.decimal(char)))
+        except ValueError:
+            chars.append(char)
+    return {int(x) for x in re.findall(r"\d+", "".join(chars))}
+
+
+def screen_translation(report):
+    """Cheap regression screen on the fictional English translation fixtures.
+
+    This detects obvious verbatim copies, missing script and changed numbers.
+    It cannot assess grammar, terminology, fidelity or idiomatic language.
+    A passing screen is not linguistic approval.
+    """
+    rows = {row.get("case"):row for row in report.get("cases",[])}
+    failures = []
+    checked = 0
+    for case,operation,language,source in CASES:
+        if operation != "translate":
+            continue
+        checked += 1
+        row = rows.get(case,{})
+        text = (row.get("result") or {}).get("text","")
+        reasons = []
+        if row.get("status") != "ok" or not text:
+            reasons.append("missing_or_failed_result")
+        else:
+            if language != "en" and _normalized_words(source) in _normalized_words(text):
+                reasons.append("untranslated_source")
+            expected_script = {"ar":"ARABIC","ru":"CYRILLIC","uk":"CYRILLIC"}.get(language)
+            if expected_script:
+                letters = [char for char in text if char.isalpha()]
+                count = sum(expected_script in unicodedata.name(char,"") for char in letters)
+                if not letters or count/len(letters) < .60:
+                    reasons.append("unexpected_script")
+            if not {123,12,9} <= _number_tokens(text):
+                reasons.append("missing_fixture_numbers")
+        if reasons:
+            failures.append({"case":case,"reasons":reasons})
+    return {"checked":checked,"passed":not failures,"failures":failures,
+            "manual_review_required":True}
 
 
 def summarize(report, thresholds=None):
@@ -78,6 +132,9 @@ def summarize(report, thresholds=None):
     `quality_validated` flag stays False until a human signs off.
     """
     limits = dict(DEFAULT_THRESHOLDS)
+    for name in ("max_seconds_per_case","min_free_mb"):
+        if name in report:
+            limits[name] = report[name]
     if thresholds:
         limits.update(thresholds)
     rows = report.get("cases", [])
