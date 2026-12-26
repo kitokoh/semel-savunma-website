@@ -4,12 +4,12 @@ import { trpc } from "@/_core/trpc";
 import { Brand } from "@/components/SiteHeader";
 
 const COPY = {
-  fr: { title: "Accepter l'offre", intro: "Vérifiez les lignes ci-dessous puis confirmez votre acceptation.", name: "Votre nom complet", accept: "Accepter l'offre", accepting: "Envoi…", accepted: "Offre acceptée. Nous vous enverrons la proforma.", already: "Cette offre a déjà été acceptée.", invalid: "Lien invalide ou expiré.", total: "Total", valid: "Valable jusqu'au", ref: "Référence", qty: "Qté", unit: "P.U.", subtotal: "Sous-total" },
-  en: { title: "Accept the offer", intro: "Review the lines below and confirm your acceptance.", name: "Your full name", accept: "Accept the offer", accepting: "Sending…", accepted: "Offer accepted. We will send you the proforma.", already: "This offer has already been accepted.", invalid: "Invalid or expired link.", total: "Total", valid: "Valid until", ref: "Reference", qty: "Qty", unit: "Unit price", subtotal: "Subtotal" },
-  tr: { title: "Teklifi kabul et", intro: "Aşağıdaki satırları kontrol edip kabulünüzü onaylayın.", name: "Adınız soyadınız", accept: "Teklifi kabul et", accepting: "Gönderiliyor…", accepted: "Teklif kabul edildi. Proformayı göndereceğiz.", already: "Bu teklif zaten kabul edildi.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", valid: "Geçerlilik tarihi", ref: "Referans", qty: "Adet", unit: "Birim fiyat", subtotal: "Ara toplam" },
-  ar: { title: "قبول العرض", intro: "راجع البنود أدناه ثم أكّد قبولك.", name: "اسمك الكامل", accept: "قبول العرض", accepting: "جارٍ الإرسال…", accepted: "تم قبول العرض. سنرسل لك الفاتورة المبدئية.", already: "تم قبول هذا العرض بالفعل.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", valid: "صالح حتى", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة", subtotal: "الإجمالي الفرعي" },
-  ru: { title: "Принять предложение", intro: "Проверьте позиции ниже и подтвердите принятие.", name: "Ваше полное имя", accept: "Принять предложение", accepting: "Отправка…", accepted: "Предложение принято. Мы отправим вам проформу.", already: "Это предложение уже принято.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", valid: "Действует до", ref: "Артикул", qty: "Кол-во", unit: "Цена", subtotal: "Сумма позиции" },
-  uk: { title: "Прийняти пропозицію", intro: "Перевірте позиції нижче та підтвердьте прийняття.", name: "Ваше повне ім'я", accept: "Прийняти пропозицію", accepting: "Надсилання…", accepted: "Пропозицію прийнято. Ми надішлемо вам проформу.", already: "Цю пропозицію вже прийнято.", invalid: "Недійсне або прострочене посилання.", total: "Разом", valid: "Дійсна до", ref: "Артикул", qty: "К-сть", unit: "Ціна", subtotal: "Сума позиції" },
+  fr: { title: "Accepter l'offre", intro: "Vérifiez les lignes ci-dessous puis confirmez votre acceptation.", name: "Votre nom complet", accept: "Accepter l'offre", accepting: "Envoi…", accepted: "Offre acceptée. Nous vous enverrons la proforma.", already: "Cette offre a déjà été acceptée.", expired: "Cette offre a expiré. Contactez-nous pour recevoir une offre actualisée.", invalid: "Lien invalide ou expiré.", total: "Total", valid: "Valable jusqu'au", ref: "Référence", qty: "Qté", unit: "P.U.", subtotal: "Sous-total" },
+  en: { title: "Accept the offer", intro: "Review the lines below and confirm your acceptance.", name: "Your full name", accept: "Accept the offer", accepting: "Sending…", accepted: "Offer accepted. We will send you the proforma.", already: "This offer has already been accepted.", expired: "This offer has expired. Contact us for an updated quotation.", invalid: "Invalid or expired link.", total: "Total", valid: "Valid until", ref: "Reference", qty: "Qty", unit: "Unit price", subtotal: "Subtotal" },
+  tr: { title: "Teklifi kabul et", intro: "Aşağıdaki satırları kontrol edip kabulünüzü onaylayın.", name: "Adınız soyadınız", accept: "Teklifi kabul et", accepting: "Gönderiliyor…", accepted: "Teklif kabul edildi. Proformayı göndereceğiz.", already: "Bu teklif zaten kabul edildi.", expired: "Bu teklifin süresi doldu. Güncel bir teklif için bizimle iletişime geçin.", invalid: "Geçersiz veya süresi dolmuş bağlantı.", total: "Toplam", valid: "Geçerlilik tarihi", ref: "Referans", qty: "Adet", unit: "Birim fiyat", subtotal: "Ara toplam" },
+  ar: { title: "قبول العرض", intro: "راجع البنود أدناه ثم أكّد قبولك.", name: "اسمك الكامل", accept: "قبول العرض", accepting: "جارٍ الإرسال…", accepted: "تم قبول العرض. سنرسل لك الفاتورة المبدئية.", already: "تم قبول هذا العرض بالفعل.", expired: "انتهت صلاحية هذا العرض. تواصل معنا للحصول على عرض محدّث.", invalid: "رابط غير صالح أو منتهي.", total: "الإجمالي", valid: "صالح حتى", ref: "المرجع", qty: "الكمية", unit: "سعر الوحدة", subtotal: "الإجمالي الفرعي" },
+  ru: { title: "Принять предложение", intro: "Проверьте позиции ниже и подтвердите принятие.", name: "Ваше полное имя", accept: "Принять предложение", accepting: "Отправка…", accepted: "Предложение принято. Мы отправим вам проформу.", already: "Это предложение уже принято.", expired: "Срок действия предложения истёк. Свяжитесь с нами, чтобы получить обновлённое предложение.", invalid: "Недействительная или просроченная ссылка.", total: "Итого", valid: "Действует до", ref: "Артикул", qty: "Кол-во", unit: "Цена", subtotal: "Сумма позиции" },
+  uk: { title: "Прийняти пропозицію", intro: "Перевірте позиції нижче та підтвердьте прийняття.", name: "Ваше повне ім'я", accept: "Прийняти пропозицію", accepting: "Надсилання…", accepted: "Пропозицію прийнято. Ми надішлемо вам проформу.", already: "Цю пропозицію вже прийнято.", expired: "Строк дії пропозиції минув. Зв’яжіться з нами, щоб отримати оновлену пропозицію.", invalid: "Недійсне або прострочене посилання.", total: "Разом", valid: "Дійсна до", ref: "Артикул", qty: "К-сть", unit: "Ціна", subtotal: "Сума позиції" },
 } as const;
 
 function lineTotal(unitPrice: string, quantity: number) {
@@ -39,6 +39,8 @@ export default function OfferAccept() {
   const total = d.order.items.reduce((s, l) => s + BigInt(lineTotal(l.unitPrice, l.quantity).replace(".", "")), 0n);
   const fallbackTotal = `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
   const already = Boolean(d.acceptedAt) || done;
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
+  const expired = Boolean(d.validUntil && d.validUntil < today);
 
   return (
     <main className="mx-auto max-w-2xl p-8 text-paper">
@@ -64,6 +66,8 @@ export default function OfferAccept() {
 
       {already ? (
         <p className="mt-6 border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">{d.acceptedAt ? c.already : c.accepted}</p>
+      ) : expired ? (
+        <p className="mt-6 border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">{c.expired}</p>
       ) : (
         <form className="mt-6 grid gap-3" onSubmit={(e) => { e.preventDefault(); setError(null); accept.mutate({ token, name }); }}>
           <label className="text-xs text-paper/60">{c.name}
