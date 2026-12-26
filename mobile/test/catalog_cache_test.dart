@@ -138,4 +138,31 @@ void main() {
     ]);
     expect(await cache.findByCode('SEM-777'), isNotNull);
   });
+
+  test('retrouve une pièce par sa référence alternative hors ligne', () async {
+    await cache.upsertAll([
+      {
+        'id': '1',
+        'code': 'SEM-001',
+        'nameFr': 'Filtre à huile',
+        'alternates': ['ALT-9001', 'OLD-42'],
+      },
+    ]);
+
+    final hit = await cache.findByCode('alt-9001');
+    expect(hit, isNotNull);
+    expect(hit!['code'], 'SEM-001');
+    expect(hit['alternates'], ['ALT-9001', 'OLD-42']);
+    expect((await cache.search('old-42')).single['code'], 'SEM-001');
+  });
+
+  test('une mise à jour partielle conserve les références alternatives', () async {
+    await cache.upsertAll([
+      {'id': '1', 'code': 'SEM-001', 'alternates': ['ALT-9001']},
+    ]);
+    await cache.upsertAll([
+      {'id': '1', 'code': 'SEM-001', 'nameFr': 'Filtre à huile'},
+    ]);
+    expect(await cache.findByCode('ALT-9001'), isNotNull);
+  });
 }
