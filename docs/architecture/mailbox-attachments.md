@@ -13,7 +13,16 @@ document est inoffensif.
 Les messages Reçus et Envoyés affichent la liste des pièces acceptées.
 Le navigateur ne charge pas de prévisualisation, d’image distante
 ou de pièce jointe en arrière-plan : **Télécharger** récupère un seul
-fichier en binaire depuis le VDS. Le nom est assaini. Les pièces
+fichier en binaire depuis le VDS. Le nom est assaini. Une empreinte SHA-256
+de chaque pièce jointe est calculée par le pont local lors de l’ouverture
+du message ; elle ne quitte pas le portail authentifié. L’API compare les
+octets décodés et le nom, type, taille et index à la pièce explicitement
+sélectionnée. Un fichier remplacé à taille égale ou une réponse non
+canonique sont refusés ; actualiser le message plutôt que réessayer sans
+vérification. Ce contrôle ne remplace ni l’authentification de l’expéditeur
+ni l’analyse antivirus. Les anciennes archives SQLite sont revalidées
+dans les limites habituelles ; un contenu invalide est inaccessible,
+mais le texte du message reste lisible. Les pièces
 jointes ou contenus intégrés incompatibles, surdimensionnés ou en
 excès ne peuvent pas être ouverts dans Mailbox ; la lecture du texte
 reste disponible. Les fichiers au-delà des limites de Mailbox peuvent
@@ -59,7 +68,12 @@ individuel sont réservés aux administrateurs authentifiés.
   de cet envoi ; en cas de remise incertaine, les règles de non-duplication
   restent en vigueur. Il n’y a pas de reprise des anciens messages
   envoyés ni de copie hors site supplémentaire.
-- Déployer ensemble l’application et le nouveau pont. L’application
+- Déployer le nouveau pont avec l’application (pont en premier si les
+  composants sont mis à jour séparément). Pendant un décalage de versions,
+  les métadonnées sans empreinte sont affichées mais le bouton de téléchargement
+  est désactivé avec une indication explicite ; un ancien navigateur doit
+  actualiser la page. Aucun changement de protocole d’envoi ni de limites.
+  L’application
   vérifie que le pont supporte les pièces jointes **avant** une remise
   avec fichier : une ancienne version du pont ne peut pas les supprimer
   silencieusement. L’envoi sans fichier reste inchangé.

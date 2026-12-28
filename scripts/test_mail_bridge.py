@@ -1,5 +1,7 @@
 import base64
 import csv
+import hashlib
+import json
 import os
 import tempfile
 import io
@@ -44,6 +46,67 @@ class MailTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.call("contactsCreate", email=invalid)
         self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 1)
+
+    def test_history_import_preview_deduplicates_and_never_changes_existing_contacts(self):
+        existing = "existing@example.com"
+        self.call("contactsCreate", email=existing)
+        before = self.call("contactsList", state="all")["data"][0]
+        source = ('email,first_seen_utc,last_seen_utc,last_received_utc,last_sent_utc,received_headers,sent_headers,qualification\n'
+                  'NEW@example.com,2026-01-01T00:00:00Z,2026-01-10T00:00:00Z,2026-01-08T00:00:00Z,2026-01-09T00:00:00Z,4,2,à examiner\n'
+                  'new@example.com,2026-01-02T00:00:00Z,2026-01-12T00:00:00Z,2026-01-11T00:00:00Z,2026-01-09T00:00:00Z,5,3,à examiner\n'
+                  'existing@example.com,2025-01-01T00:00:00Z,,,,1,0,à examiner\n'
+                  'info@semelsavunma.com.tr,,,,,,,à examiner\n')
+        preview = self.call("contactsImportPreview", name="old-contacts.csv", content=source)
+        self.assertEqual((preview["total"], preview["new"], preview["existing"], preview["invalid"], preview["duplicates"]),
+                         (2, 1, 1, 1, 1))
+        self.assertEqual(self.db.execute("select count(*) from contact_import_batches").fetchone()[0], 0)
+        result = self.call("contactsImport", name="old-contacts.csv", content=source, actor="admin-fixture")
+        self.assertEqual(result["new"], 1)
+        self.assertTrue(result["batch_id"])
+        rows = {row["email"]: row for row in self.call("contactsList", state="all")["data"]}
+        self.assertEqual(set(rows), {existing, "new@example.com"})
+        self.assertEqual(rows[existing]["first_seen"], before["first_seen"])
+        self.assertEqual(rows["new@example.com"]["source"], "history_import")
+        self.assertEqual(rows["new@example.com"]["relationship"], "unknown")
+        self.assertEqual(rows["new@example.com"]["last_seen"], mail.import_timestamp("2026-01-12T00:00:00Z"))
+        self.assertEqual(rows["new@example.com"]["received"], mail.import_timestamp("2026-01-11T00:00:00Z"))
+        self.assertEqual(rows["new@example.com"]["sent"], mail.import_timestamp("2026-01-09T00:00:00Z"))
+        self.assertEqual((rows["new@example.com"]["received_count"], rows["new@example.com"]["sent_count"]), (5, 3))
+        repeated = self.call("contactsImport", name="old-contacts.csv", content=source, actor="admin-fixture")
+        self.assertTrue(repeated["already_imported"])
+        self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 2)
+
+    def test_history_import_undo_preserves_contact_changed_after_import(self):
+        source = "email;first_seen_utc\nnew@example.com;2026-01-01T00:00:00Z\n"
+        imported = self.call("contactsImport", name="contacts.csv", content=source, actor="admin-fixture")
+        self.assertEqual(imported["new"], 1)
+        self.call("contactsUpdate", email="new@example.com", status="reviewed", category="general", relationship="customer")
+        undone = self.call("contactsImportUndo", batch_id=imported["batch_id"])
+        self.assertEqual(undone, {"undone": True, "removed": 0, "kept": 1})
+        row = self.call("contactsList", state="all")["data"][0]
+        self.assertEqual((row["status"], row["relationship"]), ("reviewed", "customer"))
+
+    def test_history_import_undo_removes_only_untouched_imported_rows(self):
+        source = "BEGIN:VCARD\nVERSION:3.0\nEMAIL:new@example.com\nEND:VCARD\n"
+        imported = self.call("contactsImport", name="contacts.vcf", content=source, actor="admin-fixture")
+        self.assertEqual(imported["new"], 1)
+        undone = self.call("contactsImportUndo", batch_id=imported["batch_id"])
+        self.assertEqual(undone, {"undone": True, "removed": 1, "kept": 0})
+        self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 0)
+
+    def test_history_import_incomplete_rows_and_grouped_vcards(self):
+        csv = "\ufeffNom;Adresse électronique\nAndré;one@example.org\nIncomplet\n"
+        result = self.call("contactsImportPreview", name="export.csv", content=csv)
+        self.assertEqual((result["new"], result["invalid"]), (1, 1))
+        vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nitem1.EMAIL;TYPE=WORK:one@exam\r\n ple.org\r\nEMAILNOTE:ignore@example.org\r\nEND:VCARD\r\n"
+        result = self.call("contactsImportPreview", name="export.vcf", content=vcf)
+        self.assertEqual([row["email"] for row in result["rows"]], ["one@example.org"])
+
+    def test_history_import_rejects_missing_email_header_and_bad_batch_id(self):
+        with self.assertRaisesRegex(ValueError, "CONTACT_IMPORT_HEADERS"):
+            self.call("contactsImportPreview", name="wrong.csv", content="name,phone\nExample,123\n")
+        with self.assertRaises(ValueError):
+            self.call("contactsImportUndo", batch_id="not-a-batch")
 
     def test_inbox(self):
         f = mail.MAIL / "info/new/example"
@@ -308,7 +371,8 @@ class MailTests(unittest.TestCase):
         self.assertNotIn("attachments", summary)
         detail = self.call("read", id=summary["id"])
         self.assertEqual(detail["text"].strip(), "Please review the agenda.")
-        self.assertEqual(detail["attachments"], [{"index":0,"name":"agenda.txt","mime":"text/plain","size":13}])
+        self.assertEqual(detail["attachments"], [{"index":0,"name":"agenda.txt","mime":"text/plain","size":13,
+                                                  "sha256":hashlib.sha256(b"Monday agenda").hexdigest()}])
         self.assertTrue(detail["attachments_limited"])
         self.assertNotIn("Monday agenda", repr(detail))
         saved = self.call("downloadAttachment", id=summary["id"], index=0)
@@ -317,6 +381,77 @@ class MailTests(unittest.TestCase):
             self.call("downloadAttachment", account="contact", id=summary["id"], index=0)
         with self.assertRaises(FileNotFoundError):
             self.call("downloadAttachment", id=summary["id"], index=1)
+
+    def test_attachment_fingerprint_over_private_http_handler(self):
+        local_file = mail.MAIL / "info/new/fixture-http"
+
+        def fixture(content):
+            msg = mail.EmailMessage(policy=mail.policy.SMTP)
+            msg["From"], msg["To"], msg["Subject"] = "office@example.org", "info" + mail.DOMAIN, "Fixture"
+            msg.set_content("Synthetic notes.")
+            msg.add_attachment(content, maintype="text", subtype="plain", filename="notes.txt")
+            local_file.write_bytes(msg.as_bytes())
+
+        # Read the real HTTP handler with in-memory streams. No sockets or
+        # relay. Tests of the TypeScript router refuse the altered response.
+        def request(payload):
+            body = json.dumps(payload).encode()
+            handler = object.__new__(mail.Handler)
+            handler.server = SimpleNamespace(db=self.db)
+            handler.headers = {"Content-Length": str(len(body))}
+            handler.rfile = io.BytesIO(body)
+            handler.wfile = io.BytesIO()
+            with patch.object(handler, "send_response") as status, patch.object(handler, "send_header"), \
+                    patch.object(handler, "end_headers"):
+                handler.do_POST()
+                status.assert_called_once_with(200)
+            return json.loads(handler.wfile.getvalue())
+
+        fixture(b"abcd")
+        box = {"account": "info", "folder": "inbox"}
+        item = request({**box,"action":"list"})["data"][0]
+        detail = request({**box,"action":"read","id":item["id"]})
+        chosen = detail["attachments"][0]
+        self.assertEqual(chosen["sha256"], hashlib.sha256(b"abcd").hexdigest())
+        self.assertNotIn("base64", chosen)
+        # Fixed filename and same decoded byte count, but different content.
+        fixture(b"efgh")
+        changed = request({**box,"action":"read","id":item["id"]})["attachments"][0]
+        self.assertEqual(changed["size"], chosen["size"])
+        self.assertNotEqual(changed["sha256"], chosen["sha256"])
+        file = request({**box,"action":"downloadAttachment","id":item["id"],"index":0})
+        self.assertEqual(base64.b64decode(file["base64"]), b"efgh")
+        self.assertNotEqual(hashlib.sha256(base64.b64decode(file["base64"])).hexdigest(), chosen["sha256"])
+
+    def test_corrupt_archive_cannot_be_downloaded_but_text_remains_visible(self):
+        key = str(mail.uuid.uuid4())
+        self.db.execute("insert into sent values (?,?,?,?,?,?,?,?)",
+                        (key, "info", "2026-01-01T00:00:00Z", "fixture@example.org",
+                         "Agenda fixture", "Notes fictives", "FIXTURE", "queued"))
+        self.db.execute("insert into sent_attachments values (?,?,?,?,?)",
+                        (key, 0, "agenda.txt", "text/plain", b"Fixture"))
+        self.db.commit()
+        detail = self.call("read", folder="sent", id=key)
+        self.assertEqual(detail["attachments"][0]["sha256"], hashlib.sha256(b"Fixture").hexdigest())
+        self.assertEqual(self.call("downloadAttachment", folder="sent", id=key, index=0)["base64"],
+                         base64.b64encode(b"Fixture").decode())
+        for name, mime, content, ordinal in (
+            ("agenda.txt", "application/pdf", b"Fixture", 0),
+            ("../agenda.txt", "text/plain", b"Fixture", 0),
+            ("agenda.txt", "text/plain", b"\x00binary", 0),
+            ("agenda.txt", "text/plain", b"Fixture", 2),
+            ("agenda.txt", "text/plain", b"x" * (mail.ATTACHMENT_BYTES + 1), 0),
+        ):
+            with self.subTest(name=name,mime=mime,ordinal=ordinal):
+                self.db.execute("delete from sent_attachments where id=?", (key,))
+                self.db.execute("insert into sent_attachments values (?,?,?,?,?)", (key, ordinal, name, mime, content))
+                self.db.commit()
+                detail = self.call("read", folder="sent", id=key)
+                self.assertEqual(detail["text"], "Notes fictives")
+                self.assertEqual(detail["attachments"], [])
+                self.assertTrue(detail["attachments_limited"])
+                with self.assertRaises(mail.AttachmentError):
+                    self.call("downloadAttachment", folder="sent", id=key, index=0)
 
     def test_quoted_printable_utf8_attachment_within_decoded_limit_round_trips(self):
         # A normal mail client may encode a non-ASCII text attachment with
@@ -339,7 +474,8 @@ class MailTests(unittest.TestCase):
         detail = self.call("read", id=summary["id"])
         self.assertEqual(detail["text"].strip(), "Please see the fixture notes.")
         self.assertEqual(detail["attachments"], [{"index": 0, "name": "notes.txt",
-                                                   "mime": "text/plain", "size": len(expected)}])
+                                                   "mime": "text/plain", "size": len(expected),
+                                                   "sha256": hashlib.sha256(expected).hexdigest()}])
         self.assertFalse(detail["attachments_limited"])
         file = self.call("downloadAttachment", id=summary["id"], index=0)
         self.assertTrue(base64.b64decode(file["base64"], validate=True) == expected)

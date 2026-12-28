@@ -23,6 +23,7 @@ if [[ "$apk_changed" == "true" ]]; then android_source="$release_sha"; fi
 compose=(docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml)
 export APP_VERSION="$release_tag" COMMIT_SHA="$release_sha"
 docker image inspect semel-app:latest semel-migrate:latest >/dev/null
+python3 -B scripts/prepare-webmail-team-caddy-route.py "$PWD/Caddyfile.production"
 python3 -B scripts/android_manifests.py prepare "$android_source" "$apk_changed"
 verify_ledger() {
   "${compose[@]}" exec -T db sh -lc 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT created_at, hash FROM drizzle.__drizzle_migrations ORDER BY id"' |

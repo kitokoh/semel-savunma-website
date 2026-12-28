@@ -23,6 +23,12 @@
 }
 
 semelsavunma.com, www.semelsavunma.com {
+  # Neutral one-shot admin diagnostic only. tRPC's SSE adapter otherwise
+  # returns no-cache; explicitly prevent storage of its transient receipt.
+  header /trpc/communication.streamWebNotificationProof {
+    >Cache-Control "private, no-store, no-transform"
+    +Vary "Cookie, Origin, Sec-Fetch-Site"
+  }
   import order_file_access
   import mailbox_upload_limit
   encode zstd gzip

@@ -27,6 +27,9 @@ vi.mock("@/_core/trpc",()=>({trpc: {
     contactsCreate:{useMutation:()=>({})},
     contactsUpdate:{useMutation:()=>({})},
     contactsExport:{useMutation:()=>({})},
+    contactsImportPreview:{useMutation:()=>({})},
+    contactsImport:{useMutation:()=>({})},
+    contactsImportUndo:{useMutation:()=>({})},
   },
 }}));
 beforeEach(()=>{

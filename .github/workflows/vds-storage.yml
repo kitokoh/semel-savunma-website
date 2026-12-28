@@ -31,6 +31,7 @@ jobs:
       - name: Validate recovery limits
         run: python3 -B scripts/test_storage_guard.py
       - name: Prepare successful releases from this repository
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'recover'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -85,7 +86,14 @@ jobs:
           printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$key"
           printf '%s\n' "$VPS_KNOWN_HOSTS" > "$hosts"
           unset VPS_SSH_PRIVATE_KEY VPS_KNOWN_HOSTS
-          history="$(base64 -w0 < "$RUNNER_TEMP/semel-history")"
+          # Read-only check/audit do not depend on delivery logs; only
+          # destructive recover needs verified fallback and image evidence.
+          if [[ "$MODE" == recover ]]; then
+            test -s "$RUNNER_TEMP/semel-history"
+            history="$(base64 -w0 < "$RUNNER_TEMP/semel-history")"
+          else
+            history="$(printf '%s' '{"history":[],"exports":{}}' | base64 -w0)"
+          fi
           [[ "$history" =~ ^[A-Za-z0-9+/=]+$ ]]
           result="$(timeout 240s ssh -T -F /dev/null -i "$key" -p "$VPS_SSH_PORT" \
             -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \

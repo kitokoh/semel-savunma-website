@@ -71,6 +71,10 @@ for provider in "${providers[@]}"; do
   [[ "$MEDIA_SOURCE" != "semel-source:$bucket" && "$MEDIA_SOURCE" != "semel-source:$bucket/"* ]]
 done
 [[ -z "$MEDIA_SOURCE" || ( "$MEDIA_SOURCE" == semel-source:* && "$MEDIA_SOURCE" != semel-source: ) ]]
+# The paired metadata verifier must be present in the deployed release.
+# An old release cannot silently proceed to upload/prune with a new workflow.
+verifier="$release/scripts/check-backup-freshness.py"
+[[ -f "$verifier" && ! -L "$verifier" ]]
 for program in docker flock python3 rclone restic; do
   command -v "$program" >/dev/null
 done
@@ -175,12 +179,40 @@ for provider in "${providers[@]}"; do
   done
 done
 
-# Never retire old snapshots if any upload failed.
+# All configured repositories must report the *current* shared tag AND
+# staging run before any retention operation. No snapshot contents are read.
+verify_pairs() {
+  local phase="$1" provider report
+  for provider in "${providers[@]}"; do
+    if report="$(python3 -B "$verifier" --database-repo "rclone:$provider/database" \
+        --media-repo "rclone:$provider/media" --expected-tag "$run_tag" \
+        --expected-run "${work##*/}")"; then
+      printf 'Métadonnées %s / %s : %s\n' "$phase" "${provider%%:*}" "$report"
+    else
+      # The verifier prints only a fixed-format summary, never paths or credentials.
+      printf 'Contrôle des métadonnées %s en échec / %s : %s\n' "$phase" "${provider%%:*}" "$report"
+      return 1
+    fi
+  done
+}
+verify_pairs avant-retention
+[[ "$(realpath -e /opt/semel/current)" == "$release" ]]
+if [[ "$(sql 'SELECT enabled FROM production_backup_control WHERE id = 1;')" != t ]]; then
+  # Preserve every copy if a pause was requested after transfers started.
+  result=skipped
+  reason=paused
+  printf 'Sauvegarde en pause après transfert ; aucune purge.\n'
+  exit 0
+fi
+
+# Never retire old snapshots if an upload or current pair verification failed.
 for provider in "${providers[@]}"; do
   for dataset in "${datasets[@]}"; do
-    restic -r "rclone:$provider/$dataset" forget --group-by host --keep-within 30d --keep-last 1 --prune --quiet
+    restic -r "rclone:$provider/$dataset" forget --host semel-production --group-by host --keep-within 30d --keep-last 1 --prune --quiet
   done
 done
+# Re-read metadata after retention. This is not a restore or content-integrity proof.
+verify_pairs apres-retention
 result=success
 reason=
-printf 'Toutes les sauvegardes configurées ont été enregistrées.\n'
+printf 'Métadonnées des paires vérifiées après rétention ; restauration à vérifier séparément.\n'

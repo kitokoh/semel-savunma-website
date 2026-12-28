@@ -1,5 +1,13 @@
 import { describeProduct } from "./catalogue-descriptions";
 import { detailPhotos, displayPhoto } from "./catalogue-photos";
+import {
+  classifyImageProvenance,
+  emptyImageStatusCounts,
+  emptySeoIssueCounts,
+  seoIssues,
+  type ImageAuditStatus,
+  type SeoIssue,
+} from "../shared/catalogue-audit";
 import { purchaseStatuses } from "../shared/mobile";
 import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
@@ -1452,6 +1460,8 @@ export async function listProductsAdminPaged(query: {
   imageStatus?: "all" | "present" | "missing";
   categorySlug?: string;
   missing?: "tr" | "fr" | "en" | "ar" | "ru" | "uk";
+  /** Champ vérifié quand `missing` est fourni : désignation (défaut) ou description. */
+  missingField?: "name" | "description";
 }) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(6000, Math.max(1, query.pageSize ?? 25));
@@ -1462,14 +1472,24 @@ export async function listProductsAdminPaged(query: {
   else if (query.imageStatus === "present") filters.push(sql`btrim(coalesce(${products.imageKey}, '')) <> ''`);
   if (query.categorySlug) filters.push(sql`${products.categorySlugs} @> ARRAY[${query.categorySlug}]::text[]`);
   if (query.missing) {
-    const column = {
-      tr: products.nameTr,
-      fr: products.nameFr,
-      en: products.nameEn,
-      ar: products.nameAr,
-      ru: products.nameRu,
-      uk: products.nameUk,
-    }[query.missing];
+    const columns = query.missingField === "description"
+      ? {
+          tr: products.specTr,
+          fr: products.specFr,
+          en: products.specEn,
+          ar: products.specAr,
+          ru: products.specRu,
+          uk: products.specUk,
+        }
+      : {
+          tr: products.nameTr,
+          fr: products.nameFr,
+          en: products.nameEn,
+          ar: products.nameAr,
+          ru: products.nameRu,
+          uk: products.nameUk,
+        };
+    const column = columns[query.missing];
     filters.push(sql`coalesce(trim(${column}), '') = ''`);
   }
   if (query.term?.trim()) {
@@ -1484,6 +1504,9 @@ export async function listProductsAdminPaged(query: {
         ilike(products.nameFr, t),
         ilike(products.nameTr, t),
         ilike(products.nameAr, t),
+        ilike(products.nameEn, t),
+        ilike(products.nameRu, t),
+        ilike(products.nameUk, t),
       )!,
     );
   }
@@ -1497,7 +1520,7 @@ export async function listProductsAdminPaged(query: {
     total: counted?.n ?? 0, page, pageSize };
 }
 
-/** Fiches du catalogue portant un nom dans chaque langue (écran admin). */
+/** Fiches du catalogue portant un nom et une description dans chaque langue (écran admin). */
 export async function productTranslationStats() {
   const filled = (column: AnyColumn) =>
     sql<number>`count(*) filter (where coalesce(trim(${column}), '') <> '')::int`;
@@ -1510,9 +1533,109 @@ export async function productTranslationStats() {
       ar: filled(products.nameAr),
       ru: filled(products.nameRu),
       uk: filled(products.nameUk),
+      descTr: filled(products.specTr),
+      descFr: filled(products.specFr),
+      descEn: filled(products.specEn),
+      descAr: filled(products.specAr),
+      descRu: filled(products.specRu),
+      descUk: filled(products.specUk),
     })
     .from(products);
-  return row ?? { total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0 };
+  if (!row) {
+    return {
+      total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0,
+      descriptions: { tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0 },
+    };
+  }
+  const { descTr, descFr, descEn, descAr, descRu, descUk, ...names } = row;
+  return {
+    ...names,
+    descriptions: { tr: descTr, fr: descFr, en: descEn, ar: descAr, ru: descRu, uk: descUk },
+  };
+}
+
+// ── Audits catalogue : SEO (#156), images (#187) ────────────────────────────
+const auditColumns = {
+  code: products.code,
+  nsn: products.nsn,
+  partNumber: products.partNumber,
+  stockCode: products.stockCode,
+  category: products.category,
+  platform: products.platform,
+  nameTr: products.nameTr,
+  nameFr: products.nameFr,
+  nameEn: products.nameEn,
+  nameAr: products.nameAr,
+  nameRu: products.nameRu,
+  nameUk: products.nameUk,
+  specFr: products.specFr,
+  imageKey: products.imageKey,
+};
+
+/** Rapport SEO des fiches actives : champs manquants signalés un par un. */
+export async function productSeoAudit(query: { page?: number; pageSize?: number } = {}) {
+  const rows = await db.select(auditColumns).from(products)
+    .where(eq(products.active, true)).orderBy(asc(products.code));
+  const counts: Record<SeoIssue, number> = emptySeoIssueCounts();
+  const affected: { code: string; nsn: string | null; partNumber: string | null; nameFr: string; issues: SeoIssue[] }[] = [];
+  for (const row of rows) {
+    const issues = seoIssues(row);
+    for (const issue of issues) counts[issue] += 1;
+    if (issues.length) {
+      affected.push({ code: row.code, nsn: row.nsn, partNumber: row.partNumber, nameFr: row.nameFr, issues });
+    }
+  }
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(6000, Math.max(1, query.pageSize ?? 50));
+  const totalActive = rows.length;
+  return {
+    totalActive,
+    counts,
+    totalWithIssues: affected.length,
+    total: affected.length,
+    page,
+    pageSize,
+    items: affected.slice((page - 1) * pageSize, page * pageSize),
+  };
+}
+
+const IMAGE_STATUS_ORDER: Record<ImageAuditStatus, number> = {
+  brand: 0,
+  unverified: 1,
+  unknown: 2,
+  review: 3,
+  family: 4,
+  missing: 5,
+};
+
+/** Audit de provenance des visuels des fiches actives (déduit du nom de fichier). */
+export async function productImageAudit(query: {
+  status?: ImageAuditStatus | "all";
+  page?: number;
+  pageSize?: number;
+} = {}) {
+  const rows = await db.select({ code: products.code, nsn: products.nsn, imageKey: products.imageKey })
+    .from(products).where(eq(products.active, true)).orderBy(asc(products.code));
+  const counts: Record<ImageAuditStatus, number> = emptyImageStatusCounts();
+  const evaluated = rows.map((row) => {
+    const provenance = classifyImageProvenance(row.imageKey);
+    counts[provenance.status] += 1;
+    return { code: row.code, nsn: row.nsn, imageKey: row.imageKey, ...provenance };
+  });
+  const filtered = query.status && query.status !== "all"
+    ? evaluated.filter((row) => row.status === query.status)
+    : evaluated;
+  filtered.sort((a, b) => IMAGE_STATUS_ORDER[a.status] - IMAGE_STATUS_ORDER[b.status] || a.code.localeCompare(b.code));
+  const page = Math.max(1, query.page ?? 1);
+  const pageSize = Math.min(200, Math.max(1, query.pageSize ?? 50));
+  return {
+    totalActive: rows.length,
+    counts,
+    total: filtered.length,
+    page,
+    pageSize,
+    items: filtered.slice((page - 1) * pageSize, page * pageSize),
+  };
 }
 
 export async function bulkUpdateProducts(ids: string[], patch: { active?: boolean; categorySlugs?: string[] }) {
@@ -1649,18 +1772,20 @@ async function attachPublicPrice<T extends { id: string }>(product: T): Promise<
   return row;
 }
 
-export async function listProductPriceHistory(term?: string) {
+export async function listProductPriceHistory(term?: string, limit = 300) {
   const search = term?.trim();
   const where = search
-    ? or(ilike(products.code, `%${search}%`), ilike(products.stockCode, `%${search}%`), ilike(products.nsn, `%${search}%`), ilike(products.nameFr, `%${search}%`))
+    ? or(ilike(products.code, `%${search}%`), ilike(products.stockCode, `%${search}%`), ilike(products.nsn, `%${search}%`), ilike(products.partNumber, `%${search}%`), ilike(products.nameFr, `%${search}%`))
     : undefined;
   return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
-    name: products.nameFr, amount: productPrices.amount, currency: productPrices.currency,
+    nsn: products.nsn, partNumber: products.partNumber, name: products.nameFr,
+    amount: productPrices.amount, currency: productPrices.currency,
     validFrom: productPrices.validFrom, validUntil: productPrices.validUntil, note: productPrices.note,
     publicVisible: productPrices.publicVisible, sampleAmount: productPrices.sampleAmount,
     createdAt: productPrices.createdAt })
     .from(productPrices).innerJoin(products, eq(products.id, productPrices.productId))
-    .where(where).orderBy(desc(productPrices.validFrom), asc(products.code)).limit(300);
+    .where(where).orderBy(desc(productPrices.validFrom), asc(products.code))
+    .limit(Math.min(5000, Math.max(1, limit)));
 }
 
 export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; createdBy: string }) {

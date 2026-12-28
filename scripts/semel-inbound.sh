@@ -33,22 +33,53 @@ certificate() {
   fi
 }
 
+# A password reset must never be exposed as a web-app-to-root operation.
+# Restrict it to the known mailboxes and the installed private passwd-file store.
+password_reset() (
+  set +x
+  local account=${1:-} dovecot_gid hash tmp=""
+  [[ $# == 1 && ($account == contact || $account == info) ]] || fail "contact ou info"
+  [[ -t 0 ]] || fail "Console interactive requise"
+  dovecot_gid=$(getent group dovecot | cut -d: -f3)
+  [[ $dovecot_gid =~ ^[0-9]+$ ]] || fail "Groupe Dovecot non vérifié"
+  [[ -d $config && ! -L $config && $(stat -c '%u:%g:%a' "$config") == "0:$dovecot_gid:710" ]] ||
+    fail "Répertoire de mots de passe non vérifié"
+  [[ -f $config/ready && ! -L $config/ready && $(stat -c '%u' "$config/ready") == 0 ]] ||
+    fail "Installation non vérifiée"
+  [[ -f $config/users && ! -L $config/users && $(stat -c '%u:%g:%a:%h' "$config/users") == "0:$dovecot_gid:640:1" ]] ||
+    fail "Fichier de mots de passe non vérifié"
+  if [[ -e $config/password.lock || -L $config/password.lock ]]; then
+    [[ -f $config/password.lock && ! -L $config/password.lock &&
+       $(stat -c '%u:%a:%h' "$config/password.lock") == "0:600:1" ]] ||
+      fail "Verrou de mots de passe non vérifié"
+  fi
+  exec 9>"$config/password.lock"
+  flock -w 15 9 || fail "Autre modification en cours"
+  # Fail rather than leave an old credential accepted by an auth cache.
+  [[ $(doveconf -h auth_cache_size) == 0 ]] || fail "Cache Dovecot actif ou non vérifié"
+  [[ $(awk -F: -v u="$account@$domain" '$1==u {n++} END {print n+0}' "$config/users") -le 1 ]] ||
+    fail "Compte présent plusieurs fois, correction manuelle nécessaire"
+  # Dovecot prompts on the operator's console; do not accept secrets on argv
+  # or stdin files, print the hash, or log the credential.
+  hash=$(doveadm pw -s SHA512-CRYPT) || fail "Mot de passe non modifié"
+  [[ $hash =~ ^\{SHA512-CRYPT\}\$6\$(rounds=[0-9]+\$)?[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}$ ]] ||
+    fail "Empreinte non conforme"
+  trap '[[ -z $tmp ]] || rm -f -- "$tmp"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  tmp=$(mktemp "$config/users.XXXXXX")
+  awk -F: -v u="$account@$domain" '$1 != u' "$config/users" > "$tmp"
+  printf '%s@%s:%s\n' "$account" "$domain" "$hash" >> "$tmp"
+  chown root:"$dovecot_gid" "$tmp"
+  chmod 0640 "$tmp"
+  mv -T -- "$tmp" "$config/users"
+  tmp=""
+  echo "MAILBOX_PASSWORD_REPLACED : nouvelles authentifications uniquement ; sessions IMAP existantes non révoquées."
+)
+
 case "${1:-}" in
 cert) certificate; exit ;;
-password)
-  [[ ${2:-} == contact || ${2:-} == info ]] || fail "contact ou info"
-  [[ -t 0 && -f $config/ready ]] || fail "Console interactive requise"
-  exec 9>"$config/password.lock"
-  flock 9
-  hash=$(doveadm pw -s SHA512-CRYPT)
-  [[ $hash == '{SHA512-CRYPT}'* ]] || exit 1
-  tmp=$(mktemp "$config/users.XXXXXX")
-  awk -F: -v u="$2@$domain" '$1 != u' "$config/users" > "$tmp"
-  printf '%s@%s:%s\n' "$2" "$domain" "$hash" >> "$tmp"
-  chown root:dovecot "$tmp"
-  chmod 0640 "$tmp"
-  mv "$tmp" "$config/users"
-  exit ;;
+password) password_reset "${@:2}"; exit ;;
 install) ;;
 *) fail "Usage: semel-inbound.sh install | cert | password contact | password info" ;;
 esac

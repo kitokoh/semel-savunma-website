@@ -104,6 +104,7 @@ function fixture(t, {changed = false, probeOnly = false} = {}) {
       case "$*" in
         *check-retained-apks*) echo "$PREVIOUS" ;;
         -c*|*verify-production-ledger*) command "$PYTHON_BINARY" "$@" ;;
+        *prepare-webmail-team-caddy-route.py*) echo webmail >> "$ROOT/events"; [[ "$FAIL" != webmail ]] || return 4 ;;
         *android_manifests*) ;;
         *persist-production-release*) echo persist >> "$ROOT/events" ;;
         *) return 99 ;;
@@ -199,13 +200,13 @@ test("accept only complete reviewed histories, with exact receipts for new migra
 test("the entire release runs once, in order, even with a stdin consumer", t => {
   const result = fixture(t)("");
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.events, ["before","backup","migrate","after","rollout","app","persist"]);
+  assert.deepEqual(result.events, ["webmail","before","backup","migrate","after","rollout","app","persist"]);
   assert.ok(result.stdout.trim().endsWith("SEMEL_ACTIVATED_B64=" + Buffer.from("SEMEL_ACTIVATED=" + sha).toString("base64")));
   const path = join(result.root,"backups");
   assert.equal(readdirSync(path).length, 1);
   assert.equal(gunzipSync(readFileSync(join(path,readdirSync(path)[0]))).toString(), "SELECT 1;\n");
 });
-for (const [fail, last] of Object.entries({mismatch:"before",dump:"backup",empty:"backup",migrate:"migrate",
+for (const [fail, last] of Object.entries({webmail:"webmail",mismatch:"before",dump:"backup",empty:"backup",migrate:"migrate",
   incomplete:"after",rollout:"rollout",app:"app",health:"app"})) {
   test("stop without release receipt on " + fail, t => {
     const result = fixture(t)(fail);

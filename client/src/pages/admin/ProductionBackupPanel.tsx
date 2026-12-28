@@ -9,6 +9,9 @@ const labels = {
     help: "Le serveur doit d’abord vérifier Backblaze B2 et les plafonds de dépenses. Les clés restent sur le serveur et dans GitHub, jamais dans cet écran.",
     schedule: "Tous les jours à 01 h 23 UTC. Conservation : 30 jours. Mettre en pause ne supprime aucune copie.",
     activate: "Activer les sauvegardes", pause: "Mettre en pause", restricted: "Seul le super-administrateur peut modifier ce réglage.",
+    lastSuccess: "Dernière sauvegarde déclarée terminée", noSuccess: "Aucun succès de sauvegarde déclaré dans le registre.",
+    evidence: "Ce statut provient du registre des exécutions, pas d’une restauration vérifiée. La couverture des 30 jours doit être contrôlée séparément.",
+    health: { paused: "Programmation en pause", missing: "Alerte : aucune exécution enregistrée", invalid: "Alerte : état ou date de sauvegarde incohérente", running: "Sauvegarde en cours", overdue: "Alerte : exécution en cours depuis au moins 2 h", failed: "Alerte : dernière sauvegarde en échec", skipped: "Alerte : dernière sauvegarde non exécutée", stale: "Alerte : aucun succès depuis au moins 36 h", recent: "Dernière exécution déclarée terminée il y a moins de 36 h" },
     checked: "Dernier contrôle", history: "Historique", empty: "Aucune activité enregistrée.", date: "Date et heure",
     outcome: "Résultat", detail: "Détail", failedSave: "Le réglage n’a pas été enregistré. Actualise et réessaie.",
     events: { running: "En cours", success: "Terminée", failed: "Échec", skipped: "Non exécutée", enabled: "Activée par l’administration", disabled: "Mise en pause par l’administration" },
@@ -21,6 +24,9 @@ const labels = {
     help: "The server must first verify Backblaze B2 and spending caps. Keys stay on the server and in GitHub, not in this screen.",
     schedule: "Daily at 01:23 UTC. Retention: 30 days. Pausing never removes a backup.",
     activate: "Enable backups", pause: "Pause backups", restricted: "Only the super administrator can change this setting.",
+    lastSuccess: "Last reported completed backup", noSuccess: "No successful backup reported in the activity ledger.",
+    evidence: "This status comes from the execution ledger, not a verified restore. Check 30-day coverage separately.",
+    health: { paused: "Schedule paused", missing: "Alert: no execution recorded", invalid: "Alert: inconsistent backup state or date", running: "Backup running", overdue: "Alert: execution running for at least 2 hours", failed: "Alert: last backup failed", skipped: "Alert: last backup was skipped", stale: "Alert: no success for at least 36 hours", recent: "Last execution reported completed less than 36 hours ago" },
     checked: "Last check", history: "History", empty: "No activity recorded.", date: "Date and time",
     outcome: "Result", detail: "Details", failedSave: "The setting was not saved. Refresh and try again.",
     events: { running: "Running", success: "Completed", failed: "Failed", skipped: "Skipped", enabled: "Enabled by administration", disabled: "Paused by administration" },
@@ -33,6 +39,9 @@ const labels = {
     help: "Sunucu önce Backblaze B2 bağlantısını ve harcama sınırlarını doğrulamalıdır. Anahtarlar sunucuda ve GitHub’da kalır.",
     schedule: "Her gün 01:23 UTC. Saklama süresi: 30 gün. Duraklatmak yedekleri silmez.",
     activate: "Yedeklemeyi etkinleştir", pause: "Duraklat", restricted: "Bu ayarı yalnızca üst düzey yönetici değiştirebilir.",
+    lastSuccess: "Tamamlandığı bildirilen son yedekleme", noSuccess: "Etkinlik kayıtlarında başarılı yedekleme bildirilmedi.",
+    evidence: "Bu durum yürütme kayıtlarına dayanır, doğrulanmış bir geri yükleme değildir. 30 günlük kapsamı ayrıca kontrol edin.",
+    health: { paused: "Zamanlama duraklatıldı", missing: "Uyarı: kayıtlı yürütme yok", invalid: "Uyarı: tutarsız yedekleme durumu veya tarihi", running: "Yedekleme sürüyor", overdue: "Uyarı: yürütme en az 2 saattir sürüyor", failed: "Uyarı: son yedekleme başarısız", skipped: "Uyarı: son yedekleme atlandı", stale: "Uyarı: en az 36 saattir başarı yok", recent: "Son yürütmenin 36 saatten kısa süre önce tamamlandığı bildirildi" },
     checked: "Son kontrol", history: "Geçmiş", empty: "Henüz kayıt yok.", date: "Tarih ve saat",
     outcome: "Sonuç", detail: "Ayrıntı", failedSave: "Ayar kaydedilmedi. Sayfayı yenileyip tekrar deneyin.",
     events: { running: "Sürüyor", success: "Tamamlandı", failed: "Başarısız", skipped: "Atlandı", enabled: "Yönetim tarafından etkinleştirildi", disabled: "Yönetim tarafından duraklatıldı" },
@@ -54,7 +63,9 @@ export default function ProductionBackupPanel() {
   });
   if (status.isLoading) return <p role="status" className="text-paper/60">{copy.loading}</p>;
   if (!status.data || status.isError) return <p role="alert" className="text-amber-200">{copy.unavailable}</p>;
-  const { enabled, ready, canManage, checkedAt, activity } = status.data;
+  const { enabled, ready, canManage, checkedAt, activity, executionHealth } = status.data;
+  const state = executionHealth?.state ?? "invalid";
+  const needsAttention = state !== "recent" && state !== "running" && state !== "paused";
   const format = (date: Date) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
 
   return (
@@ -62,6 +73,11 @@ export default function ProductionBackupPanel() {
       <h3 className="font-display text-xl">{copy.title}</h3>
       <p className="text-sm text-paper/75">{copy.schedule}</p>
       <p role="status" className="text-sm">{enabled ? copy.enabled : copy.disabled} · {ready ? copy.ready : copy.notReady}</p>
+      <div className="space-y-2 border border-paper/15 p-3 text-sm">
+        <p role={needsAttention ? "alert" : "status"} className={needsAttention ? "font-semibold text-amber-200" : "font-semibold"}>{copy.health[state]}</p>
+        {executionHealth?.lastReportedSuccessAt ? <p>{copy.lastSuccess} : <time dateTime={new Date(executionHealth.lastReportedSuccessAt).toISOString()}>{format(executionHealth.lastReportedSuccessAt)}</time></p> : <p>{copy.noSuccess}</p>}
+        <p className="text-paper/65">{copy.evidence}</p>
+      </div>
       <p className="text-sm text-paper/65">{copy.help}</p>
       {checkedAt && <p className="text-sm text-paper/65">{copy.checked} : <time dateTime={new Date(checkedAt).toISOString()}>{format(checkedAt)}</time></p>}
       {canManage ? (

@@ -33,9 +33,11 @@ export const PROVENANCE = [
 ];
 
 export function classifyProvenance(filename) {
-  const name = String(filename ?? "").trim().replace(/^.*\//, "");
+  // Les lots historiques numérotent les fichiers (« 002-kkairis-depot-… ») :
+  // le préfixe de lot ne doit pas masquer la provenance.
+  const name = String(filename ?? "").trim().replace(/^.*\//, "").replace(/^\d+-/, "");
   if (!name) return { source: "aucune", licence: "sans_objet", note: "Aucune image source." };
-  if (/-adsiz-tasarim-/.test(name)) {
+  if (/(?:^|-)adsiz-tasarim-/.test(name)) {
     return { source: "logo_marque", licence: "interne", note: "Visuel de marque, pas une pièce : ne doit pas illustrer une fiche." };
   }
   for (const p of PROVENANCE) {

@@ -14,7 +14,7 @@ vi.mock("./vds-mail", () => ({
   submitLocal: mocks.submitLocal,
 }));
 
-import { sendQuoteNotification, sendReturnNotification, mailPreferences } from "./email";
+import { sendNewOrderNotification, sendOrderStatusEmail, sendQuoteNotification, sendReturnNotification, mailPreferences } from "./email";
 
 const quote = {
   fullName: "Test User",
@@ -30,6 +30,21 @@ const ret = {
   kind: "return" as const,
   locale: "fr",
   reference: "R-1",
+};
+
+const order = {
+  reference: "CMD-TEST-1",
+  customerName: "Test Buyer",
+  customerEmail: "buyer@example.test",
+  locale: "fr",
+};
+
+const statusNotice = {
+  to: "buyer@example.test",
+  customerName: "Test Buyer",
+  reference: "CMD-TEST-1",
+  status: "shipped",
+  locale: "en",
 };
 
 beforeEach(() => {
@@ -53,12 +68,35 @@ test("a disabled return channel never calls the transport", async () => {
   expect(mocks.submitLocal).not.toHaveBeenCalled();
 });
 
+test("a disabled new-order channel never calls the transport", async () => {
+  mocks.readStoredSettings.mockResolvedValue({ "email.notify.newOrders": "false" });
+  const outcome = await sendNewOrderNotification(order);
+  expect(outcome).toMatchObject({ sent: false, reason: "disabled" });
+  expect(mocks.submitLocal).not.toHaveBeenCalled();
+});
+
+test("a disabled order-status channel never calls the transport", async () => {
+  mocks.readStoredSettings.mockResolvedValue({ "email.notify.orderStatus": "false" });
+  const outcome = await sendOrderStatusEmail(statusNotice);
+  expect(outcome).toMatchObject({ sent: false, reason: "disabled" });
+  expect(mocks.submitLocal).not.toHaveBeenCalled();
+});
+
 test("an enabled channel sends to the configured office recipient only", async () => {
   mocks.readStoredSettings.mockResolvedValue({ "email.recipient": "contact@semelsavunma.com.tr" });
   const outcome = await sendQuoteNotification(quote);
   expect(outcome).toEqual({ sent: true, id: "msg-1" });
   expect(mocks.submitLocal).toHaveBeenCalledOnce();
   expect(mocks.submitLocal.mock.calls[0][0].to).toEqual(["contact@semelsavunma.com.tr"]);
+});
+
+test("enabled new-order and order-status channels respect office and customer recipients", async () => {
+  mocks.readStoredSettings.mockResolvedValue({ "email.recipient": "info@semelsavunma.com.tr" });
+  expect(await sendNewOrderNotification(order)).toEqual({ sent: true, id: "msg-1" });
+  expect(mocks.submitLocal.mock.calls[0][0].to).toEqual(["info@semelsavunma.com.tr"]);
+
+  expect(await sendOrderStatusEmail(statusNotice)).toEqual({ sent: true, id: "msg-1" });
+  expect(mocks.submitLocal.mock.calls[1][0].to).toEqual(["buyer@example.test"]);
 });
 
 test("an unconfigured transport reports not_configured without sending", async () => {
@@ -73,4 +111,7 @@ test("mail preferences default to enabled and reject unknown office recipients",
   const prefs = await mailPreferences();
   expect(prefs.recipient).toBe("");
   expect(prefs.notifyQuotes).toBe(true);
+  expect(prefs.notifyReturns).toBe(true);
+  expect(prefs.notifyNewOrders).toBe(true);
+  expect(prefs.notifyOrderStatus).toBe(true);
 });
