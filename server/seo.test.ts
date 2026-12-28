@@ -341,6 +341,24 @@ describe("fiche produit", () => {
     expect(html).toContain('name="description" content="NSN 5945-00-768-7083');
   });
 
+  it("publishes the Ukrainian name, canonical and Product markup on the UK page", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      stockCode: "STK-45",
+      nameUk: "Електромагнітне реле",
+      nameRu: "Электромагнитное реле",
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/uk/urun/STK-45", html: SHELL });
+
+    expect(html).toContain('<html lang="uk" dir="ltr">');
+    expect(html).toContain("<h1>Електромагнітне реле</h1>");
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/uk/urun/STK-45"');
+    expect(html).toContain('hreflang="uk" href="https://semelsavunma.com/uk/urun/STK-45"');
+    expect(html).toContain('"@type":"Product"');
+    expect(html).toContain('"name":"Електромагнітне реле"');
+    expect(html).toContain('name="description" content="Електромагнітне реле');
+  });
+
   it("replie le nom sur l'anglais puis le turc, comme le client", async () => {
     vi.mocked(getProductByCode).mockResolvedValue(product({ stockCode: "STK-43" }));
 

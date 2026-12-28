@@ -23,6 +23,7 @@ import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import { stockBulletinRouter } from "./stock-bulletin-router";
+import { buildPriceListXlsx, buildSeoAuditXlsx, priceListFilename, seoAuditFilename } from "./services/catalogue-xlsx";
 import { userActivityRouter } from "./user-activity";
 import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
@@ -570,11 +571,52 @@ const productsRouter = router({
         status: z.enum(["active", "inactive", "all"]).optional(),
         imageStatus: z.enum(["all", "present", "missing"]).optional(),
         categorySlug: z.string().max(60).optional(),
-        /** Fiches dont le nom manque dans cette langue. */
+        /** Fiches dont le nom ou la description manque dans cette langue. */
         missing: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).optional(),
+        missingField: z.enum(["name", "description"]).optional(),
       }).optional(),
     )
     .query(({ input }) => q.listProductsAdminPaged(input ?? {})),
+
+  /** Audit de provenance des images des fiches actives (#187). */
+  imageAudit: adminProcedure
+    .input(
+      z.object({
+        status: z.enum(["all", "missing", "family", "brand", "unverified", "unknown", "review"]).optional(),
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(200).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.productImageAudit(input ?? {})),
+
+  /** Rapport SEO factuel des fiches actives (#156). */
+  seoAudit: adminProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(200).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.productSeoAudit(input ?? {})),
+
+  /** Export XLSX du rapport SEO interne (toutes les fiches actives à corriger). */
+  exportSeoAudit: adminProcedure.mutation(async ({ ctx }) => {
+    const report = await q.productSeoAudit({ page: 1, pageSize: 6000 });
+    const generatedAt = new Date().toISOString();
+    const buffer = buildSeoAuditXlsx({ totalActive: report.totalActive, items: report.items });
+    await q.writeAudit({
+      actorId: ctx.user.id,
+      actorEmail: ctx.user.email,
+      action: "catalogue.seoExport",
+      entity: "product",
+      after: { totalActive: report.totalActive, affected: report.totalWithIssues },
+    });
+    return {
+      filename: seoAuditFilename(generatedAt),
+      base64: buffer.toString("base64"),
+      rows: report.totalWithIssues,
+    };
+  }),
 
   bulkUpdate: adminProcedure
     .input(
@@ -928,6 +970,27 @@ const commercialPricesRouter = router({
         if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
         throw error;
       }
+    }),
+  /** Export XLSX de la liste interne des tarifs (#186), filtrée par la recherche. */
+  exportXlsx: adminProcedure
+    .input(z.object({ term: z.string().max(100).optional() }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const rows = await q.listProductPriceHistory(input?.term, 5000);
+      const generatedAt = new Date().toISOString();
+      const buffer = buildPriceListXlsx(rows);
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "price.export",
+        entity: "product_price",
+        after: { term: input?.term ?? null, rows: rows.length },
+      });
+      return {
+        filename: priceListFilename(generatedAt),
+        base64: buffer.toString("base64"),
+        rows: rows.length,
+        internal: true as const,
+      };
     }),
 });
 
