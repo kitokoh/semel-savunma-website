@@ -4,7 +4,7 @@ Relevé du 26 décembre 2026, base locale `127.0.0.1:5433/messavunma`.
 
 > Mise à jour du 28 décembre 2026 : après application locale de la proposition
 > WBParts (8 `part_number` et 3 `nsn`), il reste **61** fiches actives sans
-> aucune référence. Cette proposition n'est pas encore une migration de `main`
+> aucune référence. La migration 0129 porte ces références validées
 > (voir `docs/revue-references-wbparts.md`). La liste ci-dessous reste la
 > photographie historique du 26 décembre (69 fiches).
 

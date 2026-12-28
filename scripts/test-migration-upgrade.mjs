@@ -287,6 +287,32 @@ try {
   } finally {
     await historical.end();
   }
+  // Verify 0129 against a synthetic set without touching the fixture catalogue.
+  await pool.query("BEGIN");
+  try {
+    await pool.query("CREATE TEMP TABLE products (code text PRIMARY KEY, part_number text, nsn text, active boolean, updated_at timestamptz)");
+    await pool.query("INSERT INTO products(code,part_number,nsn,active) VALUES " +
+      "('5LTJDA7Q5R',NULL,'MANUAL',true),('HAWEQEKT3Q',NULL,NULL,false)," +
+      "('QL8UJP3X3S',NULL,NULL,true),('U54ADDKDQ9',NULL,NULL,true)," +
+      "('WYK7TP7V6H',NULL,NULL,true),('XQJLXUZN5A','CUSTOM',NULL,true)," +
+      "('EXISTING',NULL,'5945010789297',true)");
+    const applyRefs = readFileSync(join(folder, "0129_pn_nsn_wbparts_8_fiches.sql"), "utf8");
+    await pool.query(applyRefs);
+    const refs = async () => (await pool.query("SELECT code,part_number,nsn FROM pg_temp.products ORDER BY code")).rows
+      .map(({code, part_number, nsn}) => [code, part_number, nsn]);
+    const expectedRefs = [
+      ["5LTJDA7Q5R", null, "MANUAL"], ["EXISTING", null, "5945010789297"],
+      ["HAWEQEKT3Q", null, null], ["QL8UJP3X3S", "JC-J2A-003, M6106/19-014", null],
+      ["U54ADDKDQ9", "M83536/32-003L", "5945-01-463-3569"],
+      ["WYK7TP7V6H", "935235-9", null], ["XQJLXUZN5A", "CUSTOM", null]
+    ];
+    assert.deepEqual(await refs(), expectedRefs);
+    await pool.query(applyRefs);
+    assert.deepEqual(await refs(), expectedRefs);
+    console.log("WBParts migration OK: inactive, conflicts, manual references, normalized duplicate and retry.");
+  } finally {
+    await pool.query("ROLLBACK");
+  }
   // Rehearse the optional description tool against two synthetic products.
   // The first write simulates an editor saving the second row after the read.
   await pool.query(`
