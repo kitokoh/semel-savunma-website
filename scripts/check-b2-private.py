@@ -32,6 +32,16 @@ def request(host, method, authorization, payload=None):
             response = connection.getresponse()
         if response.status != 200:
             if method == "b2_get_bucket_notification_rules":
+                # Free accounts may not have this opt-in service at all.
+                # A permission error alone never proves that no rules exist.
+                if response.status in (400, 401, 403):
+                    data = json.loads(response.read(16384))
+                    detail = data.get("message", "").lower()
+                    if (data.get("code") in ("unauthorized", "feature_not_enabled", "not_enabled", "bad_request")
+                            and "account" in detail and "notification" in detail
+                            and ("not enabled" in detail or "disabled for" in detail
+                                 or "not been enabled" in detail or "not activated" in detail)):
+                        return {"eventNotificationRules": []}
                 labels = {400: "bad_request", 401: "unauthorized", 403: "forbidden",
                           404: "missing", 405: "method", 429: "limit"}
                 raise Refused("notification_" + labels.get(response.status, "unavailable"))

@@ -49,7 +49,14 @@ class PrivateBucket(unittest.TestCase):
                                                 None, {"Authorization": "mock"})
         http.side_effect = [first]
         first.getresponse.return_value.status = 403
+        first.getresponse.return_value.read.return_value = b'{"code":"transaction_cap_exceeded"}'
         self.assertRaises(b2.Refused, b2.request, "test", method, "mock", {"bucketId": "abc"})
+        http.side_effect = [first, first]
+        first.getresponse.return_value.status = 401
+        first.getresponse.return_value.read.return_value = b'{"code":"unauthorized","message":"missing token capability"}'
+        self.assertRaises(b2.Refused, b2.request, "test", method, "mock", {"bucketId": "abc"})
+        first.getresponse.return_value.read.return_value = b'{"code":"unauthorized","message":"Event notifications not enabled on this account"}'
+        self.assertEqual(b2.request("test", method, "mock", {"bucketId": "abc"}), {"eventNotificationRules": []})
 
     def test_public_bucket(self):
         self.bucket["bucketType"] = "allPublic"
