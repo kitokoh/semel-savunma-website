@@ -1,80 +1,47 @@
-# Références à confirmer avant migration
+# Références WBParts validées — migration 0129
 
-Proposition locale 4c9c8469 conservée hors du journal. Le numéro 0121 est déjà attribué. Valider chaque correspondance et notamment les deux références concurrentes de QL8UJP3X3S avant de créer une migration. Les chiffres du relevé local ne décrivent pas la production. Le projet ci-dessous ajoute des contrôles sur le numéro de pièce et les NSN en double.
+Validation du 28 décembre 2026 des 9 jetons WBParts (8 fiches actives sans
+référence) proposés dans la revue du 26 décembre. Chaque jeton est confirmé par
+une source indépendante en plus de WBParts. **Aucun produit n'est supprimé.**
 
-```sql
--- DATA-SAFETY-REVIEWED: Pose part_number et nsn sur 8 fiches actives sans reference. Source : WBParts (search.cfm?q=<jeton>), jeton present dans le HTML de la page RFQ le 26 decembre 2026 (docs/jetons-candidats-wbparts-verifies.md). UPDATE conditionnels : code exact, champ vide seulement, active IS TRUE. Règle : un NSN n'appartient qu'à un seul produit — si le NSN WBParts est déjà porté par une autre fiche active, seul le part_number est posé. QL8UJP3X3S : deux jetons confirmés sur deux NSN différents -> part_number = les deux jetons, pas de nsn.
+Migration : `drizzle/migrations/0129_pn_nsn_wbparts_8_fiches.sql` (UPDATE
+conditionnels : code exact, champ vide seulement, `active IS TRUE`, `NOT EXISTS`
+pour les NSN). Le numéro 0129 remplace le numéro 0127 demandé : les migrations
+`0127_client_notification_reads` et `0128_commercial_line_decisions` sont déjà
+présentes sur `main`.
 
-UPDATE products
-   SET part_number = 'W7PCX-5', updated_at = now()
- WHERE code = '5LTJDA7Q5R' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
+## Références retenues
 
-UPDATE products
-   SET part_number = 'HRCL-85JV2', updated_at = now()
- WHERE code = 'HAWEQEKT3Q' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
+| Code | `part_number` retenu | `nsn` retenu | Validation |
+|---|---|---|---|
+| `5LTJDA7Q5R` | `W7PCX-5` | non (déjà porté par `GP1X591M8W`) | WBParts ; fiche W7PCX-5 / NSN 5945-01-478-2482 (Alkan Teknoloji) |
+| `HAWEQEKT3Q` | `HRCL-85JV2` | non (déjà porté par `5935010998354`) | WBParts ; HRCL-85JV2 / NSN 5935-01-099-8354 (Alkan Teknoloji) |
+| `QL8UJP3X3S` | `JC-J2A-003, M6106/19-014` | non (deux NSN concurrents) | WBParts ; voir ci-dessous |
+| `U54ADDKDQ9` | `M83536/32-003L` | `5945-01-463-3569` | WBParts ; PartTarget et QPL DLA relient le P/N au NSN 5945-01-463-3569 |
+| `WYK7TP7V6H` | `935235-9` | `5945-01-078-9297` | WBParts ; NSNDepot : NSN 5945-01-078-9297, P/N 935235-9 (Northrop Grumman, CAGE 06481) |
+| `X5HQP6Z8NT` | `M83536/12-008L` | non (déjà porté par `5945014117118`) | WBParts ; QPL DLA M83536/12-008L (EL2100403CGL) et NSN 5945-01-411-7118 |
+| `XA7V3XV77W` | `M500-D4A` | non (déjà porté par `DCWC4T2YH3`) | WBParts ; fiche M500-D4A (Alkan Teknoloji) |
+| `XQJLXUZN5A` | `RFB-3334-5` | `5985-00-064-2216` | WBParts ; AeroBase et NSNDepot listent RFB-3334-5 sur le NSN 5985-00-064-2216 |
 
-UPDATE products
-   SET part_number = 'JC-J2A-003, M6106/19-014', updated_at = now()
- WHERE code = 'QL8UJP3X3S' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
+Les 6 jetons non confirmés du 26 décembre restent hors migration.
 
-UPDATE products
-   SET part_number = 'M83536/32-003L', updated_at = now()
- WHERE code = 'U54ADDKDQ9' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
+## QL8UJP3X3S — deux références concurrentes
 
-UPDATE products
-   SET nsn = '5945-01-463-3569', updated_at = now()
- WHERE code = 'U54ADDKDQ9' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
-   AND part_number = 'M83536/32-003L'
-   AND NOT EXISTS (SELECT 1 FROM products other WHERE other.active IS TRUE AND regexp_replace(other.nsn, '[^0-9]', '', 'g') = '5945014633569');
---> statement-breakpoint
+- `JC-J2A-003` est la référence constructeur Leach ; `M6106/19-014` est la
+  désignation militaire équivalente du même relais (QPL-6106 : `JC-J2A-003`
+  sous `M6106/19-014` ; Leach « Series JC and JCA » ; revendeurs
+  « JC-J2A-003 (Alt: M6106-19-014) »). Les deux jetons sont donc retenus dans
+  `part_number`, comme déjà écrit dans le nom de la fiche.
+- Les deux jetons mènent à deux NSN différents sur WBParts :
+  `JC-J2A-003` → `5945-01-249-4761` (déjà porté par la fiche active
+  `5945012494761`, qui porte aussi `JC-J2A-003`), et `M6106/19-014` →
+  `5945-01-162-7280` (RFQ DLA SPE7M527T0998). Par la règle « un NSN n'appartient
+  qu'à un seul produit », aucun `nsn` n'est posé sur `QL8UJP3X3S`.
 
-UPDATE products
-   SET part_number = '935235-9', updated_at = now()
- WHERE code = 'WYK7TP7V6H' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
+## Contrôles
 
-UPDATE products
-   SET nsn = '5945-01-078-9297', updated_at = now()
- WHERE code = 'WYK7TP7V6H' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
-   AND part_number = '935235-9'
-   AND NOT EXISTS (SELECT 1 FROM products other WHERE other.active IS TRUE AND regexp_replace(other.nsn, '[^0-9]', '', 'g') = '5945010789297');
---> statement-breakpoint
-
-UPDATE products
-   SET part_number = 'M83536/12-008L', updated_at = now()
- WHERE code = 'X5HQP6Z8NT' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
-
-UPDATE products
-   SET part_number = 'M500-D4A', updated_at = now()
- WHERE code = 'XA7V3XV77W' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
-
-UPDATE products
-   SET part_number = 'RFB-3334-5', updated_at = now()
- WHERE code = 'XQJLXUZN5A' AND active IS TRUE
-   AND (part_number IS NULL OR btrim(part_number) = '');
---> statement-breakpoint
-
-UPDATE products
-   SET nsn = '5985-00-064-2216', updated_at = now()
- WHERE code = 'XQJLXUZN5A' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
-   AND part_number = 'RFB-3334-5'
-   AND NOT EXISTS (SELECT 1 FROM products other WHERE other.active IS TRUE AND regexp_replace(other.nsn, '[^0-9]', '', 'g') = '5985000642216');
---> statement-breakpoint
-
-```
+- Aucun `DELETE`, `DROP` ou `TRUNCATE` : seules les colonnes `part_number` et
+  `nsn` de 8 fiches actives sont complétées si elles sont vides.
+- Les 3 NSN posés sont uniques parmi les fiches actives ; les 5 autres NSN
+  confirmés sont déjà portés par une autre fiche active et ne sont pas dupliqués.
+- Les 8 fiches restent actives et leurs noms, photos et traductions sont inchangés.

@@ -49,7 +49,7 @@ requête aboutit sur une page de recherche vide ou sans correspondance exacte.
 
 Fichier : `docs/jetons-candidats-wbparts-verifies.csv` (15 lignes).
 
-## Migration 0121 — appliquée en local le 26 décembre
+## Proposition locale 0121 (26 décembre) — remplacée par la migration 0129
 
 `drizzle/migrations/0121_pn_nsn_wbparts_8_fiches.sql` : 8 UPDATE `part_number`
 + 3 UPDATE `nsn`, tous conditionnels (code exact, champ vide, `active IS TRUE`),
