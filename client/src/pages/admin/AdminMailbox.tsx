@@ -30,6 +30,39 @@ type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
 type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[] };
 
+const actionStripCopy = {
+  fr: { label: "Actions rapides", draft: "Brouillon en cours", sends: "Envois & erreurs", reminders: "Rappels", reviews: "Invitations aux avis", newsletter: "Newsletter" },
+  en: { label: "Quick actions", draft: "Draft in progress", sends: "Sends & errors", reminders: "Reminders", reviews: "Review invitations", newsletter: "Newsletter" },
+  tr: { label: "Hızlı işlemler", draft: "Açık taslak", sends: "Gönderimler ve hatalar", reminders: "Hatırlatıcılar", reviews: "Yorum davetleri", newsletter: "Bülten" },
+  ar: { label: "إجراءات سريعة", draft: "مسودة قيد التحرير", sends: "الإرسالات والأخطاء", reminders: "التذكيرات", reviews: "دعوات التقييم", newsletter: "النشرة" },
+  ru: { label: "Быстрые действия", draft: "Открытый черновик", sends: "Отправки и ошибки", reminders: "Напоминания", reviews: "Приглашения к отзывам", newsletter: "Рассылка" },
+  uk: { label: "Швидкі дії", draft: "Відкрита чернетка", sends: "Надсилання й помилки", reminders: "Нагадування", reviews: "Запрошення до відгуків", newsletter: "Розсилка" },
+} as const;
+
+function MailboxActionStrip({ locale, hasDraft, disabled, onResume }: {
+  locale: keyof typeof actionStripCopy;
+  hasDraft: boolean;
+  disabled: boolean;
+  onResume: (event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const c = actionStripCopy[locale];
+  const chip = "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-paper/15 bg-paper/[0.04] px-2.5 py-1 text-xs text-paper/75 transition-colors hover:border-brand/40 hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
+  return (
+    <nav aria-label={c.label} className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+      {hasDraft && (
+        <button type="button" disabled={disabled} onClick={onResume}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-brand/45 bg-brand/15 px-2.5 py-1 text-xs font-medium text-brand-soft hover:bg-brand/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft disabled:opacity-40">
+          <PenLine size={12} aria-hidden="true" />{c.draft}
+        </button>
+      )}
+      <Link className={chip} href="/admin/communication?tab=history">{c.sends}</Link>
+      <Link className={chip} href="/admin/communication?tab=plans">{c.reminders}</Link>
+      <Link className={chip} href="/admin/messages?tab=reviews">{c.reviews}</Link>
+      <Link className={chip} href="/admin/messages?tab=newsletter">{c.newsletter}</Link>
+    </nav>
+  );
+}
+
 export default function AdminMailbox() {
   const {user} = useAuth();
   const owner = user?.role === "admin" ? user.id : undefined;
@@ -237,10 +270,11 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
           onClick={event=>draft ? resumeDraft(event.currentTarget) : compose(false, "", event.currentTarget)}>
           <PenLine size={15} aria-hidden="true"/>{draft ? nav.resume : c.write}
         </button>}
-        <Link className="text-xs text-brand-soft underline" href="/admin/emails">{u.templates}</Link>
         <Link className="text-xs text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
       </span>
     </div>
+    {!contacts && view === "list" && <MailboxActionStrip locale={locale} hasDraft={!!draft}
+      onResume={event => resumeDraft(event.currentTarget)} disabled={busy} />}
     {remote && view === "list" && <p className="mb-3 text-sm text-paper/70">{c.setup}</p>}
     {!remote && <details className={((view === "list") ? "" : "hidden lg:block ")+"mb-4 text-sm text-paper/75"}>
       <summary className="cursor-pointer text-brand-soft">IMAP · Outlook / Thunderbird</summary>
