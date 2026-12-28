@@ -623,9 +623,10 @@ jobs:
           [[ -z "$APK_RETAINED" || "$APK_RETAINED" =~ ^[0-9a-f]{40}$ ]]
           # Never pipe shell source through SSH to a command running Compose.
           # Even a zero exit status must have the final proof for this commit.
+          expected_receipt_b64="$(printf 'SEMEL_ACTIVATED=%s' "$GITHUB_SHA" | base64 -w0)"
           ssh -n -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" "bash '/opt/semel/releases/$GITHUB_SHA/scripts/activate-release.sh' '$GITHUB_SHA' '$APK_CHANGED' '$GITHUB_REF_NAME' '$APK_RETAINED'" |
-            awk -v expected="SEMEL_ACTIVATED=$GITHUB_SHA" '{print; last=$0} END {if (last != expected) exit 1}'
+            awk -v expected="SEMEL_ACTIVATED_B64=$expected_receipt_b64" '{print; last=$0} END {if (last != expected) exit 1}'
 
       - name: Inspect deployed VDS and local routes
         env:
@@ -650,7 +651,9 @@ jobs:
               }
               sleep 1
             done
-            echo "Active release: $active_release"
+            printf 'ACTIVE_RELEASE_B64='
+            printf '%s' "$active_release" | base64 -w0
+            printf '\n'
             echo "Containers:"
             docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
             echo "App health:"

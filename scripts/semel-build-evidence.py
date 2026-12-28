@@ -4,6 +4,8 @@ Reads logs in memory on the Actions runner only. Partial, masked and
 ambiguous IDs are never reconstructed. No log content is forwarded.
 """
 import json
+import base64
+import binascii
 import os
 import re
 import subprocess
@@ -24,7 +26,7 @@ def deployment_lines(log):
 
 def exports(log, sha):
     lines = deployment_lines(log)
-    if f"Active release: /opt/semel/releases/{sha}" not in lines:
+    if not has_active_release(lines, sha):
         return {}
     receipt = {}
     for role in ("app", "migrate"):
@@ -40,6 +42,27 @@ def exports(log, sha):
     return receipt
 
 
+def decode_b64_line(line, prefix):
+    if not line.startswith(prefix):
+        return None
+    encoded = line[len(prefix):]
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        # Require canonical base64, avoiding permissive or ambiguous parsing.
+        if base64.b64encode(raw).decode("ascii") != encoded:
+            return None
+        return raw.decode("utf8")
+    except (binascii.Error, UnicodeDecodeError):
+        return None
+
+
+def has_active_release(lines, sha):
+    expected = f"/opt/semel/releases/{sha}"
+    pointers = [line for line in lines if line.startswith(("Active release: ", "ACTIVE_RELEASE_B64="))]
+    return pointers in (["Active release: " + expected], [
+        "ACTIVE_RELEASE_B64=" + base64.b64encode(expected.encode()).decode("ascii")])
+
+
 def read_log(run):
     return subprocess.check_output(
         ["gh", "run", "view", str(run), "--repo", os.environ["GITHUB_REPOSITORY"], "--log"],
@@ -50,9 +73,15 @@ def read_log(run):
 def manual_delivery(lines, sha):
     if not lines:  # CI-only dispatch without the production job
         return False
-    receipts = [line for line in lines if line.startswith("SEMEL_ACTIVATED=")]
-    pointers = [line for line in lines if line.startswith("Active release: ")]
-    if receipts != ["SEMEL_ACTIVATED=" + sha] or pointers != ["Active release: /opt/semel/releases/" + sha]:
+    expected_receipt = "SEMEL_ACTIVATED=" + sha
+    expected_pointer = "/opt/semel/releases/" + sha
+    receipts = [line for line in lines if line.startswith(("SEMEL_ACTIVATED=", "SEMEL_ACTIVATED_B64="))]
+    pointers = [line for line in lines if line.startswith(("Active release: ", "ACTIVE_RELEASE_B64="))]
+    receipt_ok = receipts == [expected_receipt] or receipts == [
+        "SEMEL_ACTIVATED_B64=" + base64.b64encode(expected_receipt.encode()).decode("ascii")]
+    pointer_ok = pointers == ["Active release: " + expected_pointer] or pointers == [
+        "ACTIVE_RELEASE_B64=" + base64.b64encode(expected_pointer.encode()).decode("ascii")]
+    if not receipt_ok or not pointer_ok:
         raise ValueError("Cannot confirm manual delivery")
     if lines.index(receipts[0]) >= lines.index(pointers[0]):
         raise ValueError("Unexpected delivery order")
@@ -92,7 +121,7 @@ def collect(runs, fetch=read_log):
             # releases ran deployment from this event, but newer tags may be
             # deliberately left for an administrator to install later. Only
             # count a release whose production job proves its active pointer.
-            if f"Active release: /opt/semel/releases/{sha}" not in deployment_lines(body):
+            if not has_active_release(deployment_lines(body), sha):
                 continue
         seen.add(sha)
         history.append([sha, tag])
