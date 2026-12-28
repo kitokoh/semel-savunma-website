@@ -62,6 +62,18 @@ class PrivateBucket(unittest.TestCase):
         self.bucket["bucketType"] = "allPublic"
         self.assertRaises(ValueError, self.verify)
 
+    def test_feature_status_never_infers_from_denied_credentials(self):
+        response = MagicMock()
+        response.status = 400
+        for reason, expected in [
+            ("This feature is not enabled on your account", True),
+            ("Invalid bucket identifier", False),
+            ("Notification capability not enabled for account key", False),
+            ("Notification quota limit on your account", False),
+        ]:
+            response.read.return_value = b2.json.dumps({"code":"bad_request","message":reason})
+            self.assertEqual(b2.no_event_service(response), expected)
+
     def test_unrestricted_key(self):
         self.allowed["buckets"] = None
         self.assertRaises(ValueError, self.verify)

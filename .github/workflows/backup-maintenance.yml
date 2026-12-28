@@ -5,12 +5,16 @@ on:
       operation:
         description: Opération sans déploiement du site, depuis main
         type: choice
-        options: [prepare, refresh-scripts, connect, first-backup, verify-restore]
+        options: [prepare, refresh-scripts, refresh-and-connect, connect, first-backup, verify-restore]
         required: true
       revision:
         description: SHA complet de main vérifié pour cette intervention
         type: string
         required: true
+      diagnostic_public:
+        description: Clé publique de diagnostic B2 facultative, RSA 3072 SPKI en base64
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -29,7 +33,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Préparer les outils de sauvegarde Ubuntu sans modifier le système du VDS
-        if: inputs.operation == 'prepare' || inputs.operation == 'refresh-scripts'
+        if: inputs.operation == 'prepare' || startsWith(inputs.operation, 'refresh-')
         shell: bash
         env:
           MODE: ${{ inputs.operation }}
@@ -40,7 +44,7 @@ jobs:
             install -m 700 "scripts/$file" "$RUNNER_TEMP/kit/"
           done
           cd "$RUNNER_TEMP"
-          if [[ "$MODE" == refresh-scripts ]]; then
+          if [[ "$MODE" == refresh-* ]]; then
             tar -czf kit.tar.gz -C kit .
             exit 0
           fi
@@ -55,6 +59,7 @@ jobs:
       - name: Exécuter la maintenance sur le serveur, sortie limitée aux contrôles
         env:
           TASK: ${{ inputs.operation }}
+          DIAGNOSTIC: ${{ inputs.diagnostic_public }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
@@ -82,7 +87,7 @@ jobs:
             -o UserKnownHostsFile="$tmp/known" -o ClearAllForwardings=yes -o ConnectTimeout=20
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$VPS_USER@$VPS_HOST")
           case "$TASK" in
-            prepare|refresh-scripts)
+            prepare|refresh-scripts|refresh-and-connect)
               # Stream only the audited kit into a new, private directory.
               "${remote[@]}" 'set -eu; umask 077
                 root=/opt/semel/backup
@@ -106,19 +111,22 @@ jobs:
                 test -x "$stage/bin/rclone"
                 ln -s "$stage" "$stage.link"
                 mv -Tf "$stage.link" active' < "$RUNNER_TEMP/kit.tar.gz"
-              TASK=prepare
+              if [[ "$TASK" == refresh-and-connect ]]; then TASK=connect; else TASK=prepare; fi
               ;;
+          esac
+          case "$TASK" in
             connect)
               [[ "$SEALED_SETUP" =~ ^[A-Za-z0-9+/]{512}$ && "$RESTRICTED_PUBLIC" =~ ^[A-Za-z0-9+/]{68}$ ]]
               [[ -z "$PINNED_BUCKET" || "$PINNED_BUCKET" =~ ^[a-f0-9]{24}$ ]]
-              printf '%s\n%s\n%s\n' "$SEALED_SETUP" "$RESTRICTED_PUBLIC" "$PINNED_BUCKET" > "$tmp/sealed"
+              [[ -z "$DIAGNOSTIC" || "$DIAGNOSTIC" =~ ^[A-Za-z0-9+/=]{500,640}$ ]]
+              printf '%s\n%s\n%s\n%s\n' "$SEALED_SETUP" "$RESTRICTED_PUBLIC" "$PINNED_BUCKET" "$DIAGNOSTIC" > "$tmp/sealed"
               unset SEALED_SETUP RESTRICTED_PUBLIC
               ;;
-            first-backup|verify-restore) ;;
+            prepare|first-backup|verify-restore) ;;
             *) exit 2 ;;
           esac
           touch "$tmp/sealed"
           status=0
           "${remote[@]}" "bash /opt/semel/backup/active/backup-maintain.sh $TASK" < "$tmp/sealed" > "$tmp/result" 2>/dev/null || status=$?
-          grep -Ex '(OK|STEP) [a-z_-]{2,40}|WRAPPING_PUBLIC [A-Za-z0-9+/=]{500,640}' "$tmp/result" || true
+          grep -Ex '(OK|STEP) [a-z_-]{2,40}|WRAPPING_PUBLIC [A-Za-z0-9+/=]{500,640}|SEALED_B2 [A-Za-z0-9+/]{512}' "$tmp/result" || true
           [[ "$status" == 0 ]] && grep -Fxq "OK $TASK" "$tmp/result" || exit 1
