@@ -12,6 +12,7 @@ import { prospectionRouter } from "./prospection";
 import { prospectionVeilleRouter } from "./prospection-veille";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
 import { sentryMonitoringRouter } from "./sentry-monitoring-router";
+import { operationsHealthRouter } from "./operations-health-router";
 import { activity } from "./services/activity";
 import { campaignInput, draftCampaign } from "./services/marketing";
 import { kickQuoteMail, startQuoteMailWorker } from "./services/quote-mail";
@@ -1781,6 +1782,7 @@ export const appRouter = router({
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
+  operationsHealth: operationsHealthRouter,
   defensePartsTed: defensePartsTedRouter,
   prospection: prospectionRouter,
   prospectionVeille: prospectionVeilleRouter,
