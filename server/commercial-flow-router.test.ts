@@ -15,6 +15,8 @@ vi.mock("./services/commercial-flow", () => ({
   declineOfferByToken: vi.fn(), getDossier: vi.fn(), getOfferByToken: vi.fn(), linkLegacyDossier: vi.fn(),
   listDossiers: vi.fn(), listDossiersForEmail: vi.fn(), markShipmentDelivered: vi.fn(), publishOfferBatch: vi.fn(),
   requestOfferRevisionByToken: vi.fn(), saveOfferDraft: vi.fn(), updateOrderLine: vi.fn(), previewOfferModel: vi.fn(),
+  declineOfferForCustomer: vi.fn(), requestOfferRevisionForCustomer: vi.fn(),
+  getOfferPdfForCustomer: vi.fn(), getProformaPdfForCustomer: vi.fn(),
   createAfterSales: vi.fn(), updateAfterSales: vi.fn(), listAfterSales: vi.fn(), validateOffer: vi.fn(),
   publishOfferValidated: vi.fn(), resendOffer: vi.fn(), issueProforma: vi.fn(), listProformas: vi.fn(),
   createShipmentWithLines: vi.fn(), LINE_STATUSES: ["pending", "allocated", "in_production", "qc", "ready", "shipped", "delivered", "backorder"],
@@ -26,6 +28,7 @@ vi.mock("./services/email", () => ({
 vi.mock("./services/fcm", () => ({ sendPushToAdmins: mocks.sendPushToAdmins }));
 
 import { commercialFlowRouter } from "./commercial-flow-router";
+import * as flow from "./services/commercial-flow";
 
 const productId = "11111111-1111-4111-8111-111111111111";
 const dossier = {
@@ -79,5 +82,34 @@ describe("commercialFlow customer requests", () => {
       fullName: "Buyer", email: "buyer@example.org", locale: "en", lines: [{ productId, quantity: 1 }],
     })).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
     expect(mocks.createCustomerDossier).not.toHaveBeenCalled();
+  });
+
+  it("scopes decline, revision and document access to the signed-in customer", async () => {
+    const caller = commercialFlowRouter.createCaller({
+      user: { id: "user-1", name: "Account buyer", email: "account@example.org", role: "user" },
+    } as never);
+    const offerId = "33333333-3333-4333-8333-333333333333";
+    vi.mocked(flow.declineOfferForCustomer).mockResolvedValue({ ok: true, already: false });
+    vi.mocked(flow.requestOfferRevisionForCustomer).mockResolvedValue({ ok: true });
+    vi.mocked(flow.getOfferPdfForCustomer).mockResolvedValue({ pdf: "JVBERi0=", fileName: "OFF-R1.pdf" });
+    vi.mocked(flow.getProformaPdfForCustomer).mockResolvedValue(null);
+
+    await caller.declineMine({ offerId, reason: "Trop cher" });
+    expect(flow.declineOfferForCustomer).toHaveBeenCalledWith({
+      offerId, customerId: "user-1", email: "account@example.org", reason: "Trop cher",
+    });
+    await caller.requestRevisionMine({ offerId, message: "Merci de corriger la quantité" });
+    expect(flow.requestOfferRevisionForCustomer).toHaveBeenCalledWith({
+      offerId, customerId: "user-1", email: "account@example.org", message: "Merci de corriger la quantité",
+    });
+    await expect(caller.offerPdfMine({ offerId })).resolves.toEqual({ pdf: "JVBERi0=", fileName: "OFF-R1.pdf" });
+    await expect(caller.proformaPdfMine({ proformaId: offerId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("requires an authenticated customer account for dossier decisions", async () => {
+    const caller = commercialFlowRouter.createCaller({ user: { id: "user-1", name: "No mail", email: null, role: "user" } } as never);
+    await expect(caller.declineMine({ offerId: "33333333-3333-4333-8333-333333333333" }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(flow.declineOfferForCustomer).not.toHaveBeenCalled();
   });
 });

@@ -904,6 +904,13 @@
       "when": 1815401014000,
       "tag": "0126_vider_photos_fiches_desactivees",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1815401015000,
+      "tag": "0127_client_notification_reads",
+      "breakpoints": true
     }
   ]
 }

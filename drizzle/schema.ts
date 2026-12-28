@@ -1371,6 +1371,19 @@ export const commercialDossiers = pgTable(
   ],
 );
 
+/** État de lecture des notifications commerciales par compte client (#161). */
+export const clientNotificationReads = pgTable(
+  "client_notification_reads",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    notificationKey: text("notification_key").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.notificationKey] })],
+);
+
 export const commercialDossierLines = pgTable(
   "commercial_dossier_lines",
   {
