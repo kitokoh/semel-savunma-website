@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createTRPCClient, httpSubscriptionLink } from "@trpc/client";
+import superjson from "superjson";
+import type { AppRouter } from "../../../../server/routers";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
@@ -15,6 +18,46 @@ const copy = {
 
 type Stage = { accepted?: true; received?: true; acknowledged?: true; sound?: boolean; failed?: true };
 
+// Use a dedicated SSE link only for this explicit test, without changing the
+// application's ordinary tRPC client or opening a permanent subscription.
+function readStream(tab: string, id: string, signal: AbortSignal): Promise<{ receipt: string }> {
+  return new Promise((resolve, reject) => {
+    const source = createTRPCClient<AppRouter>({
+      links: [httpSubscriptionLink({ url: "/trpc", transformer: superjson })],
+    });
+    const controller = new AbortController();
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error("WEB_NOTIFICATION_PROOF_STREAM"));
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", fail);
+      controller.abort();
+    };
+    const timer = setTimeout(fail, 5_000);
+    if (signal.aborted) { fail(); return; }
+    signal.addEventListener("abort", fail, { once: true });
+    try {
+      source.communication.streamWebNotificationProof.subscribe({ tab, id }, {
+        signal: controller.signal,
+        onData(value) {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({ receipt: value.receipt });
+        },
+        onError: fail,
+        onComplete: fail,
+        onConnectionStateChange(state) { if (state.error) fail(); },
+      });
+    } catch { fail(); }
+  });
+}
+
 export default function AdminWebNotificationProof() {
   const { locale } = useI18n();
   const c = copy[locale];
@@ -23,7 +66,11 @@ export default function AdminWebNotificationProof() {
   const [busy, setBusy] = useState(false);
   const mounted = useRef(false);
   const run = useRef(false);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const inFlight = useRef<AbortController | null>(null);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; inFlight.current?.abort(); };
+  }, []);
   async function test() {
     if (run.current) return;
     run.current = true;
@@ -35,13 +82,27 @@ export default function AdminWebNotificationProof() {
       let unlocked = false;
       void unlockMailboxSound().then(ready => { unlocked = ready; });
       const tab = window.crypto.randomUUID();
-      const { id } = await client.startWebNotificationProof.mutate({ tab });
+      const { id, streamEnabled } = await client.startWebNotificationProof.mutate({ tab });
       if (!mounted.current) return;
       setStage({ accepted: true });
-      // A separate authenticated request receives the server's fixed proof.
-      const result = await client.readWebNotificationProof.mutate({ tab, id });
+      // The server emits the fixed proof over a one-shot authenticated SSE
+      // connection. A missing, refused or interrupted stream is not receipt.
+      let result: { receipt: string };
+      if (streamEnabled) {
+        const stream = new AbortController();
+        inFlight.current = stream;
+        result = await readStream(tab, id, stream.signal);
+      } else {
+        // Preserve the current neutral POST diagnostic by default, including
+        // when this frontend is temporarily served against an older backend.
+        const response = await client.readWebNotificationProof.mutate({ tab, id });
+        if (!response.received) {
+          if (mounted.current) setStage({ accepted: true, failed: true });
+          return;
+        }
+        result = response;
+      }
       if (!mounted.current) return;
-      if (!result.received) { setStage({ accepted: true, failed: true }); return; }
       const sound = unlocked && playMailboxSound();
       setStage({ accepted: true, received: true, sound });
       const { acknowledged } = await client.acknowledgeWebNotificationProof.mutate({ tab, id, receipt: result.receipt });
@@ -50,6 +111,8 @@ export default function AdminWebNotificationProof() {
     } catch {
       if (mounted.current) setStage(previous => ({ ...previous, failed: true }));
     } finally {
+      inFlight.current?.abort();
+      inFlight.current = null;
       run.current = false;
       if (mounted.current) setBusy(false);
     }

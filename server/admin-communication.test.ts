@@ -28,7 +28,7 @@ const caller = (user: null | { id: string; role: string }, session = "fixture-se
 const superAdmin = () => caller({ id: adminId, role: "admin" });
 const basic = { model: "internalCheck", channel: "email", locale: "fr" } as const;
 
-beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("SUPER_ADMIN_ID", adminId); vi.stubEnv("SITE_URL", fixtureOrigin); });
+beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("SUPER_ADMIN_ID", adminId); vi.stubEnv("SITE_URL", fixtureOrigin); vi.stubEnv("SEMEL_WEB_NOTIFICATION_SSE_ENABLED", "false"); });
 afterEach(() => vi.unstubAllEnvs());
 
 test("entry point denies unauthenticated and regular users; administrators can view but not write", async () => {
@@ -243,4 +243,110 @@ test("real Hono+tRPC adapter enforces origin, fetch metadata and private receipt
   if (!result.received) throw new Error("Missing receipt");
   expect(await owner.acknowledgeWebNotificationProof.mutate({ tab, id, receipt:result.receipt })).toEqual({ acknowledged:true });
   expect(paths).toEqual(["/trpc/startWebNotificationProof", "/trpc/readWebNotificationProof", "/trpc/acknowledgeWebNotificationProof"]);
+});
+
+test("one-shot SSE is strictly same-origin and cookie-bound; it emits a receipt once and closes", async () => {
+  vi.stubEnv("SEMEL_WEB_NOTIFICATION_SSE_ENABLED", "true");
+  const identity = { id:"web-proof-sse", role:"admin" };
+  const owner = caller(identity, "fixture-sse-session");
+  const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
+  const { id } = await owner.startWebNotificationProof({ tab });
+  const app = new Hono();
+  app.use("/trpc/*", trpcServer({
+    router:adminCommunicationRouter,
+    createContext: (_opts, c) => ({
+      c, user:identity, origin:new URL(c.req.url).origin,
+    } as AppContext),
+  }));
+  const url = fixtureOrigin + "/trpc/streamWebNotificationProof?input=" +
+    encodeURIComponent(JSON.stringify({json:{tab,id}}));
+  const request = (overrides: Record<string,string> = {}, signal?: AbortSignal) =>
+    app.fetch(new Request(url, { headers:{
+      "accept":"text/event-stream", "sec-fetch-site":"same-origin",
+      cookie:`${cookieName}=fixture-sse-session`, ...overrides,
+    }, signal }));
+  const rejected: Record<string,string>[] = [
+    { "sec-fetch-site":"" }, { "sec-fetch-site":"cross-site" },
+    { "sec-fetch-site":"same-site" }, { origin:"https://foreign.invalid" },
+    { accept:"application/json" }, { cookie:`${cookieName}=other-session` },
+    { cookie:"unrelated=mismatch" },
+  ];
+  for (const headers of rejected) {
+    const response = await request(headers);
+    const body = await response.text();
+    expect(body).not.toContain('"receipt"');
+    expect(body).not.toContain("fixture-sse-session");
+    expect(body).toContain("FORBIDDEN");
+  }
+  const response = await request();
+  expect(response.headers.get("content-type")).toContain("text/event-stream");
+  // The tRPC adapter defaults to no-cache/no-transform; the exact production
+  // Caddy route independently overrides this to private/no-store.
+  expect(response.headers.get("cache-control")).toContain("no-cache");
+  expect(response.headers.get("cache-control")).toContain("no-transform");
+  const replay = await request();
+  expect(await replay.text()).not.toContain('"receipt"');
+  expect(await owner.readWebNotificationProof({ tab,id })).toEqual({ received:false });
+  const body = await response.text();
+  const receipts = [...body.matchAll(/"receipt":"([0-9a-f-]{36})"/g)];
+  expect(receipts).toHaveLength(1);
+  expect(body).not.toContain("fixture-sse-session");
+  const receipt = receipts[0]![1]!;
+  expect(await owner.acknowledgeWebNotificationProof({ tab,id,receipt })).toEqual({ acknowledged:true });
+  expect(await owner.acknowledgeWebNotificationProof({ tab,id,receipt })).toEqual({ acknowledged:false });
+  expect(await (await request()).text()).not.toContain('"receipt"');
+  expect(await owner.readWebNotificationProof({ tab,id })).toEqual({ received:false });
+});
+
+test("aborted or expired SSE attempts emit no receipt", async () => {
+  vi.stubEnv("SEMEL_WEB_NOTIFICATION_SSE_ENABLED", "true");
+  const identity = { id:"web-proof-sse-abort", role:"admin" };
+  const owner = caller(identity,"fixture-sse-abort");
+  const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
+  const { id } = await owner.startWebNotificationProof({ tab });
+  const app = new Hono();
+  app.use("/trpc/*", trpcServer({
+    router:adminCommunicationRouter,
+    createContext: (_opts,c) => ({ c, user:identity, origin:fixtureOrigin } as AppContext),
+  }));
+  const url = fixtureOrigin + "/trpc/streamWebNotificationProof?input=" +
+    encodeURIComponent(JSON.stringify({json:{tab,id}}));
+  const controller = new AbortController();
+  const headers = { accept:"text/event-stream", "sec-fetch-site":"same-origin", cookie:`${cookieName}=fixture-sse-abort` };
+  const response = await app.fetch(new Request(url,{headers, signal:controller.signal}));
+  controller.abort();
+  expect(await response.text()).not.toContain('"receipt"');
+  expect(await owner.acknowledgeWebNotificationProof({tab,id,receipt:id})).toEqual({acknowledged:false});
+  expect(await (await app.fetch(new Request(url,{headers}))).text()).not.toContain('"receipt"');
+  const original = Date.now;
+  vi.spyOn(Date,"now").mockImplementation(() => original() + 45_001);
+  try {
+    expect(await (await app.fetch(new Request(url,{headers}))).text()).not.toContain('"receipt"');
+  } finally { vi.restoreAllMocks(); }
+});
+
+test("SSE remains disabled by default and cannot upgrade a POST-only proof after start", async () => {
+  const identity = { id:"web-proof-sse-disabled", role:"admin" };
+  const owner = caller(identity,"fixture-sse-disabled");
+  const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
+  const result = await owner.startWebNotificationProof({ tab });
+  expect(result.streamEnabled).toBe(false);
+  const app = new Hono();
+  app.use("/trpc/*", trpcServer({
+    router:adminCommunicationRouter,
+    createContext: (_opts,c) => ({c,user:identity,origin:fixtureOrigin} as AppContext),
+  }));
+  const url = fixtureOrigin + "/trpc/streamWebNotificationProof?input=" +
+    encodeURIComponent(JSON.stringify({json:{tab,id:result.id}}));
+  const headers = { accept:"text/event-stream", "sec-fetch-site":"same-origin", cookie:`${cookieName}=fixture-sse-disabled` };
+  const disabled = await (await app.fetch(new Request(url,{headers}))).text();
+  expect(disabled).toContain("WEB_NOTIFICATION_PROOF_STREAM_DISABLED");
+  expect(disabled).not.toContain('"receipt"');
+  vi.stubEnv("SEMEL_WEB_NOTIFICATION_SSE_ENABLED", "true");
+  const late = await (await app.fetch(new Request(url,{headers}))).text();
+  expect(late).not.toContain('"receipt"');
+  const receipt = await owner.readWebNotificationProof({tab,id:result.id});
+  expect(receipt.received).toBe(true);
+  if (!receipt.received) throw new Error("Missing receipt");
+  expect(await owner.acknowledgeWebNotificationProof({tab,id:result.id,receipt:receipt.receipt})).toEqual({acknowledged:true});
 });

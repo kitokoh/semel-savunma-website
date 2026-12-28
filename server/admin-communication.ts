@@ -37,11 +37,12 @@ startCommunicationWorker();
 // Deliberately ephemeral: no job, history, account disclosure, broadcasts or egress.
 const WEB_PROOF_TTL = 45_000;
 const WEB_PROOF_MAX = 100;
+const streamEnabled = () => process.env.SEMEL_WEB_NOTIFICATION_SSE_ENABLED === "true";
 const webProofStart = z.strictObject({ tab: z.uuidv4() });
 const webProofScope = webProofStart.extend({ id: z.uuidv4() });
 const webProofAck = webProofScope.extend({ receipt: z.uuidv4() });
 const proofKey = randomBytes(32);
-type WebProof = { id: string; tab: string; scope: string; expiry: number; receipt: string | null };
+type WebProof = { id: string; tab: string; scope: string; expiry: number; receipt: string | null; streaming: boolean; streamAllowed: boolean };
 const webProofs = new Map<string, WebProof>();
 
 // Only the canonical, authenticated browser origin may participate. Never
@@ -49,8 +50,10 @@ const webProofs = new Map<string, WebProof>();
 // resolved user is enforced by adminProcedure; the cookie binding further
 // prevents another authenticated session of that user from consuming a proof.
 // It is deliberately in-memory and never logs or returns the session cookie.
-function webProofSession(ctx: AppContext): string {
-  ctx.c?.header("Cache-Control", "private, no-store");
+function webProofSession(ctx: AppContext, stream = false): string {
+  // tRPC overrides SSE cache headers. The exact Caddy production route
+  // enforces private/no-store/no-transform for the SSE response.
+  if (!stream) ctx.c?.header("Cache-Control", "private, no-store");
   const origin = ctx.c?.req.header("origin");
   const fetchSite = ctx.c?.req.header("sec-fetch-site");
   let configuredOrigin: string;
@@ -60,11 +63,21 @@ function webProofSession(ctx: AppContext): string {
       ["localhost", "127.0.0.1", "[::1]"].includes(site.hostname))) throw new Error();
     if (site.username || site.password) throw new Error();
     configuredOrigin = site.origin;
+    // The production private SSE edge rule exists only on the .com ingress.
+    // A stale/alternate SITE_URL must not accidentally expose a receipt stream
+    // through legacy API hosts that do not carry the exact no-store rule.
+    if (stream && env.isProd && configuredOrigin !== "https://semelsavunma.com") throw new Error();
   } catch {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "WEB_NOTIFICATION_PROOF_ORIGIN" });
   }
-  if (!ctx.c || ctx.c.req.method !== "POST" || origin !== configuredOrigin ||
-      ctx.origin !== configuredOrigin || (fetchSite !== undefined && fetchSite !== "same-origin"))
+  // Same-origin EventSource GET may not contain Origin. Require Fetch Metadata
+  // and the SSE Accept header, plus the canonical request origin, in that case.
+  const permitted = stream
+    ? ctx.c?.req.method === "GET" && ctx.c.req.header("accept") === "text/event-stream" &&
+      fetchSite === "same-origin" && (origin === undefined || origin === configuredOrigin)
+    : ctx.c?.req.method === "POST" && origin === configuredOrigin &&
+      (fetchSite === undefined || fetchSite === "same-origin");
+  if (!permitted || ctx.origin !== configuredOrigin)
     throw new TRPCError({ code: "FORBIDDEN", message: "WEB_NOTIFICATION_PROOF_ORIGIN" });
   const token = getCookie(ctx.c, sessionCookieName(env.appSlug));
   if (!token || token.length > 4096)
@@ -87,16 +100,35 @@ export const adminCommunicationRouter = router({
     if (webProofs.has(ctx.user.id) || webProofs.size >= WEB_PROOF_MAX)
       throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "WEB_NOTIFICATION_PROOF_BUSY" });
     const id = randomUUID();
-    webProofs.set(ctx.user.id, { id, tab: input.tab, scope: session, expiry: now + WEB_PROOF_TTL, receipt: null });
-    return { id };
+    const streamAllowed = streamEnabled();
+    webProofs.set(ctx.user.id, { id, tab: input.tab, scope: session, expiry: now + WEB_PROOF_TTL, receipt: null, streaming: false, streamAllowed });
+    return { id, streamEnabled: streamAllowed };
   }),
   readWebNotificationProof: adminProcedure.input(webProofScope).mutation(({ ctx, input }) => {
     const proof = findProof(ctx.user.id, webProofSession(ctx), input);
-    if (!proof || proof.receipt !== null) return { received: false as const };
+    if (!proof || proof.receipt !== null || proof.streaming) return { received: false as const };
     // An acknowledgment must include this fresh nonce, emitted only by the read
     // response. Merely knowing the start ID is not evidence of browser receipt.
     proof.receipt = randomUUID();
     return { received: true as const, receipt: proof.receipt };
+  }),
+  // One-shot SSE diagnostic. The stream has no caller text, recipient,
+  // persistent queue, or events from the application. It emits at most one
+  // receipt and closes; any duplicate reader is refused. No polling required.
+  streamWebNotificationProof: adminProcedure.input(webProofScope).subscription(({ ctx, input, signal }) => {
+    if (!streamEnabled()) throw new TRPCError({ code: "FORBIDDEN", message: "WEB_NOTIFICATION_PROOF_STREAM_DISABLED" });
+    const session = webProofSession(ctx, true);
+    const proof = findProof(ctx.user.id, session, input);
+    if (!proof?.streamAllowed || proof.receipt !== null || proof.streaming || signal?.aborted)
+      throw new TRPCError({ code: "FORBIDDEN", message: "WEB_NOTIFICATION_PROOF_STREAM" });
+    proof.streaming = true;
+    return (async function* () {
+      // A short, bounded delay exercises asynchronous delivery after connection.
+      await new Promise<void>(resolve => setTimeout(resolve, 100));
+      if (signal?.aborted || findProof(ctx.user.id, session, input) !== proof || proof.receipt !== null) return;
+      proof.receipt = randomUUID();
+      yield { received: true as const, receipt: proof.receipt };
+    })();
   }),
   acknowledgeWebNotificationProof: adminProcedure.input(webProofAck).mutation(({ ctx, input }) => {
     const proof = findProof(ctx.user.id, webProofSession(ctx), input);
