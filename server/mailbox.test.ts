@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { request as httpRequest } from "node:http";
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_ATTACHMENT_JSON_LIMIT,
   MAILBOX_ATTACHMENT_TOTAL } from "@shared/mailboxAttachments";
 import type { AppContext } from "./_core/context";
@@ -150,7 +150,9 @@ test("receives attachment metadata and only downloads bytes after an explicit ad
   const actions:string[] = [];
   const item = {id,from:"office@example.org",to:["info@example.org"],subject:"Agenda",
     created_at:"2026-01-01T00:00:00Z",text:"Scheduling only."};
-  const file = {index:0,name:"agenda.txt",mime:"text/plain",size:2};
+  const file = {index:0,name:"agenda.txt",mime:"text/plain" as const,size:2};
+  const selected = {...file,sha256:createHash("sha256").update("hi").digest("hex")};
+  let changed: Record<string,unknown> = {};
   function fakeHttp(_options:unknown, callback:(incoming:Readable)=>void) {
     const req = Object.assign(new EventEmitter(),{
       setTimeout:()=>req,
@@ -158,8 +160,8 @@ test("receives attachment metadata and only downloads bytes after an explicit ad
         const input = JSON.parse(raw);
         actions.push(input.action);
         const result = input.action==="read" ?
-          {...item,attachments:[{...file,base64:"aGk="}],attachments_limited:false}
-          : input.action==="downloadAttachment" ? {...file,base64:"aGk="}
+          {...item,attachments:[{...selected,base64:"aGk="}],attachments_limited:false}
+          : input.action==="downloadAttachment" ? {...file,base64:"aGk=",...changed}
           : input.action==="attachmentCapability" ? {version:1} : {id};
         callback(Object.assign(Readable.from([JSON.stringify(result)]),{statusCode:200}));
       },
@@ -171,13 +173,13 @@ test("receives attachment metadata and only downloads bytes after an explicit ad
   const fetchCalls = vi.mocked(outboundFetch).mock.calls.length;
   try {
     const box = {account:"info" as const,folder:"inbox" as const,id};
-    await expect(caller("user").downloadAttachment({...box,index:0})).rejects.toMatchObject({code:"FORBIDDEN"});
+    await expect(caller("user").downloadAttachment({...box,selected})).rejects.toMatchObject({code:"FORBIDDEN"});
     const detail = await admin.read(box);
-    expect(detail.attachments).toEqual([file]);
+    expect(detail.attachments).toEqual([selected]);
     expect(detail.body).toBe("Scheduling only.");
     expect(actions).toEqual(["read"]);
-    expect(await admin.downloadAttachment({...box,index:0})).toEqual({...file,base64:"aGk="});
-    await expect(admin.downloadAttachment({...box,index:3})).rejects.toMatchObject({code:"BAD_REQUEST"});
+    expect(await admin.downloadAttachment({...box,selected})).toEqual({...file,base64:"aGk="});
+    await expect(admin.downloadAttachment({...box,selected:{...selected,index:3}})).rejects.toMatchObject({code:"BAD_REQUEST"});
     const draft={account:"info" as const,to:"office@example.org",subject:"Re: Agenda",body:"Ok",nonce:id,
       messageId:"<reply@example.org>", attachments:[{name:"agenda.txt",base64:"aGk="}]};
     await expect(caller("user").send(draft)).rejects.toMatchObject({code:"FORBIDDEN"});
@@ -187,6 +189,10 @@ test("receives attachment metadata and only downloads bytes after an explicit ad
     expect(await admin.send(draft)).toEqual({id});
     expect(actions).toEqual(["read","downloadAttachment","attachmentCapability","send"]);
     expect(vi.mocked(outboundFetch).mock.calls.length).toBe(fetchCalls);
+    for (changed of [{base64:"YnI="},{base64:"aGl="},{index:1},{name:"other.txt"},{mime:"application/pdf"}]) {
+      await expect(admin.downloadAttachment({...box,selected})).rejects.toMatchObject({code:"BAD_GATEWAY"});
+    }
+    expect(actions.slice(-5)).toEqual(Array(5).fill("downloadAttachment"));
   } finally {
     vi.unstubAllEnvs(); vi.mocked(httpRequest).mockReset();
   }
@@ -265,6 +271,8 @@ test("Contacts probes the Unix bridge without depending on optional Resend or fe
 
 test("the attachment-only download cap accepts a 3 MiB file without broadening other bridge responses",async()=>{
   const bytes = Buffer.alloc(MAILBOX_ATTACHMENT_BYTES,120).toString("base64");
+  const selected={index:0,name:"agenda.txt",mime:"text/plain" as const,size:MAILBOX_ATTACHMENT_BYTES,
+    sha256:createHash("sha256").update(Buffer.from(bytes,"base64")).digest("hex")};
   let oversized = false;
   const calls:string[] = [];
   const stub = (_options:unknown, callback:(incoming:Readable)=>void) => {
@@ -286,12 +294,12 @@ test("the attachment-only download cap accepts a 3 MiB file without broadening o
   vi.mocked(httpRequest).mockImplementation(stub as unknown as typeof httpRequest);
   vi.stubEnv("SEMEL_MAIL_BRIDGE","/run/semel-mail/test-only.sock");
   try {
-    const file = await admin.downloadAttachment({account:"info",folder:"inbox",id,index:0});
+    const file = await admin.downloadAttachment({account:"info",folder:"inbox",id,selected});
     expect(file.size).toBe(MAILBOX_ATTACHMENT_BYTES);
     expect(file.base64.length).toBe(bytes.length);
     await expect(admin.list({account:"info",folder:"inbox"})).rejects.toMatchObject({code:"BAD_GATEWAY"});
     oversized=true;
-    await expect(admin.downloadAttachment({account:"info",folder:"inbox",id,index:0}))
+    await expect(admin.downloadAttachment({account:"info",folder:"inbox",id,selected}))
       .rejects.toMatchObject({code:"BAD_GATEWAY"});
     expect(calls).toEqual(["downloadAttachment","list","downloadAttachment"]);
   } finally {

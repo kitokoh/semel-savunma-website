@@ -1,18 +1,29 @@
 import { TRPCError } from "@trpc/server";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 import { productionBackupActivity, productionBackupControl } from "../../drizzle/schema";
 import { db } from "../_core/db";
+import { reportedBackupHealth } from "./production-backup-health";
 
 const READY_WINDOW_HOURS = 40;
 
 export async function productionBackupStatus(canManage: boolean) {
-  const [[control], activity] = await Promise.all([
+  const [[control], activity, [latestExecution], [latestSuccess]] = await Promise.all([
     db.select().from(productionBackupControl).where(eq(productionBackupControl.id, 1)).limit(1),
     db.select().from(productionBackupActivity).orderBy(desc(productionBackupActivity.startedAt)).limit(50),
+    // Independently of history pagination or repeated enable/pause toggles.
+    db.select().from(productionBackupActivity)
+      .where(inArray(productionBackupActivity.status, ["running", "success", "failed", "skipped"]))
+      .orderBy(desc(productionBackupActivity.startedAt)).limit(1),
+    db.select().from(productionBackupActivity)
+      .where(eq(productionBackupActivity.status, "success"))
+      .orderBy(desc(productionBackupActivity.startedAt)).limit(1),
   ]);
-  const ready = Boolean(control?.ready && control.checkedAt &&
-    Date.now() - control.checkedAt.getTime() < READY_WINDOW_HOURS * 3600_000);
-  return { enabled: control?.enabled ?? false, ready, checkedAt: control?.checkedAt ?? null, canManage, activity };
+  const now = Date.now();
+  const ready = Boolean(control?.ready && control.checkedAt && control.checkedAt.getTime() <= now &&
+    now - control.checkedAt.getTime() < READY_WINDOW_HOURS * 3600_000);
+  const enabled = control?.enabled ?? false;
+  return { enabled, ready, checkedAt: control?.checkedAt ?? null, canManage, activity,
+    executionHealth: reportedBackupHealth(enabled, latestExecution, latestSuccess, now) };
 }
 
 export async function setProductionBackupEnabled(enabled: boolean) {
@@ -22,7 +33,7 @@ export async function setProductionBackupEnabled(enabled: boolean) {
       SET enabled = ${enabled}
       WHERE id = 1
         AND enabled IS DISTINCT FROM ${enabled}
-        AND (NOT ${enabled} OR (ready AND checked_at > now() - ${READY_WINDOW_HOURS} * interval '1 hour'))
+        AND (NOT ${enabled} OR (ready AND checked_at <= now() AND checked_at > now() - ${READY_WINDOW_HOURS} * interval '1 hour'))
       RETURNING enabled
     )
     INSERT INTO production_backup_activity (status, finished_at)

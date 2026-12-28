@@ -10,6 +10,9 @@ on:
       - .github/workflows/recovery-check.yml
       - scripts/backup-production.sh
       - scripts/test-backup-restore-local.sh
+      - scripts/check-backup-freshness.py
+      - scripts/test_backup_freshness.py
+      - scripts/test-backup-production.sh
 
 permissions:
   contents: read
@@ -22,6 +25,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify synthetic metadata and backup orchestration without providers
+        run: |
+          python3 -B scripts/test_backup_freshness.py
+          bash scripts/test-backup-production.sh
       - name: Restore synthetic database, shipment photos and media in isolation
         run: |
           set -euo pipefail

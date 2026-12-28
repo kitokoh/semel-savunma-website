@@ -1,5 +1,7 @@
 import base64
 import csv
+import hashlib
+import json
 import os
 import tempfile
 import io
@@ -308,7 +310,8 @@ class MailTests(unittest.TestCase):
         self.assertNotIn("attachments", summary)
         detail = self.call("read", id=summary["id"])
         self.assertEqual(detail["text"].strip(), "Please review the agenda.")
-        self.assertEqual(detail["attachments"], [{"index":0,"name":"agenda.txt","mime":"text/plain","size":13}])
+        self.assertEqual(detail["attachments"], [{"index":0,"name":"agenda.txt","mime":"text/plain","size":13,
+                                                  "sha256":hashlib.sha256(b"Monday agenda").hexdigest()}])
         self.assertTrue(detail["attachments_limited"])
         self.assertNotIn("Monday agenda", repr(detail))
         saved = self.call("downloadAttachment", id=summary["id"], index=0)
@@ -317,6 +320,77 @@ class MailTests(unittest.TestCase):
             self.call("downloadAttachment", account="contact", id=summary["id"], index=0)
         with self.assertRaises(FileNotFoundError):
             self.call("downloadAttachment", id=summary["id"], index=1)
+
+    def test_attachment_fingerprint_over_private_http_handler(self):
+        local_file = mail.MAIL / "info/new/fixture-http"
+
+        def fixture(content):
+            msg = mail.EmailMessage(policy=mail.policy.SMTP)
+            msg["From"], msg["To"], msg["Subject"] = "office@example.org", "info" + mail.DOMAIN, "Fixture"
+            msg.set_content("Synthetic notes.")
+            msg.add_attachment(content, maintype="text", subtype="plain", filename="notes.txt")
+            local_file.write_bytes(msg.as_bytes())
+
+        # Read the real HTTP handler with in-memory streams. No sockets or
+        # relay. Tests of the TypeScript router refuse the altered response.
+        def request(payload):
+            body = json.dumps(payload).encode()
+            handler = object.__new__(mail.Handler)
+            handler.server = SimpleNamespace(db=self.db)
+            handler.headers = {"Content-Length": str(len(body))}
+            handler.rfile = io.BytesIO(body)
+            handler.wfile = io.BytesIO()
+            with patch.object(handler, "send_response") as status, patch.object(handler, "send_header"), \
+                    patch.object(handler, "end_headers"):
+                handler.do_POST()
+                status.assert_called_once_with(200)
+            return json.loads(handler.wfile.getvalue())
+
+        fixture(b"abcd")
+        box = {"account": "info", "folder": "inbox"}
+        item = request({**box,"action":"list"})["data"][0]
+        detail = request({**box,"action":"read","id":item["id"]})
+        chosen = detail["attachments"][0]
+        self.assertEqual(chosen["sha256"], hashlib.sha256(b"abcd").hexdigest())
+        self.assertNotIn("base64", chosen)
+        # Fixed filename and same decoded byte count, but different content.
+        fixture(b"efgh")
+        changed = request({**box,"action":"read","id":item["id"]})["attachments"][0]
+        self.assertEqual(changed["size"], chosen["size"])
+        self.assertNotEqual(changed["sha256"], chosen["sha256"])
+        file = request({**box,"action":"downloadAttachment","id":item["id"],"index":0})
+        self.assertEqual(base64.b64decode(file["base64"]), b"efgh")
+        self.assertNotEqual(hashlib.sha256(base64.b64decode(file["base64"])).hexdigest(), chosen["sha256"])
+
+    def test_corrupt_archive_cannot_be_downloaded_but_text_remains_visible(self):
+        key = str(mail.uuid.uuid4())
+        self.db.execute("insert into sent values (?,?,?,?,?,?,?,?)",
+                        (key, "info", "2026-01-01T00:00:00Z", "fixture@example.org",
+                         "Agenda fixture", "Notes fictives", "FIXTURE", "queued"))
+        self.db.execute("insert into sent_attachments values (?,?,?,?,?)",
+                        (key, 0, "agenda.txt", "text/plain", b"Fixture"))
+        self.db.commit()
+        detail = self.call("read", folder="sent", id=key)
+        self.assertEqual(detail["attachments"][0]["sha256"], hashlib.sha256(b"Fixture").hexdigest())
+        self.assertEqual(self.call("downloadAttachment", folder="sent", id=key, index=0)["base64"],
+                         base64.b64encode(b"Fixture").decode())
+        for name, mime, content, ordinal in (
+            ("agenda.txt", "application/pdf", b"Fixture", 0),
+            ("../agenda.txt", "text/plain", b"Fixture", 0),
+            ("agenda.txt", "text/plain", b"\x00binary", 0),
+            ("agenda.txt", "text/plain", b"Fixture", 2),
+            ("agenda.txt", "text/plain", b"x" * (mail.ATTACHMENT_BYTES + 1), 0),
+        ):
+            with self.subTest(name=name,mime=mime,ordinal=ordinal):
+                self.db.execute("delete from sent_attachments where id=?", (key,))
+                self.db.execute("insert into sent_attachments values (?,?,?,?,?)", (key, ordinal, name, mime, content))
+                self.db.commit()
+                detail = self.call("read", folder="sent", id=key)
+                self.assertEqual(detail["text"], "Notes fictives")
+                self.assertEqual(detail["attachments"], [])
+                self.assertTrue(detail["attachments_limited"])
+                with self.assertRaises(mail.AttachmentError):
+                    self.call("downloadAttachment", folder="sent", id=key, index=0)
 
     def test_quoted_printable_utf8_attachment_within_decoded_limit_round_trips(self):
         # A normal mail client may encode a non-ASCII text attachment with
@@ -339,7 +413,8 @@ class MailTests(unittest.TestCase):
         detail = self.call("read", id=summary["id"])
         self.assertEqual(detail["text"].strip(), "Please see the fixture notes.")
         self.assertEqual(detail["attachments"], [{"index": 0, "name": "notes.txt",
-                                                   "mime": "text/plain", "size": len(expected)}])
+                                                   "mime": "text/plain", "size": len(expected),
+                                                   "sha256": hashlib.sha256(expected).hexdigest()}])
         self.assertFalse(detail["attachments_limited"])
         file = self.call("downloadAttachment", id=summary["id"], index=0)
         self.assertTrue(base64.b64decode(file["base64"], validate=True) == expected)

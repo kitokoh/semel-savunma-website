@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AppContext } from "./_core/context";
+import { Context, Hono } from "hono";
+import { trpcServer } from "@hono/trpc-server";
+import { env } from "./_core/env";
+import { sessionCookieName } from "@shared/constants";
 import { adminCommunicationRouter } from "./admin-communication";
 import { auditCommunication, changeCommunicationPlan, createCommunicationPlan, listCommunication, setCommunicationScheduler, planCommunicationProbe, readCommunicationProcessDraft, changeCommunicationProcessDraft } from "./admin-communication-storage";
 import { probeCommunicationTransports } from "./admin-communication-probes";
@@ -13,11 +17,18 @@ vi.mock("./admin-communication-storage", () => ({
 vi.mock("./admin-communication-probes", () => ({ probeCommunicationTransports: vi.fn() }));
 
 const adminId = "61d32b75-f574-41a4-8d4c-43566b7c8977";
-const caller = (user: null | { id: string; role: string }) => adminCommunicationRouter.createCaller({ user } as AppContext);
+const fixtureOrigin = "https://fixture.invalid";
+const cookieName = sessionCookieName(env.appSlug);
+const caller = (user: null | { id: string; role: string }, session = "fixture-session", origin = fixtureOrigin) => {
+  const c = new Context(new Request(fixtureOrigin + "/trpc/fixture", {
+    method: "POST", headers: { origin, "sec-fetch-site": "same-origin", cookie: `${cookieName}=${session}` },
+  }));
+  return adminCommunicationRouter.createCaller({ user, c, origin: fixtureOrigin } as AppContext);
+};
 const superAdmin = () => caller({ id: adminId, role: "admin" });
 const basic = { model: "internalCheck", channel: "email", locale: "fr" } as const;
 
-beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("SUPER_ADMIN_ID", adminId); });
+beforeEach(() => { vi.clearAllMocks(); vi.stubEnv("SUPER_ADMIN_ID", adminId); vi.stubEnv("SITE_URL", fixtureOrigin); });
 afterEach(() => vi.unstubAllEnvs());
 
 test("entry point denies unauthenticated and regular users; administrators can view but not write", async () => {
@@ -135,62 +146,101 @@ test("inactive process drafts can be accessed and mutated only by their authenti
   expect(createCommunicationPlan).not.toHaveBeenCalled();
 });
 
-test("web notification proof requires the same admin and tab, a read, then exactly one acknowledgment", async () => {
+test("web proof requires the same admin, browser session, and tab; a receipt is issued only by a read", async () => {
   const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
   const otherTab = "ce9c5376-47ad-4c5e-81a9-90d376da79f9";
-  const owner = caller({ id:"web-proof-owner", role:"admin" });
+  const identity = { id:"web-proof-owner", role:"admin" };
+  const owner = caller(identity);
+  const otherSession = caller(identity, "fixture-other-session");
   const other = caller({ id:"web-proof-other", role:"admin" });
   await expect(caller(null).startWebNotificationProof({ tab })).rejects.toMatchObject({ code:"UNAUTHORIZED" });
   await expect(caller({ id:"web-proof-user", role:"user" }).startWebNotificationProof({tab})).rejects.toMatchObject({ code:"FORBIDDEN" });
   await expect(owner.startWebNotificationProof({ tab, recipient:"elsewhere" } as { tab:string })).rejects.toMatchObject({ code:"BAD_REQUEST" });
+  await expect(caller(identity, "").startWebNotificationProof({ tab })).rejects.toMatchObject({ code:"FORBIDDEN" });
+  await expect(caller(identity, "fixture-session", "https://foreign.invalid").startWebNotificationProof({ tab })).rejects.toMatchObject({ code:"FORBIDDEN" });
   const { id } = await owner.startWebNotificationProof({ tab });
   await expect(owner.startWebNotificationProof({ tab:otherTab })).rejects.toMatchObject({ code:"TOO_MANY_REQUESTS" });
   expect(await other.readWebNotificationProof({ tab, id })).toEqual({ received:false });
+  expect(await otherSession.readWebNotificationProof({ tab, id })).toEqual({ received:false });
   expect(await owner.readWebNotificationProof({ tab:otherTab, id })).toEqual({ received:false });
-  expect(await owner.acknowledgeWebNotificationProof({ tab, id })).toEqual({ acknowledged:false });
-  expect(await owner.readWebNotificationProof({ tab, id })).toEqual({ received:true });
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id, receipt: id })).toEqual({ acknowledged:false });
+  const result = await owner.readWebNotificationProof({ tab, id });
+  expect(result.received).toBe(true);
+  if (!result.received) throw new Error("Missing receipt");
+  expect(result.receipt).not.toBe(id);
   expect(await owner.readWebNotificationProof({ tab, id })).toEqual({ received:false });
-  expect(await owner.acknowledgeWebNotificationProof({ tab, id })).toEqual({ acknowledged:true });
-  expect(await owner.acknowledgeWebNotificationProof({ tab, id })).toEqual({ acknowledged:false });
+  const receipt = result.receipt;
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id, receipt: id })).toEqual({ acknowledged:false });
+  expect(await otherSession.acknowledgeWebNotificationProof({ tab, id, receipt })).toEqual({ acknowledged:false });
+  expect(await other.acknowledgeWebNotificationProof({ tab, id, receipt })).toEqual({ acknowledged:false });
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id, receipt })).toEqual({ acknowledged:true });
+  expect(await owner.acknowledgeWebNotificationProof({ tab, id, receipt })).toEqual({ acknowledged:false });
   expect(probeCommunicationTransports).not.toHaveBeenCalled();
   expect(auditCommunication).not.toHaveBeenCalled();
 });
 
-test("web notification proof expires and never replays across a later attempt", async () => {
+test("web proof expires and never replays across a later attempt", async () => {
   vi.useFakeTimers();
   try {
     const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
     const owner = caller({ id:"web-proof-expiry", role:"admin" });
     const prior = await owner.startWebNotificationProof({ tab });
+    const old = await owner.readWebNotificationProof({ tab, id:prior.id });
+    if (!old.received) throw new Error("Missing receipt");
     vi.advanceTimersByTime(45_001);
     expect(await owner.readWebNotificationProof({ tab, id:prior.id })).toEqual({ received:false });
+    expect(await owner.acknowledgeWebNotificationProof({ tab, id:prior.id, receipt:old.receipt })).toEqual({ acknowledged:false });
     const current = await owner.startWebNotificationProof({ tab });
     expect(current.id).not.toBe(prior.id);
-    expect(await owner.readWebNotificationProof({ tab, id:current.id })).toEqual({ received:true });
+    const result = await owner.readWebNotificationProof({ tab, id:current.id });
+    if (!result.received) throw new Error("Missing receipt");
+    expect(result.receipt).not.toBe(old.receipt);
+    expect(await owner.acknowledgeWebNotificationProof({ tab, id:current.id, receipt:old.receipt })).toEqual({ acknowledged:false });
   } finally { vi.useRealTimers(); }
 });
 
-test("real HTTP adapter returns acceptance, receipt and acknowledgment on separate synthetic requests", async () => {
-  const { fetchRequestHandler } = await import("@trpc/server/adapters/fetch");
+test("real Hono+tRPC adapter enforces origin, fetch metadata and private receipt on distinct requests", async () => {
   const { createTRPCClient, httpLink } = await import("@trpc/client");
   const { default: superjson } = await import("superjson");
   const paths: string[] = [];
-  const browser = createTRPCClient<typeof adminCommunicationRouter>({
+  const app = new Hono();
+  app.use("/trpc/*", trpcServer({
+    router:adminCommunicationRouter,
+    createContext: async (_opts, c) => ({
+      // Synthetic authenticated fixture only. The endpoint uses the actual Hono
+      // request to bind its dedicated proof; no real session or DB is accessed.
+      c, user:{ id:"web-proof-http", role:"admin" },
+      origin:c.req.header("x-forwarded-host") ? "https://" + c.req.header("x-forwarded-host") : new URL(c.req.url).origin,
+    } as AppContext),
+  }));
+  const browser = (overrides: Record<string,string> = {}) => createTRPCClient<typeof adminCommunicationRouter>({
     links: [httpLink({
-      url:"https://fixture.invalid/trpc", transformer:superjson,
+      url:fixtureOrigin + "/trpc", transformer:superjson,
+      headers: { origin:fixtureOrigin, "sec-fetch-site":"same-origin", cookie:`${cookieName}=fixture-http-session`, ...overrides },
       fetch: async (url, init) => {
         const request = new Request(url, init);
         paths.push(new URL(request.url).pathname);
-        return fetchRequestHandler({
-          req:request, endpoint:"/trpc", router:adminCommunicationRouter,
-          createContext: async () => ({ user:{ id:"web-proof-http", role:"admin" } } as AppContext),
-        });
+        const response = await app.fetch(request);
+        if (response.ok) expect(response.headers.get("cache-control")).toBe("private, no-store");
+        return response;
       },
     })],
   });
   const tab = "26b55419-d8ff-4d61-9a6d-286775c58611";
-  const { id } = await browser.startWebNotificationProof.mutate({ tab });
-  expect(await browser.readWebNotificationProof.mutate({ tab, id })).toEqual({ received:true });
-  expect(await browser.acknowledgeWebNotificationProof.mutate({ tab, id })).toEqual({ acknowledged:true });
+  const invalidHeaders: Record<string, string>[] = [
+    { origin:"https://foreign.invalid" }, { origin:"" }, { origin:"null" },
+    { "sec-fetch-site":"cross-site" }, { "sec-fetch-site":"same-site" },
+    { "x-forwarded-host":"foreign.invalid" }, { cookie:"unrelated=fixture" },
+  ];
+  for (const overrides of invalidHeaders) {
+    await expect(browser(overrides).startWebNotificationProof.mutate({ tab })).rejects.toMatchObject({ data:{ code:"FORBIDDEN" } });
+  }
+  paths.length = 0;
+  const owner = browser();
+  const { id } = await owner.startWebNotificationProof.mutate({ tab });
+  const result = await owner.readWebNotificationProof.mutate({ tab, id });
+  expect(result.received).toBe(true);
+  if (!result.received) throw new Error("Missing receipt");
+  expect(await owner.acknowledgeWebNotificationProof.mutate({ tab, id, receipt:result.receipt })).toEqual({ acknowledged:true });
   expect(paths).toEqual(["/trpc/startWebNotificationProof", "/trpc/readWebNotificationProof", "/trpc/acknowledgeWebNotificationProof"]);
 });

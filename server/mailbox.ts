@@ -3,6 +3,7 @@ import { MAILBOX_ATTACHMENT_BASE64, MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT
   MAILBOX_ATTACHMENT_LIMIT, MAILBOX_ATTACHMENT_MIME_TYPES,
   MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_MIB, attachmentErrorCode, attachmentIssueForFiles, attachmentSize } from "@shared/mailboxAttachments";
 import { request as httpRequest } from "node:http";
+import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { router, adminProcedure } from "./_core/trpc";
 import { env } from "./_core/env";
@@ -22,9 +23,11 @@ const attachmentManifest = z.object({
   name:z.string().max(90).regex(/^[A-Za-z0-9_-]+\.(?:pdf|png|jpe?g|txt)$/),
   mime:z.enum(MAILBOX_ATTACHMENT_MIME_TYPES),
   size:z.number().int().positive().max(MAILBOX_ATTACHMENT_BYTES),
+  sha256:z.string().regex(/^[0-9a-f]{64}$/).optional(),
 });
-const attachmentData = attachmentManifest.extend({base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)})
+const attachmentData = attachmentManifest.omit({sha256:true}).extend({base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)})
   .refine(a=>attachmentSize(a.base64)===a.size);
+const selectedAttachment = attachmentManifest.extend({sha256:z.string().regex(/^[0-9a-f]{64}$/)}).strict();
 const upload = z.object({
   name:z.string().min(1,{error:"ATTACHMENT_FORMAT"}).max(255,{error:"ATTACHMENT_FORMAT"}),
   base64:z.string().max(MAILBOX_ATTACHMENT_BASE64,{error:"ATTACHMENT_FILE_SIZE"}),
@@ -255,10 +258,19 @@ export const mailboxRouter = router({
       attachmentsLimited:input.account!=="resend" && !!mail.attachments_limited,
       messageId:mail.message_id && /^<[^\s<>]{1,900}>$/.test(mail.message_id) ? mail.message_id : undefined};
   }),
-  downloadAttachment: adminProcedure.input(z.object({account:localAccount,folder,id:z.uuid(),index:attachmentIndex}))
-    .mutation(({ctx,input})=>{
+  downloadAttachment: adminProcedure.input(z.object({account:localAccount,folder,id:z.uuid(),selected:selectedAttachment}).strict())
+    .mutation(async ({ctx,input})=>{
       ctx.c?.header("Cache-Control","private, no-store");
-      return local("downloadAttachment",input,attachmentData);
+      const {selected,...message} = input;
+      // Keep the bridge request compatible, but never return a response
+      // that doesn't match the explicitly selected manifest and content.
+      const file = await local("downloadAttachment",{...message,index:selected.index},attachmentData);
+      const bytes = Buffer.from(file.base64,"base64");
+      if (file.index !== selected.index || file.name !== selected.name || file.mime !== selected.mime ||
+          file.size !== selected.size || bytes.toString("base64") !== file.base64 ||
+          createHash("sha256").update(bytes).digest("hex") !== selected.sha256)
+        throw new TRPCError({code:"BAD_GATEWAY",message:"ATTACHMENT_FORMAT"});
+      return file;
     }),
   send: mailSend.input(z.object({
     account,
