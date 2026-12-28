@@ -17,15 +17,36 @@ def request(host, method, authorization, payload=None):
     try:
         body = json.dumps(payload).encode() if payload is not None else None
         path = "/b2api/v4/" + method
-        if method == "b2_get_bucket_notification_rules":
-            path += "?bucketId=" + payload["bucketId"]
-            body = None
-        connection.request("POST" if body else "GET", path, body,
-                           {"Authorization": authorization, "Content-Type": "application/json"})
+        headers = {"Authorization": authorization}
+        if body:
+            headers["Content-Type"] = "application/json"
+        connection.request("POST" if body else "GET", path, body, headers)
         response = connection.getresponse()
+        if method == "b2_get_bucket_notification_rules" and response.status in (400, 404, 405, 415):
+            # The documented GET takes a query string and no JSON Content-Type.
+            # Never reinterpret a denied request or a quota error as an empty list.
+            connection.close()
+            connection = http.client.HTTPSConnection(host, timeout=15)
+            connection.request("GET", path + "?bucketId=" + payload["bucketId"], None,
+                               {"Authorization": authorization})
+            response = connection.getresponse()
         if response.status != 200:
+            if method == "b2_get_bucket_notification_rules":
+                # Free accounts may not have this opt-in service at all.
+                # A permission error alone never proves that no rules exist.
+                if response.status in (400, 401, 403):
+                    data = json.loads(response.read(16384))
+                    detail = data.get("message", "").lower()
+                    if (data.get("code") in ("unauthorized", "feature_not_enabled", "not_enabled", "bad_request")
+                            and "account" in detail and "notification" in detail
+                            and ("not enabled" in detail or "disabled for" in detail
+                                 or "not been enabled" in detail or "not activated" in detail)):
+                        return {"eventNotificationRules": []}
+                labels = {400: "bad_request", 401: "unauthorized", 403: "forbidden",
+                          404: "missing", 405: "method", 429: "limit"}
+                raise Refused("notification_" + labels.get(response.status, "unavailable"))
             raise Refused("authorization" if method == "b2_authorize_account"
-                          else "notification_rules" if method == "b2_get_bucket_notification_rules" else "bucket_lookup")
+                          else "bucket_lookup")
         return json.loads(response.read(1024 * 1024))
     finally:
         connection.close()
