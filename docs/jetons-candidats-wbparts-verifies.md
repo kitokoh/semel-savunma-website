@@ -48,3 +48,27 @@ requête aboutit sur une page de recherche vide ou sans correspondance exacte.
    demande fournisseur.
 
 Fichier : `docs/jetons-candidats-wbparts-verifies.csv` (15 lignes).
+
+## Migration 0121 — appliquée en local le 26 décembre
+
+`drizzle/migrations/0121_pn_nsn_wbparts_8_fiches.sql` : 8 UPDATE `part_number`
++ 3 UPDATE `nsn`, tous conditionnels (code exact, champ vide, `active IS TRUE`),
+entrée au journal (`idx` 124, `when` 1815401019000), contrôle
+`node scripts/check-migrations.mjs` OK.
+
+| Mesure | Avant | Après |
+|---|---:|---:|
+| Fiches actives sans aucune référence | 69 | **61** |
+| `part_number` posés | — | 8 fiches (9 jetons) |
+| `nsn` posés | — | 3 fiches |
+| Migrations appliquées en local | 117 | 132 |
+
+**Pourquoi 3 NSN seulement** : cinq des huit NSN WBParts étaient déjà portés par
+une autre fiche active (`5945-01-478-2482` → `GP1X591M8W`,
+`5935-01-099-8354` → `5935010998354`, `5945-01-162-7280` → `5945012494761`,
+`5945-01-411-7118` → `5945014117118`, `5945-01-101-8282` → `DCWC4T2YH3`). Règle
+respectée : un NSN n'appartient qu'à un seul produit — ces fiches reçoivent le
+`part_number` seulement. Pour `QL8UJP3X3S`, deux jetons confirmés mènent à deux
+NSN différents : `part_number` = `JC-J2A-003, M6106/19-014`, pas de `nsn`.
+
+Les 3 NSN posés sont uniques (vérifié : une seule fiche active chacun).
