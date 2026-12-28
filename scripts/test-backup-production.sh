@@ -12,6 +12,10 @@ ln -s "$root/releases/0000000000000000000000000000000000000000" "$root/current"
 sed "s|/opt/semel|$root|g" "$repo/scripts/backup-production.sh" > "$test_root/runner.sh"
 # Same isolated root for snapshot path validation.
 sed "s|/opt/semel|$root|g" "$repo/scripts/check-backup-freshness.py" > "$root/current/scripts/check-backup-freshness.py"
+cat > "$root/current/scripts/check-b2-private.py" <<'PY'
+import os, sys
+sys.exit(0 if sys.argv[1:] == ["test-backup"] and os.environ["TEST_METADATA"] != "public" else 1)
+PY
 cat > "$root/backup/config.sh" <<'CONFIG'
 B2_CAPS_CONFIRMED=1
 B2_BACKUP_BUCKET=test-backup
@@ -74,7 +78,7 @@ MOCK
 cat > "$test_root/bin/rclone" <<'MOCK'
 #!/bin/bash
 set -eu
-[[ "$*" == 'size semel-b2:test-backup --json' ]]
+[[ "$*" == 'size semel-b2:test-backup --b2-versions --json' ]]
 printf '{"bytes":%s}\n' "$TEST_B2_USED"
 MOCK
 cat > "$test_root/bin/restic" <<'MOCK'
@@ -155,6 +159,10 @@ run 1 t f 0 f
 grep -q "status = 'failed', reason = 'setup'" "$log"
 ! grep -q '^restic ' "$log"
 cp "$test_root/default-config" "$root/backup/config.sh"
+
+run 1 t f 0 f public
+grep -q "status = 'failed', reason = 'setup'" "$log"
+! grep -Eq '^(restic|dump) ' "$log"
 
 run 0 f f 0 f
 grep -q "status = 'skipped', reason = 'paused'" "$log"

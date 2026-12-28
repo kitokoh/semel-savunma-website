@@ -16,6 +16,11 @@ on:
       - scripts/check-backup-freshness.py
       - scripts/test_backup_freshness.py
       - scripts/test-backup-production.sh
+      - scripts/check-b2-private.py
+      - scripts/test_b2_private.py
+      - scripts/semel-storage-guard.py
+      - scripts/semel-build-evidence.py
+      - scripts/test_storage_guard.py
 
 permissions:
   contents: read
@@ -32,6 +37,8 @@ jobs:
       - name: Verify synthetic metadata and backup orchestration without providers
         run: |
           python3 -B scripts/test_backup_freshness.py
+          python3 -B scripts/test_storage_guard.py
+          python3 -B scripts/test_b2_private.py
           bash scripts/test-backup-production.sh
       - name: Restore synthetic database, shipment photos and media in isolation
         run: |
@@ -92,6 +99,9 @@ jobs:
           cfg=ready
           for f in config.sh restic-password rclone.conf; do
             [[ -s "/opt/semel/backup/$f" ]] || cfg=incomplete
+          done
+          for helper in check-b2-private.py check-backup-freshness.py; do
+            [[ -s "$rev/scripts/$helper" && ! -L "$rev/scripts/$helper" ]] || cfg=incomplete
           done
           tools=ready
           for bin in restic rclone python3 flock; do
