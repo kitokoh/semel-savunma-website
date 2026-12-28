@@ -12,6 +12,8 @@ import {
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
   validateOffer, publishOfferValidated, resendOffer, issueProforma, listProformas, createShipmentWithLines,
   decideOfferLineByToken,
+  declineOfferForCustomer, requestOfferRevisionForCustomer,
+  getOfferPdfForCustomer, getProformaPdfForCustomer,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -358,6 +360,46 @@ export const commercialFlowRouter = router({
         ip: clientIp(ctx),
       });
       if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
+    }),
+
+  declineMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid(), reason: z.string().max(1000).nullish() }))
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const result = await declineOfferForCustomer({
+        offerId: input.offerId, customerId: ctx.user.id, email: ctx.user.email, reason: input.reason ?? null,
+      });
+      if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
+    }),
+
+  requestRevisionMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid(), message: z.string().trim().min(2).max(2000) }))
+    .mutation(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const result = await requestOfferRevisionForCustomer({
+        offerId: input.offerId, customerId: ctx.user.id, email: ctx.user.email, message: input.message,
+      });
+      if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
+    }),
+
+  offerPdfMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const result = await getOfferPdfForCustomer({ offerId: input.offerId, email: ctx.user.email });
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
+      return result;
+    }),
+
+  proformaPdfMine: protectedProcedure
+    .input(z.object({ proformaId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const result = await getProformaPdfForCustomer({ proformaId: input.proformaId, email: ctx.user.email });
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
       return result;
     }),
 

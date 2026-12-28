@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_strings.dart';
 import 'catalog.dart';
+import 'client_dossiers.dart';
 import 'push_notifications.dart';
 import 'stock_api.dart';
 
@@ -47,6 +48,22 @@ class _ClientInboxState extends State<ClientInbox> {
       'Сервіс недоступний',
       'Статус читання не синхронізовано',
       'Налаштування',
+    ],
+    'ru': [
+      'Новости и предложения SEMEL',
+      'Нет уведомлений',
+      'Обновить',
+      'Сервис недоступен',
+      'Статус прочтения не синхронизирован',
+      'Настройки',
+    ],
+    'ar': [
+      'أخبار وعروض SEMEL',
+      'لا توجد إشعارات',
+      'تحديث',
+      'الخدمة غير متاحة',
+      'لم تتم مزامنة حالة القراءة',
+      'الإعدادات',
     ],
   };
   static const consentCopy = {
@@ -235,7 +252,51 @@ class _ClientInboxState extends State<ClientInbox> {
           else if (entries!.isEmpty)
             Center(child: Text(c[1])),
           for (final row in entries ?? <Map<String, dynamic>>[])
-            if (row['productCode'] is String)
+            if (row['dossierId'] is String)
+              Card(
+                key: ValueKey(row['id']),
+                child: ListTile(
+                  leading: Icon(
+                    row['openedAt'] == null
+                        ? Icons.mark_email_unread
+                        : Icons.drafts_outlined,
+                  ),
+                  title: Text(row['title'] as String),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(row['body'] as String),
+                      if (row['dossierReference'] is String)
+                        Text(
+                          '${row['dossierReference']}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF2588D8),
+                          ),
+                        ),
+                      Text(
+                        DateTime.parse(row['createdAt'] as String)
+                            .toLocal()
+                            .toString()
+                            .split('.')
+                            .first,
+                      ),
+                    ],
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await _read(row);
+                    if (!mounted || !context.mounted) return;
+                    await openClientDossier(
+                      context,
+                      widget.api,
+                      row['dossierId'] as String,
+                    );
+                    if (mounted) _reload();
+                  },
+                ),
+              )
+            else if (row['productCode'] is String)
               Card(
                 key: ValueKey(row['id']),
                 child: ListTile(

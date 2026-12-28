@@ -35,7 +35,7 @@ Nouvelles tables :
 7. La sortie de stock passe par `apply_inventory_operation` (mouvement `issue`) avec un identifiant d'opération unique : pas de débit implicite ni doublé.
 8. Une expédition n'est « livrée » que sur preuve explicite (`markShipmentDelivered`), jamais sur simple acceptation transporteur.
 9. La proforma est un document commercial ; elle ne prétend pas être une facture fiscale.
-10. Décision client par ligne (#158/#159/#160) : sur une offre publiée, le client peut accepter ou refuser chaque ligne (`commercial_offer_lines.decision`, `decided_at`, `decision_reason`, migration additive `0127`). Les lignes refusées n'entrent pas dans la commande ; le total de la commande ne compte que les lignes retenues, plus transport et taxes. Sans décision par ligne, toutes les lignes sont retenues (comportement antérieur conservé).
+10. Décision client par ligne (#158/#159/#160) : sur une offre publiée, le client peut accepter ou refuser chaque ligne (`commercial_offer_lines.decision`, `decided_at`, `decision_reason`, migration additive `0128`, renumérotée après la `0127_client_notification_reads` du portail client). Les lignes refusées n'entrent pas dans la commande ; le total de la commande ne compte que les lignes retenues, plus transport et taxes. Sans décision par ligne, toutes les lignes sont retenues (comportement antérieur conservé).
 
 ## Vérification
 

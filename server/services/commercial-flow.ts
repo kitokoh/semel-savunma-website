@@ -478,6 +478,30 @@ export async function listDossiersForEmail(email: string) {
     : [];
   const shipments = orderIds.length
     ? await db.select().from(commercialShipments).where(inArray(commercialShipments.orderId, orderIds))
+      .orderBy(desc(commercialShipments.createdAt))
+    : [];
+  const shipmentIds = shipments.map((shipment) => shipment.id);
+  const shipmentLines = shipmentIds.length
+    ? await db.select().from(commercialShipmentLines).where(inArray(commercialShipmentLines.shipmentId, shipmentIds))
+    : [];
+  const events = orderIds.length
+    ? await db.select().from(commercialOrderEvents).where(inArray(commercialOrderEvents.orderId, orderIds))
+      .orderBy(desc(commercialOrderEvents.createdAt)).limit(500)
+    : [];
+  const dateChanges = orderIds.length
+    ? await db.select().from(commercialDateChanges).where(inArray(commercialDateChanges.orderId, orderIds))
+      .orderBy(desc(commercialDateChanges.createdAt))
+    : [];
+  const proformas = orderIds.length
+    ? await db.select({
+      id: commercialProformas.id, orderId: commercialProformas.orderId, number: commercialProformas.number,
+      currency: commercialProformas.currency, subtotal: commercialProformas.subtotal,
+      shippingAmount: commercialProformas.shippingAmount, taxAmount: commercialProformas.taxAmount,
+      total: commercialProformas.total, deliveryTerms: commercialProformas.deliveryTerms,
+      validUntil: commercialProformas.validUntil, issuedAt: commercialProformas.issuedAt,
+      hasPdf: sql<boolean>`${commercialProformas.pdfBase64} IS NOT NULL`,
+    }).from(commercialProformas).where(inArray(commercialProformas.orderId, orderIds))
+      .orderBy(desc(commercialProformas.issuedAt))
     : [];
   return rows.map((row) => ({
     id: row.id,
@@ -518,11 +542,30 @@ export async function listDossiersForEmail(email: string) {
           quantity: line.quantity, unitPrice: line.unitPrice, fulfillmentPath: line.fulfillmentPath,
           status: line.status, shippedQuantity: line.shippedQuantity,
           deliveredQuantity: line.deliveredQuantity, targetDate: line.targetDate,
+          actualDate: line.actualDate,
         })),
         shipments: shipments.filter((shipment) => shipment.orderId === order.id).map((shipment) => ({
           id: shipment.id, carrier: shipment.carrier, trackingNumber: shipment.trackingNumber,
           shippedAt: shipment.shippedAt, deliveredAt: shipment.deliveredAt, status: shipment.status,
+          proofReference: shipment.proofReference, createdAt: shipment.createdAt,
+          lines: shipmentLines.filter((line) => line.shipmentId === shipment.id).map((line) => {
+            const orderLine = orderLines.find((candidate) => candidate.id === line.orderLineId);
+            return {
+              orderLineId: line.orderLineId, productCode: orderLine?.productCode ?? "",
+              productName: orderLine?.productName ?? "", quantity: line.quantity,
+            };
+          }),
         })),
+        events: events.filter((event) => event.orderId === order.id).map((event) => ({
+          id: event.id, lineId: event.lineId, type: event.type, status: event.status,
+          createdAt: event.createdAt,
+        })),
+        dateChanges: dateChanges.filter((change) => change.orderId === order.id).map((change) => ({
+          id: change.id, lineId: change.lineId, previousDate: change.previousDate,
+          newDate: change.newDate, customerMessage: change.customerMessage,
+          createdAt: change.createdAt,
+        })),
+        proformas: proformas.filter((proforma) => proforma.orderId === order.id),
       };
     })(),
   }));
@@ -821,6 +864,9 @@ async function acceptOfferRecord(
   }
   if (offer.status === "declined") return { ok: false as const, error: "Cette offre a été refusée." };
   if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est pas en attente d'acceptation." };
+  if (dossier.status === "revision_requested") {
+    return { ok: false as const, error: "Une demande de révision est en cours. Attendez la nouvelle offre." };
+  }
   if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) {
     await db.update(commercialOffers).set({ status: "expired", updatedAt: new Date() })
       .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
@@ -866,6 +912,88 @@ async function acceptOfferRecord(
     after: { name: input.name, ip: input.ip ?? null, revision: offer.revision, orderId: order?.id ?? null, teamNotified: teamMail.sent },
   });
   return { ok: true as const, already: false, order, offer: accepted, teamNotified: teamMail.sent };
+}
+
+async function ownedOfferForCustomer(input: { offerId: string; email: string }) {
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
+  if (!offer) return null;
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
+  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) return null;
+  return { offer, dossier };
+}
+
+/** Refus d'une offre publiée depuis l'espace client protégé, sans jeton brut. */
+export async function declineOfferForCustomer(input: {
+  offerId: string; customerId: string; email: string; reason?: string | null;
+}) {
+  const found = await ownedOfferForCustomer(input);
+  if (!found) return { ok: false as const, error: "Offre introuvable." };
+  const { offer, dossier } = found;
+  if (offer.status === "declined") return { ok: true as const, already: true };
+  if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
+  if (dossier.status === "revision_requested") return { ok: false as const, error: "Une demande de révision est en cours." };
+  const now = new Date();
+  const [declined] = await db.update(commercialOffers).set({
+    status: "declined", declinedAt: now, declinedReason: input.reason?.trim() || null, updatedAt: now,
+  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published"))).returning();
+  if (!declined) return { ok: false as const, error: "Le statut de cette offre a changé. Rechargez le dossier." };
+  await db.update(commercialDossiers).set({ status: "declined", updatedAt: now })
+    .where(eq(commercialDossiers.id, dossier.id));
+  await writeAudit({
+    actorId: input.customerId, actorEmail: dossier.customerEmail, action: "commercial_offer.declined",
+    entity: "commercial_offer", entityId: offer.id, after: { reason: input.reason?.trim() || null },
+  });
+  return { ok: true as const, already: false };
+}
+
+/** Demande de révision depuis l'espace client protégé, sans jeton brut. */
+export async function requestOfferRevisionForCustomer(input: {
+  offerId: string; customerId: string; email: string; message: string;
+}) {
+  const found = await ownedOfferForCustomer(input);
+  if (!found) return { ok: false as const, error: "Offre introuvable." };
+  const { offer, dossier } = found;
+  if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
+  const message = input.message.trim();
+  if (message.length < 2) return { ok: false as const, error: "Indiquez le motif de la révision." };
+  const now = new Date();
+  if (dossier.status === "revision_requested") {
+    await db.update(commercialDossiers).set({ customerMessage: message, updatedAt: now })
+      .where(eq(commercialDossiers.id, dossier.id));
+    return { ok: true as const };
+  }
+  await db.update(commercialDossiers).set({
+    status: "revision_requested", customerMessage: message, updatedAt: now,
+  }).where(eq(commercialDossiers.id, dossier.id));
+  await writeAudit({
+    actorId: input.customerId, actorEmail: dossier.customerEmail, action: "commercial_offer.revision_requested",
+    entity: "commercial_offer", entityId: offer.id, after: { message },
+  });
+  await sendPushToAdmins({
+    title: "Révision d'offre demandée",
+    body: `${dossier.reference} — ${dossier.customerName}`,
+    data: { kind: "commercial_revision", dossierId: dossier.id },
+  });
+  return { ok: true as const };
+}
+
+/** PDF d'offre accessible uniquement au titulaire du dossier. */
+export async function getOfferPdfForCustomer(input: { offerId: string; email: string }) {
+  const found = await ownedOfferForCustomer(input);
+  if (!found?.offer.pdfBase64) return null;
+  return { pdf: found.offer.pdfBase64, fileName: `${found.offer.number || "offre"}.pdf` };
+}
+
+/** PDF de proforma accessible uniquement au titulaire du dossier. */
+export async function getProformaPdfForCustomer(input: { proformaId: string; email: string }) {
+  const [proforma] = await db.select().from(commercialProformas)
+    .where(eq(commercialProformas.id, input.proformaId)).limit(1);
+  if (!proforma?.pdfBase64) return null;
+  const [order] = await db.select().from(commercialOrders).where(eq(commercialOrders.id, proforma.orderId)).limit(1);
+  if (!order) return null;
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, order.dossierId)).limit(1);
+  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) return null;
+  return { pdf: proforma.pdfBase64, fileName: `${proforma.number || "proforma"}.pdf` };
 }
 
 export async function declineOfferByToken(input: { token: string; reason?: string | null }) {

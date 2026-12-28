@@ -111,6 +111,7 @@ type Dossier = {
   docs: DocChip[];
   orderOfferHref?: string;
   acceptOfferId?: string;
+  detailHref?: string;
 };
 
 const FILTERS: { key: KindFilter; labelKey: "cli.dossierAll" | "cli.dossierRequests" | "cli.dossierOffers" | "cli.dossierOrders" }[] = [
@@ -142,7 +143,20 @@ export default function ClientDossiers() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
   const utils = trpc.useUtils();
-  const [filter, setFilter] = useState<KindFilter>("all");
+  const [filter, setFilter] = useState<KindFilter>(() => {
+    if (typeof window === "undefined") return "all";
+    const value = new URLSearchParams(window.location.search).get("type");
+    return FILTERS.some((item) => item.key === value) ? value as KindFilter : "all";
+  });
+  const contextQuery = filter === "all" ? "" : `?type=${encodeURIComponent(filter)}`;
+  function chooseFilter(next: KindFilter) {
+    setFilter(next);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (next === "all") url.searchParams.delete("type");
+    else url.searchParams.set("type", next);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
   const [productCode, setProductCode] = useState<string | null>(null);
   const acceptOffer = trpc.commercialFlow.acceptMine.useMutation({
     onSuccess: () => {
@@ -330,6 +344,7 @@ export default function ClientDossiers() {
       kind: row.order ? "order" : latestOffer ? "offer" : "request",
       kindKey: row.order ? "cli.kindOrder" : latestOffer ? "cli.kindOffer" : "cli.kindRequest",
       acceptOfferId: !row.order && latestOffer?.status === "published" ? latestOffer.id : undefined,
+      detailHref: `/hesabim/dossiers/${row.id}${contextQuery}`,
       lines: row.lines.map((line) => {
         const product = findProduct(line.productCode);
         return {
@@ -386,7 +401,7 @@ export default function ClientDossiers() {
             key={item.key}
             type="button"
             aria-pressed={filter === item.key}
-            onClick={() => setFilter(item.key)}
+            onClick={() => chooseFilter(item.key)}
             className={`btn btn--sm ${filter === item.key ? "btn--primary" : "btn--ghost text-ink"}`}
           >
             {t(item.labelKey)} · {counts[item.key]}
@@ -523,6 +538,11 @@ export default function ClientDossiers() {
                     {dossier.orderOfferHref && (
                       <Link href={dossier.orderOfferHref} className="btn btn--primary btn--sm">
                         {t("cli.orderOffer")} <span className="arw">→</span>
+                      </Link>
+                    )}
+                    {dossier.detailHref && (
+                      <Link href={dossier.detailHref} className="btn btn--ghost btn--sm text-ink">
+                        {t("acc.detail")} <span className="arw">→</span>
                       </Link>
                     )}
                     {dossier.href && (
