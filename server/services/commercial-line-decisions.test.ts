@@ -62,6 +62,9 @@ vi.mock("./fcm", () => ({
 
 import {
   acceptedOrderTotals,
+  customerOfferAmounts,
+  getOfferPdfForCustomer,
+  getOfferByToken,
   acceptOfferByToken,
   decideOfferLineByToken,
 } from "./commercial-flow";
@@ -97,6 +100,33 @@ beforeEach(() => {
   q.inserts = [];
   q.inserted = [];
   q.audits = [];
+});
+
+describe("offres visibles par le client", () => {
+  it("ne livre ni lien ni PDF d'un brouillon même au titulaire", async () => {
+    const draft = { ...offer, status: "draft", pdfBase64: "private" };
+    q.selects.push([draft], [dossier], lines);
+    expect(await getOfferByToken(token)).toBeNull();
+    q.selects = [[draft], [dossier]];
+    expect(await getOfferPdfForCustomer({ offerId, email: dossier.customerEmail })).toBeNull();
+  });
+
+  it("affiche les montants retenus et conserve la révision publiée", () => {
+    expect(customerOfferAmounts(offer, lines).total).toBe("46.00");
+    expect(customerOfferAmounts(offer, [lines[0], { ...lines[1], decision: "declined" }])).toEqual({
+      subtotal: "20.00", taxAmount: "4.00", shippingAmount: "10.00", total: "34.00",
+    });
+    expect(customerOfferAmounts(offer, lines.map(line => ({ ...line, decision: "declined" })))).toEqual({
+      subtotal: "0.00", taxAmount: "0.00", shippingAmount: "0.00", total: "0.00",
+    });
+    expect(offer.total).toBe("46.00");
+  });
+
+  it("bloque une offre sans ligne", async () => {
+    q.selects.push([offer], [dossier], [], []);
+    expect(await acceptOfferByToken({ token, name: "Buyer" })).toMatchObject({ ok: false });
+    expect(q.inserted).toHaveLength(0);
+  });
 });
 
 describe("décision par ligne — refus de toutes les lignes", () => {

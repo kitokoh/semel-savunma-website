@@ -468,6 +468,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, style: const TextStyle(fontWeight: FontWeight.w700, color: _ink)),
+                  if (line['decision'] == 'declined')
+                    Text(c['offer_declined']!, style: TextStyle(color: Colors.red.shade700)),
                   const SizedBox(height: 2),
                   Text(code, style: const TextStyle(fontSize: 11, color: _muted)),
                   if (unitPrice != null)
@@ -502,6 +504,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   Widget _offerCard(Map<String, dynamic> offer, Map<String, String> c) {
     final currency = offer['currency']?.toString() ?? '';
     final lines = _maps(offer['lines']);
+    final hasRetainedLines = lines.any((line) => line['decision'] != 'declined');
     final status = offer['status']?.toString() ?? '';
     final isExpired = status == 'published' &&
         offer['validUntil'] != null &&
@@ -577,7 +580,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               runSpacing: 8,
               children: [
                 FilledButton(
-                  onPressed: busy ? null : () => setState(() => decision = decision == 'accept' ? null : 'accept'),
+                  onPressed: busy || !hasRetainedLines ? null : () => setState(() => decision = decision == 'accept' ? null : 'accept'),
                   child: Text(c['accept']!),
                 ),
                 OutlinedButton(
@@ -591,7 +594,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                 ),
               ],
             ),
-            if (decision == 'accept')
+            if (decision == 'accept' && hasRetainedLines)
               _decisionPanel(
                 c,
                 title: c['accept']!,

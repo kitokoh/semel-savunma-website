@@ -11,7 +11,7 @@ import {
   markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
   validateOffer, publishOfferValidated, resendOffer, issueProforma, listProformas, createShipmentWithLines,
-  decideOfferLineByToken,
+  decideOfferLineByToken, customerOfferAmounts,
   declineOfferForCustomer, requestOfferRevisionForCustomer,
   getOfferPdfForCustomer, getProformaPdfForCustomer,
   LINE_STATUSES,
@@ -406,9 +406,8 @@ export const commercialFlowRouter = router({
     return {
       offer: {
         id: found.offer.id, revision: found.offer.revision, number: found.offer.number,
-        status: found.offer.status, currency: found.offer.currency, subtotal: found.offer.subtotal,
-        shippingAmount: found.offer.shippingAmount, taxAmount: found.offer.taxAmount,
-        total: found.offer.total, validUntil: found.offer.validUntil,
+        status: found.offer.status, currency: found.offer.currency,
+        ...customerOfferAmounts(found.offer, found.lines), validUntil: found.offer.validUntil,
         customerMessage: found.offer.customerMessage, acceptedAt: found.offer.acceptedAt,
         declinedAt: found.offer.declinedAt,
       },

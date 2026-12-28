@@ -13,7 +13,7 @@
 //  - un envoi n'est « envoyé » que si le transport SMTP le confirme.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import {
   commercialAfterSales,
   commercialDateChanges,
@@ -465,7 +465,8 @@ export async function listDossiersForEmail(email: string) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
   const lines = await db.select().from(commercialDossierLines).where(inArray(commercialDossierLines.dossierId, ids));
-  const offers = await db.select().from(commercialOffers).where(inArray(commercialOffers.dossierId, ids))
+  const offers = await db.select().from(commercialOffers)
+    .where(and(inArray(commercialOffers.dossierId, ids), ne(commercialOffers.status, "draft")))
     .orderBy(desc(commercialOffers.revision));
   const offerIds = offers.map((offer) => offer.id);
   const offerLines = offerIds.length
@@ -517,20 +518,22 @@ export async function listDossiersForEmail(email: string) {
       quantity: line.quantity, fulfillmentPath: line.fulfillmentPath,
       promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
     })),
-    offers: offers.filter((offer) => offer.dossierId === row.id).map((offer) => ({
-      id: offer.id, revision: offer.revision, number: offer.number, status: offer.status,
-      currency: offer.currency, subtotal: offer.subtotal, shippingAmount: offer.shippingAmount,
-      taxAmount: offer.taxAmount, total: offer.total, validUntil: offer.validUntil,
-      customerMessage: offer.customerMessage, sentAt: offer.sentAt, acceptedAt: offer.acceptedAt,
-      declinedAt: offer.declinedAt, hasPdf: Boolean(offer.pdfBase64),
-      lines: offerLines.filter((line) => line.offerId === offer.id).map((line) => ({
-        id: line.id,
-        productCode: line.productCode, productName: line.productName, quantity: line.quantity,
-        unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
-        promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
-        decision: line.decision, decidedAt: line.decidedAt, decisionReason: line.decisionReason,
-      })),
-    })),
+    offers: offers.filter((offer) => offer.dossierId === row.id).map((offer) => {
+      const quotedLines = offerLines.filter((line) => line.offerId === offer.id);
+      return {
+        id: offer.id, revision: offer.revision, number: offer.number, status: offer.status,
+        currency: offer.currency, ...customerOfferAmounts(offer, quotedLines), validUntil: offer.validUntil,
+        customerMessage: offer.customerMessage, sentAt: offer.sentAt, acceptedAt: offer.acceptedAt,
+        declinedAt: offer.declinedAt, hasPdf: Boolean(offer.pdfBase64),
+        lines: quotedLines.map((line) => ({
+          id: line.id,
+          productCode: line.productCode, productName: line.productName, quantity: line.quantity,
+          unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
+          promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
+          decision: line.decision, decidedAt: line.decidedAt, decisionReason: line.decisionReason,
+        })),
+      };
+    }),
     order: (() => {
       const order = orders.find((candidate) => candidate.dossierId === row.id);
       if (!order) return null;
@@ -775,7 +778,7 @@ export async function getOfferByToken(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const [offer] = await db.select().from(commercialOffers)
     .where(eq(commercialOffers.tokenHash, hashToken(token))).limit(1);
-  if (!offer) return null;
+  if (!offer || offer.status === "draft") return null;
   if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() < Date.now()) return null;
   const [dossier] = await db.select().from(commercialDossiers)
     .where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
@@ -870,6 +873,22 @@ export function acceptedOrderTotals<T extends { unitPrice: string; quantity: num
   };
 }
 
+/** Même calcul que la commande, sans altérer la révision publiée ni son PDF. */
+export function customerOfferAmounts(
+  offer: Pick<typeof commercialOffers.$inferSelect, "subtotal" | "shippingAmount" | "taxAmount" | "total">,
+  lines: { unitPrice: string; quantity: number; decision?: string | null }[],
+) {
+  if (!lines.length || lines.every(line => line.decision === "declined")) {
+    return { subtotal: "0.00", shippingAmount: "0.00", taxAmount: "0.00", total: "0.00" };
+  }
+  if (!lines.some(line => line.decision === "declined")) {
+    const { subtotal, shippingAmount, taxAmount, total } = offer;
+    return { subtotal, shippingAmount, taxAmount, total };
+  }
+  const { subtotal, shipping, tax, total } = acceptedOrderTotals(offer, lines);
+  return { subtotal, shippingAmount: shipping, taxAmount: tax, total };
+}
+
 /** Acceptation explicite de la version exacte, horodatée, idempotente. */
 export async function acceptOfferByToken(input: { token: string; name: string; ip?: string | null }) {
   const found = await getOfferByToken(input.token);
@@ -915,7 +934,7 @@ async function acceptOfferRecord(
   // statut ne doit pas basculer (#218). Contrôle fait avant toute écriture.
   const offerLines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
-  if (offerLines.length && !acceptedOfferLines(offerLines).length) {
+  if (!acceptedOfferLines(offerLines).length) {
     return { ok: false as const, error: "Toutes les lignes ont été refusées : l'offre ne peut pas être acceptée." };
   }
 
@@ -959,7 +978,7 @@ async function acceptOfferRecord(
 
 async function ownedOfferForCustomer(input: { offerId: string; email: string }) {
   const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
-  if (!offer) return null;
+  if (!offer || offer.status === "draft") return null;
   const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
   if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) return null;
   return { offer, dossier };

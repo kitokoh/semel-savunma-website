@@ -9,7 +9,7 @@ import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
 
 type ProductLite = { code: string; stockCode?: string | null; nsn?: string | null; imageKey?: string | null; category?: string | null } & Record<string, unknown>;
-type OfferLine = { productCode: string; productName: string; quantity: number; unitPrice: string; lineTotal: string; fulfillmentPath: string; promisedQuantity?: number | null; targetDate?: string | null };
+type OfferLine = { id?: string; decision?: string | null; productCode: string; productName: string; quantity: number; unitPrice: string; lineTotal: string; fulfillmentPath: string; promisedQuantity?: number | null; targetDate?: string | null };
 type Offer = {
   id: string; revision: number; number: string; status: string; currency: string;
   subtotal: string; shippingAmount?: string | null; taxAmount?: string | null; total: string;
@@ -282,6 +282,7 @@ export default function ClientDossierDetail() {
   const expired = Boolean(latest?.validUntil && latest.validUntil < today);
   const revisionPending = Boolean(!order && dossier?.status === "revision_requested");
   const canDecide = Boolean(!order && latest && latest.status === "published" && !expired && !revisionPending);
+  const hasRetainedLines = latest?.lines?.some(line => line.decision !== "declined");
   const pending = accept.isPending || decline.isPending || revise.isPending;
 
   async function downloadPdf(
@@ -301,11 +302,11 @@ export default function ClientDossierDetail() {
   const downloadProforma = (proforma: Proforma) =>
     downloadPdf(() => utils.commercialFlow.proformaPdfMine.fetch({ proformaId: proforma.id }), `${proforma.number}.pdf`);
 
-  function renderLine(line: { productCode: string; productName: string; quantity: number; unitPrice?: string | null; currency?: string | null; targetDate?: string | null; lineTotal?: string | null }) {
+  function renderLine(line: { id?: string; decision?: string | null; productCode: string; productName: string; quantity: number; unitPrice?: string | null; currency?: string | null; targetDate?: string | null; lineTotal?: string | null }) {
     const found = product(line.productCode);
     const name = productName(line.productCode, line.productName);
     return (
-      <div key={`${line.productCode}:${line.unitPrice ?? ""}:${line.targetDate ?? ""}`} className="flex items-center gap-3 py-3">
+      <div key={line.id ?? `${line.productCode}:${line.unitPrice ?? ""}:${line.targetDate ?? ""}`} className="flex items-center gap-3 py-3">
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2">
           <ProductVisual
             src={found?.imageKey ?? undefined}
@@ -317,6 +318,7 @@ export default function ClientDossierDetail() {
         </div>
         <button type="button" onClick={() => setProductCode(line.productCode)} className="group min-w-0 flex-1 text-start">
           <span className="block line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-brand">{name}</span>
+          {line.decision === "declined" && <span className="text-xs text-destructive">{t("cf.offerDeclined")}</span>}
           <span className="mt-1 block truncate font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{line.productCode}</span>
         </button>
         <div className="shrink-0 text-end">
@@ -440,7 +442,7 @@ export default function ClientDossierDetail() {
               {canDecide && (
                 <div className="border-t border-hairline px-4 py-4 sm:px-5">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={pending} onClick={() => setDecision(decision === "accept" ? null : "accept")} className="btn btn--primary btn--sm" aria-expanded={decision === "accept"}>
+                    <button type="button" disabled={pending || !hasRetainedLines} onClick={() => setDecision(decision === "accept" ? null : "accept")} className="btn btn--primary btn--sm" aria-expanded={decision === "accept"}>
                       {t("cf.accept")}
                     </button>
                     <button type="button" disabled={pending} onClick={() => setDecision(decision === "revision" ? null : "revision")} className="btn btn--ghost btn--sm text-ink" aria-expanded={decision === "revision"}>
@@ -451,7 +453,7 @@ export default function ClientDossierDetail() {
                     </button>
                   </div>
 
-                  {decision === "accept" && (
+                  {decision === "accept" && hasRetainedLines && (
                     <div className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
                       <p className="text-sm text-ink">{L.acceptHint}</p>
                       <button

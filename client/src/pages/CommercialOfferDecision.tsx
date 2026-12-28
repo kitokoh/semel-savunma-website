@@ -33,7 +33,7 @@ export default function CommercialOfferDecision() {
     onError: (e) => setError(e.message),
   });
   const decideLine = trpc.commercialFlow.decideLine.useMutation({
-    onSuccess: (r) => { if (!r.ok) setError(r.error); void info.refetch(); },
+    onSuccess: async (r) => { if (!r.ok) setError(r.error); await info.refetch(); },
     onError: (e) => setError(e.message),
   });
 
@@ -43,6 +43,8 @@ export default function CommercialOfferDecision() {
   }
 
   const d = info.data;
+  const busy = decideLine.isPending || accept.isPending || decline.isPending || requestRevision.isPending || info.isFetching;
+  const canAccept = !busy && d.lines.some(line => line.decision !== "declined");
   const alreadyDecided = d.offer.status === "accepted" || d.offer.status === "declined" || d.offer.status === "superseded" || d.offer.status === "expired";
   const decided = done ?? (d.offer.status === "accepted" ? "accepted" : d.offer.status === "declined" ? "declined" : null);
 
@@ -69,13 +71,13 @@ export default function CommercialOfferDecision() {
               <td className="p-2"><span className="font-mono text-xs" dir="ltr">{line.productCode}</span> · {line.productName}</td>
               <td className="p-2">{line.quantity}</td>
               <td className="p-2">{line.unitPrice} {d.offer.currency}</td>
-              <td className="p-2">{line.lineTotal} {d.offer.currency}</td>
+              <td className={line.decision === "declined" ? "p-2 line-through" : "p-2"}>{line.lineTotal} {d.offer.currency}</td>
               <td className="p-2">
-                {!alreadyDecided && line.id ? (
+                {!done && !alreadyDecided && line.id ? (
                   <span className="flex flex-wrap gap-1">
                     <button
                       type="button"
-                      disabled={decideLine.isPending}
+                      disabled={busy}
                       onClick={() => { setError(null); decideLine.mutate({ token, lineId: line.id!, decision: "accepted" }); }}
                       className={`btn btn--sm ${line.decision === "accepted" ? "btn--primary" : "btn--ghost"}`}
                     >
@@ -83,7 +85,7 @@ export default function CommercialOfferDecision() {
                     </button>
                     <button
                       type="button"
-                      disabled={decideLine.isPending}
+                      disabled={busy}
                       onClick={() => { setError(null); decideLine.mutate({ token, lineId: line.id!, decision: "declined" }); }}
                       className={`btn btn--sm ${line.decision === "declined" ? "btn--primary" : "btn--ghost"}`}
                     >
@@ -119,11 +121,11 @@ export default function CommercialOfferDecision() {
           </div>
 
           {mode === "accept" && (
-            <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); setError(null); accept.mutate({ token, name }); }}>
+            <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (!canAccept) return; setError(null); accept.mutate({ token, name }); }}>
               <label className="text-xs text-paper/60">{t("cf.yourName")}
                 <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
               </label>
-              <button type="submit" disabled={accept.isPending} className="btn btn--primary">{t("cf.accept")}</button>
+              <button type="submit" disabled={!canAccept} className="btn btn--primary">{t("cf.accept")}</button>
             </form>
           )}
           {mode === "decline" && (
@@ -131,7 +133,7 @@ export default function CommercialOfferDecision() {
               <label className="text-xs text-paper/60">{t("cf.message")}
                 <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
               </label>
-              <button type="submit" disabled={decline.isPending} className="btn btn--primary">{t("cf.decline")}</button>
+              <button type="submit" disabled={busy} className="btn btn--primary">{t("cf.decline")}</button>
             </form>
           )}
           {mode === "revision" && (
@@ -139,7 +141,7 @@ export default function CommercialOfferDecision() {
               <label className="text-xs text-paper/60">{t("cf.message")}
                 <textarea required minLength={2} rows={3} value={revisionMessage} onChange={(e) => setRevisionMessage(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
               </label>
-              <button type="submit" disabled={requestRevision.isPending} className="btn btn--primary">{t("cf.requestRevision")}</button>
+              <button type="submit" disabled={busy} className="btn btn--primary">{t("cf.requestRevision")}</button>
             </form>
           )}
           {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
