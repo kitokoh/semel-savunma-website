@@ -21,6 +21,10 @@ def no_event_service(response):
     detail = data.get("message", "").lower()
     if code in ("transaction_cap_exceeded", "cap_exceeded", "bad_auth_token", "expired_auth_token"):
         return False
+    # Exact reply on a B2 account without the optional events service.
+    # Only interpret this on the documented GET for the notification API.
+    if response.status == 400 and code == "bad_request" and detail == "api not enabled":
+        return True
     # Only the dedicated notification endpoint calls this function. A
     # disabled feature is different from a denied key or a malformed query.
     if ("account" in detail and any(word in detail for word in ("notification", "feature", "webhook"))
@@ -52,20 +56,13 @@ def request(host, method, authorization, payload=None):
         body = json.dumps(payload).encode() if payload is not None else None
         path = "/b2api/v4/" + method
         headers = {"Authorization": authorization}
+        if method == "b2_get_bucket_notification_rules":
+            path += "?bucketId=" + payload["bucketId"]
+            body = None
         if body:
             headers["Content-Type"] = "application/json"
         connection.request("POST" if body else "GET", path, body, headers)
         response = connection.getresponse()
-        if method == "b2_get_bucket_notification_rules" and response.status in (400, 404, 405, 415):
-            if no_event_service(response):
-                return {"eventNotificationRules": []}
-            # The documented GET takes a query string and no JSON Content-Type.
-            # Never reinterpret a denied request or a quota error as an empty list.
-            connection.close()
-            connection = http.client.HTTPSConnection(host, timeout=15)
-            connection.request("GET", path + "?bucketId=" + payload["bucketId"], None,
-                               {"Authorization": authorization})
-            response = connection.getresponse()
         if response.status != 200:
             if method == "b2_get_bucket_notification_rules":
                 # Free accounts may not have this opt-in service at all.
