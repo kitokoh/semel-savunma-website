@@ -5,6 +5,7 @@ import Protected from "./_core/Protected";
 import { AdminSessionGate } from "./pages/admin/AdminSessionGate";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
+import { PublicContentFrame } from "./components/PublicContentFrame";
 import SiteFooter from "./components/SiteFooter";
 import WhatsAppBubble from "./components/WhatsAppBubble";
 import { CookiePreferencesProvider } from "./components/CookieConsent";
@@ -169,13 +170,15 @@ function PageTransition() {
 
 /** Public pages share the marketing chrome (header + footer). */
 function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { locale } = useI18n();
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <div className="flex-1">{children}</div>
-      <SiteFooter />
-      <WhatsAppBubble />
-    </div>
+    <PublicContentFrame
+      locale={locale}
+      header={<SiteHeader />}
+      footer={<><SiteFooter /><WhatsAppBubble /></>}
+    >
+      {children}
+    </PublicContentFrame>
   );
 }
 
