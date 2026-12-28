@@ -222,3 +222,32 @@ source après l’export de l’instantané, vérifie l’intégrité des archiv
 restaure les deux composants dans une base de test distincte. Docker et
 rclone sont simulés ; le VDS, le planificateur et le stockage distant ne
 sont ni utilisés ni validés. Ne pas lancer ce test sur le VDS.
+
+## Preuve de restauration hors serveur
+
+La preuve de restauration hors serveur (issue #77) se fait sur une machine
+isolée, jamais sur le VDS. Elle part d'une archive chiffrée et de sa clé,
+vérifie l'empreinte SHA-256, déchiffre dans un dossier temporaire, restaure
+dans un cluster PostgreSQL 17 jetable sans écoute TCP, puis contrôle le
+registre de migrations, les tables clés, la médiathèque et un échantillon de
+pièce jointe. Le script s'arrête au premier écart et supprime le dossier
+temporaire à la sortie.
+
+```bash
+bash scripts/restore-proof-offserver.sh \
+  postgresql.dump.enc cle-de-restauration /usr/lib/postgresql/17/bin \
+  media-blobs.dump.enc
+```
+
+L'archive est produite avec `openssl enc -aes-256-cbc -pbkdf2 -iter 200000
+-salt`, accompagnée de son fichier `.sha256`. La clé ne doit jamais être
+committée, collée dans un ticket ou dans un journal GitHub. Le workflow
+manuel **Preuve de restauration hors serveur** exécute le même script dans un
+conteneur `postgres:17` à partir d'un artefact chiffré ; il ne se connecte ni
+au VDS ni à la production.
+
+Le test hors ligne `node --test scripts/restore-proof.test.mjs` utilise des
+binaires PostgreSQL simulés et des archives synthétiques. **Cette preuve n'a
+pas encore été exécutée sur le VDS ni sur GitHub Actions** : elle reste à
+lancer sur une machine isolée avec un premier dépôt autorisé, puis à consigner
+avec la durée de restauration et les écarts observés.
