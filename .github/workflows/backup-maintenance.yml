@@ -5,7 +5,7 @@ on:
       operation:
         description: Opération sans déploiement du site, depuis main
         type: choice
-        options: [prepare, connect, first-backup, verify-restore]
+        options: [prepare, refresh-scripts, connect, first-backup, verify-restore]
         required: true
       revision:
         description: SHA complet de main vérifié pour cette intervention
@@ -29,8 +29,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Préparer les outils de sauvegarde Ubuntu sans modifier le système du VDS
-        if: inputs.operation == 'prepare'
+        if: inputs.operation == 'prepare' || inputs.operation == 'refresh-scripts'
         shell: bash
+        env:
+          MODE: ${{ inputs.operation }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/kit/bin"
@@ -38,6 +40,10 @@ jobs:
             install -m 700 "scripts/$file" "$RUNNER_TEMP/kit/"
           done
           cd "$RUNNER_TEMP"
+          if [[ "$MODE" == refresh-scripts ]]; then
+            tar -czf kit.tar.gz -C kit .
+            exit 0
+          fi
           sudo apt-get update -qq
           apt-get download restic rclone
           for prog in rclone restic; do
@@ -76,7 +82,7 @@ jobs:
             -o UserKnownHostsFile="$tmp/known" -o ClearAllForwardings=yes -o ConnectTimeout=20
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$VPS_USER@$VPS_HOST")
           case "$TASK" in
-            prepare)
+            prepare|refresh-scripts)
               # Stream only the audited kit into a new, private directory.
               "${remote[@]}" 'set -eu; umask 077
                 root=/opt/semel/backup
@@ -89,11 +95,18 @@ jobs:
                 fi
                 stage=$(mktemp -d kit.XXXXXXXX)
                 tar -xzf - --no-same-owner -C "$stage"
+                if test ! -e "$stage/bin/restic"; then
+                  test -L active
+                  test -O active/bin/restic && test -O active/bin/rclone
+                  ln active/bin/restic "$stage/bin/restic"
+                  ln active/bin/rclone "$stage/bin/rclone"
+                fi
                 test -x "$stage/backup-maintain.sh"
                 test -x "$stage/bin/restic"
                 test -x "$stage/bin/rclone"
                 ln -s "$stage" "$stage.link"
                 mv -Tf "$stage.link" active' < "$RUNNER_TEMP/kit.tar.gz"
+              TASK=prepare
               ;;
             connect)
               [[ "$SEALED_SETUP" =~ ^[A-Za-z0-9+/]{512}$ && "$RESTRICTED_PUBLIC" =~ ^[A-Za-z0-9+/]{68}$ ]]
