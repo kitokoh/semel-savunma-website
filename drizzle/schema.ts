@@ -1459,9 +1459,14 @@ export const commercialOfferLines = pgTable(
     fulfillmentPath: text("fulfillment_path").$type<CommercialFulfillmentPath>().notNull().default("stock"),
     promisedQuantity: integer("promised_quantity"),
     targetDate: date("target_date"),
+    /** Décision client sur la ligne : pending | accepted | declined. */
+    decision: text("decision").notNull().default("pending"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionReason: text("decision_reason"),
   },
   (t) => [
     index("commercial_offer_lines_offer_idx").on(t.offerId),
+    index("commercial_offer_lines_decision_idx").on(t.offerId, t.decision),
     uniqueIndex("commercial_offer_lines_pos_uq").on(t.offerId, t.position),
   ],
 );

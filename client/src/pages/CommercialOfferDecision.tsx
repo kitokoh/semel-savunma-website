@@ -32,6 +32,10 @@ export default function CommercialOfferDecision() {
     onSuccess: (r) => { if (r.ok) setDone("revision"); else setError(r.error); },
     onError: (e) => setError(e.message),
   });
+  const decideLine = trpc.commercialFlow.decideLine.useMutation({
+    onSuccess: (r) => { if (!r.ok) setError(r.error); void info.refetch(); },
+    onError: (e) => setError(e.message),
+  });
 
   if (info.isLoading) return <main className="mx-auto max-w-2xl p-8"><Brand /><p className="mt-6 text-sm">…</p></main>;
   if (info.isError || !info.data) {
@@ -56,15 +60,42 @@ export default function CommercialOfferDecision() {
             <th className="p-2 text-start">{t("cf.qty")}</th>
             <th className="p-2 text-start">{t("cf.unitPrice")}</th>
             <th className="p-2 text-start">{t("cf.total")}</th>
+            <th className="p-2 text-start">{t("cf.lineDecision")}</th>
           </tr>
         </thead>
         <tbody>
           {d.lines.map((line, index) => (
-            <tr key={index} className="border-t border-paper/10">
+            <tr key={line.id ?? index} className="border-t border-paper/10">
               <td className="p-2"><span className="font-mono text-xs" dir="ltr">{line.productCode}</span> · {line.productName}</td>
               <td className="p-2">{line.quantity}</td>
               <td className="p-2">{line.unitPrice} {d.offer.currency}</td>
               <td className="p-2">{line.lineTotal} {d.offer.currency}</td>
+              <td className="p-2">
+                {!alreadyDecided && line.id ? (
+                  <span className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      disabled={decideLine.isPending}
+                      onClick={() => { setError(null); decideLine.mutate({ token, lineId: line.id!, decision: "accepted" }); }}
+                      className={`btn btn--sm ${line.decision === "accepted" ? "btn--primary" : "btn--ghost"}`}
+                    >
+                      {t("cf.accept")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={decideLine.isPending}
+                      onClick={() => { setError(null); decideLine.mutate({ token, lineId: line.id!, decision: "declined" }); }}
+                      className={`btn btn--sm ${line.decision === "declined" ? "btn--primary" : "btn--ghost"}`}
+                    >
+                      {t("cf.decline")}
+                    </button>
+                  </span>
+                ) : (
+                  <span className="text-xs text-paper/60">
+                    {line.decision === "accepted" ? t("cf.offerAccepted") : line.decision === "declined" ? t("cf.offerDeclined") : t("cf.linePending")}
+                  </span>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>

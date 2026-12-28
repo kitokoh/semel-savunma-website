@@ -11,6 +11,7 @@ import {
   markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
   validateOffer, publishOfferValidated, resendOffer, issueProforma, listProformas, createShipmentWithLines,
+  decideOfferLineByToken,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -379,12 +380,25 @@ export const commercialFlowRouter = router({
         locale: found.dossier.locale, currency: found.dossier.currency, status: found.dossier.status,
       },
       lines: found.lines.map((line) => ({
+        id: line.id,
         productCode: line.productCode, productName: line.productName, quantity: line.quantity,
         unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
         promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
+        decision: line.decision, decidedAt: line.decidedAt, decisionReason: line.decisionReason,
       })),
     };
   }),
+
+  decideLine: publicProcedure
+    .input(z.object({
+      token: z.string().min(20).max(128),
+      lineId: z.uuid(),
+      decision: z.enum(["accepted", "declined"]),
+      reason: z.string().max(1000).nullish(),
+    }))
+    .mutation(({ input }) => decideOfferLineByToken({
+      token: input.token, lineId: input.lineId, decision: input.decision, reason: input.reason ?? null,
+    })),
 
   accept: publicProcedure
     .input(z.object({ token: z.string().min(20).max(128), name: z.string().trim().min(2).max(160) }))

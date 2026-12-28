@@ -500,9 +500,11 @@ export async function listDossiersForEmail(email: string) {
       customerMessage: offer.customerMessage, sentAt: offer.sentAt, acceptedAt: offer.acceptedAt,
       declinedAt: offer.declinedAt, hasPdf: Boolean(offer.pdfBase64),
       lines: offerLines.filter((line) => line.offerId === offer.id).map((line) => ({
+        id: line.id,
         productCode: line.productCode, productName: line.productName, quantity: line.quantity,
         unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
         promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
+        decision: line.decision, decidedAt: line.decidedAt, decisionReason: line.decisionReason,
       })),
     })),
     order: (() => {
@@ -740,6 +742,51 @@ export async function getOfferByToken(token: string) {
   return { offer, dossier, lines };
 }
 
+export type OfferLineDecision = "pending" | "accepted" | "declined";
+
+/**
+ * Décision client sur une ligne d'offre publiée (#158/#159/#160). Une ligne
+ * refusée n'entre pas dans la commande ; une ligne acceptée y entre. La
+ * décision n'est possible que sur la dernière révision publiée, non expirée.
+ */
+export async function decideOfferLineByToken(input: {
+  token: string;
+  lineId: string;
+  decision: "accepted" | "declined";
+  reason?: string | null;
+}) {
+  const found = await getOfferByToken(input.token);
+  if (!found) return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
+  const { offer, dossier, lines } = found;
+  if (offer.status !== "published") {
+    return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
+  }
+  if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) {
+    await db.update(commercialOffers).set({ status: "expired", updatedAt: new Date() })
+      .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
+    return { ok: false as const, error: "Cette offre est expirée. Demandez une nouvelle révision." };
+  }
+  const line = lines.find((candidate) => candidate.id === input.lineId);
+  if (!line) return { ok: false as const, error: "Ligne d'offre introuvable." };
+  const now = new Date();
+  const [updated] = await db.update(commercialOfferLines).set({
+    decision: input.decision,
+    decidedAt: now,
+    decisionReason: input.decision === "declined" ? (input.reason ?? null) : null,
+  }).where(eq(commercialOfferLines.id, line.id)).returning();
+  await writeAudit({
+    actorId: null, actorEmail: dossier.customerEmail, action: "commercial_offer.line_decided",
+    entity: "commercial_offer_line", entityId: line.id,
+    before: { decision: line.decision }, after: { decision: input.decision, reason: input.reason ?? null },
+  });
+  return { ok: true as const, line: updated };
+}
+
+/** Lignes retenues pour la commande : toutes sauf celles explicitement refusées. */
+export function acceptedOfferLines<T>(lines: T[]): T[] {
+  return lines.filter((line) => (line as { decision?: string | null }).decision !== "declined");
+}
+
 /** Acceptation explicite de la version exacte, horodatée, idempotente. */
 export async function acceptOfferByToken(input: { token: string; name: string; ip?: string | null }) {
   const found = await getOfferByToken(input.token);
@@ -879,15 +926,27 @@ export async function ensureOrderForAcceptedOffer(
     .where(eq(commercialOrders.offerId, offer.id)).limit(1);
   if (existing) return existing;
 
-  const offerLines = await db.select().from(commercialOfferLines)
+  const allOfferLines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
+  const offerLines = acceptedOfferLines(allOfferLines);
+  if (!offerLines.length) {
+    throw new Error("Aucune ligne acceptée : la commande ne peut pas être créée.");
+  }
+  // Le total de la commande ne compte que les lignes retenues, plus le
+  // transport et les taxes de l'offre (jamais les lignes refusées).
+  const acceptedSubtotal = offerLines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
+  const orderTotal = formatCents(
+    acceptedSubtotal
+    + (offer.shippingAmount ? priceCents(offer.shippingAmount) : 0n)
+    + (offer.taxAmount ? priceCents(offer.taxAmount) : 0n),
+  );
   const orderId = randomUUID();
   const reference = orderReference();
   try {
     const [[created]] = await atomic((d) => [
       d.insert(commercialOrders).values({
         id: orderId, dossierId: dossier.id, offerId: offer.id, reference,
-        status: "confirmed", currency: offer.currency, total: offer.total,
+        status: "confirmed", currency: offer.currency, total: orderTotal,
         idempotencyKey: `offer:${offer.id}`,
       }).returning(),
       d.insert(commercialOrderLines).values(offerLines.map((line, index) => ({

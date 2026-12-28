@@ -17,7 +17,8 @@ vi.mock("./services/commercial-flow", () => ({
   requestOfferRevisionByToken: vi.fn(), saveOfferDraft: vi.fn(), updateOrderLine: vi.fn(), previewOfferModel: vi.fn(),
   createAfterSales: vi.fn(), updateAfterSales: vi.fn(), listAfterSales: vi.fn(), validateOffer: vi.fn(),
   publishOfferValidated: vi.fn(), resendOffer: vi.fn(), issueProforma: vi.fn(), listProformas: vi.fn(),
-  createShipmentWithLines: vi.fn(), LINE_STATUSES: ["pending", "allocated", "in_production", "qc", "ready", "shipped", "delivered", "backorder"],
+  createShipmentWithLines: vi.fn(), decideOfferLineByToken: vi.fn(),
+  LINE_STATUSES: ["pending", "allocated", "in_production", "qc", "ready", "shipped", "delivered", "backorder"],
 }));
 vi.mock("./services/email", () => ({
   sendCustomerQuoteReceipt: mocks.sendCustomerQuoteReceipt,
@@ -70,6 +71,18 @@ describe("commercialFlow customer requests", () => {
     expect(mocks.createCustomerDossier).toHaveBeenCalledWith(expect.objectContaining({
       customerId: "user-1", customerName: "Account buyer", customerEmail: "account@example.org",
     }));
+  });
+
+  it("records a per-line customer decision through the public token route", async () => {
+    const { decideOfferLineByToken } = await import("./services/commercial-flow");
+    vi.mocked(decideOfferLineByToken).mockResolvedValue({ ok: true, line: { id: "line-1" } } as never);
+    const caller = commercialFlowRouter.createCaller({ user: null } as never);
+    const token = "a".repeat(64);
+    const lineId = "33333333-3333-4333-8333-333333333333";
+    await caller.decideLine({ token, lineId, decision: "declined", reason: "Trop cher" });
+    expect(decideOfferLineByToken).toHaveBeenCalledWith({
+      token, lineId, decision: "declined", reason: "Trop cher",
+    });
   });
 
   it("blocks a fourth request in ten minutes before creating another dossier", async () => {

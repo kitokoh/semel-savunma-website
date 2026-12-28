@@ -4,7 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 
-type Line = { productCode: string; productName: string; quantity: number; unitPrice: string; fulfillmentPath: "stock" | "production" | "procurement" };
+type Line = { productCode: string; productName: string; quantity: number; unitPrice: string; fulfillmentPath: "stock" | "production" | "procurement"; promisedQuantity?: number | null; targetDate?: string | null };
 type DossierLine = { productCode: string; productName: string; quantity: number; fulfillmentPath: "stock" | "production" | "procurement" };
 
 const PATHS = ["stock", "production", "procurement"] as const;
@@ -36,6 +36,8 @@ export default function AdminCommercialFlow() {
   const [dateEdit, setDateEdit] = useState<{ lineId: string; newDate: string; reasonInternal: string; customerMessage: string } | null>(null);
   const [shipment, setShipment] = useState({ carrier: "", trackingNumber: "", proofReference: "" });
   const [afterSales, setAfterSales] = useState({ lineId: "", kind: "return", message: "" });
+  const [preview, setPreview] = useState<{ subtotal: string; total: string; lines: Array<{ productCode: string; lineTotal: string }> } | null>(null);
+  const utils = trpc.useUtils();
 
   const list = trpc.commercialFlow.list.useQuery({});
   const detail = trpc.commercialFlow.get.useQuery({ id: openId ?? "" }, { enabled: Boolean(openId) });
@@ -110,8 +112,28 @@ export default function AdminCommercialFlow() {
     setOfferLines(dossier.lines.map((line) => ({
       productCode: line.productCode, productName: line.productName, quantity: line.quantity,
       unitPrice: "", fulfillmentPath: line.fulfillmentPath,
+      promisedQuantity: line.promisedQuantity ?? null, targetDate: line.targetDate ?? null,
     })));
     setOfferMeta({ validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" });
+    setPreview(null);
+  }
+
+  async function runPreview() {
+    if (!dossier) return;
+    const lines = offerLines.filter((l) => l.productCode.trim() && l.productName.trim() && l.unitPrice.trim());
+    if (!lines.length) return;
+    try {
+      const model = await utils.commercialFlow.previewOffer.fetch({
+        reference: dossier.reference, customerName: dossier.customerName, customerEmail: dossier.customerEmail,
+        customerCompany: dossier.customerCompany ?? null, customerAddress: dossier.customerAddress ?? null,
+        locale: dossier.locale as "fr" | "en" | "ar" | "tr" | "ru" | "uk", currency: dossier.currency as "EUR" | "TRY" | "USD" | "GBP",
+        lines, shippingAmount: offerMeta.shippingAmount || null, taxAmount: offerMeta.taxAmount || null,
+        validUntil: offerMeta.validUntil || null, customerMessage: offerMeta.customerMessage || null,
+      });
+      setPreview({ subtotal: model.subtotal, total: model.total, lines: model.lines.map((l) => ({ productCode: l.productCode, lineTotal: l.lineTotal })) });
+    } catch (e) {
+      setFeedback({ ok: false, text: e instanceof Error ? e.message : t("cf.error") });
+    }
   }
 
   return (
@@ -243,7 +265,10 @@ export default function AdminCommercialFlow() {
                     <ul className="mt-2 space-y-1 text-xs">
                       {offer.lines.map((line) => (
                         <li key={line.id} className="flex justify-between gap-2">
-                          <span className="truncate">{line.productCode} × {line.quantity}</span>
+                          <span className="truncate">
+                            {line.productCode} × {line.quantity}
+                            {line.decision && line.decision !== "pending" ? ` · ${line.decision === "accepted" ? t("cf.offerAccepted") : t("cf.offerDeclined")}` : ""}
+                          </span>
                           <span className="shrink-0 font-mono">{line.unitPrice} → {line.lineTotal}</span>
                         </li>
                       ))}
@@ -266,6 +291,11 @@ export default function AdminCommercialFlow() {
                         <input className="input" placeholder={t("cf.name")} value={line.productName} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, productName: e.target.value } : l))} />
                         <input className="input" type="number" min={1} placeholder={t("cf.qty")} value={line.quantity} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, quantity: Number(e.target.value) || 1 } : l))} />
                         <input className="input" placeholder={t("cf.unitPrice")} value={line.unitPrice} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, unitPrice: e.target.value } : l))} />
+                        <select className="input" value={line.fulfillmentPath} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, fulfillmentPath: e.target.value as Line["fulfillmentPath"] } : l))}>
+                          {PATHS.map((p) => <option key={p} value={p}>{t(p === "stock" ? "cf.pathStock" : p === "production" ? "cf.pathProduction" : "cf.pathProcurement")}</option>)}
+                        </select>
+                        <input className="input" type="number" min={0} placeholder={t("cf.promisedQty")} value={line.promisedQuantity ?? ""} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, promisedQuantity: e.target.value === "" ? null : Number(e.target.value) } : l))} />
+                        <input className="input" type="date" value={line.targetDate ?? ""} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, targetDate: e.target.value || null } : l))} />
                       </div>
                     ))}
                   </div>
@@ -276,7 +306,20 @@ export default function AdminCommercialFlow() {
                   </div>
                   <textarea className="input mt-2 w-full" rows={2} placeholder={t("cf.message")} value={offerMeta.customerMessage} onChange={(e) => setOfferMeta({ ...offerMeta, customerMessage: e.target.value })} />
                   <input className="input mt-2 w-full" placeholder={t("cf.internalNote")} value={offerMeta.internalNote} onChange={(e) => setOfferMeta({ ...offerMeta, internalNote: e.target.value })} />
+                  {preview && (
+                    <div className="mt-2 rounded-md border border-hairline bg-paper-2 p-2 text-xs">
+                      <p className="font-semibold text-ink">{t("cf.preview")} · {t("cf.total")} {preview.total} {dossier.currency}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {preview.lines.map((l, i) => (
+                          <li key={i} className="flex justify-between gap-2"><span className="font-mono">{l.productCode}</span><span className="font-mono">{l.lineTotal}</span></li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={offerLines.length === 0} onClick={() => void runPreview()}>
+                      {t("cf.preview")}
+                    </button>
                     <button type="button" className="btn btn--ghost btn--sm" disabled={saveDraft.isPending || offerLines.length === 0}
                       onClick={() => saveDraft.mutate({
                         dossierId: dossier.id,

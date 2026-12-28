@@ -127,7 +127,23 @@ describe("parcours commercial — prévisualisation", () => {
   });
 });
 
-import { computeBackorder } from "./commercial-flow";
+import { acceptedOfferLines, computeBackorder } from "./commercial-flow";
+
+describe("parcours commercial — décision par ligne", () => {
+  it("exclut de la commande les lignes explicitement refusées", () => {
+    const lines = [
+      { id: "a", decision: "accepted" },
+      { id: "b", decision: "declined" },
+      { id: "c", decision: "pending" },
+      { id: "d", decision: null },
+    ];
+    expect(acceptedOfferLines(lines).map((line) => line.id)).toEqual(["a", "c", "d"]);
+  });
+
+  it("sans décision par ligne, toutes les lignes sont retenues", () => {
+    expect(acceptedOfferLines([{ id: "a" }, { id: "b" }])).toHaveLength(2);
+  });
+});
 
 describe("parcours commercial — reliquat et colis", () => {
   it("calcule le reste à expédier et à livrer par ligne", () => {
