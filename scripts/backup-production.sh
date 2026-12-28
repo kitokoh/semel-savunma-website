@@ -75,6 +75,8 @@ done
 # An old release cannot silently proceed to upload/prune with a new workflow.
 verifier="$release/scripts/check-backup-freshness.py"
 [[ -f "$verifier" && ! -L "$verifier" ]]
+private_check="$release/scripts/check-b2-private.py"
+[[ -f "$private_check" && ! -L "$private_check" ]]
 for program in docker flock python3 rclone restic; do
   command -v "$program" >/dev/null
 done
@@ -86,6 +88,7 @@ flock -n 9 || { reason=run_failed; echo "Une sauvegarde est déjà en cours." >&
 # All provider messages are private on the VDS, not in a public Actions log.
 work="$(mktemp -d /opt/semel/backup/run.XXXXXXXX)"
 exec 2>"$work/private.log"
+python3 -I "$private_check" "$B2_BACKUP_BUCKET"
 datasets=(database media)
 for provider in "${providers[@]}"; do
   for dataset in "${datasets[@]}"; do
@@ -152,9 +155,9 @@ if [[ -n "$MEDIA_SOURCE" ]]; then
 fi
 [[ "$(realpath -e /opt/semel/current)" == "$release" ]] || { echo "La version active a changé pendant la copie." >&2; exit 1; }
 
-# Guardrail on visible bytes of this bucket; provider caps remain necessary.
+# Include previous versions hidden by B2. Account-wide caps are still required.
 # Allow room for a new full staging volume and for repository maintenance.
-b2_used="$(rclone size "semel-b2:$B2_BACKUP_BUCKET" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["bytes"])')"
+b2_used="$(rclone size "semel-b2:$B2_BACKUP_BUCKET" --b2-versions --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["bytes"])')"
 staged="$(du -sb -- "$work" | cut -f1)"
 [[ "$b2_used" =~ ^[0-9]{1,12}$ && "$staged" =~ ^[0-9]{1,12}$ ]]
 if (( b2_used + 2 * staged > MAX_B2_BYTES )); then
