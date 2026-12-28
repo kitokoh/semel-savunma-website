@@ -171,7 +171,7 @@ def parse_contact_import(name, content):
     if suffix == "vcf":
         unfolded = re.sub(r"\r?\n[ \t]", "", content)
         for line in unfolded.splitlines():
-            if line.upper().startswith("EMAIL") and ":" in line:
+            if re.match(r"^(?:[A-Za-z0-9-]+\.)?EMAIL(?:;[^:]*)?:", line, re.I):
                 address = line.split(":", 1)[1].strip()
                 normalized = contact_address(address)
                 if normalized:
@@ -185,12 +185,16 @@ def parse_contact_import(name, content):
             try:
                 dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
             except csv.Error:
-                dialect = csv.excel
+                # Short records can confuse delimiter detection across the file.
+                try:
+                    dialect = csv.Sniffer().sniff(sample.splitlines()[0], delimiters=",;\t")
+                except csv.Error:
+                    dialect = csv.excel
             reader = csv.DictReader(io.StringIO(content, newline=""), dialect=dialect)
             if not reader.fieldnames:
                 raise ValueError("CONTACT_IMPORT_HEADERS")
             headers = {import_header(header): header for header in reader.fieldnames if header}
-            email_key = next((headers[key] for key in ("email", "emailaddress", "mail", "address", "eposta", "epostaadresi") if key in headers), None)
+            email_key = next((headers[key] for key in ("email", "emailaddress", "email1value", "adresseelectronique", "adresseemail", "courriel", "mail", "address", "eposta", "epostaadresi") if key in headers), None)
             if not email_key:
                 raise ValueError("CONTACT_IMPORT_HEADERS")
             first_key = next((headers[key] for key in ("firstseenutc", "firstseen", "datefirstseen") if key in headers), None)
@@ -208,7 +212,7 @@ def parse_contact_import(name, content):
             for row in reader:
                 if len(rows) + invalid >= CONTACT_IMPORT_ROWS:
                     raise ValueError("CONTACT_IMPORT_ROWS")
-                normalized = contact_address(row.get(email_key, ""))
+                normalized = contact_address(row.get(email_key) or "")
                 if not normalized:
                     invalid += 1
                     continue

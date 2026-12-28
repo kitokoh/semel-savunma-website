@@ -92,6 +92,14 @@ class MailTests(unittest.TestCase):
         self.assertEqual(undone, {"undone": True, "removed": 1, "kept": 0})
         self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 0)
 
+    def test_history_import_incomplete_rows_and_grouped_vcards(self):
+        csv = "\ufeffNom;Adresse électronique\nAndré;one@example.org\nIncomplet\n"
+        result = self.call("contactsImportPreview", name="export.csv", content=csv)
+        self.assertEqual((result["new"], result["invalid"]), (1, 1))
+        vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nitem1.EMAIL;TYPE=WORK:one@exam\r\n ple.org\r\nEMAILNOTE:ignore@example.org\r\nEND:VCARD\r\n"
+        result = self.call("contactsImportPreview", name="export.vcf", content=vcf)
+        self.assertEqual([row["email"] for row in result["rows"]], ["one@example.org"])
+
     def test_history_import_rejects_missing_email_header_and_bad_batch_id(self):
         with self.assertRaisesRegex(ValueError, "CONTACT_IMPORT_HEADERS"):
             self.call("contactsImportPreview", name="wrong.csv", content="name,phone\nExample,123\n")
