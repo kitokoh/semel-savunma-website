@@ -21,6 +21,8 @@ export type InvoiceLine = {
   productCode: string;
   productName: string;
   quantity: number;
+  unitPrice?: string | null;
+  lineTotal?: string | null;
 };
 
 export type InvoiceData = {
@@ -37,6 +39,7 @@ export type InvoiceData = {
   locale?: string | null;
   /** Devise affichée sur la facture (aucun montant n'est calculé sans prix). */
   currency?: string | null;
+  totalAmount?: string | null;
 };
 
 // ── Encodage WinAnsi (cp1252) ────────────────────────────────────────────────
@@ -298,14 +301,21 @@ export function buildInvoicePages(data: InvoiceData): Block[][] {
   // plus large que « Adet », et un libellé qui chevauche le suivant se voit.
   const colCode = MARGIN;
   const colName = MARGIN + Math.max(78, widthOf(L("code"), 8.5, true) + 16);
+  const hasPricing = data.lines.some((line) => line.unitPrice != null || line.lineTotal != null);
   const colQtyWidth = Math.max(40, widthOf(L("quantity"), 8.5, true) + 4);
-  const colQty = PAGE_W - MARGIN - colQtyWidth;
-  const nameWidth = colQty - colName - 12;
+  const colQty = hasPricing ? PAGE_W - MARGIN - 228 : PAGE_W - MARGIN - colQtyWidth;
+  const colUnit = colQty + 46;
+  const colLineTotal = colQty + 128;
+  const nameWidth = (hasPricing ? colQty - colName - 58 : colQty - colName - 12);
 
   const header = () => {
     push({ t: "text", x: colCode, y, size: 8.5, text: L("code"), bold: true, gray: 0.3 });
     push({ t: "text", x: colName, y, size: 8.5, text: L("designation"), bold: true, gray: 0.3 });
     push({ t: "text", x: colQty, y, size: 8.5, text: L("quantity"), bold: true, gray: 0.3 });
+    if (hasPricing) {
+      push({ t: "text", x: colUnit, y, size: 7.5, text: L("unitPrice"), bold: true, gray: 0.3 });
+      push({ t: "text", x: colLineTotal, y, size: 7.5, text: L("lineTotal"), bold: true, gray: 0.3 });
+    }
     y -= 6;
     rule();
   };
@@ -324,6 +334,10 @@ export function buildInvoicePages(data: InvoiceData): Block[][] {
       push({ t: "text", x: colName, y: y - i * 12, size: 9, text: n });
     });
     push({ t: "text", x: colQty, y, size: 9, text: String(line.quantity) });
+    if (hasPricing) {
+      if (line.unitPrice != null) push({ t: "text", x: colUnit, y, size: 8.5, text: line.unitPrice });
+      if (line.lineTotal != null) push({ t: "text", x: colLineTotal, y, size: 8.5, text: line.lineTotal });
+    }
     y -= Math.max(1, nameLines.length) * 12 + 3;
   }
   rule();
@@ -331,9 +345,14 @@ export function buildInvoicePages(data: InvoiceData): Block[][] {
   push({ t: "text", x: colQty, y, size: 9.5, text: String(totalQty), bold: true });
   y -= 16;
 
+  if (data.totalAmount != null) {
+    text(`${L("total")}: ${data.totalAmount}${data.currency ? ` ${data.currency}` : ""}`, { size: 11, bold: true });
+    gap(5);
+  }
+
   // ── Prix : jamais inventés ──
   gap(4);
-  text(L("priceNote"), { size: 8.5, gray: 0.4 });
+  if (!hasPricing && data.totalAmount == null) text(L("priceNote"), { size: 8.5, gray: 0.4 });
   if (data.currency) text(`${L("currency")}: ${data.currency}`, { size: 8.5, gray: 0.4 });
   gap(10);
 

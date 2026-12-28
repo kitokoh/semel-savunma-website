@@ -180,14 +180,14 @@ test("profile supplies a return-focus target and never suppresses the consent no
 
 
 const menuGroups = [
-  ["adm.navCommunication", "/admin/mailbox", "/admin/demandes-entrantes", "/admin/communication", "/admin/emails"],
-  ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/talepler", "/admin/messages"],
+  ["adm.navCommunication", "/admin/mailbox", "/admin/communication", "/admin/emails", "/admin/messages"],
+  ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/parcours-commercial", "/admin/talepler"],
   ["adm.navProspecting", "/admin/prospection", "/admin/prospection-pieces-detachees"],
-  ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/kkairis", "/admin/prix", "/admin/terminoloji"],
-  ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias"],
+  ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/prix"],
+  ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias", "/admin/terminoloji"],
   ["adm.navAdministration", "/admin/reglages", "/admin/integrations", "/admin/kullanicilar", "/admin/analiz", "/admin/denetim", "/admin/historique"],
 ] as const;
-const defaultOpen = new Set(["adm.navCommunication", "adm.navMain", "adm.navProspecting"]);
+const defaultOpen = new Set<string>();
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
 
 test("the same compact menu uses logical navigation in every language; Prospection stays separate and visible", () => {
@@ -196,7 +196,9 @@ test("the same compact menu uses logical navigation in every language; Prospecti
     mock.locale = locale;
     const dictionary = DICTIONARIES[locale];
     const html = renderToStaticMarkup(<AdminNav />);
-    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([key]) => defaultOpen.has(key)).flatMap(([, ...routes]) => routes)]);
+    expect(hrefs(html)).toEqual(["/admin"]);
+    expect(hrefs(html)).not.toContain("/admin/demandes-entrantes");
+    expect(hrefs(html)).not.toContain("/admin/kkairis");
     const sections = html.match(/<section[\s\S]+?<\/section>/g) ?? [];
     expect(sections).toHaveLength(menuGroups.length);
     for (const [i, [label, ...routes]] of menuGroups.entries()) {

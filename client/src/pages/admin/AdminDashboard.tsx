@@ -1,5 +1,6 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
 import { AdminVersionStatus } from "./AdminVersionStatus";
+import { ReleaseControlPanel } from "./ReleaseControlPanel";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
 import AdminDefenseTedAlerts from "./AdminDefenseTedAlerts";
 import AdminAccountMenu from "./AdminAccountMenu";
@@ -46,6 +47,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
+import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 import type { Locale, TranslationKey } from "@/i18n/dictionary";
 import { getAdminLabelOverride, type AdminLabelOverrides } from "@shared/admin-interface-labels";
 import { cn } from "@/lib/utils";
@@ -86,9 +88,9 @@ const NAV_GROUPS: readonly NavGroup[] = [
     icon: Mail,
     items: [
       { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
-      { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
       { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
       { href: "/admin/emails", key: "adm.emailPreviews", icon: MailOpen },
+      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
@@ -97,8 +99,8 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: "/admin/siparisler", key: "adm.orders", icon: ShoppingCart },
       { href: "/admin/commandes-clients", key: "adm.customerOrders", icon: ShoppingCart },
+      { href: "/admin/parcours-commercial", key: "adm.commercialFlow", icon: ClipboardList },
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
-      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
@@ -115,9 +117,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: "/admin/urunler", key: "adm.products", icon: Package },
       { href: "/admin/categories", key: "adm.categories", icon: FolderTree },
-      { href: "/admin/kkairis", key: "adm.kkairis", icon: RefreshCw },
       { href: "/admin/prix", key: "adm.prices", icon: Tag },
-      { href: ADMIN_TERMINOLOGY_PATH, key: "adm.quality", icon: Languages },
     ],
   },
   {
@@ -128,6 +128,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/contenu", key: "adm.content", icon: FileText },
       { href: "/admin/blog", key: "adm.blog", icon: Newspaper },
       { href: "/admin/medias", key: "adm.media", icon: Image },
+      { href: ADMIN_TERMINOLOGY_PATH, key: "adm.quality", icon: Languages },
     ],
   },
   {
@@ -145,14 +146,20 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items)];
+// Keep hidden legacy routes labelled in the sticky page header while removing
+// redundant/irrelevant destinations from the visible sidebar.
+const HIDDEN_NAV: readonly NavItem[] = [
+  { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
+  { href: "/admin/kkairis", key: "adm.kkairis", icon: RefreshCw },
+];
+const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items), ...HIDDEN_NAV];
 
 export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" | "button" | "metaKey" | "altKey" | "ctrlKey" | "shiftKey">) {
   return !event.defaultPrevented && event.button === 0 &&
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
-const primaryGroups = new Set<NavGroupKey>(["adm.navCommunication", "adm.navMain", "adm.navProspecting"]);
+const primaryGroups = new Set<NavGroupKey>();
 
 export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();
@@ -601,6 +608,8 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      <GlobalProductSearch variant="panel" className="mb-5" />
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((s) => (
           <Link
@@ -636,6 +645,8 @@ export default function AdminDashboard() {
         release={latestRelease.isError ? null : latestRelease.data}
         main={mainRevision.isError ? null : mainRevision.data}
       />
+
+      <ReleaseControlPanel locale={locale} />
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         {/* dernières demandes */}

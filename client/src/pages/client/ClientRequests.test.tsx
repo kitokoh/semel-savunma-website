@@ -7,7 +7,7 @@ import ClientRequests from "./ClientRequests";
 const model = vi.hoisted(() => ({ locale: "fr" as Locale, rows: [] as Record<string, unknown>[] }));
 vi.mock("@/_core/trpc", () => ({trpc:{quotes:{mineByEmail:{
   useQuery: () => ({isSuccess:true, data:model.rows}),
-}}}}));
+}},products:{byCodes:{useQuery: () => ({data:[]})}}}}));
 vi.mock("@/_core/useAuth", () => ({useAuth: () => ({user:{email:"a@example.org"}})}));
 vi.mock("@/i18n/I18nProvider", () => ({
   localeTagOf: (l: string) => l,
@@ -16,6 +16,7 @@ vi.mock("@/i18n/I18nProvider", () => ({
 vi.mock("./ClientDashboard", () => ({AccountShell: ({children}:{children:ReactNode}) => children}));
 vi.mock("@/components/ui-kit", () => ({StatusPill: () => null}));
 vi.mock("@/components/ProductQuickView", () => ({ProductQuickView: () => null}));
+vi.mock("@/components/ProductVisual", () => ({ProductVisual: ({src}:{src?:string}) => src ? <img src={src} alt="" /> : null}));
 vi.mock("wouter", () => ({Link: ({href,children}:{href:string;children:ReactNode}) => <a href={href}>{children}</a>}));
 
 const basic = {id:"one",reference:"DEV-123",status:"new",createdAt:new Date("2026-02-01T10:00:00Z")};

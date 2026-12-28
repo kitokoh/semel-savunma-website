@@ -142,7 +142,11 @@ coût nul n’est pas contrôlé séparément. Voir [tarifs et quotas R2](https:
    Répéter pour le miroir uniquement s'il est activé. Ne pas ajouter
    d’expiration automatique sur les objets actifs Restic : les instantanés
    partagent des objets. Restic conserve 30 jours et au moins le dernier
-   instantané. La purge ne s’exécute qu’après réussite des écritures.
+   instantané. Pour le seul hôte Restic `semel-production`, la purge ne
+   s’exécute qu’après réussite de toutes les écritures **et** vérification
+   des métadonnées de la paire du jour dans chaque dépôt configuré. Une
+   paire absente, partielle, ambiguë ou ancienne bloque toute purge.
+   Un autre hôte Restic n’est pas ciblé par cette politique.
 5. Configurer le secret GitHub VPS_BACKUP_SSH_PRIVATE_KEY et utiliser les
    paramètres existants VPS_HOST, VPS_USER, VPS_SSH_PORT et VPS_KNOWN_HOSTS.
    Ne pas réutiliser la clé de déploiement. Restreindre la clé dédiée et ne
@@ -173,6 +177,11 @@ administrateurs ; seul le super-administrateur peut activer ou mettre en
 pause. La migration doit être appliquée avant le premier essai du workflow.
 Le réglage démarre en pause. Le serveur signale la date de son dernier
 contrôle et chaque exécution, sans exposer les journaux bruts ni les clés.
+La vue de statut distingue aussi un dernier échec, une exécution ignorée,
+une exécution ouverte depuis au moins 2 h, et un succès datant d’au moins
+36 h. Elle s’appuie sur le registre local, pas sur un exercice de
+restauration. Une exécution échouée plus récente ne peut pas être masquée
+par un succès antérieur. Pause et absence de succès restent explicites.
 
 Après avoir vérifié le compte B2, les versions masquées et les plafonds,
 définir B2_CAPS_CONFIRMED=1 dans config.sh. La variable GitHub
@@ -181,6 +190,14 @@ au serveur. Le premier essai manuel contrôle les dépôts en lecture seule
 et doit s'afficher « Non exécutée / Programmation en pause ». Après ce
 contrôle, activer la sauvegarde dans l’administration, lancer un nouvel
 essai et vérifier « Terminée » ainsi qu’une restauration hors production.
+Le script vérifie la paire du jour par identifiant de dépôt distinct,
+balise commune, horodatage et dossier de staging identique avant de purger,
+puis relit les métadonnées après la rétention. La sortie du workflow affiche
+le nombre de jours UTC distincts avec une paire dans les 30 derniers jours
+calendaires, pas un nombre de données restaurables. Le contrôle n'effectue
+ni téléchargement du contenu de sauvegarde ni exercice de restauration.
+Si l'ancienne version déployée ne contient pas encore le vérificateur, le
+script échoue avant tout transfert et toute purge.
 Mettre en pause arrête les futurs transferts ; une copie dont le transfert
 a déjà commencé n’est pas interrompue. Les détails techniques sont sur le
 VDS dans /opt/semel/backup/last-run.log ; ne pas publier ce fichier.
@@ -192,9 +209,13 @@ Depuis un poste de développement Linux, exécuter
 d’orchestration avec une racine temporaire et des commandes Docker,
 rclone et Restic simulées. Il ne lit aucun secret, n’utilise ni le VDS
 ni le compte B2, et ne transfère aucune donnée. Il vérifie notamment les
-deux points d’arrêt par la pause, les gardes de stockage externe et de
-budget, l’absence de purge après l’échec d’un transfert, la balise commune
-et le passage des paramètres de rétention de 30 jours à Restic.
+points d’arrêt par la pause, les gardes de stockage externe et de
+budget, l’absence de purge après l’échec d’un transfert, la balise commune,
+le refus d'une paire manquante, ancienne, incohérente ou
+non vérifiable (y compris pour un miroir), ainsi que l'ordre de contrôle
+avant et après la rétention de 30 jours. Exécuter aussi
+`python3 -B scripts/test_backup_freshness.py` pour les cas limites des
+métadonnées synthétiques.
 
 Ce test ne valide ni PostgreSQL ni la restauration Restic de bout en bout.
 Avant la mise en service, exécuter également un exercice complet avec une
@@ -222,3 +243,27 @@ source après l’export de l’instantané, vérifie l’intégrité des archiv
 restaure les deux composants dans une base de test distincte. Docker et
 rclone sont simulés ; le VDS, le planificateur et le stockage distant ne
 sont ni utilisés ni validés. Ne pas lancer ce test sur le VDS.
+
+## Preuve de restauration hors serveur
+
+La preuve de restauration hors serveur (issue #77) se fait sur une machine
+isolée, jamais sur le VDS. Elle part d'une archive chiffrée et de sa clé,
+vérifie l'empreinte SHA-256, déchiffre dans un dossier temporaire, restaure
+dans un cluster PostgreSQL 17 jetable sans écoute TCP, puis contrôle le
+registre de migrations, les tables clés, la médiathèque et un échantillon de
+pièce jointe. Le script s'arrête au premier écart et supprime le dossier
+temporaire à la sortie.
+
+```bash
+bash scripts/restore-proof-offserver.sh \
+  postgresql.dump.enc cle-de-restauration /usr/lib/postgresql/17/bin \
+  media-blobs.dump.enc
+```
+
+L'archive est produite avec `openssl enc -aes-256-cbc -pbkdf2 -iter 200000
+-salt`, accompagnée de son fichier `.sha256`. La clé ne doit jamais être
+committée, collée dans un ticket ou dans un journal GitHub.
+
+Le workflow **Répétition de restauration isolée** utilise exclusivement des données fictives, sans clé de production. Il vérifie PostgreSQL 17 hors réseau et les deux archives. Une base seule produit uniquement `BASE_SEULE_OK`.
+
+La sauvegarde quotidienne utilise Restic. Les fichiers OpenSSL de cet exercice sont un format distinct. Pour une vérification réelle, récupérer séparément les instantanés Restic de même lot sur une machine isolée avec `restic restore --verify`, puis préparer les archives ci-dessus en local. Vérifier séparément les fichiers externes. Consigner la durée et les écarts sans données client. Une restauration réelle reste à documenter.

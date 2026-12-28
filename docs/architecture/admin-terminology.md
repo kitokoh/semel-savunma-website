@@ -1,9 +1,11 @@
 # Terminologie / Qualité dans l’administration
 
-Le bouton **Catalogue → Qualité terminologique** ouvre
+Le bouton **Contenu du site → Terminologie de l’interface** ouvre
 `/admin/terminoloji`, réservé à l’administration. Il explique le rôle
 du lexique et affiche un contrôle des textes d’interface fournis avec
-l’application pour les six langues.
+l’application pour les six langues. L’en-tête indique les droits :
+tous les administrateurs consultent, seul le super-administrateur
+modifie les cinq libellés autorisés.
 
 Le turc est la référence des clés. Un texte vide ou absent est compté
 comme manquant ; les clés supplémentaires d’une autre langue ne

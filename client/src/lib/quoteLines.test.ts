@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentTariff, quoteAmount, quoteLines, quoteMessageBody, quoteSummary } from "./quoteLines";
+import { currentTariff, missingQuotePrices, quoteAmount, quoteLines, quoteMessageBody, quoteSummary } from "./quoteLines";
 
 describe("quoteLines", () => {
   it("lit les lignes d'une sélection partie du catalogue", () => {
@@ -60,5 +60,9 @@ describe("devise des propositions", () => {
     expect(currentTariff([older, future, price], "ABC", "2026-12-21")).toBe(price);
     expect(currentTariff([price], "ABC", "2026-12-22")).toBeUndefined();
     expect(currentTariff([price], "XYZ", "2026-12-21")).toBeUndefined();
+  });
+  it("liste seulement les références sans tarif actif", () => {
+    const lines = [{productCode:"ABC", quantity:1}, {productCode:"XYZ", quantity:2}, {productCode:"XYZ", quantity:3}];
+    expect(missingQuotePrices(lines, [price], "2026-12-21")).toEqual(["XYZ"]);
   });
 });

@@ -33,6 +33,7 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const ClientDashboard = lazy(() => import("./pages/client/ClientDashboard"));
+const ClientDossiers = lazy(() => import("./pages/client/ClientDossiers"));
 const ClientOrders = lazy(() => import("./pages/client/ClientOrders"));
 const ClientRequests = lazy(() => import("./pages/client/ClientRequests"));
 const OrderTracking = lazy(() => import("./pages/client/OrderTracking"));
@@ -47,6 +48,8 @@ const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
 const AdminCustomerOrders = lazy(() => import("./pages/admin/AdminCustomerOrders"));
+const AdminCommercialFlow = lazy(() => import("./pages/admin/AdminCommercialFlow"));
+const CommercialOfferDecision = lazy(() => import("./pages/CommercialOfferDecision"));
 const OfferAccept = lazy(() => import("./pages/OfferAccept"));
 const ProformaSign = lazy(() => import("./pages/ProformaSign"));
 const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
@@ -307,6 +310,11 @@ function LocalizedRoutes() {
             <ClientDashboard />
           </Protected>
         </Route>
+        <Route path="/hesabim/dossiers">
+          <Protected>
+            <ClientDossiers />
+          </Protected>
+        </Route>
         <Route path="/hesabim/talepler">
           <Protected>
             <ClientRequests />
@@ -375,7 +383,13 @@ function LocalizedRoutes() {
             <AdminCustomerOrders />
           </AdminOnly>
         </Route>
+        <Route path="/admin/parcours-commercial">
+          <AdminOnly>
+            <AdminCommercialFlow />
+          </AdminOnly>
+        </Route>
         <Route path="/offre/:token" component={OfferAccept} />
+        <Route path="/offre-commerciale/:token" component={CommercialOfferDecision} />
         <Route path="/proforma/:token" component={ProformaSign} />
         <Route path="/admin/urunler">
           <AdminOnly>

@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { makeCaller } from "./_core/test-caller";
+import { trustedActivityIp } from "./routers";
+
+describe("trusted login activity IP", () => {
+  it("accepts a single forwarded IP only from the configured proxy peer", () => {
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7", "192.0.2.2")).toBe("198.51.100.7");
+    expect(trustedActivityIp("203.0.113.8", "198.51.100.7", "192.0.2.2")).toBeNull();
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7, 203.0.113.8", "192.0.2.2")).toBeNull();
+    expect(trustedActivityIp("192.0.2.2", "198.51.100.7", undefined)).toBeNull();
+  });
+});
 
 // Mock every _core module routers.ts touches (see _core/test-caller.ts).
 vi.mock("./_core/auth", () => {
@@ -29,6 +39,18 @@ vi.mock("./services/email", () => ({
   })),
 }));
 
+const orderFiles = vi.hoisted(() => ({
+  listCustomerOrdersForEmail: vi.fn(),
+  getCustomerOrderPdfForEmail: vi.fn(),
+}));
+vi.mock("./services/order-flow", () => ({
+  acceptOffer: vi.fn(), createCustomerOrder: vi.fn(), getCustomerOrder: vi.fn(), getDocumentByToken: vi.fn(),
+  getOrderDocumentPdf: vi.fn(), listCustomerOrders: vi.fn(), markDocumentSentManually: vi.fn(),
+  sendInvoice: vi.fn(), sendOffer: vi.fn(), sendProforma: vi.fn(), signProforma: vi.fn(),
+  listCustomerOrdersForEmail: orderFiles.listCustomerOrdersForEmail,
+  getCustomerOrderPdfForEmail: orderFiles.getCustomerOrderPdfForEmail,
+}));
+
 const inventoryRole = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
 const accountRequests = vi.hoisted(() => vi.fn());
 
@@ -42,10 +64,15 @@ vi.mock("./db", () => ({
   listInventoryAccess: vi.fn(async () => []),
   applyInventoryOperation: vi.fn(async () => ({movementId: "11111111-1111-4111-8111-111111111111"})),
   getQuoteById: vi.fn(async (id:string) => ({id,email:"buyer@example.org",fullName:"Buyer",productCode:"REF-01"})),
+  getQuoteRequestedParts: vi.fn(async () => [] as { id: string; code: string; name: string; quantity: number }[]),
   saveQuoteResponse: vi.fn(async () => ({quotationSentAt:new Date()})),
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
+  registerPushDevice: vi.fn(async () => ({ ok: true })),
+  unregisterPushDevice: vi.fn(async () => ({ ok: true })),
   writeAudit: vi.fn(),
+  recordUserActivity: vi.fn(),
+  listUserActivity: vi.fn(async () => []),
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
     items.map(item => ({...item, code:item.productCode, name:"Référence test", id:"test"}))),
@@ -61,6 +88,7 @@ vi.mock("./db", () => ({
     listActiveProducts: vi.fn(async () => []),
     listAllProducts: vi.fn(async () => []),
     searchActiveProducts: vi.fn(async () => []),
+    searchGlobalProducts: vi.fn(async () => []),
     getOrderCustomerEmail: vi.fn(async () => null),
     getOrderById: vi.fn(async () => null),
     createOrder: vi.fn(async () => ({ id: "o-1", reference: "SS-2026-0001" })),
@@ -242,6 +270,25 @@ describe("customer quote history", () => {
   });
 });
 
+describe("customer commercial files", () => {
+  const owner = { ...client, user: { id: "customer", email: "Client@Example.org", role: "user" } as never };
+  it("lists only the logged-in email commercial files", async () => {
+    orderFiles.listCustomerOrdersForEmail.mockResolvedValueOnce([{ id: "c1", reference: "CMD-2026-001" }]);
+    const rows = await makeCaller(owner).customerOrders.mine();
+    expect(rows).toEqual([{ id: "c1", reference: "CMD-2026-001" }]);
+    expect(orderFiles.listCustomerOrdersForEmail).toHaveBeenCalledWith("Client@Example.org");
+    await expect(makeCaller(anonymous).customerOrders.mine()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+  it("serves a document PDF only to the matching email", async () => {
+    const documentId = "11111111-1111-4111-8111-111111111111";
+    orderFiles.getCustomerOrderPdfForEmail.mockResolvedValueOnce("JVBERi0=");
+    await expect(makeCaller(owner).customerOrders.myDocumentPdf({ documentId })).resolves.toEqual({ pdf: "JVBERi0=" });
+    expect(orderFiles.getCustomerOrderPdfForEmail).toHaveBeenCalledWith(documentId, "Client@Example.org");
+    orderFiles.getCustomerOrderPdfForEmail.mockResolvedValueOnce(null);
+    await expect(makeCaller(owner).customerOrders.myDocumentPdf({ documentId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
 const VALID_QUOTE = {
   fullName: "Mehmet Yılmaz",
   email: "mehmet@example.com",
@@ -261,6 +308,21 @@ it("publishes the quotation in the account even when email fails", async () => {
   const result=await makeCaller(admin).quotes.sendQuotation(offer);
   expect(saveQuoteResponse).toHaveBeenCalledWith(expect.objectContaining(offer));
   expect(result).toMatchObject({published:true,sent:false});
+});
+
+it("does not send a single-price quotation for a multi-reference request", async () => {
+  const { getQuoteRequestedParts, saveQuoteResponse } = await import("./db");
+  vi.mocked(getQuoteRequestedParts).mockResolvedValue([
+    { id: "a", code: "REF-01", name: "Part one", quantity: 1 },
+    { id: "b", code: "REF-02", name: "Part two", quantity: 2 },
+  ]);
+  const result = await makeCaller(admin).quotes.sendQuotation({
+    id: "11111111-1111-4111-8111-111111111111", amount: "25.00", currency: "EUR", validUntil: "2099-01-01",
+  });
+  expect(result).toMatchObject({ sent: false });
+  expect(result.detail).toContain("plusieurs références");
+  expect(saveQuoteResponse).not.toHaveBeenCalled();
+  vi.mocked(getQuoteRequestedParts).mockResolvedValue([]);
 });
 
 describe("quotes.submit", () => {
@@ -399,6 +461,28 @@ describe("products", () => {
     const err = await caller.products.adminList().catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("FORBIDDEN");
+  });
+});
+
+describe("products.globalSearch", () => {
+  it("is open to visitors and only searches active references", async () => {
+    const { searchGlobalProducts } = await import("./db");
+    const res = await makeCaller(anonymous).products.globalSearch({ term: "5945" });
+    expect(res.includeInactive).toBe(false);
+    expect(searchGlobalProducts).toHaveBeenCalledWith("5945", { limit: undefined, includeInactive: false });
+  });
+
+  it("lets an administrator include inactive references", async () => {
+    const { searchGlobalProducts } = await import("./db");
+    const res = await makeCaller(admin).products.globalSearch({ term: "filtre", limit: 10 });
+    expect(res.includeInactive).toBe(true);
+    expect(searchGlobalProducts).toHaveBeenCalledWith("filtre", { limit: 10, includeInactive: true });
+  });
+
+  it("rejects an empty term", async () => {
+    await expect(makeCaller(anonymous).products.globalSearch({ term: "   " })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
   });
 });
 
@@ -677,5 +761,87 @@ describe("mail draft editorial preferences", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+vi.mock("./services/release-control", () => ({
+  readMaintenance: vi.fn(async () => ({ active: false, message: null, until: null, updatedAt: null })),
+  setMaintenance: vi.fn(async (input: { active: boolean; message?: string | null }) => ({
+    active: input.active, message: input.message ?? null, until: null, updatedAt: new Date(),
+  })),
+  listDecisions: vi.fn(async () => []),
+  activeDecision: vi.fn(async () => null),
+  listReleaseCandidates: vi.fn(async () => ({
+    main: "a".repeat(40),
+    candidates: [{ tag: "v2026.12.26-1", url: "https://example.test/r", commit: "a".repeat(40), publishedAt: null, eligible: true, reason: "eligible" }],
+  })),
+  requestReleaseAction: vi.fn(async (input: { action: string; tag: string }) => ({
+    decision: { id: "11111111-1111-4111-8111-111111111111", action: input.action, tag: input.tag, commitSha: "a".repeat(40), status: "requested", createdAt: new Date() },
+    candidate: { tag: input.tag, url: "https://example.test/r", commit: "a".repeat(40), publishedAt: null, eligible: true, reason: "eligible" },
+  })),
+  finishDecision: vi.fn(async (input: { id: string; status: string }) => ({ id: input.id, status: input.status })),
+}));
+
+describe("release control permissions", () => {
+  it("keeps the release control screen for administrators only", async () => {
+    await expect(makeCaller(anonymous).admin.releaseControl()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(makeCaller(client).admin.releaseControl()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("restricts maintenance and deployment decisions to the super administrator", async () => {
+    vi.stubEnv("SUPER_ADMIN_ID", "");
+    try {
+      await expect(makeCaller(admin).admin.setMaintenance({ active: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(makeCaller(admin).admin.requestReleaseAction({
+        action: "deploy", tag: "v2026.12.26-1", confirmTag: "v2026.12.26-1",
+      })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      vi.stubEnv("SUPER_ADMIN_ID", "admin-1");
+      await expect(makeCaller(admin).admin.setMaintenance({ active: true, message: "Mise à jour" }))
+        .resolves.toMatchObject({ active: true, message: "Mise à jour" });
+      await expect(makeCaller(admin).admin.requestReleaseAction({
+        action: "deploy", tag: "v2026.12.26-1", confirmTag: "v2026.12.26-1",
+      })).resolves.toMatchObject({ decision: { status: "requested", tag: "v2026.12.26-1" } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("exposes the maintenance state and candidates to admins", async () => {
+    const result = await makeCaller(admin).admin.releaseControl();
+    expect(result).toMatchObject({ maintenance: { active: false }, candidates: [{ tag: "v2026.12.26-1" }] });
+  });
+});
+
+describe("push device registration isolation (#75)", () => {
+  const token = "fid-abcdefghijklmnopqrstuvwxyz0123456789";
+
+  it("refuses a Stock device for a customer without store access", async () => {
+    inventoryRole.mockResolvedValue(null);
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    inventoryRole.mockResolvedValue("viewer");
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("accepts a Stock device for a store operator or manager and for an admin", async () => {
+    const db = await import("./db");
+    for (const role of ["operator", "manager"]) {
+      inventoryRole.mockResolvedValue(role);
+      await expect(makeCaller(client).auth.registerPushDevice({ token, app: "stock" }))
+        .resolves.toEqual({ ok: true });
+      expect(db.registerPushDevice).toHaveBeenLastCalledWith({ userId: "user-1", token, app: "stock" });
+    }
+    await expect(makeCaller(admin).auth.registerPushDevice({ token, app: "stock" }))
+      .resolves.toEqual({ ok: true });
+  });
+
+  it("accepts a Client device only for a customer account", async () => {
+    const db = await import("./db");
+    await expect(makeCaller(client).auth.registerPushDevice({ token, app: "client" }))
+      .resolves.toEqual({ ok: true });
+    expect(db.registerPushDevice).toHaveBeenLastCalledWith({ userId: "user-1", token, app: "client" });
+    await expect(makeCaller(admin).auth.registerPushDevice({ token, app: "client" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

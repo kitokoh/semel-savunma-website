@@ -590,10 +590,33 @@ describe("données structurées", () => {
     expect(graph.some((n) => n["@type"] === "CollectionPage")).toBe(false);
     expect(graph.some((n) => n["@type"] === "Product")).toBe(false);
   });
+
+  it("déclare le site et sa recherche catalogue sur l'accueil", async () => {
+    const graph = graphOf(await seo.renderPageAsync({ pathname: "/fr", html: SHELL }))["@graph"];
+    const website = graph.find((node) => node["@type"] === "WebSite");
+    expect(website?.url).toBe(seo.SITE_URL);
+    expect(website?.potentialAction).toMatchObject({
+      "@type": "SearchAction",
+      target: { urlTemplate: expect.stringContaining("/fr/urunler?q={search_term_string}") },
+    });
+  });
 });
 
 // robots.txt et llms.txt sont la porte d'entrée des moteurs et des IA : une
 // faute ici retire le site des réponses générées.
+describe("vérification du domaine", () => {
+  it("publishes safe verification tokens and rejects markup", () => {
+    const html = seo.verificationMeta({
+      googleVerification: "abcDEF123_-",
+      bingVerification: 'abc" /><script>alert(1)</script>',
+    });
+    expect(html).toContain('<meta name="google-site-verification" content="abcDEF123_-" />');
+    expect(html).not.toContain("msvalidate.01");
+    expect(html).not.toContain("<script>");
+    expect(seo.verificationMeta({ googleVerification: "short", bingVerification: "" })).toBe("");
+  });
+});
+
 describe("robots.txt et llms.txt", () => {
   it("robots.txt interdit les espaces privés et autorise nommément les IA", () => {
     const txt = seo.robotsTxt();
@@ -629,6 +652,14 @@ describe("robots.txt et llms.txt", () => {
     expect(txt).toContain("/sitemap.xml");
     // La règle commerciale ne doit jamais être omise : pas de prix publiés.
     expect(txt.toLowerCase()).toContain("prices are not published");
+  });
+
+  it("llms-full.txt ajoute des informations de catalogue sans promettre prix ou disponibilité", () => {
+    const txt = seo.llmsFullTxt();
+    expect(txt).toContain("## Public pages and their purpose");
+    expect(txt).toContain("## Product reference guidance");
+    expect(txt).toContain("Do not infer availability");
+    expect(txt).toContain("Prices are not public catalogue data.");
   });
 });
 

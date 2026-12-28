@@ -193,6 +193,27 @@ export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOut
   });
 }
 
+/** Confirms receipt of an authenticated customer's multi-line quotation request.
+ * No price is disclosed and no order is implied at this stage.
+ */
+export async function sendCustomerQuoteReceipt(input: {
+  to: string;
+  customerName: string;
+  reference: string;
+  locale?: string | null;
+  lines: Array<{ productCode: string; productName: string; quantity: number }>;
+}): Promise<EmailOutcome> {
+  const locale = toEmailLocale(input.locale);
+  const labels = locale === "tr"
+    ? { title: "Talebiniz alındı", greeting: `Merhaba ${input.customerName},`, intro: "Fiyat talebinizi aldık. Ekibimiz fiyat ve teslimat koşullarını inceleyip size teklif gönderecektir.", reference: "Talep referansı", code: "Parça no.", product: "Ürün", quantity: "Miktar", footer: "Bu e-posta bir sipariş onayı değildir; henüz fiyat veya stok ayırma işlemi yapılmamıştır." }
+    : locale === "fr"
+      ? { title: "Demande bien reçue", greeting: `Bonjour ${input.customerName},`, intro: "Nous avons reçu votre demande de prix. Notre équipe vérifie les tarifs et les conditions de livraison avant de vous transmettre une offre.", reference: "Référence de demande", code: "Référence", product: "Produit", quantity: "Quantité", footer: "Cet e-mail ne confirme pas une commande. Aucun prix ni stock n’est réservé à ce stade." }
+      : { title: "Request received", greeting: `Hello ${input.customerName},`, intro: "We received your quotation request. Our team is checking pricing and delivery terms and will send you an offer.", reference: "Request reference", code: "Part no.", product: "Product", quantity: "Quantity", footer: "This email does not confirm an order. No price or stock has been reserved at this stage." };
+  const rows = input.lines.map((line) => `<tr><td style="padding:9px 8px;border-bottom:1px solid #e6e2d9;font-family:monospace">${escapeHtml(line.productCode)}</td><td style="padding:9px 8px;border-bottom:1px solid #e6e2d9">${escapeHtml(line.productName)}</td><td style="padding:9px 8px;border-bottom:1px solid #e6e2d9;text-align:right">${line.quantity}</td></tr>`).join("");
+  const html = wrapHtml(locale, `<h1 style="font-size:22px">${escapeHtml(labels.title)}</h1><p>${escapeHtml(labels.greeting)}</p><p>${escapeHtml(labels.intro)}</p><p><strong>${escapeHtml(labels.reference)}:</strong> <span style="font-family:monospace">${escapeHtml(input.reference)}</span></p><table style="border-collapse:collapse;width:100%;font-size:13px"><thead><tr><th style="text-align:left;padding:8px">${escapeHtml(labels.code)}</th><th style="text-align:left;padding:8px">${escapeHtml(labels.product)}</th><th style="text-align:right;padding:8px">${escapeHtml(labels.quantity)}</th></tr></thead><tbody>${rows}</tbody></table><p style="font-size:12px;color:#5b6672;margin-top:20px">${escapeHtml(labels.footer)}</p>`);
+  return send({ to: [input.to], subject: `${labels.title} — ${input.reference}`, html });
+}
+
 /** Sends a reviewed, request-specific quotation. Prices are never published publicly. */
 export async function sendCustomerQuotation(input: {
   to: string; customerName: string; productCode: string; quantity?: string | null;

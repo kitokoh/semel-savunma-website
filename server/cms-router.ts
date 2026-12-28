@@ -11,6 +11,7 @@ import { uploadImage, UploadError } from "./media-service";
 import { uniformiserVisuel, VisuelError } from "./visuel-service";
 import { invalidateSitemapCache } from "./seo";
 import { emailDeliveryStatus, sendTestEmail } from "./services/email";
+import { normalizeVerificationCode, safeGoogleReviewUrl } from "../shared/public-settings";
 
 const localeEnum = z.enum(cms.LOCALES);
 
@@ -242,19 +243,30 @@ export const cmsRouter = router({
     })).min(1).max(3) }))
     .mutation(({ ctx, input }) => {
       for (const item of input.items) {
-        if (item.key === "reviews.googleUrl" && item.value) {
-          let url: URL;
-          try { url = new URL(item.value); } catch { throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien Google doit être une URL valide." }); }
-          if (url.protocol !== "https:" || !["google.com", "www.google.com", "g.page", "maps.app.goo.gl"].includes(url.hostname)) {
-            throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps." });
-          }
+        if (item.key === "reviews.googleUrl" && item.value && !safeGoogleReviewUrl(item.value)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps en HTTPS." });
         }
-        if (item.key !== "reviews.googleUrl" && item.value && !/^[A-Za-z0-9_-]{8,200}$/.test(item.value.trim())) {
+        if (item.key !== "reviews.googleUrl" && item.value && normalizeVerificationCode(item.value) === null) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le code de validation doit contenir 8 à 200 lettres, chiffres, tirets ou tirets bas." });
         }
       }
       return cms.saveSettings(input.items.map((item) => ({ ...item, value: item.value.trim() })), actor(ctx));
     }),
+
+  saveCommercialSettings: adminProcedure
+    .input(z.object({
+      offerValidityDays: z.number().int().min(1).max(180),
+      quoteDelayMinMinutes: z.number().int().min(1).max(30),
+      quoteDelayMaxMinutes: z.number().int().min(1).max(30),
+    }).refine((v) => v.quoteDelayMaxMinutes >= v.quoteDelayMinMinutes, {
+      message: "Le délai maximum doit être supérieur ou égal au délai minimum.",
+      path: ["quoteDelayMaxMinutes"],
+    }))
+    .mutation(({ ctx, input }) => cms.saveSettings([
+      { key: "commercial.offerValidityDays", value: String(input.offerValidityDays), label: "Validité par défaut des offres (jours)", group: "commercial", kind: "text" },
+      { key: "commercial.quoteDelayMinMinutes", value: String(input.quoteDelayMinMinutes), label: "Délai minimum avant le suivi de devis (minutes)", group: "commercial", kind: "text" },
+      { key: "commercial.quoteDelayMaxMinutes", value: String(input.quoteDelayMaxMinutes), label: "Délai maximum avant le suivi de devis (minutes)", group: "commercial", kind: "text" },
+    ], actor(ctx))),
 
   revisions: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(300).optional() }).optional())

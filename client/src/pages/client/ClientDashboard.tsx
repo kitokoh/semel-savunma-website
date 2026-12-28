@@ -8,12 +8,15 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
 import { ClientNotificationBell } from "@/components/ClientNotificationBell";
+import { GlobalProductSearch } from "@/components/GlobalProductSearch";
+import { safeGoogleReviewUrl } from "@shared/public-settings";
 
 export function AccountNav() {
   const { t } = useI18n();
   const [location, navigate] = useLocation();
   const items = [
     { href: "/hesabim", key: "acc.overview" as const },
+    { href: "/hesabim/dossiers", key: "acc.dossiers" as const },
     { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
@@ -56,7 +59,7 @@ export function AccountNav() {
   );
 }
 
-export function AccountShell({ children }: { children: React.ReactNode }) {
+export function AccountShell({ children, showActivity = false }: { children: React.ReactNode; showActivity?: boolean }) {
   const { t } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
@@ -94,7 +97,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <AccountNav />
-        <div className="pt-6"><Activity />{children}</div>
+        <div className="pt-6">{showActivity && <Activity />}{children}</div>
       </div>
       {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>
@@ -109,13 +112,7 @@ function GoogleReviewPrompt({ userId }: { userId: string }) {
   const storageKey = `semel-review-prompt:${userId}`;
   const delivered = orders.data?.some((order) => order.status === "delivered") ?? false;
   const reviewUrl = settings.data?.["reviews.googleUrl"];
-  const safeReviewUrl = (() => {
-    if (!reviewUrl) return null;
-    try {
-      const url = new URL(reviewUrl);
-      return url.protocol === "https:" && ["google.com", "www.google.com", "g.page", "maps.app.goo.gl"].includes(url.hostname) ? url.toString() : null;
-    } catch { return null; }
-  })();
+  const safeReviewUrl = safeGoogleReviewUrl(reviewUrl);
 
   useEffect(() => {
     if (!delivered || !safeReviewUrl) return;
@@ -232,7 +229,7 @@ export default function ClientDashboard() {
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
 
   return (
-    <AccountShell>
+    <AccountShell showActivity>
       {user?.role === "user" && (
         <section className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-hairline bg-white p-5">
           <div className="max-w-xl">
@@ -287,6 +284,8 @@ export default function ClientDashboard() {
         </div>
       </div>
 
+      <GlobalProductSearch variant="panel" className="mb-6" />
+
       <div className="grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-4">
         {[
           { n: rows.length, l: "acc.totalOrders" as const },
@@ -325,9 +324,14 @@ export default function ClientDashboard() {
       <div className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold text-ink">{dossierTitle}</h2>
-          <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
-            {requestAction} <span className="arw">→</span>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/hesabim/dossiers" className="btn btn--ghost btn--sm text-ink">
+              {t("cli.viewDossiers")} <span className="arw">→</span>
+            </Link>
+            <Link href="/hesabim/yeni-siparis?quote=1" className="btn btn--primary btn--sm">
+              {requestAction} <span className="arw">→</span>
+            </Link>
+          </div>
         </div>
 
         {(orders.isLoading || requests.isLoading) && <Spinner label={t("acc.loading")} />}

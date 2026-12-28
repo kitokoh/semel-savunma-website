@@ -1,5 +1,5 @@
 import { publicHtml, publicDestination as safePublicUrl } from "./services/prospection-public";
-import { and, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
@@ -249,14 +249,16 @@ export const prospectionRouter = router({
         } catch { /* recherche indisponible pour cette référence */ }
         if (found.length >= 40) break;
       }
+      let added = 0;
       if (found.length) {
-        await db.insert(prospectContacts).values(found.map((row) => ({
+        const inserted = await db.insert(prospectContacts).values(found.map((row) => ({
           campaignId: input.campaignId, email: row.email, ownerName: row.ownerName,
           interest: row.interest, source: "web" as const, sourceUrl: row.sourceUrl,
           status: "candidate" as const,
-        }))).onConflictDoNothing();
+        }))).onConflictDoNothing().returning({ id: prospectContacts.id });
+        added = inserted.length;
       }
-      return { products: rows.length, found: found.length, added: found.length };
+      return { products: rows.length, found: found.length, added };
     } catch (error) {
       if (error instanceof TRPCError) throw error;
       throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "PROSPECTION_DISCOVERY_UNAVAILABLE" });
@@ -331,7 +333,8 @@ export const prospectionRouter = router({
       for (const row of input.rows) {
         const earlier = unique.get(row.email);
         const qualification = parseQualification(row.qualification);
-        if ((row.qualification && !qualification) || (earlier && row.qualification && earlier.qualification !== row.qualification)) {
+        const earlierQualification = earlier ? parseQualification(earlier.qualification) : null;
+        if ((row.qualification && !qualification) || (earlier && row.qualification && earlierQualification !== qualification)) {
           unique.set(row.email, {...row,qualification:"do_not_contact"});
         } else if (!earlier) unique.set(row.email,row);
       }
@@ -352,16 +355,19 @@ export const prospectionRouter = router({
         });
         return { row, result };
       });
+      let imported = 0;
       if (qualified.length) {
-        await db.insert(prospectContacts).values(qualified.map(({ row, result }) => ({
+        const inserted = await db.insert(prospectContacts).values(qualified.map(({ row, result }) => ({
           campaignId: input.campaignId, email: row.email,
           ownerName: row.ownerName ?? null, interest: row.interest ?? null,
           source: "import" as const, status: "pending" as const,
           qualification: result.qualification, qualificationNote: result.reason,
-        }))).onConflictDoNothing();
+        }))).onConflictDoNothing().returning({ id: prospectContacts.id });
+        imported = inserted.length;
       }
       const blocked = qualified.filter(({ result }) => result.blocked).length;
-      return { imported: qualified.length, duplicates: input.rows.length - qualified.length, blocked };
+      const duplicates = input.rows.length - unique.size + (unique.size - fresh.length);
+      return { imported, duplicates, blocked };
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
@@ -378,14 +384,16 @@ export const prospectionRouter = router({
         .where(eq(prospectContacts.campaignId, input.campaignId));
       const known = new Set(existing.map((r) => r.email.toLowerCase()));
       const fresh = found.filter((row) => !known.has(row.email));
+      let added = 0;
       if (fresh.length) {
-        await db.insert(prospectContacts).values(fresh.map((row) => ({
+        const inserted = await db.insert(prospectContacts).values(fresh.map((row) => ({
           campaignId: input.campaignId, email: row.email, ownerName: row.ownerName,
           interest: row.interest, source: "web" as const, sourceUrl: row.sourceUrl,
           status: "candidate" as const,
-        }))).onConflictDoNothing();
+        }))).onConflictDoNothing().returning({ id: prospectContacts.id });
+        added = inserted.length;
       }
-      return { found: found.length, added: fresh.length };
+      return { found: found.length, added };
     } catch (error) {
       if (error instanceof TRPCError) throw error;
       throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "PROSPECTION_DISCOVERY_UNAVAILABLE" });
@@ -513,7 +521,11 @@ export const prospectionRouter = router({
       const rows = await db.update(prospectContacts).set({
         status: "approved", approvedBy: ctx.user.id, approvedAt: new Date(),
         scheduledAt, updatedAt: new Date(),
-      }).where(and(inArray(prospectContacts.id, input.ids), eq(prospectContacts.status, "drafted"))).returning({
+      }).where(and(
+        inArray(prospectContacts.id, input.ids),
+        eq(prospectContacts.status, "drafted"),
+        or(isNull(prospectContacts.qualification), notInArray(prospectContacts.qualification, ["client", "in_progress", "do_not_contact"])),
+      )).returning({
         id: prospectContacts.id, campaignId: prospectContacts.campaignId,
         subject: prospectContacts.subject, body: prospectContacts.body, draftLocale: prospectContacts.draftLocale,
       });

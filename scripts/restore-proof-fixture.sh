@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+bin=/usr/lib/postgresql/17/bin
+work="$(mktemp -d)"
+cd "$work"
+export PGHOST="$work" PGUSER=postgres PGDATABASE=postgres
+"$bin/initdb" -D db --auth-local=trust --auth-host=reject >/dev/null
+"$bin/pg_ctl" -D db -o "-c listen_addresses='' -c unix_socket_directories=$work" -l pg.log -w start
+"$bin/psql" -X -v ON_ERROR_STOP=1 <<'SQL'
+CREATE SCHEMA drizzle;
+CREATE TABLE drizzle.__drizzle_migrations AS SELECT 1 AS id;
+CREATE TABLE media_blobs (media_id uuid PRIMARY KEY, data_base64 text NOT NULL);
+INSERT INTO media_blobs VALUES (gen_random_uuid(), 'AQID');
+CREATE TABLE order_documents (private_jpeg bytea);
+INSERT INTO order_documents VALUES (decode('ffd8ffd9','hex'));
+SQL
+for table in users products production_backup_control production_backup_activity production_release_control production_release_decisions; do
+  "$bin/psql" -X -v ON_ERROR_STOP=1 -c "CREATE TABLE $table (id integer)"
+done
+"$bin/pg_dump" -Fc --exclude-table-data=public.media_blobs > database.dump
+"$bin/pg_dump" -Fc --data-only --table=public.media_blobs > media.dump
+"$bin/pg_ctl" -D db -w stop
+openssl rand -hex 32 > key
+for file in database.dump media.dump; do
+  openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$file" -out "$file.enc" -pass file:key
+  sha256sum "$file.enc" > "$file.enc.sha256"
+done
+EXPECTED_MIGRATIONS=1 bash /scripts/restore-proof-offserver.sh database.dump.enc key "$bin" media.dump.enc | tee proof.log
+grep -Fxq PREUVE_RESTAURATION_OK proof.log
+grep -Fq '1 objets, 3 octets' proof.log

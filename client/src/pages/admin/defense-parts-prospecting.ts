@@ -69,3 +69,55 @@ export function checkDefenseNsn(value: string): DefenseNsnCheck {
 
 /** Groupes NSN/FSC du catalogue : la qualification reste manuelle. */
 export const DEFENSE_PARTS_HINTS = "NSN 2530-01-412-7788 · FSC 2530 (véhicules) · FSC 5945 (relais) · CPV 35000000" as const;
+
+/** Décision humaine sur une référence : validée, rejetée ou mise en attente. */
+export const DEFENSE_DECISIONS = ["validated", "rejected", "on_hold"] as const;
+export type DefenseDecision = typeof DEFENSE_DECISIONS[number];
+
+export type DefenseDecisionEntry = Readonly<{
+  nsn: string;
+  sourceId: DefensePartsSourceId;
+  decision: DefenseDecision;
+  at: string;
+}>;
+
+const historyKey = (accountId: string) => "semel.admin.defense-parts-decisions.v1:" + encodeURIComponent(accountId);
+const MAX_HISTORY = 100;
+
+/** Lit l'historique des décisions humaines (borné, validé champ par champ). */
+export function readDefenseDecisions(storage: ReviewStorage, accountId: string): DefenseDecisionEntry[] {
+  const raw = storage.getItem(historyKey(accountId));
+  if (!raw || raw.length > 20000) return [];
+  let decoded: unknown;
+  try { decoded = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(decoded)) return [];
+  const result: DefenseDecisionEntry[] = [];
+  for (const item of decoded.slice(0, MAX_HISTORY)) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.nsn !== "string" || !normalizeDefenseNsn(entry.nsn)) continue;
+    if (!knownSource(String(entry.sourceId))) continue;
+    if (!DEFENSE_DECISIONS.includes(entry.decision as DefenseDecision)) continue;
+    if (typeof entry.at !== "string" || Number.isNaN(Date.parse(entry.at))) continue;
+    result.push({
+      nsn: normalizeDefenseNsn(entry.nsn)!, sourceId: entry.sourceId as DefensePartsSourceId,
+      decision: entry.decision as DefenseDecision, at: entry.at,
+    });
+  }
+  return result;
+}
+
+/** Ajoute une décision humaine à l'historique local (aucune écriture catalogue). */
+export function appendDefenseDecision(
+  storage: ReviewStorage, accountId: string, input: { nsn: string; sourceId: string; decision: string },
+  now: Date = new Date(),
+): DefenseDecisionEntry[] | null {
+  const nsn = normalizeDefenseNsn(input.nsn);
+  if (!nsn || !knownSource(input.sourceId) || !DEFENSE_DECISIONS.includes(input.decision as DefenseDecision)) return null;
+  const entry: DefenseDecisionEntry = {
+    nsn, sourceId: input.sourceId, decision: input.decision as DefenseDecision, at: now.toISOString(),
+  };
+  const next = [entry, ...readDefenseDecisions(storage, accountId)].slice(0, MAX_HISTORY);
+  storage.setItem(historyKey(accountId), JSON.stringify(next));
+  return next;
+}

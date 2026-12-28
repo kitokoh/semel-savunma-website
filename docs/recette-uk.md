@@ -9,6 +9,13 @@
 - `node scripts/check-i18n.mjs` : 6 langues complètes, aucune clé manquante.
 - Correction : `cms.groupEditing` en uk n'avait pas la variable `{lang}`.
 
+## Couverture des quatre interfaces
+
+Les quatre interfaces (site public, administration, portail client et Stock)
+partagent les dictionnaires `client/src/i18n/dictionary.ts` et `uk.ts`.
+`node scripts/check-uk.mjs` contrôle donc les mêmes clés pour toutes les
+routes ; la recette manuelle ci-dessous couvre les écrans étroits.
+
 ## Manuel (à faire sur appareil / navigateur)
 
 - Parcours #79 (Stock) et #82 (Client) en ukrainien sur écran étroit.

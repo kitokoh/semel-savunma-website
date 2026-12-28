@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { router, publicProcedure, adminProcedure } from "./_core/trpc";
+import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_core/trpc";
 import {
   acceptOffer, createCustomerOrder, getCustomerOrder, getDocumentByToken, getOrderDocumentPdf,
-  listCustomerOrders, markDocumentSentManually, sendInvoice, sendOffer, sendProforma, signProforma,
+  getCustomerOrderPdfForEmail, listCustomerOrders, listCustomerOrdersForEmail,
+  markDocumentSentManually, recordOfferAcceptance, sendInvoice, sendOffer, sendProforma,
+  signProforma, updateCustomerOrderLines,
 } from "./services/order-flow";
 import { efaturaStatus } from "./services/efatura";
 import { importOrderFromPdf } from "./services/order-pdf-import";
@@ -48,15 +50,27 @@ export const customerOrdersRouter = router({
   create: adminProcedure.input(orderInput).mutation(({ ctx, input }) =>
     createCustomerOrder({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
+  updateLines: adminProcedure
+    .input(z.object({ orderId: z.uuid(), items: z.array(lineInput).min(1).max(50) }))
+    .mutation(({ ctx, input }) => updateCustomerOrderLines({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
   sendOffer: adminProcedure
     .input(z.object({
       orderId: z.uuid(),
       amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/, "Montant invalide."),
       currency: z.enum(["EUR", "TRY", "USD", "GBP"]).optional(),
-      validUntil: z.iso.date(),
+      validUntil: z.iso.date().optional(),
       note: z.string().trim().max(1500).nullish(),
     }))
     .mutation(({ ctx, input }) => sendOffer({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
+
+  recordOfferAcceptance: adminProcedure
+    .input(z.object({
+      orderId: z.uuid(),
+      customerName: z.string().trim().min(2).max(160),
+      evidence: z.string().trim().min(12).max(2000),
+    }))
+    .mutation(({ ctx, input }) => recordOfferAcceptance({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
   sendProforma: adminProcedure
     .input(z.object({
@@ -120,6 +134,17 @@ export const customerOrdersRouter = router({
     if (!pdf) throw new TRPCError({ code: "NOT_FOUND", message: "Packing list introuvable." });
     return { pdf };
   }),
+
+  // ── Espace client connecte : offres, proformas et factures du dossier ────
+  mine: protectedProcedure.query(({ ctx }) => listCustomerOrdersForEmail(ctx.user.email ?? "")),
+
+  myDocumentPdf: protectedProcedure
+    .input(z.object({ documentId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const pdf = await getCustomerOrderPdfForEmail(input.documentId, ctx.user.email ?? "");
+      if (!pdf) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
+      return { pdf };
+    }),
 
   // ── Public par jeton (lien envoyé au client) ─────────────────────────────
   byToken: publicProcedure.input(z.object({ token: z.string().min(20).max(128) })).query(async ({ input }) => {

@@ -1,3 +1,8 @@
+# Références à confirmer avant migration
+
+Proposition locale 4c9c8469 conservée hors du journal. Le numéro 0121 est déjà attribué. Valider chaque correspondance et notamment les deux références concurrentes de QL8UJP3X3S avant de créer une migration. Les chiffres du relevé local ne décrivent pas la production. Le projet ci-dessous ajoute des contrôles sur le numéro de pièce et les NSN en double.
+
+```sql
 -- DATA-SAFETY-REVIEWED: Pose part_number et nsn sur 8 fiches actives sans reference. Source : WBParts (search.cfm?q=<jeton>), jeton present dans le HTML de la page RFQ le 26 decembre 2026 (docs/jetons-candidats-wbparts-verifies.md). UPDATE conditionnels : code exact, champ vide seulement, active IS TRUE. Règle : un NSN n'appartient qu'à un seul produit — si le NSN WBParts est déjà porté par une autre fiche active, seul le part_number est posé. QL8UJP3X3S : deux jetons confirmés sur deux NSN différents -> part_number = les deux jetons, pas de nsn.
 
 UPDATE products
@@ -27,7 +32,9 @@ UPDATE products
 UPDATE products
    SET nsn = '5945-01-463-3569', updated_at = now()
  WHERE code = 'U54ADDKDQ9' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '');
+   AND (nsn IS NULL OR btrim(nsn) = '')
+   AND part_number = 'M83536/32-003L'
+   AND NOT EXISTS (SELECT 1 FROM products other WHERE other.active IS TRUE AND regexp_replace(other.nsn, '[^0-9]', '', 'g') = '5945014633569');
 --> statement-breakpoint
 
 UPDATE products
@@ -39,7 +46,9 @@ UPDATE products
 UPDATE products
    SET nsn = '5945-01-078-9297', updated_at = now()
  WHERE code = 'WYK7TP7V6H' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '');
+   AND (nsn IS NULL OR btrim(nsn) = '')
+   AND part_number = '935235-9'
+   AND NOT EXISTS (SELECT 1 FROM products other WHERE other.active IS TRUE AND regexp_replace(other.nsn, '[^0-9]', '', 'g') = '5945010789297');
 --> statement-breakpoint
 
 UPDATE products
@@ -63,5 +72,9 @@ UPDATE products
 UPDATE products
    SET nsn = '5985-00-064-2216', updated_at = now()
  WHERE code = 'XQJLXUZN5A' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '');
+   AND (nsn IS NULL OR btrim(nsn) = '')
+   AND part_number = 'RFB-3334-5'
+   AND NOT EXISTS (SELECT 1 FROM products other WHERE other.active IS TRUE AND regexp_replace(other.nsn, '[^0-9]', '', 'g') = '5985000642216');
 --> statement-breakpoint
+
+```

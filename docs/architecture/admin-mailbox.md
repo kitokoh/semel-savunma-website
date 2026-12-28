@@ -14,6 +14,37 @@ chiffrée pour le même compte administrateur. Le compositeur propose un
 aperçu du texte complet. Seul le bouton **Envoyer** remet le message à
 Postfix ; **En file d'attente** ne confirme pas la livraison.
 
+## Gestion des identifiants des boîtes
+
+Les identifiants IMAP de contact et info sont distincts des comptes du
+portail et de ses codes de double authentification. Le changement du mot
+de passe IMAP reste une opération **root sur le serveur**, dans une console
+interactive, sans mot de passe en argument, dans Git, par e-mail ou dans une
+conversation. L’application web ne reçoit aucune permission supplémentaire.
+
+Sur une installation existante, utiliser seulement la version vérifiée du
+script de maintenance `semel-inbound.sh password info` (ou `password contact`),
+après vérification du fichier installé par l'administrateur système.
+La branche `password` refuse les autres noms, les fichiers d'identifiants
+ou répertoires exposés, les liens symboliques/physiques et les doublons ;
+elle requiert un cache d'authentification Dovecot désactivé. Dovecot saisit
+et confirme lui-même le mot de passe dans le terminal. La mise à jour du
+seul compte est verrouillée et atomique ; aucun secret ou empreinte ne
+figure dans le résultat affiché. Une erreur avant le remplacement laisse
+l'ancien fichier en place. Le répertoire exige root:dovecot 0710 et le
+fichier utilisateur root:dovecot 0640. Ne pas assouplir ces droits, ni
+réexécuter l'installateur pour mettre à jour un serveur en production.
+
+Après une rotation, tester la nouvelle authentification depuis un client
+autorisé. Le résultat confirme seulement le remplacement du mot de passe :
+il ne révoque pas les sessions IMAP existantes, le compte portail ou son
+TOTP. Si un accès est compromis, l'administrateur doit révoquer les
+sessions et accès concernés séparément, de façon contrôlée. Le changement
+ne crée ni ne supprime de boîte ou d'alias. La provision dynamique de
+nouvelles boîtes via un panneau web n'est pas fournie par ce mécanisme ;
+elle exigerait un service privilégié minimal, authentifié et audité, jamais
+une exécution de commandes root depuis Mailbox.
+
 ## Aide à la rédaction
 
 Ne jamais transmettre le courrier à une API cloud. Le brouillon externe
