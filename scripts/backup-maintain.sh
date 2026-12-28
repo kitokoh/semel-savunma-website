@@ -56,7 +56,9 @@ case "$op" in
     IFS= read -r envelope
     IFS= read -r public
     IFS= read -r pinned
+    IFS= read -r diagnostic
     [[ -z "$pinned" || "$pinned" =~ ^[a-f0-9]{24}$ ]]
+    [[ -z "$diagnostic" || "$diagnostic" =~ ^[A-Za-z0-9+/=]{500,640}$ ]]
     [[ "$public" =~ ^[A-Za-z0-9+/]{68}$ && "$envelope" =~ ^[A-Za-z0-9+/]{512}$ ]]
     [[ -O wrap.pem && ! -L wrap.pem && "$(stat -c %a wrap.pem)" == 600 ]]
     [[ "$(sql 'SELECT NOT enabled FROM production_backup_control WHERE id=1;')" == t ]]
@@ -83,7 +85,8 @@ PY
     fi
     source "$work/config.sh"
     step private_bucket
-    RCLONE_CONFIG="$base/$work/rclone.conf" python3 -I "$kit/check-b2-private.py" "$B2_BACKUP_BUCKET" >&3
+    SEMEL_B2_DIAGNOSTIC_PUBLIC="$diagnostic" RCLONE_CONFIG="$base/$work/rclone.conf" \
+      python3 -I "$kit/check-b2-private.py" "$B2_BACKUP_BUCKET" >&3
     step quota
     if [[ ! -e config.sh ]]; then
       RCLONE_CONFIG="$base/$work/rclone.conf" rclone size "semel-b2:$B2_BACKUP_BUCKET" --b2-versions --json |

@@ -130,7 +130,12 @@ pas assuré. Ne pas activer de notifications sortantes B2 de classe D.
 Créer un compartiment réservé aux sauvegardes avec visibilité privée.
 La clé doit être limitée à ce seul compartiment, sans préfixe, avec
 `listBuckets`, `listFiles`, `readFiles`, `writeFiles` et `deleteFiles`.
-Ne fournir aucun droit d'administration des clés ou des compartiments.
+Privilégier ce minimum et toujours refuser les droits de gestion des clés.
+La console peut inclure des droits sur les réglages du compartiment et la
+visibilité des noms des compartiments. Le mode console doit être expressément
+autorisé. Le contrôle exige alors l’identifiant exact du compartiment prévu
+en plus de son nom, le chiffrement SSE-B2, l’absence de réplication, de règles
+de cycle de vie et de notifications sortantes. Une clé maître est refusée.
 Utiliser dans `rclone.conf` la section `[semel-b2]` avec seulement `type = b2`,
 `account` (identifiant de la clé) et `key` (clé d’application). Ne jamais
 enregistrer ces valeurs dans le dépôt ou les tickets.
@@ -142,15 +147,64 @@ plafond du compte. Pour le lancer seul sur le VDS une fois les fichiers
 privés installés et le coût contrôlé, utiliser le nom réel du compartiment.
 
 ```bash
-RCLONE_CONFIG=/opt/semel/backup/rclone.conf python3 -I /opt/semel/current/scripts/check-b2-private.py NOM_DU_BUCKET
+cd /opt/semel/backup
+source ./config.sh
+RCLONE_CONFIG="$PWD/rclone.conf" python3 -I active/check-b2-private.py "$B2_BACKUP_BUCKET"
 ```
 
 Le code retour zéro confirme la cible uniquement. Vérifier à part les
 versions conservées, le volume réel à protéger et le coût de récupération.
-Le contrôle en ligne nécessite une version déployée contenant les deux
-scripts de vérification. Aucun envoi ne démarre en leur absence.
+Les contrôles résident avec la commande de sauvegarde, indépendamment de
+la version du site. Aucun envoi ne démarre en leur absence.
 
-## Mise en service
+## Installation indépendante du site
+
+Utiliser **Maintenance des sauvegardes privées** depuis `main`, après revue
+du commit complet demandé. Cette opération ne touche ni au lien `current`
+ni aux services applicatifs. Les tâches partagent la file de production.
+Laisser `PRODUCTION_BACKUPS_ENABLED` désactivé pendant la configuration.
+
+1. Lancer `prepare` sur un serveur Ubuntu 24.04 x86-64. Le workflow installe
+   Restic et rclone dans un dossier privé du compte de sauvegarde. Il exige
+   au moins 2 Gio libres, un registre de fichiers externes vide et un export
+   initial de 100 Mo au maximum. La préparation donne la clé publique de
+   transport. Pour actualiser les scripts seuls, utiliser `refresh-scripts`
+   après avoir mis en pause le registre et la programmation.
+2. Générer une clé SSH Ed25519 dédiée et conserver sa partie privée dans
+   `VPS_BACKUP_SSH_PRIVATE_KEY`. Mettre uniquement la deuxième colonne de la
+   clé publique dans `SEMEL_BACKUP_PUBLIC`. Générer un mot de passe Restic
+   aléatoire de 32 octets encodé en 64 caractères hexadécimaux et déposer une
+   copie chiffrée dans un coffre indépendant. Tester cette copie.
+3. Chiffrer localement quatre lignes ASCII dans cet ordre, séparées par LF.
+   Utiliser le nom du compartiment dédié, l’identifiant de clé B2, sa clé
+   d’application, puis le mot de passe Restic. Utiliser la clé publique RSA
+   3072 du serveur avec OAEP SHA-256 et MGF1 SHA-256. Enregistrer uniquement
+   le résultat en base64 sur une ligne dans `SEMEL_BACKUP_SEALED_SETUP`.
+   Pour le mode console autorisé, renseigner aussi
+   `SEMEL_BACKUP_CONSOLE_BUCKET_ID`. Aucune clé privée de destination ni
+   donnée client ne doit apparaître dans les entrées de workflow.
+4. Lancer `connect`. La commande vérifie la destination vide, initialise deux
+   dépôts, contrôle leur lecture et installe une clé SSH limitée à la commande
+   quotidienne. Une fois la connexion confirmée, retirer les trois secrets
+   temporaires commençant par `SEMEL_BACKUP_` et conserver le secret SSH dédié.
+5. Lancer `first-backup`. L’échec de cette première copie ou de la preuve
+   remet le registre en pause. Attendre la confirmation de fin. Le test
+   récupère les deux archives, compare leur SHA-256 aux empreintes de départ,
+   restaure le schéma, les données, les médias puis les contraintes dans un
+   PostgreSQL 17 temporaire sans réseau. Il contrôle les migrations et les
+   tables métier, puis détruit le conteneur et les fichiers de test.
+6. Après succès, définir `PRODUCTION_BACKUPS_ENABLED=true`. Déclencher à la
+   main **Sauvegarde quotidienne de production** pour tester la clé restreinte,
+   puis `verify-restore` pour contrôler la dernière paire de moins de 36 h.
+   Lancer enfin **SEMEL recovery and access checks**. Un test dans ce conteneur
+   isolé sur le VDS ne prouve pas encore une reprise sur un serveur neuf.
+
+En cas d’échec, conserver les instantanés, consulter les journaux privés
+`maintenance.log` et `last-run.log` sur le VDS et vérifier l’état réel du
+registre. Un profil de facturation modifié, un changement de destination ou
+une rotation des clés exigent de revérifier les plafonds et l’accès de secours.
+
+## Repères pour la configuration manuelle et les miroirs
 
 1. Vérifier sur le VDS la présence de public.media_blobs et public.files,
    l’emplacement des fichiers chargés hors PostgreSQL et les volumes
