@@ -237,4 +237,15 @@ grep -q '"paired_utc_days_last_30":1' "$output"
 grep -q 'restauration à vérifier séparément' "$output"
 tags="$(sed -n 's/^restic backup .* --tag \([^ ]*\) .*/\1/p' "$log" | sort -u)"
 [[ "$tags" =~ ^semel-[0-9]{8}T[0-9]{6}Z$ ]]
+read -r saved_tag saved_path < "$root/backup/last-pair"
+[[ "$saved_tag" == "$tags" && "$saved_path" =~ ^run\.[A-Za-z0-9]{8}$ ]]
+mkdir "$test_root/restore-evidence"
+(
+  cd "$test_root/restore-evidence"
+  printf 'app-dump\n' > postgresql.dump
+  printf 'blob-dump\n' > media-blobs.dump
+  sha256sum --check --status "$root/backup/last-pair.sha256"
+  printf 'corruption\n' >> media-blobs.dump
+  if sha256sum --check --status "$root/backup/last-pair.sha256"; then exit 1; fi
+)
 printf '%s\n' 'PASS: 15 synthetic orchestration scenarios; verified current pair before/after retention, 30-day coverage, and failure/pause guards.'
