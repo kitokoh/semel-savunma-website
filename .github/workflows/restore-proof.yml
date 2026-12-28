@@ -1,0 +1,22 @@
+name: Répétition de restauration isolée
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/restore-proof.yml'
+      - 'scripts/restore-proof*'
+permissions:
+  contents: read
+jobs:
+  restore-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test scripts/restore-proof.test.mjs
+      - name: Restaurer les deux archives synthétiques sous PostgreSQL 17
+        run: |
+          docker run --rm --network none --user postgres --entrypoint bash \
+            -v "$PWD/scripts:/scripts:ro" postgres:17 /scripts/restore-proof-fixture.sh

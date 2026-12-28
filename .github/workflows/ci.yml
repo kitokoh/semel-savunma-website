@@ -158,6 +158,16 @@ jobs:
         run: |
           node scripts/check-migrations.mjs
           node --test scripts/migration-order.test.mjs
+          node --test scripts/rollback-compat.test.mjs
+          base="${MIGRATION_BASE_SHA:-}"
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ || "$base" =~ ^0+$ ]]; then
+            base="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          fi
+          if [[ -n "$base" ]]; then
+            node scripts/check-rollback-compat.mjs --base "$base"
+          else
+            echo "Aucune version de référence disponible dans ce clone ; contrôle de retour arrière ignoré."
+          fi
 
       - name: Rehearse migration and retry on disposable PostgreSQL 17
         timeout-minutes: 5

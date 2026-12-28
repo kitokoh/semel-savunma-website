@@ -243,3 +243,27 @@ source après l’export de l’instantané, vérifie l’intégrité des archiv
 restaure les deux composants dans une base de test distincte. Docker et
 rclone sont simulés ; le VDS, le planificateur et le stockage distant ne
 sont ni utilisés ni validés. Ne pas lancer ce test sur le VDS.
+
+## Preuve de restauration hors serveur
+
+La preuve de restauration hors serveur (issue #77) se fait sur une machine
+isolée, jamais sur le VDS. Elle part d'une archive chiffrée et de sa clé,
+vérifie l'empreinte SHA-256, déchiffre dans un dossier temporaire, restaure
+dans un cluster PostgreSQL 17 jetable sans écoute TCP, puis contrôle le
+registre de migrations, les tables clés, la médiathèque et un échantillon de
+pièce jointe. Le script s'arrête au premier écart et supprime le dossier
+temporaire à la sortie.
+
+```bash
+bash scripts/restore-proof-offserver.sh \
+  postgresql.dump.enc cle-de-restauration /usr/lib/postgresql/17/bin \
+  media-blobs.dump.enc
+```
+
+L'archive est produite avec `openssl enc -aes-256-cbc -pbkdf2 -iter 200000
+-salt`, accompagnée de son fichier `.sha256`. La clé ne doit jamais être
+committée, collée dans un ticket ou dans un journal GitHub.
+
+Le workflow **Répétition de restauration isolée** utilise exclusivement des données fictives, sans clé de production. Il vérifie PostgreSQL 17 hors réseau et les deux archives. Une base seule produit uniquement `BASE_SEULE_OK`.
+
+La sauvegarde quotidienne utilise Restic. Les fichiers OpenSSL de cet exercice sont un format distinct. Pour une vérification réelle, récupérer séparément les instantanés Restic de même lot sur une machine isolée avec `restic restore --verify`, puis préparer les archives ci-dessus en local. Vérifier séparément les fichiers externes. Consigner la durée et les écarts sans données client. Une restauration réelle reste à documenter.
