@@ -25,7 +25,7 @@ vi.mock("./integration-settings", () => ({
   }),
 }));
 
-const { sendPushToUser } = await import("./fcm");
+const { sendPushToUser, testPushForUser } = await import("./fcm");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,4 +65,47 @@ it("removes a device reported as UNREGISTERED", async () => {
   const result = await sendPushToUser("owner", { title: "Semel", body: "Test" });
   expect(result).toMatchObject({ sent: 0, failed: 1 });
   expect(db.removePushDevicesById).toHaveBeenCalledWith(["device-1"]);
+});
+
+
+it("blocks the diagnostic before contacting any provider when multiple Stock devices exist", async () => {
+  db.listPushDevicesForUser.mockResolvedValue([
+    { id: "device-1", token: "fixture-fid-one" },
+    { id: "device-2", token: "fixture-fid-two" },
+  ]);
+  expect(await testPushForUser("fixture-admin", "fr")).toEqual({
+    configured: null, sent: 0, failed: 0, detail: null, blocked: "multiple_devices",
+  });
+  expect(db.listPushDevicesForUser).toHaveBeenCalledWith("fixture-admin", "stock");
+  expect(db.listAdminPushDevices).not.toHaveBeenCalled();
+  expect(outboundFetch).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["fr", "Notification de test. Vérifiez son affichage sur le téléphone."],
+  ["en", "Test notification. Check its display on your phone."],
+  ["tr", "Bildirim testi. Telefonunuzda görüntülendiğini kontrol edin."],
+  ["ar", "إشعار اختباري. تحقق من ظهوره على هاتفك."],
+  ["ru", "Тестовое уведомление. Проверьте его отображение на телефоне."],
+  ["uk", "Тестове сповіщення. Перевірте його відображення на телефоні."],
+])("the %s diagnostic only contains neutral test text on one own Stock registration", async (locale, body) => {
+  const result = await testPushForUser("fixture-admin", locale);
+  expect(result).toMatchObject({ configured: true, sent: 1, failed: 0, blocked: null });
+  expect(db.listPushDevicesForUser).toHaveBeenCalledWith("fixture-admin", "stock");
+  expect(db.listAdminPushDevices).not.toHaveBeenCalled();
+  const sends = outboundFetch.mock.calls.filter(([url]) => String(url).includes("messages:send"));
+  expect(sends).toHaveLength(1);
+  const payload = JSON.parse(String((sends[0]![1] as RequestInit).body));
+  expect(payload.message.fid).toBe("fid-abc123");
+  expect(payload.message.notification).toEqual({ title: "Semel Savunma", body });
+  expect(payload.message.data).toEqual({ kind: "test" });
+});
+
+
+it("does not call the provider when Stock registration lookup fails", async () => {
+  db.listPushDevicesForUser.mockRejectedValueOnce(new Error("fixture unavailable"));
+  expect(await testPushForUser("fixture-admin", "fr")).toMatchObject({
+    configured: false, sent: 0, failed: 0, blocked: null,
+  });
+  expect(outboundFetch).not.toHaveBeenCalled();
 });
