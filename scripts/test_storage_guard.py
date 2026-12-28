@@ -1,4 +1,7 @@
+import base64
 import importlib.util
+import json
+import subprocess
 import os
 from pathlib import Path
 import tempfile
@@ -106,6 +109,30 @@ class StorageGuard(unittest.TestCase):
         for invalid in (history[:3], history[::-1], history + [history[1]]):
             with self.assertRaises(RuntimeError):
                 guard.protected_history(invalid, active)
+
+    def test_scheduler_does_not_require_cleanup_history_for_read_only_modes(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/vds-storage.yml").read_text()
+        self.assertIn(
+            "- name: Prepare successful releases from this repository\n"
+            "        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'recover'\n",
+            workflow,
+        )
+        # Execute the workflow's actual payload construction. In read-only
+        # mode the runner does not need a history file or release logs.
+        shell = workflow.split('          if [[ "$MODE" == recover ]]; then\n', 1)[1]
+        shell = 'if [[ "$MODE" == recover ]]; then\n' + shell.split('          fi\n', 1)[0] + 'fi\n'
+        shell = 'set -eu\n' + shell + 'printf "%s" "$history"'
+        with tempfile.TemporaryDirectory() as temp:
+            env = {**os.environ, "RUNNER_TEMP": temp}
+            for mode in ("check", "audit"):
+                check = subprocess.check_output(["bash", "-c", shell], env={**env, "MODE": mode})
+                self.assertEqual(json.loads(base64.b64decode(check)), {"history": [], "exports": {}})
+            missing = subprocess.run(["bash", "-c", shell], env={**env, "MODE": "recover"}, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+            approved = {"history": history, "exports": {}}
+            (Path(temp) / "semel-history").write_text(json.dumps(approved))
+            encoded = subprocess.check_output(["bash", "-c", shell], env={**env, "MODE": "recover"})
+            self.assertEqual(json.loads(base64.b64decode(encoded)), json.loads(json.dumps(approved)))
 
     def test_storage_audit_is_read_only_and_reports_only_approved_totals(self):
         with tempfile.TemporaryDirectory() as folder:
