@@ -3,8 +3,7 @@
 Revue du 28 décembre 2026 de neuf références sur huit fiches actives. Les
 libellés du catalogue permettent de retrouver les numéros de pièce. Seuls
 trois NSN peuvent être ajoutés si la base cible ne les contient pas déjà.
-**Aucun produit n'est supprimé.** Un NSN existant, même différent, bloque
-l’ajout du numéro de pièce. Un autre numéro de pièce bloque l’ajout du NSN.
+**Aucun produit n'est supprimé.** Un autre numéro de pièce bloque l’ajout du NSN.
 
 Migration : `drizzle/migrations/0129_pn_nsn_wbparts_8_fiches.sql` (UPDATE
 conditionnels : code exact, champ vide seulement, `active IS TRUE`, `NOT EXISTS`

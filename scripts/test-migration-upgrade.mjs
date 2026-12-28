@@ -301,7 +301,7 @@ try {
     const refs = async () => (await pool.query("SELECT code,part_number,nsn FROM pg_temp.products ORDER BY code")).rows
       .map(({code, part_number, nsn}) => [code, part_number, nsn]);
     const expectedRefs = [
-      ["5LTJDA7Q5R", null, "MANUAL"], ["EXISTING", null, "5945010789297"],
+      ["5LTJDA7Q5R", "W7PCX-5", "MANUAL"], ["EXISTING", null, "5945010789297"],
       ["HAWEQEKT3Q", null, null], ["QL8UJP3X3S", "JC-J2A-003, M6106/19-014", null],
       ["U54ADDKDQ9", "M83536/32-003L", "5945-01-463-3569"],
       ["WYK7TP7V6H", "935235-9", null], ["XQJLXUZN5A", "CUSTOM", null]
@@ -309,7 +309,7 @@ try {
     assert.deepEqual(await refs(), expectedRefs);
     await pool.query(applyRefs);
     assert.deepEqual(await refs(), expectedRefs);
-    console.log("WBParts migration OK: inactive, conflicts, manual references, normalized duplicate and retry.");
+    console.log("WBParts migration OK: inactive, conflicts, custom references, normalized duplicate and retry.");
   } finally {
     await pool.query("ROLLBACK");
   }

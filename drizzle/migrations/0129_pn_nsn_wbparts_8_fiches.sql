@@ -3,28 +3,24 @@
 UPDATE products
    SET part_number = 'W7PCX-5', updated_at = now()
  WHERE code = '5LTJDA7Q5R' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
 UPDATE products
    SET part_number = 'HRCL-85JV2', updated_at = now()
  WHERE code = 'HAWEQEKT3Q' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
 UPDATE products
    SET part_number = 'JC-J2A-003, M6106/19-014', updated_at = now()
  WHERE code = 'QL8UJP3X3S' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
 UPDATE products
    SET part_number = 'M83536/32-003L', updated_at = now()
  WHERE code = 'U54ADDKDQ9' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
@@ -39,7 +35,6 @@ UPDATE products
 UPDATE products
    SET part_number = '935235-9', updated_at = now()
  WHERE code = 'WYK7TP7V6H' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
@@ -54,21 +49,18 @@ UPDATE products
 UPDATE products
    SET part_number = 'M83536/12-008L', updated_at = now()
  WHERE code = 'X5HQP6Z8NT' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
 UPDATE products
    SET part_number = 'M500-D4A', updated_at = now()
  WHERE code = 'XA7V3XV77W' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
 UPDATE products
    SET part_number = 'RFB-3334-5', updated_at = now()
  WHERE code = 'XQJLXUZN5A' AND active IS TRUE
-   AND (nsn IS NULL OR btrim(nsn) = '')
    AND (part_number IS NULL OR btrim(part_number) = '');
 --> statement-breakpoint
 
