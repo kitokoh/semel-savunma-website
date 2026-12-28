@@ -63,6 +63,13 @@ class PrivateBucket(unittest.TestCase):
         self.bucket["bucketType"] = "allPublic"
         self.assertRaises(ValueError, self.verify)
 
+    def test_setup_error_redacts_metadata(self):
+        clean = b2.setup_error(b"Authorization: abc\nrclone:semel-b2:private/database failed\n"
+                               b"Fatal: /tmp/file: (403) forbidden\nsecret xyz\nobject longUniqueIdentifier123\n")
+        self.assertIn(b"403", clean)
+        for word in (b"abc", b"private", b"xyz", b"/tmp", b"longUnique"):
+            self.assertNotIn(word, clean)
+
     def test_feature_status_never_infers_from_denied_credentials(self):
         response = MagicMock()
         response.status = 400
