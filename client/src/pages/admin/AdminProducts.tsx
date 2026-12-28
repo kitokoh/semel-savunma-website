@@ -186,6 +186,8 @@ export default function AdminProducts() {
   const busy = saving || create.isPending || update.isPending;
   const advancedFilterCount = [imageStatus !== "all", missing !== "", categorySlug !== "", pageSize !== 25]
     .filter(Boolean).length;
+  const hasActiveFilters = search.trim() !== "" || status !== "all" || imageStatus !== "all"
+    || missing !== "" || categorySlug !== "";
 
   function startEdit(id: string, initialLocale?: Locale) {
     const p = rows.find((r) => r.id === id);
@@ -336,7 +338,7 @@ export default function AdminProducts() {
           value={status}
           onChange={(e) => { setStatus(e.target.value as "all" | "active" | "inactive"); setPage(1); }}
           aria-label={t("acc.status")}
-          className="select border-paper/25 bg-ink/50 text-paper"
+          className="select w-auto border-paper/25 bg-ink/50 text-paper"
         >
           <option value="all">{t("adm.filterAll")}</option>
           <option value="active">{t("adm.active")}</option>
@@ -360,7 +362,7 @@ export default function AdminProducts() {
         <div id="catalogue-advanced-filters" className="mb-4 flex flex-wrap items-center gap-2 border border-paper/15 bg-ink/30 p-2">
           <label className="flex items-center gap-2 text-xs text-paper/60">
             <span>{t("adm.imageStatus")}</span>
-            <select value={imageStatus} onChange={(e) => { setImageStatus(e.target.value as typeof imageStatus); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+            <select value={imageStatus} onChange={(e) => { setImageStatus(e.target.value as typeof imageStatus); setPage(1); }} className="select w-auto border-paper/25 bg-ink/50 text-paper">
               <option value="all">{t("adm.anyImage")}</option>
               <option value="present">{t("adm.withImage")}</option>
               <option value="missing">{t("adm.withoutImage")}</option>
@@ -368,7 +370,7 @@ export default function AdminProducts() {
           </label>
           <label className="flex items-center gap-2 text-xs text-paper/60">
             <span>{t("adm.missingField")}</span>
-            <select value={missingField} onChange={(e) => { setMissingField(e.target.value as typeof missingField); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+            <select value={missingField} onChange={(e) => { setMissingField(e.target.value as typeof missingField); setPage(1); }} className="select w-auto border-paper/25 bg-ink/50 text-paper">
               <option value="name">{t("adm.fieldName")}</option>
               <option value="description">{t("adm.fieldDescription")}</option>
             </select>
@@ -376,7 +378,7 @@ export default function AdminProducts() {
           <select
             value={missing}
             onChange={(e) => { setMissing(e.target.value as "" | Locale); setPage(1); }}
-            className="select border-paper/25 bg-ink/50 text-paper"
+            className="select w-auto border-paper/25 bg-ink/50 text-paper"
             aria-label={t("adm.missingTranslation")}
           >
             <option value="">{t("adm.allLanguages")}</option>
@@ -388,7 +390,7 @@ export default function AdminProducts() {
           </select>
           <label className="flex items-center gap-2 text-xs text-paper/60">
             <span>{t("adm.category")}</span>
-            <select value={categorySlug} onChange={(e) => { setCategorySlug(e.target.value); setPage(1); }} className="select max-w-56 border-paper/25 bg-ink/50 text-paper">
+            <select value={categorySlug} onChange={(e) => { setCategorySlug(e.target.value); setPage(1); }} className="select w-auto max-w-56 border-paper/25 bg-ink/50 text-paper">
               <option value="">{t("adm.filterAll")}</option>
               {(categories.data ?? []).map((category) => (
                 <option key={category.slug} value={category.slug}>
@@ -399,7 +401,7 @@ export default function AdminProducts() {
           </label>
           <label className="flex items-center gap-2 text-xs text-paper/60">
             <span>{t("cat.pageSize")}</span>
-            <select aria-label={t("cat.pageSize")} value={pageSize === 0 ? "all" : pageSize} onChange={(event) => { setPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+            <select aria-label={t("cat.pageSize")} value={pageSize === 0 ? "all" : pageSize} onChange={(event) => { setPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPage(1); }} className="select w-auto border-paper/25 bg-ink/50 text-paper">
               {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
               <option value="all">{t("cat.all")}</option>
             </select>
@@ -529,7 +531,7 @@ export default function AdminProducts() {
                   ["nsn", "adm.seoNsnMissing"],
                   ["partNumber", "adm.seoPartNumberMissing"],
                   ["category", "adm.seoCategoryMissing"],
-                  ["platform", "adm.platform"],
+                  ["platform", "adm.seoPlatformMissing"],
                   ["photo", "adm.seoPhotoMissing"],
                   ["referenceName", "adm.seoReferenceName"],
                 ] as [SeoIssue, string][]).map(([key, label]) => (
@@ -590,7 +592,10 @@ export default function AdminProducts() {
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
       {list.isSuccess && rows.length === 0 && (
-        <EmptyState title={t("adm.noProducts")} hint={t("adm.noProductsHint")} />
+        <EmptyState
+          title={t(hasActiveFilters ? "adm.noResults" : "adm.noProducts")}
+          hint={hasActiveFilters ? undefined : t("adm.noProductsHint")}
+        />
       )}
 
       {rows.length > 0 && (
