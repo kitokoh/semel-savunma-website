@@ -127,4 +127,5 @@ it("offers acceptance of a published unified offer from the authenticated portal
   expect(html).toContain(DICTIONARIES.fr["cf.accept"]);
   expect(html).toContain("DOS-2026-ABC123");
   expect(html).toContain("25.00 EUR");
+  expect(html).toContain('href="/hesabim/dossiers/d1"');
 });

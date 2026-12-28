@@ -13,7 +13,7 @@
 //  - un envoi n'est « envoyé » que si le transport SMTP le confirme.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import {
   commercialAfterSales,
   commercialDateChanges,
@@ -465,7 +465,8 @@ export async function listDossiersForEmail(email: string) {
   if (!rows.length) return [];
   const ids = rows.map((row) => row.id);
   const lines = await db.select().from(commercialDossierLines).where(inArray(commercialDossierLines.dossierId, ids));
-  const offers = await db.select().from(commercialOffers).where(inArray(commercialOffers.dossierId, ids))
+  const offers = await db.select().from(commercialOffers)
+    .where(and(inArray(commercialOffers.dossierId, ids), ne(commercialOffers.status, "draft")))
     .orderBy(desc(commercialOffers.revision));
   const offerIds = offers.map((offer) => offer.id);
   const offerLines = offerIds.length
@@ -478,6 +479,30 @@ export async function listDossiersForEmail(email: string) {
     : [];
   const shipments = orderIds.length
     ? await db.select().from(commercialShipments).where(inArray(commercialShipments.orderId, orderIds))
+      .orderBy(desc(commercialShipments.createdAt))
+    : [];
+  const shipmentIds = shipments.map((shipment) => shipment.id);
+  const shipmentLines = shipmentIds.length
+    ? await db.select().from(commercialShipmentLines).where(inArray(commercialShipmentLines.shipmentId, shipmentIds))
+    : [];
+  const events = orderIds.length
+    ? await db.select().from(commercialOrderEvents).where(inArray(commercialOrderEvents.orderId, orderIds))
+      .orderBy(desc(commercialOrderEvents.createdAt)).limit(500)
+    : [];
+  const dateChanges = orderIds.length
+    ? await db.select().from(commercialDateChanges).where(inArray(commercialDateChanges.orderId, orderIds))
+      .orderBy(desc(commercialDateChanges.createdAt))
+    : [];
+  const proformas = orderIds.length
+    ? await db.select({
+      id: commercialProformas.id, orderId: commercialProformas.orderId, number: commercialProformas.number,
+      currency: commercialProformas.currency, subtotal: commercialProformas.subtotal,
+      shippingAmount: commercialProformas.shippingAmount, taxAmount: commercialProformas.taxAmount,
+      total: commercialProformas.total, deliveryTerms: commercialProformas.deliveryTerms,
+      validUntil: commercialProformas.validUntil, issuedAt: commercialProformas.issuedAt,
+      hasPdf: sql<boolean>`${commercialProformas.pdfBase64} IS NOT NULL`,
+    }).from(commercialProformas).where(inArray(commercialProformas.orderId, orderIds))
+      .orderBy(desc(commercialProformas.issuedAt))
     : [];
   return rows.map((row) => ({
     id: row.id,
@@ -493,18 +518,22 @@ export async function listDossiersForEmail(email: string) {
       quantity: line.quantity, fulfillmentPath: line.fulfillmentPath,
       promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
     })),
-    offers: offers.filter((offer) => offer.dossierId === row.id).map((offer) => ({
-      id: offer.id, revision: offer.revision, number: offer.number, status: offer.status,
-      currency: offer.currency, subtotal: offer.subtotal, shippingAmount: offer.shippingAmount,
-      taxAmount: offer.taxAmount, total: offer.total, validUntil: offer.validUntil,
-      customerMessage: offer.customerMessage, sentAt: offer.sentAt, acceptedAt: offer.acceptedAt,
-      declinedAt: offer.declinedAt, hasPdf: Boolean(offer.pdfBase64),
-      lines: offerLines.filter((line) => line.offerId === offer.id).map((line) => ({
-        productCode: line.productCode, productName: line.productName, quantity: line.quantity,
-        unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
-        promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
-      })),
-    })),
+    offers: offers.filter((offer) => offer.dossierId === row.id).map((offer) => {
+      const quotedLines = offerLines.filter((line) => line.offerId === offer.id);
+      return {
+        id: offer.id, revision: offer.revision, number: offer.number, status: offer.status,
+        currency: offer.currency, ...customerOfferAmounts(offer, quotedLines), validUntil: offer.validUntil,
+        customerMessage: offer.customerMessage, sentAt: offer.sentAt, acceptedAt: offer.acceptedAt,
+        declinedAt: offer.declinedAt, hasPdf: Boolean(offer.pdfBase64),
+        lines: quotedLines.map((line) => ({
+          id: line.id,
+          productCode: line.productCode, productName: line.productName, quantity: line.quantity,
+          unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
+          promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
+          decision: line.decision, decidedAt: line.decidedAt, decisionReason: line.decisionReason,
+        })),
+      };
+    }),
     order: (() => {
       const order = orders.find((candidate) => candidate.dossierId === row.id);
       if (!order) return null;
@@ -516,11 +545,30 @@ export async function listDossiersForEmail(email: string) {
           quantity: line.quantity, unitPrice: line.unitPrice, fulfillmentPath: line.fulfillmentPath,
           status: line.status, shippedQuantity: line.shippedQuantity,
           deliveredQuantity: line.deliveredQuantity, targetDate: line.targetDate,
+          actualDate: line.actualDate,
         })),
         shipments: shipments.filter((shipment) => shipment.orderId === order.id).map((shipment) => ({
           id: shipment.id, carrier: shipment.carrier, trackingNumber: shipment.trackingNumber,
           shippedAt: shipment.shippedAt, deliveredAt: shipment.deliveredAt, status: shipment.status,
+          proofReference: shipment.proofReference, createdAt: shipment.createdAt,
+          lines: shipmentLines.filter((line) => line.shipmentId === shipment.id).map((line) => {
+            const orderLine = orderLines.find((candidate) => candidate.id === line.orderLineId);
+            return {
+              orderLineId: line.orderLineId, productCode: orderLine?.productCode ?? "",
+              productName: orderLine?.productName ?? "", quantity: line.quantity,
+            };
+          }),
         })),
+        events: events.filter((event) => event.orderId === order.id).map((event) => ({
+          id: event.id, lineId: event.lineId, type: event.type, status: event.status,
+          createdAt: event.createdAt,
+        })),
+        dateChanges: dateChanges.filter((change) => change.orderId === order.id).map((change) => ({
+          id: change.id, lineId: change.lineId, previousDate: change.previousDate,
+          newDate: change.newDate, customerMessage: change.customerMessage,
+          createdAt: change.createdAt,
+        })),
+        proformas: proformas.filter((proforma) => proforma.orderId === order.id),
       };
     })(),
   }));
@@ -730,7 +778,7 @@ export async function getOfferByToken(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const [offer] = await db.select().from(commercialOffers)
     .where(eq(commercialOffers.tokenHash, hashToken(token))).limit(1);
-  if (!offer) return null;
+  if (!offer || offer.status === "draft") return null;
   if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() < Date.now()) return null;
   const [dossier] = await db.select().from(commercialDossiers)
     .where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
@@ -738,6 +786,107 @@ export async function getOfferByToken(token: string) {
   const lines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
   return { offer, dossier, lines };
+}
+
+export type OfferLineDecision = "pending" | "accepted" | "declined";
+
+/**
+ * Décision client sur une ligne d'offre publiée (#158/#159/#160). Une ligne
+ * refusée n'entre pas dans la commande ; une ligne acceptée y entre. La
+ * décision n'est possible que sur la dernière révision publiée, non expirée.
+ */
+export async function decideOfferLineByToken(input: {
+  token: string;
+  lineId: string;
+  decision: "accepted" | "declined";
+  reason?: string | null;
+}) {
+  const found = await getOfferByToken(input.token);
+  if (!found) return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
+  const { offer, dossier, lines } = found;
+  if (offer.status !== "published") {
+    return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
+  }
+  if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) {
+    await db.update(commercialOffers).set({ status: "expired", updatedAt: new Date() })
+      .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
+    return { ok: false as const, error: "Cette offre est expirée. Demandez une nouvelle révision." };
+  }
+  if (dossier.status === "revision_requested") {
+    return { ok: false as const, error: "Une demande de révision est en cours. Attendez la nouvelle offre." };
+  }
+  const line = lines.find((candidate) => candidate.id === input.lineId);
+  if (!line) return { ok: false as const, error: "Ligne d'offre introuvable." };
+  const now = new Date();
+  // Décision concurrente : la mise à jour n'est appliquée que si l'offre est
+  // encore publiée au moment de l'écriture (une acceptation ou un refus
+  // simultané ne doit pas laisser une décision de ligne orpheline).
+  const [updated] = await db.update(commercialOfferLines).set({
+    decision: input.decision,
+    decidedAt: now,
+    decisionReason: input.decision === "declined" ? (input.reason ?? null) : null,
+  }).where(and(
+    eq(commercialOfferLines.id, line.id),
+    sql`EXISTS (SELECT 1 FROM commercial_offers o WHERE o.id = ${commercialOfferLines.offerId} AND o.status = 'published')`,
+  )).returning();
+  if (!updated) {
+    return { ok: false as const, error: "Le statut de cette offre a changé. Rechargez le dossier." };
+  }
+  await writeAudit({
+    actorId: null, actorEmail: dossier.customerEmail, action: "commercial_offer.line_decided",
+    entity: "commercial_offer_line", entityId: line.id,
+    before: { decision: line.decision }, after: { decision: input.decision, reason: input.reason ?? null },
+  });
+  return { ok: true as const, line: updated };
+}
+
+/** Lignes retenues pour la commande : toutes sauf celles explicitement refusées. */
+export function acceptedOfferLines<T>(lines: T[]): T[] {
+  return lines.filter((line) => (line as { decision?: string | null }).decision !== "declined");
+}
+
+/**
+ * Totaux de la commande issue d'une offre acceptée (#218). Seules les lignes
+ * retenues comptent. Le transport reste dû ; la taxe de l'offre est proratisée
+ * au prorata du sous-total retenu quand une partie des lignes est refusée, et
+ * reprise telle quelle quand toutes les lignes sont retenues.
+ */
+export function acceptedOrderTotals<T extends { unitPrice: string; quantity: number; decision?: string | null }>(
+  offer: { subtotal: string; shippingAmount?: string | null; taxAmount?: string | null },
+  allLines: T[],
+) {
+  const retained = acceptedOfferLines(allLines);
+  const acceptedSubtotal = retained.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
+  const offerSubtotal = allLines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
+  const shippingCents = offer.shippingAmount ? priceCents(offer.shippingAmount) : 0n;
+  const offerTaxCents = offer.taxAmount ? priceCents(offer.taxAmount) : 0n;
+  const partial = retained.length !== allLines.length;
+  const taxCents = partial && offerSubtotal > 0n
+    ? (offerTaxCents * acceptedSubtotal + offerSubtotal / 2n) / offerSubtotal
+    : offerTaxCents;
+  return {
+    retained,
+    subtotal: formatCents(acceptedSubtotal),
+    shipping: formatCents(shippingCents),
+    tax: formatCents(taxCents),
+    total: formatCents(acceptedSubtotal + shippingCents + taxCents),
+  };
+}
+
+/** Même calcul que la commande, sans altérer la révision publiée ni son PDF. */
+export function customerOfferAmounts(
+  offer: Pick<typeof commercialOffers.$inferSelect, "subtotal" | "shippingAmount" | "taxAmount" | "total">,
+  lines: { unitPrice: string; quantity: number; decision?: string | null }[],
+) {
+  if (!lines.length || lines.every(line => line.decision === "declined")) {
+    return { subtotal: "0.00", shippingAmount: "0.00", taxAmount: "0.00", total: "0.00" };
+  }
+  if (!lines.some(line => line.decision === "declined")) {
+    const { subtotal, shippingAmount, taxAmount, total } = offer;
+    return { subtotal, shippingAmount, taxAmount, total };
+  }
+  const { subtotal, shipping, tax, total } = acceptedOrderTotals(offer, lines);
+  return { subtotal, shippingAmount: shipping, taxAmount: tax, total };
 }
 
 /** Acceptation explicite de la version exacte, horodatée, idempotente. */
@@ -751,13 +900,9 @@ export async function acceptOfferByToken(input: { token: string; name: string; i
 export async function acceptOfferForCustomer(input: {
   offerId: string; customerId: string; email: string; name: string; ip?: string | null;
 }) {
-  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
-  if (!offer) return { ok: false as const, error: "Offre introuvable." };
-  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
-  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) {
-    return { ok: false as const, error: "Offre introuvable." };
-  }
-  return acceptOfferRecord({ offer, dossier }, { name: input.name, ip: input.ip, actorId: input.customerId });
+  const found = await ownedOfferForCustomer(input);
+  if (!found) return { ok: false as const, error: "Offre introuvable." };
+  return acceptOfferRecord(found, { name: input.name, ip: input.ip, actorId: input.customerId });
 }
 
 async function acceptOfferRecord(
@@ -774,6 +919,9 @@ async function acceptOfferRecord(
   }
   if (offer.status === "declined") return { ok: false as const, error: "Cette offre a été refusée." };
   if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est pas en attente d'acceptation." };
+  if (dossier.status === "revision_requested") {
+    return { ok: false as const, error: "Une demande de révision est en cours. Attendez la nouvelle offre." };
+  }
   if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) {
     await db.update(commercialOffers).set({ status: "expired", updatedAt: new Date() })
       .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
@@ -781,6 +929,13 @@ async function acceptOfferRecord(
   }
   if (offer.deliveryStatus !== "sent" && offer.deliveryStatus !== "manual") {
     return { ok: false as const, error: "Cette offre n'a pas été envoyée au client." };
+  }
+  // Refus de toutes les lignes : l'offre ne peut pas être acceptée et son
+  // statut ne doit pas basculer (#218). Contrôle fait avant toute écriture.
+  const offerLines = await db.select().from(commercialOfferLines)
+    .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
+  if (!acceptedOfferLines(offerLines).length) {
+    return { ok: false as const, error: "Toutes les lignes ont été refusées : l'offre ne peut pas être acceptée." };
   }
 
   const now = new Date();
@@ -819,6 +974,84 @@ async function acceptOfferRecord(
     after: { name: input.name, ip: input.ip ?? null, revision: offer.revision, orderId: order?.id ?? null, teamNotified: teamMail.sent },
   });
   return { ok: true as const, already: false, order, offer: accepted, teamNotified: teamMail.sent };
+}
+
+async function ownedOfferForCustomer(input: { offerId: string; email: string }) {
+  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
+  if (!offer || offer.status === "draft") return null;
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
+  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) return null;
+  return { offer, dossier };
+}
+
+/** Refus d'une offre publiée depuis l'espace client protégé, sans jeton brut. */
+export async function declineOfferForCustomer(input: {
+  offerId: string; customerId: string; email: string; reason?: string | null;
+}) {
+  const found = await ownedOfferForCustomer(input);
+  if (!found) return { ok: false as const, error: "Offre introuvable." };
+  const { offer, dossier } = found;
+  if (offer.status === "declined") return { ok: true as const, already: true };
+  if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
+  if (dossier.status === "revision_requested") return { ok: false as const, error: "Une demande de révision est en cours." };
+  const now = new Date();
+  const [declined] = await db.update(commercialOffers).set({
+    status: "declined", declinedAt: now, declinedReason: input.reason?.trim() || null, updatedAt: now,
+  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published"))).returning();
+  if (!declined) return { ok: false as const, error: "Le statut de cette offre a changé. Rechargez le dossier." };
+  await db.update(commercialDossiers).set({ status: "declined", updatedAt: now })
+    .where(eq(commercialDossiers.id, dossier.id));
+  await writeAudit({
+    actorId: input.customerId, actorEmail: dossier.customerEmail, action: "commercial_offer.declined",
+    entity: "commercial_offer", entityId: offer.id, after: { reason: input.reason?.trim() || null },
+  });
+  return { ok: true as const, already: false };
+}
+
+/** Demande de révision depuis l'espace client protégé, sans jeton brut. */
+export async function requestOfferRevisionForCustomer(input: {
+  offerId: string; customerId: string; email: string; message: string;
+}) {
+  const found = await ownedOfferForCustomer(input);
+  if (!found) return { ok: false as const, error: "Offre introuvable." };
+  const { offer, dossier } = found;
+  if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
+  const message = input.message.trim();
+  if (message.length < 2) return { ok: false as const, error: "Indiquez le motif de la révision." };
+  const alreadyRequested = dossier.status === "revision_requested";
+  await db.update(commercialDossiers).set({
+    status: "revision_requested", customerMessage: message, updatedAt: new Date(),
+  }).where(eq(commercialDossiers.id, dossier.id));
+  if (alreadyRequested) return { ok: true as const };
+  await writeAudit({
+    actorId: input.customerId, actorEmail: dossier.customerEmail, action: "commercial_offer.revision_requested",
+    entity: "commercial_offer", entityId: offer.id, after: { message },
+  });
+  await sendPushToAdmins({
+    title: "Révision d'offre demandée",
+    body: `${dossier.reference} — ${dossier.customerName}`,
+    data: { kind: "commercial_revision", dossierId: dossier.id },
+  });
+  return { ok: true as const };
+}
+
+/** PDF d'offre accessible uniquement au titulaire du dossier. */
+export async function getOfferPdfForCustomer(input: { offerId: string; email: string }) {
+  const found = await ownedOfferForCustomer(input);
+  if (!found?.offer.pdfBase64) return null;
+  return { pdf: found.offer.pdfBase64, fileName: `${found.offer.number || "offre"}.pdf` };
+}
+
+/** PDF de proforma accessible uniquement au titulaire du dossier. */
+export async function getProformaPdfForCustomer(input: { proformaId: string; email: string }) {
+  const [proforma] = await db.select().from(commercialProformas)
+    .where(eq(commercialProformas.id, input.proformaId)).limit(1);
+  if (!proforma?.pdfBase64) return null;
+  const [order] = await db.select().from(commercialOrders).where(eq(commercialOrders.id, proforma.orderId)).limit(1);
+  if (!order) return null;
+  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, order.dossierId)).limit(1);
+  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) return null;
+  return { pdf: proforma.pdfBase64, fileName: `${proforma.number || "proforma"}.pdf` };
 }
 
 export async function declineOfferByToken(input: { token: string; reason?: string | null }) {
@@ -879,15 +1112,23 @@ export async function ensureOrderForAcceptedOffer(
     .where(eq(commercialOrders.offerId, offer.id)).limit(1);
   if (existing) return existing;
 
-  const offerLines = await db.select().from(commercialOfferLines)
+  const allOfferLines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
+  const totals = acceptedOrderTotals(offer, allOfferLines);
+  const offerLines = totals.retained;
+  if (!offerLines.length) {
+    throw new Error("Aucune ligne acceptée : la commande ne peut pas être créée.");
+  }
+  // Le total de la commande ne compte que les lignes retenues, plus le
+  // transport et la taxe proratisée de l'offre (jamais les lignes refusées).
+  const orderTotal = totals.total;
   const orderId = randomUUID();
   const reference = orderReference();
   try {
     const [[created]] = await atomic((d) => [
       d.insert(commercialOrders).values({
         id: orderId, dossierId: dossier.id, offerId: offer.id, reference,
-        status: "confirmed", currency: offer.currency, total: offer.total,
+        status: "confirmed", currency: offer.currency, total: orderTotal,
         idempotencyKey: `offer:${offer.id}`,
       }).returning(),
       d.insert(commercialOrderLines).values(offerLines.map((line, index) => ({
@@ -908,7 +1149,7 @@ export async function ensureOrderForAcceptedOffer(
     await writeAudit({
       actorId: null, actorEmail: dossier.customerEmail, action: "commercial_order.created",
       entity: "commercial_order", entityId: orderId,
-      after: { reference, offerId: offer.id, revision: offer.revision, total: offer.total },
+      after: { reference, offerId: offer.id, revision: offer.revision, total: orderTotal },
     });
     return created;
   } catch (error) {
@@ -1479,8 +1720,15 @@ export async function issueProforma(input: {
   const number = `PF-${order.reference.replace(/^CMD-/, "")}`;
   const subtotal = lines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
   const shipping = offer?.shippingAmount ?? null;
-  const tax = offer?.taxAmount ?? null;
-  const total = subtotal + (shipping ? priceCents(shipping) : 0n) + (tax ? priceCents(tax) : 0n);
+  // Taxe de l'offre proratisée si la commande ne retient qu'une partie des
+  // lignes (refus partiel) ; reprise telle quelle sinon (#218).
+  const offerSubtotal = offer ? priceCents(offer.subtotal) : 0n;
+  const offerTax = offer?.taxAmount ? priceCents(offer.taxAmount) : 0n;
+  const taxCents = offerSubtotal > 0n && subtotal !== offerSubtotal
+    ? (offerTax * subtotal + offerSubtotal / 2n) / offerSubtotal
+    : offerTax;
+  const tax = offer?.taxAmount ? formatCents(taxCents) : null;
+  const total = subtotal + (shipping ? priceCents(shipping) : 0n) + taxCents;
   const pdf = buildInvoicePdf({
     reference: number,
     date: new Date().toISOString().slice(0, 10),

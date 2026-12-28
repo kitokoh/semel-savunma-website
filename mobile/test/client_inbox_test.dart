@@ -32,6 +32,41 @@ class InboxApi extends StockApi {
             'openedAt': null,
             'productCode': 'REF-01',
           },
+          {
+            'id': 'dossier-offer:o1',
+            'kind': 'offer',
+            'title': 'Offre prête',
+            'body': 'OFF-2026-ABC123-R2 est disponible.',
+            'createdAt': '2026-12-24T12:00:00Z',
+            'openedAt': null,
+            'productCode': null,
+            'dossierId': 'd1',
+            'dossierReference': 'DOS-2026-ABC123',
+          },
+        ];
+      case 'commercialFlow.mine':
+        return [
+          {
+            'id': 'd1',
+            'reference': 'DOS-2026-ABC123',
+            'status': 'offer_published',
+            'currency': 'EUR',
+            'createdAt': '2026-02-04T10:00:00Z',
+            'lines': [],
+            'offers': [
+              {
+                'id': 'offer-2',
+                'revision': 2,
+                'number': 'OFF-2026-ABC123-R2',
+                'status': 'published',
+                'currency': 'EUR',
+                'total': '25.00',
+                'validUntil': '2099-12-31',
+                'lines': [],
+              },
+            ],
+            'order': null,
+          },
         ];
       case 'products.detail':
         return {
@@ -123,6 +158,31 @@ void main() {
         {'id': 'two', 'event': 'read'},
       ]);
       expect(find.text('REF-01'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'tapping a dossier notification marks it read and opens the dossier without losing the inbox',
+    (tester) async {
+      final api = InboxApi();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ClientInbox(api: api, settings: const SizedBox()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Offre prête'), 160);
+      await tester.tap(find.text('Offre prête'));
+      await tester.pumpAndSettle();
+      expect(api.reads, [
+        {'id': 'dossier-offer:o1', 'event': 'read'},
+      ]);
+      expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+      expect(find.text('DOS-2026-ABC123'), findsWidgets);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Offre prête'), findsOneWidget);
+      expect(find.text('Catalogue'), findsOneWidget);
     },
   );
 }
