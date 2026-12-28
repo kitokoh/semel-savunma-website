@@ -2,6 +2,7 @@ import { ADMIN_TERMINOLOGY_PATH } from "./pages/admin/admin-terminology-coverage
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
+import { LazyBoundary } from "./_core/LazyBoundary";
 import { AdminSessionGate } from "./pages/admin/AdminSessionGate";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
@@ -185,7 +186,7 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
 /** Admin routes use the shared gate with the existing loading and denied views. */
 function AdminOnly({ children }: { children: React.ReactNode }) {
   return <AdminSessionGate loading={<Loading />} denied={
-    <Suspense fallback={<Loading />}><NotAdmin /></Suspense>
+    <LazyBoundary><Suspense fallback={<Loading />}><NotAdmin /></Suspense></LazyBoundary>
   }>{children}</AdminSessionGate>;
 }
 
@@ -223,6 +224,9 @@ function LocalizedRoutes() {
   const { locale } = useI18n();
   return (
     <Router base={`/${locale}`}>
+      {/* Un chunk d'écran disparu après un déploiement (nouveau build) ne doit
+          pas remplacer toute la page par « Something went wrong ». */}
+      <LazyBoundary>
       <Suspense fallback={<Loading />}>
         <Switch>
         {/* ── public ── */}
@@ -556,6 +560,7 @@ function LocalizedRoutes() {
         <Route component={NotFound} />
         </Switch>
       </Suspense>
+      </LazyBoundary>
     </Router>
   );
 }
