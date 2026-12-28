@@ -12,6 +12,10 @@ on:
     paths:
       - .github/workflows/recovery-check.yml
       - scripts/backup-production.sh
+      - scripts/backup-maintain.sh
+      - scripts/backup-verify.sh
+      - .github/workflows/backup-maintenance.yml
+      - .github/workflows/production-backup.yml
       - scripts/test-backup-restore-local.sh
       - scripts/check-backup-freshness.py
       - scripts/test_backup_freshness.py
@@ -36,6 +40,7 @@ jobs:
           persist-credentials: false
       - name: Verify synthetic metadata and backup orchestration without providers
         run: |
+          for f in scripts/backup-*.sh; do bash -n "$f"; done
           python3 -B scripts/test_backup_freshness.py
           python3 -B scripts/test_storage_guard.py
           python3 -B scripts/test_b2_private.py
@@ -97,11 +102,19 @@ jobs:
           rev="$(readlink -f /opt/semel/current)"
           [[ "$rev" =~ ^/opt/semel/releases/[a-f0-9]{40}$ ]]
           cfg=ready
+          kit="$(readlink -f /opt/semel/backup/active || true)"
+          if [[ "$kit" =~ ^/opt/semel/backup/kit\.[a-zA-Z0-9]{8}$ && -O "$kit" ]]; then
+            export PATH="$kit/bin:$PATH"
+            [[ -s /opt/semel/backup/restore-ok && -x "$kit/backup-maintain.sh" ]] || cfg=incomplete
+          else
+            cfg=incomplete
+            kit="$rev/scripts"
+          fi
           for f in config.sh restic-password rclone.conf; do
             [[ -s "/opt/semel/backup/$f" ]] || cfg=incomplete
           done
           for helper in check-b2-private.py check-backup-freshness.py; do
-            [[ -s "$rev/scripts/$helper" && ! -L "$rev/scripts/$helper" ]] || cfg=incomplete
+            [[ -s "$kit/$helper" && ! -L "$kit/$helper" ]] || cfg=incomplete
           done
           tools=ready
           for bin in restic rclone python3 flock; do

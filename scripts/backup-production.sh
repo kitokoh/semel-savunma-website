@@ -71,11 +71,16 @@ for provider in "${providers[@]}"; do
   [[ "$MEDIA_SOURCE" != "semel-source:$bucket" && "$MEDIA_SOURCE" != "semel-source:$bucket/"* ]]
 done
 [[ -z "$MEDIA_SOURCE" || ( "$MEDIA_SOURCE" == semel-source:* && "$MEDIA_SOURCE" != semel-source: ) ]]
-# The paired metadata verifier must be present in the deployed release.
-# An old release cannot silently proceed to upload/prune with a new workflow.
-verifier="$release/scripts/check-backup-freshness.py"
+# The independent runner and both checks travel together; legacy/manual
+# invocations still require both verifiers in the application release.
+helpers="$release/scripts"
+if [[ -L /opt/semel/backup/active ]]; then
+  helpers="$(realpath -e /opt/semel/backup/active)"
+  [[ "$helpers" =~ ^/opt/semel/backup/kit\.[a-zA-Z0-9]{8}$ && -O "$helpers" ]]
+fi
+verifier="$helpers/check-backup-freshness.py"
 [[ -f "$verifier" && ! -L "$verifier" ]]
-private_check="$release/scripts/check-b2-private.py"
+private_check="$helpers/check-b2-private.py"
 [[ -f "$private_check" && ! -L "$private_check" ]]
 for program in docker flock python3 rclone restic; do
   command -v "$program" >/dev/null
@@ -216,6 +221,14 @@ for provider in "${providers[@]}"; do
 done
 # Re-read metadata after retention. This is not a restore or content-integrity proof.
 verify_pairs apres-retention
+# Keep evidence outside both repositories for a byte-for-byte restore test.
+(
+  cd "$work"
+  sha256sum database/postgresql.dump media/media-blobs.dump | sed -E 's@  (database|media)/@  @' > pair.sha256
+  printf '%s %s\n' "$run_tag" "${work##*/}" > pair
+  mv -T pair.sha256 ../last-pair.sha256
+  mv -T pair ../last-pair
+)
 result=success
 reason=
 printf 'Métadonnées des paires vérifiées après rétention ; restauration à vérifier séparément.\n'
