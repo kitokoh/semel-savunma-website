@@ -809,14 +809,26 @@ export async function decideOfferLineByToken(input: {
       .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
     return { ok: false as const, error: "Cette offre est expirée. Demandez une nouvelle révision." };
   }
+  if (dossier.status === "revision_requested") {
+    return { ok: false as const, error: "Une demande de révision est en cours. Attendez la nouvelle offre." };
+  }
   const line = lines.find((candidate) => candidate.id === input.lineId);
   if (!line) return { ok: false as const, error: "Ligne d'offre introuvable." };
   const now = new Date();
+  // Décision concurrente : la mise à jour n'est appliquée que si l'offre est
+  // encore publiée au moment de l'écriture (une acceptation ou un refus
+  // simultané ne doit pas laisser une décision de ligne orpheline).
   const [updated] = await db.update(commercialOfferLines).set({
     decision: input.decision,
     decidedAt: now,
     decisionReason: input.decision === "declined" ? (input.reason ?? null) : null,
-  }).where(eq(commercialOfferLines.id, line.id)).returning();
+  }).where(and(
+    eq(commercialOfferLines.id, line.id),
+    sql`EXISTS (SELECT 1 FROM commercial_offers o WHERE o.id = ${commercialOfferLines.offerId} AND o.status = 'published')`,
+  )).returning();
+  if (!updated) {
+    return { ok: false as const, error: "Le statut de cette offre a changé. Rechargez le dossier." };
+  }
   await writeAudit({
     actorId: null, actorEmail: dossier.customerEmail, action: "commercial_offer.line_decided",
     entity: "commercial_offer_line", entityId: line.id,
@@ -828,6 +840,34 @@ export async function decideOfferLineByToken(input: {
 /** Lignes retenues pour la commande : toutes sauf celles explicitement refusées. */
 export function acceptedOfferLines<T>(lines: T[]): T[] {
   return lines.filter((line) => (line as { decision?: string | null }).decision !== "declined");
+}
+
+/**
+ * Totaux de la commande issue d'une offre acceptée (#218). Seules les lignes
+ * retenues comptent. Le transport reste dû ; la taxe de l'offre est proratisée
+ * au prorata du sous-total retenu quand une partie des lignes est refusée, et
+ * reprise telle quelle quand toutes les lignes sont retenues.
+ */
+export function acceptedOrderTotals(
+  offer: { subtotal: string; shippingAmount?: string | null; taxAmount?: string | null },
+  allLines: Array<{ unitPrice: string; quantity: number; decision?: string | null }>,
+) {
+  const retained = acceptedOfferLines(allLines);
+  const acceptedSubtotal = retained.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
+  const offerSubtotal = allLines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
+  const shippingCents = offer.shippingAmount ? priceCents(offer.shippingAmount) : 0n;
+  const offerTaxCents = offer.taxAmount ? priceCents(offer.taxAmount) : 0n;
+  const partial = retained.length !== allLines.length;
+  const taxCents = partial && offerSubtotal > 0n
+    ? (offerTaxCents * acceptedSubtotal + offerSubtotal / 2n) / offerSubtotal
+    : offerTaxCents;
+  return {
+    retained,
+    subtotal: formatCents(acceptedSubtotal),
+    shipping: formatCents(shippingCents),
+    tax: formatCents(taxCents),
+    total: formatCents(acceptedSubtotal + shippingCents + taxCents),
+  };
 }
 
 /** Acceptation explicite de la version exacte, horodatée, idempotente. */
@@ -874,6 +914,13 @@ async function acceptOfferRecord(
   }
   if (offer.deliveryStatus !== "sent" && offer.deliveryStatus !== "manual") {
     return { ok: false as const, error: "Cette offre n'a pas été envoyée au client." };
+  }
+  // Refus de toutes les lignes : l'offre ne peut pas être acceptée et son
+  // statut ne doit pas basculer (#218). Contrôle fait avant toute écriture.
+  const offerLines = await db.select().from(commercialOfferLines)
+    .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
+  if (offerLines.length && !acceptedOfferLines(offerLines).length) {
+    return { ok: false as const, error: "Toutes les lignes ont été refusées : l'offre ne peut pas être acceptée." };
   }
 
   const now = new Date();
@@ -1056,18 +1103,14 @@ export async function ensureOrderForAcceptedOffer(
 
   const allOfferLines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
-  const offerLines = acceptedOfferLines(allOfferLines);
+  const totals = acceptedOrderTotals(offer, allOfferLines);
+  const offerLines = totals.retained;
   if (!offerLines.length) {
     throw new Error("Aucune ligne acceptée : la commande ne peut pas être créée.");
   }
   // Le total de la commande ne compte que les lignes retenues, plus le
-  // transport et les taxes de l'offre (jamais les lignes refusées).
-  const acceptedSubtotal = offerLines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
-  const orderTotal = formatCents(
-    acceptedSubtotal
-    + (offer.shippingAmount ? priceCents(offer.shippingAmount) : 0n)
-    + (offer.taxAmount ? priceCents(offer.taxAmount) : 0n),
-  );
+  // transport et la taxe proratisée de l'offre (jamais les lignes refusées).
+  const orderTotal = totals.total;
   const orderId = randomUUID();
   const reference = orderReference();
   try {
@@ -1095,7 +1138,7 @@ export async function ensureOrderForAcceptedOffer(
     await writeAudit({
       actorId: null, actorEmail: dossier.customerEmail, action: "commercial_order.created",
       entity: "commercial_order", entityId: orderId,
-      after: { reference, offerId: offer.id, revision: offer.revision, total: offer.total },
+      after: { reference, offerId: offer.id, revision: offer.revision, total: orderTotal },
     });
     return created;
   } catch (error) {
@@ -1666,8 +1709,15 @@ export async function issueProforma(input: {
   const number = `PF-${order.reference.replace(/^CMD-/, "")}`;
   const subtotal = lines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
   const shipping = offer?.shippingAmount ?? null;
-  const tax = offer?.taxAmount ?? null;
-  const total = subtotal + (shipping ? priceCents(shipping) : 0n) + (tax ? priceCents(tax) : 0n);
+  // Taxe de l'offre proratisée si la commande ne retient qu'une partie des
+  // lignes (refus partiel) ; reprise telle quelle sinon (#218).
+  const offerSubtotal = offer ? priceCents(offer.subtotal) : 0n;
+  const offerTax = offer?.taxAmount ? priceCents(offer.taxAmount) : 0n;
+  const taxCents = offerSubtotal > 0n && subtotal !== offerSubtotal
+    ? (offerTax * subtotal + offerSubtotal / 2n) / offerSubtotal
+    : offerTax;
+  const tax = offer?.taxAmount ? formatCents(taxCents) : null;
+  const total = subtotal + (shipping ? priceCents(shipping) : 0n) + taxCents;
   const pdf = buildInvoicePdf({
     reference: number,
     date: new Date().toISOString().slice(0, 10),
