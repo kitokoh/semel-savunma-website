@@ -39,12 +39,12 @@ export default function AdminWebNotificationProof() {
       if (!mounted.current) return;
       setStage({ accepted: true });
       // A separate authenticated request receives the server's fixed proof.
-      const { received } = await client.readWebNotificationProof.mutate({ tab, id });
+      const result = await client.readWebNotificationProof.mutate({ tab, id });
       if (!mounted.current) return;
-      if (!received) { setStage({ accepted: true, failed: true }); return; }
+      if (!result.received) { setStage({ accepted: true, failed: true }); return; }
       const sound = unlocked && playMailboxSound();
       setStage({ accepted: true, received: true, sound });
-      const { acknowledged } = await client.acknowledgeWebNotificationProof.mutate({ tab, id });
+      const { acknowledged } = await client.acknowledgeWebNotificationProof.mutate({ tab, id, receipt: result.receipt });
       if (!mounted.current) return;
       setStage({ accepted: true, received: true, sound, ...(acknowledged ? { acknowledged: true } : { failed: true }) });
     } catch {
