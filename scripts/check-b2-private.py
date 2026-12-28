@@ -33,6 +33,11 @@ def no_event_service(response):
                 "not activated", "does not have access to this feature", "not available for",
                 "not supported for", "not allowed to use", "not been granted access"))):
         return True
+    seal(f"{response.status} {code} {detail}".encode())
+    return False
+
+
+def seal(message):
     # Only the initial connection can request a private diagnostic. No token,
     # headers, bucket metadata or dump is included. No plaintext fallback.
     key = os.environ.get("SEMEL_B2_DIAGNOSTIC_PUBLIC")
@@ -44,10 +49,22 @@ def no_event_service(response):
                 ["openssl", "pkeyutl", "-encrypt", "-pubin", "-keyform", "DER",
                  "-inkey", f"/dev/fd/{fd.fileno()}", "-pkeyopt", "rsa_padding_mode:oaep",
                  "-pkeyopt", "rsa_oaep_md:sha256", "-pkeyopt", "rsa_mgf1_md:sha256"],
-                input=f"{response.status} {code} {detail}".encode()[:300], check=True, stdout=subprocess.PIPE,
+                input=message[:300], check=True, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, pass_fds=(fd.fileno(),), timeout=10)
         print("SEALED_B2 " + base64.b64encode(sealed.stdout).decode())
-    return False
+
+
+def setup_error(data):
+    # Init only, never pass user data, stdout, credentials or runtime logs.
+    # Keep error descriptions without paths, object names or credentials.
+    lines = []
+    for line in data.decode("utf8", "replace").splitlines():
+        if re.search(r"(?i)authorization|bearer |secret|password|token|cookie|signature|credential", line):
+            continue
+        line = re.sub(r"\S*(?:[/@=]|semel-|[0-9a-zA-Z_-]{20})\S*", "[...]", line)
+        if line.strip():
+            lines.append(line.strip())
+    return " | ".join(dict.fromkeys(lines)).encode()[-300:]
 
 
 def request(host, method, authorization, payload=None):
@@ -155,4 +172,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--init-error"]:
+        seal(setup_error(sys.stdin.buffer.read(16384)))
+        sys.exit(0)
     sys.exit(main())

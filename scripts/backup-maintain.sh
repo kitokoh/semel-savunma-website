@@ -100,13 +100,24 @@ PY
         ln "$work/$file" "$file"
       fi
     done
+    init_error() {
+      step repo_error
+      SEMEL_B2_DIAGNOSTIC_PUBLIC="$diagnostic" python3 -I "$kit/check-b2-private.py" \
+        --init-error < "$work/init-error" >&3
+      exit 1
+    }
     for dataset in database media; do
       step "init_$dataset"
       repo="rclone:semel-b2:$B2_BACKUP_BUCKET/$dataset"
-      if ! restic -r "$repo" cat config >/dev/null; then
-        restic -r "$repo" init --repository-version 2
+      # A failed password or a partial repository must not trigger another init.
+      rclone lsf "semel-b2:$B2_BACKUP_BUCKET" --recursive --files-only \
+        --include "/$dataset/**" --b2-versions > "$work/list" 2>"$work/init-error" || init_error
+      if [[ ! -s "$work/list" ]]; then
+        step "create_$dataset"
+        restic -r "$repo" init --repository-version 2 2>"$work/init-error" || init_error
       fi
-      restic -r "$repo" cat config >/dev/null
+      step "read_$dataset"
+      restic -r "$repo" cat config >/dev/null 2>"$work/init-error" || init_error
     done
     step preflight
     bash "$kit/backup-production.sh" </dev/null
