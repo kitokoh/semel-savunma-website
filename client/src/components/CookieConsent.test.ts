@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { CONSENT_VERSION, readConsentFromCookie as parseConsent } from "@/lib/cookieConsent";
 import { cookieConsentCopy, cookieConsentPresentation } from "./CookieConsent";
+import { gizlilik } from "@/content/legal-gizlilik";
 const now = Date.UTC(2026, 0, 2);
 const choice = { version: CONSENT_VERSION, savedAt: now - 1000, analytics: false, marketing: false };
 const cookie = (value: unknown) => "semel_cookie_consent=" + encodeURIComponent(JSON.stringify(value));
@@ -26,6 +27,10 @@ test("analytics copy accurately describes the disabled provider in all six local
     ar: "معطّلة", ru: "отключена", uk: "вимкнена",
   };
   for (const [locale, disabled] of Object.entries(disabledCopy)) {
+    const body = gizlilik[`body${locale[0].toUpperCase()}${locale.slice(1)}` as keyof typeof gizlilik];
+    expect(Array.isArray(body)).toBe(true);
+    expect(JSON.stringify(body)).toContain(disabled);
+    expect(JSON.stringify(body)).not.toContain("Google Analytics");
     expect(cookieConsentCopy(locale).analyticsText).toContain(disabled);
     expect(cookieConsentCopy(locale).analyticsText).not.toContain("Google Analytics");
   }
