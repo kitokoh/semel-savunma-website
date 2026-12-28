@@ -124,6 +124,7 @@ const detail = summary.extend({
 });
 const qualification = z.enum(["new","reviewed","archived"]);
 const category = z.enum(["general","administrative","team","other"]);
+const relationship = z.enum(["unknown","customer","prospect","supplier","carrier","administrative","replacement","automated"]);
 const contactsFilter = z.object({
   q:z.string().trim().max(180).optional(),
   state:z.enum(["active","all","new","reviewed","archived"]).optional(),
@@ -132,7 +133,18 @@ const contactsFilter = z.object({
 const contactRow = z.object({
   email:z.string().max(254), status:qualification, category,
   first_seen:z.number().int().nonnegative(), received:z.number().int().nonnegative().nullable(),
-  sent:z.number().int().nonnegative().nullable(),
+  sent:z.number().int().nonnegative().nullable(), relationship, source:z.enum(["mail_observed","manual","history_import"]),
+  last_seen:z.number().int().nonnegative().nullable(), received_count:z.number().int().nonnegative().nullable(),
+  sent_count:z.number().int().nonnegative().nullable(),
+});
+const contactImportFile = z.object({
+  name:z.string().min(1).max(128).regex(/\.(?:csv|vcf)$/i),
+  content:z.string().min(1).max(2_500_000),
+}).strict();
+const contactImportPreview = z.object({
+  batch_id:z.string().regex(/^[0-9a-f]{64}$/), total:z.number().int().nonnegative(), new:z.number().int().nonnegative(),
+  existing:z.number().int().nonnegative(), invalid:z.number().int().nonnegative(), duplicates:z.number().int().nonnegative(),
+  rows:z.array(z.object({email:z.string().max(254),first_seen:z.number().int().nonnegative().nullable(),existing:z.boolean()})).max(100),
 });
 const path = (box: z.infer<typeof folder>) => box === "sent" ? "/emails" : "/emails/receiving";
 
@@ -222,7 +234,7 @@ export const mailboxRouter = router({
     return local("contactsCreate",{email:input.email.toLowerCase()},z.object({created:z.boolean()}));
   }),
   contactsUpdate: adminProcedure.input(z.object({
-    email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,
+    email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,relationship:relationship.default("unknown"),
   }))
     .mutation(async ({ctx,input})=>{
       ctx.c?.header("Cache-Control","private, no-store");
@@ -233,6 +245,22 @@ export const mailboxRouter = router({
   contactsExport: adminProcedure.input(contactsFilter).mutation(({ctx,input})=>{
     ctx.c?.header("Cache-Control","private, no-store");
     return local("contactsExport",input,z.union([z.object({csv:z.string().max(2_000_000)}),z.object({too_many:z.literal(true)})]));
+  }),
+  contactsImportPreview: adminProcedure.input(contactImportFile).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsImportPreview",input,contactImportPreview);
+  }),
+  contactsImport: adminProcedure.input(contactImportFile).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsImport",{...input,actor:String(ctx.user.id)},z.object({
+      batch_id:z.string().regex(/^[0-9a-f]{64}$/),new:z.number().int().nonnegative(),existing:z.number().int().nonnegative(),
+      invalid:z.number().int().nonnegative().optional(),duplicates:z.number().int().nonnegative().optional(),
+      already_imported:z.boolean(),undone:z.boolean(),
+    }));
+  }),
+  contactsImportUndo: adminProcedure.input(z.object({batch_id:z.string().regex(/^[0-9a-f]{64}$/)})).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsImportUndo",input,z.object({undone:z.literal(true),removed:z.number().int().nonnegative(),kept:z.number().int().nonnegative()}));
   }),
   status: adminProcedure.query(async () => {
     const mail = await mailboxPreferences();
