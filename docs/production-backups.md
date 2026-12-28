@@ -158,6 +158,14 @@ coût nul n’est pas contrôlé séparément. Voir [tarifs et quotas R2](https:
    les deux dépôts, configurer les notifications d’échec, puis un contrôle
    de fraîcheur indépendant pour ne pas découvrir un arrêt lors d’un incident.
 
+## Surveillance de la dernière exécution
+
+À 05 h 47 UTC, le contrôle indépendant `recovery-check.yml` consulte le registre en lecture seule après le créneau de sauvegarde de 01 h 23 UTC. Il ne lance aucune copie et ne modifie aucun réglage. Le résumé GitHub signale une programmation désactivée. Dans ce cas, une exécution verte du diagnostic ne prouve aucune sauvegarde.
+
+Quand la programmation est activée, le contrôle échoue si les prérequis manquent ou si la dernière tentative ne s’est pas terminée avec succès depuis moins de 36 heures. Une tentative ignorée, en cours, échouée ou datée dans le futur empêche un ancien succès de masquer le problème. Les simples changements de préférence de l’administration sont exclus du calcul.
+
+En cas d’alerte, consulter le registre privé dans les intégrations de l’administration et le dernier passage de « Sauvegarde quotidienne de production ». Vérifier les deux instantanés associés avant de relancer. La restauration de données réelles doit toujours être prouvée séparément.
+
 ## Exercice de restauration, sans toucher à la production
 
 Sur un autre hôte, lister les instantanés des deux dépôts avec restic snapshots.

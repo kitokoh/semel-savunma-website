@@ -64,10 +64,13 @@ ln -s -- "$release" "$t/semel/current"
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.files (id integer PRIMARY KEY);
 CREATE TABLE public.order_documents (id integer PRIMARY KEY, storage_key text, content_type text);
-CREATE TABLE public.app_state (id integer PRIMARY KEY, generation text NOT NULL);
-CREATE TABLE public.media_blobs (id integer PRIMARY KEY REFERENCES public.app_state(id), octets bytea NOT NULL);
-INSERT INTO public.app_state VALUES (1, 'before');
-INSERT INTO public.media_blobs VALUES (1, decode('000102ff', 'hex'));
+CREATE TABLE public.media (id uuid PRIMARY KEY, generation text NOT NULL);
+INSERT INTO public.media VALUES ('11111111-1111-4111-8111-111111111111', 'before');
+SQL
+"$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0003_complete_stellaris.sql"
+"$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.media_blobs (media_id, data_base64)
+  SELECT id, encode(decode('000102ff', 'hex'), 'base64') FROM public.media;
 UPDATE public.production_backup_control SET enabled = true WHERE id = 1;
 SQL
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0063_private_shipment_photo.sql"
@@ -94,7 +97,7 @@ case "$1" in
       'exec pg_dump '*)
         if [[ "$*" == *--exclude-table-data=public.media_blobs* ]]; then
           # Commit after the orchestration exports its snapshot, before either dump.
-          "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -c "BEGIN; UPDATE public.app_state SET generation='after'; UPDATE public.media_blobs SET octets=decode('deadbeef','hex'); COMMIT;" </dev/null
+          "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -c "BEGIN; UPDATE public.media SET generation='after'; UPDATE public.media_blobs SET data_base64=encode(decode('deadbeef','hex'),'base64'); COMMIT;" </dev/null
         fi;;
       'exec psql -X '*) ;;
       *) exit 42;;
@@ -146,7 +149,7 @@ restore "$t/restore/database/database/postgresql.dump"
 [[ "$(sql recovered "SELECT encode(private_jpeg,'hex') FROM public.order_documents WHERE id=1 AND storage_key IS NULL")" == 'ffd81234ffd9' ]]
 [[ "$(sql recovered 'SELECT COUNT(*) FROM public.media_blobs')" == 0 ]]
 restore "$t/restore/media/media/media-blobs.dump"
-generation="SELECT generation || ':' || encode(octets,'hex') FROM public.app_state JOIN public.media_blobs USING (id)"
+generation="SELECT generation || ':' || encode(decode(data_base64,'base64'),'hex') FROM public.media m JOIN public.media_blobs b ON m.id=b.media_id"
 [[ "$(sql recovered "$generation")" == 'before:000102ff' ]]
 [[ "$(sql fixture "$generation")" == 'after:deadbeef' ]]
 [[ "$(sql fixture 'SELECT status FROM public.production_backup_activity')" == success ]]

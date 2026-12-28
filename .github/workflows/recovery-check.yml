@@ -1,6 +1,9 @@
 name: SEMEL recovery and access checks
 on:
   workflow_dispatch:
+  # Independently check the ledger after the 01:23 UTC backup window.
+  schedule:
+    - cron: '47 5 * * *'
   push:
     branches: [main]
     paths: ['.github/workflows/recovery-check.yml']
@@ -19,6 +22,7 @@ permissions:
 
 jobs:
   restore:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -42,7 +46,10 @@ jobs:
 
   verify:
     needs: restore
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      (needs.restore.result == 'success' || github.event_name == 'schedule')
     runs-on: ubuntu-latest
     timeout-minutes: 4
     concurrency:
@@ -96,7 +103,11 @@ jobs:
           SELECT EXISTS(SELECT 1 FROM public.users WHERE id::text='$uid' AND role='admin'),
             EXISTS(SELECT 1 FROM public.production_backup_control WHERE id=1 AND ready),
             EXISTS(SELECT 1 FROM public.production_backup_control WHERE id=1 AND enabled),
-            EXISTS(SELECT 1 FROM public.production_backup_activity WHERE status='success' AND finished_at > now()-interval '36 hours');
+            COALESCE((SELECT status='success' AND started_at <= finished_at
+                AND finished_at > now()-interval '36 hours' AND finished_at <= now()
+              FROM public.production_backup_activity
+              WHERE status IN ('running','skipped','failed','success')
+              ORDER BY started_at DESC, id DESC LIMIT 1), false);
           SQL
           )"
           [[ "$(readlink -f /opt/semel/current)" == "$rev" ]]
@@ -119,7 +130,7 @@ jobs:
           report_flag BACKUP_KEY_PRESENT "$BACKUP_KEY_PRESENT" true
           report_flag BACKUP_ADMIN_READY "$ready" t
           report_flag BACKUP_ADMIN_ENABLED "$enabled" t
-          report_flag BACKUP_SUCCESS_WITHIN_36H "$recent" t
+          report_flag BACKUP_LATEST_RUN_SUCCESS_WITHIN_36H "$recent" t
           [[ "$role" == t ]] && echo ADMIN_BINDING_VERIFIED || echo ADMIN_BINDING_UNCONFIRMED
           if [[ "$config" == ready && "$tools" == ready && "$ready" == t && "$BACKUP_KEY_PRESENT" == true ]]; then
             echo BACKUP_PREREQUISITES_PRESENT
@@ -132,7 +143,12 @@ jobs:
           node scripts/check-public-domains.mjs
           [[ "$role" == t && "$ledger" == *:verified:* ]] || exit 1
           if [[ "$DAILY" == true ]]; then
-            [[ "$BACKUP_KEY_PRESENT" == true && "$report" == 'ready|ready|t|t|t|t' ]]
+            if [[ "$BACKUP_KEY_PRESENT" != true || "$report" != 'ready|ready|t|t|t|t' ]]; then
+              echo "::error::Backup prerequisites or last run not verified. Check the private backup activity ledger."
+              exit 1
+            fi
+            echo "Latest run reported successful within 36 hours. This does not prove recovery." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::Scheduled backup disabled. No off-site recovery proof."
+            echo "**Scheduled backup disabled.** No off-site recovery proof." >> "$GITHUB_STEP_SUMMARY"
           fi
