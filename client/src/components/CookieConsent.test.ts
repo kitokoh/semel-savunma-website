@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CONSENT_VERSION, readConsentFromCookie as parseConsent } from "@/lib/cookieConsent";
-import { cookieConsentPresentation } from "./CookieConsent";
+import { cookieConsentCopy, cookieConsentPresentation } from "./CookieConsent";
 const now = Date.UTC(2026, 0, 2);
 const choice = { version: CONSENT_VERSION, savedAt: now - 1000, analytics: false, marketing: false };
 const cookie = (value: unknown) => "semel_cookie_consent=" + encodeURIComponent(JSON.stringify(value));
@@ -18,4 +18,15 @@ test("malformed, missing, future, stale and older policy choices are rejected", 
 test("stored choice keeps a preference shortcut, while a fresh choice displays notice", () => {
   expect(cookieConsentPresentation(false,true,true)).toBe("shortcut");
   expect(cookieConsentPresentation(true,false,true)).toBe("notice");
+});
+
+test("analytics copy accurately describes the disabled provider in all six locales", () => {
+  const disabledCopy = {
+    tr: "devre dışı", fr: "désactivée", en: "disabled",
+    ar: "معطّلة", ru: "отключена", uk: "вимкнена",
+  };
+  for (const [locale, disabled] of Object.entries(disabledCopy)) {
+    expect(cookieConsentCopy(locale).analyticsText).toContain(disabled);
+    expect(cookieConsentCopy(locale).analyticsText).not.toContain("Google Analytics");
+  }
 });
