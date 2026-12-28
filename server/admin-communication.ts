@@ -1,4 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { getCookie } from "hono/cookie";
+import type { AppContext } from "./_core/context";
+import { env } from "./_core/env";
+import { sessionCookieName } from "@shared/constants";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
@@ -35,38 +39,71 @@ const WEB_PROOF_TTL = 45_000;
 const WEB_PROOF_MAX = 100;
 const webProofStart = z.strictObject({ tab: z.uuidv4() });
 const webProofScope = webProofStart.extend({ id: z.uuidv4() });
-const webProofs = new Map<string, { id: string; tab: string; expiry: number; read: boolean }>();
+const webProofAck = webProofScope.extend({ receipt: z.uuidv4() });
+const proofKey = randomBytes(32);
+type WebProof = { id: string; tab: string; scope: string; expiry: number; receipt: string | null };
+const webProofs = new Map<string, WebProof>();
 
-function findProof(owner: string, input: z.infer<typeof webProofScope>) {
+// Only the canonical, authenticated browser origin may participate. Never
+// authorize against a request-controlled Host/forwarded header alone. The
+// resolved user is enforced by adminProcedure; the cookie binding further
+// prevents another authenticated session of that user from consuming a proof.
+// It is deliberately in-memory and never logs or returns the session cookie.
+function webProofSession(ctx: AppContext): string {
+  ctx.c?.header("Cache-Control", "private, no-store");
+  const origin = ctx.c?.req.header("origin");
+  const fetchSite = ctx.c?.req.header("sec-fetch-site");
+  let configuredOrigin: string;
+  try {
+    const site = new URL(process.env.SITE_URL ?? "https://semelsavunma.com");
+    if (site.protocol !== "https:" && !(site.protocol === "http:" && !env.isProd &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(site.hostname))) throw new Error();
+    if (site.username || site.password) throw new Error();
+    configuredOrigin = site.origin;
+  } catch {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "WEB_NOTIFICATION_PROOF_ORIGIN" });
+  }
+  if (!ctx.c || ctx.c.req.method !== "POST" || origin !== configuredOrigin ||
+      ctx.origin !== configuredOrigin || (fetchSite !== undefined && fetchSite !== "same-origin"))
+    throw new TRPCError({ code: "FORBIDDEN", message: "WEB_NOTIFICATION_PROOF_ORIGIN" });
+  const token = getCookie(ctx.c, sessionCookieName(env.appSlug));
+  if (!token || token.length > 4096)
+    throw new TRPCError({ code: "FORBIDDEN", message: "WEB_NOTIFICATION_PROOF_SESSION" });
+  return createHmac("sha256", proofKey).update(token).digest("hex");
+}
+
+function findProof(owner: string, session: string, input: z.infer<typeof webProofScope>) {
   const proof = webProofs.get(owner);
   if (proof && proof.expiry <= Date.now()) webProofs.delete(owner);
-  return proof && proof.expiry > Date.now() && proof.tab === input.tab && proof.id === input.id ? proof : undefined;
+  return proof && proof.expiry > Date.now() && proof.scope === session &&
+    proof.tab === input.tab && proof.id === input.id ? proof : undefined;
 }
 
 export const adminCommunicationRouter = router({
   startWebNotificationProof: adminProcedure.input(webProofStart).mutation(({ ctx, input }) => {
-    ctx.c?.header("Cache-Control", "private, no-store");
+    const session = webProofSession(ctx);
     const now = Date.now();
     for (const [owner, item] of webProofs) if (item.expiry <= now) webProofs.delete(owner);
     if (webProofs.has(ctx.user.id) || webProofs.size >= WEB_PROOF_MAX)
       throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "WEB_NOTIFICATION_PROOF_BUSY" });
     const id = randomUUID();
-    webProofs.set(ctx.user.id, { id, tab: input.tab, expiry: now + WEB_PROOF_TTL, read: false });
+    webProofs.set(ctx.user.id, { id, tab: input.tab, scope: session, expiry: now + WEB_PROOF_TTL, receipt: null });
     return { id };
   }),
   readWebNotificationProof: adminProcedure.input(webProofScope).mutation(({ ctx, input }) => {
-    ctx.c?.header("Cache-Control", "private, no-store");
-    const proof = findProof(ctx.user.id, input);
-    if (!proof || proof.read) return { received: false };
-    proof.read = true;
-    return { received: true };
+    const proof = findProof(ctx.user.id, webProofSession(ctx), input);
+    if (!proof || proof.receipt !== null) return { received: false as const };
+    // An acknowledgment must include this fresh nonce, emitted only by the read
+    // response. Merely knowing the start ID is not evidence of browser receipt.
+    proof.receipt = randomUUID();
+    return { received: true as const, receipt: proof.receipt };
   }),
-  acknowledgeWebNotificationProof: adminProcedure.input(webProofScope).mutation(({ ctx, input }) => {
-    ctx.c?.header("Cache-Control", "private, no-store");
-    const proof = findProof(ctx.user.id, input);
-    if (!proof?.read) return { acknowledged: false };
+  acknowledgeWebNotificationProof: adminProcedure.input(webProofAck).mutation(({ ctx, input }) => {
+    const proof = findProof(ctx.user.id, webProofSession(ctx), input);
+    if (!proof?.receipt || proof.receipt !== input.receipt) return { acknowledged: false };
     // Keep a short cooldown until expiry, but consume the proof immediately.
     proof.id = "";
+    proof.receipt = null;
     return { acknowledged: true };
   }),
 

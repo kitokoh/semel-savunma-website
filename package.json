@@ -21,7 +21,8 @@
     "parity": "node scripts/parity-report.mjs",
     "i18n:check": "node scripts/check-i18n.mjs",
     "blog:seed": "tsx scripts/seed-blog-depot.ts",
-    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply"
+    "blog:seed:apply": "tsx scripts/seed-blog-depot.ts --apply",
+    "visuels:manifest": "node scripts/build-visuels-manifest.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
@@ -50,6 +51,7 @@
     "read-excel-file": "9.3.32",
     "superjson": "2.2.6",
     "tailwind-merge": "3.6.0",
+    "unzipper-esm": "^0.13.3",
     "wouter": "3.10.0",
     "zod": "4.6.7"
   },

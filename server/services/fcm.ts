@@ -81,7 +81,11 @@ async function sendTokens(devices: Array<{ id: string; token: string }>, content
             method: "POST",
             headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
             body: JSON.stringify({ message: {
-              token: device.token,
+              // firebase_messaging 17 enregistre un Firebase Installation ID
+              // (FID) via register()/onRegistered ; l'API v1 le cible par `fid`
+              // (le champ `token` est déprécié et n'accepte le FID que pendant
+              // la période de transition).
+              fid: device.token,
               notification: { title: content.title, body: content.body },
               data: Object.fromEntries(Object.entries(content.data ?? {}).map(([key, value]) => [key, String(value)])),
               android: { priority: "HIGH" },

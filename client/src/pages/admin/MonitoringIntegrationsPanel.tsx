@@ -2,6 +2,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import PostHogHealthPanel from "./PostHogHealthPanel";
 import SentryMonitoringPanel from "./SentryMonitoringPanel";
+import OperationsHealthPanel from "./OperationsHealthPanel";
 
 const copy = {
   fr: { tab: "Supervision", intro: "Erreurs techniques et tendances de fonctionnement. Aucun contenu client, aucune activité individuelle ni aucun suivi dans le navigateur." },
@@ -16,6 +17,9 @@ export function monitoringTabLabel(locale: keyof typeof copy) { return copy[loca
 export default function MonitoringIntegrationsPanel() {
   const { locale } = useI18n();
   const utils = trpc.useUtils();
+  const operations = trpc.operationsHealth.status.useQuery(undefined, {
+    retry: false, refetchInterval: 60_000, refetchIntervalInBackground: false,
+  });
   const sentry = trpc.sentryMonitoring.status.useQuery(undefined, { retry: false });
   const posthog = trpc.posthogMonitoring.status.useQuery(undefined, {
     retry: false, refetchInterval: 60_000, refetchIntervalInBackground: false,
@@ -29,6 +33,8 @@ export default function MonitoringIntegrationsPanel() {
   };
   return <div className="space-y-5">
     <p className="max-w-3xl text-sm leading-relaxed text-paper/70">{copy[locale].intro}</p>
+    <OperationsHealthPanel status={operations.data} failed={operations.isError}
+      refreshing={operations.isFetching} refresh={() => operations.refetch()} />
     <SentryMonitoringPanel status={sentry.data} failed={sentry.isError}
       saveDsn={dsn => refreshAfter(utils.client.sentryMonitoring.configure.mutate({ dsn }), sentry.refetch)}
       clear={() => refreshAfter(utils.client.sentryMonitoring.clear.mutate({ confirmed: true }), sentry.refetch)}

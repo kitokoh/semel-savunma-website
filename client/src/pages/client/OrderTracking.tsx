@@ -8,6 +8,7 @@ import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { ShipmentPhotos } from "@/components/ShipmentPhotos";
+import { ProductVisual } from "@/components/ProductVisual";
 
 const FLOW = ["submitted", "review", "production", "shipped", "delivered"] as const;
 
@@ -16,6 +17,9 @@ export default function OrderTracking() {
   const params = useParams<{ id: string }>();
   const [productCode, setProductCode] = useState<string | null>(null);
   const order = trpc.orders.byId.useQuery({ id: params.id ?? "" }, { enabled: Boolean(params.id) });
+  const productIds = [...new Set((order.data?.items ?? []).map((item) => item.productId).filter((id): id is string => Boolean(id)))].slice(0, 100);
+  const products = trpc.products.byIds.useQuery({ ids: productIds }, { enabled: productIds.length > 0, staleTime: 5 * 60_000 });
+  const productsById = new Map((products.data ?? []).map((product) => [product.id, product]));
 
   return (
     <AccountShell>
@@ -84,8 +88,27 @@ export default function OrderTracking() {
           )}
 
           {/* ── lines ── */}
-          <div className="overflow-x-auto border border-hairline bg-white">
-            <table className="dtable">
+          <div className="border border-hairline bg-white">
+            <ul className="divide-y divide-hairline md:hidden" aria-label={t("nav.products")}>
+              {order.data.items.map((item) => {
+                const product = item.productId ? productsById.get(item.productId) : undefined;
+                return (
+                  <li key={item.id} className="flex items-center gap-3 p-3">
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2">
+                      <ProductVisual src={product?.imageKey} alt={item.productName} category={product?.category ?? "mecanique"} code={item.productCode} photoPendingLabel={t("cat.photoPending")} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <button type="button" onClick={() => setProductCode(item.productCode)} className="block w-full text-start text-sm font-medium text-ink hover:text-brand">
+                        <span className="line-clamp-2">{item.productName}</span>
+                      </button>
+                      <bdi dir="ltr" className="mt-1 block font-mono text-[0.625rem] text-muted-foreground">{item.productCode}</bdi>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-paper-2 px-2.5 py-1 font-mono text-xs font-semibold text-ink">× {item.quantity}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <table className="dtable hidden md:table">
               <thead>
                 <tr>
                   <th>{t("adm.code")}</th>
@@ -99,7 +122,14 @@ export default function OrderTracking() {
                     <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
                       <button type="button" onClick={() => setProductCode(it.productCode)} className="hover:underline">{it.productCode}</button>
                     </td>
-                    <td className="text-ink"><button type="button" onClick={() => setProductCode(it.productCode)} className="text-start hover:text-brand hover:underline">{it.productName}</button></td>
+                    <td className="text-ink">
+                      <button type="button" onClick={() => setProductCode(it.productCode)} className="flex items-center gap-3 text-start hover:text-brand hover:underline">
+                        <span className="h-11 w-11 shrink-0 overflow-hidden rounded-md border border-hairline bg-paper-2">
+                          <ProductVisual src={it.productId ? productsById.get(it.productId)?.imageKey : undefined} alt={it.productName} category={it.productId ? productsById.get(it.productId)?.category ?? "mecanique" : "mecanique"} code={it.productCode} photoPendingLabel={t("cat.photoPending")} />
+                        </span>
+                        <span>{it.productName}</span>
+                      </button>
+                    </td>
                     <td className="text-end font-mono text-[0.75rem] text-ink">{it.quantity}</td>
                   </tr>
                 ))}

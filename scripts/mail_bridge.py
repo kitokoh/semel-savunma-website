@@ -280,6 +280,19 @@ def address_book_ready(db):
 
 def contact_action(db, data):
     action = data["action"]
+    if action == "contactsCreate":
+        raw = data.get("email")
+        address = contact_address(raw) if isinstance(raw, str) else None
+        if not address:
+            raise ValueError()
+        # Insert once; don't overwrite archived status, category, or provenance.
+        with db:
+            created = db.execute(
+                "insert into address_book(email, first_seen) "
+                "select ?, ? where not exists(select 1 from address_book where lower(email)=?) "
+                "on conflict(email) do nothing", (address, int(datetime.now().timestamp() * 1000), address)
+            ).rowcount
+        return {"created": bool(created)}
     if action == "contactsUpdate":
         address, state, category = data["email"], data["status"], data["category"]
         if contact_address(address) != address or state not in CONTACT_STATES or category not in CONTACT_CLASSES:
@@ -425,8 +438,33 @@ def received_attachments(msg):
 
 
 def attachment_metadata(items):
-    return [{"index": i, "name": name, "mime": mime, "size": len(raw)}
+    # Fingerprints stay inside the authenticated Mailbox context. The listing
+    # never contains attachment bytes; a later download is bound to the
+    # exact bytes the operator chose, not just a mutable ordinal.
+    return [{"index": i, "name": name, "mime": mime, "size": len(raw),
+             "sha256": hashlib.sha256(raw).hexdigest()}
             for i, (name, mime, raw) in enumerate(items)]
+
+
+def stored_attachments(db, record_id):
+    # Revalidate the bounded archive on reading. A damaged or legacy row
+    # must not yield an executable or differently named file.
+    rows = db.execute(
+        "select ordinal,name,mime,case when length(content) between 1 and ? "
+        "then content else null end from sent_attachments where id=? "
+        "order by ordinal limit ?", (ATTACHMENT_BYTES, record_id, ATTACHMENT_COUNT + 1)).fetchall()
+    if len(rows) > ATTACHMENT_COUNT:
+        raise AttachmentError()
+    items = []
+    used = 0
+    for expected, (ordinal, name, mime, raw) in enumerate(rows):
+        if ordinal != expected or safe_attachment_name(name) != (name, mime) or not allowed_attachment(raw, mime):
+            raise AttachmentError()
+        used += len(raw)
+        if used > ATTACHMENT_TOTAL:
+            raise AttachmentError()
+        items.append((name, mime, raw))
+    return items
 
 
 def attachment_payload(items, index):
@@ -633,7 +671,7 @@ def handle(db, data):
         return communication_probe()
     if data.get("action") == "inboxNotices":
         return inbox_notices(db)
-    if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport"):
+    if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport", "contactsCreate"):
         return contact_action(db, data)
     account = data["account"]
     if account not in ACCOUNTS:
@@ -657,8 +695,7 @@ def handle(db, data):
                 raise FileNotFoundError()
             attachments, _ = received_attachments(BytesParser(policy=policy.default).parsebytes(raw))
         else:
-            attachments = db.execute(
-                "select name,mime,content from sent_attachments where id=? order by ordinal", (record["id"],)).fetchall()
+            attachments = stored_attachments(db, record["id"])
         return attachment_payload(attachments, data["index"])
     if action == "read":
         row = next(r for r in items if r["id"] == data["id"])
@@ -678,10 +715,11 @@ def handle(db, data):
         elif full and not row.get("logOnly"):
             row["text"], = db.execute("select body from sent where id=?", (row["id"],)).fetchone()
             row["message_id"] = "<" + row["id"] + DOMAIN + ">"
-            row["attachments"] = [{"index": index, "name": name, "mime": mime, "size": size}
-                                  for index, name, mime, size in db.execute(
-                                      "select ordinal,name,mime,length(content) from sent_attachments "
-                                      "where id=? order by ordinal", (row["id"],))]
+            try:
+                row["attachments"] = attachment_metadata(stored_attachments(db, row["id"]))
+            except AttachmentError:
+                row["attachments"] = []
+                row["attachments_limited"] = True
     if data["action"] == "read":
         return page[0]
     return {"data": page, "has_more": len(items) > start + 25}

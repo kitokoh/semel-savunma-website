@@ -94,6 +94,22 @@ export async function takeNext(now: Date) {
   return row;
 }
 
+/**
+ * Appareils enregistrés, agrégés par application et par rôle (#75/#141).
+ * Aucun jeton ni identifiant d'appareil n'est exposé : seulement des nombres.
+ */
+export function devices() {
+  return db.select({
+    app: pushDevices.app,
+    role: users.role,
+    count: sql<number>`count(*)::int`,
+    lastSeen: sql<Date | null>`max(${pushDevices.updatedAt})`,
+  }).from(pushDevices)
+    .innerJoin(users, eq(users.id, pushDevices.userId))
+    .groupBy(pushDevices.app, users.role)
+    .orderBy(asc(pushDevices.app), asc(users.role));
+}
+
 export function history() {
   return db.select({ entry: log, email: users.email }).from(log)
     .innerJoin(users, eq(users.id, log.recipient)).orderBy(desc(log.createdAt)).limit(30);

@@ -19,11 +19,13 @@ Les migrations qui modifient des données utilisent des conditions exactes. Ne p
 | Produits au total | 5 497 |
 | Actifs | 5 457 |
 | Inactifs | 40 |
-| Actifs sans photo | 1 581 |
+| Actifs sans photo | 1 557 |
 | Groupes de NSN répétés à vérifier | 145 |
 | Fiches dans ces groupes | 293 |
 
 Les 149 fiches concernées par les anciennes migrations locales de désactivation ont été réactivées. Ces migrations ont été remplacées par des opérations sans effet avant publication sur `main`.
+
+Mise à jour du 26 décembre : voir [l'état du catalogue au 26 décembre](etat-catalogue-26-decembre-2026.md) (1 557 fiches actives sans photo, 116 migrations appliquées en local pour 122 entrées au journal).
 
 ## Photos à demander aux fournisseurs
 

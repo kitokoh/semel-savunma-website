@@ -48,6 +48,6 @@ export const bodyEn: LegalBlock[] = [
   { kind: "h", text: "Cookies and audience measurement" },
   {
     kind: "p",
-    text: "This version does not run analytics or marketing trackers beyond technologies needed for sessions, security and core site functions. If an optional tracker is added, it will not start until enabled in your consent preferences. You can change your choice at any time using the Cookie preferences link at the bottom of the site.",
+    text: "Cookies needed for sessions, security and core site functions are always active. Optional audience measurement (Google Analytics, public pages only) starts only after your explicit consent; no marketing tracker is currently active. You can change or withdraw your choice at any time with the Cookie preferences link.",
   },
 ];

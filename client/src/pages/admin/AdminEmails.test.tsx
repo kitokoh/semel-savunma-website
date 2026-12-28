@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { DICTIONARIES, LOCALES, type Locale } from "@/i18n/dictionary";
 import { buildEmailPreview } from "../../../../server/services/email-preview";
+import { Router } from "wouter";
 import AdminEmails from "./AdminEmails";
 
 const model = vi.hoisted(() => ({
@@ -25,7 +26,7 @@ it.each(LOCALES)("previews six languages and reflects current quote routing in %
   const labels = DICTIONARIES[locale];
   model.failed = false;
   model.settings.configured = model.settings.enabled = true;
-  const render = () => renderToStaticMarkup(<AdminEmails />);
+  const render = () => renderToStaticMarkup(<Router ssrPath="/admin/emails"><AdminEmails /></Router>);
   const html = render();
   expect(html).toContain(model.settings.recipient);
   expect(html).toContain("Українська");

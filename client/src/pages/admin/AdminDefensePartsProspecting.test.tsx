@@ -66,3 +66,27 @@ test("la page affiche le champ NSN et aucun formulaire d’envoi", () => {
   expect(html).toContain("NSN 2530-01-412-7788");
   expect(html).not.toContain("<form");
 });
+
+test("les décisions humaines sont tracées localement sans toucher au catalogue", async () => {
+  const { readDefenseDecisions, appendDefenseDecision } = await import("./defense-parts-prospecting");
+  const memory = new Map<string, string>();
+  const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => { memory.set(k, v); } };
+  expect(readDefenseDecisions(storage, "compte-1")).toEqual([]);
+  const next = appendDefenseDecision(storage, "compte-1", { nsn: "2530014127788", sourceId: "sipri", decision: "validated" }, new Date("2026-12-26T10:00:00Z"));
+  expect(next).toHaveLength(1);
+  expect(next?.[0]).toMatchObject({ nsn: "2530-01-412-7788", sourceId: "sipri", decision: "validated" });
+  expect(appendDefenseDecision(storage, "compte-1", { nsn: "abc", sourceId: "sipri", decision: "validated" })).toBeNull();
+  expect(appendDefenseDecision(storage, "compte-1", { nsn: "2530-01-412-7788", sourceId: "inconnue", decision: "validated" })).toBeNull();
+  expect(appendDefenseDecision(storage, "compte-1", { nsn: "2530-01-412-7788", sourceId: "sipri", decision: "bogus" })).toBeNull();
+  expect(readDefenseDecisions(storage, "compte-1")).toHaveLength(1);
+});
+
+test("la page rend le tableau de bord et les actions de décision distinctes", () => {
+  const html = renderEntry();
+  expect(html).toContain("Tableau de bord");
+  expect(html).toContain("Décision humaine sur une référence");
+  expect(html).toContain("Valider");
+  expect(html).toContain("Rejeter");
+  expect(html).toContain("Mettre en attente");
+  expect(html).toContain("Historique des décisions");
+});

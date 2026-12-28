@@ -42,6 +42,7 @@ vi.mock("@/_core/trpc", () => {
         opportunities: { useQuery: () => ({ data: [] }) },
         setEnabled: mutation,
       },
+      operationsHealth: { status: { useQuery: () => ({ data: undefined, isError: false, isFetching: false, refetch: vi.fn() }) } },
       sentryMonitoring: { status: { useQuery: () => { fixtures.sentryRead(); return { isError: false }; } } },
       posthogMonitoring: { status: { useQuery: () => { fixtures.posthogRead(); return { isError: false }; } } },
       quotes: { deliveryStatus: { useQuery: () => ({ data: { configured: true }, isLoading: false }) } },

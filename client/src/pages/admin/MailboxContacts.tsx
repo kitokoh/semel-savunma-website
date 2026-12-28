@@ -141,6 +141,15 @@ export async function retryContacts(
   if (wasReady && !next.isError && next.data === "ready") await reload();
 }
 
+const manualContactCopy = {
+  fr:["Ajouter un contact","Adresse e-mail","Contact ajouté.","Ce contact existe déjà, sans modification.","Impossible d’ajouter le contact.","Aucun message ni inscription à une liste."],
+  en:["Add a contact","Email address","Contact added.","This contact already exists and was not changed.","Unable to add contact.","No message or mailing-list subscription."],
+  tr:["Kişi ekle","E-posta adresi","Kişi eklendi.","Kişi zaten var ve değiştirilmedi.","Kişi eklenemedi.","Mesaj veya posta listesi aboneliği yok."],
+  ar:["إضافة جهة اتصال","عنوان البريد الإلكتروني","تمت إضافة جهة الاتصال.","جهة الاتصال موجودة ولم تتغير.","تعذرت إضافة جهة الاتصال.","لا رسالة ولا اشتراك في قائمة بريدية."],
+  ru:["Добавить контакт","Электронная почта","Контакт добавлен.","Контакт уже существует и не изменён.","Не удалось добавить контакт.","Без отправки или подписки."],
+  uk:["Додати контакт","Електронна пошта","Контакт додано.","Контакт уже існує й не змінено.","Не вдалося додати контакт.","Без надсилання або підписки."],
+} as const;
+
 export function MailboxContacts() {
   const { locale } = useI18n();
   const c = contactCopy[locale];
@@ -152,6 +161,8 @@ export function MailboxContacts() {
   const [category, setCategory] = useState<Category | "">("");
   const [offset, setOffset] = useState(0);
   const [msg, setMsg] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [addLabel,emailLabel,added,duplicate,addError,noSend] = manualContactCopy[locale];
   useEffect(() => {
     const timer = window.setTimeout(()=>{setOffset(0);setQuery(term.trim())}, 240);
     return ()=>window.clearTimeout(timer);
@@ -171,6 +182,13 @@ export function MailboxContacts() {
   const settled = term.trim() === query;
   const hasFilters = !!term || state !== "active" || !!category;
   const current = stateOfContacts === "ready" && settled && list.isSuccess;
+  const add = trpc.mailbox.contactsCreate.useMutation({retry:false,gcTime:0,onSuccess:(result,variables)=>{
+    setMsg(result.created ? added : duplicate);
+    setNewEmail("");
+    const email = variables.email.trim().toLowerCase();
+    setOffset(0); setQuery(email); search(email); setState("all"); setCategory("");
+    void utils.mailbox.contactsList.invalidate();
+  }});
   const update = trpc.mailbox.contactsUpdate.useMutation({retry:false, gcTime:0, onSuccess:()=>{
     setMsg(c.saved); void utils.mailbox.contactsList.invalidate();
   }});
@@ -210,6 +228,19 @@ export function MailboxContacts() {
           onClick={()=>{setMsg("");download.mutate(filter)}}><Download size={16} aria-hidden="true"/>{c.download}</button>
       </div>
     </header>
+    <form className="my-4 flex flex-wrap items-end gap-2" onSubmit={e=>{
+      e.preventDefault();
+      if (!ready || add.isPending) return;
+      setMsg(""); add.mutate({email:newEmail.trim()});
+    }}>
+      <label className="block text-sm">{emailLabel}
+        <input dir="ltr" type="email" required autoComplete="off" className={field+" mt-1"} maxLength={254}
+          value={newEmail} disabled={!ready || add.isPending} onChange={e=>{setNewEmail(e.target.value); add.reset();}}/>
+      </label>
+      <button type="submit" className={button} disabled={!ready || !newEmail.trim() || add.isPending}>{addLabel}</button>
+      <p className="basis-full text-xs text-paper/70">{noSend}</p>
+      {add.isError && <p role="alert">{addError}</p>}
+    </form>
     <div className="my-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
       <label className="block text-sm">
         <span className="flex items-center gap-1.5"><Search size={14} aria-hidden="true"/>{c.search}</span>

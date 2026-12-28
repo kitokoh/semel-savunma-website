@@ -17,6 +17,7 @@ class TestApi extends StockApi {
   String? failAt;
   bool offline = true;
   bool reject = false;
+  final rejectIds = <String>{};
 
   @override
   Future<dynamic> call(
@@ -29,9 +30,12 @@ class TestApi extends StockApi {
     expect(path, 'inventory.record');
     expect(mutation, isTrue);
     final id = (input as Map)['operationId'] as String;
-    expect((await pendingOperations()).first['operationId'], id);
+    expect(
+      (await pendingOperations()).map((item) => item['operationId']),
+      contains(id),
+    );
     if (offline) throw const ApiException('offline');
-    if (reject)
+    if (reject || rejectIds.contains(id))
       throw MovementRejected('invalid', Map<String, dynamic>.from(input));
     sent.add(id);
     applied.add(id);
@@ -240,4 +244,61 @@ void main() {
       expect(api.applied, {'one', 'two', 'three'});
     },
   );
+
+  test(
+    'a rejected movement is marked and does not block the following ones',
+    () async {
+      final api = TestApi()
+        ..identifyOperator('a')
+        ..rejectIds.add('two');
+      for (final id in ['one', 'two', 'three']) {
+        await api.recordMovement({'operationId': id});
+      }
+      api.offline = false;
+      expect(await api.syncOperations(), 1);
+      expect(api.sent, ['one', 'three']);
+      final pending = await api.pendingOperations();
+      expect(pending.single['operationId'], 'two');
+      expect(pending.single['status'], 'rejected');
+      expect(pending.single['error'], 'invalid');
+      expect(await api.rejectedCount(), 1);
+    },
+  );
+
+  test('a rejected movement is never retried automatically', () async {
+    final api = TestApi()
+      ..identifyOperator('a')
+      ..rejectIds.add('one');
+    await api.recordMovement({'operationId': 'one'});
+    await api.recordMovement({'operationId': 'two'});
+    api.offline = false;
+    expect(await api.syncOperations(), 1);
+    expect(api.sent, ['two']);
+    // Un second passage ne renvoie pas l'élément refusé.
+    expect(await api.syncOperations(), 1);
+    expect(api.sent, ['two']);
+    expect((await api.pendingOperations()).single['status'], 'rejected');
+  });
+
+  test('a rejected movement can be discarded from anywhere in the queue', () async {
+    final api = TestApi()
+      ..identifyOperator('a')
+      ..rejectIds.add('two');
+    for (final id in ['one', 'two', 'three']) {
+      await api.recordMovement({'operationId': id});
+    }
+    api.offline = false;
+    await api.syncOperations();
+    expect((await api.pendingOperations()).single['operationId'], 'two');
+    await api.discardRejected('two');
+    expect(await api.pendingOperations(), isEmpty);
+  });
+
+  test('a pending movement is still only discarded from the head', () async {
+    final api = TestApi()..identifyOperator('a');
+    await api.recordMovement({'operationId': 'one'});
+    await api.recordMovement({'operationId': 'two'});
+    await api.discardRejected('two');
+    expect((await api.pendingOperations()).length, 2);
+  });
 }

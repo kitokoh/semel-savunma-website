@@ -1,0 +1,98 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import { runStockBulletinWorker } from "./services/stock-bulletin-worker";
+
+const store = vi.hoisted(() => ({
+  readBulletinSchedule: vi.fn(),
+  listBulletinRecipients: vi.fn(),
+  buildBulletinSnapshot: vi.fn(),
+  recordBulletinRun: vi.fn(),
+  markBulletinScheduleRun: vi.fn(),
+  sendBulletinTo: vi.fn(),
+  bulletinOrigin: vi.fn(),
+}));
+
+vi.mock("./stock-bulletin-storage", () => ({
+  readBulletinSchedule: store.readBulletinSchedule,
+  listBulletinRecipients: store.listBulletinRecipients,
+  buildBulletinSnapshot: store.buildBulletinSnapshot,
+  recordBulletinRun: store.recordBulletinRun,
+  markBulletinScheduleRun: store.markBulletinScheduleRun,
+}));
+
+vi.mock("./services/stock-bulletin-send", () => ({
+  sendBulletinTo: store.sendBulletinTo,
+  bulletinOrigin: store.bulletinOrigin,
+}));
+
+const schedule = {
+  id: "sched-1",
+  schedule: { frequency: "weekly" as const, weekday: 0, hourUtc: 8 },
+  scope: { categories: [], references: [], showQuantities: true },
+  enabled: true,
+  nextRunAt: "2026-12-28T08:00:00.000Z",
+  lastRunAt: null,
+  lastSlotKey: null,
+  lastError: null,
+};
+
+const snapshot = {
+  generatedAt: "2026-12-28T08:00:00.000Z",
+  rows: [{ code: "STK-1", nsn: null, name: "Filtre", quantity: 3, url: "https://semelsavunma.com/fr/urun/STK-1" }],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  store.bulletinOrigin.mockReturnValue("https://semelsavunma.com");
+  store.readBulletinSchedule.mockResolvedValue(schedule);
+  store.listBulletinRecipients.mockResolvedValue([
+    { email: "a@example.test", locale: "fr", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form", unsubscribedAt: null, excluded: false },
+  ]);
+  store.buildBulletinSnapshot.mockResolvedValue(snapshot);
+  store.recordBulletinRun.mockResolvedValue({ id: "run-1" });
+  store.sendBulletinTo.mockResolvedValue({ sent: true, id: "msg-1" });
+});
+
+test("does nothing when the schedule is not due", async () => {
+  const result = await runStockBulletinWorker(new Date("2026-12-27T08:00:00.000Z"));
+  expect(result.ran).toBe(false);
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+});
+
+test("does nothing when the schedule is disabled", async () => {
+  store.readBulletinSchedule.mockResolvedValue({ ...schedule, enabled: false });
+  const result = await runStockBulletinWorker(new Date("2026-12-28T09:00:00.000Z"));
+  expect(result.ran).toBe(false);
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+});
+
+test("sends only to opted-in recipients and records the slot", async () => {
+  const result = await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(result).toEqual({ ran: true, sent: 1, failed: 0 });
+  expect(store.sendBulletinTo).toHaveBeenCalledOnce();
+  expect(store.sendBulletinTo.mock.calls[0][0].to).toBe("a@example.test");
+  expect(store.recordBulletinRun).toHaveBeenCalledOnce();
+  expect(store.markBulletinScheduleRun).toHaveBeenCalledOnce();
+});
+
+test("never sends twice for the same slot", async () => {
+  store.readBulletinSchedule.mockResolvedValue({ ...schedule, lastSlotKey: "weekly:2026-12-28T08" });
+  const result = await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(result.ran).toBe(false);
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+  expect(store.recordBulletinRun).not.toHaveBeenCalled();
+});
+
+test("skips when no recipient opted in", async () => {
+  store.listBulletinRecipients.mockResolvedValue([]);
+  const result = await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(result.ran).toBe(false);
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+  expect(store.markBulletinScheduleRun).toHaveBeenCalledWith(expect.objectContaining({ error: "BULLETIN_NO_RECIPIENTS" }));
+});
+
+test("counts failures without throwing", async () => {
+  store.sendBulletinTo.mockResolvedValue({ sent: false, reason: "provider_error" });
+  const result = await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(result).toEqual({ ran: true, sent: 0, failed: 1 });
+  expect(store.markBulletinScheduleRun).toHaveBeenCalledWith(expect.objectContaining({ error: "BULLETIN_PARTIAL:1" }));
+});
