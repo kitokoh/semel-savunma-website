@@ -88,9 +88,9 @@ const NAV_GROUPS: readonly NavGroup[] = [
     icon: Mail,
     items: [
       { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
-      { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
       { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
       { href: "/admin/emails", key: "adm.emailPreviews", icon: MailOpen },
+      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
@@ -101,7 +101,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
       { href: "/admin/commandes-clients", key: "adm.customerOrders", icon: ShoppingCart },
       { href: "/admin/parcours-commercial", key: "adm.commercialFlow", icon: ClipboardList },
       { href: "/admin/talepler", key: "adm.quotes", icon: ClipboardList },
-      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {
@@ -118,7 +117,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: "/admin/urunler", key: "adm.products", icon: Package },
       { href: "/admin/categories", key: "adm.categories", icon: FolderTree },
-      { href: "/admin/kkairis", key: "adm.kkairis", icon: RefreshCw },
       { href: "/admin/prix", key: "adm.prices", icon: Tag },
     ],
   },
@@ -148,14 +146,20 @@ const NAV_GROUPS: readonly NavGroup[] = [
   },
 ];
 
-const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items)];
+// Keep hidden legacy routes labelled in the sticky page header while removing
+// redundant/irrelevant destinations from the visible sidebar.
+const HIDDEN_NAV: readonly NavItem[] = [
+  { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
+  { href: "/admin/kkairis", key: "adm.kkairis", icon: RefreshCw },
+];
+const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items), ...HIDDEN_NAV];
 
 export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" | "button" | "metaKey" | "altKey" | "ctrlKey" | "shiftKey">) {
   return !event.defaultPrevented && event.button === 0 &&
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
-const primaryGroups = new Set<NavGroupKey>(["adm.navCommunication", "adm.navMain", "adm.navProspecting"]);
+const primaryGroups = new Set<NavGroupKey>();
 
 export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();

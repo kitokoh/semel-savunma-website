@@ -62,11 +62,13 @@ app.get("/api/health", async (c) => {
 });
 
 // Les APK restent hors du répertoire public ; chaque paquet a sa propre règle d'accès.
-function registerApkRoute(path: string, envKey: string, fallback: string, filename: string, audience: "admin" | "client") {
+function registerApkRoute(path: string, envKey: string, fallback: string, filename: string, audience: "admin" | "client" | "public") {
   app.on(["GET", "HEAD"], path, async (c) => {
-    const user = await authProvider().getSession(c);
-    if (!user) return c.json({ message: "Authentification requise." }, 401);
-    if (audience === "admin" ? user.role !== "admin" : user.role === "admin") return c.json({ message: "Accès refusé." }, 403);
+    if (audience !== "public") {
+      const user = await authProvider().getSession(c);
+      if (!user) return c.json({ message: "Authentification requise." }, 401);
+      if (audience === "admin" ? user.role !== "admin" : user.role === "admin") return c.json({ message: "Accès refusé." }, 403);
+    }
 
     const apkPath = process.env[envKey] ?? fallback;
     let file;
@@ -127,7 +129,7 @@ registerApkRoute(
   "MOBILE_CLIENT_APK_PATH",
   "/opt/semel/downloads/mobile/latest-client.apk",
   "semel-client-test.apk",
-  "client",
+  "public",
 );
 registerApkRoute(
   "/api/admin/mobile/client/latest.apk",
