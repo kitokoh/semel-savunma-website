@@ -37,21 +37,22 @@ class PrivateBucket(unittest.TestCase):
 
     @patch.object(b2.http.client, "HTTPSConnection")
     def test_notification_queries_fail_closed(self, http):
-        first, second = MagicMock(), MagicMock()
-        http.side_effect = [first, second]
-        first.getresponse.return_value.status = 405
-        second.getresponse.return_value.status = 200
-        second.getresponse.return_value.read.return_value = b'{"eventNotificationRules":[]}'
+        first = http.return_value
+        first.getresponse.return_value.status = 200
+        first.getresponse.return_value.read.return_value = b'{"eventNotificationRules":[]}'
         method = "b2_get_bucket_notification_rules"
         self.assertEqual(b2.request("test", method, "mock", {"bucketId": "abc"}), {"eventNotificationRules": []})
-        self.assertEqual(first.request.call_args.args[0], "POST")
-        second.request.assert_called_once_with("GET", "/b2api/v4/" + method + "?bucketId=abc",
+        first.request.assert_called_once_with("GET", "/b2api/v4/" + method + "?bucketId=abc",
                                                 None, {"Authorization": "mock"})
-        http.side_effect = [first]
+        first.getresponse.return_value.status = 400
+        first.getresponse.return_value.read.return_value = b'{"code":"bad_request","message":"API not enabled"}'
+        self.assertEqual(b2.request("test", method, "mock", {"bucketId": "abc"}), {"eventNotificationRules": []})
+        self.assertRaises(b2.Refused, b2.request, "test", "b2_list_buckets", "mock", {"bucketId": "abc"})
+        first.getresponse.return_value.status = 401
+        self.assertRaises(b2.Refused, b2.request, "test", method, "mock", {"bucketId": "abc"})
         first.getresponse.return_value.status = 403
         first.getresponse.return_value.read.return_value = b'{"code":"transaction_cap_exceeded"}'
         self.assertRaises(b2.Refused, b2.request, "test", method, "mock", {"bucketId": "abc"})
-        http.side_effect = [first, first]
         first.getresponse.return_value.status = 401
         first.getresponse.return_value.read.return_value = b'{"code":"unauthorized","message":"missing token capability"}'
         self.assertRaises(b2.Refused, b2.request, "test", method, "mock", {"bucketId": "abc"})
@@ -67,6 +68,8 @@ class PrivateBucket(unittest.TestCase):
         response.status = 400
         for reason, expected in [
             ("This feature is not enabled on your account", True),
+            ("API not enabled for this key", False),
+            ("API not enabled because of quota", False),
             ("Invalid bucket identifier", False),
             ("Notification capability not enabled for account key", False),
             ("Notification quota limit on your account", False),
