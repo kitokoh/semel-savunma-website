@@ -25,6 +25,13 @@ afterEach(() => {
 });
 
 
+test("the page names the scope and states who may read and edit", () => {
+  const html = renderToStaticMarkup(<AdminTerminology />);
+  expect(html).toContain(DICTIONARIES.fr["adm.qualityTitle"]);
+  expect(html).toContain("Tous les administrateurs peuvent consulter");
+  expect(html).toContain("cinq libellés autorisés");
+});
+
 test("six native language disclosures expose named controls and preserve privacy scope", () => {
   const html = renderToStaticMarkup(<AdminTerminology />);
   expect(html.match(/aria-expanded="false"/g)).toHaveLength(6);

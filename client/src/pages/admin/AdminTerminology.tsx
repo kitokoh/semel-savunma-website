@@ -10,6 +10,8 @@ import { explorationCopy } from "./admin-terminology-labels";
 
 const copy = {
   fr: {
+    heading: "Terminologie de l’interface et couverture des langues",
+    roles: "Tous les administrateurs peuvent consulter. Seul le super-administrateur peut modifier les cinq libellés autorisés.",
     purpose: "À quoi sert le lexique ?",
     description: "Le lexique harmonise les termes entre les langues à partir de traductions validées. Un terme inconnu reste dans sa langue d’origine. Il ne s’agit pas d’un contrôle qualité des produits.",
     languages: "Langues de l’interface",
@@ -17,6 +19,8 @@ const copy = {
     present: "textes présents", missing: "Clés manquantes", all: "Aucune clé manquante",
   },
   en: {
+    heading: "Interface terminology and language coverage",
+    roles: "All administrators can read this page. Only the super-admin can change the five allowed labels.",
     purpose: "What is the glossary for?",
     description: "The glossary keeps wording consistent across languages using approved translations. Unknown terms stay in their original language. This is not a product quality inspection.",
     languages: "Interface languages",
@@ -24,6 +28,8 @@ const copy = {
     present: "available strings", missing: "Missing keys", all: "No missing keys",
   },
   tr: {
+    heading: "Arayüz terminolojisi ve dil kapsamı",
+    roles: "Tüm yöneticiler sayfayı görüntüleyebilir. İzin verilen beş etiketi yalnızca süper yönetici değiştirebilir.",
     purpose: "Terim sözlüğü ne işe yarar?",
     description: "Terim sözlüğü, onaylı çevirilerle diller arasında tutarlılık sağlar. Bilinmeyen terimler özgün dilinde kalır. Bu, ürün kalite denetimi değildir.",
     languages: "Arayüz dilleri",
@@ -31,6 +37,8 @@ const copy = {
     present: "mevcut metin", missing: "Eksik anahtarlar", all: "Eksik anahtar yok",
   },
   ar: {
+    heading: "مصطلحات الواجهة وتغطية اللغات",
+    roles: "يستطيع جميع المشرفين الاطلاع على هذه الصفحة. لا يعدّل التسميات الخمس المسموح بها إلا المشرف الأعلى.",
     purpose: "ما وظيفة المسرد؟",
     description: "يوحّد المسرد المصطلحات بين اللغات باستخدام ترجمات معتمدة. تبقى المصطلحات غير المعروفة بلغتها الأصلية. هذا ليس فحصًا لجودة المنتجات.",
     languages: "لغات الواجهة",
@@ -38,6 +46,8 @@ const copy = {
     present: "نص متاح", missing: "المفاتيح المفقودة", all: "لا مفاتيح مفقودة",
   },
   ru: {
+    heading: "Терминология интерфейса и языковой охват",
+    roles: "Страница доступна для чтения всем администраторам. Менять пять разрешённых подписей может только суперадминистратор.",
     purpose: "Для чего нужен глоссарий?",
     description: "Глоссарий согласует термины на разных языках на основе утверждённых переводов. Незнакомые термины остаются на исходном языке. Это не проверка качества продукции.",
     languages: "Языки интерфейса",
@@ -45,6 +55,8 @@ const copy = {
     present: "доступных строк", missing: "Отсутствующие ключи", all: "Все ключи на месте",
   },
   uk: {
+    heading: "Термінологія інтерфейсу та мовне покриття",
+    roles: "Сторінка доступна для читання всім адміністраторам. Змінювати п’ять дозволених підписів може лише суперадміністратор.",
     purpose: "Для чого потрібен глосарій?",
     description: "Глосарій узгоджує терміни різними мовами за затвердженими перекладами. Невідомі терміни залишаються мовою оригіналу. Це не перевірка якості продукції.",
     languages: "Мови інтерфейсу",
@@ -150,14 +162,13 @@ export default function AdminTerminology() {
   const exploration = explorationCopy[locale];
   return <AdminShell>
     <div className="space-y-4">
-      <section className="space-y-1" aria-labelledby="terminology-title">
-        <h2 id="terminology-title" className="text-xl font-semibold text-paper">{DICTIONARIES[locale]["adm.qualityTitle"]}</h2>
-        <p className="text-sm text-paper/75">{DICTIONARIES[locale]["adm.qualitySub"]}</p>
-      </section>
-      <section aria-labelledby="terminology-purpose" className="rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5">
-        <h2 id="terminology-purpose" className="flex items-center gap-2 text-lg font-semibold">
+      <section aria-labelledby="terminology-title" className="rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5">
+        <h2 id="terminology-title" className="text-lg font-semibold">{DICTIONARIES[locale]["adm.qualityTitle"]}</h2>
+        <p className="mt-1 max-w-3xl text-sm text-paper/75">{DICTIONARIES[locale]["adm.qualitySub"]}</p>
+        <p className="mt-2 max-w-3xl text-sm font-medium text-sky-200">{labels.roles}</p>
+        <h3 id="terminology-purpose" className="mt-4 flex items-center gap-2 text-base font-semibold">
           <BookOpen size={18} aria-hidden="true" />{labels.purpose}
-        </h2>
+        </h3>
         <p className="mt-2 max-w-3xl text-sm text-paper/75">{labels.description}</p>
         <ul className="mt-3 flex flex-wrap gap-2">
           <li><a href={`#${TERMINOLOGY_EDITOR_ID}`}
