@@ -27,7 +27,7 @@ afterEach(() => {
 
 test("the page names the scope and states who may read and edit", () => {
   const html = renderToStaticMarkup(<AdminTerminology />);
-  expect(html).toContain("Terminologie de l’interface et couverture des langues");
+  expect(html).toContain(DICTIONARIES.fr["adm.qualityTitle"]);
   expect(html).toContain("Tous les administrateurs peuvent consulter");
   expect(html).toContain("cinq libellés autorisés");
 });

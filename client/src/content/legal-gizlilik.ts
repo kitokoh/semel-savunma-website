@@ -155,6 +155,7 @@ export const gizlilik: LegalDoc = {
     },
   ],
 
-  bodyEn,  bodyRu,
+  bodyEn,
+  bodyRu,
   bodyUk,
 };
