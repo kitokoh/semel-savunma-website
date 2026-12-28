@@ -40,11 +40,18 @@ on:
 permissions:
   contents: read
 
+# Supersede only older checks for the same pull request. Every push and
+# explicit release order retains its own group and its original safeguards.
+concurrency:
+  group: semel-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     outputs:
       apk: ${{ steps.detect.outputs.apk }}
+      ios: ${{ steps.apple.outputs.ios }}
       retained: ${{ steps.detect.outputs.retained }}
 
     steps:
@@ -132,6 +139,22 @@ jobs:
           APK_FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_android == true }}
           APK_REQUIRE_RETAIN: ${{ github.event_name == 'workflow_dispatch' && inputs.web_only == true }}
         run: node scripts/detect-apk-changes.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Check shared mobile changes and native iOS inputs
+        id: apple
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          APK: ${{ steps.detect.outputs.apk }}
+        run: |
+          set -euo pipefail
+          # The Android detector intentionally ignores mobile/ios. Always
+          # build both Apple flavors for manual runs or an unknown baseline.
+          ios=true
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && "$APK" == false && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+             git diff --quiet "$BEFORE" "$GITHUB_SHA" -- mobile/ .github/workflows/ci.yml; then
+            ios=false
+          fi
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
 
       - name: Verify Android deployment policy
         run: |
@@ -760,6 +783,8 @@ jobs:
 
   build-ios:
     name: Compiler iOS (sans signature)
+    needs: [build-and-test]
+    if: needs.build-and-test.outputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
