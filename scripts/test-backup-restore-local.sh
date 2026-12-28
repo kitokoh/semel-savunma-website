@@ -120,7 +120,7 @@ MOCK
 cat > "$t/bin/rclone" <<'MOCK'
 #!/bin/bash
 set -Eeuo pipefail
-[[ "$*" == 'size semel-b2:test-backup --json' ]]
+[[ "$*" == 'size semel-b2:test-backup --b2-versions --json' ]]
 printf '{"bytes":%s}\n' "$(du -sb -- "$TEST/repos" | cut -f1)"
 MOCK
 chmod 700 "$t/bin/"*
@@ -128,6 +128,7 @@ chmod 700 "$t/bin/"*
 # Exercise the production script unchanged except for the /opt/semel test root.
 sed "s|/opt/semel|$t/semel|g" "$repo/scripts/backup-production.sh" > "$t/runner.sh"
 sed "s|/opt/semel|$t/semel|g" "$repo/scripts/check-backup-freshness.py" > "$release/scripts/check-backup-freshness.py"
+printf '%s\n' 'import sys' 'sys.exit(0 if sys.argv[1:] == ["test-backup"] else 1)' > "$release/scripts/check-b2-private.py"
 export PATH="$t/bin:$PATH"
 bash "$t/runner.sh" || {
   [[ ! -f "$t/semel/backup/last-run.log" ]] || cat "$t/semel/backup/last-run.log" >&2

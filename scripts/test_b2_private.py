@@ -1,0 +1,109 @@
+"""Synthetic requests only. Never contact a provider from tests."""
+import importlib.util
+from pathlib import Path
+import unittest
+
+spec = importlib.util.spec_from_file_location("b2", Path(__file__).with_name("check-b2-private.py"))
+b2 = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(b2)
+
+
+class PrivateBucket(unittest.TestCase):
+    def setUp(self):
+        self.config = {"semel-b2": {"type": "b2", "account": "test", "key": "synthetic"}}
+        self.allowed = {"buckets": [{"name": "test-bucket", "id": "1"}],
+                        "capabilities": ["listBuckets", "listFiles", "readFiles", "writeFiles", "deleteFiles"]}
+        self.bucket = {"bucketType": "allPrivate", "bucketName": "test-bucket", "bucketId": "1"}
+        self.endpoint = "https://api001.backblazeb2.com"
+        self.calls = []
+
+    def call(self, host, method, auth, payload=None):
+        self.calls.append(method)
+        if method == "b2_authorize_account":
+            self.assertEqual(host, "api.backblazeb2.com")
+            return {"accountId": "2", "authorizationToken": "synthetic-token",
+                    "apiInfo": {"storageApi": {"allowed": self.allowed, "apiUrl": self.endpoint}}}
+        self.assertEqual((host, method), ("api001.backblazeb2.com", "b2_list_buckets"))
+        self.assertEqual(payload, {"accountId": "2", "bucketId": "1"})
+        return {"buckets": [self.bucket]}
+
+    def verify(self):
+        b2.check("test-bucket", self.config, self.call)
+
+    def test_private_bucket(self):
+        self.verify()
+        self.assertEqual(self.calls, ["b2_authorize_account", "b2_list_buckets"])
+
+    def test_public_bucket(self):
+        self.bucket["bucketType"] = "allPublic"
+        self.assertRaises(ValueError, self.verify)
+
+    def test_unrestricted_key(self):
+        self.allowed["buckets"] = None
+        self.assertRaises(ValueError, self.verify)
+
+    def test_wrong_bucket(self):
+        self.bucket["bucketId"] = "3"
+        self.assertRaises(ValueError, self.verify)
+
+    def test_admin_key(self):
+        self.allowed["capabilities"].append("writeKeys")
+        self.assertRaises(ValueError, self.verify)
+
+    def test_missing_permission(self):
+        self.allowed["capabilities"].remove("listBuckets")
+        self.assertRaises(ValueError, self.verify)
+
+    def test_pinned_console_only(self):
+        pin = "a" * 24
+        self.allowed["buckets"][0]["id"] = self.bucket["bucketId"] = pin
+        self.allowed["capabilities"].extend([
+            "readBucketEncryption", "readBucketNotifications", "readBucketReplications",
+            "writeBuckets", "writeBucketNotifications", "listAllBucketNames", "shareFiles"])
+        self.bucket.update(lifecycleRules=[], defaultServerSideEncryption={
+            "isClientAuthorizedToRead": True, "value": {"mode": "SSE-B2", "algorithm": "AES256"}})
+        events = []
+
+        def query(host, method, auth, payload=None):
+            if method == "b2_authorize_account":
+                return self.call(host, method, auth)
+            if method == "b2_list_buckets":
+                self.assertEqual(payload["bucketId"], pin)
+                return {"buckets": [self.bucket]}
+            self.assertEqual(method, "b2_get_bucket_notification_rules")
+            self.assertEqual(payload, {"bucketId": pin})
+            return {"eventNotificationRules": events}
+
+        def validate(identity=pin):
+            b2.check("test-bucket", self.config, query, console_id=identity)
+
+        validate()
+        for identity in (None, "", "b"*24):
+            self.assertRaises(ValueError, validate, identity)
+        for capability in ("writeKeys", "deleteBuckets", "bypassGovernance", "unknown"):
+            self.allowed["capabilities"].append(capability)
+            self.assertRaises(ValueError, validate)
+            self.allowed["capabilities"].pop()
+        for key, value in (("bucketType", "allPublic"), ("defaultServerSideEncryption", {}),
+                           ("replicationConfiguration", {"value": {"asReplicationSource": True}}),
+                           ("lifecycleRules", [{"daysFromUploadingToHiding": 1}])):
+            before = dict(self.bucket)
+            self.bucket[key] = value
+            self.assertRaises(ValueError, validate)
+            self.bucket = before
+        events.append({"isEnabled": True})
+        self.assertRaises(ValueError, validate)
+
+    def test_wrong_host(self):
+        self.endpoint += ".example.org"
+        self.assertRaises(ValueError, self.verify)
+        self.assertEqual(self.calls, ["b2_authorize_account"])
+
+    def test_custom_endpoint(self):
+        self.config["semel-b2"]["endpoint"] = "https://example.org"
+        self.assertRaises(ValueError, self.verify)
+        self.assertFalse(self.calls)
+
+
+if __name__ == "__main__":
+    unittest.main()

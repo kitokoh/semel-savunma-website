@@ -73,9 +73,9 @@ class StorageGuard(unittest.TestCase):
                  ["release", active, history[0][1], 11, "2026-12-19T14:00:00Z", "success"]]
         for event, sha, _, run, _, _ in runs:
             if event == "release":
-                receipt = base64.b64encode(("SEMEL_ACTIVATED=" + sha).encode()).decode()
-                pointer = base64.b64encode(("/opt/semel/releases/" + sha).encode()).decode()
-                logs[run] = line("SEMEL_ACTIVATED_B64=" + receipt) + "\n" + line("ACTIVE_RELEASE_B64=" + pointer)
+                legacy_receipt = base64.b64encode(("SEMEL_ACTIVATED=" + sha).encode()).decode()
+                legacy_pointer = base64.b64encode(("/opt/semel/releases/" + sha).encode()).decode()
+                logs[run] = line("SEMEL_ACTIVATED_B64=" + legacy_receipt) + "\n" + line("ACTIVE_RELEASE_B64=" + legacy_pointer)
         def fetch(run):
             self.assertLessEqual(run, 7)
             return logs.get(run, "legacy")

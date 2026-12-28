@@ -12,6 +12,10 @@ ln -s "$root/releases/0000000000000000000000000000000000000000" "$root/current"
 sed "s|/opt/semel|$root|g" "$repo/scripts/backup-production.sh" > "$test_root/runner.sh"
 # Same isolated root for snapshot path validation.
 sed "s|/opt/semel|$root|g" "$repo/scripts/check-backup-freshness.py" > "$root/current/scripts/check-backup-freshness.py"
+cat > "$root/current/scripts/check-b2-private.py" <<'PY'
+import os, sys
+sys.exit(0 if sys.argv[1:] == ["test-backup"] and os.environ["TEST_METADATA"] != "public" else 1)
+PY
 cat > "$root/backup/config.sh" <<'CONFIG'
 B2_CAPS_CONFIRMED=1
 B2_BACKUP_BUCKET=test-backup
@@ -74,7 +78,7 @@ MOCK
 cat > "$test_root/bin/rclone" <<'MOCK'
 #!/bin/bash
 set -eu
-[[ "$*" == 'size semel-b2:test-backup --json' ]]
+[[ "$*" == 'size semel-b2:test-backup --b2-versions --json' ]]
 printf '{"bytes":%s}\n' "$TEST_B2_USED"
 MOCK
 cat > "$test_root/bin/restic" <<'MOCK'
@@ -156,6 +160,10 @@ grep -q "status = 'failed', reason = 'setup'" "$log"
 ! grep -q '^restic ' "$log"
 cp "$test_root/default-config" "$root/backup/config.sh"
 
+run 1 t f 0 f public
+grep -q "status = 'failed', reason = 'setup'" "$log"
+! grep -Eq '^(restic|dump) ' "$log"
+
 run 0 f f 0 f
 grep -q "status = 'skipped', reason = 'paused'" "$log"
 [[ "$(grep -c '^restic cat ' "$log")" == 2 ]]
@@ -229,4 +237,15 @@ grep -q '"paired_utc_days_last_30":1' "$output"
 grep -q 'restauration à vérifier séparément' "$output"
 tags="$(sed -n 's/^restic backup .* --tag \([^ ]*\) .*/\1/p' "$log" | sort -u)"
 [[ "$tags" =~ ^semel-[0-9]{8}T[0-9]{6}Z$ ]]
+read -r saved_tag saved_path < "$root/backup/last-pair"
+[[ "$saved_tag" == "$tags" && "$saved_path" =~ ^run\.[A-Za-z0-9]{8}$ ]]
+mkdir "$test_root/restore-evidence"
+(
+  cd "$test_root/restore-evidence"
+  printf 'app-dump\n' > postgresql.dump
+  printf 'blob-dump\n' > media-blobs.dump
+  sha256sum --check --status "$root/backup/last-pair.sha256"
+  printf 'corruption\n' >> media-blobs.dump
+  if sha256sum --check --status "$root/backup/last-pair.sha256"; then exit 1; fi
+)
 printf '%s\n' 'PASS: 15 synthetic orchestration scenarios; verified current pair before/after retention, 30-day coverage, and failure/pause guards.'

@@ -1,0 +1,110 @@
+"""Read-only B2 preflight. No credential or provider response goes to the log."""
+import base64
+import configparser
+import http.client
+import json
+import os
+import re
+import sys
+
+
+class Refused(ValueError):
+    """Fixed public diagnostic, never include provider-supplied text."""
+
+
+def request(host, method, authorization, payload=None):
+    connection = http.client.HTTPSConnection(host, timeout=15)
+    try:
+        body = json.dumps(payload).encode() if payload is not None else None
+        path = "/b2api/v4/" + method
+        if method == "b2_get_bucket_notification_rules":
+            path += "?bucketId=" + payload["bucketId"]
+            body = None
+        connection.request("POST" if body else "GET", path, body,
+                           {"Authorization": authorization, "Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise Refused("authorization" if method == "b2_authorize_account"
+                          else "notification_rules" if method == "b2_get_bucket_notification_rules" else "bucket_lookup")
+        return json.loads(response.read(1024 * 1024))
+    finally:
+        connection.close()
+
+
+def check(name, config, call=request, *, console_id=None):
+    remote = config["semel-b2"]
+    # Require the same unambiguous native B2 target for both clients.
+    if remote["type"] != "b2" or set(remote) != {"type", "account", "key"}:
+        raise ValueError("Unexpected B2 configuration")
+    if not remote["account"] or not remote["key"]:
+        raise ValueError("Empty B2 credentials")
+    basic = base64.b64encode((remote["account"] + ":" + remote["key"]).encode()).decode()
+    account = call("api.backblazeb2.com", "b2_authorize_account", "Basic " + basic)
+    storage = account["apiInfo"]["storageApi"]
+    allowed = storage["allowed"]
+    buckets = allowed["buckets"]
+    if (not isinstance(buckets, list) or len(buckets) != 1 or buckets[0]["name"] != name
+            or not buckets[0]["id"] or allowed.get("namePrefix")):
+        raise Refused("bucket_scope")
+    capabilities = set(allowed["capabilities"])
+    if not {"listBuckets", "listFiles", "readFiles", "writeFiles", "deleteFiles"} <= capabilities:
+        raise Refused("permissions")
+    # Standard console keys can include bucket settings. Only allow this
+    # profile when explicitly pinned to a single operator-approved bucket ID.
+    permitted = {"listBuckets", "readBuckets", "listFiles", "readFiles", "writeFiles", "deleteFiles",
+                 "readBucketEncryption", "readBucketLifecycleRules", "readBucketLogging",
+                 "readBucketNotifications", "readBucketReplications"}
+    if console_id is not None:
+        if (not re.fullmatch(r"[a-f0-9]{24}", console_id) or buckets[0]["id"] != console_id
+                or not {"readBucketEncryption", "readBucketNotifications", "readBucketReplications"} <= capabilities):
+            raise Refused("console_scope")
+        permitted.update({"listAllBucketNames", "shareFiles", "writeBuckets", "writeBucketLogging",
+                          "writeBucketEncryption", "writeBucketLifecycleRules",
+                          "writeBucketNotifications", "writeBucketReplications"})
+    if capabilities - permitted:
+        raise Refused("extra_permissions")
+    # Do not send a temporary authorization token to arbitrary URLs or redirects.
+    match = re.fullmatch(r"https://(api[0-9]*\.backblazeb2\.com)", storage["apiUrl"])
+    if not match or not account["authorizationToken"]:
+        raise Refused("storage_endpoint")
+    target = call(match[1], "b2_list_buckets", account["authorizationToken"],
+                  {"accountId": account["accountId"], "bucketId": buckets[0]["id"]})["buckets"]
+    if (len(target) != 1 or target[0]["bucketId"] != buckets[0]["id"]
+            or target[0]["bucketName"] != name or target[0]["bucketType"] != "allPrivate"):
+        raise Refused("not_private")
+    if console_id is not None:
+        bucket = target[0]
+        enc = bucket.get("defaultServerSideEncryption") or {}
+        if (enc.get("isClientAuthorizedToRead") is not True
+                or enc.get("value") != {"mode": "SSE-B2", "algorithm": "AES256"}):
+            raise Refused("encryption")
+        if bucket.get("lifecycleRules") != []:
+            raise Refused("lifecycle")
+        repl = bucket.get("replicationConfiguration")
+        if repl and (repl.get("isClientAuthorizedToRead") is not True or repl.get("value")):
+            raise Refused("replication")
+        rules = call(match[1], "b2_get_bucket_notification_rules", account["authorizationToken"],
+                     {"bucketId": console_id})
+        if rules.get("eventNotificationRules") != []:
+            raise Refused("outbound_events")
+
+
+def main():
+    try:
+        if any(k.startswith(("RCLONE_CONFIG_SEMEL_B2_", "RCLONE_B2_")) for k in os.environ):
+            raise ValueError("Unexpected remote override")
+        config = configparser.ConfigParser(interpolation=None)
+        with open(os.environ["RCLONE_CONFIG"], encoding="utf-8") as stream:
+            config.read_file(stream)
+        check(sys.argv[1], config, console_id=os.environ.get("SEMEL_B2_CONSOLE_ID"))
+    except Refused as why:
+        print("STEP refused_" + str(why))
+        return 1
+    except Exception:
+        print("STEP refused_configuration_or_network")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

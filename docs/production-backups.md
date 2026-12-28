@@ -24,9 +24,10 @@ de restauration distincte.
 
 - Backblaze B2 : deux dépôts Restic séparés dans un bucket privé dédié,
   database et media, sous un compte indépendant du VDS. Le workflow
-  bloque l'envoi si l'espace visible et la marge dépassent le seuil
-  conservateur configuré (8,5 Go par défaut). Ce contrôle ne couvre ni
-  les versions masquées, ni les autres buckets, ni les opérations ou
+  compte les versions précédentes avec `rclone size --b2-versions` et
+  réserve deux fois le volume temporaire avant l’envoi. Il bloque
+  au-delà du seuil configuré (8,5 Go par défaut). Ce contrôle ne couvre
+  ni les transferts inachevés, ni les autres buckets, ni les opérations ou
   téléchargements. Avant d'activer, vérifier les plafonds disponibles
   côté B2, les règles de versions masquées et les alertes. Ne pas
   activer de facturation au-delà du quota sans accord.
@@ -116,6 +117,38 @@ Références : [tarifs](https://www.backblaze.com/cloud-storage/pricing),
 indépendants de B2 et s’entendent par compte. L’actuel workflow ne vérifie
 pas indépendamment le plafond R2. Garder le miroir désactivé tant que son
 coût nul n’est pas contrôlé séparément. Voir [tarifs et quotas R2](https://developers.cloudflare.com/r2/pricing/).
+
+## Préparer B2 privé sans engager de dépense
+
+Conserver la programmation désactivée pendant la préparation. Vérifier les
+[conditions tarifaires B2](https://www.backblaze.com/cloud-storage/pricing)
+et les [plafonds du compte](https://www.backblaze.com/docs/cloud-storage-data-caps-and-alerts).
+Ne pas rattacher de moyen de paiement. Si le compte existant peut déjà être
+facturé, ne lancer aucune opération tant que le plafond sans dépense n’est
+pas assuré. Ne pas activer de notifications sortantes B2 de classe D.
+
+Créer un compartiment réservé aux sauvegardes avec visibilité privée.
+La clé doit être limitée à ce seul compartiment, sans préfixe, avec
+`listBuckets`, `listFiles`, `readFiles`, `writeFiles` et `deleteFiles`.
+Ne fournir aucun droit d'administration des clés ou des compartiments.
+Utiliser dans `rclone.conf` la section `[semel-b2]` avec seulement `type = b2`,
+`account` (identifiant de la clé) et `key` (clé d’application). Ne jamais
+enregistrer ces valeurs dans le dépôt ou les tickets.
+
+Le contrôle en lecture seule vérifie la [portée de la clé](https://www.backblaze.com/apidocs/b2-authorize-account)
+puis le [type du compartiment](https://www.backblaze.com/apidocs/b2-list-buckets)
+avant d’exporter les données. Il exige `allPrivate`. Il ne mesure pas le
+plafond du compte. Pour le lancer seul sur le VDS une fois les fichiers
+privés installés et le coût contrôlé, utiliser le nom réel du compartiment.
+
+```bash
+RCLONE_CONFIG=/opt/semel/backup/rclone.conf python3 -I /opt/semel/current/scripts/check-b2-private.py NOM_DU_BUCKET
+```
+
+Le code retour zéro confirme la cible uniquement. Vérifier à part les
+versions conservées, le volume réel à protéger et le coût de récupération.
+Le contrôle en ligne nécessite une version déployée contenant les deux
+scripts de vérification. Aucun envoi ne démarre en leur absence.
 
 ## Mise en service
 

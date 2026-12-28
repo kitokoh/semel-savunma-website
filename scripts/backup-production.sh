@@ -71,10 +71,17 @@ for provider in "${providers[@]}"; do
   [[ "$MEDIA_SOURCE" != "semel-source:$bucket" && "$MEDIA_SOURCE" != "semel-source:$bucket/"* ]]
 done
 [[ -z "$MEDIA_SOURCE" || ( "$MEDIA_SOURCE" == semel-source:* && "$MEDIA_SOURCE" != semel-source: ) ]]
-# The paired metadata verifier must be present in the deployed release.
-# An old release cannot silently proceed to upload/prune with a new workflow.
-verifier="$release/scripts/check-backup-freshness.py"
+# The independent runner and both checks travel together; legacy/manual
+# invocations still require both verifiers in the application release.
+helpers="$release/scripts"
+if [[ -L /opt/semel/backup/active ]]; then
+  helpers="$(realpath -e /opt/semel/backup/active)"
+  [[ "$helpers" =~ ^/opt/semel/backup/kit\.[a-zA-Z0-9]{8}$ && -O "$helpers" ]]
+fi
+verifier="$helpers/check-backup-freshness.py"
 [[ -f "$verifier" && ! -L "$verifier" ]]
+private_check="$helpers/check-b2-private.py"
+[[ -f "$private_check" && ! -L "$private_check" ]]
 for program in docker flock python3 rclone restic; do
   command -v "$program" >/dev/null
 done
@@ -86,6 +93,7 @@ flock -n 9 || { reason=run_failed; echo "Une sauvegarde est déjà en cours." >&
 # All provider messages are private on the VDS, not in a public Actions log.
 work="$(mktemp -d /opt/semel/backup/run.XXXXXXXX)"
 exec 2>"$work/private.log"
+python3 -I "$private_check" "$B2_BACKUP_BUCKET"
 datasets=(database media)
 for provider in "${providers[@]}"; do
   for dataset in "${datasets[@]}"; do
@@ -152,9 +160,9 @@ if [[ -n "$MEDIA_SOURCE" ]]; then
 fi
 [[ "$(realpath -e /opt/semel/current)" == "$release" ]] || { echo "La version active a changé pendant la copie." >&2; exit 1; }
 
-# Guardrail on visible bytes of this bucket; provider caps remain necessary.
+# Include previous versions hidden by B2. Account-wide caps are still required.
 # Allow room for a new full staging volume and for repository maintenance.
-b2_used="$(rclone size "semel-b2:$B2_BACKUP_BUCKET" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["bytes"])')"
+b2_used="$(rclone size "semel-b2:$B2_BACKUP_BUCKET" --b2-versions --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["bytes"])')"
 staged="$(du -sb -- "$work" | cut -f1)"
 [[ "$b2_used" =~ ^[0-9]{1,12}$ && "$staged" =~ ^[0-9]{1,12}$ ]]
 if (( b2_used + 2 * staged > MAX_B2_BYTES )); then
@@ -213,6 +221,14 @@ for provider in "${providers[@]}"; do
 done
 # Re-read metadata after retention. This is not a restore or content-integrity proof.
 verify_pairs apres-retention
+# Keep evidence outside both repositories for a byte-for-byte restore test.
+(
+  cd "$work"
+  sha256sum database/postgresql.dump media/media-blobs.dump | sed -E 's@  (database|media)/@  @' > pair.sha256
+  printf '%s %s\n' "$run_tag" "${work##*/}" > pair
+  mv -T pair.sha256 ../last-pair.sha256
+  mv -T pair ../last-pair
+)
 result=success
 reason=
 printf 'Métadonnées des paires vérifiées après rétention ; restauration à vérifier séparément.\n'
