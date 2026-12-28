@@ -49,7 +49,7 @@ trap 'exit 143' TERM
 export TEST="$t" HOME="$t/home" XDG_CACHE_HOME="$t/cache"
 export PGHOST="$t/sock" PGPORT=52781 PGUSER=postgres PGDATABASE=fixture
 release="$t/semel/releases/0000000000000000000000000000000000000000"
-mkdir -p -- "$PGHOST" "$HOME" "$XDG_CACHE_HOME" "$t/bin" "$t/repos" "$t/semel/backup" "$release"
+mkdir -p -- "$PGHOST" "$HOME" "$XDG_CACHE_HOME" "$t/bin" "$t/repos" "$t/semel/backup" "$release/scripts"
 ln -s -- "$release" "$t/semel/current"
 
 "$PGBIN/initdb" -D "$t/pgdata" -U postgres --auth-local=trust --auth-host=reject >/dev/null
@@ -108,9 +108,11 @@ MOCK
 cat > "$t/bin/restic" <<'MOCK'
 #!/bin/bash
 set -Eeuo pipefail
+flags=()
+if [[ "$1" == --no-lock && "$2" == --no-cache ]]; then flags=("$1" "$2"); shift 2; fi
 [[ "$1" == -r && "$2" =~ ^rclone:semel-b2:test-backup/(database|media)$ ]]
 kind="${BASH_REMATCH[1]}"
-exec "$RESTIC_REAL" -r "$TEST/repos/$kind" "${@:3}"
+exec "$RESTIC_REAL" "${flags[@]}" -r "$TEST/repos/$kind" "${@:3}"
 MOCK
 cat > "$t/bin/rclone" <<'MOCK'
 #!/bin/bash
@@ -122,6 +124,7 @@ chmod 700 "$t/bin/"*
 
 # Exercise the production script unchanged except for the /opt/semel test root.
 sed "s|/opt/semel|$t/semel|g" "$repo/scripts/backup-production.sh" > "$t/runner.sh"
+sed "s|/opt/semel|$t/semel|g" "$repo/scripts/check-backup-freshness.py" > "$release/scripts/check-backup-freshness.py"
 export PATH="$t/bin:$PATH"
 bash "$t/runner.sh" || {
   [[ ! -f "$t/semel/backup/last-run.log" ]] || cat "$t/semel/backup/last-run.log" >&2

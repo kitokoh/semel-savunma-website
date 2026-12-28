@@ -142,7 +142,11 @@ coût nul n’est pas contrôlé séparément. Voir [tarifs et quotas R2](https:
    Répéter pour le miroir uniquement s'il est activé. Ne pas ajouter
    d’expiration automatique sur les objets actifs Restic : les instantanés
    partagent des objets. Restic conserve 30 jours et au moins le dernier
-   instantané. La purge ne s’exécute qu’après réussite des écritures.
+   instantané. Pour le seul hôte Restic `semel-production`, la purge ne
+   s’exécute qu’après réussite de toutes les écritures **et** vérification
+   des métadonnées de la paire du jour dans chaque dépôt configuré. Une
+   paire absente, partielle, ambiguë ou ancienne bloque toute purge.
+   Un autre hôte Restic n’est pas ciblé par cette politique.
 5. Configurer le secret GitHub VPS_BACKUP_SSH_PRIVATE_KEY et utiliser les
    paramètres existants VPS_HOST, VPS_USER, VPS_SSH_PORT et VPS_KNOWN_HOSTS.
    Ne pas réutiliser la clé de déploiement. Restreindre la clé dédiée et ne
@@ -173,6 +177,11 @@ administrateurs ; seul le super-administrateur peut activer ou mettre en
 pause. La migration doit être appliquée avant le premier essai du workflow.
 Le réglage démarre en pause. Le serveur signale la date de son dernier
 contrôle et chaque exécution, sans exposer les journaux bruts ni les clés.
+La vue de statut distingue aussi un dernier échec, une exécution ignorée,
+une exécution ouverte depuis au moins 2 h, et un succès datant d’au moins
+36 h. Elle s’appuie sur le registre local, pas sur un exercice de
+restauration. Une exécution échouée plus récente ne peut pas être masquée
+par un succès antérieur. Pause et absence de succès restent explicites.
 
 Après avoir vérifié le compte B2, les versions masquées et les plafonds,
 définir B2_CAPS_CONFIRMED=1 dans config.sh. La variable GitHub
@@ -181,6 +190,14 @@ au serveur. Le premier essai manuel contrôle les dépôts en lecture seule
 et doit s'afficher « Non exécutée / Programmation en pause ». Après ce
 contrôle, activer la sauvegarde dans l’administration, lancer un nouvel
 essai et vérifier « Terminée » ainsi qu’une restauration hors production.
+Le script vérifie la paire du jour par identifiant de dépôt distinct,
+balise commune, horodatage et dossier de staging identique avant de purger,
+puis relit les métadonnées après la rétention. La sortie du workflow affiche
+le nombre de jours UTC distincts avec une paire dans les 30 derniers jours
+calendaires, pas un nombre de données restaurables. Le contrôle n'effectue
+ni téléchargement du contenu de sauvegarde ni exercice de restauration.
+Si l'ancienne version déployée ne contient pas encore le vérificateur, le
+script échoue avant tout transfert et toute purge.
 Mettre en pause arrête les futurs transferts ; une copie dont le transfert
 a déjà commencé n’est pas interrompue. Les détails techniques sont sur le
 VDS dans /opt/semel/backup/last-run.log ; ne pas publier ce fichier.
@@ -192,9 +209,13 @@ Depuis un poste de développement Linux, exécuter
 d’orchestration avec une racine temporaire et des commandes Docker,
 rclone et Restic simulées. Il ne lit aucun secret, n’utilise ni le VDS
 ni le compte B2, et ne transfère aucune donnée. Il vérifie notamment les
-deux points d’arrêt par la pause, les gardes de stockage externe et de
-budget, l’absence de purge après l’échec d’un transfert, la balise commune
-et le passage des paramètres de rétention de 30 jours à Restic.
+points d’arrêt par la pause, les gardes de stockage externe et de
+budget, l’absence de purge après l’échec d’un transfert, la balise commune,
+le refus d'une paire manquante, ancienne, incohérente ou
+non vérifiable (y compris pour un miroir), ainsi que l'ordre de contrôle
+avant et après la rétention de 30 jours. Exécuter aussi
+`python3 -B scripts/test_backup_freshness.py` pour les cas limites des
+métadonnées synthétiques.
 
 Ce test ne valide ni PostgreSQL ni la restauration Restic de bout en bout.
 Avant la mise en service, exécuter également un exercice complet avec une
