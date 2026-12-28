@@ -848,9 +848,9 @@ export function acceptedOfferLines<T>(lines: T[]): T[] {
  * au prorata du sous-total retenu quand une partie des lignes est refusée, et
  * reprise telle quelle quand toutes les lignes sont retenues.
  */
-export function acceptedOrderTotals(
+export function acceptedOrderTotals<T extends { unitPrice: string; quantity: number; decision?: string | null }>(
   offer: { subtotal: string; shippingAmount?: string | null; taxAmount?: string | null },
-  allLines: Array<{ unitPrice: string; quantity: number; decision?: string | null }>,
+  allLines: T[],
 ) {
   const retained = acceptedOfferLines(allLines);
   const acceptedSubtotal = retained.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
