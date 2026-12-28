@@ -106,7 +106,8 @@ test("address book lists, qualifies, and exports VDS test contacts without touch
   const csv = 'email,status,category\r\nfixture@example.com,reviewed,administrative\r\n';
   const realEpochMilliseconds = 1_798_089_200_123;
   const source = {email,status:"new",category:"general",first_seen:realEpochMilliseconds,
-    received:realEpochMilliseconds,sent:null};
+    received:realEpochMilliseconds,sent:null,relationship:"unknown",source:"mail_observed",
+    last_seen:null,received_count:null,sent_count:null};
   const request = (_options:unknown, callback:(incoming:Readable)=>void) => {
     const req = Object.assign(new EventEmitter(), {
       setTimeout:()=>req,
@@ -129,14 +130,14 @@ test("address book lists, qualifies, and exports VDS test contacts without touch
     expect(await admin.contactsCreate({email:" Fixture@Example.COM "})).toEqual({created:true});
     await expect(admin.contactsCreate({email:"bad address"})).rejects.toMatchObject({code:"BAD_REQUEST"});
     expect(await admin.contactsList({q:"fixture",state:"active",category:"general"})).toEqual({data:[source],has_more:false});
-    expect(await admin.contactsUpdate({email,status:"reviewed",category:"administrative"})).toEqual({ok:true});
-    await expect(admin.contactsUpdate({email:"missing@example.com",status:"reviewed",category:"other"})).rejects.toMatchObject({code:"NOT_FOUND"});
+    expect(await admin.contactsUpdate({email,status:"reviewed",category:"administrative",relationship:"customer"})).toEqual({ok:true});
+    await expect(admin.contactsUpdate({email:"missing@example.com",status:"reviewed",category:"other",relationship:"unknown"})).rejects.toMatchObject({code:"NOT_FOUND"});
     expect(await admin.contactsExport({q:"fixture",state:"reviewed",category:"administrative"})).toEqual({csv});
     expect(actions).toEqual([
       {action:"contactsCreate",email:"fixture@example.com"},
       {action:"contactsList",q:"fixture",state:"active",category:"general"},
-      {action:"contactsUpdate",email,status:"reviewed",category:"administrative"},
-      {action:"contactsUpdate",email:"missing@example.com",status:"reviewed",category:"other"},
+      {action:"contactsUpdate",email,status:"reviewed",category:"administrative",relationship:"customer"},
+      {action:"contactsUpdate",email:"missing@example.com",status:"reviewed",category:"other",relationship:"unknown"},
       {action:"contactsExport",q:"fixture",state:"reviewed",category:"administrative"},
     ]);
     expect(vi.mocked(outboundFetch).mock.calls.length).toBe(externalCalls);

@@ -47,6 +47,67 @@ class MailTests(unittest.TestCase):
                 self.call("contactsCreate", email=invalid)
         self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 1)
 
+    def test_history_import_preview_deduplicates_and_never_changes_existing_contacts(self):
+        existing = "existing@example.com"
+        self.call("contactsCreate", email=existing)
+        before = self.call("contactsList", state="all")["data"][0]
+        source = ('email,first_seen_utc,last_seen_utc,last_received_utc,last_sent_utc,received_headers,sent_headers,qualification\n'
+                  'NEW@example.com,2026-01-01T00:00:00Z,2026-01-10T00:00:00Z,2026-01-08T00:00:00Z,2026-01-09T00:00:00Z,4,2,à examiner\n'
+                  'new@example.com,2026-01-02T00:00:00Z,2026-01-12T00:00:00Z,2026-01-11T00:00:00Z,2026-01-09T00:00:00Z,5,3,à examiner\n'
+                  'existing@example.com,2025-01-01T00:00:00Z,,,,1,0,à examiner\n'
+                  'info@semelsavunma.com.tr,,,,,,,à examiner\n')
+        preview = self.call("contactsImportPreview", name="old-contacts.csv", content=source)
+        self.assertEqual((preview["total"], preview["new"], preview["existing"], preview["invalid"], preview["duplicates"]),
+                         (2, 1, 1, 1, 1))
+        self.assertEqual(self.db.execute("select count(*) from contact_import_batches").fetchone()[0], 0)
+        result = self.call("contactsImport", name="old-contacts.csv", content=source, actor="admin-fixture")
+        self.assertEqual(result["new"], 1)
+        self.assertTrue(result["batch_id"])
+        rows = {row["email"]: row for row in self.call("contactsList", state="all")["data"]}
+        self.assertEqual(set(rows), {existing, "new@example.com"})
+        self.assertEqual(rows[existing]["first_seen"], before["first_seen"])
+        self.assertEqual(rows["new@example.com"]["source"], "history_import")
+        self.assertEqual(rows["new@example.com"]["relationship"], "unknown")
+        self.assertEqual(rows["new@example.com"]["last_seen"], mail.import_timestamp("2026-01-12T00:00:00Z"))
+        self.assertEqual(rows["new@example.com"]["received"], mail.import_timestamp("2026-01-11T00:00:00Z"))
+        self.assertEqual(rows["new@example.com"]["sent"], mail.import_timestamp("2026-01-09T00:00:00Z"))
+        self.assertEqual((rows["new@example.com"]["received_count"], rows["new@example.com"]["sent_count"]), (5, 3))
+        repeated = self.call("contactsImport", name="old-contacts.csv", content=source, actor="admin-fixture")
+        self.assertTrue(repeated["already_imported"])
+        self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 2)
+
+    def test_history_import_undo_preserves_contact_changed_after_import(self):
+        source = "email;first_seen_utc\nnew@example.com;2026-01-01T00:00:00Z\n"
+        imported = self.call("contactsImport", name="contacts.csv", content=source, actor="admin-fixture")
+        self.assertEqual(imported["new"], 1)
+        self.call("contactsUpdate", email="new@example.com", status="reviewed", category="general", relationship="customer")
+        undone = self.call("contactsImportUndo", batch_id=imported["batch_id"])
+        self.assertEqual(undone, {"undone": True, "removed": 0, "kept": 1})
+        row = self.call("contactsList", state="all")["data"][0]
+        self.assertEqual((row["status"], row["relationship"]), ("reviewed", "customer"))
+
+    def test_history_import_undo_removes_only_untouched_imported_rows(self):
+        source = "BEGIN:VCARD\nVERSION:3.0\nEMAIL:new@example.com\nEND:VCARD\n"
+        imported = self.call("contactsImport", name="contacts.vcf", content=source, actor="admin-fixture")
+        self.assertEqual(imported["new"], 1)
+        undone = self.call("contactsImportUndo", batch_id=imported["batch_id"])
+        self.assertEqual(undone, {"undone": True, "removed": 1, "kept": 0})
+        self.assertEqual(self.db.execute("select count(*) from address_book").fetchone()[0], 0)
+
+    def test_history_import_incomplete_rows_and_grouped_vcards(self):
+        csv = "\ufeffNom;Adresse électronique\nAndré;one@example.org\nIncomplet\n"
+        result = self.call("contactsImportPreview", name="export.csv", content=csv)
+        self.assertEqual((result["new"], result["invalid"]), (1, 1))
+        vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nitem1.EMAIL;TYPE=WORK:one@exam\r\n ple.org\r\nEMAILNOTE:ignore@example.org\r\nEND:VCARD\r\n"
+        result = self.call("contactsImportPreview", name="export.vcf", content=vcf)
+        self.assertEqual([row["email"] for row in result["rows"]], ["one@example.org"])
+
+    def test_history_import_rejects_missing_email_header_and_bad_batch_id(self):
+        with self.assertRaisesRegex(ValueError, "CONTACT_IMPORT_HEADERS"):
+            self.call("contactsImportPreview", name="wrong.csv", content="name,phone\nExample,123\n")
+        with self.assertRaises(ValueError):
+            self.call("contactsImportUndo", batch_id="not-a-batch")
+
     def test_inbox(self):
         f = mail.MAIL / "info/new/example"
         f.write_bytes(b"From: client@example.com\r\nReply-To: reply@example.com\r\n"

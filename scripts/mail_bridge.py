@@ -13,6 +13,7 @@ import socketserver
 import sqlite3
 import stat
 import time
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 from email import errors, policy
@@ -33,6 +34,9 @@ CONTACT_STATES = ("new", "reviewed", "archived")
 CONTACT_CLASSES = ("general", "administrative", "team", "other")
 CONTACT_PAGE = 25
 CONTACT_EXPORT_LIMIT = 5000
+CONTACT_IMPORT_BYTES = 2_500_000
+CONTACT_IMPORT_ROWS = 5000
+CONTACT_RELATIONS = ("unknown", "customer", "prospect", "supplier", "carrier", "administrative", "replacement", "automated")
 ATTACHMENT_COUNT = 3
 ATTACHMENT_BYTES = 3 * 1024 * 1024
 ATTACHMENT_TOTAL = 5 * 1024 * 1024
@@ -131,6 +135,111 @@ def observe(db, rows):
               received = nullif(max(coalesce(address_book.received, 0), coalesce(excluded.received, 0)), 0),
               sent = nullif(max(coalesce(address_book.sent, 0), coalesce(excluded.sent, 0)), 0)
         """, rows)
+
+
+def import_header(value):
+    normalized = unicodedata.normalize("NFKD", str(value).strip().casefold())
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", "", normalized)
+
+
+def import_timestamp(value):
+    value = str(value or "").strip()
+    if not value:
+        return None
+    try:
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        return int(stamp.timestamp() * 1000)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def parse_contact_import(name, content):
+    """Parse an explicit admin upload in memory; never stores source content."""
+    if not isinstance(name, str) or len(name) > 128 or not isinstance(content, str):
+        raise ValueError("CONTACT_IMPORT_FORMAT")
+    raw = content.encode("utf-8")
+    if not raw or len(raw) > CONTACT_IMPORT_BYTES or "\x00" in content:
+        raise ValueError("CONTACT_IMPORT_SIZE")
+    suffix = Path(name.replace("\\", "/")).name.lower().rsplit(".", 1)[-1]
+    if suffix not in ("csv", "vcf"):
+        raise ValueError("CONTACT_IMPORT_FORMAT")
+    rows = []
+    invalid = 0
+    if suffix == "vcf":
+        unfolded = re.sub(r"\r?\n[ \t]", "", content)
+        for line in unfolded.splitlines():
+            if re.match(r"^(?:[A-Za-z0-9-]+\.)?EMAIL(?:;[^:]*)?:", line, re.I):
+                address = line.split(":", 1)[1].strip()
+                normalized = contact_address(address)
+                if normalized:
+                    rows.append({"email": normalized, "first_seen": None, "last_seen": None,
+                                 "received": None, "sent": None, "received_count": None, "sent_count": None})
+                else:
+                    invalid += 1
+    else:
+        try:
+            sample = content[:8192]
+            try:
+                dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+            except csv.Error:
+                # Short records can confuse delimiter detection across the file.
+                try:
+                    dialect = csv.Sniffer().sniff(sample.splitlines()[0], delimiters=",;\t")
+                except csv.Error:
+                    dialect = csv.excel
+            reader = csv.DictReader(io.StringIO(content, newline=""), dialect=dialect)
+            if not reader.fieldnames:
+                raise ValueError("CONTACT_IMPORT_HEADERS")
+            headers = {import_header(header): header for header in reader.fieldnames if header}
+            email_key = next((headers[key] for key in ("email", "emailaddress", "email1value", "adresseelectronique", "adresseemail", "courriel", "mail", "address", "eposta", "epostaadresi") if key in headers), None)
+            if not email_key:
+                raise ValueError("CONTACT_IMPORT_HEADERS")
+            first_key = next((headers[key] for key in ("firstseenutc", "firstseen", "datefirstseen") if key in headers), None)
+            last_key = next((headers[key] for key in ("lastseenutc", "lastseen") if key in headers), None)
+            received_key = next((headers[key] for key in ("lastreceivedutc", "lastreceived") if key in headers), None)
+            sent_key = next((headers[key] for key in ("lastsentutc", "lastsent") if key in headers), None)
+            received_count_key = next((headers[key] for key in ("receivedheaders", "receivedcount") if key in headers), None)
+            sent_count_key = next((headers[key] for key in ("sentheaders", "sentcount") if key in headers), None)
+            def count_value(value):
+                try:
+                    number = int(str(value).strip())
+                    return number if 0 <= number <= 10_000_000 else None
+                except (TypeError, ValueError):
+                    return None
+            for row in reader:
+                if len(rows) + invalid >= CONTACT_IMPORT_ROWS:
+                    raise ValueError("CONTACT_IMPORT_ROWS")
+                normalized = contact_address(row.get(email_key) or "")
+                if not normalized:
+                    invalid += 1
+                    continue
+                rows.append({"email": normalized, "first_seen": import_timestamp(row.get(first_key)) if first_key else None,
+                             "last_seen": import_timestamp(row.get(last_key)) if last_key else None,
+                             "received": import_timestamp(row.get(received_key)) if received_key else None,
+                             "sent": import_timestamp(row.get(sent_key)) if sent_key else None,
+                             "received_count": count_value(row.get(received_count_key)) if received_count_key else None,
+                             "sent_count": count_value(row.get(sent_count_key)) if sent_count_key else None})
+        except csv.Error as exc:
+            raise ValueError("CONTACT_IMPORT_FORMAT") from exc
+    if len(rows) + invalid > CONTACT_IMPORT_ROWS:
+        raise ValueError("CONTACT_IMPORT_ROWS")
+    deduplicated = {}
+    duplicates = 0
+    for row in rows:
+        previous = deduplicated.get(row["email"])
+        if previous:
+            duplicates += 1
+            for field in ("received", "sent", "last_seen", "received_count", "sent_count"):
+                values = [value for value in (previous[field], row[field]) if value is not None]
+                previous[field] = max(values) if values else None
+            values = [value for value in (previous["first_seen"], row["first_seen"]) if value is not None]
+            previous["first_seen"] = min(values) if values else None
+        else:
+            deduplicated[row["email"]] = dict(row)
+    return sorted(deduplicated.values(), key=lambda row: row["email"]), {"invalid": invalid, "duplicates": duplicates}
 
 
 def inbox_notices(db):
@@ -275,11 +384,90 @@ def address_book_ready(db):
     # SQLite schema metadata, not user records. Do not scan, repair, create
     # tables or open a Maildir message to answer a readiness request.
     columns = {row[1] for row in db.execute("pragma table_info(address_book)")}
-    return {"email", "status", "category", "first_seen", "received", "sent"} <= columns
+    return {"email", "status", "category", "first_seen", "received", "sent", "last_seen",
+            "received_count", "sent_count", "relationship", "source", "import_batch_id"} <= columns
 
 
 def contact_action(db, data):
     action = data["action"]
+    if action in ("contactsImportPreview", "contactsImport"):
+        name, content = data.get("name"), data.get("content")
+        entries, stats = parse_contact_import(name, content)
+        source_name = Path(name.replace("\\", "/")).name[:128]
+        digest = hashlib.sha256((source_name.lower() + "\0" + content).encode("utf-8")).hexdigest()
+        emails = [row["email"] for row in entries]
+        existing = set()
+        for start in range(0, len(emails), 400):
+            chunk = emails[start:start + 400]
+            if chunk:
+                marks = ",".join("?" for _ in chunk)
+                existing.update(row[0] for row in db.execute(
+                    "select lower(email) from address_book where lower(email) in (" + marks + ")", chunk))
+        if action == "contactsImportPreview":
+            return {"batch_id": digest, "total": len(entries), "new": len(entries) - len(existing),
+                    "existing": len(existing), "invalid": stats["invalid"], "duplicates": stats["duplicates"],
+                    "rows": [{"email": row["email"], "first_seen": row["first_seen"],
+                              "existing": row["email"] in existing} for row in entries[:100]]}
+        actor = data.get("actor", "")
+        if not isinstance(actor, str) or len(actor) > 80:
+            raise ValueError("CONTACT_IMPORT_ACTOR")
+        previous = db.execute("select new_count,existing_count,undone_at from contact_import_batches where id=?",
+                              (digest,)).fetchone()
+        if previous:
+            return {"batch_id": digest, "new": previous[0], "existing": previous[1],
+                    "already_imported": True, "undone": previous[2] is not None}
+        now = int(datetime.now(timezone.utc).timestamp() * 1000)
+        created = 0
+        with db:
+            db.execute("insert into contact_import_batches values (?,?,?,?,?,?,?, ?, null)",
+                       (digest, source_name, actor, now, 0, len(existing), stats["invalid"], stats["duplicates"]))
+            for row in entries:
+                email = row["email"]
+                if email in existing:
+                    continue
+                first_seen = row["first_seen"] or now
+                added = db.execute("insert or ignore into address_book "
+                    "(email,status,category,first_seen,last_seen,received,sent,received_count,sent_count,relationship,source,import_batch_id) "
+                    "values (?,'new','general',?,?,?,?,?,?,'unknown','history_import',?)",
+                    (email, first_seen, row["last_seen"], row["received"], row["sent"],
+                     row["received_count"], row["sent_count"], digest)).rowcount
+                if added:
+                    db.execute("insert into contact_import_items values (?,?,?,?,?,?,?,?)",
+                               (digest, email, first_seen, row["last_seen"], row["received"], row["sent"],
+                                row["received_count"], row["sent_count"]))
+                    created += 1
+            db.execute("update contact_import_batches set new_count=?, existing_count=? where id=?",
+                       (created, len(entries) - created, digest))
+        return {"batch_id": digest, "new": created, "existing": len(entries) - created,
+                "invalid": stats["invalid"], "duplicates": stats["duplicates"],
+                "already_imported": False, "undone": False}
+    if action == "contactsImportUndo":
+        batch_id = data.get("batch_id")
+        if not isinstance(batch_id, str) or not re.fullmatch(r"[0-9a-f]{64}", batch_id):
+            raise ValueError("CONTACT_IMPORT_BATCH")
+        batch = db.execute("select undone_at from contact_import_batches where id=?", (batch_id,)).fetchone()
+        if not batch:
+            raise FileNotFoundError()
+        if batch[0] is not None:
+            return {"undone": True, "removed": 0, "kept": 0}
+        removed = kept = 0
+        with db:
+            items = db.execute("select email,first_seen,last_seen,received,sent,received_count,sent_count "
+                               "from contact_import_items where batch_id=?",
+                               (batch_id,)).fetchall()
+            for email, first_seen, last_seen, received, sent, received_count, sent_count in items:
+                deleted = db.execute("delete from address_book where email=? and status='new' and category='general' "
+                    "and relationship='unknown' and source='history_import' and import_batch_id=? "
+                    "and first_seen=? and last_seen is ? and received is ? and sent is ? "
+                    "and received_count is ? and sent_count is ?",
+                    (email, batch_id, first_seen, last_seen, received, sent, received_count, sent_count)).rowcount
+                if deleted:
+                    removed += 1
+                else:
+                    kept += 1
+            db.execute("update contact_import_batches set undone_at=? where id=?",
+                       (int(datetime.now(timezone.utc).timestamp() * 1000), batch_id))
+        return {"undone": True, "removed": removed, "kept": kept}
     if action == "contactsCreate":
         raw = data.get("email")
         address = contact_address(raw) if isinstance(raw, str) else None
@@ -288,18 +476,20 @@ def contact_action(db, data):
         # Insert once; don't overwrite archived status, category, or provenance.
         with db:
             created = db.execute(
-                "insert into address_book(email, first_seen) "
-                "select ?, ? where not exists(select 1 from address_book where lower(email)=?) "
+                "insert into address_book(email, first_seen, source) "
+                "select ?, ?, 'manual' where not exists(select 1 from address_book where lower(email)=?) "
                 "on conflict(email) do nothing", (address, int(datetime.now().timestamp() * 1000), address)
             ).rowcount
         return {"created": bool(created)}
     if action == "contactsUpdate":
         address, state, category = data["email"], data["status"], data["category"]
-        if contact_address(address) != address or state not in CONTACT_STATES or category not in CONTACT_CLASSES:
+        relationship = data.get("relationship", "unknown")
+        if (contact_address(address) != address or state not in CONTACT_STATES or category not in CONTACT_CLASSES
+                or relationship not in CONTACT_RELATIONS):
             raise ValueError()
         with db:
-            updated = db.execute("update address_book set status=?, category=? where email=?",
-                                 (state, category, address)).rowcount
+            updated = db.execute("update address_book set status=?, category=?, relationship=? where email=?",
+                                 (state, category, relationship, address)).rowcount
         return {"ok": bool(updated)}
     where, args = filtered_contacts(data)
     if action == "contactsExport":
@@ -318,10 +508,13 @@ def contact_action(db, data):
         offset = data.get("offset", 0)
         if type(offset) is not int or not 0 <= offset <= 100000:
             raise ValueError()
-        query = ("select email, status, category, first_seen, received, sent from address_book where " + where +
+        query = ("select email, status, category, first_seen, received, sent, relationship, source, "
+                 "last_seen, received_count, sent_count "
+                 "from address_book where " + where +
                  " order by max(coalesce(received, 0), coalesce(sent, 0)) desc, email limit ? offset ?")
         rows = db.execute(query, [*args, CONTACT_PAGE + 1, offset]).fetchall()
-        keys = ("email", "status", "category", "first_seen", "received", "sent")
+        keys = ("email", "status", "category", "first_seen", "received", "sent", "relationship", "source",
+                "last_seen", "received_count", "sent_count")
         return {"data": [dict(zip(keys, row)) for row in rows[:CONTACT_PAGE]], "has_more": len(rows) > CONTACT_PAGE}
     raise ValueError()
 
@@ -671,7 +864,8 @@ def handle(db, data):
         return communication_probe()
     if data.get("action") == "inboxNotices":
         return inbox_notices(db)
-    if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport", "contactsCreate"):
+    if data.get("action") in ("contactsList", "contactsUpdate", "contactsExport", "contactsCreate",
+                                "contactsImportPreview", "contactsImport", "contactsImportUndo"):
         return contact_action(db, data)
     account = data["account"]
     if account not in ACCOUNTS:
@@ -828,7 +1022,25 @@ def database():
                    "primary key(id, ordinal))")
         db.execute("create table if not exists address_book (email text primary key, "
                    "status text not null default 'new', category text not null default 'general', "
-                   "first_seen integer not null, received integer, sent integer)")
+                   "first_seen integer not null, received integer, sent integer, "
+                   "relationship text not null default 'unknown', source text not null default 'mail_observed', "
+                   "import_batch_id text, last_seen integer, received_count integer, sent_count integer)")
+        columns = {row[1] for row in db.execute("pragma table_info(address_book)")}
+        for column, definition in (("relationship", "text not null default 'unknown'"),
+                                   ("source", "text not null default 'mail_observed'"),
+                                   ("import_batch_id", "text"), ("last_seen", "integer"),
+                                   ("received_count", "integer"), ("sent_count", "integer")):
+            if column not in columns:
+                db.execute(f"alter table address_book add column {column} {definition}")
+        db.execute("create table if not exists contact_import_batches ("
+                   "id text primary key, source_name text not null, actor text not null, created_at integer not null, "
+                   "new_count integer not null, existing_count integer not null, invalid_count integer not null, "
+                   "duplicate_count integer not null, undone_at integer)")
+        db.execute("create table if not exists contact_import_items ("
+                   "batch_id text not null references contact_import_batches(id) on delete cascade, "
+                   "email text not null, first_seen integer not null, last_seen integer, received integer, sent integer, "
+                   "received_count integer, sent_count integer, "
+                   "primary key(batch_id,email))")
         db.execute("create table if not exists address_book_sync (account text primary key, "
                    "started integer not null, checkpoint integer not null)")
         db.execute("create table if not exists mailbox_notice_state "
