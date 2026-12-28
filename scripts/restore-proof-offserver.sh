@@ -88,7 +88,7 @@ grep -Eq ' TABLE DATA public media_blobs ' "$work/database.toc" &&
 "$pg_bin/initdb" -D "$work/pgdata" -U postgres --auth-local=trust --auth-host=reject >/dev/null
 "$pg_bin/pg_ctl" -D "$work/pgdata" \
   -o "-c listen_addresses='' -c unix_socket_directories=$PGHOST -p $PGPORT" \
-  -l "$work/postgres.log" -w start >/dev/null || { cat "$work/postgres.log" >&2; exit 1; }
+  -l "$work/postgres.log" -w start >/dev/null || { echo "PostgreSQL indisponible." >&2; exit 1; }
 "$pg_bin/createdb" proof
 
 "$pg_bin/pg_restore" --exit-on-error --no-owner --no-privileges --dbname=proof "$work/database.dump" ||
@@ -117,7 +117,7 @@ done
 echo "PASS: tables clés présentes."
 
 blobs="$(sql 'SELECT count(*) FROM public.media_blobs;')"
-bytes="$(sql 'SELECT COALESCE(sum(octet_length(octets)),0) FROM public.media_blobs;')"
+bytes="$(sql "SELECT COALESCE(sum(octet_length(decode(data_base64,'base64'))),0) FROM public.media_blobs;")"
 [[ "$blobs" =~ ^[0-9]+$ && "$bytes" =~ ^[0-9]+$ ]] || { echo "Lecture de media_blobs impossible." >&2; exit 1; }
 if [[ -n "$media_archive" && "$blobs" -eq 0 ]]; then
   echo "Médiathèque vide après restauration de l'archive médias." >&2; exit 1
@@ -125,7 +125,7 @@ fi
 echo "PASS: médiathèque restaurée ($blobs objets, $bytes octets)."
 
 if [[ "$blobs" -gt 0 ]]; then
-  sample="$(sql 'SELECT octet_length(octets) FROM public.media_blobs ORDER BY id LIMIT 1;')"
+  sample="$(sql "SELECT octet_length(decode(data_base64,'base64')) FROM public.media_blobs ORDER BY media_id LIMIT 1;")"
   [[ "$sample" =~ ^[0-9]+$ && "$sample" -gt 0 ]] || { echo "Échantillon de pièce jointe vide." >&2; exit 1; }
   echo "PASS: échantillon de pièce jointe lisible ($sample octets)."
 fi
@@ -135,4 +135,8 @@ if [[ "$(sql "SELECT to_regclass('public.order_documents') IS NOT NULL;")" == t 
   echo "PASS: photos d'expédition privées restaurées ($photos pièces)."
 fi
 
-echo "PREUVE_RESTAURATION_OK"
+if [[ -n "$media_archive" ]]; then
+  echo "PREUVE_RESTAURATION_OK"
+else
+  echo "BASE_SEULE_OK"
+fi

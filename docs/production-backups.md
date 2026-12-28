@@ -262,13 +262,8 @@ bash scripts/restore-proof-offserver.sh \
 
 L'archive est produite avec `openssl enc -aes-256-cbc -pbkdf2 -iter 200000
 -salt`, accompagnée de son fichier `.sha256`. La clé ne doit jamais être
-committée, collée dans un ticket ou dans un journal GitHub. Le workflow
-manuel **Preuve de restauration hors serveur** exécute le même script dans un
-conteneur `postgres:17` à partir d'un artefact chiffré ; il ne se connecte ni
-au VDS ni à la production.
+committée, collée dans un ticket ou dans un journal GitHub.
 
-Le test hors ligne `node --test scripts/restore-proof.test.mjs` utilise des
-binaires PostgreSQL simulés et des archives synthétiques. **Cette preuve n'a
-pas encore été exécutée sur le VDS ni sur GitHub Actions** : elle reste à
-lancer sur une machine isolée avec un premier dépôt autorisé, puis à consigner
-avec la durée de restauration et les écarts observés.
+Le workflow **Répétition de restauration isolée** utilise exclusivement des données fictives, sans clé de production. Il vérifie PostgreSQL 17 hors réseau et les deux archives. Une base seule produit uniquement `BASE_SEULE_OK`.
+
+La sauvegarde quotidienne utilise Restic. Les fichiers OpenSSL de cet exercice sont un format distinct. Pour une vérification réelle, récupérer séparément les instantanés Restic de même lot sur une machine isolée avec `restic restore --verify`, puis préparer les archives ci-dessus en local. Vérifier séparément les fichiers externes. Consigner la durée et les écarts sans données client. Une restauration réelle reste à documenter.

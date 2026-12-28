@@ -51,7 +51,7 @@ function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample =
   *"to_regclass"*) if [[ -n "${missingTable}" && "$q" == *"${missingTable}"* ]]; then echo f; else echo t; fi;;
   *"count(*) FROM public.media_blobs"*) echo "${blobs}";;
   *"sum(octet_length"*) echo "${bytes}";;
-  *"octet_length(octets) FROM public.media_blobs"*) echo "${sample}";;
+  *"octet_length(decode(data_base64,'base64')) FROM public.media_blobs ORDER BY media_id"*) echo "${sample}";;
   *"private_jpeg IS NOT NULL"*) echo "${photos}";;
   *) echo t;;
 esac\n`);
@@ -131,7 +131,10 @@ test("refuse une table clé absente après restauration", t => {
 
 test("réussit sur une restauration complète et imprime la preuve", t => {
   const { root, pg, key, archive } = prepare(t);
-  const result = run(root, [archive, key, pg.bin], { EXPECTED_MIGRATIONS: "62" });
+  const media = join(root, "media-blobs.dump.enc");
+  encrypt(join(root, "plain-media.dump"), media, key);
+  writeFileSync(media + ".sha256", sha256(media) + "  media-blobs.dump.enc\n");
+  const result = run(root, [archive, key, pg.bin, media], { EXPECTED_MIGRATIONS: "62" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /PREUVE_RESTAURATION_OK/);
   assert.match(result.stdout, /registre de migrations restauré \(62 entrées\)/);
