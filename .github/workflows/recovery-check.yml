@@ -86,6 +86,10 @@ jobs:
           for f in config.sh restic-password rclone.conf; do
             [[ -s "/opt/semel/backup/$f" ]] || cfg=incomplete
           done
+          tools=ready
+          for bin in restic rclone python3 flock; do
+            command -v "$bin" >/dev/null || tools=incomplete
+          done
           uid="$(docker exec semel-app-1 node -p 'process.env.SUPER_ADMIN_ID || ""')"
           [[ "$uid" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || uid=''
           flags="$(docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=8000' semel-db-1 sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
@@ -96,13 +100,28 @@ jobs:
           SQL
           )"
           [[ "$(readlink -f /opt/semel/current)" == "$rev" ]]
-          printf '%s|%s' "$cfg" "$flags"
+          printf '%s|%s|%s' "$cfg" "$tools" "$flags"
           REMOTE
           )"
-          [[ "$report" =~ ^(ready|incomplete)(\|[tf]){4}$ ]] || exit 1
-          IFS='|' read -r config role ready enabled recent <<< "$report"
+          [[ "$report" =~ ^(ready|incomplete)\|(ready|incomplete)(\|[tf]){4}$ ]] || exit 1
+          IFS='|' read -r config tools role ready enabled recent <<< "$report"
+          # Only fixed status labels go into the report, never the SSH output.
+          report_flag() {
+            local label="$1" value="$2" expected="$3"
+            if [[ "$value" == "$expected" ]]; then
+              echo "${label}_YES"
+            else
+              echo "${label}_NO"
+            fi
+          }
+          report_flag BACKUP_FILES_PRESENT "$config" ready
+          report_flag BACKUP_TOOLS_PRESENT "$tools" ready
+          report_flag BACKUP_KEY_PRESENT "$BACKUP_KEY_PRESENT" true
+          report_flag BACKUP_ADMIN_READY "$ready" t
+          report_flag BACKUP_ADMIN_ENABLED "$enabled" t
+          report_flag BACKUP_SUCCESS_WITHIN_36H "$recent" t
           [[ "$role" == t ]] && echo ADMIN_BINDING_VERIFIED || echo ADMIN_BINDING_UNCONFIRMED
-          if [[ "$config" == ready && "$ready" == t && "$BACKUP_KEY_PRESENT" == true ]]; then
+          if [[ "$config" == ready && "$tools" == ready && "$ready" == t && "$BACKUP_KEY_PRESENT" == true ]]; then
             echo BACKUP_PREREQUISITES_PRESENT
           else
             echo BACKUP_PREREQUISITES_UNCONFIRMED
@@ -113,7 +132,7 @@ jobs:
           node scripts/check-public-domains.mjs
           [[ "$role" == t && "$ledger" == *:verified:* ]] || exit 1
           if [[ "$DAILY" == true ]]; then
-            [[ "$BACKUP_KEY_PRESENT" == true && "$report" == 'ready|t|t|t|t' ]]
+            [[ "$BACKUP_KEY_PRESENT" == true && "$report" == 'ready|ready|t|t|t|t' ]]
           else
             echo "::warning::Scheduled backup disabled. No off-site recovery proof."
           fi
