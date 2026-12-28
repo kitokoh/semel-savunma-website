@@ -4,7 +4,7 @@ import json
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
-from .contracts import build_messages, parse_result, RESULT_SCHEMA, Invalid
+from .contracts import build_messages, parse_result, RESULT_SCHEMA, result_schema_for, Invalid
 
 class ProviderError(Exception):
     def __init__(self, code, retryable=True):
@@ -41,7 +41,7 @@ class Ollama:
     def generate(self, operation, language, source):
         payload = {
             "model": self.model, "stream": False, "think": False,
-            "format": RESULT_SCHEMA, "messages": build_messages(operation, language, source),
+            "format": result_schema_for(operation, language), "messages": build_messages(operation, language, source),
             "keep_alive": 0,
             "options": {"temperature": 0.1, "num_ctx": self.context,
                         "num_predict": 1200, "num_thread": self.threads},
