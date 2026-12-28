@@ -56,6 +56,7 @@ jobs:
           VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
           SEALED_SETUP: ${{ secrets.SEMEL_BACKUP_SEALED_SETUP }}
           RESTRICTED_PUBLIC: ${{ secrets.SEMEL_BACKUP_PUBLIC }}
+          PINNED_BUCKET: ${{ secrets.SEMEL_BACKUP_CONSOLE_BUCKET_ID }}
           SCHEDULE_ON: ${{ vars.PRODUCTION_BACKUPS_ENABLED }}
         shell: bash
         run: |
@@ -96,7 +97,8 @@ jobs:
               ;;
             connect)
               [[ "$SEALED_SETUP" =~ ^[A-Za-z0-9+/]{512}$ && "$RESTRICTED_PUBLIC" =~ ^[A-Za-z0-9+/]{68}$ ]]
-              printf '%s\n%s\n' "$SEALED_SETUP" "$RESTRICTED_PUBLIC" > "$tmp/sealed"
+              [[ -z "$PINNED_BUCKET" || "$PINNED_BUCKET" =~ ^[a-f0-9]{24}$ ]]
+              printf '%s\n%s\n%s\n' "$SEALED_SETUP" "$RESTRICTED_PUBLIC" "$PINNED_BUCKET" > "$tmp/sealed"
               unset SEALED_SETUP RESTRICTED_PUBLIC
               ;;
             first-backup|verify-restore) ;;

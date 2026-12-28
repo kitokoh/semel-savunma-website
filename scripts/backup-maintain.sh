@@ -55,6 +55,8 @@ case "$op" in
     step unseal
     IFS= read -r envelope
     IFS= read -r public
+    IFS= read -r pinned
+    [[ -z "$pinned" || "$pinned" =~ ^[a-f0-9]{24}$ ]]
     [[ "$public" =~ ^[A-Za-z0-9+/]{68}$ && "$envelope" =~ ^[A-Za-z0-9+/]{512}$ ]]
     [[ -O wrap.pem && ! -L wrap.pem && "$(stat -c %a wrap.pem)" == 600 ]]
     [[ "$(sql 'SELECT NOT enabled FROM production_backup_control WHERE id=1;')" == t ]]
@@ -76,9 +78,12 @@ assert re.fullmatch(r"[a-f0-9]{64}", password)
 (folder / "restic-password").write_text(password + "\n")
 (folder / "config.sh").write_text(f"B2_CAPS_CONFIRMED=1\nB2_BACKUP_BUCKET={bucket}\nMAX_B2_BYTES=8500000000\nMEDIA_SOURCE=''\nR2_BACKUP_BUCKET=''\n")
 PY
+    if [[ -n "$pinned" ]]; then
+      printf 'export SEMEL_B2_CONSOLE_ID=%s\n' "$pinned" >> "$work/config.sh"
+    fi
     source "$work/config.sh"
     step private_bucket
-    RCLONE_CONFIG="$base/$work/rclone.conf" python3 -I "$kit/check-b2-private.py" "$B2_BACKUP_BUCKET"
+    RCLONE_CONFIG="$base/$work/rclone.conf" python3 -I "$kit/check-b2-private.py" "$B2_BACKUP_BUCKET" >&3
     step quota
     if [[ ! -e config.sh ]]; then
       RCLONE_CONFIG="$base/$work/rclone.conf" rclone size "semel-b2:$B2_BACKUP_BUCKET" --b2-versions --json |
