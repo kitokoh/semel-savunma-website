@@ -351,12 +351,12 @@ export const commercialFlowRouter = router({
   acceptMine: protectedProcedure
     .input(z.object({ offerId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const email = customerEmail(ctx);
       const result = await acceptOfferForCustomer({
         offerId: input.offerId,
         customerId: ctx.user.id,
-        email: ctx.user.email,
-        name: ctx.user.name?.trim() || ctx.user.email,
+        email,
+        name: ctx.user.name?.trim() || email,
         ip: clientIp(ctx),
       });
       if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
@@ -366,9 +366,8 @@ export const commercialFlowRouter = router({
   declineMine: protectedProcedure
     .input(z.object({ offerId: z.uuid(), reason: z.string().max(1000).nullish() }))
     .mutation(async ({ ctx, input }) => {
-      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
       const result = await declineOfferForCustomer({
-        offerId: input.offerId, customerId: ctx.user.id, email: ctx.user.email, reason: input.reason ?? null,
+        offerId: input.offerId, customerId: ctx.user.id, email: customerEmail(ctx), reason: input.reason ?? null,
       });
       if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
       return result;
@@ -377,9 +376,8 @@ export const commercialFlowRouter = router({
   requestRevisionMine: protectedProcedure
     .input(z.object({ offerId: z.uuid(), message: z.string().trim().min(2).max(2000) }))
     .mutation(async ({ ctx, input }) => {
-      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
       const result = await requestOfferRevisionForCustomer({
-        offerId: input.offerId, customerId: ctx.user.id, email: ctx.user.email, message: input.message,
+        offerId: input.offerId, customerId: ctx.user.id, email: customerEmail(ctx), message: input.message,
       });
       if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
       return result;
@@ -388,8 +386,7 @@ export const commercialFlowRouter = router({
   offerPdfMine: protectedProcedure
     .input(z.object({ offerId: z.uuid() }))
     .query(async ({ ctx, input }) => {
-      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
-      const result = await getOfferPdfForCustomer({ offerId: input.offerId, email: ctx.user.email });
+      const result = await getOfferPdfForCustomer({ offerId: input.offerId, email: customerEmail(ctx) });
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
       return result;
     }),
@@ -397,8 +394,7 @@ export const commercialFlowRouter = router({
   proformaPdfMine: protectedProcedure
     .input(z.object({ proformaId: z.uuid() }))
     .query(async ({ ctx, input }) => {
-      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
-      const result = await getProformaPdfForCustomer({ proformaId: input.proformaId, email: ctx.user.email });
+      const result = await getProformaPdfForCustomer({ proformaId: input.proformaId, email: customerEmail(ctx) });
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
       return result;
     }),
@@ -454,6 +450,11 @@ export const commercialFlowRouter = router({
     .input(z.object({ token: z.string().min(20).max(128), message: z.string().trim().min(2).max(2000) }))
     .mutation(({ input }) => requestOfferRevisionByToken({ token: input.token, message: input.message })),
 });
+
+function customerEmail(ctx: { user: { email?: string | null } }): string {
+  if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+  return ctx.user.email;
+}
 
 function clientIp(ctx: { c: { req: { header: (name: string) => string | undefined } } }): string | null {
   const forwarded = ctx.c.req.header("x-forwarded-for");

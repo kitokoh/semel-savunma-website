@@ -216,23 +216,44 @@ Future<void> openClientDossier(
   ),
 );
 
+String _two(int n) => n.toString().padLeft(2, '0');
+
+/// Convertit une liste JSON en cartes Dart typées (vide si absente).
+List<Map<String, dynamic>> _maps(dynamic value) => (value as List? ?? const [])
+    .whereType<Map>()
+    .map((v) => Map<String, dynamic>.from(v))
+    .toList();
+
+/// Vrai si la dernière offre attend une décision du client.
+bool clientOfferAwaitingDecision(Map<String, dynamic> dossier) {
+  if (dossier['order'] != null) return false;
+  if (dossier['status'] == 'revision_requested') return false;
+  final offers = _maps(dossier['offers']);
+  if (offers.isEmpty) return false;
+  final latest = offers.first;
+  if (latest['status'] != 'published') return false;
+  final validUntil = latest['validUntil']?.toString();
+  if (validUntil == null || validUntil.isEmpty) return true;
+  final today = DateTime.now().toIso8601String().substring(0, 10);
+  return validUntil.compareTo(today) >= 0;
+}
+
 String _fmtDate(dynamic value) {
   if (value == null) return '—';
   try {
     final date = DateTime.parse(value.toString()).toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(date.day)}/${two(date.month)}/${date.year}';
+    return '${_two(date.day)}/${_two(date.month)}/${date.year}';
   } catch (_) {
     return value.toString();
   }
 }
 
 String _fmtDateTime(dynamic value) {
-  if (value == null) return '—';
+  final day = _fmtDate(value);
+  if (day == '—') return day;
   try {
     final date = DateTime.parse(value.toString()).toLocal();
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(date.day)}/${two(date.month)}/${date.year} ${two(date.hour)}:${two(date.minute)}';
+    return '$day ${_two(date.hour)}:${_two(date.minute)}';
   } catch (_) {
     return value.toString();
   }
@@ -289,11 +310,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
       });
     }
     try {
-      final raw = await widget.api.call('commercialFlow.mine');
-      final rows = (raw as List? ?? const [])
-          .whereType<Map>()
-          .map((v) => Map<String, dynamic>.from(v))
-          .toList();
+      final rows = _maps(await widget.api.call('commercialFlow.mine'));
       Map<String, dynamic>? found;
       for (final row in rows) {
         if (row['id']?.toString() == widget.dossierId) {
@@ -403,20 +420,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     }
   }
 
-  bool get _canDecide {
-    final order = dossier?['order'];
-    final offers = (dossier?['offers'] as List? ?? const []);
-    if (order != null || offers.isEmpty) return false;
-    if (dossier?['status'] == 'revision_requested') return false;
-    final latest = Map<String, dynamic>.from(offers.first as Map);
-    if (latest['status'] != 'published') return false;
-    final validUntil = latest['validUntil']?.toString();
-    if (validUntil != null && validUntil.isNotEmpty) {
-      final today = DateTime.now().toIso8601String().substring(0, 10);
-      if (validUntil.compareTo(today) < 0) return false;
-    }
-    return true;
-  }
+  bool get _canDecide =>
+      dossier != null && clientOfferAwaitingDecision(dossier!);
 
   Widget _box({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) =>
       Container(
@@ -496,10 +501,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
 
   Widget _offerCard(Map<String, dynamic> offer, Map<String, String> c) {
     final currency = offer['currency']?.toString() ?? '';
-    final lines = (offer['lines'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
+    final lines = _maps(offer['lines']);
     final status = offer['status']?.toString() ?? '';
     final isExpired = status == 'published' &&
         offer['validUntil'] != null &&
@@ -691,26 +693,11 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
 
   Widget _orderSection(Map<String, dynamic> order, Map<String, String> c) {
     final currency = order['currency']?.toString() ?? '';
-    final lines = (order['lines'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
-    final dates = (order['dateChanges'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
-    final shipments = (order['shipments'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
-    final proformas = (order['proformas'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
-    final events = (order['events'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
+    final lines = _maps(order['lines']);
+    final dates = _maps(order['dateChanges']);
+    final shipments = _maps(order['shipments']);
+    final proformas = _maps(order['proformas']);
+    final events = _maps(order['events']);
     final globalDates = dates.where((d) => d['lineId'] == null).toList();
 
     return Column(
@@ -784,7 +771,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               const SizedBox(height: 6),
               if (shipments.isEmpty)
                 Text(c['noShipments']!, style: const TextStyle(fontSize: 12, color: _muted)),
-              for (final shipment in shipments) _shipmentCard(shipment, c, currency),
+              for (final shipment in shipments) _shipmentCard(shipment, c),
             ],
           ),
         ),
@@ -929,13 +916,10 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     return compact ? rows : _box(child: rows);
   }
 
-  Widget _shipmentCard(Map<String, dynamic> shipment, Map<String, String> c, String currency) {
+  Widget _shipmentCard(Map<String, dynamic> shipment, Map<String, String> c) {
     final status = shipment['status']?.toString() ?? '';
     final proof = shipment['proofReference']?.toString();
-    final lines = (shipment['lines'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
+    final lines = _maps(shipment['lines']);
     final canShowProofImage = proof != null &&
         proof.startsWith('/') &&
         !proof.toLowerCase().endsWith('.pdf');
@@ -1026,16 +1010,10 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     final order = dossier?['order'] == null
         ? null
         : Map<String, dynamic>.from(dossier!['order'] as Map);
-    final offers = (dossier?['offers'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
+    final offers = _maps(dossier?['offers']);
     final latest = offers.isEmpty ? null : offers.first;
     final older = offers.length > 1 ? offers.sublist(1) : const <Map<String, dynamic>>[];
-    final requestedLines = (dossier?['lines'] as List? ?? const [])
-        .whereType<Map>()
-        .map((v) => Map<String, dynamic>.from(v))
-        .toList();
+    final requestedLines = _maps(dossier?['lines']);
 
     return Scaffold(
       appBar: AppBar(

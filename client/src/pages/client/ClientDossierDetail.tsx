@@ -183,21 +183,18 @@ function lineSteps(path: string) {
       : ["pending", "in_production", "ready", "shipped", "delivered"];
 }
 
-function lineStatusKey(status: string) {
-  const map: Record<string, string> = {
-    pending: "cf.linePending", allocated: "cf.lineAllocated", in_production: "cf.lineInProduction",
-    qc: "cf.lineQc", ready: "cf.lineReady", shipped: "cf.lineShipped",
-    delivered: "cf.lineDelivered", backorder: "cf.lineBackorder",
-  };
-  return map[status] ?? "cf.linePending";
-}
+const LINE_STATUS_KEYS: Record<string, string> = {
+  pending: "cf.linePending", allocated: "cf.lineAllocated", in_production: "cf.lineInProduction",
+  qc: "cf.lineQc", ready: "cf.lineReady", shipped: "cf.lineShipped",
+  delivered: "cf.lineDelivered", backorder: "cf.lineBackorder",
+};
+const ORDER_STATUS_KEYS: Record<string, string> = {
+  confirmed: "cf.orderConfirmed", in_progress: "cf.orderInProgress",
+  partially_shipped: "cf.orderPartial", shipped: "cf.orderShipped", delivered: "cf.orderDelivered",
+};
 
-function orderStatusKey(status: string) {
-  const map: Record<string, string> = {
-    confirmed: "cf.orderConfirmed", in_progress: "cf.orderInProgress",
-    partially_shipped: "cf.orderPartial", shipped: "cf.orderShipped", delivered: "cf.orderDelivered",
-  };
-  return map[status];
+function lineStatusKey(status: string) {
+  return LINE_STATUS_KEYS[status] ?? "cf.linePending";
 }
 
 function money(value: string | number | null | undefined, currency: string) {
@@ -216,11 +213,8 @@ export default function ClientDossierDetail() {
   const [actionSaved, setActionSaved] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const backHref = (() => {
-    if (typeof window === "undefined") return "/hesabim/dossiers";
-    const type = new URLSearchParams(window.location.search).get("type");
-    return type ? `/hesabim/dossiers?type=${encodeURIComponent(type)}` : "/hesabim/dossiers";
-  })();
+  const listType = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("type");
+  const backHref = listType ? `/hesabim/dossiers?type=${encodeURIComponent(listType)}` : "/hesabim/dossiers";
 
   useEffect(() => {
     setDecision(null);
@@ -290,25 +284,22 @@ export default function ClientDossierDetail() {
   const canDecide = Boolean(!order && latest && latest.status === "published" && !expired && !revisionPending);
   const pending = accept.isPending || decline.isPending || revise.isPending;
 
-  async function downloadOffer(offer: Offer) {
+  async function downloadPdf(
+    fetcher: () => Promise<{ pdf: string; fileName?: string | null }>,
+    fallbackName: string,
+  ) {
     setPdfError(null);
     try {
-      const res = await utils.commercialFlow.offerPdfMine.fetch({ offerId: offer.id });
-      downloadBase64(res.pdf, res.fileName || `${offer.number}.pdf`);
+      const res = await fetcher();
+      downloadBase64(res.pdf, res.fileName || fallbackName);
     } catch {
       setPdfError(t("adm.error"));
     }
   }
-
-  async function downloadProforma(proforma: Proforma) {
-    setPdfError(null);
-    try {
-      const res = await utils.commercialFlow.proformaPdfMine.fetch({ proformaId: proforma.id });
-      downloadBase64(res.pdf, res.fileName || `${proforma.number}.pdf`);
-    } catch {
-      setPdfError(t("adm.error"));
-    }
-  }
+  const downloadOffer = (offer: Offer) =>
+    downloadPdf(() => utils.commercialFlow.offerPdfMine.fetch({ offerId: offer.id }), `${offer.number}.pdf`);
+  const downloadProforma = (proforma: Proforma) =>
+    downloadPdf(() => utils.commercialFlow.proformaPdfMine.fetch({ proformaId: proforma.id }), `${proforma.number}.pdf`);
 
   function renderLine(line: { productCode: string; productName: string; quantity: number; unitPrice?: string | null; currency?: string | null; targetDate?: string | null; lineTotal?: string | null }) {
     const found = product(line.productCode);
@@ -385,17 +376,15 @@ export default function ClientDossierDetail() {
             )}
           </header>
 
-          {actionSaved && (
-            <p role="status" className="rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-brand">{L.actionSaved}</p>
+          {(actionSaved || revisionPending) && (
+            <p role="status" className="rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-brand">
+              {actionSaved ? L.actionSaved : t("cf.revisionRequested")}
+            </p>
           )}
-          {revisionPending && (
-            <p role="status" className="rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-brand">{t("cf.revisionRequested")}</p>
-          )}
-          {actionError && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError}</p>
-          )}
-          {pdfError && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{pdfError}</p>
+          {(actionError || pdfError) && (
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+              {actionError ?? pdfError}
+            </p>
           )}
 
           {order && (
@@ -721,7 +710,7 @@ export default function ClientDossierDetail() {
                     const label = event.type === "line_status"
                       ? `${line?.productCode ?? ""} · ${t(lineStatusKey(event.status ?? ""))}`
                       : event.type === "order_status"
-                        ? `${t(orderStatusKey(event.status ?? "") || "cf.order")}`
+                        ? t(ORDER_STATUS_KEYS[event.status ?? ""] ?? "cf.order")
                         : event.type === "date_change"
                           ? L.dateChange
                           : event.type === "shipment"

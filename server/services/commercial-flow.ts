@@ -881,13 +881,9 @@ export async function acceptOfferByToken(input: { token: string; name: string; i
 export async function acceptOfferForCustomer(input: {
   offerId: string; customerId: string; email: string; name: string; ip?: string | null;
 }) {
-  const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
-  if (!offer) return { ok: false as const, error: "Offre introuvable." };
-  const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
-  if (!dossier || dossier.customerEmail.trim().toLowerCase() !== input.email.trim().toLowerCase()) {
-    return { ok: false as const, error: "Offre introuvable." };
-  }
-  return acceptOfferRecord({ offer, dossier }, { name: input.name, ip: input.ip, actorId: input.customerId });
+  const found = await ownedOfferForCustomer(input);
+  if (!found) return { ok: false as const, error: "Offre introuvable." };
+  return acceptOfferRecord(found, { name: input.name, ip: input.ip, actorId: input.customerId });
 }
 
 async function acceptOfferRecord(
@@ -1003,15 +999,11 @@ export async function requestOfferRevisionForCustomer(input: {
   if (offer.status !== "published") return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
   const message = input.message.trim();
   if (message.length < 2) return { ok: false as const, error: "Indiquez le motif de la révision." };
-  const now = new Date();
-  if (dossier.status === "revision_requested") {
-    await db.update(commercialDossiers).set({ customerMessage: message, updatedAt: now })
-      .where(eq(commercialDossiers.id, dossier.id));
-    return { ok: true as const };
-  }
+  const alreadyRequested = dossier.status === "revision_requested";
   await db.update(commercialDossiers).set({
-    status: "revision_requested", customerMessage: message, updatedAt: now,
+    status: "revision_requested", customerMessage: message, updatedAt: new Date(),
   }).where(eq(commercialDossiers.id, dossier.id));
+  if (alreadyRequested) return { ok: true as const };
   await writeAudit({
     actorId: input.customerId, actorEmail: dossier.customerEmail, action: "commercial_offer.revision_requested",
     entity: "commercial_offer", entityId: offer.id, after: { message },

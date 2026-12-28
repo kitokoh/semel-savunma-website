@@ -213,7 +213,7 @@ const empty = {
 function stepLabel(locale: NotificationLocale, status: string | null) {
   if (!status) return "";
   const steps = copy[locale].steps as Record<string, string>;
-  return steps[status] ?? steps.partially_shipped ?? status;
+  return steps[status] ?? status;
 }
 
 type NotificationDraft = Omit<ClientInboxRow, "openedAt">;
@@ -228,11 +228,18 @@ export async function buildCommercialNotifications(input: { userId: string; emai
   for (const dossier of dossiers) {
     const locale = localeOf(dossier.locale);
     const c = copy[locale];
-    const base = {
-      ...empty,
-      dossierId: dossier.id,
-      dossierReference: dossier.reference,
-    };
+    const add = (
+      key: string,
+      kind: ClientNotificationKind,
+      title: string,
+      body: string,
+      createdAt: Date | string | null | undefined,
+      extra: Partial<ClientInboxRow> = {},
+    ) => drafts.push({
+      ...empty, dossierId: dossier.id, dossierReference: dossier.reference,
+      id: `dossier-${key}`, kind, title, body,
+      createdAt: new Date(createdAt ?? dossier.createdAt), ...extra,
+    });
     const lineName = (lineId: string | null) => {
       const line = dossier.order?.lines.find((candidate) => candidate.id === lineId);
       return line ? line.productCode : dossier.reference;
@@ -240,115 +247,63 @@ export async function buildCommercialNotifications(input: { userId: string; emai
 
     for (const offer of dossier.offers ?? []) {
       if (offer.status === "draft" && !offer.sentAt) continue;
-      const at = offer.sentAt ?? offer.acceptedAt ?? offer.declinedAt ?? dossier.createdAt;
-      drafts.push({
-        ...base,
-        id: `dossier-offer:${offer.id}`,
-        kind: "offer",
-        title: fill(c.offerTitle, { revision: String(offer.revision) }),
-        body: fill(c.offerBody, {
+      const ref = { offerId: offer.id, offerNumber: offer.number, offerRevision: offer.revision };
+      add(`offer:${offer.id}`, "offer",
+        fill(c.offerTitle, { revision: String(offer.revision) }),
+        fill(c.offerBody, {
           number: offer.number, ref: dossier.reference,
           validity: offer.validUntil ? fill(c.until, { date: offer.validUntil }) : "",
         }),
-        createdAt: new Date(at),
-        offerId: offer.id, offerNumber: offer.number, offerRevision: offer.revision,
-        status: offer.status,
-      });
+        offer.sentAt ?? offer.acceptedAt ?? offer.declinedAt,
+        { ...ref, status: offer.status });
       if (offer.acceptedAt) {
-        drafts.push({
-          ...base,
-          id: `dossier-offer-accepted:${offer.id}`,
-          kind: "offer_accepted",
-          title: c.acceptedTitle,
-          body: fill(c.acceptedBody, { number: offer.number, ref: dossier.reference }),
-          createdAt: new Date(offer.acceptedAt),
-          offerId: offer.id, offerNumber: offer.number, offerRevision: offer.revision,
-          status: "accepted",
-        });
+        add(`offer-accepted:${offer.id}`, "offer_accepted", c.acceptedTitle,
+          fill(c.acceptedBody, { number: offer.number, ref: dossier.reference }),
+          offer.acceptedAt, { ...ref, status: "accepted" });
       }
       if (offer.declinedAt) {
-        drafts.push({
-          ...base,
-          id: `dossier-offer-declined:${offer.id}`,
-          kind: "offer_declined",
-          title: c.declinedTitle,
-          body: fill(c.declinedBody, { number: offer.number, ref: dossier.reference }),
-          createdAt: new Date(offer.declinedAt),
-          offerId: offer.id, offerNumber: offer.number, offerRevision: offer.revision,
-          status: "declined",
-        });
+        add(`offer-declined:${offer.id}`, "offer_declined", c.declinedTitle,
+          fill(c.declinedBody, { number: offer.number, ref: dossier.reference }),
+          offer.declinedAt, { ...ref, status: "declined" });
       }
     }
 
     const order = dossier.order;
     if (!order) continue;
     for (const shipment of order.shipments) {
-      const at = shipment.shippedAt ?? shipment.createdAt ?? order.createdAt;
-      drafts.push({
-        ...base,
-        id: `dossier-shipment:${shipment.id}`,
-        kind: "shipment",
-        title: c.shipmentTitle,
-        body: fill(c.shipmentBody, {
+      add(`shipment:${shipment.id}`, "shipment", c.shipmentTitle,
+        fill(c.shipmentBody, {
           tracking: shipment.trackingNumber || shipment.carrier || order.reference,
           status: stepLabel(locale, shipment.status),
         }),
-        createdAt: new Date(at),
-        status: shipment.status,
-      });
+        shipment.shippedAt ?? shipment.createdAt ?? order.createdAt,
+        { status: shipment.status });
     }
     for (const change of order.dateChanges) {
       const item = lineName(change.lineId);
-      drafts.push({
-        ...base,
-        id: `dossier-date:${change.id}`,
-        kind: "date_change",
-        title: c.dateTitle,
-        body: fill(c.dateBody, {
-          item, date: change.newDate ?? "—", message: change.customerMessage ?? "",
-        }),
-        createdAt: new Date(change.createdAt),
-        itemCode: item === dossier.reference ? null : item,
-        newDate: change.newDate ?? null,
-        status: "date_change",
-      });
+      add(`date:${change.id}`, "date_change", c.dateTitle,
+        fill(c.dateBody, { item, date: change.newDate ?? "—", message: change.customerMessage ?? "" }),
+        change.createdAt,
+        { itemCode: item === dossier.reference ? null : item, newDate: change.newDate ?? null, status: "date_change" });
     }
     for (const proforma of order.proformas) {
-      drafts.push({
-        ...base,
-        id: `dossier-proforma:${proforma.id}`,
-        kind: "proforma",
-        title: c.proformaTitle,
-        body: fill(c.proformaBody, {
-          number: proforma.number, total: proforma.total, currency: proforma.currency,
-        }),
-        createdAt: new Date(proforma.issuedAt),
-        proformaId: proforma.id, status: "issued",
-      });
+      add(`proforma:${proforma.id}`, "proforma", c.proformaTitle,
+        fill(c.proformaBody, { number: proforma.number, total: proforma.total, currency: proforma.currency }),
+        proforma.issuedAt,
+        { proformaId: proforma.id, status: "issued" });
     }
     for (const event of order.events) {
       if (event.type === "line_status") {
         const item = lineName(event.lineId);
-        drafts.push({
-          ...base,
-          id: `dossier-event:${event.id}`,
-          kind: "line_status",
-          title: fill(c.lineTitle, { item }),
-          body: fill(c.lineBody, { item, status: stepLabel(locale, event.status) }),
-          createdAt: new Date(event.createdAt),
-          itemCode: item === dossier.reference ? null : item,
-          status: event.status,
-        });
+        add(`event:${event.id}`, "line_status",
+          fill(c.lineTitle, { item }),
+          fill(c.lineBody, { item, status: stepLabel(locale, event.status) }),
+          event.createdAt,
+          { itemCode: item === dossier.reference ? null : item, status: event.status });
       } else if (event.type === "order_status" && event.status !== "confirmed") {
-        drafts.push({
-          ...base,
-          id: `dossier-event:${event.id}`,
-          kind: "order_status",
-          title: c.orderTitle,
-          body: fill(c.orderBody, { orderRef: order.reference, status: stepLabel(locale, event.status) }),
-          createdAt: new Date(event.createdAt),
-          status: event.status,
-        });
+        add(`event:${event.id}`, "order_status", c.orderTitle,
+          fill(c.orderBody, { orderRef: order.reference, status: stepLabel(locale, event.status) }),
+          event.createdAt, { status: event.status });
       }
     }
   }

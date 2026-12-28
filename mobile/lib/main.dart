@@ -4502,18 +4502,6 @@ class _ClientHomeState extends State<ClientHome> {
     if (mounted && changed == true) load();
   }
 
-  bool _pendingOffer(Map<String, dynamic> dossier) {
-    if (dossier['order'] != null) return false;
-    final offers = dossier['offers'];
-    if (offers is! List || offers.isEmpty) return false;
-    final latest = offers.first;
-    if (latest is! Map || latest['status'] != 'published') return false;
-    final validUntil = latest['validUntil']?.toString();
-    if (validUntil == null || validUntil.isEmpty) return true;
-    final today = DateTime.now().toIso8601String().substring(0, 10);
-    return validUntil.compareTo(today) >= 0;
-  }
-
   String _dossierSubtitle(Map<String, dynamic> dossier, Map<String, String> c) {
     final order = dossier['order'];
     if (order is Map) {
@@ -4537,7 +4525,7 @@ class _ClientHomeState extends State<ClientHome> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final c = portalStrings(s.locale);
-    final pendingDossiers = commercialDossiers.where(_pendingOffer).toList();
+    final pendingDossiers = commercialDossiers.where(clientOfferAwaitingDecision).toList();
     return Scaffold(
       appBar: AppBar(
         title: Row(
