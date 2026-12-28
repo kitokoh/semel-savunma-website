@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { parseConsent, CONSENT_VERSION, cookieConsentPresentation } from "./CookieConsent";
+import { CONSENT_VERSION, readConsentFromCookie as parseConsent } from "@/lib/cookieConsent";
+import { cookieConsentPresentation } from "./CookieConsent";
 const now = Date.UTC(2026, 0, 2);
 const choice = { version: CONSENT_VERSION, savedAt: now - 1000, analytics: false, marketing: false };
 const cookie = (value: unknown) => "semel_cookie_consent=" + encodeURIComponent(JSON.stringify(value));
