@@ -8,7 +8,7 @@ des comptes de test et des destinataires autorisés sont employés.
 
 | Sujet | Test | Ce qui est vérifié |
 |---|---|---|
-| Canaux désactivés | `server/services/email-channels.test.ts` | Un canal `email.notify.*` à `false` renvoie `disabled` sans appeler le transport. |
+| Canaux désactivés | `server/services/email-channels.test.ts` | Les quatre canaux `email.notify.*` (`quotes`, `returns`, `newOrders`, `orderStatus`) à `false` renvoient `disabled` sans appeler le transport. |
 | Destinataire de bureau | `server/services/email-channels.test.ts` | Seules les adresses `info@` / `contact@semelsavunma.com.tr` sont acceptées ; une adresse inconnue est rejetée. |
 | Transport absent | `server/services/email-channels.test.ts` | Sans passerelle VDS, l'envoi renvoie `not_configured` et n'écrit rien. |
 | Signature | `server/mailbox-signature.test.ts` | Signature texte bornée, révision optimiste, refus des caractères de contrôle. |
