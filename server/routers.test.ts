@@ -87,6 +87,11 @@ vi.mock("./db", () => ({
     orderStats: vi.fn(async () => ({})),
     listActiveProducts: vi.fn(async () => []),
     listAllProducts: vi.fn(async () => []),
+    listProductsAdminPaged: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 25 })),
+    productTranslationStats: vi.fn(async () => ({ total: 0, tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0, descriptions: { tr: 0, fr: 0, en: 0, ar: 0, ru: 0, uk: 0 } })),
+    productSeoAudit: vi.fn(async () => ({ totalActive: 0, counts: {}, totalWithIssues: 0, total: 0, page: 1, pageSize: 50, items: [] })),
+    productImageAudit: vi.fn(async () => ({ totalActive: 0, counts: {}, total: 0, page: 1, pageSize: 50, items: [] })),
+    listProductPriceHistory: vi.fn(async () => []),
     searchActiveProducts: vi.fn(async () => []),
     searchGlobalProducts: vi.fn(async () => []),
     getOrderCustomerEmail: vi.fn(async () => null),
@@ -541,6 +546,65 @@ describe("products.categories (admin)", () => {
     expect(q.writeAudit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "category.update", entity: "product_category" }),
     );
+  });
+});
+
+describe("catalogue audits and internal price export", () => {
+  const priceRows = [{
+    id: "p-1", productId: "product-1", code: "STK-1", nsn: "2530-01-412-7788", partNumber: "P-1",
+    name: "Filtre à huile", amount: "12.50", currency: "EUR",
+    validFrom: "2026-12-01", validUntil: null, note: "Prix usine",
+    publicVisible: false, sampleAmount: "3.00", createdAt: new Date("2026-12-01T10:00:00Z"),
+  }];
+  const seoReport = {
+    totalActive: 2, counts: { nameUk: 1, photo: 1 }, totalWithIssues: 1, total: 1,
+    page: 1, pageSize: 6000,
+    items: [{ code: "STK-2", nsn: null, partNumber: null, nameFr: "Joint", issues: ["nameUk", "photo"] }],
+  };
+
+  it("keeps audits and internal exports behind the admin role", async () => {
+    const db = await import("./db");
+    for (const context of [anonymous, client]) {
+      const caller = makeCaller(context);
+      const code = context.user ? "FORBIDDEN" : "UNAUTHORIZED";
+      await expect(caller.products.imageAudit({})).rejects.toMatchObject({ code });
+      await expect(caller.products.seoAudit({})).rejects.toMatchObject({ code });
+      await expect(caller.products.exportSeoAudit()).rejects.toMatchObject({ code });
+      await expect(caller.commercialPrices.exportXlsx({})).rejects.toMatchObject({ code });
+    }
+    expect(db.productImageAudit).not.toHaveBeenCalled();
+    expect(db.productSeoAudit).not.toHaveBeenCalled();
+    expect(db.listProductPriceHistory).not.toHaveBeenCalled();
+  });
+
+  it("exports a filtered internal price workbook and writes an audit line", async () => {
+    const db = await import("./db");
+    vi.mocked(db.listProductPriceHistory).mockResolvedValueOnce(priceRows as never);
+    const result = await makeCaller(admin).commercialPrices.exportXlsx({ term: "STK-1" });
+    expect(db.listProductPriceHistory).toHaveBeenCalledWith("STK-1", 5000);
+    expect(result.filename).toMatch(/^semel-tarifs-internes-\d+\.xlsx$/);
+    expect(result.internal).toBe(true);
+    expect(result.rows).toBe(1);
+    expect(Buffer.from(result.base64, "base64").subarray(0, 2).toString("latin1")).toBe("PK");
+    expect(db.writeAudit).toHaveBeenCalledWith(expect.objectContaining({
+      action: "price.export", entity: "product_price", after: { term: "STK-1", rows: 1 },
+    }));
+  });
+
+  it("exports the full SEO audit report and passes missing-field filters", async () => {
+    const db = await import("./db");
+    vi.mocked(db.productSeoAudit).mockResolvedValueOnce(seoReport as never);
+    const result = await makeCaller(admin).products.exportSeoAudit();
+    expect(db.productSeoAudit).toHaveBeenCalledWith({ page: 1, pageSize: 6000 });
+    expect(result.filename).toMatch(/^semel-audit-seo-\d+\.xlsx$/);
+    expect(result.rows).toBe(1);
+    expect(Buffer.from(result.base64, "base64").subarray(0, 2).toString("latin1")).toBe("PK");
+    expect(db.writeAudit).toHaveBeenCalledWith(expect.objectContaining({ action: "catalogue.seoExport" }));
+
+    await makeCaller(admin).products.adminPaged({ missing: "uk", missingField: "description" });
+    expect(db.listProductsAdminPaged).toHaveBeenCalledWith(expect.objectContaining({
+      missing: "uk", missingField: "description",
+    }));
   });
 });
 

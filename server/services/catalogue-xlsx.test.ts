@@ -1,0 +1,89 @@
+import { describe, expect, test } from "vitest";
+import { inflateRawSync } from "node:zlib";
+import {
+  buildPriceListXlsx,
+  buildSeoAuditXlsx,
+  INTERNAL_PRICE_LIST_WARNING,
+  priceListFilename,
+  seoAuditFilename,
+} from "./catalogue-xlsx";
+
+async function readEntries(buffer: Buffer) {
+  const files = new Map<string, string>();
+  let offset = 0;
+  while (buffer.readUInt32LE(offset) === 0x04034b50) {
+    const method = buffer.readUInt16LE(offset + 8);
+    const compressedSize = buffer.readUInt32LE(offset + 18);
+    const nameLength = buffer.readUInt16LE(offset + 26);
+    const extraLength = buffer.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const dataStart = nameStart + nameLength + extraLength;
+    const name = buffer.subarray(nameStart, nameStart + nameLength).toString("utf8");
+    const compressed = buffer.subarray(dataStart, dataStart + compressedSize);
+    const content = method === 8 ? inflateRawSync(compressed) : compressed;
+    files.set(name, content.toString("utf8"));
+    offset = dataStart + compressedSize;
+  }
+  return files;
+}
+
+describe("internal price list xlsx", () => {
+  test("is marked internal and contains prices, period and sample price", async () => {
+    const buffer = buildPriceListXlsx([
+      {
+        code: "STK-1",
+        nsn: "2530-01-412-7788",
+        name: "Filtre & joint <spécial>",
+        amount: "12.50",
+        currency: "EUR",
+        sampleAmount: "3.00",
+        publicVisible: false,
+        validFrom: "2026-12-01",
+        validUntil: "2027-01-01",
+        note: "Prix usine",
+      },
+    ]);
+    expect(buffer.subarray(0, 2).toString("latin1")).toBe("PK");
+    const files = await readEntries(buffer);
+    expect(files.get("xl/workbook.xml")).toContain('sheet name="Tarifs internes"');
+    const sheet = files.get("xl/worksheets/sheet1.xml")!;
+    expect(sheet).toContain(INTERNAL_PRICE_LIST_WARNING);
+    expect(sheet).toContain("DOCUMENT INTERNE");
+    expect(sheet).toContain("STK-1");
+    expect(sheet).toContain("2530-01-412-7788");
+    expect(sheet).toContain("Filtre &amp; joint &lt;spécial&gt;");
+    expect(sheet).toContain("<v>12.5</v>");
+    expect(sheet).toContain("<v>3</v>");
+    expect(sheet).toContain("2027-01-01");
+    expect(sheet).toContain("<autoFilter ref=\"A2:J3\"/>");
+  });
+
+  test("filename is safe and clearly internal", () => {
+    expect(priceListFilename("2026-12-28T09:30:00.000Z")).toBe("semel-tarifs-internes-202612280930.xlsx");
+  });
+});
+
+describe("SEO audit xlsx", () => {
+  test("lists every affected product with readable missing fields", async () => {
+    const buffer = buildSeoAuditXlsx({
+      totalActive: 12,
+      items: [
+        { code: "STK-1", nsn: null, partNumber: "P-1", nameFr: "Filtre", issues: ["nameUk", "photo"] },
+        { code: "STK-2", nsn: "2530-01-412-7788", partNumber: null, nameFr: "Joint", issues: ["description"] },
+      ],
+    });
+    const files = await readEntries(buffer);
+    expect(files.get("xl/workbook.xml")).toContain('sheet name="Audit SEO"');
+    const sheet = files.get("xl/worksheets/sheet1.xml")!;
+    expect(sheet).toContain("RAPPORT SEO INTERNE");
+    expect(sheet).toContain("12 fiches actives");
+    expect(sheet).toContain("2 fiches avec champ manquant");
+    expect(sheet).toContain("Nom UK, Photo");
+    expect(sheet).toContain("Description");
+    expect(sheet).toContain("STK-2");
+  });
+
+  test("filename is safe", () => {
+    expect(seoAuditFilename("2026-12-28T09:30:00.000Z")).toBe("semel-audit-seo-202612280930.xlsx");
+  });
+});

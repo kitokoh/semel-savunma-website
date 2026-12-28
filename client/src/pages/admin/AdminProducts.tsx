@@ -10,6 +10,9 @@ import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { StudioButtons } from "./CatalogueStudio";
+import { downloadBase64File } from "@/lib/downloadXlsx";
+import { familyVisualKey } from "../../../../shared/catalogue-visuals";
+import type { ImageAuditStatus, SeoIssue } from "../../../../shared/catalogue-audit";
 
 type Draft = {
   code: string;
@@ -60,6 +63,60 @@ const EMPTY: Draft = {
 };
 
 const CATEGORIES = ["hydraulique", "mecanique", "electromecanique", "transmission", "structure", "logiciel"] as const;
+const LOCALES_ORDER: Locale[] = ["tr", "fr", "en", "ar", "ru", "uk"];
+const IMAGE_STATUSES_FILTER: (ImageAuditStatus | "all")[] = ["all", "brand", "unverified", "unknown", "review", "missing", "family"];
+
+/** Libellés d'état de provenance, partagés entre le filtre et les cartes de l'audit. */
+export const IMAGE_STATUS_COPY: Record<ImageAuditStatus, { label: string; action: string }> = {
+  missing: { label: "adm.imgMissing", action: "adm.imgActionMissing" },
+  family: { label: "adm.imgFamily", action: "adm.imgActionFamily" },
+  brand: { label: "adm.imgBrand", action: "adm.imgActionBrand" },
+  unverified: { label: "adm.imgUnverified", action: "adm.imgActionUnverified" },
+  unknown: { label: "adm.imgUnknown", action: "adm.imgActionUnknown" },
+  review: { label: "adm.imgReview", action: "adm.imgActionReview" },
+};
+
+/** Libellé lisible d'un champ SEO manquant dans l'écran admin (traduit). */
+export function seoIssueCopy(issue: SeoIssue, t: (key: string) => string): string {
+  if (issue.startsWith("name")) {
+    const locale = issue.slice(4).toLowerCase() as Locale;
+    return `${t("adm.fieldName")} ${LOCALE_META[locale]?.short ?? issue.slice(4)}`;
+  }
+  if (issue === "description") return t("adm.fieldDescription");
+  if (issue === "nsn") return "NSN";
+  if (issue === "partNumber") return "P/N";
+  if (issue === "category") return t("adm.category");
+  if (issue === "platform") return t("adm.platform");
+  if (issue === "photo") return t("adm.photo");
+  return t("adm.seoReferenceName");
+}
+
+/** Petite vignette de ligne admin, avec repli sur le visuel de famille. */
+export function AdminProductThumb({ src, category }: { src?: string | null; category: string }) {
+  const [failed, setFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const fallback = familyVisualKey(category);
+  const shown = src && !failed ? src : fallback && !fallbackFailed ? fallback : null;
+  return (
+    <span className="inline-flex size-10 shrink-0 items-center justify-center overflow-hidden rounded border border-paper/15 bg-ink/40" aria-hidden="true">
+      {shown ? (
+        <img
+          src={shown}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-contain"
+          onError={() => {
+            if (src && !failed) setFailed(true);
+            else setFallbackFailed(true);
+          }}
+        />
+      ) : (
+        <span className="text-[0.625rem] text-paper/30">—</span>
+      )}
+    </span>
+  );
+}
 
 /** `tr` → `Tr`, pour composer les noms de champs `nameFr`, `specAr`… */
 const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "En" | "Ar" | "Tr" | "Ru" | "Uk";
@@ -72,20 +129,38 @@ export default function AdminProducts() {
   const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [imageStatus, setImageStatus] = useState<"all" | "present" | "missing">("all");
+  const [categorySlug, setCategorySlug] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const pageSizeQuery = pageSize === 0 ? 6000 : pageSize;
-  // Langue dont le nom manque sur la fiche : « toutes les langues » par défaut.
+  // Langue dont le nom ou la description manque sur la fiche : « toutes les langues » par défaut.
   const [missing, setMissing] = useState<"" | Locale>("");
+  const [missingField, setMissingField] = useState<"name" | "description">("name");
+  const [panel, setPanel] = useState<"none" | "images" | "seo">("none");
+  const [imageAuditStatus, setImageAuditStatus] = useState<ImageAuditStatus | "all">("all");
+  const [imageAuditPage, setImageAuditPage] = useState(1);
+  const [seoAuditPage, setSeoAuditPage] = useState(1);
   const list = trpc.products.adminPaged.useQuery({
     term: search || undefined,
     status,
     imageStatus,
+    categorySlug: categorySlug || undefined,
     missing: missing || undefined,
+    missingField: missing ? missingField : undefined,
     page,
     pageSize: pageSizeQuery,
   });
   const stats = trpc.products.translationStats.useQuery();
+  const categories = trpc.products.categories.useQuery();
+  const imageAudit = trpc.products.imageAudit.useQuery(
+    { status: imageAuditStatus, page: imageAuditPage, pageSize: 25 },
+    { enabled: panel === "images" },
+  );
+  const seoAudit = trpc.products.seoAudit.useQuery(
+    { page: seoAuditPage, pageSize: 25 },
+    { enabled: panel === "seo" },
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -98,16 +173,26 @@ export default function AdminProducts() {
   const upload=useGalleryUpload();
   const create=trpc.products.create.useMutation();
   const update=trpc.products.update.useMutation({onError:e=>setMsg({ok:false,text:e.message})});
+  const exportSeoAudit = trpc.products.exportSeoAudit.useMutation({
+    onSuccess: (result) => {
+      downloadBase64File(result.filename, result.base64);
+      setMsg({ ok: true, text: t("adm.seoExported") });
+    },
+    onError: (error) => setMsg({ ok: false, text: error.message || t("adm.exportError") }),
+  });
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / pageSizeQuery));
   const busy = saving || create.isPending || update.isPending;
+  const advancedFilterCount = [imageStatus !== "all", missing !== "", categorySlug !== "", pageSize !== 25]
+    .filter(Boolean).length;
 
-  function startEdit(id: string) {
+  function startEdit(id: string, initialLocale?: Locale) {
     const p = rows.find((r) => r.id === id);
     if (!p) return;
     setFiles([]);setEditing(id);
     setMsg(null);
+    if (initialLocale) setTab(initialLocale);
     setDraft({
       code: p.code,
       nsn: p.nsn ?? "",
@@ -172,7 +257,15 @@ export default function AdminProducts() {
     update.mutate({ id, patch: { active } },{onSuccess:()=>{list.refetch();stats.refetch()}});
   }
 
+  function togglePanel(next: "images" | "seo") {
+    setPanel((current) => (current === next ? "none" : next));
+  }
+
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const localeCoverage = (values: { tr: number; fr: number; en: number; ar: number; ru: number; uk: number } | undefined) =>
+    values
+      ? LOCALES_ORDER.map((l) => `${LOCALE_META[l].short} ${values[l]}/${stats.data?.total ?? 0}`).join(" · ")
+      : "…";
 
   return (
     <AdminShell>
@@ -181,26 +274,42 @@ export default function AdminProducts() {
           <h2 className="font-display text-xl font-semibold text-paper">{t("adm.productsTitle")}</h2>
           <p className="mt-1 text-sm text-paper/50">{t("adm.productsSub")}</p>
           <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
-            {t("adm.translationsCoverage")} ·{" "}
-            {stats.data
-              ? (["tr", "fr", "en", "ar", "ru", "uk"] as Locale[])
-                  .map((l) => `${LOCALE_META[l].short} ${stats.data[l]}/${stats.data.total}`)
-                  .join(" · ")
-              : "…"}
+            {t("adm.translationsCoverage")} · {stats.data ? localeCoverage(stats.data) : "…"}
+          </p>
+          <p className="mt-0.5 font-mono text-[0.6875rem] text-paper/40">
+            {t("adm.spec")} · {stats.data ? localeCoverage(stats.data.descriptions) : "…"}
           </p>
         </div>
         <StudioButtons />
-        <button
-          type="button"
-          onClick={() => {
-            setFiles([]);setEditing("new");
-            setDraft(EMPTY);
-            setMsg(null);
-          }}
-          className="btn btn--primary btn--sm"
-        >
-          {t("adm.newProduct")} <span className="arw">+</span>
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => togglePanel("images")}
+            aria-expanded={panel === "images"}
+            className={cn("btn btn--ghost btn--sm text-paper", panel === "images" && "border-brand-soft/60 text-brand-soft")}
+          >
+            {t("adm.imageAudit")}
+          </button>
+          <button
+            type="button"
+            onClick={() => togglePanel("seo")}
+            aria-expanded={panel === "seo"}
+            className={cn("btn btn--ghost btn--sm text-paper", panel === "seo" && "border-brand-soft/60 text-brand-soft")}
+          >
+            {t("adm.seoAudit")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFiles([]);setEditing("new");
+              setDraft(EMPTY);
+              setMsg(null);
+            }}
+            className="btn btn--primary btn--sm"
+          >
+            {t("adm.newProduct")} <span className="arw">+</span>
+          </button>
+        </div>
       </div>
 
       {msg && (
@@ -214,7 +323,8 @@ export default function AdminProducts() {
         </p>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {/* Barre compacte : recherche et actif/inactif toujours visibles, le reste replié. */}
+      <div className="mb-2 flex flex-wrap items-center gap-2">
         <input
           type="search"
           value={search}
@@ -225,42 +335,257 @@ export default function AdminProducts() {
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value as "all" | "active" | "inactive"); setPage(1); }}
+          aria-label={t("acc.status")}
           className="select border-paper/25 bg-ink/50 text-paper"
         >
           <option value="all">{t("adm.filterAll")}</option>
           <option value="active">{t("adm.active")}</option>
           <option value="inactive">{t("adm.inactive")}</option>
         </select>
-        <label className="flex items-center gap-2 text-xs text-paper/60">
-          <span>{t("adm.imageStatus")}</span>
-          <select value={imageStatus} onChange={(e) => { setImageStatus(e.target.value as typeof imageStatus); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
-            <option value="all">{t("adm.anyImage")}</option>
-            <option value="present">{t("adm.withImage")}</option>
-            <option value="missing">{t("adm.withoutImage")}</option>
-          </select>
-        </label>
-        <select
-          value={missing}
-          onChange={(e) => { setMissing(e.target.value as "" | Locale); setPage(1); }}
-          className="select border-paper/25 bg-ink/50 text-paper"
-          aria-label={t("adm.missingTranslation")}
+        <button
+          type="button"
+          onClick={() => setShowFilters((open) => !open)}
+          aria-expanded={showFilters}
+          aria-controls="catalogue-advanced-filters"
+          className="btn btn--ghost btn--sm text-paper"
         >
-          <option value="">{t("adm.allLanguages")}</option>
-          {(["tr", "fr", "en", "ar", "ru", "uk"] as Locale[]).map((l) => (
-            <option key={l} value={l}>
-              {t("adm.missingTranslation")} · {LOCALE_META[l].short}
-            </option>
-          ))}
-        </select>
+          {t("adm.filters")}
+          {advancedFilterCount > 0 && (
+            <span className="ms-1 rounded-full bg-brand-soft/20 px-1.5 font-mono text-[0.625rem] text-brand-soft">{advancedFilterCount}</span>
+          )}
+        </button>
         <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
-        <label className="flex items-center gap-2 text-xs text-paper/60">
-          <span>{t("cat.pageSize")}</span>
-          <select aria-label={t("cat.pageSize")} value={pageSize === 0 ? "all" : pageSize} onChange={(event) => { setPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
-            {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-            <option value="all">{t("cat.all")}</option>
-          </select>
-        </label>
       </div>
+      {showFilters && (
+        <div id="catalogue-advanced-filters" className="mb-4 flex flex-wrap items-center gap-2 border border-paper/15 bg-ink/30 p-2">
+          <label className="flex items-center gap-2 text-xs text-paper/60">
+            <span>{t("adm.imageStatus")}</span>
+            <select value={imageStatus} onChange={(e) => { setImageStatus(e.target.value as typeof imageStatus); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+              <option value="all">{t("adm.anyImage")}</option>
+              <option value="present">{t("adm.withImage")}</option>
+              <option value="missing">{t("adm.withoutImage")}</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-xs text-paper/60">
+            <span>{t("adm.missingField")}</span>
+            <select value={missingField} onChange={(e) => { setMissingField(e.target.value as typeof missingField); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+              <option value="name">{t("adm.fieldName")}</option>
+              <option value="description">{t("adm.fieldDescription")}</option>
+            </select>
+          </label>
+          <select
+            value={missing}
+            onChange={(e) => { setMissing(e.target.value as "" | Locale); setPage(1); }}
+            className="select border-paper/25 bg-ink/50 text-paper"
+            aria-label={t("adm.missingTranslation")}
+          >
+            <option value="">{t("adm.allLanguages")}</option>
+            {LOCALES_ORDER.map((l) => (
+              <option key={l} value={l}>
+                {t("adm.missingTranslation")} · {LOCALE_META[l].short}
+              </option>
+            ))}
+          </select>
+          <label className="flex items-center gap-2 text-xs text-paper/60">
+            <span>{t("adm.category")}</span>
+            <select value={categorySlug} onChange={(e) => { setCategorySlug(e.target.value); setPage(1); }} className="select max-w-56 border-paper/25 bg-ink/50 text-paper">
+              <option value="">{t("adm.filterAll")}</option>
+              {(categories.data ?? []).map((category) => (
+                <option key={category.slug} value={category.slug}>
+                  {pickLocalized(category, "name", locale) || category.nameFr}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-xs text-paper/60">
+            <span>{t("cat.pageSize")}</span>
+            <select aria-label={t("cat.pageSize")} value={pageSize === 0 ? "all" : pageSize} onChange={(event) => { setPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPage(1); }} className="select border-paper/25 bg-ink/50 text-paper">
+              {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+              <option value="all">{t("cat.all")}</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {panel === "images" && (
+        <section className="mb-4 border border-paper/15 bg-steel p-4 text-paper" aria-label={t("adm.imageAudit")}>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-display text-lg text-paper">{t("adm.imageAudit")}</h3>
+              <p className="mt-0.5 max-w-3xl text-xs text-paper/50">{t("adm.imageAuditHint")}</p>
+            </div>
+            <button type="button" onClick={() => setPanel("none")} aria-label={t("adm.close")} className="text-xl leading-none text-paper/50 hover:text-paper">×</button>
+          </div>
+          {imageAudit.isLoading && <Spinner label={t("adm.loading")} />}
+          {imageAudit.isError && <p role="alert" className="text-sm text-red-300">{imageAudit.error.message}</p>}
+          {imageAudit.isSuccess && (
+            <>
+              <div className="mb-3 flex flex-wrap gap-2">
+                {IMAGE_STATUSES_FILTER.map((value) => {
+                  const count = value === "all" ? imageAudit.data.totalActive : imageAudit.data.counts[value];
+                  const copy = value === "all" ? t("adm.filterAll") : t(IMAGE_STATUS_COPY[value].label);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={imageAuditStatus === value}
+                      onClick={() => { setImageAuditStatus(value); setImageAuditPage(1); }}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1.5 text-start font-mono text-[0.6875rem]",
+                        imageAuditStatus === value ? "border-brand-soft/60 bg-brand-soft/10 text-brand-soft" : "border-paper/15 text-paper/60 hover:border-paper/30",
+                      )}
+                    >
+                      <b className="me-1.5 text-paper">{count}</b>{copy}
+                    </button>
+                  );
+                })}
+              </div>
+              {imageAudit.data.items.length === 0 ? (
+                <p className="text-sm text-paper/45">{t("adm.imageAuditEmpty")}</p>
+              ) : (
+                <div className="overflow-x-auto border border-paper/10">
+                  <table className="dtable text-paper">
+                    <thead>
+                      <tr className="[&>th]:border-paper/15 [&>th]:text-paper/45">
+                        <th>{t("adm.photo")}</th>
+                        <th>{t("adm.code")}</th>
+                        <th>{t("adm.imageSource")}</th>
+                        <th>{t("acc.status")}</th>
+                        <th>{t("adm.imageAction")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="[&>tr]:border-paper/10">
+                      {imageAudit.data.items.map((item) => (
+                        <tr key={item.code}>
+                          <td><AdminProductThumb src={item.imageKey} category="" /></td>
+                          <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
+                            {item.code}
+                            {item.nsn && <span className="block text-[0.625rem] text-paper/40">{item.nsn}</span>}
+                          </td>
+                          <td className="text-xs">
+                            <span className="text-paper/80">{item.source}</span>
+                            <span className="block text-[0.625rem] text-paper/40">{item.licence}</span>
+                          </td>
+                          <td className="text-xs">{t(IMAGE_STATUS_COPY[item.status].label)}</td>
+                          <td className="max-w-md text-xs text-paper/60">{t(IMAGE_STATUS_COPY[item.status].action)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {imageAudit.data.total > imageAudit.data.pageSize && (
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <button type="button" disabled={imageAuditPage <= 1} onClick={() => setImageAuditPage((p) => Math.max(1, p - 1))} className="btn btn--ghost btn--sm text-paper disabled:opacity-40">←</button>
+                  <span className="font-mono text-[0.6875rem] text-paper/60">{imageAuditPage} / {Math.max(1, Math.ceil(imageAudit.data.total / imageAudit.data.pageSize))}</span>
+                  <button type="button" disabled={imageAuditPage >= Math.ceil(imageAudit.data.total / imageAudit.data.pageSize)} onClick={() => setImageAuditPage((p) => p + 1)} className="btn btn--ghost btn--sm text-paper disabled:opacity-40">→</button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {panel === "seo" && (
+        <section className="mb-4 border border-paper/15 bg-steel p-4 text-paper" aria-label={t("adm.seoAudit")}>
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-display text-lg text-paper">{t("adm.seoAudit")}</h3>
+              <p className="mt-0.5 max-w-3xl text-xs text-paper/50">{t("adm.seoAuditHint")}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => exportSeoAudit.mutate()}
+                disabled={exportSeoAudit.isPending || seoAudit.isLoading || seoAudit.isError}
+                className="btn btn--ghost btn--sm text-paper disabled:opacity-40"
+              >
+                {exportSeoAudit.isPending ? t("adm.loading") : t("adm.seoExport")}
+              </button>
+              <button type="button" onClick={() => setPanel("none")} aria-label={t("adm.close")} className="text-xl leading-none text-paper/50 hover:text-paper">×</button>
+            </div>
+          </div>
+          {seoAudit.isLoading && <Spinner label={t("adm.loading")} />}
+          {seoAudit.isError && <p role="alert" className="text-sm text-red-300">{seoAudit.error.message}</p>}
+          {seoAudit.isSuccess && (
+            <>
+              <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="border border-paper/15 bg-ink/30 px-3 py-2">
+                  <b className="block font-display text-xl text-paper">{seoAudit.data.totalActive}</b>
+                  <span className="text-[0.625rem] uppercase tracking-[0.08em] text-paper/45">{t("adm.seoActiveProducts")}</span>
+                </div>
+                <div className="border border-paper/15 bg-ink/30 px-3 py-2">
+                  <b className="block font-display text-xl text-paper">{seoAudit.data.totalWithIssues}</b>
+                  <span className="text-[0.625rem] uppercase tracking-[0.08em] text-paper/45">{t("adm.seoAffectedProducts")}</span>
+                </div>
+                <div className="border border-paper/15 bg-ink/30 px-3 py-2 sm:col-span-2">
+                  <span className="block text-[0.625rem] uppercase tracking-[0.08em] text-paper/45">{t("adm.seoNameMissing")}</span>
+                  <span className="mt-1 block font-mono text-[0.6875rem] text-paper/75">
+                    {LOCALES_ORDER.map((l) => `${LOCALE_META[l].short} ${seoAudit.data.counts[`name${cap(l)}` as SeoIssue] ?? 0}`).join(" · ")}
+                  </span>
+                </div>
+                {([
+                  ["description", "adm.seoDescriptionMissing"],
+                  ["nsn", "adm.seoNsnMissing"],
+                  ["partNumber", "adm.seoPartNumberMissing"],
+                  ["category", "adm.seoCategoryMissing"],
+                  ["platform", "adm.platform"],
+                  ["photo", "adm.seoPhotoMissing"],
+                  ["referenceName", "adm.seoReferenceName"],
+                ] as [SeoIssue, string][]).map(([key, label]) => (
+                  <div key={key} className="flex items-baseline justify-between gap-2 border border-paper/15 bg-ink/30 px-3 py-2">
+                    <span className="text-xs text-paper/60">{t(label)}</span>
+                    <b className="font-mono text-sm text-paper">{seoAudit.data.counts[key] ?? 0}</b>
+                  </div>
+                ))}
+              </div>
+              {seoAudit.data.items.length === 0 ? (
+                <p className="text-sm text-emerald-300">{t("adm.seoNone")}</p>
+              ) : (
+                <div className="overflow-x-auto border border-paper/10">
+                  <table className="dtable text-paper">
+                    <thead>
+                      <tr className="[&>th]:border-paper/15 [&>th]:text-paper/45">
+                        <th>{t("adm.code")}</th>
+                        <th>NSN / P/N</th>
+                        <th>{t("adm.name")}</th>
+                        <th>{t("adm.seoMissingFields")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="[&>tr]:border-paper/10">
+                      {seoAudit.data.items.map((item) => (
+                        <tr key={item.code}>
+                          <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">{item.code}</td>
+                          <td className="whitespace-nowrap font-mono text-[0.6875rem] text-paper/60" dir="ltr">
+                            {[item.nsn, item.partNumber].filter(Boolean).join(" / ") || "—"}
+                          </td>
+                          <td className="max-w-xs truncate text-sm text-paper/85">{item.nameFr}</td>
+                          <td>
+                            <span className="flex flex-wrap gap-1">
+                              {item.issues.map((issue) => (
+                                <span key={issue} className="rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[0.625rem] text-amber-200">
+                                  {seoIssueCopy(issue, t)}
+                                </span>
+                              ))}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {seoAudit.data.totalWithIssues > seoAudit.data.pageSize && (
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <button type="button" disabled={seoAuditPage <= 1} onClick={() => setSeoAuditPage((p) => Math.max(1, p - 1))} className="btn btn--ghost btn--sm text-paper disabled:opacity-40">←</button>
+                  <span className="font-mono text-[0.6875rem] text-paper/60">{seoAuditPage} / {Math.max(1, Math.ceil(seoAudit.data.totalWithIssues / seoAudit.data.pageSize))}</span>
+                  <button type="button" disabled={seoAuditPage >= Math.ceil(seoAudit.data.totalWithIssues / seoAudit.data.pageSize)} onClick={() => setSeoAuditPage((p) => p + 1)} className="btn btn--ghost btn--sm text-paper disabled:opacity-40">→</button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
@@ -286,9 +611,12 @@ export default function AdminProducts() {
               {rows.map((p) => (
                 <tr key={p.id}>
                   <td className="whitespace-nowrap font-mono text-[0.75rem] text-brand" dir="ltr">
-                    <button type="button" onClick={() => setProductCode(p.code)} className="hover:underline" aria-label={`${t("detail.open")} ${p.code}`}>
-                      {p.code}
-                    </button>
+                    <span className="flex items-center gap-2">
+                      <AdminProductThumb src={p.previewImageKey} category={p.category} />
+                      <button type="button" onClick={() => setProductCode(p.code)} className="hover:underline" aria-label={`${t("detail.open")} ${p.code}`}>
+                        {p.code}
+                      </button>
+                    </span>
                   </td>
                   <td className="max-w-[18rem]">
                     <p className="truncate text-sm text-paper/85">{pickLocalized(p, "name", locale)}</p>
@@ -300,20 +628,28 @@ export default function AdminProducts() {
                   <td className="text-[0.6875rem] text-paper/60">{p.platform}</td>
                   <td>
                     <span className="flex gap-1.5">
-                      {(["tr", "fr", "en", "ar", "ru", "uk"] as Locale[]).map((l) => {
-                        const value = p[`name${cap(l)}` as "nameFr"];
-                        const done = typeof value === "string" && value.trim() !== "";
+                      {LOCALES_ORDER.map((l) => {
+                        const nameValue = p[`name${cap(l)}` as "nameFr"];
+                        const specValue = p[`spec${cap(l)}` as "specFr"];
+                        const nameDone = typeof nameValue === "string" && nameValue.trim() !== "";
+                        const specDone = typeof specValue === "string" && specValue.trim() !== "";
                         return (
-                          <span
+                          <button
+                            type="button"
                             key={l}
-                            title={`${LOCALE_META[l].short} : ${done ? value : t("adm.missingTranslation")}`}
-                            className={cn(
-                              "font-mono text-[0.5625rem] uppercase",
-                              done ? "text-emerald-300" : "text-paper/25",
-                            )}
+                            onClick={() => startEdit(p.id, l)}
+                            aria-label={`${t("adm.editProduct")} ${p.code} · ${LOCALE_META[l].short}`}
+                            title={`${LOCALE_META[l].short} — ${t("adm.name")} : ${nameDone ? "✓" : t("adm.missingTranslation")} · ${t("adm.spec")} : ${specDone ? "✓" : t("adm.missingTranslation")}`}
+                            className="flex flex-col items-center gap-0.5 rounded px-0.5 hover:bg-paper/10"
                           >
-                            {LOCALE_META[l].short}
-                          </span>
+                            <span className={cn("font-mono text-[0.5625rem] uppercase", nameDone ? "text-emerald-300" : "text-amber-300/80")}>
+                              {LOCALE_META[l].short}
+                            </span>
+                            <span className="flex gap-0.5" aria-hidden="true">
+                              <span className={cn("h-1 w-1 rounded-full", nameDone ? "bg-emerald-400" : "bg-amber-400/80")} />
+                              <span className={cn("h-1 w-1 rounded-full", specDone ? "bg-sky-400" : "bg-paper/20")} />
+                            </span>
+                          </button>
                         );
                       })}
                     </span>
@@ -401,7 +737,7 @@ export default function AdminProducts() {
             {/* Nom et description, langue par langue */}
             <div className="mt-5 border border-paper/15 bg-ink/40">
               <div className="flex flex-wrap gap-1 border-b border-paper/15 px-2 pt-2" role="tablist">
-                {(["tr", "fr", "en", "ar", "ru", "uk"] as Locale[]).map((l) => {
+                {LOCALES_ORDER.map((l) => {
                   const nameKey = `name${cap(l)}` as keyof Draft;
                   const filled = String(draft[nameKey] ?? "").trim() !== "";
                   return (

@@ -1,10 +1,11 @@
 {
-  "generatedAt": "2026-12-26T09:12:30.319Z",
+  "generatedAt": "2026-12-28T07:07:20.785Z",
   "total": 3533,
   "parSource": {
-    "inconnue": 1152,
+    "inconnue": 1136,
     "aucune": 2101,
-    "logo_marque": 280
+    "logo_marque": 280,
+    "kkairis": 16
   },
   "lignes": [
     {
@@ -7162,11 +7163,11 @@
       "nsn": "3020-00-679-8057",
       "image": "002-kkairis-depot-nsn-3020-00-679-8057.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 64.1,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -7580,11 +7581,11 @@
       "nsn": "3040-00-397-3319",
       "image": "004-kkairis-depot-nsn-3040-00-397-3319.jpg",
       "etat": "conservee",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 68.8,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -7624,22 +7625,22 @@
       "nsn": "3040-00-410-1135",
       "image": "005-kkairis-depot-nsn-3040-00-410-1135.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 50.1,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
       "nsn": "3040-00-569-9554",
       "image": "006-kkairis-depot-nsn-3040-00-569-9554.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 37.7,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -7712,11 +7713,11 @@
       "nsn": "3040-00-722-3536",
       "image": "007-kkairis-depot-nsn-3040-00-722-3536.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 35.2,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -7778,11 +7779,11 @@
       "nsn": "3040-00-861-1447",
       "image": "008-kkairis-depot-nsn-3040-00-861-1447.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 51.6,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -7921,11 +7922,11 @@
       "nsn": "3040-01-186-7892",
       "image": "011-kkairis-depot-nsn-3040-01-186-7892.jpg",
       "etat": "conservee",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 46.2,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -8075,11 +8076,11 @@
       "nsn": "3110-00-144-8518",
       "image": "012-kkairis-depot-nsn-3110-00-144-8518.jpg",
       "etat": "conservee",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 64.5,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -8152,11 +8153,11 @@
       "nsn": "3110-00-198-0272",
       "image": "013-kkairis-depot-nsn-3110-00-198-0272_min.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 45,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -8284,11 +8285,11 @@
       "nsn": "3110-00-790-8170",
       "image": "014-kkairis-depot-nsn-3110-00-790-8170.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 51.3,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -8570,11 +8571,11 @@
       "nsn": "",
       "image": "015-kkairis-depot-nsn-3120-00-410-1987_min.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 37.8,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -9461,11 +9462,11 @@
       "nsn": "4240-00-868-7906",
       "image": "022-kkairis-depot-nsn-4240-00-868-7906.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 45.8,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -11067,11 +11068,11 @@
       "nsn": "4730-00-908-3195",
       "image": "041-kkairis-depot-nsn-4730-00-908-3195.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 55.3,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -11122,11 +11123,11 @@
       "nsn": "4730-00-935-1643",
       "image": "042-kkairis-depot-nsn-4730-00-935-1643-1.jpg",
       "etat": "conservee",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 43.6,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -11364,11 +11365,11 @@
       "nsn": "4810-00-933-4113",
       "image": "046-kkairis-depot-nsn-4810-00-933-4113.jpg",
       "etat": "conservee",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 38.5,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",
@@ -18998,11 +18999,11 @@
       "nsn": "6680-00-973-1263",
       "image": "169-kkairis-depot-nsn-6680-00-973-1263.jpg",
       "etat": "a_traiter",
-      "source": "inconnue",
-      "licence": "inconnue",
+      "source": "kkairis",
+      "licence": "a_verifier",
       "fichier_present": "oui",
       "ko": 36.5,
-      "note_provenance": "Préfixe non reconnu : provenance à documenter avant publication."
+      "note_provenance": "Photo fournisseur kkairis (dépôt)."
     },
     {
       "code": "",

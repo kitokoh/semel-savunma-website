@@ -22,3 +22,23 @@ image illustrative présentée comme la pièce. Les fiches sans photo ou avec un
 libellé provisoire doivent rester dans la liste de contrôle du catalogue jusqu’à
 validation des données. Le sitemap multilingue publie les fiches actives et
 utilise le domaine canonique `https://semelsavunma.com`.
+
+## Audit SEO dans l’administration
+
+Administration → Produits → **Audit SEO** lit toutes les fiches actives et
+signale chaque champ manquant : nom par langue (TR, FR, EN, AR, RU, UK),
+description technique (`specFr`), NSN, P/N, catégorie, plateforme, photo
+réellement affichable et nom réduit à une référence. Aucune donnée n’est
+inventée ni modifiée par l’audit.
+
+- La liste est paginée ; le compteur indique les fiches actives contrôlées et
+  les fiches à corriger.
+- **Exporter le rapport SEO (XLSX)** produit un document interne avec le code,
+  le NSN, le P/N, la désignation et les champs manquants de chaque fiche
+  concernée. L’export est réservé au rôle administrateur et journalisé
+  (`catalogue.seoExport`).
+- Une photo `web-nsn-*` ou `bing-*` (masquée au public), un visuel de famille ou
+  un visuel de marque ne compte pas comme photo utilisable.
+- Les pages publiées gardent le titre borné à 60 caractères, la description
+  factuelle, le canonical sur le code stock, les liens hreflang des six langues
+  et le balisage `Product` sans prix ni disponibilité inventés.
