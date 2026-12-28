@@ -26,10 +26,11 @@ it("restricts customer events to Client and reports missing devices", async () =
   expect(result).toMatchObject({ configured: true, sent: 0, detail: expect.stringContaining("Aucun appareil") });
 });
 
-it("allows both apps only for the current account test", async () => {
-  await testPushForUser("tester", "fr");
-  expect(db.listPushDevicesForUser).toHaveBeenCalledWith("tester", undefined);
+it("restricts the admin diagnostic to its own Stock registrations", async () => {
+  const result = await testPushForUser("tester", "fr");
+  expect(db.listPushDevicesForUser).toHaveBeenCalledWith("tester", "stock");
   expect(db.listAdminPushDevices).not.toHaveBeenCalled();
+  expect(result).toMatchObject({ configured: true, sent: 0, failed: 0, blocked: null });
 });
 
 it("uses the dedicated admin device query for Stock", async () => {
