@@ -20,6 +20,7 @@ export type PackingListPartner = {
   incoterm?: string | null;
   packages: number;
   grossWeightKg?: string | null;
+  dimensions?: string | null;
   netWeightKg?: string | null;
   notes?: string | null;
 };

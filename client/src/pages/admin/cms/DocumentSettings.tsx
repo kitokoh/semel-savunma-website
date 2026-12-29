@@ -104,6 +104,9 @@ export function DocumentSettings() {
               saveTrade.mutate(firm);
             }}
           >
+            <div className="sm:col-span-2">
+              <SigningImages logo value={{stamp:firm.logo}} onChange={v=>setTrade(prev=>({...prev??firm,logo:v.stamp}))} onBusy={setBusy}/>
+            </div>
             {companyFields.map((k) => (
               <label key={k} className="grid gap-1 text-xs">
                 {labels[k]}
@@ -126,7 +129,7 @@ export function DocumentSettings() {
               </label>
             ))}
             <div className="flex items-center gap-3">
-              <button disabled={saveTrade.isPending} className="btn btn--primary btn--sm">
+              <button disabled={busy||saveTrade.isPending} className="btn btn--primary btn--sm">
                 {l.save}
               </button>
               <span role="status">

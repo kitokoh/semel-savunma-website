@@ -10,6 +10,7 @@ import {
   type TradeProfile,
 } from "@shared/documentCopy";
 import { readIntegration, saveIntegration } from "./integration-settings";
+import { writeAudit } from "../db";
 
 const image = z
   .string()
@@ -26,6 +27,7 @@ export const privateProfile = signingImages.extend({
 export const tradeInput = z
   .object({
     legalName: z.string().trim().min(1).max(160),
+    logo: image,
     address: z.string().trim().min(1).max(240),
     country: z.string().trim().min(1).max(70),
     email: z.string().trim().email().max(110),
@@ -91,15 +93,21 @@ export async function saveOwnSigner(owner: string, profile: Signer) {
     settings: {},
     secret: JSON.stringify({ ...verified, ...images }),
   });
+  await writeAudit({actorId:owner,action:"trade.signer_saved",entity:"trade_profile",entityId:owner,
+    after:{signature:Boolean(images.signature),stamp:Boolean(images.stamp),defaults:verified.defaults}});
   return { ok: true };
 }
 export async function saveTradeCompany(owner: string, profile: TradeProfile) {
+  const validated=tradeInput.parse(profile);
+  const logo=normalizeMark(validated.logo);
   await saveIntegration({
     provider: "trade.company",
     updatedBy: owner,
     settings: {},
-    secret: JSON.stringify(tradeInput.parse(profile)),
+    secret: JSON.stringify({...validated,logo}),
   });
+  await writeAudit({actorId:owner,action:"trade.company_saved",entity:"trade_profile",entityId:owner,
+    after:{customLogo:Boolean(logo),bankConfigured:Boolean(validated.bank||validated.iban)}});
   return { ok: true };
 }
 

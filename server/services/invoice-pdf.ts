@@ -1,3 +1,4 @@
+import {dimensionLabel} from "@shared/documentCopy";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { jsPDF } from "jspdf";
@@ -46,6 +47,7 @@ export type InvoiceData = {
     packages: number;
     incoterm?: string | null;
     grossWeightKg?: string | null;
+    dimensions?:string|null;
     netWeightKg?: string | null;
   };
 };
@@ -306,7 +308,8 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     pages.push(page);
     rect(left, 27, width, 2, navy);
     rect(left, 27, 68, 2, "#B21D2D");
-    page.push({ t: "logo" });
+    if (data.company?.logo) page.push({t:"mark",image:data.company.logo,x:left,y:45,w:56,h:36});
+    else page.push({ t: "logo" });
     txt("SEMEL", 99, 61, 17, true, navy);
     txt("S A V U N M A", 100, 76, 8, true, blue);
     txt(title, right, 59, 17, true, navy, "right");
@@ -385,6 +388,12 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
       values[i].forEach((v, j) => txt(v, x + 5, y + 24 + j * 12, 10, true, navy));
     });
     y += h;
+    if(pack.dimensions){
+      const rows=wrap(dimensionLabel[locale]+"  ·  "+pack.dimensions,width-16,9);
+      ensure(rows.length*13+9);
+      rows.forEach(row=>{txt(row,left+6,y+8,9,true,navy);y+=13;});
+      y+=8;
+    }
   }
   const cols = priced ? [100, 154, 58, 90, 125] : [136, 301, 90];
   const headers = [

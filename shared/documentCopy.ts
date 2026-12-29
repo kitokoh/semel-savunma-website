@@ -392,4 +392,5 @@ export const companyFields = [
   "swift",
   "notes",
 ] as const;
-export type TradeProfile = Record<(typeof companyFields)[number], string>;
+export type TradeProfile = Record<(typeof companyFields)[number], string> & { logo?:string };
+export const dimensionLabel={fr:"Dimensions",en:"Dimensions",tr:"Ölçüler",ar:"الأبعاد",uk:"Розміри",ru:"Размеры"};

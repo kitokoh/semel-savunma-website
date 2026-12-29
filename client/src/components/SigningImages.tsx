@@ -24,11 +24,13 @@ async function boundedImage(file: File) {
 }
 
 export function SigningImages({
+  logo=false,
   value,
   onChange,
   onBusy,
 }: {
   value: Images;
+  logo?:boolean;
   onChange: (v: Images) => void;
   onBusy: (v: boolean) => void;
 }) {
@@ -38,11 +40,11 @@ export function SigningImages({
   const [error, setError] = useState(false);
   return (
     <fieldset disabled={busy} className="grid gap-3 py-2 sm:grid-cols-2">
-      {(["signature", "stamp"] as const).map((key) => (
+      {(logo ? (["stamp"] as const) : (["signature", "stamp"] as const)).map((key) => (
         <div key={key} className="rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900">
           <label className="grid gap-2 font-medium">
-            {l[key]}
-            {value[key] && <img src={value[key]} alt={l[key]} className="h-20 w-full object-contain" />}
+            {logo?"Logo":l[key]}
+            {value[key] && <img src={value[key]} alt={logo?"Logo":l[key]} className="h-20 w-full object-contain" />}
             <input
               type="file"
               accept="image/jpeg,image/png"

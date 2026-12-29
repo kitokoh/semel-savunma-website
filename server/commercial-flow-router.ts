@@ -207,6 +207,7 @@ export const commercialFlowRouter = router({
       proofReference: z.string().max(500).nullish(),
       note: z.string().max(1000).nullish(),
       packages:z.number().int().min(1).max(9999).optional(),
+      dimensions:z.string().trim().max(240).nullish(),
       incoterm:z.string().trim().max(120).nullish(),
       grossWeightKg:z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).nullish(),
       netWeightKg:z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).nullish(),

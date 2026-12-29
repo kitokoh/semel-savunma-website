@@ -1900,6 +1900,7 @@ export async function createShipmentWithLines(input: {
   packages?:number;
   incoterm?:string|null;
   grossWeightKg?:string|null;
+  dimensions?:string|null;
   netWeightKg?:string|null;
   lines:ParcelLine[];
   actorId:string;
@@ -1925,7 +1926,7 @@ export async function createShipmentWithLines(input: {
     customerCompany:dossier.customerCompany,customerAddress:dossier.customerAddress,customerCountry:dossier.customerCountry,
     locale:dossier.locale,currency:order.currency,lines:contents,partnerType:"carrier",partnerName:input.carrier || "—",
     trackingNumber:input.trackingNumber,packages:input.packages ?? 1,incoterm:input.incoterm,
-    grossWeightKg:input.grossWeightKg,netWeightKg:input.netWeightKg,
+    grossWeightKg:input.grossWeightKg,netWeightKg:input.netWeightKg,dimensions:input.dimensions,
   }).toString("base64");
   // Serialize parcels for the same order. Check each snapshot AFTER taking
   // the lock, so concurrent validation cannot overpack a line.

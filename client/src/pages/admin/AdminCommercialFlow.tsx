@@ -1,4 +1,4 @@
-import { documentCopy,requestCopy,type MarkChoices } from "@shared/documentCopy";
+import { documentCopy,requestCopy,dimensionLabel,type MarkChoices } from "@shared/documentCopy";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -50,7 +50,7 @@ export default function AdminCommercialFlow() {
   const [offerLines, setOfferLines] = useState<Line[]>([]);
   const [offerMeta, setOfferMeta] = useState({ validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" });
   const [dateEdit, setDateEdit] = useState<{ lineId: string; newDate: string; reasonInternal: string; customerMessage: string } | null>(null);
-  const emptyShipment={ carrier:"",trackingNumber:"",proofReference:"",packages:"1",incoterm:"",gross:"",net:"" };
+  const emptyShipment={ carrier:"",trackingNumber:"",proofReference:"",packages:"1",incoterm:"",gross:"",net:"",dimensions:"" };
   const [shipment, setShipment] = useState(emptyShipment);
   const [units,setUnits]=useState<Record<string,number>>({});
   const [terms,setTerms]=useState("");
@@ -513,6 +513,7 @@ export default function AdminCommercialFlow() {
                       createShipment.mutate({ orderId:dossier.order!.id,marks,carrier:shipment.carrier||null,
                         trackingNumber:shipment.trackingNumber||null,proofReference:shipment.proofReference||null,
                         incoterm:shipment.incoterm||null,packages:Number(shipment.packages),
+                        dimensions:shipment.dimensions||null,
                         grossWeightKg:shipment.gross||null,netWeightKg:shipment.net||null,
                         lines:selected.map(({orderLineId,quantity})=>({orderLineId,quantity})) });
                     }}>
@@ -534,6 +535,10 @@ export default function AdminCommercialFlow() {
                             onChange={e=>setShipment({...shipment,[k]:e.target.value})}/>
                         </label>)}
                       </div>
+                      <label className="mt-2 block text-xs">{dimensionLabel[locale]}
+                        <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1" maxLength={240}
+                          placeholder="2 × 60 × 40 × 30 cm" value={shipment.dimensions} onChange={e=>setShipment({...shipment,dimensions:e.target.value})}/>
+                      </label>
                       {signingOptions(false)}
                       <button type="submit" className="btn btn--primary btn--sm" disabled={createShipment.isPending||!selected.length||!marks}>
                         {copy.ship}
