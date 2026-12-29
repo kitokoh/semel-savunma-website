@@ -75,6 +75,20 @@ describe("internal price list xlsx", () => {
     expect(sheet).toContain(">10<");
     expect(sheet).not.toContain(">25<");
   });
+
+  test("minQty 1 and 2 are preserved (not treated as falsy) and default to 1 when absent (#186)", async () => {
+    const buffer = buildPriceListXlsx([
+      { code: "STK-1", name: "Pièce A", minOrderQty: 25, minQty: 1, amount: "1.00", currency: "EUR", publicVisible: false, validFrom: "2026-12-01" },
+      { code: "STK-2", name: "Pièce B", minOrderQty: 25, minQty: 2, amount: "2.00", currency: "EUR", publicVisible: false, validFrom: "2026-12-01" },
+      { code: "STK-3", name: "Pièce C", minOrderQty: null, minQty: null, amount: "3.00", currency: "EUR", publicVisible: false, validFrom: "2026-12-01" },
+    ]);
+    const sheet = (await readEntries(buffer)).get("xl/worksheets/sheet1.xml")!;
+    // row 3 = STK-1 minQty 1, row 4 = STK-2 minQty 2, row 5 = STK-3 default 1
+    expect(sheet).toContain(">1<");
+    expect(sheet).toContain(">2<");
+    // product minOrderQty 25 must not leak when price minQty is 1/2
+    expect(sheet).not.toContain(">25<");
+  });
 });
 
 describe("SEO audit xlsx", () => {
