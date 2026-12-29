@@ -325,3 +325,15 @@ export function buildDescription(
   ].filter((p) => Boolean(p && p.trim()));
   return parts.join(" · ");
 }
+
+/**
+ * Vrai pour une description qui ne porte que la référence (« P/N 11608338 »,
+ * « NSN 5945-00-079-8667 », ou la référence nue) : ni famille, ni plateforme,
+ * ni phrase. Ces valeurs n'apportent rien à un moteur de recherche et sont
+ * traitées comme des descriptions absentes.
+ */
+export function isReferenceOnly(value: string): boolean {
+  const text = value.trim();
+  if (!text) return false;
+  return /^(?:P\/N|NSN)\s+[A-Za-z0-9./, -]+$/i.test(text) || /^[A-Za-z0-9][A-Za-z0-9./-]{5,}$/.test(text);
+}

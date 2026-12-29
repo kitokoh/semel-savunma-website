@@ -2,7 +2,7 @@
 
 Relevé lu sur la base locale `127.0.0.1:5433/messavunma` (table `products`, fiches
 `active = true`). Il actualise [l’audit du 22 décembre](./audit-seo-fiches.md), qui
-portait sur 5 394 fiches. Ce relevé ne modifie aucune fiche et ne certifie pas
+portait sur 5 394 fiches. Ce relevé ne certifie pas
 l’état du VDS : avant toute release, lire `/api/health` puis sauvegarder la base
 hors du VDS.
 
@@ -16,7 +16,7 @@ hors du VDS.
 | NSN recopié en tête du nom | 143 | **8** | Le titre commence par des chiffres |
 | Nom mêlé de grec | 72 | **0** | Réglé |
 | Plateforme en turc dans une page étrangère | 258 | **346** | Voir ci-dessous : traduite à l’affichage |
-| Description sous 160 caractères | 10 | **28** | Peu de matière à citer |
+| Description sous 160 caractères | 10 | **28** (4 reprises depuis) | Peu de matière à citer |
 | Description absente | 0 | **0** | — |
 | Nom anglais absent | 236 | **0** | Réglé |
 | Nom russe absent | 263 | **0** | Réglé |
@@ -73,15 +73,18 @@ Gyroscope-Commande de vol-N1x00A/D Jiroskoplar » (81). Le rendu borne déjà le
 titre à 60 caractères (`productTitle`), donc l’effet SEO est limité ; ce sont
 des libellés à raccourcir à la main, pas une urgence.
 
-### 5. Description sous 160 caractères — 28 fiches
+### 5. Description sous 160 caractères — 28 fiches, dont 4 reprises
 
-Exemples : `5945000798667` → « P/N 10922694 » (12 caractères), `6645004205072`
-→ « P/N 11640392 », `1015010103284` → « P/N 11608338 ». Ces descriptions ne
-contiennent que la référence : elles n’apportent rien à un moteur ni à un
-acheteur. `scripts/decrire-fiches.ts --rapport` ne les compte pas (il ne
-complète que les colonnes vides, et ici la colonne est remplie par la seule
-référence) : il faut soit les reprendre à la main, soit étendre le script pour
-qu’il traite aussi les descriptions réduites à la référence.
+Quatre fiches ne portaient que la référence : `5945000798667` → « P/N 10922694 »,
+`6645004205072` → « P/N 11640392 », `1015010103284` → « P/N 11608338 »,
+`6110000688498` → « P/N 11608361 » (12 caractères chacune, en `spec_fr`,
+`spec_tr`, `spec_en`, `spec_ar` et `spec_ru`). **Reprises le 29 décembre** par
+`scripts/decrire-fiches.ts`, qui détecte désormais une description réduite à la
+référence (`isReferenceOnly`, `shared/catalogue-terminologie.ts`) et la remplace
+par la description factuelle du catalogue. Contrôle après écriture : 0
+description « P/N … » seule, 4 fiches à 210–214 caractères. Les 24 autres
+descriptions courtes (dont « Sous-ensemble monté », « 24 V · groupe moteur »)
+sont des textes rédigés à la main et restent tels quels.
 
 ### 6. Photos et références manquantes — inchangé, hors SEO technique
 
@@ -91,10 +94,9 @@ des demandes fournisseurs déjà ouvertes (`docs/photos-fournisseurs-demandes/`,
 
 ## Ordre de travail proposé
 
-1. **Descriptions réduites à la référence (28)** : étendre
-   `scripts/decrire-fiches.ts` pour signaler les `spec_*` qui ne font que
-   répéter `P/N …`, puis les compléter par `buildDescription`. Effet direct sur
-   l’indexation, risque faible.
+1. ~~**Descriptions réduites à la référence (4)** : étendre
+   `scripts/decrire-fiches.ts`…~~ **Fait le 29 décembre** (prédicat
+   `isReferenceOnly` + reprise des 4 fiches ; 0 restante).
 2. **NSN en tête du nom (8)** : retirer le préfixe quand `nsn` est renseigné.
    Relecture rapide, gain immédiat sur le titre.
 3. **Noms d’un seul mot (294)** : reprise par famille, en lot séparé et validé
