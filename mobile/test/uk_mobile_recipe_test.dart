@@ -156,8 +156,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Увійти'), findsWidgets);
     expect(api.savedLocale, 'uk');
-    // Défaut d'affichage signalé par le débordement du pied de page en uk.
-    tester.takeException();
+    // Le pied de page « SEMEL SAVUNMA · … » tient en ukrainien à 360 px.
+    expect(tester.takeException(), isNull);
 
     // Relance : la préférence enregistrée est relue au démarrage.
     await tester.pumpWidget(const SizedBox.shrink());
@@ -166,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Увійти'), findsWidgets);
     expect(find.text('Se connecter'), findsNothing);
-    tester.takeException();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Stock en ukrainien : barre de navigation et écran étroit', (
@@ -222,8 +222,8 @@ void main() {
     final api = _RecipeApi();
     await openClient(tester, api);
     expect(api.ordersCalls, greaterThan(0));
-    // Défaut d'affichage signalé : le titre de l'AppBar déborde en uk à 360 px.
-    expect(tester.takeException(), isNotNull);
+    // Le titre « Кабінет клієнта » tient dans l'AppBar à 360 px.
+    expect(tester.takeException(), isNull);
 
     await tester.tap(find.textContaining('CMD-RECETTE-01').first);
     await tester.pumpAndSettle();
@@ -242,7 +242,7 @@ void main() {
     final api = _RecipeApi()..failOrders = true;
     await openClient(tester, api);
     expect(api.ordersCalls, greaterThan(0));
-    expect(tester.takeException(), isNotNull);
+    expect(tester.takeException(), isNull);
     expect(find.textContaining('Мережа недоступна'), findsWidgets);
   });
 }

@@ -602,13 +602,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: Color(0xFF9CCBF4),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'SEMEL SAVUNMA  ·  ${clientBuild ? s['clientPortal'].toUpperCase() : s['navStock'].toUpperCase()}',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .82),
-                                    fontSize: 10,
-                                    letterSpacing: 1.05,
-                                    fontWeight: FontWeight.w700,
+                                Expanded(
+                                  child: Text(
+                                    'SEMEL SAVUNMA  ·  ${clientBuild ? s['clientPortal'].toUpperCase() : s['navStock'].toUpperCase()}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: .82),
+                                      fontSize: 10,
+                                      letterSpacing: 1.05,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -4532,9 +4536,13 @@ class _ClientHomeState extends State<ClientHome> {
           children: [
             Image.asset('assets/brand/mark.png', width: 34, height: 34),
             const SizedBox(width: 10),
-            Text(
-              s['clientPortal'],
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+            Expanded(
+              child: Text(
+                s['clientPortal'],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+              ),
             ),
           ],
         ),

@@ -56,27 +56,27 @@ cd mobile
 Le rapport `docs/qa-132-uk.md` n'a pas été modifié : sa relance produit le
 même contenu (2532 octets, aucune différence).
 
-## Défauts d'affichage constatés en ukrainien à 360 px
+## Défauts d'affichage en ukrainien à 360 px et corrections
 
-Ces défauts sont réels, reproduits par les cas 1, 5 et 6, et **non corrigés**
-dans ce lot (hors périmètre : ce lot ne touche pas les libellés ni la mise en
-page). Ils sont consignés pour arbitrage.
+Trois débordements réels avaient été relevés par les cas 1, 5 et 6 ; ils sont
+corrigés dans ce lot, sans toucher aux libellés ni aux dictionnaires.
 
-| Écran | Fichier | Constat |
-|---|---|---|
-| Connexion | `mobile/lib/main.dart:597` | La ligne « SEMEL SAVUNMA · <libellé> » déborde de 10 px à droite : `Text` sans `Expanded`/`FittedBox` dans un `Row` (largeur utile 268 px). |
-| Accueil client | `mobile/lib/main.dart:4531` | Le titre `s['clientPortal']` (« Кабінет клієнта ») dans un `Row` d'`AppBar` déborde de 166 px : `Text` non flexible à côté du logo. La même chaîne est courte en français (« ESPACE CLIENT »), ce qui masquait le défaut. |
-| Connexion | `mobile/lib/main.dart:597` | Débordement de 21 px sur la même ligne quand le libellé est « Кабінет клієнта » (build client). |
+| Écran | Fichier | Constat initial | Correction |
+|---|---|---|---|
+| Connexion | `mobile/lib/main.dart:600` | La ligne « SEMEL SAVUNMA · <libellé> » déborde de 10 px à droite (21 px en build client) : `Text` sans `Expanded` dans un `Row` (largeur utile 268 px). | `Text` enveloppé dans `Expanded`, `maxLines: 2`, `overflow: TextOverflow.ellipsis`. |
+| Accueil client | `mobile/lib/main.dart:4539` | Le titre `s['clientPortal']` (« Кабінет клієнта ») dans un `Row` d'`AppBar` déborde de 166 px : `Text` non flexible à côté du logo. La même chaîne est courte en français (« ESPACE CLIENT »), ce qui masquait le défaut. | `Text` enveloppé dans `Expanded`, `maxLines: 1`, `overflow: TextOverflow.ellipsis`. |
 
-Les cas 1, 5 et 6 absorbent ces débordements par `tester.takeException()`
-après vérification qu'ils sont bien présents ; les cas 2, 3 et 4 vérifient
-l'absence de toute exception. Une fois les libellés ou la mise en page
-corrigés, retirer ces appels pour que le test redevienne strict.
+Les cas 1, 5 et 6 vérifient désormais l'absence de toute exception
+(`expect(tester.takeException(), isNull)`) : le test est strict sur les six cas,
+sans appel d'absorption résiduel. `mobile/lib/main.dart` est le seul fichier
+de production modifié (18 lignes ajoutées, 10 retirées, mise en page
+uniquement) ; `mobile/test/uk_mobile_recipe_test.dart` passe de l'absorption à
+la vérification stricte (6 lignes ajoutées, 6 retirées).
 
 ## Dates et devises
 
 - **Date** : la liste des commandes du client affiche `jj/mm` (`10/12`) via
-  `_date()` de `mobile/lib/main.dart` (ligne 3696) ; le suivi de commande affiche
+  `_date()` de `mobile/lib/main.dart` (ligne 3700) ; le suivi de commande affiche
   `10.12.2026 09:00` (jour.mois.année et heure, `DateTime.tryParse` puis champs
   locaux) via `_date()` de `mobile/lib/client/order_flow.dart`. Ce sont des
   formats numériques, pas des formats `Intl` : ils ne changent pas avec la
@@ -108,10 +108,8 @@ cas, avec des données fictives :
 - **Lanceur `flutter`** : les commandes ci-dessus passent par le Dart SDK et
   le snapshot d'outils ; sur un poste équipé de `pwsh`, `flutter test` suffit.
 - **`node_modules` absent du worktree** : `scripts/qa-uk-parity.mjs` importe
-  `vite` ; le contrôle statique a été relancé avec un lien symbolique vers le
-  `node_modules` du dépôt principal, sans modification du dépôt.
-- **Débordements à 360 px** : trois défauts réels (voir tableau), non corrigés
-  pour rester dans le périmètre du lot. Ils bloquent une validation visuelle
-  complète en ukrainien sur écran étroit tant qu'ils ne sont pas arbitrés.
+  `vite` ; le contrôle statique a été relancé avec une jonction Windows vers
+  le paquet `vite` d'un `node_modules` voisin, sans modification du dépôt et
+  sans ajout de fichier suivi.
 - Le parcours Stock hors ligne et la reprise après coupure réseau ne sont pas
   couverts ici : ils relèvent du lot #79 (`docs/recette-79.md`).
