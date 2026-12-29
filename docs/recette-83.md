@@ -5,8 +5,8 @@ simulé (`SEMEL_MAIL_BRIDGE` pointé sur un socket inexistant, `node:http`
 simulé). Aucun vrai courriel, aucun réglage DNS, aucun compte réel, aucun
 identifiant.
 
-Révision testée : `4ccf5591` (base de la branche `qa/83-mail-identities`).
-Test isolé : `server/mail-identites.test.ts` (3 cas, 3 verts).
+Les cas de `server/mail-identites.test.ts` couvrent les appels de l'application.
+Le lot K complète ces vérifications dans `scripts/test_mail_bridge.py`.
 
 ## Ce que le test vérifie
 
@@ -33,6 +33,12 @@ vérifie le fil et l’archivage. Les envois de devis utilisent un autre circuit
 `server/services/vds-mail.ts`, avec une identité commerciale dédiée.
 
 ## Reproduction depuis la racine
+
+Le cas des deux boîtes relit les en-têtes et l'enveloppe capturés par le
+relais fictif. Il adresse la réponse au `Reply-To` lu dans le message,
+conserve le fil, transfère depuis la deuxième boîte, puis vérifie le
+classement des messages envoyés par compte. La sélection du destinataire
+dans l'interface est un contrôle distinct.
 
 ```sh
 node node_modules/vitest/vitest.mjs run server/mail-identites.test.ts

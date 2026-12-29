@@ -218,7 +218,11 @@ class MailTests(unittest.TestCase):
         self.deliver("info", "two", "two@example.com")
         scan = mail.InboxScan(restarted, "info")
         try:
-            self.assertTrue(scan.slice(restarted))
+            for _ in range(100):
+                if scan.slice(restarted):
+                    break
+            else:
+                self.fail("bounded scan did not finish after reopening")
         finally:
             scan.close()
         self.assertEqual({row["email"] for row in mail.handle(restarted, {"action":"contactsList"})["data"]},
@@ -644,6 +648,78 @@ class MailTests(unittest.TestCase):
                     self.call("send", **options, attachments=attachments)
         mock.assert_not_called()
         self.assertEqual(self.db.execute("select count(*) from sent").fetchone()[0], 0)
+
+    def _sent_rows(self, account, folder="sent"):
+        return self.call("list", account=account, folder=folder)["data"]
+
+    @patch("mail_bridge.Relay")
+    def test_two_fictive_mailboxes_keep_their_identity_in_headers_envelope_reply_forward_and_archive(self, mock):
+        # Deux boîtes fictives, un pont local simulé : aucun vrai courriel.
+        relay = mock.return_value.__enter__.return_value
+        relay.connect.return_value = (220, b"Ready")
+        relay.queue = "ABC"
+        accounts = ("info", "contact")
+        addresses = {account: account + mail.DOMAIN for account in accounts}
+        dest = "tiers-fictif@example.test"
+
+        # 1. En-têtes et enveloppe : chaque boîte écrit SON From et SON expéditeur SMTP.
+        for account in accounts:
+            with self.subTest(account=account):
+                relay.send_message.reset_mock()
+                self.call("send", account=account, to=dest, subject="Bonjour", body="Message",
+                          nonce=str(mail.uuid.uuid4()))
+                call = relay.send_message.call_args
+                wire = call.args[0].as_bytes(policy=mail.policy.SMTP)
+                header = mail.BytesHeaderParser(policy=mail.policy.default).parsebytes(wire)["From"]
+                self.assertEqual([(a.display_name, a.addr_spec) for a in header.addresses],
+                                 [("SEMEL Savunma", addresses[account])])
+                self.assertEqual(call.kwargs, {"from_addr": addresses[account], "to_addrs": [dest]})
+
+        # 2. Réponse : depuis la boîte qui a reçu, avec le fil d'origine.
+        received = ("From: Client Fictif <client-fictif@example.test>\r\n"
+                    "To: info@semelsavunma.com.tr\r\n"
+                    "Subject: Demande de devis\r\n"
+                    "Message-ID: <fil-fictif@example.test>\r\n"
+                    "Reply-To: reply@example.test\r\n\r\nBonjour.\r\n")
+        path = mail.MAIL / "info" / "new" / "fil.eml"
+        path.write_bytes(received.encode())
+        item = next(i for i in self._sent_rows("info", "inbox") if i["subject"] == "Demande de devis")
+        lu = self.call("read", account="info", folder="inbox", id=item["id"])
+        self.assertEqual(lu["reply_to"], ["reply@example.test"])
+        relay.send_message.reset_mock()
+        self.call("send", account="info", to=lu["reply_to"][0], subject="Re: Demande de devis",
+                  body="Réponse", nonce=str(mail.uuid.uuid4()), messageId=lu["message_id"])
+        call = relay.send_message.call_args
+        wire = call.args[0].as_bytes(policy=mail.policy.SMTP)
+        self.assertIn(b"In-Reply-To: <fil-fictif@example.test>", wire)
+        self.assertEqual(call.kwargs["from_addr"], addresses["info"])
+        self.assertEqual(call.kwargs["to_addrs"], ["reply@example.test"])
+
+        # 3. Transfert : depuis contact, vers un tiers, fil d'origine conservé.
+        relay.send_message.reset_mock()
+        self.call("send", account="contact", to=dest, subject="Tr: Demande de devis", body="Transfert",
+                  nonce=str(mail.uuid.uuid4()), messageId="<fil-fictif@example.test>")
+        call = relay.send_message.call_args
+        wire = call.args[0].as_bytes(policy=mail.policy.SMTP)
+        self.assertIn(b"From: SEMEL Savunma <contact@semelsavunma.com.tr>", wire)
+        self.assertIn(b"In-Reply-To: <fil-fictif@example.test>", wire)
+        self.assertEqual(call.kwargs["from_addr"], addresses["contact"])
+        self.assertEqual(call.kwargs["to_addrs"], [dest])
+
+        # 4. Envoyés : chaque boîte ne voit que ses propres messages, avec son adresse.
+        envoyes = {account: self._sent_rows(account) for account in accounts}
+        for account, rows in envoyes.items():
+            self.assertTrue(rows)
+            self.assertEqual([row["from"] for row in rows], [addresses[account]] * len(rows))
+        self.assertEqual({row["to"][0] for row in envoyes["info"]}, {dest, "client-fictif@example.test"})
+        self.assertEqual({row["to"][0] for row in envoyes["contact"]}, {dest})
+        self.assertFalse({row["id"] for row in envoyes["info"]} & {row["id"] for row in envoyes["contact"]})
+
+        # 5. Archiver = qualifier le contact, jamais retirer un message d'une boîte.
+        self.call("contactsCreate", email=dest)
+        self.assertEqual(self.call("contactsUpdate", email=dest, status="archived", category="general"), {"ok": True})
+        self.assertEqual(self._sent_rows("info")[0]["from"], addresses["info"])
+        self.assertIn(dest, {r["email"] for r in self.call("contactsList", state="archived")["data"]})
 
     @patch("mail_bridge.Relay")
     def test_sender_display_name_preserves_each_smtp_envelope(self, mock):
