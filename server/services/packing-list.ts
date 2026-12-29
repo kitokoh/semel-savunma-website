@@ -115,7 +115,7 @@ export async function savePackingList(
   const number =
     draft?.number ?? packingNumber(order.reference) + (existing ? "-R" + randomUUID().slice(0, 8) : "");
   const data: PackingListData = {
-    ...(await documentProfile(input.actorId)),
+    ...(await documentProfile(input.actorId,undefined,"packing")),
     number,
     date: new Date().toISOString().slice(0, 10),
     orderReference: order.reference,

@@ -65,6 +65,25 @@ describe("trade documents", () => {
     expect(() => normalizeMarks({ signature: "data:image/jpeg;base64,ZmFrZQ==" })).toThrow();
     expect(normalizeMarks(profile).stamp).toMatch(/^data:image\/jpeg/);
   });
+  it("résout le cachet et la signature par type de document (#200)", () => {
+    const typed = { ...profile, byType: {
+      packing: { signature: false, stamp: false, request: false },
+      quotation: { signature: false, stamp: true, request: true },
+    } };
+    // Le défaut du type remplace le défaut global (profile.defaults.stamp=false).
+    expect(selectMarks(typed, undefined, "quotation").signatory?.stamp).toBe(logo);
+    expect(selectMarks(typed, undefined, "quotation").signatory?.signature).toBeUndefined();
+    // Un type sans réglage retombe sur le défaut global.
+    expect(selectMarks(typed, undefined, "invoice").signatory?.signature).toBe(logo);
+    expect(selectMarks(typed, undefined, "invoice").signatory?.stamp).toBeUndefined();
+    // Désactivation complète par type.
+    expect(selectMarks(typed, undefined, "packing").signatory).toBeUndefined();
+    expect(selectMarks(typed, undefined, "packing").request).toBe(false);
+    // Le choix explicite à l'émission prime sur le défaut du type.
+    expect(selectMarks(typed, { signature: true, stamp: false, request: false }, "packing").signatory?.signature).toBe(logo);
+    // Sans type : comportement global inchangé.
+    expect(selectMarks(typed).signatory?.signature).toBe(logo);
+  });
   it("checks cumulative quantities, repeated and mixed-up lines", () => {
     const packed = new Map([["1", 5]]);
     const pair = { orderLineId: "1", quantity: 2 };

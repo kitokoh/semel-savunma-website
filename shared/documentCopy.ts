@@ -365,7 +365,32 @@ export function documentCopy(locale: string) {
 }
 export type SigningImages = { signature?: string; stamp?: string };
 export type MarkChoices = { signature: boolean; stamp: boolean; request: boolean };
-export type Signer = SigningImages & { name: string; position: string; defaults: MarkChoices };
+/** Types de documents commerciaux (#200) : activation du cachet/signature par type. */
+export type TradeDocType = "quotation" | "proforma" | "invoice" | "packing";
+export const tradeDocTypes: readonly TradeDocType[] = ["quotation", "proforma", "invoice", "packing"];
+export type Signer = SigningImages & { name: string; position: string; defaults: MarkChoices; byType?: Partial<Record<TradeDocType, MarkChoices>> };
+export const docTypeCopy: Record<TradeDocType, Record<"en" | "fr" | "tr" | "uk" | "ru" | "ar", string>> = {
+  quotation: { en: "Quotation", fr: "Devis / Offre", tr: "Teklif", uk: "Комерційна пропозиція", ru: "Коммерческое предложение", ar: "عرض سعر" },
+  proforma: { en: "Proforma Invoice", fr: "Facture proforma", tr: "Proforma Fatura", uk: "Проформа-інвойс", ru: "Проформа-инвойс", ar: "فاتورة مبدئية" },
+  invoice: { en: "Commercial Invoice", fr: "Facture commerciale", tr: "Ticari Fatura", uk: "Комерційний інвойс", ru: "Коммерческий инвойс", ar: "فاتورة تجارية" },
+  packing: { en: "Packing List", fr: "Liste de colisage", tr: "Çeki Listesi", uk: "Пакувальний лист", ru: "Упаковочный лист", ar: "قائمة التعبئة" },
+};
+export const perTypeCopy = {
+  en: "Per document type — overrides the automatic choices above",
+  fr: "Par type de document — remplace les choix automatiques ci-dessus",
+  tr: "Belge türüne göre — yukarıdaki otomatik seçimlerin yerine geçer",
+  uk: "За типом документа — замінює автоматичні налаштування вище",
+  ru: "По типу документа — заменяет автоматические настройки выше",
+  ar: "حسب نوع المستند — يحل محل الاختيارات التلقائية أعلاه",
+};
+export const perTypeAutoCopy = {
+  en: "Automatic",
+  fr: "Automatique",
+  tr: "Otomatik",
+  uk: "Автоматично",
+  ru: "Автоматически",
+  ar: "تلقائي",
+};
 export const requestCopy = {
   en: "Invite the customer to sign or stamp",
   fr: "Proposer au client de signer ou d’apposer son cachet",
