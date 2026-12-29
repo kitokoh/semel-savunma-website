@@ -38,6 +38,16 @@ const EMPTY: FormState = {
   message: "",
 };
 
+// getRandomValues est aussi disponible pour les essais en HTTP local.
+function newSubmissionId() {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
 export default function Contact() {
   const { t, locale } = useI18n();
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
@@ -53,6 +63,9 @@ export default function Contact() {
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [result, setResult] = useState<{ reference: string; emailSent: boolean } | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Verrou synchrone : deux clics dans la même frame ne déclenchent qu'un envoi.
+  const submitting = useRef(false);
+  const submissionId = useRef<string | undefined>(undefined);
   // Un visiteur sans formulaire (ou dont l'envoi échoue) doit pouvoir joindre
   // l'équipe : le bouton copie l'adresse et confirme pendant deux secondes.
   const [copied, setCopied] = useState(false);
@@ -69,6 +82,8 @@ export default function Contact() {
     setErrors({});
     setSubmitError(null);
     setResult(null);
+    submitting.current = false;
+    submissionId.current = undefined;
     submit.reset();
   }
 
@@ -102,11 +117,13 @@ export default function Contact() {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (submit.isPending) return;
+    if (submitting.current || submit.isPending) return;
     setSubmitError(null);
     if (!validate()) return;
+    submitting.current = true;
     submit.mutate(
       {
+        submissionId: submissionId.current ??= newSubmissionId(),
         contactReceipt,
         fullName: form.fullName.trim(),
         company: form.company.trim() || null,
@@ -120,10 +137,13 @@ export default function Contact() {
       },
       {
         onSuccess: (data) => {
+          submitting.current = false;
+          submissionId.current = undefined;
           setResult({ reference: data.reference, emailSent: data.emailSent });
           setForm(EMPTY);
         },
         onError: (err) => {
+          submitting.current = false;
           setSubmitError(err.data?.code === "TOO_MANY_REQUESTS" ? slowDown : t("con.errorGeneric"));
         },
       },
@@ -376,7 +396,7 @@ export default function Contact() {
                   {/* Honest status: says whether mail delivery is actually wired. */}
                   {delivery.data && (!delivery.data.configured || !delivery.data.enabled) && (
                     <p className="border-s-2 border-brand bg-paper-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-                      {({tr:"Otomatik e-posta kapalı. Gönderdiğiniz talep yönetim paneline kaydedilir.",fr:"Envoi automatique désactivé. Votre demande sera enregistrée après validation.",en:"Automatic email is off. Your request will be saved after submission.",ru:"Автоматическая отправка почты отключена. После отправки запрос будет сохранён.",ar:"البريد التلقائي متوقف. سيُحفظ طلبك بعد الإرسال.",uk:"Після надсилання запит буде збережено."})[locale]}
+                      {({tr:"Otomatik e-posta kapalı. Gönderdiğiniz talep yönetim paneline kaydedilir.",fr:"Envoi automatique désactivé. Votre demande sera enregistrée après validation.",en:"Automatic email is off. Your request will be saved after submission.",ru:"Автоматическая отправка почты отключена. После отправки запрос будет сохранён.",ar:"البريد التلقائي متوقف. سيُحفظ طلبك بعد الإرسال.",uk:"Автоматичне надсилання пошти вимкнено. Після надсилання ваш запит буде збережено."})[locale]}
                     </p>
                   )}
                 </form>
