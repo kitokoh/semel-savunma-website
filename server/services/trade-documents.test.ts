@@ -9,6 +9,7 @@ import { validPdf, prepareMail, submitLocal } from "./vds-mail";
 import { normalizeMarks, selectMarks, readOwnSigner, saveOwnSigner } from "./trade-profile";
 import {
   acceptOfferForCustomer,
+  ensureOrderForAcceptedOffer,
   createShipmentWithLines,
   deliverShipmentDocument,
   getDossier,
@@ -290,6 +291,64 @@ it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")(
     expect(d?.order?.status).toEqual("delivered");
     expect(d?.order?.lines[0]).toMatchObject({ deliveredQuantity: 5, shippedQuantity: 5, packedQuantity: 5 });
     expect(d?.order?.shipments).toHaveLength(2);
+  },
+  30000,
+);
+
+it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")(
+  "PostgreSQL: a revised mixed offer produces one order, even with two acceptances and a replay",
+  async () => {
+    const url = new URL(process.env.DATABASE_URL!);
+    expect([url.hostname, url.pathname, process.env.VDS_MAIL_ENABLED]).toEqual(["127.0.0.1", "/semel_docs_test", "false"]);
+    const key = randomUUID().slice(0, 8);
+    const email = key + "@example.invalid";
+    const [customer, operator] = await db.insert(schema.users)
+      .values([{ email }, { email: "admin-" + email, role: "admin" }]).returning();
+    const actorId = operator.id;
+    const [dossier] = await db.insert(schema.commercialDossiers)
+      .values({ reference: "DS-" + key, customerName: "Sample", customerEmail: email, locale: "en" }).returning();
+    const accept = (offerId: string, address = email) => acceptOfferForCustomer({
+      offerId, customerId: customer.id, email: address, name: "Example customer",
+    });
+    const publishRevision = async (price: string) => {
+      const draft = await saveOfferDraft({
+        dossierId: dossier.id, actorId, currency: "EUR", shippingAmount: "2.00", taxAmount: "1.00",
+        internalNote: "PRIVATE-ADMIN-NOTE",
+        lines: [
+          { productCode: "STOCK-" + key, productName: "Part A", quantity: 2, unitPrice: price, fulfillmentPath: "stock" },
+          { productCode: "PROD-" + key, productName: "Part B", quantity: 3, unitPrice: "4.00", fulfillmentPath: "production" },
+        ],
+      });
+      if (!draft.ok) throw Error(draft.error);
+      const offerId = draft.offerId;
+      expect((await accept(offerId)).ok).toBe(false);
+      expect((await validateOffer({ offerId, actorId: customer.id, actorRole: "user" })).ok).toBe(false);
+      expect((await validateOffer({ offerId, actorId, actorRole: "admin" })).ok).toBe(true);
+      expect((await publishOfferValidated({ offerId, actorId })).ok).toBe(true);
+      return offerId;
+    };
+    const first = await publishRevision("5.00");
+    const original = await getOfferPdfForCustomer({ offerId: first, email });
+    expect(original?.pdf).toBeTruthy();
+    const latest = await publishRevision("7.00");
+    expect(latest).not.toBe(first);
+    expect((await getOfferPdfForCustomer({ offerId: first, email }))?.pdf).toBe(original!.pdf);
+    expect((await accept(first)).ok).toBe(false);
+    expect((await accept(latest, "another@example.invalid")).ok).toBe(false);
+    const [published] = await db.select().from(schema.commercialOffers).where(eq(schema.commercialOffers.id, latest));
+    await expect(ensureOrderForAcceptedOffer(published, dossier)).rejects.toThrow();
+    const orders = () => db.select().from(schema.commercialOrders).where(eq(schema.commercialOrders.dossierId, dossier.id));
+    expect(await orders()).toHaveLength(0);
+    const decisions = await Promise.all([accept(latest), accept(latest)]);
+    decisions.push(await accept(latest));
+    expect(decisions.filter(d => d.ok && !d.already)).toHaveLength(1);
+    const created = await orders();
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ offerId: latest, currency: "EUR", total: "29.00" });
+    expect(decisions.every(d => d.ok && d.order?.id === created[0].id)).toBe(true);
+    const lines = await db.select().from(schema.commercialOrderLines).where(eq(schema.commercialOrderLines.orderId, created[0].id));
+    expect(lines.map(line => line.fulfillmentPath).sort()).toEqual(["production", "stock"]);
+    expect((await getDossier(dossier.id))?.offers).toHaveLength(2);
   },
   30000,
 );
