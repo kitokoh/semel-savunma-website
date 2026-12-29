@@ -1,3 +1,4 @@
+import { documentCopy,requestCopy,dimensionLabel,type MarkChoices } from "@shared/documentCopy";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -22,7 +23,22 @@ function downloadBase64(base64: string, name: string) {
 }
 
 export default function AdminCommercialFlow() {
-  const { t } = useI18n();
+  const { t,locale } = useI18n();
+  const copy=documentCopy(locale);
+  const profile=trpc.commercialFlow.signingDefaults.useQuery();
+  const [choices,setChoices]=useState<MarkChoices>();
+  const marks=choices??profile.data?.defaults;
+  function signingOptions(request:boolean) {
+    if(!profile.data||!marks) return null;
+    const options=profile.data;
+    return <div className="flex flex-wrap items-center gap-3 py-2 text-xs text-ink">
+      {(["signature","stamp","request"] as const).map(k=>(k==="request"?request:options[k])&&
+        <label key={k} className="flex items-center gap-2">
+          <input type="checkbox" checked={marks[k]} onChange={e=>setChoices({...marks,[k]:e.target.checked})}/>
+          {k==="request"?requestCopy[locale]:copy[k]}
+        </label>)}
+    </div>;
+  }
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -34,7 +50,11 @@ export default function AdminCommercialFlow() {
   const [offerLines, setOfferLines] = useState<Line[]>([]);
   const [offerMeta, setOfferMeta] = useState({ validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" });
   const [dateEdit, setDateEdit] = useState<{ lineId: string; newDate: string; reasonInternal: string; customerMessage: string } | null>(null);
-  const [shipment, setShipment] = useState({ carrier: "", trackingNumber: "", proofReference: "" });
+  const emptyShipment={ carrier:"",trackingNumber:"",proofReference:"",packages:"1",incoterm:"",gross:"",net:"",dimensions:"" };
+  const [shipment, setShipment] = useState(emptyShipment);
+  const [units,setUnits]=useState<Record<string,number>>({});
+  const [terms,setTerms]=useState("");
+  const [validity,setValidity]=useState("");
   const [afterSales, setAfterSales] = useState({ lineId: "", kind: "return", message: "" });
   const [preview, setPreview] = useState<{ subtotal: string; total: string; lines: Array<{ productCode: string; lineTotal: string }> } | null>(null);
   const utils = trpc.useUtils();
@@ -42,6 +62,20 @@ export default function AdminCommercialFlow() {
   const list = trpc.commercialFlow.list.useQuery({});
   const detail = trpc.commercialFlow.get.useQuery({ id: openId ?? "" }, { enabled: Boolean(openId) });
   const dossier = detail.data;
+  const parcelLines=(dossier?.order?.lines??[]).map(line=>({
+    orderLineId:line.id,quantity:units[line.id]??0,code:line.productCode,
+    remaining: Math.max(0,(line.fulfillmentPath!=="stock"&&["ready","shipped"].includes(line.status)
+      ?line.quantity:Math.min(line.quantity,line.shippedQuantity))-line.packedQuantity),
+  }));
+  const selected=parcelLines.filter(row=>row.quantity>0);
+  function sentFeedback(sent:boolean){setFeedback({ok:sent,text:sent?copy.sent:copy.failed});}
+  const retry=trpc.commercialFlow.retryDocument.useMutation({
+    onSuccess:r=>sentFeedback(r.sent),onError:e=>setFeedback({ok:false,text:e.message}),
+  });
+  function retryButton(kind:"packing"|"proforma",id:string){
+    return <button type="button" className="btn btn--ghost btn--sm" disabled={retry.isPending}
+      onClick={()=>retry.mutate({kind,id})}>{copy.retry}</button>;
+  }
 
   const create = trpc.commercialFlow.create.useMutation({
     onSuccess: (row) => {
@@ -62,7 +96,7 @@ export default function AdminCommercialFlow() {
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const issueProforma = trpc.commercialFlow.issueProforma.useMutation({
-    onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
+    onSuccess: (r) => { if(r.ok) sentFeedback(r.sent);else setFeedback({ok:false,text:r.error}); void detail.refetch(); },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const publish = trpc.commercialFlow.publishOffer.useMutation({
@@ -80,8 +114,12 @@ export default function AdminCommercialFlow() {
     onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
-  const createShipment = trpc.commercialFlow.createShipment.useMutation({
-    onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
+  const createShipment = trpc.commercialFlow.createShipmentWithLines.useMutation({
+    onSuccess: (r) => {
+      if(r.ok){sentFeedback(r.sent);setUnits({});setShipment(emptyShipment);}
+      else setFeedback({ok:false,text:r.error});
+      void detail.refetch();
+    },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const markDelivered = trpc.commercialFlow.markShipmentDelivered.useMutation({
@@ -211,7 +249,7 @@ export default function AdminCommercialFlow() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <StatusPill status={row.status} />
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setOpenId(row.id); setOfferLines([]); }}>{t("cf.open")}</button>
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setOpenId(row.id); setOfferLines([]);setChoices(undefined);setUnits({});setShipment(emptyShipment);setTerms("");setValidity(""); }}>{t("cf.open")}</button>
                 </div>
               </li>
             ))}
@@ -251,6 +289,8 @@ export default function AdminCommercialFlow() {
                       <span className="font-mono text-xs font-semibold" dir="ltr">{offer.number}</span>
                       <span className="flex items-center gap-2">
                         <StatusPill status={offer.status} />
+                        {offer.acceptedPdfBase64&&<button type="button" className="btn btn--ghost btn--sm"
+                          onClick={()=>downloadBase64(offer.acceptedPdfBase64!,offer.number+"-accepted.pdf")}>{copy.accepted} · PDF</button>}
                         {offer.pdfBase64 && (
                           <button type="button" className="btn btn--ghost btn--sm" onClick={() => downloadBase64(offer.pdfBase64!, `${offer.number}.pdf`)}>
                             {t("cf.downloadPdf")}
@@ -338,9 +378,10 @@ export default function AdminCommercialFlow() {
                         {t("cf.validate")}
                       </button>
                     )}
+                    {latestOffer?.status==="draft"&&signingOptions(true)}
                     {latestOffer?.status === "draft" && latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--primary btn--sm" disabled={publish.isPending}
-                        onClick={() => publish.mutate({ offerId: latestOffer.id, validUntil: offerMeta.validUntil || null })}>
+                      <button type="button" className="btn btn--primary btn--sm" disabled={publish.isPending||!marks}
+                        onClick={() => publish.mutate({ marks,offerId: latestOffer.id, validUntil: offerMeta.validUntil || null })}>
                         {t("cf.publish")}
                       </button>
                     )}
@@ -397,10 +438,28 @@ export default function AdminCommercialFlow() {
 
                   <div className="mt-3 border-t border-hairline pt-3">
                     <h4 className="mb-2 text-sm font-semibold text-ink">{t("cf.proforma")}</h4>
-                    <button type="button" className="btn btn--ghost btn--sm" disabled={issueProforma.isPending}
-                      onClick={() => issueProforma.mutate({ orderId: dossier.order!.id })}>
-                      {t("cf.issueProforma")}
-                    </button>
+                    {dossier.order.proformas.length?dossier.order.proformas.map(doc=><div key={doc.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-mono">{doc.number}</span>
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={async()=>{
+                        try{
+                          const docs=await utils.commercialFlow.proformas.fetch({orderId:dossier.order!.id});
+                          const file=docs.find(d=>d.id===doc.id);
+                          if(!file?.pdfBase64)throw Error();
+                          downloadBase64(file.pdfBase64,doc.number+".pdf");
+                        }catch{setFeedback({ok:false,text:t("adm.error")});}
+                      }}>{t("cf.downloadPdf")}</button>
+                      {retryButton("proforma",doc.id)}
+                    </div>):<>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="text-xs">{copy.notes}<input className="input w-full" maxLength={2000} value={terms} onChange={e=>setTerms(e.target.value)}/></label>
+                        <label className="text-xs">{t("cf.validUntil")}<input className="input w-full" type="date" value={validity} onChange={e=>setValidity(e.target.value)}/></label>
+                      </div>
+                      {signingOptions(false)}
+                      <button type="button" className="btn btn--primary btn--sm" disabled={issueProforma.isPending||!marks}
+                        onClick={() => issueProforma.mutate({ orderId: dossier.order!.id,marks,deliveryTerms:terms||null,validUntil:validity||null })}>
+                        {copy.send}
+                      </button>
+                    </>}
                   </div>
 
                   <div className="mt-3 border-t border-hairline pt-3">
@@ -448,14 +507,56 @@ export default function AdminCommercialFlow() {
                       <input className="input" placeholder={t("cf.tracking")} value={shipment.trackingNumber} onChange={(e) => setShipment({ ...shipment, trackingNumber: e.target.value })} />
                       <input className="input" placeholder={t("cf.reason")} value={shipment.proofReference} onChange={(e) => setShipment({ ...shipment, proofReference: e.target.value })} />
                     </div>
-                    <button type="button" className="btn btn--ghost btn--sm mt-2" disabled={createShipment.isPending}
-                      onClick={() => createShipment.mutate({ orderId: dossier.order!.id, carrier: shipment.carrier || null, trackingNumber: shipment.trackingNumber || null, proofReference: shipment.proofReference || null })}>
-                      {t("cf.createShipment")}
-                    </button>
+                    <form className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-900" onSubmit={e=>{
+                      e.preventDefault();
+                      if(!selected.length||createShipment.isPending||!marks) return;
+                      createShipment.mutate({ orderId:dossier.order!.id,marks,carrier:shipment.carrier||null,
+                        trackingNumber:shipment.trackingNumber||null,proofReference:shipment.proofReference||null,
+                        incoterm:shipment.incoterm||null,packages:Number(shipment.packages),
+                        dimensions:shipment.dimensions||null,
+                        grossWeightKg:shipment.gross||null,netWeightKg:shipment.net||null,
+                        lines:selected.map(({orderLineId,quantity})=>({orderLineId,quantity})) });
+                    }}>
+                      <p className="mb-1 text-sm font-semibold">{copy.packing}</p>
+                      <p className="mb-2 text-xs">{copy.choose}</p>
+                      {parcelLines.map(row=><label key={row.orderLineId} className="mb-2 flex items-center gap-3 text-sm">
+                        <span className="min-w-0 grow break-words font-mono">{row.code}</span>
+                        <input className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1" type="number" min={0}
+                          max={row.remaining} disabled={!row.remaining} value={row.quantity||""} placeholder="0"
+                          onChange={e=>setUnits({...units,[row.orderLineId]:Number(e.target.value)})}/>
+                        <span dir="ltr">/ {row.remaining}</span>
+                      </label>)}
+                      <div className="grid grid-cols-2 gap-2">
+                        {(["packages","gross","net","incoterm"] as const).map(k=><label key={k} className="text-xs">
+                          {k==="incoterm"?"Incoterm":copy[k]}
+                          <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1" type={k==="incoterm"?"text":"number"}
+                            required={k==="packages"} min={k==="packages"?1:0} max={k==="packages"?9999:9999999}
+                            step={k==="packages"?1:0.001} value={shipment[k]} maxLength={120}
+                            onChange={e=>setShipment({...shipment,[k]:e.target.value})}/>
+                        </label>)}
+                      </div>
+                      <label className="mt-2 block text-xs">{dimensionLabel[locale]}
+                        <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1" maxLength={240}
+                          placeholder="2 × 60 × 40 × 30 cm" value={shipment.dimensions} onChange={e=>setShipment({...shipment,dimensions:e.target.value})}/>
+                      </label>
+                      {signingOptions(false)}
+                      <button type="submit" className="btn btn--primary btn--sm" disabled={createShipment.isPending||!selected.length||!marks}>
+                        {copy.ship}
+                      </button>
+                    </form>
                     <ul className="mt-2 space-y-1 text-xs">
                       {dossier.order.shipments.map((s) => (
                         <li key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                           <span>{s.carrier ?? "—"} · {s.trackingNumber ?? "—"} · <StatusPill status={s.status} /></span>
+                          {s.hasPackingList&&<>
+                            <button type="button" className="btn btn--ghost btn--sm" onClick={async()=>{
+                              try{
+                                const doc=await utils.commercialFlow.packingListPdf.fetch({shipmentId:s.id});
+                                downloadBase64(doc.pdf,doc.fileName);
+                              }catch{setFeedback({ok:false,text:t("adm.error")});}
+                            }}>{copy.packing} · PDF</button>
+                            {retryButton("packing",s.id)}
+                          </>}
                           {s.status !== "delivered" && (
                             <button type="button" className="btn btn--ghost btn--sm"
                               onClick={() => markDelivered.mutate({ shipmentId: s.id, proofReference: shipment.proofReference || null })}>

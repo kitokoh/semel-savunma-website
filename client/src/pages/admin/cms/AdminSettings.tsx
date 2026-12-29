@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
+import { DocumentSettings } from "./DocumentSettings";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "../AdminDashboard";
 import { EmptyState, Spinner } from "@/components/ui-kit";
@@ -352,6 +353,7 @@ export default function AdminSettings() {
           </section>
           );
         })}
+        <DocumentSettings />
       </div>
     </AdminShell>
   );

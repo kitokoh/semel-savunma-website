@@ -16,6 +16,7 @@ import { customerOrderDocuments, customerOrders, type CustomerOrderLine } from "
 import { db } from "../_core/db";
 import { env } from "../_core/env";
 import { buildInvoicePdf, invoiceFilename } from "./invoice-pdf";
+import { documentProfile } from "./trade-profile";
 import { localReady, submitLocal } from "./vds-mail";
 import { issueEfatura } from "./efatura";
 import { mailPreferences } from "./email";
@@ -250,19 +251,19 @@ export async function updateCustomerOrderLines(input: {
 
 type MailResult = { sent: boolean; detail: string | null; messageId: string | null };
 
-async function sendMail(payload: { to: string; subject: string; html: string; pdf?: string; replyTo?: string }): Promise<MailResult> {
+async function sendMail(payload: { to: string; subject: string; html: string; pdf?: string; pdfFilename?: string; replyTo?: string }): Promise<MailResult> {
   if (!localReady()) {
     return { sent: false, detail: "Messagerie VDS inactive (VDS_MAIL_ENABLED / socket SMTP indisponible).", messageId: null };
   }
   try {
-    const id = await submitLocal({ to: [payload.to], subject: payload.subject, html: payload.html, pdf: payload.pdf, sales: true, replyTo: payload.replyTo });
+    const id = await submitLocal({ to: [payload.to], subject: payload.subject, html: payload.html, pdf: payload.pdf, pdfFilename: payload.pdfFilename, sales: true, replyTo: payload.replyTo });
     return { sent: true, detail: null, messageId: id };
   } catch (error) {
     return { sent: false, detail: "Remise SMTP non confirmée : " + (error instanceof Error ? error.message : "erreur"), messageId: null };
   }
 }
 
-function pdfFor(order: typeof customerOrders.$inferSelect, kind: OrderDocKind, number: string, amount: string, _validUntil?: string | null, note?: string | null) {
+async function pdfFor(actorId:string,order: typeof customerOrders.$inferSelect, kind: OrderDocKind, number: string, amount: string, _validUntil?: string | null, note?: string | null) {
   const data = {
     reference: number,
     date: new Date().toISOString().slice(0, 10),
@@ -270,6 +271,8 @@ function pdfFor(order: typeof customerOrders.$inferSelect, kind: OrderDocKind, n
     customerEmail: order.customerEmail,
     customerCompany: order.customerCompany,
     customerAddress: order.customerAddress,
+    customerCountry: order.customerCountry, customerTaxId: order.customerTaxId,
+    customerTaxOffice: order.customerTaxOffice, validUntil: _validUntil, orderReference: order.reference,
     status: kind === "offer" ? "OFFER" : kind === "proforma" ? "PROFORMA" : "INVOICE",
     note: note ?? null,
     lines: order.items.map((l) => ({ productCode: l.productCode, productName: l.productName, quantity: l.quantity, unitPrice: l.unitPrice, lineTotal: itemTotal(l) })),
@@ -277,7 +280,7 @@ function pdfFor(order: typeof customerOrders.$inferSelect, kind: OrderDocKind, n
     currency: order.currency,
     totalAmount: amount,
   };
-  const pdf = buildInvoicePdf(data).toString("base64");
+  const pdf = buildInvoicePdf({...data,...await documentProfile(actorId)}).toString("base64");
   return { pdf, filename: invoiceFilename(number) };
 }
 
@@ -324,14 +327,14 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
   const number = await nextOfferNumber(order.id, order.reference);
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86400_000);
-  const { pdf } = pdfFor(order, "offer", number, input.amount, validUntil, input.note);
+  const { pdf } = await pdfFor(input.actorId,order, "offer", number, input.amount, validUntil, input.note);
   const link = `${SITE()}/offre/${token}`;
 
   const mail = await sendMail({
     to: order.customerEmail,
     subject: `${copy.offer} ${number} — ${order.reference}`,
     html: mailHtml({ title: copy.offer, intro: copy.offerIntro, order, number, amount: input.amount, validUntil, link, linkLabel: copy.acceptOffer, note: input.note }),
-    pdf,
+    pdf, pdfFilename: invoiceFilename(number),
   });
 
   const [doc] = await db.insert(customerOrderDocuments).values({
@@ -442,14 +445,14 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
   const number = docNumber("proforma", order.reference);
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86400_000);
-  const { pdf } = pdfFor(order, "proforma", number, amount, input.validUntil, input.note);
+  const { pdf } = await pdfFor(input.actorId,order, "proforma", number, amount, input.validUntil, input.note);
   const link = `${SITE()}/proforma/${token}`;
 
   const mail = await sendMail({
     to: order.customerEmail,
     subject: `Proforma ${number} — ${order.reference}`,
     html: mailHtml({ title: copy.proforma, intro: copy.proformaIntro, order, number, amount, validUntil: input.validUntil, link, linkLabel: copy.signProforma, note: input.note }),
-    pdf,
+    pdf, pdfFilename: invoiceFilename(number),
   });
 
   const [doc] = await db.insert(customerOrderDocuments).values({
@@ -535,14 +538,14 @@ export async function sendInvoice(input: { orderId: string; actorId: string; act
     return { ok: false as const, error: issued.error };
   }
 
-  const { pdf } = pdfFor(order, "invoice", number, amount);
+  const { pdf } = await pdfFor(input.actorId,order, "invoice", number, amount);
   const issueDate = new Date().toISOString().slice(0, 10);
   const copy = orderCopy(order.locale);
   const mail = await sendMail({
     to: order.customerEmail,
     subject: `${copy.invoiceSubject} ${number} \u2014 ${order.reference}`,
     html: mailHtml({ title: copy.invoice, intro: copy.invoiceIntro(issued.uuid), order, number, amount }),
-    pdf,
+    pdf, pdfFilename: invoiceFilename(number),
   });
 
   const [doc] = await db.insert(customerOrderDocuments).values({

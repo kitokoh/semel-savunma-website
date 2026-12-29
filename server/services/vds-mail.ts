@@ -14,7 +14,7 @@ export function localReady() {
 }
 
 type Message = {
-  to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string;
+  to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string; pdfFilename?: string;
   xlsx?: { filename: string; base64: string };
   quoteThread?: { id: string; stage: "receipt" | "reply" };
 };
@@ -33,6 +33,8 @@ export function prepareMail(m: Message) {
   const boundary = "semel-" + randomUUID();
   if (m.pdf && (!m.sales || !validPdf(m.pdf))) throw new Error("PDF incorrect");
   if (m.xlsx && !validXlsx(m.xlsx)) throw new Error("XLSX incorrect");
+  const pdfFilename = m.pdfFilename ?? "proforma.pdf";
+  if (!/^[a-zA-Z0-9_-]{1,120}\.pdf$/.test(pdfFilename)) throw new Error("Nom PDF incorrect");
   const mixed = Boolean(m.pdf || m.xlsx);
   const data = [
     "From: Semel Savunma <" + from + ">", "To: " + to,
@@ -44,7 +46,7 @@ export function prepareMail(m: Message) {
     "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "",
     ...(Buffer.from(m.html).toString("base64").match(/.{1,76}/g) ?? []), "",
     ...(m.pdf ? ["--"+boundary,"Content-Type: application/pdf",
-      'Content-Disposition: attachment; filename="proforma.pdf"', "Content-Transfer-Encoding: base64","",
+      'Content-Disposition: attachment; filename="'+pdfFilename+'"', "Content-Transfer-Encoding: base64","",
       ...(m.pdf.match(/.{1,76}/g) ?? []), "--"+boundary+"--",""] : []),
     ...(m.xlsx ? ["--"+boundary,"Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       'Content-Disposition: attachment; filename="'+m.xlsx.filename+'"', "Content-Transfer-Encoding: base64","",

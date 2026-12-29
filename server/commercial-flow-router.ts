@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
+import {superAdminProcedure} from "./permissions";
+import {privateProfile,tradeInput,readTradeCompany,readOwnSigner,saveOwnSigner,saveTradeCompany,signingImages,markChoices} from "./services/trade-profile";
 import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_core/trpc";
 import { sendCustomerQuoteReceipt, sendQuoteNotification } from "./services/email";
 import { sendPushToAdmins } from "./services/fcm";
@@ -14,6 +16,7 @@ import {
   decideOfferLineByToken, customerOfferAmounts,
   declineOfferForCustomer, requestOfferRevisionForCustomer,
   getOfferPdfForCustomer, getProformaPdfForCustomer,
+  retryProforma, deliverShipmentDocument, shipmentDocument,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -101,6 +104,14 @@ async function notifyCustomerDossier(input: {
 }
 
 export const commercialFlowRouter = router({
+  tradeCompany:superAdminProcedure.query(()=>readTradeCompany()),
+  saveTradeCompany:superAdminProcedure.input(tradeInput).mutation(({ctx,input})=>saveTradeCompany(ctx.user.id,input)),
+  mySigner:adminProcedure.query(({ctx})=>readOwnSigner(ctx.user.id)),
+  saveMySigner:adminProcedure.input(privateProfile).mutation(({ctx,input})=>saveOwnSigner(ctx.user.id,input)),
+  signingDefaults:adminProcedure.query(async({ctx})=>{
+    const s=await readOwnSigner(ctx.user.id);
+    return {signature:Boolean(s.signature),stamp:Boolean(s.stamp),defaults:s.defaults};
+  }),
   // ── Admin : dossiers ──────────────────────────────────────────────────────
   list: adminProcedure
     .input(z.object({ status: z.string().max(40).optional(), term: z.string().max(80).optional() }).optional())
@@ -145,7 +156,7 @@ export const commercialFlowRouter = router({
     })),
 
   publishOffer: adminProcedure
-    .input(z.object({ offerId: z.uuid(), validUntil: z.iso.date().nullish() }))
+    .input(z.object({ offerId: z.uuid(), validUntil: z.iso.date().nullish(),marks:markChoices.optional() }))
     .mutation(({ ctx, input }) => publishOfferValidated({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
   resendOffer: adminProcedure
@@ -154,6 +165,7 @@ export const commercialFlowRouter = router({
 
   issueProforma: adminProcedure
     .input(z.object({
+      marks:markChoices.optional(),
       orderId: z.uuid(),
       deliveryTerms: z.string().max(2000).nullish(),
       validUntil: z.iso.date().nullish(),
@@ -164,14 +176,41 @@ export const commercialFlowRouter = router({
     .input(z.object({ orderId: z.uuid() }))
     .query(({ input }) => listProformas(input.orderId)),
 
+  retryDocument: adminProcedure
+    .input(z.object({id:z.uuid(), kind:z.enum(["proforma","packing"])}))
+    .mutation(async ({input})=>({sent:input.kind==="packing"
+      ? (await deliverShipmentDocument(input.id))===true : await retryProforma(input.id)})),
+
+  packingListPdf: adminProcedure
+    .input(z.object({shipmentId:z.uuid()}))
+    .query(async ({input})=>{
+      const doc=await shipmentDocument(input.shipmentId,{admin:true});
+      if(!doc) throw new TRPCError({code:"NOT_FOUND"});
+      return {pdf:doc.pdf,fileName:doc.fileName};
+    }),
+
+  packingListPdfMine: protectedProcedure
+    .input(z.object({shipmentId:z.uuid()}))
+    .query(async ({ctx,input})=>{
+      const doc=await shipmentDocument(input.shipmentId,{customerEmail:customerEmail(ctx)});
+      if(!doc) throw new TRPCError({code:"NOT_FOUND"});
+      return {pdf:doc.pdf,fileName:doc.fileName};
+    }),
+
   createShipmentWithLines: adminProcedure
     .input(z.object({
+      marks:markChoices.optional(),
       orderId: z.uuid(),
       carrier: z.string().max(160).nullish(),
       trackingNumber: z.string().max(120).nullish(),
       shippedAt: z.string().max(40).nullish(),
       proofReference: z.string().max(500).nullish(),
       note: z.string().max(1000).nullish(),
+      packages:z.number().int().min(1).max(9999).optional(),
+      dimensions:z.string().trim().max(240).nullish(),
+      incoterm:z.string().trim().max(120).nullish(),
+      grossWeightKg:z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).nullish(),
+      netWeightKg:z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).nullish(),
       lines: z.array(z.object({ orderLineId: z.uuid(), quantity: z.number().int().min(1).max(9999) })).min(1).max(100),
     }))
     .mutation(({ ctx, input }) => createShipmentWithLines({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
@@ -349,10 +388,11 @@ export const commercialFlowRouter = router({
     }),
 
   acceptMine: protectedProcedure
-    .input(z.object({ offerId: z.uuid() }))
+    .input(z.object({ offerId: z.uuid(),images:signingImages.optional() }))
     .mutation(async ({ ctx, input }) => {
       const email = customerEmail(ctx);
       const result = await acceptOfferForCustomer({
+        images:input.images,
         offerId: input.offerId,
         customerId: ctx.user.id,
         email,
@@ -360,7 +400,7 @@ export const commercialFlowRouter = router({
         ip: clientIp(ctx),
       });
       if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
-      return result;
+      return {ok:true as const,already:result.already,order:result.order};
     }),
 
   declineMine: protectedProcedure
@@ -384,9 +424,9 @@ export const commercialFlowRouter = router({
     }),
 
   offerPdfMine: protectedProcedure
-    .input(z.object({ offerId: z.uuid() }))
+    .input(z.object({ offerId: z.uuid(),accepted:z.boolean().optional() }))
     .query(async ({ ctx, input }) => {
-      const result = await getOfferPdfForCustomer({ offerId: input.offerId, email: customerEmail(ctx) });
+      const result = await getOfferPdfForCustomer({ ...input, email: customerEmail(ctx) });
       if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
       return result;
     }),
@@ -407,6 +447,7 @@ export const commercialFlowRouter = router({
       offer: {
         id: found.offer.id, revision: found.offer.revision, number: found.offer.number,
         status: found.offer.status, currency: found.offer.currency,
+        requestCustomerMark:found.offer.requestCustomerMark,
         ...customerOfferAmounts(found.offer, found.lines), validUntil: found.offer.validUntil,
         customerMessage: found.offer.customerMessage, acceptedAt: found.offer.acceptedAt,
         declinedAt: found.offer.declinedAt,
@@ -438,8 +479,12 @@ export const commercialFlowRouter = router({
     })),
 
   accept: publicProcedure
-    .input(z.object({ token: z.string().min(20).max(128), name: z.string().trim().min(2).max(160) }))
-    .mutation(({ input, ctx }) => acceptOfferByToken({ token: input.token, name: input.name, ip: clientIp(ctx) })),
+    .input(z.object({ token: z.string().min(20).max(128), name: z.string().trim().min(2).max(160),images:signingImages.optional() }))
+    .mutation(async ({ input, ctx }) => {
+      const result=await acceptOfferByToken({ ...input, ip: clientIp(ctx) });
+      if(!result.ok) return result;
+      return {ok:true as const,already:result.already};
+    }),
 
   decline: publicProcedure
     .input(z.object({ token: z.string().min(20).max(128), reason: z.string().max(1000).nullish() }))

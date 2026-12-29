@@ -1428,6 +1428,8 @@ export const commercialOffers = pgTable(
     customerMessage: text("customer_message"),
     internalNote: text("internal_note"),
     pdfBase64: text("pdf_base64"),
+    requestCustomerMark: boolean("request_customer_mark").notNull().default(false),
+    acceptedPdfBase64: text("accepted_pdf_base64"),
     tokenHash: text("token_hash"),
     tokenExpiresAt: timestamp("token_expires_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
@@ -1590,6 +1592,16 @@ export const commercialShipments = pgTable(
     index("commercial_shipments_tracking_idx").on(t.trackingNumber),
   ],
 );
+
+/** Snapshot issued for a specific shipment. Never rebuild a sent PDF from live settings. */
+export const commercialPackingLists = pgTable("commercial_packing_lists", {
+  shipmentId: uuid("shipment_id").primaryKey().references(() => commercialShipments.id, { onDelete: "restrict" }),
+  number: text("number").notNull().unique(),
+  recipient: text("recipient").notNull(),
+  locale: text("locale").notNull(),
+  pdfBase64: text("pdf_base64").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const commercialDateChanges = pgTable(
   "commercial_date_changes",
