@@ -4,7 +4,7 @@
 
 Ce document ne traite que le volet **Stock** de la recette des notifications
 push (#75), reçu sous le protocole `fb803f79` (`docs/recette-75.md`, branche
-`qa/75-fcm-devices`, worktree `D:/Codex-Semel/qa-75-fcm-devices`) :
+`qa/75-fcm-devices`) :
 
 1. les **alertes de gestion Stock** (nouvelles demandes de devis et de
    commandes, étapes d'offre acceptée et de proforma signée, packing list,
@@ -207,19 +207,16 @@ aussi été relancé vert séparément. Les cas utiles au volet Stock :
   affiche le blocage « plusieurs appareils Stock » sans révéler de diagnostic
   fournisseur (six langues).
 
-### Non exécuté dans cette session
+### Limite des résultats
 
-- `mobile/test/client_inbox_test.dart` et les tests Flutter en général :
-  `flutter` et `dart` ne sont pas installés sur cette machine (`command -v`
-  sans résultat). Rien n'a été compilé ni lancé côté mobile.
-- Toute mesure sur appareil (voir « Non mesuré » ci-dessus).
+Le lot initial ne disposait pas de Flutter dans son chemin de recherche.
+Les contrôles de la [revue commune](https://github.com/kitokoh/semel-savunma-website/pull/267)
+ont depuis validé les tests Flutter ainsi que les compilations Android et iOS
+sans distribution. La réception et le délai sur téléphone restent à mesurer.
 
-## Commandes exécutées
+## Commandes à rejouer depuis la racine
 
 ```bash
-cd D:/Codex-Semel/qa-75-fcm-devices
-# node_modules du worktree absent : jonction temporaire vers le dépôt principal,
-# retirée ensuite (aucun fichier suivi du worktree n'est modifié).
 node node_modules/vitest/vitest.mjs run \
   server/services/fcm-identity.test.ts \
   server/services/fcm-routing.test.ts \
@@ -238,11 +235,6 @@ Résultat : `Test Files 7 passed (7)`, `Tests 142 passed (142)` ; puis
 Vitest, 29 décembre 2026) : fcm-identity 6, fcm-routing 4, fcm-send 10,
 fcm.test 5, client-push 20, routers 73, IntegrationPresentation 24.
 
-```bash
-# Vérification de l'absence d'outillage mobile :
-command -v flutter dart   # aucun résultat
-```
-
 ## Preuves anonymisées
 
 - **Tests automatisés** : sortie agrégée ci-dessus (7 fichiers, 142 cas verts),
@@ -258,11 +250,7 @@ command -v flutter dart   # aucun résultat
    réception réelle des alertes de gestion Stock, le diagnostic sur appareil et
    le délai sont **non mesurés**. Le protocole ci-dessus est prêt à être
    exécuté par le testeur qui dispose des appareils autorisés.
-2. **`flutter`/`dart` absents de la machine** : les tests Flutter
-   (`mobile/test/`) n'ont pas pu être relancés.
-3. Aucune autre modification n'a été faite : pas de déploiement, pas de
-   suppression, pas de secret, pas de donnée client, pas de vrai courriel, pas
-   de push, pas de PR, pas de fusion.
+2. Conserver ce ticket ouvert jusqu'à une preuve sur deux appareils de test autorisés.
 
 ## Anonymisation
 

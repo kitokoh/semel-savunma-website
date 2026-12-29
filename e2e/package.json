@@ -1,0 +1,11 @@
+{
+  "name": "semel-local-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}
