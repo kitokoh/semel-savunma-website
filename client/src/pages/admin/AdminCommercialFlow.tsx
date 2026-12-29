@@ -1,5 +1,5 @@
 import { CarrierPacking } from "./CarrierPacking";
-import { documentCopy,requestCopy,dimensionLabel,type MarkChoices } from "@shared/documentCopy";
+import { documentCopy,requestCopy,dimensionLabel,type MarkChoices,type TradeDocType } from "@shared/documentCopy";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -36,15 +36,20 @@ export default function AdminCommercialFlow() {
   const { t,locale } = useI18n();
   const copy=documentCopy(locale);
   const profile=trpc.commercialFlow.signingDefaults.useQuery();
-  const [choices,setChoices]=useState<MarkChoices>();
-  const marks=choices??profile.data?.defaults;
-  function signingOptions(request:boolean) {
+  const [choices,setChoices]=useState<Partial<Record<TradeDocType,MarkChoices>>>({});
+  // Priorité d'affichage : choix local du type > défaut du type (#200) > défaut global.
+  function marksFor(type:TradeDocType):MarkChoices|undefined{
+    if(!profile.data) return undefined;
+    return choices[type]??profile.data.byType?.[type]??profile.data.defaults;
+  }
+  function signingOptions(request:boolean,type:TradeDocType) {
+    const marks=marksFor(type);
     if(!profile.data||!marks) return null;
     const options=profile.data;
     return <div className="flex flex-wrap items-center gap-3 py-2 text-xs text-ink">
       {(["signature","stamp","request"] as const).map(k=>(k==="request"?request:options[k])&&
         <label key={k} className="flex items-center gap-2">
-          <input type="checkbox" checked={marks[k]} onChange={e=>setChoices({...marks,[k]:e.target.checked})}/>
+          <input type="checkbox" checked={marks[k]} onChange={e=>setChoices(prev=>({...prev,[type]:{...marks,[k]:e.target.checked}}))}/>
           {k==="request"?requestCopy[locale]:copy[k]}
         </label>)}
     </div>;
@@ -173,7 +178,7 @@ export default function AdminCommercialFlow() {
   const busyOffer = saveDraft.isPending || publish.isPending || validateOffer.isPending || resend.isPending;
   function openDossier(id:string) {
     setOpenId(id); setOfferLines([]); setOfferMeta(emptyOffer); setPreview(null); setDirty(false);
-    setChoices(undefined); setUnits({}); setShipment(emptyShipment); setTerms(""); setValidity("");
+    setChoices({}); setUnits({}); setShipment(emptyShipment); setTerms(""); setValidity("");
     setAfterSales({lineId:"",kind:"return",message:""}); setDateEdit(null);
   }
   function startOfferFromDossier() {
@@ -430,10 +435,10 @@ export default function AdminCommercialFlow() {
                       <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer||dirty}
                         onClick={()=>resend.mutate({offerId:latestOffer.id})}>{copy.retry}</button>
                     )}
-                    {latestOffer?.status==="draft"&&signingOptions(true)}
+                    {latestOffer?.status==="draft"&&signingOptions(true,"quotation")}
                     {latestOffer?.status === "draft" && latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--primary btn--sm" disabled={busyOffer || dirty || detail.isFetching || !marks}
-                        onClick={() => publish.mutate({ marks,offerId: latestOffer.id })}>
+                      <button type="button" className="btn btn--primary btn--sm" disabled={busyOffer || dirty || detail.isFetching || !marksFor("quotation")}
+                        onClick={() => publish.mutate({ marks:marksFor("quotation"),offerId: latestOffer.id })}>
                         {t("cf.publish")}
                       </button>
                     )}
@@ -506,9 +511,9 @@ export default function AdminCommercialFlow() {
                         <label className="text-xs">{copy.notes}<input className="input w-full" maxLength={2000} value={terms} onChange={e=>setTerms(e.target.value)}/></label>
                         <label className="text-xs">{t("cf.validUntil")}<input className="input w-full" type="date" value={validity} onChange={e=>setValidity(e.target.value)}/></label>
                       </div>
-                      {signingOptions(false)}
-                      <button type="button" className="btn btn--primary btn--sm" disabled={issueProforma.isPending||!marks}
-                        onClick={() => issueProforma.mutate({ orderId: dossier.order!.id,marks,deliveryTerms:terms||null,validUntil:validity||null })}>
+                      {signingOptions(false,"proforma")}
+                      <button type="button" className="btn btn--primary btn--sm" disabled={issueProforma.isPending||!marksFor("proforma")}
+                        onClick={() => issueProforma.mutate({ orderId: dossier.order!.id,marks:marksFor("proforma"),deliveryTerms:terms||null,validUntil:validity||null })}>
                         {copy.send}
                       </button>
                     </>}
@@ -561,8 +566,8 @@ export default function AdminCommercialFlow() {
                     </div>
                     <form className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-900" onSubmit={e=>{
                       e.preventDefault();
-                      if(!selected.length||createShipment.isPending||!marks) return;
-                      createShipment.mutate({ orderId:dossier.order!.id,marks,carrier:shipment.carrier||null,
+                      if(!selected.length||createShipment.isPending||!marksFor("packing")) return;
+                      createShipment.mutate({ orderId:dossier.order!.id,marks:marksFor("packing"),carrier:shipment.carrier||null,
                         trackingNumber:shipment.trackingNumber||null,proofReference:shipment.proofReference||null,
                         incoterm:shipment.incoterm||null,packages:Number(shipment.packages),
                         dimensions:shipment.dimensions||null,
@@ -591,8 +596,8 @@ export default function AdminCommercialFlow() {
                         <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1" maxLength={240}
                           placeholder="2 × 60 × 40 × 30 cm" value={shipment.dimensions} onChange={e=>setShipment({...shipment,dimensions:e.target.value})}/>
                       </label>
-                      {signingOptions(false)}
-                      <button type="submit" className="btn btn--primary btn--sm" disabled={createShipment.isPending||!selected.length||!marks}>
+                      {signingOptions(false,"packing")}
+                      <button type="submit" className="btn btn--primary btn--sm" disabled={createShipment.isPending||!selected.length||!marksFor("packing")}>
                         {copy.ship}
                       </button>
                     </form>

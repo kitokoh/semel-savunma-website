@@ -777,7 +777,7 @@ export async function publishOffer(input: {
 
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86_400_000);
-  const profile=await documentProfile(input.actorId,input.marks);
+  const profile=await documentProfile(input.actorId,input.marks,"quotation");
   const { pdf, filename } = offerPdf(dossier, { ...offer, validUntil }, lines,profile);
   const link = `${siteUrl()}/offre-commerciale/${token}`;
   const c = copyFor(dossier.locale);
@@ -1822,7 +1822,7 @@ export async function issueProforma(input: {
   const tax = offer?.taxAmount ? formatCents(taxCents) : null;
   const total = subtotal + (shipping ? priceCents(shipping) : 0n) + taxCents;
   const pdf = buildInvoicePdf({
-    ...await documentProfile(input.actorId,input.marks),
+    ...await documentProfile(input.actorId,input.marks,"proforma"),
     reference: number,
     date: new Date().toISOString().slice(0, 10),
     customerName: dossier.customerName,
@@ -2027,7 +2027,7 @@ export async function createShipmentWithLines(input: {
   const shipmentId=randomUUID();
   const number="PL-"+order.reference.replace(/^CMD-/,"")+"-"+shipmentId.slice(0,8).toUpperCase();
   const pdfBase64=buildPackingListPdf({
-    ...await documentProfile(input.actorId,input.marks),
+    ...await documentProfile(input.actorId,input.marks,"packing"),
     number,date:shippedAt.toISOString().slice(0,10),orderReference:order.reference,customerName:dossier.customerName,
     customerCompany:dossier.customerCompany,customerAddress:dossier.customerAddress,customerCountry:dossier.customerCountry,
     locale:dossier.locale,currency:order.currency,lines:contents,partnerType:"carrier",partnerName:input.carrier || "—",

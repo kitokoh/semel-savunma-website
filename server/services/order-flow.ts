@@ -280,7 +280,7 @@ async function pdfFor(actorId:string,order: typeof customerOrders.$inferSelect, 
     currency: order.currency,
     totalAmount: amount,
   };
-  const pdf = buildInvoicePdf({...data,...await documentProfile(actorId)}).toString("base64");
+  const pdf = buildInvoicePdf({...data,...await documentProfile(actorId,undefined,kind === "offer" ? "quotation" : kind === "proforma" ? "proforma" : "invoice")}).toString("base64");
   return { pdf, filename: invoiceFilename(number) };
 }
 
