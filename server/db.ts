@@ -9,7 +9,7 @@ import {
   type ImageAuditStatus,
   type SeoIssue,
 } from "../shared/catalogue-audit";
-import { containsPattern, prefixPattern } from "../shared/catalogue-search";
+import { containsPattern, prefixPattern, searchTerms } from "../shared/catalogue-search";
 import { purchaseStatuses } from "../shared/mobile";
 import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
@@ -394,6 +394,29 @@ export type ProductQuery = {
   pageSize?: number;
 };
 
+// All four catalogue lookups match the same fields. Extra NSN spellings
+// are confined to references so they cannot match unrelated descriptions.
+function catalogueMatch(term: string) {
+  const [literal, ...aliases] = searchTerms(term);
+  const pattern = containsPattern(literal);
+  const ids = [products.code, products.nsn, products.partNumber, products.stockCode];
+  const other = [products.platform, products.nameFr, products.nameTr, products.nameAr,
+    products.nameEn, products.nameRu, products.nameUk];
+  return or(
+    ...[...ids, ...other].map(field => ilike(field, pattern)),
+    ...aliases.flatMap(alias => ids.map(field => ilike(field, containsPattern(alias)))),
+  )!;
+}
+
+function catalogueRank(term: string) {
+  const ids = [products.code, products.nsn, products.partNumber, products.stockCode];
+  const terms = searchTerms(term);
+  const exact = or(...terms.flatMap(value => ids.map(field => eq(field, value))));
+  const prefix = or(...terms.flatMap(value => ids.map(field => ilike(field, prefixPattern(value)))));
+  // NULL identifiers must never sort ahead of an exact identifier.
+  return sql`CASE WHEN ${exact} THEN 0 WHEN ${prefix} THEN 1 ELSE 2 END`;
+}
+
 /**
  * Page de catalogue filtrée par rameau et/ou recherche libre.
  * Renvoie aussi le total, pour que l'interface affiche « 94 références »
@@ -412,22 +435,7 @@ export async function listProductsPaged(query: ProductQuery) {
     filters.push(eq(products.category, query.family));
   }
   if (term) {
-    const t = containsPattern(term);
-    filters.push(
-      or(
-        ilike(products.code, t),
-        ilike(products.nsn, t),
-        ilike(products.partNumber, t),
-        ilike(products.stockCode, t),
-        ilike(products.platform, t),
-        ilike(products.nameFr, t),
-        ilike(products.nameTr, t),
-        ilike(products.nameAr, t),
-        ilike(products.nameEn, t),
-        ilike(products.nameRu, t),
-        ilike(products.nameUk, t),
-      )!,
-    );
+    filters.push(catalogueMatch(term));
   }
   const where = and(...filters);
 
@@ -438,9 +446,8 @@ export async function listProductsPaged(query: ProductQuery) {
   // lignes.
   const order = (() => {
     if (term && (query.sort ?? "pertinence") === "pertinence") {
-      const prefix = prefixPattern(term);
       return [
-        sql`(${products.code} ILIKE ${prefix} OR ${products.nsn} ILIKE ${prefix} OR ${products.partNumber} ILIKE ${prefix} OR ${products.stockCode} ILIKE ${prefix}) DESC`,
+        catalogueRank(term),
         asc(products.sortOrder),
         asc(products.code),
       ];
@@ -497,29 +504,13 @@ export async function countProductsByFamily(): Promise<Record<string, number>> {
 }
 
 export async function searchActiveProducts(term: string, limit = 100) {
-  const t = containsPattern(term);
+  const cleaned = term.trim();
+  if (!cleaned) return [];
   const rows = await db
     .select()
     .from(products)
-    .where(
-      and(
-        eq(products.active, true),
-        or(
-          ilike(products.code, t),
-          ilike(products.nsn, t),
-          ilike(products.partNumber, t),
-          ilike(products.stockCode, t),
-          ilike(products.platform, t),
-          ilike(products.nameFr, t),
-          ilike(products.nameTr, t),
-          ilike(products.nameEn, t),
-          ilike(products.nameAr, t),
-          ilike(products.nameRu, t),
-          ilike(products.nameUk, t),
-        ),
-      ),
-    )
-    .orderBy(asc(products.sortOrder), asc(products.code))
+    .where(and(eq(products.active, true), catalogueMatch(cleaned)))
+    .orderBy(catalogueRank(cleaned), asc(products.sortOrder), asc(products.code))
     .limit(limit);
   return rows.map(displayPhoto);
 }
@@ -539,30 +530,15 @@ export async function searchGlobalProducts(
 ) {
   const limit = Math.min(50, Math.max(1, options.limit ?? 20));
   const cleaned = term.trim();
-  const t = containsPattern(cleaned);
-  const prefix = prefixPattern(cleaned);
-  const filters = [
-    or(
-      ilike(products.code, t),
-      ilike(products.nsn, t),
-      ilike(products.partNumber, t),
-      ilike(products.stockCode, t),
-      ilike(products.platform, t),
-      ilike(products.nameFr, t),
-      ilike(products.nameTr, t),
-      ilike(products.nameEn, t),
-      ilike(products.nameAr, t),
-      ilike(products.nameRu, t),
-      ilike(products.nameUk, t),
-    )!,
-  ];
+  if (!cleaned) return [];
+  const filters = [catalogueMatch(cleaned)];
   if (!options.includeInactive) filters.push(eq(products.active, true));
   const rows = await db
     .select()
     .from(products)
     .where(and(...filters))
     .orderBy(
-      sql`(${products.code} ILIKE ${prefix} OR ${products.nsn} ILIKE ${prefix} OR ${products.partNumber} ILIKE ${prefix} OR ${products.stockCode} ILIKE ${prefix}) DESC`,
+      catalogueRank(cleaned),
       asc(products.sortOrder),
       asc(products.code),
     )
@@ -1531,22 +1507,7 @@ export async function listProductsAdminPaged(query: {
     filters.push(sql`coalesce(trim(${column}), '') = ''`);
   }
   if (query.term?.trim()) {
-    const t = `%${query.term.trim()}%`;
-    filters.push(
-      or(
-        ilike(products.code, t),
-        ilike(products.nsn, t),
-        ilike(products.partNumber, t),
-        ilike(products.stockCode, t),
-        ilike(products.platform, t),
-        ilike(products.nameFr, t),
-        ilike(products.nameTr, t),
-        ilike(products.nameAr, t),
-        ilike(products.nameEn, t),
-        ilike(products.nameRu, t),
-        ilike(products.nameUk, t),
-      )!,
-    );
+    filters.push(catalogueMatch(query.term.trim()));
   }
   const where = filters.length ? and(...filters) : undefined;
   const [items, [counted]] = await Promise.all([

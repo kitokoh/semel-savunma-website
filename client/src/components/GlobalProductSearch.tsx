@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Search, X, Star, Pencil, Plus, Check } from "lucide-react";
 import { trpc } from "@/_core/trpc";
@@ -17,33 +17,42 @@ function roleOf(user: { role?: string } | null): Role {
   return user.role === "admin" ? "admin" : "client";
 }
 
+type SearchItem = {
+  id: string;
+  code: string;
+  stockCode?: string | null;
+  nsn?: string | null;
+  partNumber?: string | null;
+  platform?: string | null;
+  category: string;
+  imageKey?: string | null;
+  active?: boolean;
+  nameFr?: string | null;
+  nameTr?: string | null;
+  nameEn?: string | null;
+  nameAr?: string | null;
+  nameRu?: string | null;
+  nameUk?: string | null;
+};
+
 /** Ligne de résultat : photo, identité, statut et actions selon le rôle. */
 function ResultRow({
   item,
   role,
   onOpen,
   onClose,
+  active = false,
+  optionId,
+  onHover,
 }: {
-  item: {
-    id: string;
-    code: string;
-    stockCode?: string | null;
-    nsn?: string | null;
-    partNumber?: string | null;
-    platform?: string | null;
-    category: string;
-    imageKey?: string | null;
-    active?: boolean;
-    nameFr?: string | null;
-    nameTr?: string | null;
-    nameEn?: string | null;
-    nameAr?: string | null;
-    nameRu?: string | null;
-    nameUk?: string | null;
-  };
+  item: SearchItem;
   role: Role;
   onOpen: (code: string) => void;
   onClose: () => void;
+  /** Ligne désignée au clavier : même fond que le survol. */
+  active?: boolean;
+  optionId?: string;
+  onHover?: () => void;
 }) {
   const { t, locale } = useI18n();
   const utils = trpc.useUtils();
@@ -68,24 +77,37 @@ function ResultRow({
   const code = item.stockCode || item.code;
 
   return (
-    <li className="flex items-start gap-3 border-b border-hairline py-3 last:border-b-0">
-      <button
-        type="button"
-        onClick={() => onOpen(code)}
-        className="size-16 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2"
-        aria-label={`${t("gs.view")} ${name}`}
-      >
-        <ProductVisual
-          src={item.imageKey}
-          alt={name}
-          category={item.category}
-          code={item.code}
-          photoPendingLabel={t("cat.photoPending")}
-          className="size-full"
-        />
-      </button>
-      <div className="min-w-0 flex-1">
-        <button type="button" onClick={() => onOpen(code)} className="block w-full text-start">
+    <li
+      id={optionId}
+      role="row"
+      aria-selected={active}
+      onMouseEnter={onHover}
+      onFocus={onHover}
+      className={cn(
+        "flex items-start gap-3 border-b border-hairline px-1 py-3 last:border-b-0",
+        active && "bg-paper-2",
+      )}
+    >
+      <div role="gridcell" className="shrink-0">
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => onOpen(code)}
+          className="size-16 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2"
+          aria-label={`${t("gs.view")} ${name}`}
+        >
+          <ProductVisual
+            src={item.imageKey}
+            alt={name}
+            category={item.category}
+            code={item.code}
+            photoPendingLabel={t("cat.photoPending")}
+            className="size-full"
+          />
+        </button>
+      </div>
+      <div className="min-w-0 flex-1" role="gridcell">
+        <button type="button" tabIndex={-1} onClick={() => onOpen(code)} className="block w-full text-start">
           <p className="truncate text-sm font-semibold text-ink hover:text-brand">{name}</p>
         </button>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[0.6875rem] text-muted-foreground" dir="ltr">
@@ -109,11 +131,12 @@ function ResultRow({
           )}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => onOpen(code)} className="btn btn--ghost btn--sm text-ink">
+          <button type="button" tabIndex={active ? 0 : -1} onClick={() => onOpen(code)} className="btn btn--ghost btn--sm text-ink">
             {t("gs.view")}
           </button>
           <Link
             href={`/urun/${encodeURIComponent(code)}`}
+            tabIndex={active ? 0 : -1}
             onClick={onClose}
             className="btn btn--ghost btn--sm text-ink"
           >
@@ -122,6 +145,7 @@ function ResultRow({
           {role !== "admin" && (
             <button
               type="button"
+              tabIndex={active ? 0 : -1}
               onClick={() => {
                 if (inList) removeFromBasket(item.id);
                 else addToBasket(item.id, 1);
@@ -137,6 +161,7 @@ function ResultRow({
           {role === "client" && (
             <button
               type="button"
+              tabIndex={active ? 0 : -1}
               onClick={() => toggleFavorite.mutate({ productId: item.id, on: !favorite })}
               aria-pressed={favorite}
               className={cn("btn btn--sm", favorite ? "btn--dark" : "btn--ghost text-ink")}
@@ -148,6 +173,7 @@ function ResultRow({
           {role === "admin" && (
             <Link
               href={`/admin/urunler?q=${encodeURIComponent(item.code)}`}
+              tabIndex={active ? 0 : -1}
               onClick={onClose}
               className="btn btn--ghost btn--sm text-ink"
             >
@@ -161,29 +187,58 @@ function ResultRow({
   );
 }
 
+function useProductResults(value: string, debounced: string, enabled: boolean, role: Role) {
+  const term = value.trim();
+  const pending = term !== debounced.trim();
+  const ready = enabled && term.length >= 2 && !pending;
+  const query = trpc.products.globalSearch.useQuery(
+    { term: debounced.trim(), limit: 20 },
+    { enabled: ready, staleTime: 15_000 },
+  );
+  const items: SearchItem[] = !ready || query.isLoading || query.isError || query.isPlaceholderData
+    ? []
+    : (query.data?.items ?? []).filter(item => role === "admin" || item.active !== false);
+  return { items, isLoading: pending || query.isLoading, isError: query.isError, refetch: query.refetch };
+}
+
 /** Résultats partagés entre le panneau intégré et la boîte de dialogue. */
 function SearchResults({
   term,
   role,
   onOpen,
   onClose,
+  listId,
+  activeIndex,
+  onActiveIndexChange,
+  query,
 }: {
   term: string;
   role: Role;
   onOpen: (code: string) => void;
   onClose: () => void;
+  listId: string;
+  activeIndex: number;
+  onActiveIndexChange: (index: number) => void;
+  query: ReturnType<typeof useProductResults>;
 }) {
   const { t } = useI18n();
   const trimmed = term.trim();
-  const query = trpc.products.globalSearch.useQuery(
-    { term: trimmed, limit: 20 },
-    { enabled: trimmed.length >= 2, staleTime: 15_000 },
-  );
+  const { items } = query;
 
   if (trimmed.length < 2) {
-    return <p className="px-1 py-6 text-sm text-muted-foreground">{t("gs.hint")}</p>;
+    return (
+      <p className="px-1 py-6 text-sm text-muted-foreground" role="status">
+        {t("gs.hint")}
+      </p>
+    );
   }
-  if (query.isLoading) return <Spinner label={t("gs.loading")} />;
+  if (query.isLoading) {
+    return (
+      <div role="status" aria-live="polite">
+        <Spinner label={t("gs.loading")} />
+      </div>
+    );
+  }
   if (query.isError) {
     return (
       <div role="alert" className="flex items-center justify-between gap-3 py-4 text-sm text-destructive">
@@ -194,10 +249,9 @@ function SearchResults({
       </div>
     );
   }
-  const items = query.data?.items ?? [];
   if (items.length === 0) {
     return (
-      <div className="py-8 text-center">
+      <div className="py-8 text-center" role="status">
         <p className="text-sm font-semibold text-ink">{t("gs.empty")}</p>
         <p className="mt-1 text-xs text-muted-foreground">{t("gs.emptyHint")}</p>
       </div>
@@ -205,12 +259,22 @@ function SearchResults({
   }
   return (
     <div>
-      <p className="mb-1 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+      {/* Le nombre de résultats est annoncé aux lecteurs d'écran après chaque frappe. */}
+      <p className="mb-1 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground" role="status" aria-live="polite">
         {items.length} {t("gs.results")}
       </p>
-      <ul>
-        {items.map((item) => (
-          <ResultRow key={item.id} item={item} role={role} onOpen={onOpen} onClose={onClose} />
+      <ul id={listId} role="grid" aria-label={t("gs.resultsLabel")}>
+        {items.map((item, index) => (
+          <ResultRow
+            key={item.id}
+            item={item}
+            role={role}
+            onOpen={onOpen}
+            onClose={onClose}
+            active={index === activeIndex}
+            optionId={`${listId}-${index}`}
+            onHover={() => onActiveIndexChange(index)}
+          />
         ))}
       </ul>
       <Link
@@ -248,27 +312,70 @@ export function GlobalProductSearch({
   const [term, setTerm] = useState(initialTerm);
   const [debounced, setDebounced] = useState(initialTerm);
   const [detailCode, setDetailCode] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  // Suspend the search dialog while its lower-layer quick view is visible.
+  const dialogVisible = open && detailCode === null;
+  const results = useProductResults(term, debounced, variant === "panel" || dialogVisible, role);
+  const count = results.items.length;
+  const selectedIndex = activeIndex < count ? activeIndex : 0;
+  const dialogRef = useRef<HTMLElement>(null);
+  const restoreTrigger = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const baseId = useId();
+  const listId = `${baseId}-results`;
+  const inputId = `${baseId}-input`;
+  const hintId = `${baseId}-hint`;
 
   useEffect(() => {
     const id = window.setTimeout(() => setDebounced(term), 250);
     return () => window.clearTimeout(id);
   }, [term]);
 
+  // Une nouvelle recherche repart de la première ligne : sinon la sélection
+  // clavier resterait sur un index qui n'existe plus.
   useEffect(() => {
-    if (!open) return;
+    setActiveIndex(0);
+  }, [debounced]);
+
+  useEffect(() => {
+    if (!dialogVisible) return;
+    restoreTrigger.current = true;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     inputRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
       if (event.key === "Escape") setOpen(false);
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled)',
+        )).filter(element => element.tabIndex >= 0);
+        const first = focusable.at(0);
+        const last = focusable.at(-1);
+        if (event.shiftKey && first === document.activeElement) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && last === document.activeElement) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
+  }, [dialogVisible]);
+
+  // Fermer la boîte de dialogue rend le focus au bouton qui l'a ouverte.
+  useEffect(() => {
+    if (!open && restoreTrigger.current && triggerRef.current) {
+      restoreTrigger.current = false;
+      triggerRef.current.focus({ preventScroll: true });
+    }
   }, [open]);
 
   const roleLabel = useMemo(
@@ -276,16 +383,43 @@ export function GlobalProductSearch({
     [role, t],
   );
 
+  const onFieldKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || !count) return;
+    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      const next = event.key === "ArrowDown" ? (selectedIndex + 1) % count
+        : event.key === "ArrowUp" ? (selectedIndex - 1 + count) % count
+        : event.key === "Home" ? 0 : count - 1;
+      event.preventDefault();
+      setActiveIndex(next);
+      document.getElementById(listId + "-" + next)?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const item = results.items[selectedIndex];
+      if (item) setDetailCode(item.stockCode || item.code);
+    }
+  };
+
   const field = (
     <div className="relative">
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <input
+        id={inputId}
         ref={inputRef}
         type="search"
         value={term}
         onChange={(event) => setTerm(event.currentTarget.value)}
         placeholder={t("gs.placeholder")}
         aria-label={t("gs.title")}
+        aria-describedby={hintId}
+        role="combobox"
+        aria-haspopup="grid"
+        aria-autocomplete="list"
+        aria-expanded={count > 0}
+        aria-controls={count ? listId : undefined}
+        aria-activedescendant={count > 0 ? `${listId}-${selectedIndex}` : undefined}
+        onKeyDown={onFieldKeyDown}
         className="input w-full ps-9"
       />
     </div>
@@ -302,8 +436,20 @@ export function GlobalProductSearch({
           <span className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">{roleLabel}</span>
         </div>
         {field}
+        <p id={hintId} className="sr-only">
+          {t("gs.hint")}
+        </p>
         <div className="mt-3">
-          <SearchResults term={debounced} role={role} onOpen={setDetailCode} onClose={() => setTerm("")} />
+          <SearchResults
+            query={results}
+            term={term}
+            role={role}
+            onOpen={setDetailCode}
+            onClose={() => setTerm("")}
+            listId={listId}
+            activeIndex={selectedIndex}
+            onActiveIndexChange={setActiveIndex}
+          />
         </div>
         <ProductQuickView code={detailCode} onClose={() => setDetailCode(null)} />
       </section>
@@ -313,9 +459,12 @@ export function GlobalProductSearch({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("gs.trigger")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
         className={cn(
           "flex items-center gap-2 rounded-md border border-hairline px-2.5 py-2 text-[0.75rem] font-semibold text-muted-foreground transition-colors hover:border-ink/40 hover:text-ink",
           className,
@@ -325,10 +474,10 @@ export function GlobalProductSearch({
         <span className="hidden xl:inline">{t("gs.trigger")}</span>
       </button>
 
-      {open && (
+      {dialogVisible && (
         <div className="fixed inset-0 z-[95] flex items-start justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={t("gs.title")}>
-          <button type="button" className="absolute inset-0 bg-ink/70" onClick={() => setOpen(false)} aria-label={t("gs.close")} />
-          <section className="relative mt-10 max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-hairline bg-white p-4 text-ink shadow-2xl sm:p-6">
+          <button type="button" tabIndex={-1} className="absolute inset-0 bg-ink/70" onClick={() => setOpen(false)} aria-label={t("gs.close")} />
+          <section ref={dialogRef} className="relative mt-10 max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-hairline bg-white p-4 text-ink shadow-2xl sm:p-6">
             <header className="mb-3 flex items-start justify-between gap-3">
               <div>
                 <p className="eyebrow">{t("gs.eyebrow")}</p>
@@ -345,8 +494,20 @@ export function GlobalProductSearch({
               </button>
             </header>
             {field}
+            <p id={hintId} className="sr-only">
+              {t("gs.hint")}
+            </p>
             <div className="mt-3">
-              <SearchResults term={debounced} role={role} onOpen={setDetailCode} onClose={() => setOpen(false)} />
+              <SearchResults
+                query={results}
+                term={term}
+                role={role}
+                onOpen={setDetailCode}
+                onClose={() => setOpen(false)}
+                listId={listId}
+                activeIndex={selectedIndex}
+                onActiveIndexChange={setActiveIndex}
+              />
             </div>
           </section>
         </div>

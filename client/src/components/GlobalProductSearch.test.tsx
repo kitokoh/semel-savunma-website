@@ -1,35 +1,45 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { GlobalProductSearch } from "./GlobalProductSearch";
+
+const item = {
+  id: "11111111-1111-4111-8111-111111111111",
+  code: "5945-00-768-7083",
+  stockCode: "STK-1",
+  nsn: "5945-00-768-7083",
+  partNumber: null,
+  platform: "M113",
+  category: "mecanique",
+  imageKey: "/images/products/kkairis-nsn-5945-00-768-7083.jpg",
+  active: true,
+  nameFr: "Filtre à huile",
+  nameTr: "Yağ filtresi",
+  nameEn: "Oil filter",
+  nameAr: "مرشح زيت",
+  nameRu: "Масляный фильтр",
+  nameUk: "Масляний фільтр",
+};
 
 const fixture = vi.hoisted(() => ({
   user: null as null | { id: string; role: string },
-  items: [
-    {
-      id: "11111111-1111-4111-8111-111111111111",
-      code: "5945-00-768-7083",
-      stockCode: "STK-1",
-      nsn: "5945-00-768-7083",
-      partNumber: null,
-      platform: "M113",
-      category: "mecanique",
-      imageKey: "/images/products/kkairis-nsn-5945-00-768-7083.jpg",
-      active: true,
-      nameFr: "Filtre à huile",
-      nameTr: "Yağ filtresi",
-      nameEn: "Oil filter",
-      nameAr: "مرشح زيت",
-      nameRu: "Масляный фильтр",
-      nameUk: "Масляний фільтр",
-    },
-  ],
+  items: [] as (typeof item)[],
+  /** Réponses en désordre : la dernière requête gagne, pas la dernière arrivée. */
+  responses: [] as { term: string; items: (typeof item)[]; at: number }[],
+  lastTerm: "",
 }));
 
 vi.mock("wouter", () => ({ Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
 vi.mock("@/_core/trpc", () => ({
   trpc: {
     products: {
-      globalSearch: { useQuery: () => ({ isLoading: false, isError: false, data: { items: fixture.items } }) },
+      globalSearch: {
+        useQuery: (input: { term: string }) => {
+          fixture.lastTerm = input.term;
+          const response = fixture.responses.find((entry) => entry.term === input.term);
+          if (response) return { isLoading: false, isError: false, data: { items: response.items } };
+          return { isLoading: false, isError: false, data: { items: fixture.items } };
+        },
+      },
       favoriteIds: { useQuery: () => ({ data: [] }) },
       toggleFavorite: { useMutation: () => ({ mutate: vi.fn() }) },
     },
@@ -45,15 +55,21 @@ vi.mock("@/components/ProductQuickView", () => ({ ProductQuickView: () => null }
 vi.mock("@/components/ProductVisual", () => ({ ProductVisual: () => <span data-visual /> }));
 vi.mock("@/components/ui-kit", () => ({ Spinner: () => null }));
 
-test("the header trigger opens a dialog labelled for the visitor", () => {
+beforeEach(() => {
   fixture.user = null;
+  fixture.items = [item];
+  fixture.responses = [];
+  fixture.lastTerm = "";
+});
+
+test("the header trigger opens a dialog labelled for the visitor", () => {
   const html = renderToStaticMarkup(<GlobalProductSearch />);
   expect(html).toContain("gs.trigger");
   expect(html).toContain('aria-label="gs.trigger"');
+  expect(html).toContain('aria-haspopup="dialog"');
 });
 
 test("the panel shows the role-specific actions for a visitor", () => {
-  fixture.user = null;
   const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
   expect(html).toContain("gs.roleVisitor");
   expect(html).toContain("gs.placeholder");
@@ -70,4 +86,64 @@ test("an administrator gets the admin edit action and no selection button", () =
   const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
   expect(html).toContain("gs.roleAdmin");
   expect(html).toContain("gs.edit");
+});
+
+test("the field announces its list and the active option for screen readers", () => {
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  // Le champ pilote la liste de résultats : aria-controls pointe sur l'identifiant réel.
+  const listId = html.match(/aria-controls="([^"]+)"/)?.[1];
+  expect(listId).toBeTruthy();
+  expect(html).toContain(`id="${listId}"`);
+  expect(html).toContain('role="combobox"');
+  expect(html).toContain('role="grid"');
+  expect(html).toContain('role="gridcell"');
+  expect(html).toContain('aria-expanded="true"');
+  expect(html).toContain('aria-activedescendant="' + listId + '-0"');
+  expect(html).toContain('role="row"');
+  // La première ligne est désignée par défaut ; le champ la pointe.
+  expect(html).toContain(`id="${listId}-0"`);
+  expect(html).toContain('aria-selected="true"');
+});
+
+test("results are announced and the empty state is explicit", () => {
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(html).toContain('aria-live="polite"');
+  expect(html).toContain("gs.results");
+
+  fixture.items = [];
+  const empty = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="introuvable" />);
+  expect(empty).toContain("gs.empty");
+  expect(empty).toContain("gs.emptyHint");
+  expect(empty).toContain('role="status"');
+  expect(empty).toContain('aria-expanded="false"');
+  expect(empty).not.toContain('aria-activedescendant=');
+});
+
+test("a term shorter than two characters shows the hint instead of results", () => {
+  fixture.items = [];
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="a" />);
+  expect(html).toContain("gs.hint");
+  expect(html).not.toContain('role="grid"');
+});
+
+test("an NSN typed without dashes reaches the server as typed", () => {
+  // Le serveur élargit la recherche aux chiffres seuls : le composant ne
+  // doit pas déformer le terme saisi.
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="5945007687083" />);
+  expect(html).toContain('value="5945007687083"');
+  expect(fixture.lastTerm).toBe("5945007687083");
+});
+
+test("a dash-separated NSN is sent literally", () => {
+  renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="5945-00-768-7083" />);
+  expect(fixture.lastTerm).toBe("5945-00-768-7083");
+});
+
+test("an inactive result cached by an administrator is hidden after sign-out", () => {
+  fixture.items = [{ ...item, active: false }];
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(html).toContain("gs.empty");
+  expect(html).not.toContain(item.code);
+  fixture.user = { id: "staff", role: "admin" };
+  expect(renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />)).toContain(item.code);
 });
