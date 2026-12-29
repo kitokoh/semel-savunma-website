@@ -7,6 +7,7 @@ import {
   type MarkChoices,
   type Signer,
   type SigningImages,
+  type TradeDocType,
   type TradeProfile,
 } from "@shared/documentCopy";
 import { readIntegration, saveIntegration } from "./integration-settings";
@@ -19,10 +20,13 @@ const image = z
   .optional();
 export const signingImages = z.object({ signature: image, stamp: image }).strict();
 export const markChoices = z.object({ signature: z.boolean(), stamp: z.boolean(), request: z.boolean() }).strict();
+/** Activation du cachet/signature par type de document (#200) ; absente = défaut global du signataire. */
+export const docType = z.enum(["quotation", "proforma", "invoice", "packing"]);
 export const privateProfile = signingImages.extend({
   name: z.string().trim().max(90),
   position: z.string().trim().max(80),
   defaults: markChoices,
+  byType: z.partialRecord(docType, markChoices).optional(),
 });
 export const tradeInput = z
   .object({
@@ -94,7 +98,7 @@ export async function saveOwnSigner(owner: string, profile: Signer) {
     secret: JSON.stringify({ ...verified, ...images }),
   });
   await writeAudit({actorId:owner,action:"trade.signer_saved",entity:"trade_profile",entityId:owner,
-    after:{signature:Boolean(images.signature),stamp:Boolean(images.stamp),defaults:verified.defaults}});
+    after:{signature:Boolean(images.signature),stamp:Boolean(images.stamp),defaults:verified.defaults,byType:Object.keys(verified.byType??{})}});
   return { ok: true };
 }
 export async function saveTradeCompany(owner: string, profile: TradeProfile) {
@@ -111,15 +115,17 @@ export async function saveTradeCompany(owner: string, profile: TradeProfile) {
   return { ok: true };
 }
 
-export function selectMarks(signer: Signer, choices = signer.defaults) {
-  const signature = choices.signature ? signer.signature : undefined;
-  const stamp = choices.stamp ? signer.stamp : undefined;
+export function selectMarks(signer: Signer, choices?: MarkChoices, type?: TradeDocType) {
+  // Priorité : choix explicite à l'émission > défaut du type de document > défaut global.
+  const resolved = choices ?? (type ? signer.byType?.[type] : undefined) ?? signer.defaults;
+  const signature = resolved.signature ? signer.signature : undefined;
+  const stamp = resolved.stamp ? signer.stamp : undefined;
   return {
-    request: choices.request,
+    request: resolved.request,
     signatory: signature || stamp ? { name: signer.name, position: signer.position, signature, stamp } : undefined,
   };
 }
-export async function documentProfile(owner: string, choices?: MarkChoices) {
+export async function documentProfile(owner: string, choices?: MarkChoices, type?: TradeDocType) {
   const [company, signer] = await Promise.all([readTradeCompany(), readOwnSigner(owner)]);
-  return { company, ...selectMarks(signer, choices) };
+  return { company, ...selectMarks(signer, choices, type) };
 }

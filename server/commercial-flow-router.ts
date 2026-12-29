@@ -110,7 +110,7 @@ export const commercialFlowRouter = router({
   saveMySigner:adminProcedure.input(privateProfile).mutation(({ctx,input})=>saveOwnSigner(ctx.user.id,input)),
   signingDefaults:adminProcedure.query(async({ctx})=>{
     const s=await readOwnSigner(ctx.user.id);
-    return {signature:Boolean(s.signature),stamp:Boolean(s.stamp),defaults:s.defaults};
+    return {signature:Boolean(s.signature),stamp:Boolean(s.stamp),defaults:s.defaults,byType:s.byType??{}};
   }),
   // ── Admin : dossiers ──────────────────────────────────────────────────────
   list: adminProcedure

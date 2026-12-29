@@ -1,0 +1,137 @@
+# Recette 128 — Droits, rôles et révocation
+
+Lot D. Environnement : local, données fictives, aucun compte réel, aucun secret,
+aucune action de production. Tests : `server/droits-roles.test.ts` (appelant
+`appRouter` par rôle, avec la base simulée comme dans `server/routers.test.ts`).
+
+Révision testée : `d4e0e2cb` (base de la branche `qa/128-role-boundaries`,
+fusionnée depuis `origin/main` avant le lot). Les tests ont été complétés sur
+cette branche par `157b2e66` puis `c6475776` ; la matrice de référence est
+`docs/qa-128-role-boundaries.md`.
+
+## 1. Les quatre profils
+
+Le dépôt n'a pas quatre rôles nommés mais deux axes qui se composent :
+
+| Profil | Compte (`users.role`) | Rôle magasin (`inventory_access.role`) |
+| --- | --- | --- |
+| Client | `user` | aucun |
+| Magasin — lecture seule | `user` | `viewer` |
+| Magasin — opérateur | `user` | `operator` |
+| Responsable magasin | `user` | `manager` |
+| Administrateur | `admin` | implicite `manager` |
+
+Un administrateur n'a pas besoin de ligne `inventory_access` : `routers.ts`
+(≈ l. 685) lui attribue `manager`. Un compte client n'a aucune ligne et est
+refusé sur tout le magasin.
+
+## 2. Matrice des droits (UI et API)
+
+### Côté API (`server/routers.ts`)
+
+| Procédure | Client | viewer | operator | manager | admin |
+| --- | --- | --- | --- | --- | --- |
+| `inventory.balances`, `inventory.movements`, `inventory.me` | `FORBIDDEN` | ✅ | ✅ | ✅ | ✅ |
+| `inventory.record` (entrée, sortie, transfert) | `FORBIDDEN` | `FORBIDDEN` | ✅ | ✅ | ✅ |
+| `inventory.access` (liste des autorisations) | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | ✅ | ✅ |
+| `inventory.grantAccess` (accorder un rôle) | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | ✅ | ✅ |
+| `admin.users`, `admin.privileges` | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | ✅ |
+| `admin.setUserRole` | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | `FORBIDDEN` | ✅ (super-admin seul) |
+| `registerPushDevice` app `stock` | `FORBIDDEN` | `FORBIDDEN` | ✅ | ✅ | ✅ |
+| `registerPushDevice` app `client` | ✅ | ✅ | ✅ | ✅ | `FORBIDDEN` |
+| Toute procédure `protectedProcedure` sans session | `UNAUTHORIZED` | — | — | — | — |
+
+### Côté UI
+
+- `AdminDashboard.tsx` (≈ l. 267) : la navigation d'administration n'est
+  affichée que si `user.role === "admin"` ; `AdminAccountMenu.tsx` (≈ l. 105)
+  masque de même l'entrée de sécurité.
+- Les écrans du magasin mobile ne sont rendus que pour un rôle magasin
+  attribué par `inventory.me` ; le bouton d'enregistrement n'est pas montré en
+  `viewer`.
+
+## 3. Changement de rôle
+
+- `admin.setUserRole` (≈ l. 1586) est réservé au super-administrateur
+  (`SUPER_ADMIN_ID`).
+- Un rôle `admin` ne peut pas être retiré à la dernière administratrice ou au
+  dernier administrateur : `countAdmins() <= 1` renvoie `BAD_REQUEST`.
+- Le super-administrateur lui-même n'est pas modifiable (`FORBIDDEN`).
+- Chaque changement écrit une ligne d'audit `user.role` et un événement
+  `roleChanged` dans le journal d'activité.
+- **Prise d'effet** : le rôle est relu à chaque requête depuis la ligne
+  `users` (`toSessionUser`), donc un rétrogradage s'applique immédiatement, y
+  compris pour une session déjà ouverte. Le jeton JWT ne porte pas le rôle.
+
+## 4. Révocation de session
+
+Ce qui est vérifié : la session est un JWT `HS256` signé avec `env.jwtSecret`,
+30 jours d'expiration, dans un cookie. `getSession` relit la ligne `users` à
+chaque requête ; un jeton expiré, falsifié ou signé avec une autre clé est
+traité comme anonyme (donc `UNAUTHORIZED` sur toute procédure protégée).
+
+**Limite constatée, à traiter séparément** : la déconnexion
+(`server/_core/auth.ts`, `LocalAuthProvider.logout`) efface le cookie mais ne
+révoque pas le jeton côté serveur. Un jeton copié avant la déconnexion reste
+valide jusqu'à son expiration (30 jours). Il n'existe ni table de sessions ni
+liste de révocation. C'est un constat, pas une correction : le lot interdit de
+modifier le serveur.
+
+## 5. Absence de fuite des identifiants
+
+- `toSessionUser` retire `password_hash` avant que la session n'atteigne les
+  procédures (`auth.ts` l. 37).
+- `admin.users` renvoie la liste d'administration sans hachage ; les tests le
+  vérifient.
+- Aucun secret (`SUPER_ADMIN_ID`, `JWT_SECRET`, chaîne de connexion) n'est
+  renvoyé par une procédure ni journalisé dans les preuves.
+
+## 5 bis. Constats du test (comportement réel, non corrigé)
+
+- `admin.setUserRole` sur le super-administrateur renvoie `BAD_REQUEST` et non
+  `FORBIDDEN` : la garde « dernier administrateur » (compteur d'administrateurs)
+  est évaluée avant la garde « super-administrateur ». Dans les deux cas aucune
+  écriture n'a lieu (`setUserRole` n'est pas appelé), mais le code d'erreur ne
+  correspond pas à l'intention du code. À corriger dans un lot serveur.
+- Les procédures d'appareil vivent sous `auth.registerPushDevice` (routers.ts
+  l. 140) et non à la racine du routeur.
+
+## 5 ter. Périmètre des données d'un client (ajouté en `c6475776`)
+
+- `orders.byId` et `orders.transferNotice` passent par
+  `getOrderForUser(id, ctx.user.id)` : la commande d'un autre renvoie
+  `NOT_FOUND`, y compris pour un administrateur. Aucune procédure « espace
+  client » n'offre de vue globale.
+- `orders.mine`, `minePaged`, `mineCount` lisent sur `ctx.user.id` ;
+  `customerOrders.mine` sur `ctx.user.email`.
+- `quotes.mineByEmail` renvoie `[]` pour toute adresse différente de celle du
+  compte connecté, sans lecture en base — le rôle `admin` ne l'ouvre pas.
+- La révocation est vérifiée sur deux sessions fictives : couper la session A
+  laisse la session B valide et ses lectures intactes.
+
+## 6. Ce qui n'a pas été testé
+
+- Le comportement réel du navigateur (cookie `HttpOnly`, `Secure`, `SameSite`)
+  et la révocation d'un jeton déjà émis : à faire sur la VDS, marqué à part.
+- Les écrans d'administration sur appareil (recette visuelle).
+- Le menu n'est pas couvert par un test automatisé : seule l'autorisation API
+  l'est (voir `docs/qa-128-role-boundaries.md`, « Menu »).
+
+## 7. Commandes
+
+Depuis la racine du dépôt (aucun chemin propre à une machine) :
+
+```bash
+node node_modules/vitest/vitest.mjs run server/droits-roles.test.ts
+node node_modules/vitest/vitest.mjs run server/routers.test.ts
+node node_modules/typescript/bin/tsc --noEmit
+```
+
+Résultats au 2026-12-29 : `server/droits-roles.test.ts` 18 tests verts,
+`server/routers.test.ts` 73 tests verts, `tsc --noEmit` sans erreur.
+
+## 8. Blocages
+
+Aucun blocage de test. Deux constats à arbitrer : la révocation de session
+absente (§ 4) et l'absence de rôle « viewer » dans la navigation d'administration
+(tous les rôles magasin voient la même interface, seule l'API restreint).

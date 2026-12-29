@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "../_core/db";
-import { deliverNextQuote, quoteReplyDelayBounds } from "./quote-mail";
+import { deliverNextQuote, quoteMessage, quoteReplyDelayBounds } from "./quote-mail";
 import type { RequestedPart } from "../../drizzle/schema";
 import { submitLocal } from "./vds-mail";
 
@@ -16,6 +16,21 @@ const job = {
 afterEach(() => vi.restoreAllMocks());
 
 describe("quote follow-up pricing gate", () => {
+  it("holds every line below the threshold unless a sample amount is configured", () => {
+    const first = { id: items[0]!.id, amount: "12.50", currency: "EUR", minimum: 3 };
+    const second = { id: items[1]!.id, amount: "8.00", currency: "EUR" };
+    for (const sample of [null, "", "0.00", "-2.00"]) {
+      const pending = quoteMessage(job, [{ ...first, sample }, second]);
+      expect(pending.result).toBe("waiting");
+      expect(pending.message.html).not.toContain("EUR");
+    }
+    const priced = quoteMessage(job, [{ ...first, sample: "21.50" }, second]);
+    expect(priced.message.html).toContain("51.00 EUR");
+    expect(priced.message.html).not.toContain("12.50 EUR");
+    const threshold = quoteMessage(job, [{ ...first, minimum: 2, sample: "21.50" }, second]);
+    expect(threshold.message.html).toContain("33.00 EUR");
+  });
+
   it("uses the configured bounded delay with a five-to-ten minute default", () => {
     expect(quoteReplyDelayBounds({})).toEqual({ minSeconds: 300, maxSeconds: 600 });
     expect(quoteReplyDelayBounds({

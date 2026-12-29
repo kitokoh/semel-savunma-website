@@ -99,6 +99,7 @@ vi.mock("./db", () => ({
     productSeoAudit: vi.fn(async () => ({ totalActive: 0, counts: {}, totalWithIssues: 0, total: 0, page: 1, pageSize: 50, items: [] })),
     productImageAudit: vi.fn(async () => ({ totalActive: 0, counts: {}, total: 0, page: 1, pageSize: 50, items: [] })),
     listProductPriceHistory: vi.fn(async () => []),
+    updateProductPrice: vi.fn(async () => null),
     searchActiveProducts: vi.fn(async () => []),
     searchGlobalProducts: vi.fn(async () => []),
     getOrderCustomerEmail: vi.fn(async () => null),
@@ -612,10 +613,12 @@ describe("catalogue audits and internal price export", () => {
       await expect(caller.products.seoAudit({})).rejects.toMatchObject({ code });
       await expect(caller.products.exportSeoAudit()).rejects.toMatchObject({ code });
       await expect(caller.commercialPrices.exportXlsx({})).rejects.toMatchObject({ code });
+      await expect(caller.commercialPrices.update({ id: "3fa85f64-5717-4562-b3fc-2c963f66afa6", publicVisible: true })).rejects.toMatchObject({ code });
     }
     expect(db.productImageAudit).not.toHaveBeenCalled();
     expect(db.productSeoAudit).not.toHaveBeenCalled();
     expect(db.listProductPriceHistory).not.toHaveBeenCalled();
+    expect(db.updateProductPrice).not.toHaveBeenCalled();
   });
 
   it("exports a filtered internal price workbook and writes an audit line", async () => {
@@ -630,6 +633,26 @@ describe("catalogue audits and internal price export", () => {
     expect(db.writeAudit).toHaveBeenCalledWith(expect.objectContaining({
       action: "price.export", entity: "product_price", after: { term: "STK-1", rows: 1 },
     }));
+  });
+
+  it("updates a price line and audits the explicit publication (#186)", async () => {
+    const db = await import("./db");
+    const priceId = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
+    vi.mocked(db.updateProductPrice).mockResolvedValueOnce({ id: priceId, productId: "product-1", productCode: "STK-1", publicVisible: true, minQty: 5 } as never);
+    const result = await makeCaller(admin).commercialPrices.update({ id: priceId, publicVisible: true, minQty: 5 });
+    expect(db.updateProductPrice).toHaveBeenCalledWith(priceId, { publicVisible: true, minQty: 5 });
+    expect(db.writeAudit).toHaveBeenCalledWith(expect.objectContaining({
+      action: "price.update", entity: "product_price", entityId: priceId,
+      after: expect.objectContaining({ productCode: "STK-1", publicVisible: true, minQty: 5 }),
+    }));
+    expect(result).toMatchObject({ productCode: "STK-1" });
+  });
+
+  it("rejects an update on an unknown price line", async () => {
+    const db = await import("./db");
+    vi.mocked(db.updateProductPrice).mockResolvedValueOnce(null as never);
+    await expect(makeCaller(admin).commercialPrices.update({ id: "3fa85f64-5717-4562-b3fc-2c963f66afa6", note: null }))
+      .rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("exports the full SEO audit report and passes missing-field filters", async () => {

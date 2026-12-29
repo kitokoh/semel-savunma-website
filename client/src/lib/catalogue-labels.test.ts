@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { code128Bars, labelSvg, layouts, printPage } from "./catalogue-labels";
+import { code128Bars, labelSvg, layouts, printPage, resolveSize } from "./catalogue-labels";
 
 const base = { nsn: "2520-01-061-5766", code: "SEM-001", title: "Filtre à huile", template: "semel" as const };
 
@@ -13,6 +13,16 @@ describe("labelSvg", () => {
 
   it("refuse un NSN mal formé", () => {
     expect(() => labelSvg({ ...base, nsn: "123" }, "/logo.png")).toThrow("NSN");
+  });
+
+  it("utilise des dimensions personnalisées bornées (#149)", () => {
+    expect(labelSvg({ ...base, sizeMm: { width: 100, height: 50 } }, "/logo.png")).toContain('width="100mm"');
+    expect(labelSvg({ ...base, sizeMm: { width: 100, height: 50 } }, "/logo.png")).toContain('height="50mm"');
+    // Hors bornes : ramenées dans la plage 20–300 mm.
+    expect(labelSvg({ ...base, sizeMm: { width: 5, height: 999 } }, "/logo.png")).toContain('width="20mm"');
+    expect(labelSvg({ ...base, sizeMm: { width: 5, height: 999 } }, "/logo.png")).toContain('height="300mm"');
+    // Taille incomplète : gabarit du modèle conservé.
+    expect(labelSvg({ ...base, sizeMm: { width: NaN, height: 50 } }, "/logo.png")).toContain(`width="${layouts.semel.width}mm"`);
   });
 
   it("n'affiche aucun champ optionnel s'ils sont absents", () => {
@@ -75,5 +85,22 @@ describe("printPage", () => {
     expect(page).not.toContain("<header");
     expect(page).not.toContain("<footer");
     expect(page).not.toContain("SEMEL · 70");
+  });
+});
+
+describe("resolveSize", () => {
+  it("garde le gabarit du modèle quand aucune taille personnalisée n'est fournie", () => {
+    expect(resolveSize(base)).toEqual(layouts.semel);
+    expect(resolveSize({ ...base, template: "compact" })).toEqual(layouts.compact);
+  });
+
+  it("borne la taille personnalisée entre 20 et 300 mm et l'arrondit", () => {
+    expect(resolveSize({ ...base, sizeMm: { width: 100.4, height: 50.6 } })).toEqual({ width: 100, height: 51 });
+    expect(resolveSize({ ...base, sizeMm: { width: 5, height: 999 } })).toEqual({ width: 20, height: 300 });
+  });
+
+  it("ignore une taille incomplète ou non numérique", () => {
+    expect(resolveSize({ ...base, sizeMm: { width: NaN, height: 50 } })).toEqual(layouts.semel);
+    expect(resolveSize({ ...base, sizeMm: { width: Infinity, height: 50 } })).toEqual(layouts.semel);
   });
 });

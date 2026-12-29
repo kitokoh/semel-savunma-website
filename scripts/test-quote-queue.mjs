@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
 assert.equal(process.env.VDS_MAIL_ENABLED, "false");
-const { catalogueQuoteParts, createQuote, replayQuote, listQuotesFiltered, listAccountQuotes, createOrder,
+const { catalogueQuoteParts, createQuote, replayQuote, listQuotesFiltered, listAccountQuotes, createOrder, withPublicPrices,
   getOrderForUser, listOrdersByUserPaged, listOrdersByUser, updateOrderStatus, createOrderPhoto,
   getOrderById, OrderNotFoundError, OrderStatusTransitionError } = await import("../server/db.ts");
 const { deliverNextQuote, quoteMessage } = await import("../server/services/quote-mail.ts");
@@ -120,6 +120,34 @@ assert.notEqual(messages[1].id,messages[0].id);
 assert.match(messages[1].html,/2,50 EUR/);
 assert.match(messages[1].html,/31,53 TRY/);
 assert.equal(await deliverNextQuote(id,capture),false);
+
+// A small order with no sample tariff must not receive a wholesale quote.
+const demo = await createQuote(input, parts);
+const sampleMails = [];
+const collectSample = async message => { sampleMails.push(message.html); return "test"; };
+await deliverNextQuote(demo.id, collectSample);
+await query("UPDATE products SET min_order_qty=3 WHERE id=$1", [parts[1].id]);
+await now(demo.id);
+await deliverNextQuote(demo.id, collectSample);
+assert.equal((await read(demo.id)).result, "waiting");
+assert.equal(sampleMails.length, 1);
+await query("UPDATE product_prices SET min_qty=4, sample_amount=4.00 WHERE product_id=$1 AND valid_until IS NULL", [parts[1].id]);
+await query("UPDATE products SET min_order_qty=1 WHERE id=$1", [parts[1].id]);
+const card = { id: parts[1].id, minOrderQty: 1 };
+assert.deepEqual(await withPublicPrices([card]), [{...card, publicPrice: null}]);
+await query("UPDATE product_prices SET public_visible=true WHERE product_id=$1 AND valid_until IS NULL", [card.id]);
+const [shown] = await withPublicPrices([card]);
+assert.equal(shown.minOrderQty, 4);
+assert.equal(shown.publicPrice.sampleAmount, "4.00");
+await query("UPDATE product_prices SET public_visible=false WHERE product_id=$1", [card.id]);
+assert.deepEqual(await withPublicPrices([card]), [{...card, publicPrice: null}]);
+await now(demo.id);
+await deliverNextQuote(demo.id, collectSample);
+assert.equal((await read(demo.id)).result, "priced");
+assert.equal(sampleMails.length, 2);
+assert.match(sampleMails[1], /8,10 EUR/);
+assert.doesNotMatch(sampleMails[1], /1,20 EUR/);
+await query("UPDATE product_prices SET min_qty=NULL, sample_amount=NULL WHERE product_id=$1", [parts[1].id]);
 
 const next = await createQuote(input,parts);
 await deliverNextQuote(next.id,async()=>{throw Error("simulated local SMTP outage");});

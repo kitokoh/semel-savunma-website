@@ -777,7 +777,7 @@ export async function publishOffer(input: {
 
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86_400_000);
-  const profile=await documentProfile(input.actorId,input.marks);
+  const profile=await documentProfile(input.actorId,input.marks,"quotation");
   const { pdf, filename } = offerPdf(dossier, { ...offer, validUntil }, lines,profile);
   const link = `${siteUrl()}/offre-commerciale/${token}`;
   const c = copyFor(dossier.locale);
@@ -1188,6 +1188,9 @@ export async function ensureOrderForAcceptedOffer(
   offer: typeof commercialOffers.$inferSelect,
   dossier: typeof commercialDossiers.$inferSelect,
 ) {
+  if (offer.status !== "accepted" || offer.dossierId !== dossier.id) {
+    throw new Error("Seule une offre acceptée dans ce dossier peut générer une commande.");
+  }
   const [existing] = await db.select().from(commercialOrders)
     .where(eq(commercialOrders.offerId, offer.id)).limit(1);
   if (existing) return existing;
@@ -1233,7 +1236,8 @@ export async function ensureOrderForAcceptedOffer(
     });
     return created;
   } catch (error) {
-    if (isUniqueViolation(error, "commercial_orders_offer_uq")) {
+    // PostgreSQL may report either constraint when two requests race on the same offer.
+    if (isUniqueViolation(error, "commercial_orders_offer_uq") || isUniqueViolation(error, "commercial_orders_idem_uq")) {
       const [raced] = await db.select().from(commercialOrders)
         .where(eq(commercialOrders.offerId, offer.id)).limit(1);
       if (raced) return raced;
@@ -1822,7 +1826,7 @@ export async function issueProforma(input: {
   const tax = offer?.taxAmount ? formatCents(taxCents) : null;
   const total = subtotal + (shipping ? priceCents(shipping) : 0n) + taxCents;
   const pdf = buildInvoicePdf({
-    ...await documentProfile(input.actorId,input.marks),
+    ...await documentProfile(input.actorId,input.marks,"proforma"),
     reference: number,
     date: new Date().toISOString().slice(0, 10),
     customerName: dossier.customerName,
@@ -2027,7 +2031,7 @@ export async function createShipmentWithLines(input: {
   const shipmentId=randomUUID();
   const number="PL-"+order.reference.replace(/^CMD-/,"")+"-"+shipmentId.slice(0,8).toUpperCase();
   const pdfBase64=buildPackingListPdf({
-    ...await documentProfile(input.actorId,input.marks),
+    ...await documentProfile(input.actorId,input.marks,"packing"),
     number,date:shippedAt.toISOString().slice(0,10),orderReference:order.reference,customerName:dossier.customerName,
     customerCompany:dossier.customerCompany,customerAddress:dossier.customerAddress,customerCountry:dossier.customerCountry,
     locale:dossier.locale,currency:order.currency,lines:contents,partnerType:"carrier",partnerName:input.carrier || "—",

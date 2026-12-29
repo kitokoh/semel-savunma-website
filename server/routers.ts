@@ -958,6 +958,8 @@ const commercialPricesRouter = router({
     publicVisible: z.boolean().optional(),
     /** Prix échantillon/numune (quantité 1 sous le minimum), optionnel. */
     sampleAmount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/).nullish(),
+    /** Quantité minimale propre à cette ligne de prix (#186), optionnelle. */
+    minQty: z.number().int().min(1).max(1_000_000).nullish(),
   }).refine((v) => !v.validUntil || v.validUntil >= v.validFrom, { message: "La fin de validité doit être postérieure au début." }))
     .mutation(async ({ ctx, input }) => {
       if (Number(input.amount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix doit être supérieur à zéro." });
@@ -967,12 +969,31 @@ const commercialPricesRouter = router({
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence catalogue introuvable." });
         await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "price.create", entity: "product_price", entityId: row.id,
           after: { productCode: row.productCode, amount: input.amount, currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil,
-            publicVisible: input.publicVisible ?? false, sampleAmount: input.sampleAmount ?? null } });
+            publicVisible: input.publicVisible ?? false, sampleAmount: input.sampleAmount ?? null, minQty: input.minQty ?? null } });
         return row;
       } catch (error) {
         if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
         throw error;
       }
+    }),
+  /** Correction d'une ligne de prix et publication explicite (#186). Admin uniquement ; la période et la devise restent immuables. */
+  update: adminProcedure.input(z.object({
+    id: z.string().uuid(),
+    amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/).optional(),
+    note: z.string().trim().max(1000).nullable().optional(),
+    publicVisible: z.boolean().optional(),
+    sampleAmount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/).nullable().optional(),
+    minQty: z.number().int().min(1).max(1_000_000).nullable().optional(),
+  }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.amount !== undefined && Number(input.amount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix doit être supérieur à zéro." });
+      if (input.sampleAmount != null && Number(input.sampleAmount) <= 0) throw new TRPCError({ code: "BAD_REQUEST", message: "Le prix échantillon doit être supérieur à zéro." });
+      const { id, ...patch } = input;
+      const row = await q.updateProductPrice(id, patch);
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Ligne de prix introuvable." });
+      await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "price.update", entity: "product_price", entityId: row.id,
+        after: { productCode: row.productCode, ...patch } });
+      return row;
     }),
   /** Export XLSX de la liste interne des tarifs (#186), filtrée par la recherche. */
   exportXlsx: adminProcedure

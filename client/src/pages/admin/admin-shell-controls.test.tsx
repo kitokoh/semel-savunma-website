@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import { cookieConsentPresentation, openCookiePreferences } from "@/components/CookieConsent";
 import AdminAccountMenu, { copyOwnEmail, dismissAccountOnEscape } from "./AdminAccountMenu";
-import { AdminNav, AdminShell, adminDrawerTabTarget, isAdminNavSelection } from "./AdminDashboard";
+import { ADMIN_LEGACY_REDIRECTS, AdminNav, AdminShell, adminDrawerTabTarget, adminLegacyRedirect, isAdminNavSelection } from "./AdminDashboard";
 
 const mock = vi.hoisted(() => ({
   locale: "fr",
@@ -300,4 +300,22 @@ test("the desktop sidebar has a named, keyboard-native disclosure without changi
   mock.role = "user";
   const denied = renderToStaticMarkup(<AdminShell>Not an admin</AdminShell>);
   expect(denied).not.toMatch(/<button type="button" aria-label="[^"]+" aria-expanded="true" aria-controls="[^"]+"/);
+});
+
+test("les anciennes adresses admin retirées du menu redirigent vers leur page", () => {
+  for (const [from, to] of Object.entries(ADMIN_LEGACY_REDIRECTS)) {
+    expect(adminLegacyRedirect(from)).toBe(to);
+    expect(adminLegacyRedirect(from + "?tab=unknown")).toBe(to);
+    expect(adminLegacyRedirect(from + "/")).toBe(to);
+    expect(hrefs(renderToStaticMarkup(<AdminNav />))).not.toContain(from);
+  }
+  expect(adminLegacyRedirect("/admin/urunler")).toBeNull();
+  expect(adminLegacyRedirect("/admin/communication")).toBeNull();
+  expect(adminLegacyRedirect("/admin/mailbox-archive")).toBeNull();
+  expect(adminLegacyRedirect("/hesabim")).toBeNull();
+  expect(adminLegacyRedirect("/admin/mailbox?tab=contacts")).toBe("/admin/communication?tab=contacts");
+  for (const panel of ["reviews", "newsletter", "transfers"]) {
+    expect(adminLegacyRedirect("/admin/messages?tab=" + panel)).toBe("/admin/communication?tab=channels&panel=" + panel);
+  }
+  expect(adminLegacyRedirect("/admin/connexions")).toBe("/admin/integrations?tab=login");
 });
