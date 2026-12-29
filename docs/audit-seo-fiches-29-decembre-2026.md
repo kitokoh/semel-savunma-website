@@ -11,9 +11,9 @@ hors du VDS.
 | Indicateur | 22 déc. | 29 déc. | Effet |
 |---|---:|---:|---|
 | Fiches actives | 5 394 | **5 457** | — |
-| Titre au-delà de 60 caractères | 1 996 | **9** | Le titre ne déborde plus dans les résultats |
-| Nom réduit à une référence | 233 | **294** | Fiche sans nom lisible |
-| NSN recopié en tête du nom | 143 | **8** | Le titre commence par des chiffres |
+| Titre au-delà de 60 caractères | 1 996 | **9** | Nom français à relire |
+| Nom sans espace | n. c. | **448** | Filtre de relecture, y compris des noms corrects |
+| Nom commençant par au moins six chiffres | n. c. | **8** | Vérifier la nature de chaque numéro |
 | Nom mêlé de grec | 72 | **0** | Réglé |
 | Plateforme en turc dans une page étrangère | 258 | **346** | Voir ci-dessous : traduite à l’affichage |
 | Description sous 160 caractères | 10 | **28** | Peu de matière à citer |
@@ -23,7 +23,7 @@ hors du VDS.
 | Nom ukrainien absent | 2 050 | **0** | Réglé |
 | NSN absent | 1 409 | **1 202** | Pas de référence internationale |
 | P/N absent | 2 259 | **2 061** | Pas de référence constructeur |
-| Photo absente | 1 847 | **1 537** | Pas d’aperçu dans les résultats ni les partages |
+| Champ image vide | 1 847 | **1 537** | Vérifier aussi les autres sources de médias |
 
 ## Ce qui reste à traiter
 
@@ -44,26 +44,24 @@ Trois plateformes seulement restent hors lexique (`LEOPARD 1A5`, `Hummer`,
 `M109 A1, A2 / M110 A1, A2`, une fiche chacune) : à ajouter au lexique si on
 veut la traduction, sans effet mesurable aujourd’hui.
 
-### 2. Nom réduit à une référence — 294 fiches
+### 2. Noms à relire
 
-Exemples : `STK-2KZHIBXL` → « Transmission », `6150123290108` → « Faisceau »,
-`STK-DK9CP3MF` → « Relais », `YYT8SPK69Y` → « Bougie ».
+448 fiches actives ont un nom français sans espace après suppression des blancs
+extérieurs. Un nom tel que « Relais » ou « Bougie » peut être correct. Aucun nom
+français ne correspond exactement au code ou au NSN après cette normalisation.
+Le premier relevé isolait 294 candidats sans préciser le filtre employé. Nous
+gardons ce chiffre hors du tableau tant que sa sélection reste à reproduire.
+Les critères différents entre les deux dates sont marqués « n. c. ».
+Pour #156, vérifier la désignation par famille et ne compléter que les
+informations confirmées pour chaque fiche.
 
-Répartition : mécanique 194, électromécanique 28, électronique 23, moteur 22,
-hydraulique 19, structure 8.
+### 3. Préfixes numériques
 
-Ce sont des noms d’un seul mot (448 fiches actives n’ont pas d’espace dans leur
-nom), pas des noms égaux au code ou au NSN (0 fiche dans les deux cas). Une
-reprise par famille est possible à partir de `category` et `platform`, mais elle
-écrit un libellé qui n’est pas vérifié sur la pièce : à valider par lot, comme
-le prévoit l’issue #156.
-
-### 3. NSN en tête du nom — 8 fiches
-
-Exemples : « 100109 3100 1015 12 143 5512 Dispositif de pointage en hauteur »,
-« 11608338 Amplificateur Démodulateur », « 10096954 13030280 Appareil de test
-Ensemble ». Le NSN y est déjà dans `nsn` pour la plupart : le retrait du nom est
-sûr quand la colonne est renseignée.
+Sur les huit noms français commençant par au moins six chiffres, quatre fiches
+ont un NSN renseigné et trois préfixes contiennent ce NSN après normalisation.
+Un préfixe peut également contenir une ou plusieurs références constructeur.
+Préserver les noms existants et isoler chaque segment pour relecture avant toute
+correction. La présence d’un NSN dans la fiche ne justifie aucune suppression.
 
 ### 4. Titre au-delà de 60 caractères — 9 fiches
 
@@ -75,33 +73,55 @@ des libellés à raccourcir à la main, pas une urgence.
 
 ### 5. Description sous 160 caractères — 28 fiches
 
-Exemples : `5945000798667` → « P/N 10922694 » (12 caractères), `6645004205072`
-→ « P/N 11640392 », `1015010103284` → « P/N 11608338 ». Ces descriptions ne
-contiennent que la référence : elles n’apportent rien à un moteur ni à un
-acheteur. `scripts/decrire-fiches.ts --rapport` ne les compte pas (il ne
-complète que les colonnes vides, et ici la colonne est remplie par la seule
-référence) : il faut soit les reprendre à la main, soit étendre le script pour
-qu’il traite aussi les descriptions réduites à la référence.
+Quatre descriptions françaises sont limitées à « P/N » suivi d’une référence
+unique, par exemple « P/N 10922694 ». Les 24 autres descriptions courtes
+peuvent déjà contenir des caractéristiques utiles. Les conserver pendant la
+relecture. Le seuil de longueur est une aide au tri, sans garantie d’indexation.
 
-### 6. Photos et références manquantes — inchangé, hors SEO technique
+### 6. Champs image et références manquants
 
-1 537 fiches sans photo, 1 202 sans NSN, 2 061 sans P/N : ces manques relèvent
+1 537 fiches sans clé image, 1 202 sans NSN, 2 061 sans P/N : ces manques relèvent
 des demandes fournisseurs déjà ouvertes (`docs/photos-fournisseurs-demandes/`,
 `docs/part-numbers-fournisseurs-demandes/`), pas d’une correction de rédaction.
 
 ## Ordre de travail proposé
 
-1. **Descriptions réduites à la référence (28)** : étendre
-   `scripts/decrire-fiches.ts` pour signaler les `spec_*` qui ne font que
-   répéter `P/N …`, puis les compléter par `buildDescription`. Effet direct sur
-   l’indexation, risque faible.
-2. **NSN en tête du nom (8)** : retirer le préfixe quand `nsn` est renseigné.
-   Relecture rapide, gain immédiat sur le titre.
-3. **Noms d’un seul mot (294)** : reprise par famille, en lot séparé et validé
-   fiche par fiche — c’est le vrai travail de l’issue #156.
-4. **Titres > 60 (9)** : raccourcissement manuel, sans urgence.
-5. **Lexique plateformes (3 fiches)** : à ajouter seulement si le fondateur veut
-   la traduction de ces trois plateformes.
+1. Proposer des descriptions pour les quatre références seules. Conserver une validation humaine avant écriture.
+2. Faire vérifier les huit préfixes et documenter avec précision chaque référence.
+3. Traiter les libellés ambigus du lot sans espace avec les responsables du catalogue.
+4. Relire les neuf noms de plus de 60 caractères et les 24 autres descriptions courtes.
+5. Vérifier le rendu du lexique dans les six langues sur les pages publiées.
+
+## Reproduire les contrôles locaux
+
+Le relevé utilise la colonne française pour les mesures de longueur. Les compteurs
+se recoupent. Une clé image renseignée ne prouve ni la présence du fichier ni
+son adéquation au produit. Cette vérification relève de #187.
+
+~~~sql
+BEGIN TRANSACTION READ ONLY;
+WITH fiches AS (
+  SELECT trim(name_fr) AS nom, trim(spec_fr) AS description,
+    nullif(trim(nsn), '') AS nsn, nullif(trim(part_number), '') AS pn,
+    nullif(trim(image_key), '') AS image,
+    regexp_replace(substring(trim(name_fr) from '^[0-9 -]+'), '[^0-9]', '', 'g') AS prefixe
+  FROM products WHERE active
+)
+SELECT count(*) AS actives,
+  count(*) FILTER (WHERE image IS NULL) AS sans_image,
+  count(*) FILTER (WHERE nsn IS NULL) AS sans_nsn,
+  count(*) FILTER (WHERE pn IS NULL) AS sans_pn,
+  count(*) FILTER (WHERE nom !~ '[[:space:]]') AS sans_espace,
+  count(*) FILTER (WHERE nom ~ '^[0-9]{6,}') AS prefixe_numerique,
+  count(*) FILTER (WHERE nom ~ '^[0-9]{6,}' AND nsn IS NOT NULL) AS avec_nsn,
+  count(*) FILTER (WHERE nom ~ '^[0-9]{6,}' AND
+    prefixe LIKE '%' || nullif(regexp_replace(nsn, '[^0-9]', '', 'g'), '') || '%') AS nsn_dans_prefixe,
+  count(*) FILTER (WHERE length(nom) > 60) AS longs,
+  count(*) FILTER (WHERE length(description) < 160) AS courtes,
+  count(*) FILTER (WHERE description ~* '^P/N[[:space:]]+[^[:space:]]+$') AS reference_seule
+FROM fiches;
+ROLLBACK;
+~~~
 
 ## Ce que le relevé ne prouve pas
 
