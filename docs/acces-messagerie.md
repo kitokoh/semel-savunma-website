@@ -28,15 +28,17 @@ Le dossier Rejets est associé à la boîte info. Si un élément manque, change
 | Port et chiffrement | 993 avec SSL/TLS |
 | Identifiant | Adresse complète de la boîte |
 | Mot de passe | Mot de passe propre à cette boîte, distinct du compte administrateur |
-| Serveur SMTP après activation | `mail.semelsavunma.com.tr` |
+| Serveur SMTP | `mail.semelsavunma.com.tr` |
 | Port et chiffrement en sortie | 465 avec SSL/TLS dès la connexion |
 | Authentification SMTP | Obligatoire, avec les identifiants de la même boîte |
 
 Dans l’application Gmail, choisissez votre profil, puis **Ajouter un autre compte → Autre → Personnel (IMAP)**. Configurez la réception et l’envoi comme ci-dessus. N’acceptez jamais une alerte de certificat. Dans Gmail sur ordinateur, l’ajout d’une adresse d’expédition seule ne synchronise pas les dossiers IMAP.
 
-## Activation sur le VDS
+**Contrôle du 29 décembre 2026 (depuis le poste Windows)** : IMAPS 993 et SMTP 465 répondent en TLS 1.2 avec un certificat valide pour le serveur de courrier (expiration le 17 mars 2027). Sur 465, Postfix annonce AUTH PLAIN/LOGIN sous TLS. Le port 587 n'a pas répondu lors du contrôle ; utiliser 465 en SSL/TLS et non STARTTLS. Aucun identifiant, aucun envoi et aucune modification DNS ou VDS. La connexion effective de chaque boîte et la remise du premier message de test restent à vérifier.
 
-Le déploiement du site ne modifie aucun port de messagerie. Avant l’activation, utilisez le portail pour envoyer. L’administrateur du serveur peut exécuter `sudo bash scripts/semel-submission.sh` depuis une copie vérifiée du dépôt. Ce script vérifie l’installation Semel existante, sauvegarde les deux configurations, configure un accès SMTP sur 465 avec Dovecot, recharge les services et vérifie le chiffrement et le refus de l’envoi anonyme. Si UFW est actif, il autorise le port 465 en IPv4 en l’absence de blocage explicite. Il ne modifie ni le DNS, ni les mots de passe, ni les données du site.
+## Activation sur le VDS, uniquement si nécessaire
+
+Le déploiement du site ne modifie aucun port de messagerie. Ne pas relancer l’activation tant que le contrôle TLS et SMTP 465 est positif. En cas d’indisponibilité, utilisez le portail pour envoyer pendant le diagnostic. L’administrateur du serveur peut exécuter `sudo bash scripts/semel-submission.sh` depuis une copie vérifiée du dépôt. Ce script vérifie l’installation Semel existante, sauvegarde les deux configurations, configure un accès SMTP sur 465 avec Dovecot, recharge les services et vérifie le chiffrement et le refus de l’envoi anonyme. Si UFW est actif, il autorise le port 465 en IPv4 en l’absence de blocage explicite. Il ne modifie ni le DNS, ni les mots de passe, ni les données du site.
 
 Vérifier depuis un autre réseau que le port est accessible et le certificat valide. Le pare-feu du fournisseur doit permettre TCP 465. Vérifier ensuite sur le téléphone une connexion avec chaque adresse réellement configurée et, avec accord, la remise d’un message de test. Une exécution ultérieure de l’installateur contrôle le service sans recréer la configuration.
 
