@@ -287,6 +287,29 @@ describe("périmètre des commandes — un client ne lit pas celles d'un autre",
     expect(orderFiles.listCustomerOrdersForEmail).toHaveBeenLastCalledWith("client-b@example.test");
   });
 
+  it("customerOrders.myDocumentPdf refuse le document d'un autre client, y compris pour un admin", async () => {
+    const documentId = "44444444-4444-4444-8444-444444444444";
+    orderFiles.getCustomerOrderPdfForEmail.mockResolvedValueOnce(null);
+
+    await expect(
+      makeCaller(clientUser).customerOrders.myDocumentPdf({ documentId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(orderFiles.getCustomerOrderPdfForEmail).toHaveBeenLastCalledWith(documentId, "client@example.test");
+
+    orderFiles.getCustomerOrderPdfForEmail.mockResolvedValueOnce(null);
+    await expect(
+      makeCaller(otherAdmin).customerOrders.myDocumentPdf({ documentId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(orderFiles.getCustomerOrderPdfForEmail).toHaveBeenLastCalledWith(documentId, "admin@example.test");
+  });
+
+  it("customerOrders.list et get restent réservés au rôle admin", async () => {
+    await expect(makeCaller(clientUser).customerOrders.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      makeCaller(clientUser).customerOrders.get({ id: orderId }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
   it("quotes.mineByEmail renvoie vide pour l'adresse d'un autre, sans lecture", async () => {
     await expect(
       makeCaller(clientUser).quotes.mineByEmail({ email: "client-b@example.test" }),
