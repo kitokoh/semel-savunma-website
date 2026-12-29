@@ -953,6 +953,13 @@
       "when": 1815401040000,
       "tag": "0133_communication_supports",
       "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1815401050000,
+      "tag": "0134_label_custom_size",
+      "breakpoints": true
     }
   ]
 }
