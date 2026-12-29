@@ -21,6 +21,7 @@ export type PublishableInput = ProductTranslationFields & {
   code?: string | null;
   nsn?: string | null;
   imageKey?: string | null;
+  imageStatus?: string | null;
 };
 
 const LOCALES: LocaleCode[] = ["tr", "fr", "en", "ar", "ru", "uk"];
@@ -51,9 +52,8 @@ export function hasAllNames(fields: ProductTranslationFields): boolean {
 /** Vérifie si une fiche peut être publiée (désignation, description, code/NSN, image). */
 export function isPublishable(input: PublishableInput): { ok: boolean; missing: string[] } {
   const missing: string[] = [];
-  if (!input.code?.trim()) missing.push("code");
-  if (!input.nsn?.trim()) missing.push("nsn");
-  if (!input.imageKey?.trim()) missing.push("image");
+  if (!input.code?.trim() && !input.nsn?.trim()) missing.push("code");
+  if (!input.imageKey?.trim() && !input.imageStatus?.trim()) missing.push("image");
   const hasName = LOCALES.some((locale) => Boolean(valueOf(input, locale, "name")));
   const hasSpec = LOCALES.some((locale) => Boolean(valueOf(input, locale, "spec")));
   if (!hasName) missing.push("name");
