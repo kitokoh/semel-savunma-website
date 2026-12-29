@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 
 const copy = {
   fr: {
+    subject: "Objet personnalisé (facultatif)",
+    introText: "Introduction pour cet envoi uniquement",
+    manual: "Les champs vides suivent la langue de chaque destinataire. Le bulletin programmé utilise toujours le texte automatique.",
     title: "Bulletin de stock opt-in",
     intro: "Préparez, prévisualisez et envoyez ou programmez le bulletin de disponibilité. Aucun prix n'est inclus.",
     scope: "Périmètre",
@@ -44,6 +47,9 @@ const copy = {
     testTo: "Adresse de test",
   },
   en: {
+    subject: "Custom subject (optional)",
+    introText: "Introduction for this send only",
+    manual: "Leave fields empty for each recipient’s language. Scheduled bulletins always use the automatic text.",
     title: "Opt-in stock bulletin",
     intro: "Prepare, preview and send or schedule the availability bulletin. No prices are included.",
     scope: "Scope",
@@ -97,7 +103,9 @@ export default function StockBulletinPanel() {
   const { locale } = useI18n();
   const c = copy[locale === "en" ? "en" : "fr"];
   const utils = trpc.useUtils();
-  const overview = trpc.stockBulletin.overview.useQuery();
+  const overview = trpc.stockBulletin.overview.useQuery(undefined, {
+    refetchInterval: query => query.state.data?.runs.some(run => run.status === "sending") ? 3000 : false,
+  });
   const canManage = overview.data?.canManage === true;
 
   const [categories, setCategories] = useState("");
@@ -113,11 +121,36 @@ export default function StockBulletinPanel() {
   const [optInLocale, setOptInLocale] = useState<Locale>("fr");
   const [consentSource, setConsentSource] = useState("admin");
   const [feedback, setFeedback] = useState("");
+  const [subject, setSubject] = useState("");
+  const [intro, setIntro] = useState("");
+  const edits = { subject: subject.trim() || undefined, body: intro.trim() || undefined };
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (initialized.current || !overview.data) return;
+    initialized.current = true;
+    const saved = overview.data.schedule;
+    if (!saved) return;
+    setCategories(saved.scope.categories.join(", "));
+    setReferences(saved.scope.references.join(", "));
+    setShowQuantities(saved.scope.showQuantities);
+    setEnabled(saved.enabled);
+    setFrequency(saved.schedule.frequency);
+    setWeekday(saved.schedule.weekday ?? 0);
+    setDayOfMonth(saved.schedule.dayOfMonth ?? 1);
+    setHourUtc(saved.schedule.hourUtc);
+  }, [overview.data]);
 
   const scope = { categories: splitList(categories), references: splitList(references), showQuantities };
-  const preview = trpc.stockBulletin.preview.useQuery({ scope, locale: locale === "en" ? "en" : "fr" });
+  const preview = trpc.stockBulletin.preview.useQuery({ scope, locale }, {
+    enabled: !!overview.data, refetchOnWindowFocus: false, retry: false,
+  });
   const exportXlsx = trpc.stockBulletin.exportXlsx.useMutation();
   const send = trpc.stockBulletin.send.useMutation();
+  useEffect(() => {
+    if (!send.isPending || send.variables?.testTo) return;
+    const timer = window.setInterval(() => void utils.stockBulletin.overview.invalidate(), 2500);
+    return () => window.clearInterval(timer);
+  }, [send.isPending, send.variables?.testTo, utils]);
   const saveSchedule = trpc.stockBulletin.saveSchedule.useMutation();
   const saveOptIn = trpc.stockBulletin.saveOptIn.useMutation();
   const unsubscribe = trpc.stockBulletin.unsubscribe.useMutation();
@@ -125,7 +158,7 @@ export default function StockBulletinPanel() {
   const refresh = () => void utils.stockBulletin.overview.invalidate();
 
   function downloadXlsx() {
-    exportXlsx.mutate({ scope, locale: locale === "en" ? "en" : "fr" }, {
+    exportXlsx.mutate({ scope, locale }, {
       onSuccess: (data) => {
         const binary = atob(data.base64);
         const bytes = new Uint8Array(binary.length);
@@ -151,7 +184,7 @@ export default function StockBulletinPanel() {
     </p>}
     {!canManage && <p className="mb-3 text-sm text-paper/70">{c.readOnly}</p>}
 
-    <fieldset className="mb-4 space-y-3">
+    <fieldset className="mb-4 space-y-3" disabled={!overview.data || send.isPending}>
       <legend className="text-sm font-semibold">{c.scope}</legend>
       <label className="block text-sm">{c.categories}
         <input className={inputClass} value={categories} onChange={(e) => setCategories(e.target.value)} /></label>
@@ -163,27 +196,38 @@ export default function StockBulletinPanel() {
     </fieldset>
 
     <div className="mb-4 flex flex-wrap gap-2">
-      <button type="button" className={quiet} disabled={preview.isFetching}>{c.preview}</button>
+      <button type="button" className={quiet} disabled={preview.isFetching || !overview.data || send.isPending} onClick={() => void preview.refetch()}>{c.preview}</button>
       <button type="button" className={quiet} disabled={exportXlsx.isPending} onClick={downloadXlsx}>{c.exportXlsx}</button>
     </div>
 
+    {canManage && <fieldset disabled={send.isPending} className="mb-4 space-y-2">
+      <label className="block text-sm">{c.subject}
+        <input className={inputClass} maxLength={300} value={subject} dir="auto" placeholder={preview.data?.draft.subject} onChange={e => setSubject(e.target.value)} />
+      </label>
+      <label className="block text-sm">{c.introText}
+        <textarea className={inputClass} rows={3} maxLength={3000} value={intro} dir="auto" onChange={e => setIntro(e.target.value)} />
+      </label>
+      <p className="text-xs text-paper/75">{c.manual}</p>
+    </fieldset>}
+    {(preview.isError || overview.isError) && <p role="alert">{c.error}</p>}
     {preview.data && <div className="mb-4 rounded-md border border-paper/15 p-4" dir="auto">
       <p className="text-xs text-paper/65">{c.generatedAt} {preview.data.snapshot.generatedAt} · {preview.data.snapshot.rows.length} {c.rows}</p>
-      <p className="mt-2 text-sm"><strong>{preview.data.draft.subject}</strong></p>
+      <p className="mt-2 text-sm"><strong>{edits.subject || preview.data.draft.subject}</strong></p>
+      {edits.body && <p className="mt-2 whitespace-pre-wrap text-sm" dir="auto">{edits.body}</p>}
       <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-paper/80">{preview.data.draft.body}</pre>
     </div>}
 
     <div className="mb-4 flex flex-wrap items-end gap-2">
       <label className="block text-sm">{c.testTo}
         <input type="email" className={inputClass} value={testTo} onChange={(e) => setTestTo(e.target.value)} /></label>
-      <button type="button" className={quiet} disabled={!canManage || !testTo || send.isPending}
-        onClick={() => send.mutate({ scope, locale: locale === "en" ? "en" : "fr", testTo }, {
+      <button type="button" className={quiet} disabled={!canManage || !testTo || !preview.data?.snapshot.rows.length || send.isPending}
+        onClick={() => send.mutate({ scope, locale, testTo, ...edits }, {
           onSuccess: () => setFeedback(c.sent + " 1"),
           onError: () => setFeedback(c.error),
         })}>{c.sendTest}</button>
-      <button type="button" className={button} disabled={!canManage || send.isPending}
-        onClick={() => send.mutate({ scope, locale: locale === "en" ? "en" : "fr" }, {
-          onSuccess: (data) => { setFeedback(`${data.sent} ${c.sent} · ${data.failed} ${c.failed}`); refresh(); },
+      <button type="button" className={button} disabled={!canManage || !overview.data?.recipients || send.isPending || !preview.data?.snapshot.rows.length || preview.isFetching || preview.isError}
+        onClick={() => send.mutate({ scope, locale, ...edits, sendId: preview.data?.sendId }, {
+          onSuccess: (data) => { setFeedback(`${data.sent} ${c.sent} · ${data.failed} ${c.failed}`); refresh(); void preview.refetch(); },
           onError: (error) => setFeedback(error.message === "BULLETIN_NO_RECIPIENTS" ? c.noRecipientsError : c.error),
         })}>{c.send}</button>
     </div>
@@ -244,7 +288,10 @@ export default function StockBulletinPanel() {
       {overview.data?.runs.map((run) => <li key={run.id} className="rounded-md border border-paper/15 p-3">
         <p><strong>{run.subject}</strong> · {run.status} · {run.sent} {c.sent} · {run.failed} {c.failed}</p>
         <p className="text-xs text-paper/65">{run.generatedAt} · {run.trigger}</p>
-        {run.status === "sent" && canManage && <button type="button" className={quiet} disabled={cancelRun.isPending}
+        <details className="mt-2"><summary className="cursor-pointer">{c.preview} · {run.audience} {c.recipients}</summary>
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs" dir="auto">{run.body}</pre>
+        </details>
+        {run.status === "sending" && canManage && <button type="button" className={quiet} disabled={cancelRun.isPending}
           onClick={() => cancelRun.mutate({ id: run.id }, { onSuccess: refresh, onError: () => setFeedback(c.error) })}>{c.cancel}</button>}
       </li>)}
       {overview.data?.runs.length === 0 && <li className="text-paper/70">{c.noHistory}</li>}

@@ -11,6 +11,8 @@ const store = vi.hoisted(() => ({
   saveBulletinOptIn: vi.fn(),
   unsubscribeBulletin: vi.fn(),
   buildBulletinSnapshot: vi.fn(),
+  bulletinDeliveryState: vi.fn(),
+  finishBulletinRun: vi.fn(),
   recordBulletinRun: vi.fn(),
   cancelBulletinRun: vi.fn(),
   sendBulletinTo: vi.fn(),
@@ -26,6 +28,8 @@ vi.mock("./stock-bulletin-storage", () => ({
   saveBulletinOptIn: store.saveBulletinOptIn,
   unsubscribeBulletin: store.unsubscribeBulletin,
   buildBulletinSnapshot: store.buildBulletinSnapshot,
+  bulletinDeliveryState: store.bulletinDeliveryState,
+  finishBulletinRun: store.finishBulletinRun,
   recordBulletinRun: store.recordBulletinRun,
   cancelBulletinRun: store.cancelBulletinRun,
 }));
@@ -46,6 +50,8 @@ const snapshot = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.bulletinDeliveryState.mockResolvedValue("allowed");
+  store.finishBulletinRun.mockResolvedValue(undefined);
   vi.stubEnv("SUPER_ADMIN_ID", adminId);
   store.bulletinOrigin.mockReturnValue("https://semelsavunma.com");
   store.buildBulletinSnapshot.mockResolvedValue(snapshot);
@@ -90,6 +96,12 @@ test("send refuses when no recipient opted in", async () => {
   expect(store.sendBulletinTo).not.toHaveBeenCalled();
 });
 
+test("an empty preview cannot turn into a real mailing", async () => {
+  store.buildBulletinSnapshot.mockResolvedValueOnce({ ...snapshot, rows: [] });
+  await expect(superAdmin().send({ scope, locale: "fr" })).rejects.toMatchObject({ message: "BULLETIN_EMPTY" });
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+});
+
 test("send targets only opted-in recipients and records the run", async () => {
   store.listBulletinRecipients.mockResolvedValue([
     { email: "a@example.test", locale: "fr", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form", unsubscribedAt: null, excluded: false },
@@ -127,6 +139,7 @@ test("manual send counts provider failures and never retries a slot already reco
   const result = await superAdmin().send({ scope, locale: "fr" });
   expect(result).toEqual({ sent: 1, failed: 1, test: false });
   expect(store.sendBulletinTo).toHaveBeenCalledTimes(2);
+  expect(store.finishBulletinRun).toHaveBeenCalledWith("run-1", 1, 1, null);
 
   store.recordBulletinRun.mockResolvedValue(null);
   await expect(superAdmin().send({ scope, locale: "fr" })).rejects.toMatchObject({ code: "CONFLICT", message: "BULLETIN_ALREADY_SENT" });
@@ -137,4 +150,13 @@ test("manual send checks recipients at call time and refuses when none remain", 
   await expect(superAdmin().send({ scope, locale: "fr" })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
   expect(store.recordBulletinRun).not.toHaveBeenCalled();
   expect(store.sendBulletinTo).not.toHaveBeenCalled();
+});
+
+test("operator intro keeps the footer and cannot inject email headers", async () => {
+  store.sendBulletinTo.mockResolvedValue({ sent: true });
+  const input = { scope, locale: "en" as const, testTo: "tester@example.test", body: "Custom greeting", subject: "Available now" };
+  await superAdmin().send(input);
+  expect(store.sendBulletinTo.mock.calls[0][0].body).toMatch(/^Custom greeting[\s\S]+STOP/);
+  await expect(superAdmin().send({ ...input, subject: "Stock\r\nCc: invalid@example.test" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  expect(store.sendBulletinTo).toHaveBeenCalledOnce();
 });
