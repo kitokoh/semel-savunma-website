@@ -19,9 +19,9 @@
 
 | Champ (`products`) | État sur les 48 fiches | Usage pour l'identification |
 |---|---|---|
-| `code` | 48 renseignés, tous distincts | Identifiant de travail, **jamais un numéro de pièce**. 31 codes alphanumériques à 10 signes, 17 codes `STK-…` (ex-`stock_code`). |
+| `code` | 48 renseignés, tous distincts | Identifiant de travail, **jamais un numéro de pièce**. 25 codes alphanumériques à 10 signes, 17 codes `STK-…` (ex-`stock_code`) et 6 codes à préfixe/forme propres (`A11659`, `A11661`, `A11662`, `W16VS8204G021`, `W5VS8204G017`, `W9VS8204G028`). |
 | `name_fr` | 48 renseignés | Désignation de départ, **souvent porteuse de références** (voir plus bas). |
-| `name_tr`, `name_en`, `name_ar`, `name_ru`, `name_uk` | 48 renseignés (repli documenté si vides) | Désignation multilingue : à confronter au libellé physique. |
+| `name_tr`, `name_en`, `name_ar`, `name_ru`, `name_uk` | 48 renseignés (repli documenté si vides) | Désignation multilingue : à confronter au libellé physique. Le CSV de périmètre ne porte que `nom_fr` : les autres langues ne sont pas recoupées ici. |
 | `category` | 48 renseignés | Famille fonctionnelle (`mecanique` 29, `electromecanique` 15, `hydraulique` 3, `structure` 1). |
 | `platform` | 48 renseignés | Plateforme annoncée (11 `M 911 Serisi`, 22 `Diğer Ürünler`, …). |
 | `category_slugs` | renseignés | Rameaux catalogue ; `diger-urunler` = « Autres produits », à préciser. |
@@ -85,6 +85,17 @@ La grille est un tableau de collecte ; **les 48 fiches y figurent une par une**
 avec les champs à remplir et les vérifications à faire. Les valeurs de
 désignation sont reprises telles quelles, sans correction.
 
+Grille vierge prête à remplir (48 lignes, aucune valeur déduite) :
+`docs/qualite-catalogue/lot-H-grille-collecte.csv`. Les colonnes `nsn_constate`,
+`pn_constate`, `fabricant_constate`, `lot_serie`, `marquage_photo`,
+`document_source`, `consultant`, `date_consultation`, `etat_preuve`,
+`verification` et `decision` restent vides jusqu'à la constatation en atelier.
+La dernière colonne `question_atelier` reprend la demande de la fiche
+(`marquage`, `marquage + document`, `marquage + variante`).
+
+Répartition des demandes : 31 fiches « marquage », 12 « marquage + document »,
+5 « marquage + variante ».
+
 ### Colonnes de la grille
 
 | Colonne | Contenu attendu |
@@ -103,6 +114,7 @@ désignation sont reprises telles quelles, sans correction.
 | `etat_preuve` | `photo` / `document` / `témoignage` / `aucune`. |
 | `verification` | Contrôle appliqué (voir liste ci-dessous). |
 | `decision` | `confirme` / `a_confirmer` / `ecarte`. |
+| `question_atelier` | Demande par fiche (`marquage`, `marquage + document`, `marquage + variante`), colonne ajoutée dans le CSV. |
 
 ### Vérifications à faire sur les pièces
 
@@ -135,14 +147,17 @@ désignation sont reprises telles quelles, sans correction.
   doivent pas être recopiées dans `nsn` sans preuve physique.
 - **Codes `STK-…`** : 17 codes de la forme `STK-XXXXXXXX` ; ils ressemblent à un
   code stock, pas à une référence fabricant.
-- **« Gyroscope-Commande de vol »** : 7 fiches proches (`63LX9KHKDT`,
-  `C5C3GWRK16`, `CYDWFMLBFH`, `LWMBRYRVHV`, `PQ6W84T54D`, `XX1DLWGK4A`,
-  `YV935PWR2M`) avec des suffixes de modèle différents (`N2x00A/D`,
-  `N1x00A/D`, `E22XXD`, `A23XXD`, `F21XXD`, `U1100A`, `GSL 82`) : variantes à
-  distinguer avant toute saisie.
-- **Relais** : 4 fiches (`BNXE9V4JS9` « 28VDC 10A 4 PDT », `FT4XFWQJSW`,
-  `MALKLHPQ8Y`, `PFG9RPBKSU` « Relais 10148 ») : même famille, références
-  différentes, à ne pas confondre.
+- **« Gyroscope-Commande de vol »** : 8 fiches proches (`63LX9KHKDT`,
+  `C5C3GWRK16`, `CYDWFMLBFH`, `KUFV2MMZ1H`, `LWMBRYRVHV`, `PQ6W84T54D`,
+  `XX1DLWGK4A`, `YV935PWR2M`) avec des suffixes de modèle différents
+  (`N2x00A/D`, `N1x00A/D`, `E22XXD`, `A23XXD`, `F21XXD`, `U1100A`, `GSL 82`,
+  `10001-2638710 E 470 Degree/Second`) : variantes à distinguer avant toute
+  saisie.
+- **Relais** : 6 fiches (`BNXE9V4JS9` « 28VDC 10A 4 PDT », `FT4XFWQJSW`,
+  `MALKLHPQ8Y`, `PFG9RPBKSU` « Relais 10148 », `PYB5ETQ26D`, `STK-DK9CP3MF`) :
+  même famille, références différentes, à ne pas confondre. Deux libellés se
+  suivent de près (`352202053901` et `3522-020-53901`) : à confronter au
+  marquage, sans les fusionner.
 - **Câblage embrochable** : 3 fiches (`W16VS8204G021`, `W5VS8204G017`,
   `W9VS8204G028`) même libellé, même plateforme, numéros distincts.
 - **« Collier de flexible »** : 2 fiches (`STK-2Z0NK4D2`, `STK-CE5JPFXG`), même
@@ -221,6 +236,9 @@ sont ceux du catalogue public, nécessaires au rapprochement interne.
   (`psql` dans le conteneur `messavunma-db`) : `stock_code`, `barcode`,
   `alternates`, `attributes`, `material` et `inventory_balances` des 48 fiches.
   Aucune écriture, aucune donnée nominative.
+- Contrôle de la grille `docs/qualite-catalogue/lot-H-grille-collecte.csv` :
+  48 lignes, 16 colonnes, 48 codes distincts, aucune valeur de preuve
+  préremplie, désignations reprises telles quelles.
 
 ## Blocages
 
