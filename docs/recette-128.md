@@ -5,7 +5,9 @@ aucune action de production. Tests : `server/droits-roles.test.ts` (appelant
 `appRouter` par rôle, avec la base simulée comme dans `server/routers.test.ts`).
 
 Révision testée : `d4e0e2cb` (base de la branche `qa/128-role-boundaries`,
-fusionnée depuis `origin/main` avant le lot).
+fusionnée depuis `origin/main` avant le lot). Les tests ont été complétés sur
+cette branche par `157b2e66` puis `c6475776` ; la matrice de référence est
+`docs/qa-128-role-boundaries.md`.
 
 ## 1. Les quatre profils
 
@@ -94,17 +96,39 @@ modifier le serveur.
 - Les procédures d'appareil vivent sous `auth.registerPushDevice` (routers.ts
   l. 140) et non à la racine du routeur.
 
+## 5 ter. Périmètre des données d'un client (ajouté en `c6475776`)
+
+- `orders.byId` et `orders.transferNotice` passent par
+  `getOrderForUser(id, ctx.user.id)` : la commande d'un autre renvoie
+  `NOT_FOUND`, y compris pour un administrateur. Aucune procédure « espace
+  client » n'offre de vue globale.
+- `orders.mine`, `minePaged`, `mineCount` lisent sur `ctx.user.id` ;
+  `customerOrders.mine` sur `ctx.user.email`.
+- `quotes.mineByEmail` renvoie `[]` pour toute adresse différente de celle du
+  compte connecté, sans lecture en base — le rôle `admin` ne l'ouvre pas.
+- La révocation est vérifiée sur deux sessions fictives : couper la session A
+  laisse la session B valide et ses lectures intactes.
+
 ## 6. Ce qui n'a pas été testé
 
 - Le comportement réel du navigateur (cookie `HttpOnly`, `Secure`, `SameSite`)
   et la révocation d'un jeton déjà émis : à faire sur la VDS, marqué à part.
 - Les écrans d'administration sur appareil (recette visuelle).
+- Le menu n'est pas couvert par un test automatisé : seule l'autorisation API
+  l'est (voir `docs/qa-128-role-boundaries.md`, « Menu »).
 
 ## 7. Commandes
 
+Depuis la racine du dépôt (aucun chemin propre à une machine) :
+
 ```bash
 node node_modules/vitest/vitest.mjs run server/droits-roles.test.ts
+node node_modules/vitest/vitest.mjs run server/routers.test.ts
+node node_modules/typescript/bin/tsc --noEmit
 ```
+
+Résultats au 2026-12-29 : `server/droits-roles.test.ts` 18 tests verts,
+`server/routers.test.ts` 73 tests verts, `tsc --noEmit` sans erreur.
 
 ## 8. Blocages
 
