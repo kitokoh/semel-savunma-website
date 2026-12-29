@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DICTIONARIES, LOCALES } from "../../client/src/i18n/dictionary";
 import { db } from "../_core/db";
 import { sendQuoteNotification } from "./email";
 import { deliverNextQuote, quoteMessage } from "./quote-mail";
@@ -185,5 +186,41 @@ describe("validation des pièces jointes (#193)", () => {
   it("refuse un PDF incorrect au moment de préparer le courrier", () => {
     expect(() => prepareMail({ to: [buyer], subject: "Objet", html: "<p>x</p>", sales: true, pdf: "mauvais" }))
       .toThrow("PDF incorrect");
+  });
+});
+
+// ── Formulaire Contact : libellés des six langues et consentement ────────────
+// Ces assertions portent sur les dictionnaires. Le rendu doit être testé séparément.
+describe("libellés du formulaire Contact — six langues (#193)", () => {
+  const formKeys = [
+    "con.submit", "con.sending", "con.reset", "con.required", "con.errorGeneric",
+    "con.successBody", "con.successRef", "con.successStored", "con.successMailed",
+    "con.name", "con.email", "con.message", "con.productCode", "con.quantity",
+    "con.country", "con.company", "con.phone",
+  ] as const;
+
+  it.each(LOCALES)("complète les 17 libellés du formulaire en %s", (locale) => {
+    const dictionary = DICTIONARIES[locale] as Record<string, string>;
+    for (const key of formKeys) {
+      expect(dictionary[key], `${locale} · ${key}`).toBeTruthy();
+      expect(dictionary[key].trim().length, `${locale} · ${key}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("n'écrit jamais le français par défaut dans une autre locale", () => {
+    const french = DICTIONARIES.fr as Record<string, string>;
+    // « con.email » s'écrit « E-mail » en français comme en anglais et en russe :
+    // l'identité de ces langues est légitime, toute autre ne l'est pas.
+    const identicalByDesign: Array<[string, string]> = [
+      ["en", "con.email"],
+      ["ru", "con.email"],
+    ];
+    for (const locale of LOCALES.filter((l) => l !== "fr")) {
+      const dictionary = DICTIONARIES[locale] as Record<string, string>;
+      const copied = formKeys.filter(
+        (k) => dictionary[k] === french[k] && !identicalByDesign.some(([l, key]) => l === locale && key === k),
+      );
+      expect(copied, `${locale} recopie le français`).toEqual([]);
+    }
   });
 });
