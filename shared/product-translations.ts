@@ -48,8 +48,15 @@ export function hasAllNames(fields: ProductTranslationFields): boolean {
   return LOCALES.every((locale) => Boolean(valueOf(fields, locale, "name")));
 }
 
-/** Vérifie si une fiche peut être publiée (désignation, description, code/NSN, image). */
-export function isPublishable(input: PublishableInput): { ok: boolean; missing: string[] } {
+/** A missing photo is tracked separately by the image audit. The minimum
+ * for activation is one reference and one usable name/description pair. */
+export function canActivateProduct(input: PublishableInput): boolean {
+  return Boolean(input.code?.trim() || input.nsn?.trim()) &&
+    LOCALES.some(locale => Boolean(valueOf(input, locale, "name") && valueOf(input, locale, "spec")));
+}
+
+/** Completeness for the admin badge, independent of the active flag. */
+export function catalogueCompleteness(input: PublishableInput): { ok: boolean; missing: string[] } {
   const missing: string[] = [];
   if (!input.code?.trim()) missing.push("code");
   if (!input.nsn?.trim()) missing.push("nsn");
