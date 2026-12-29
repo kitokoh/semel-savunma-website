@@ -12,8 +12,7 @@ import { Link, useSearch } from "wouter";
 import { Inbox, Send, PenLine, RefreshCw, Sparkles } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
-import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
+import { CommunicationFrame } from "./CommunicationFrame";
 import { mailCopy } from "./mailCopy";
 import { MailboxBackButton, MailboxIssue, mailboxNavigationCopy, mailboxPane, type MailboxPane } from "./MailboxNavigation";
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
@@ -55,21 +54,21 @@ function MailboxActionStrip({ locale, hasDraft, disabled, onResume }: {
           <PenLine size={12} aria-hidden="true" />{c.draft}
         </button>
       )}
-      <Link className={chip} href="/admin/communication?tab=history">{c.sends}</Link>
-      <Link className={chip} href="/admin/communication?tab=plans">{c.reminders}</Link>
-      <Link className={chip} href="/admin/messages?tab=reviews">{c.reviews}</Link>
-      <Link className={chip} href="/admin/messages?tab=newsletter">{c.newsletter}</Link>
+      <Link className={chip} href="/admin/communication?tab=workflow&panel=history">{c.sends}</Link>
+      <Link className={chip} href="/admin/communication?tab=workflow&panel=plans">{c.reminders}</Link>
+      <Link className={chip} href="/admin/communication?tab=channels&panel=reviews">{c.reviews}</Link>
+      <Link className={chip} href="/admin/communication?tab=channels&panel=newsletter">{c.newsletter}</Link>
     </nav>
   );
 }
 
-export default function AdminMailbox() {
+export default function AdminMailbox({ embedded = false }: { embedded?: boolean } = {}) {
   const {user} = useAuth();
   const owner = user?.role === "admin" ? user.id : undefined;
-  return <MailboxOffice key={owner ?? "no-admin"} owner={owner} />;
+  return <MailboxOffice key={owner ?? "no-admin"} owner={owner} embedded={embedded} />;
 }
 
-function MailboxOffice({ owner }: { owner: string | undefined }) {
+function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedded: boolean }) {
   const {locale,t} = useI18n();
   const c = mailCopy[locale];
   const u = mailboxUi[locale];
@@ -243,8 +242,7 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
   }
   const showNavigation = contacts || view === "list";
   const toolbar = showNavigation ? "flex" : "hidden lg:flex";
-  return <AdminShell>
-    <CommunicationWorkspaceNav active={contacts ? "contacts" : "mailbox"} />
+  return <CommunicationFrame embedded={embedded} active={contacts ? "contacts" : "mailbox"}>
     {!contacts && view === "list" && <p className="mb-2 text-xs text-paper/55">{u.intro}</p>}
     {contacts ? <MailboxContacts /> : <>
     <div className={toolbar+" mb-3 flex-wrap items-center gap-2 rounded-lg border border-paper/15 bg-steel p-2.5 text-sm"}>
@@ -453,5 +451,5 @@ function MailboxOffice({ owner }: { owner: string | undefined }) {
       </article> : <div className={card+" hidden text-sm text-paper/60 lg:block"}>{c.pick}</div>}
     </div>
     </>}
-  </AdminShell>;
+  </CommunicationFrame>;
 }

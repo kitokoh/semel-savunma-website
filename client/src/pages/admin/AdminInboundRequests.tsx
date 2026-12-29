@@ -65,8 +65,8 @@ export default function AdminInboundRequests() {
   const { locale } = useI18n();
   const copy = COPY[locale];
   const destinations = [
-    { href: "/admin/mailbox", label: copy.inbox, detail: copy.inboxHelp, icon: Inbox },
-    { href: "/admin/mailbox?tab=contacts", label: copy.contacts, detail: copy.contactsHelp, icon: Users },
+    { href: "/admin/communication", label: copy.inbox, detail: copy.inboxHelp, icon: Inbox },
+    { href: "/admin/communication?tab=contacts", label: copy.contacts, detail: copy.contactsHelp, icon: Users },
   ];
   return <AdminShell>
     <section aria-labelledby="inbound-requests-heading" className="mx-auto max-w-4xl space-y-5 lg:space-y-6">

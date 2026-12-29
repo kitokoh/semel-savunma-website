@@ -6,8 +6,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { safeGoogleReviewUrl } from "@shared/public-settings";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
-import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
+import { CommunicationFrame } from "./CommunicationFrame";
 import { cn } from "@/lib/utils";
 
 const TABS = ["reviews", "transfers", "newsletter"] as const;
@@ -137,16 +136,17 @@ const reviewInviteCopy = {
 } satisfies Record<Locale, Record<string, string>>;
 
 function parseMessagesTab(search: string): MessagesTab {
-  const raw = new URLSearchParams(search).get("tab");
+  const params = new URLSearchParams(search);
+  const raw = params.get("panel") ?? params.get("tab");
   return raw === "transfers" || raw === "newsletter" || raw === "reviews" ? raw : "reviews";
 }
 
 /**
- * `/admin/messages` — invitations aux avis externes (avec archives historiques
+ * Notifications / canaux : invitations aux avis externes (avec archives historiques
  * non republiées), notifications de virement (« Havale Bildirim ») et abonnés à
  * la lettre d'information.
  */
-export default function AdminMessages() {
+export default function AdminMessages({ embedded = false }: { embedded?: boolean } = {}) {
   const { t, locale } = useI18n();
   const inv = reviewInviteCopy[locale];
   const search = useSearch();
@@ -206,8 +206,7 @@ export default function AdminMessages() {
   const active = queries[tab];
 
   return (
-    <AdminShell>
-      <CommunicationWorkspaceNav active="channels" />
+    <CommunicationFrame embedded={embedded} active="channels">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1">
           {TABS.map((key) => (
@@ -275,7 +274,7 @@ export default function AdminMessages() {
                   <button type="button" className="btn btn--primary btn--sm" onClick={() => void copyInvitation()}>
                     <Copy size={14} aria-hidden="true" />{inv.copyMessage}
                   </button>
-                  <Link href="/admin/mailbox" className="btn btn--ghost btn--sm text-paper">
+                  <Link href="/admin/communication" className="btn btn--ghost btn--sm text-paper">
                     <Mail size={14} aria-hidden="true" />{inv.openMailbox}
                   </Link>
                   <a href={googleReviewUrl} target="_blank" rel="noopener noreferrer" className="btn btn--ghost btn--sm text-paper">
@@ -473,6 +472,6 @@ export default function AdminMessages() {
           )}
         </>
       )}
-    </AdminShell>
+    </CommunicationFrame>
   );
 }
