@@ -95,6 +95,36 @@ class StorageGuard(unittest.TestCase):
         self.assertFalse(evidence.manual_delivery([], active))
         self.assertIsNone(evidence.decode_b64_line("ACTIVE_RELEASE_B64=***", "ACTIVE_RELEASE_B64="))
 
+    def test_production_job_success_not_aggregate_result_and_masked_sha_protected(self):
+        runs = [["workflow_dispatch", sha, version, i, f"2026-12-21T14:0{9-i}:00Z", "success"]
+                for i, (sha, version) in enumerate(history[:6], 1)]
+        runs[0][-1] = "failure"  # unrelated iOS job failed
+        runs.append([*runs[1][:3], 7, "2026-12-21T14:00:00Z", "success"])
+        data = {}
+        for _, sha, _, run, finished, _ in runs:
+            job = dict(name=evidence.DEPLOY, id=run+100, head_sha=sha, run_id=run,
+                       status="completed", conclusion="skipped" if run == 6 else "success",
+                       completed_at=finished)
+            data[f"runs/{run}/jobs?filter=latest&per_page=100"] = json.dumps(dict(total_count=1, jobs=[job]))
+            if run != 6:
+                marker = "***" if run == 2 else sha
+                data[f"jobs/{run+100}/logs"] = (
+                    f"{finished} SEMEL_ACTIVATED={marker}\n{finished} Active release: /opt/semel/releases/{marker}")
+        result = evidence.production_jobs(runs, data.__getitem__)
+        self.assertEqual(result["history"], [list(history[i]) for i in (0, 2, 3, 4)])
+        self.assertEqual(guard.protected_history(result["history"], active), dict(history[4:5]))
+        key = "runs/1/jobs?filter=latest&per_page=100"
+        for changed in ({"head_sha": rev}, {"run_id": 15}, {"status": "in_progress"}):
+            payload = json.loads(data[key])
+            payload["jobs"][0].update(changed)
+            with self.assertRaises(ValueError):
+                evidence.production_jobs(runs, {**data, key: json.dumps(payload)}.__getitem__)
+        for replacement in ("", "2026-12-21T14:00:00Z SEMEL_ACTIVATED=" + active):
+            with self.assertRaises(ValueError):
+                evidence.production_jobs(runs, {**data, "jobs/101/logs": replacement}.__getitem__)
+        with self.assertRaises(ValueError):
+            evidence.production_jobs(runs[:4], data.__getitem__)
+
     def test_release_event_without_activation_is_not_production_history(self):
         run = ["release", active, history[0][1], 1, "2026-12-21T14:00:00Z", "success"]
         with self.assertRaisesRegex(ValueError, "Insufficient verified delivery history"):

@@ -2,7 +2,7 @@ import { defineConfig } from "playwright/test";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "contact-193.spec.ts",
+  testMatch: ["contact-193.spec.ts", "apk-98.spec.ts"],
   workers: 2,
   use: { browserName: "chromium", serviceWorkers: "block" },
   webServer: {
