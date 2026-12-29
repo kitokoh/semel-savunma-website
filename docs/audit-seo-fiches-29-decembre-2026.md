@@ -13,7 +13,7 @@ hors du VDS.
 | Fiches actives | 5 394 | **5 457** | — |
 | Titre au-delà de 60 caractères | 1 996 | **9** | Le titre ne déborde plus dans les résultats |
 | Nom réduit à une référence | 233 | **294** | Fiche sans nom lisible |
-| NSN recopié en tête du nom | 143 | **8** | Le titre commence par des chiffres |
+| NSN recopié en tête du nom | 143 | **8** (5 reprises depuis) | Le titre commence par des chiffres |
 | Nom mêlé de grec | 72 | **0** | Réglé |
 | Plateforme en turc dans une page étrangère | 258 | **346** | Voir ci-dessous : traduite à l’affichage |
 | Description sous 160 caractères | 10 | **28** (4 reprises depuis) | Peu de matière à citer |
@@ -58,12 +58,25 @@ reprise par famille est possible à partir de `category` et `platform`, mais ell
 écrit un libellé qui n’est pas vérifié sur la pièce : à valider par lot, comme
 le prévoit l’issue #156.
 
-### 3. NSN en tête du nom — 8 fiches
+### 3. NSN en tête du nom — 5 fiches reprises, 1 à trancher
 
-Exemples : « 100109 3100 1015 12 143 5512 Dispositif de pointage en hauteur »,
-« 11608338 Amplificateur Démodulateur », « 10096954 13030280 Appareil de test
-Ensemble ». Le NSN y est déjà dans `nsn` pour la plupart : le retrait du nom est
-sûr quand la colonne est renseignée.
+Cinq fiches portaient le NSN en tête de leur nom dans les six langues :
+`1015121435512` (« 100109 3100 1015 12 143 5512 … »), `1055010920717`,
+`5945001162707`, `5945012494761`, `5945014117118`. **Reprises le 29 décembre**
+par `scripts/retirer-nsn-noms.ts --prefixe` : le NSN est retiré du nom (il reste
+dans la colonne `nsn`), les autres références restent dans le nom
+(« JC J2A 003 M6106 19 014 RELAY »).
+
+Restent deux cas :
+
+- `6110121786396` : son nom n'est **que** le NSN et une référence
+  (« 6110 12 178 6396 D 1510 »). Le retrait ne laisserait que « D 1510 »,
+  insuffisant comme nom : la fiche est laissée telle quelle, à renommer à la
+  main quand la pièce sera identifiée.
+- 12 fiches portent « NSN … » **en fin** de nom (« Pièce mécanique — M/S 290GDT
+  — NSN 2460102001 », « LEVER,MANUAL CONTROL NSN: 3040- 00-839-0150 »,
+  `C9P2R5QQGY`, `TQ5PDG82B4`, `5935010998354`…). Le NSN n'est pas en tête : hors
+  de ce lot, et le retrait demanderait de vérifier chaque libellé.
 
 ### 4. Titre au-delà de 60 caractères — 9 fiches
 
@@ -97,8 +110,9 @@ des demandes fournisseurs déjà ouvertes (`docs/photos-fournisseurs-demandes/`,
 1. ~~**Descriptions réduites à la référence (4)** : étendre
    `scripts/decrire-fiches.ts`…~~ **Fait le 29 décembre** (prédicat
    `isReferenceOnly` + reprise des 4 fiches ; 0 restante).
-2. **NSN en tête du nom (8)** : retirer le préfixe quand `nsn` est renseigné.
-   Relecture rapide, gain immédiat sur le titre.
+2. ~~**NSN en tête du nom (8)** : retirer le préfixe quand `nsn` est renseigné.~~
+   **Fait le 29 décembre** (5 fiches ; `6110121786396` laissée telle quelle,
+   son nom n'étant que la référence).
 3. **Noms d’un seul mot (294)** : reprise par famille, en lot séparé et validé
    fiche par fiche — c’est le vrai travail de l’issue #156.
 4. **Titres > 60 (9)** : raccourcissement manuel, sans urgence.
