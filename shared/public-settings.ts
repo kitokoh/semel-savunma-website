@@ -21,3 +21,33 @@ export function safeGoogleReviewUrl(value: string | null | undefined): string | 
     return null;
   }
 }
+
+/** Liens de distribution de l'application client, choisis dans Admin → Réglages. */
+export const MOBILE_STORE_SETTING_KEYS = ["mobile.playStoreUrl", "mobile.appStoreUrl"] as const;
+
+const PLAY_STORE_HOSTS = new Set(["play.google.com"]);
+const APP_STORE_HOSTS = new Set(["apps.apple.com", "itunes.apple.com"]);
+
+export function safeMobileStoreUrl(
+  value: string | null | undefined,
+  store: "play" | "ios",
+): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 500) return null;
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    const hosts = store === "play" ? PLAY_STORE_HOSTS : APP_STORE_HOSTS;
+    return hosts.has(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function resolveMobileStoreLinks(settings: Record<string, string | undefined> | undefined) {
+  return {
+    playStoreUrl: safeMobileStoreUrl(settings?.["mobile.playStoreUrl"], "play"),
+    appStoreUrl: safeMobileStoreUrl(settings?.["mobile.appStoreUrl"], "ios"),
+  };
+}

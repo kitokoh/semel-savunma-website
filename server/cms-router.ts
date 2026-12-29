@@ -11,7 +11,11 @@ import { uploadImage, UploadError } from "./media-service";
 import { uniformiserVisuel, VisuelError } from "./visuel-service";
 import { invalidateSitemapCache } from "./seo";
 import { emailDeliveryStatus, sendTestEmail } from "./services/email";
-import { normalizeVerificationCode, safeGoogleReviewUrl } from "../shared/public-settings";
+import {
+  normalizeVerificationCode,
+  safeGoogleReviewUrl,
+  safeMobileStoreUrl,
+} from "../shared/public-settings";
 
 /** Groupes de réglages destinés au site public ; tout le reste est privé. */
 const PUBLIC_SETTING_GROUPS = new Set(["company", "contact", "social", "reviews"]);
@@ -245,14 +249,26 @@ export const cmsRouter = router({
 
   savePublicSearchSettings: adminProcedure
     .input(z.object({ items: z.array(settingInput.safeExtend({
-      key: z.enum(["seo.googleVerification", "seo.bingVerification", "reviews.googleUrl"]),
-    })).min(1).max(3) }))
+      key: z.enum([
+        "seo.googleVerification", "seo.bingVerification", "reviews.googleUrl",
+        "mobile.playStoreUrl", "mobile.appStoreUrl",
+      ]),
+    })).min(1).max(5) }))
     .mutation(({ ctx, input }) => {
       for (const item of input.items) {
         if (item.key === "reviews.googleUrl" && item.value && !safeGoogleReviewUrl(item.value)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps en HTTPS." });
         }
-        if (item.key !== "reviews.googleUrl" && item.value && normalizeVerificationCode(item.value) === null) {
+        if (item.key === "mobile.playStoreUrl" && item.value && !safeMobileStoreUrl(item.value, "play")) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien Google Play doit être une URL HTTPS play.google.com valide." });
+        }
+        if (item.key === "mobile.appStoreUrl" && item.value && !safeMobileStoreUrl(item.value, "ios")) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien App Store doit être une URL HTTPS apps.apple.com valide." });
+        }
+        if (
+          !["reviews.googleUrl", "mobile.playStoreUrl", "mobile.appStoreUrl"].includes(item.key) &&
+          item.value && normalizeVerificationCode(item.value) === null
+        ) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le code de validation doit contenir 8 à 200 lettres, chiffres, tirets ou tirets bas." });
         }
       }

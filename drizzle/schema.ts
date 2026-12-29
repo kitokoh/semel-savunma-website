@@ -1720,3 +1720,22 @@ export const commercialShipmentLines = pgTable(
     index("commercial_shipment_lines_line_idx").on(t.orderLineId),
   ],
 );
+
+/** Supports PDF de l'espace communication, classés et recherchables par l'admin. */
+export const communicationSupports = pgTable(
+  "communication_supports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    category: text("category").notNull().default("Général"),
+    filename: text("filename").notNull(),
+    size: integer("size").notNull(),
+    pdfBase64: text("pdf_base64").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("communication_supports_category_idx").on(t.category),
+    index("communication_supports_created_idx").on(t.createdAt),
+  ],
+);

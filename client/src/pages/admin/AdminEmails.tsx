@@ -2,8 +2,7 @@ import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
-import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
+import { CommunicationFrame } from "./CommunicationFrame";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +23,7 @@ type Preview = {
   lines: string[];
 };
 
-export default function AdminEmails() {
+export default function AdminEmails({ embedded = false }: { embedded?: boolean } = {}) {
   const { t, locale: interfaceLocale } = useI18n();
   const preview = trpc.admin.emailPreview.useQuery();
   const delivery = trpc.quotes.deliveryStatus.useQuery(undefined, { refetchInterval: 60_000 });
@@ -42,8 +41,7 @@ export default function AdminEmails() {
   const shown = all.filter((p) => p.kind === currentKind);
 
   return (
-    <AdminShell>
-      <CommunicationWorkspaceNav active="templates" />
+    <CommunicationFrame embedded={embedded} active="templates">
       <p className="mb-6 max-w-3xl text-sm leading-relaxed text-paper/60">
         {t("adm.emailsIntro")}
       </p>
@@ -156,6 +154,6 @@ export default function AdminEmails() {
 
         </div>
       )}
-    </AdminShell>
+    </CommunicationFrame>
   );
 }

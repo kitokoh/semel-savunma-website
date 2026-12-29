@@ -3,25 +3,30 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { cn } from "@/lib/utils";
 
-type WorkspaceTab = "mailbox" | "contacts" | "templates" | "workflow" | "channels";
+export type WorkspaceTab = "mailbox" | "contacts" | "templates" | "workflow" | "channels" | "supports";
+export const WORKSPACE_TABS: readonly WorkspaceTab[] = [
+  "mailbox", "contacts", "templates", "workflow", "channels", "supports",
+];
 
 const labels = {
-  fr: { title: "Espace communication", mailbox: "Boîte mail", contacts: "Contacts", templates: "Modèles", workflow: "Suivi communication", channels: "Newsletter, virements et avis" },
-  en: { title: "Communication workspace", mailbox: "Mailbox", contacts: "Contacts", templates: "Templates", workflow: "Communication tracking", channels: "Newsletter, transfers and reviews" },
-  tr: { title: "İletişim alanı", mailbox: "Posta kutusu", contacts: "Kişiler", templates: "Şablonlar", workflow: "İletişim takibi", channels: "Bülten, havaleler ve yorumlar" },
-  ar: { title: "مساحة التواصل", mailbox: "صندوق البريد", contacts: "جهات الاتصال", templates: "القوالب", workflow: "متابعة التواصل", channels: "النشرة والحوالات والتقييمات" },
-  ru: { title: "Раздел коммуникаций", mailbox: "Почта", contacts: "Контакты", templates: "Шаблоны", workflow: "Отслеживание коммуникаций", channels: "Рассылка, переводы и отзывы" },
-  uk: { title: "Розділ комунікацій", mailbox: "Пошта", contacts: "Контакти", templates: "Шаблони", workflow: "Відстеження комунікацій", channels: "Розсилка, перекази й відгуки" },
+  fr: { title: "Espace communication", mailbox: "Boîte mail", contacts: "Contacts", templates: "Modèles", workflow: "Suivi communication", channels: "Newsletter, virements et avis", supports: "Supports de communication" },
+  en: { title: "Communication workspace", mailbox: "Mailbox", contacts: "Contacts", templates: "Templates", workflow: "Communication tracking", channels: "Newsletter, transfers and reviews", supports: "Communication documents" },
+  tr: { title: "İletişim alanı", mailbox: "Posta kutusu", contacts: "Kişiler", templates: "Şablonlar", workflow: "İletişim takibi", channels: "Bülten, havaleler ve yorumlar", supports: "İletişim belgeleri" },
+  ar: { title: "مساحة التواصل", mailbox: "صندوق البريد", contacts: "جهات الاتصال", templates: "القوالب", workflow: "متابعة التواصل", channels: "النشرة والحوالات والتقييمات", supports: "مستندات التواصل" },
+  ru: { title: "Раздел коммуникаций", mailbox: "Почта", contacts: "Контакты", templates: "Шаблоны", workflow: "Отслеживание коммуникаций", channels: "Рассылка, переводы и отзывы", supports: "Документы для коммуникаций" },
+  uk: { title: "Розділ комунікацій", mailbox: "Пошта", contacts: "Контакти", templates: "Шаблони", workflow: "Відстеження комунікацій", channels: "Розсилка, перекази й відгуки", supports: "Документи для комунікацій" },
 } satisfies Record<Locale, Record<"title" | WorkspaceTab, string>>;
 
+/** Toutes les rubriques communication vivent dans un seul menu et se parcourent par onglets. */
 export function communicationWorkspaceItems(locale: Locale) {
   const copy = labels[locale];
   return [
-    { id: "mailbox" as const, href: "/admin/mailbox", label: copy.mailbox },
-    { id: "contacts" as const, href: "/admin/mailbox?tab=contacts", label: copy.contacts },
-    { id: "templates" as const, href: "/admin/emails", label: copy.templates },
-    { id: "workflow" as const, href: "/admin/communication", label: copy.workflow },
-    { id: "channels" as const, href: "/admin/messages", label: copy.channels },
+    { id: "mailbox" as const, href: "/admin/communication", label: copy.mailbox },
+    { id: "contacts" as const, href: "/admin/communication?tab=contacts", label: copy.contacts },
+    { id: "templates" as const, href: "/admin/communication?tab=templates", label: copy.templates },
+    { id: "workflow" as const, href: "/admin/communication?tab=workflow", label: copy.workflow },
+    { id: "channels" as const, href: "/admin/communication?tab=channels", label: copy.channels },
+    { id: "supports" as const, href: "/admin/communication?tab=supports", label: copy.supports },
   ];
 }
 
@@ -32,15 +37,33 @@ export function isWorkspaceItemActive(
 ): boolean {
   if (active !== item.id) return false;
   const [itemPath, itemQuery = ""] = item.href.split("?", 2);
-  const [path] = location.split("?", 1);
-  if (path !== itemPath) return false;
+  const [path, rawQuery] = location.split("?", 2);
   const itemTab = new URLSearchParams(itemQuery).get("tab");
-  if (itemTab) {
-    // Callers passing useLocation() omit query params, so active already identifies the tab.
-    const [, rawQuery] = location.split("?", 2);
-    return rawQuery === undefined ? true : new URLSearchParams(rawQuery).get("tab") === itemTab;
+  // Hors de la route workspace (rendu autonome / redirection), l'onglet actif fait foi.
+  if (path !== itemPath) return true;
+  if (!itemTab) return true;
+  // `useLocation()` de wouter omet la query : l'onglet actif suffit alors.
+  return rawQuery === undefined ? true : new URLSearchParams(rawQuery).get("tab") === itemTab;
+}
+
+/** Anciennes adresses et liens profonds → onglet unique de la page Communication. */
+export function legacyCommunicationHref(path: string, search = ""): string {
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab");
+  if (path === "/admin/mailbox") {
+    return tab === "contacts" ? "/admin/communication?tab=contacts" : "/admin/communication";
   }
-  return true;
+  if (path === "/admin/emails") return "/admin/communication?tab=templates";
+  if (path === "/admin/messages") {
+    const panel = tab && ["reviews", "transfers", "newsletter"].includes(tab) ? `&panel=${tab}` : "";
+    return `/admin/communication?tab=channels${panel}`;
+  }
+  if (path === "/admin/communication") {
+    const innerPanels = ["models", "procedures", "plans", "tests", "history", "push", "bulletin"];
+    const panel = tab && innerPanels.includes(tab) ? `&panel=${tab}` : "";
+    return `/admin/communication?tab=workflow${panel}`;
+  }
+  return "/admin/communication";
 }
 
 export function CommunicationWorkspaceNav({ active }: { active: WorkspaceTab }) {
