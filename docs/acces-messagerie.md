@@ -2,7 +2,7 @@
 
 ## Accès à la messagerie : l’interface d’administration
 
-Il n’existe **aucun webmail public** sur un sous-domaine dédié : `webmail.semelsavunma.com.tr` n’aboutit pas (échec TLS) et `mail.semelsavunma.com.tr` répond `404` (il sert uniquement aux logiciels de courrier). L’accès à la messagerie se fait **exclusivement via l’interface d’administration**, à l’adresse `/admin/mailbox` :
+Dans un navigateur, ouvrez la messagerie de l’administration à l’adresse `/admin/mailbox`. Le serveur `mail.semelsavunma.com.tr` est réservé aux logiciels de courrier.
 
 - [https://semelsavunma.com/fr/admin/mailbox](https://semelsavunma.com/fr/admin/mailbox) (français)
 - [https://semelsavunma.com/tr/admin/mailbox](https://semelsavunma.com/tr/admin/mailbox) (turc)
@@ -22,14 +22,27 @@ Le dossier Rejets est associé à la boîte info. Si un élément manque, change
 
 ## Depuis un logiciel de courrier
 
-| Réglage de réception | Valeur |
+| Réglage | Valeur |
 |---|---|
 | Serveur IMAP | `mail.semelsavunma.com.tr` |
 | Port et chiffrement | 993 avec SSL/TLS |
 | Identifiant | Adresse complète de la boîte |
 | Mot de passe | Mot de passe propre à cette boîte, distinct du compte administrateur |
+| Serveur SMTP après activation | `mail.semelsavunma.com.tr` |
+| Port et chiffrement en sortie | 465 avec SSL/TLS dès la connexion |
+| Authentification SMTP | Obligatoire, avec les identifiants de la même boîte |
 
-Le service public de soumission SMTP pour ces logiciels n’est pas configuré. Utilisez la messagerie du portail pour envoyer. Si la boîte IMAP n’a pas encore de mot de passe définitif ou si celui-ci est perdu, le responsable du VDS peut le définir en console privée avec `sudo semel-inbound password info` ou `sudo semel-inbound password contact`. Une modification impose de reconnecter les logiciels de courrier concernés.
+Dans l’application Gmail, choisissez votre profil, puis **Ajouter un autre compte → Autre → Personnel (IMAP)**. Configurez la réception et l’envoi comme ci-dessus. N’acceptez jamais une alerte de certificat. Dans Gmail sur ordinateur, l’ajout d’une adresse d’expédition seule ne synchronise pas les dossiers IMAP.
+
+## Activation sur le VDS
+
+Le déploiement du site ne modifie aucun port de messagerie. Avant l’activation, utilisez le portail pour envoyer. L’administrateur du serveur peut exécuter `sudo bash scripts/semel-submission.sh` depuis une copie vérifiée du dépôt. Ce script vérifie l’installation Semel existante, sauvegarde les deux configurations, configure un accès SMTP sur 465 avec Dovecot, recharge les services et vérifie le chiffrement et le refus de l’envoi anonyme. Si UFW est actif, il autorise le port 465 en IPv4 en l’absence de blocage explicite. Il ne modifie ni le DNS, ni les mots de passe, ni les données du site.
+
+Vérifier depuis un autre réseau que le port est accessible et le certificat valide. Le pare-feu du fournisseur doit permettre TCP 465. Vérifier ensuite sur le téléphone une connexion avec chaque adresse réellement configurée et, avec accord, la remise d’un message de test. Une exécution ultérieure de l’installateur contrôle le service sans recréer la configuration.
+
+En cas de problème, conserver le chemin de sauvegarde affiché. Comparer les versions avant toute restauration manuelle. Retirer uniquement les blocs délimités par `SEMEL AUTHENTICATED 465 V1` dans `/etc/postfix/master.cf` et `/etc/dovecot/dovecot.conf`, contrôler avec `postfix check` et `doveconf -n`, puis recharger Postfix et Dovecot. Retirer la règle de pare-feu ajoutée pour ce service si nécessaire. Conserver les fichiers de correspondance des expéditeurs tant que le service en dépend.
+
+Si une boîte n’a pas encore de mot de passe définitif ou si celui-ci est perdu, le responsable du VDS peut le définir en console privée avec `sudo semel-inbound password info` ou `sudo semel-inbound password contact`. Une modification impose de reconnecter les logiciels concernés.
 
 ## Contrôle du 21 décembre 2026
 
