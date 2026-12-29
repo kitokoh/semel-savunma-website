@@ -45,6 +45,9 @@ const copy = {
     error: "Cette action n'a pas abouti.",
     noRecipientsError: "Aucun destinataire consentant : envoi refusé.",
     testTo: "Adresse de test",
+    statusActive: "actif",
+    statusExcluded: "exclu",
+    statusUnsubscribed: "désabonné",
   },
   en: {
     subject: "Custom subject (optional)",
@@ -87,8 +90,53 @@ const copy = {
     error: "This action did not complete.",
     noRecipientsError: "No opted-in recipient: send refused.",
     testTo: "Test address",
+    statusActive: "active",
+    statusExcluded: "excluded",
+    statusUnsubscribed: "unsubscribed",
   },
-} as const satisfies Record<"fr" | "en", Record<string, string>>;
+  uk: {
+    title: "Бюлетень наявності (opt-in)",
+    intro: "Підготуйте, перегляньте та надішліть або заплануйте бюлетень наявності. Ціни не включаються.",
+    scope: "Обсяг",
+    categories: "Категорії (через кому)",
+    references: "Референси / NSN (через кому)",
+    showQuantities: "Показувати кількість",
+    preview: "Попередній перегляд",
+    exportXlsx: "Завантажити XLSX",
+    sendTest: "Надіслати тест",
+    send: "Надіслати підписникам",
+    schedule: "Запланувати",
+    frequency: "Частота",
+    weekly: "Щотижня",
+    monthly: "Щомісяця",
+    weekday: "День (0 = понеділок … 6 = неділя)",
+    dayOfMonth: "День місяця (1-28)",
+    hourUtc: "Година (UTC)",
+    enabled: "Увімкнути розклад",
+    recipients: "підписників із згодою",
+    noRecipients: "Немає підписників із згодою.",
+    optIn: "Додати згоду",
+    email: "Ел. пошта",
+    locale: "Мова",
+    consentSource: "Джерело згоди",
+    saveOptIn: "Зберегти згоду",
+    unsubscribe: "Відписати",
+    history: "Історія",
+    noHistory: "Відправлень ще немає.",
+    generatedAt: "Знімок від",
+    rows: "рядків",
+    sent: "надіслано",
+    failed: "помилок",
+    cancel: "Скасувати",
+    readOnly: "Надсилати або планувати може лише суперадміністратор.",
+    error: "Дію не виконано.",
+    noRecipientsError: "Немає підписників із згодою: відправлення відхилено.",
+    testTo: "Тестова адреса",
+    statusActive: "активний",
+    statusExcluded: "виключений",
+    statusUnsubscribed: "відписаний",
+  },
+} as const satisfies Record<"fr" | "en" | "uk", Record<string, string>>;
 
 const panel = "rounded-lg border border-paper/15 bg-steel p-4 text-paper sm:p-6";
 const inputClass = "input mt-1 w-full";
@@ -101,7 +149,7 @@ function splitList(value: string): string[] {
 
 export default function StockBulletinPanel() {
   const { locale } = useI18n();
-  const c = copy[locale === "en" ? "en" : "fr"];
+  const c = copy[locale === "uk" ? "uk" : locale === "en" ? "en" : "fr"];
   const utils = trpc.useUtils();
   const overview = trpc.stockBulletin.overview.useQuery(undefined, {
     refetchInterval: query => query.state.data?.runs.some(run => run.status === "sending") ? 3000 : false,
@@ -274,7 +322,7 @@ export default function StockBulletinPanel() {
         })}>{c.saveOptIn}</button>
       <ul className="space-y-1 text-sm">
         {overview.data?.optIns.map((row) => <li key={row.email} className="flex flex-wrap items-center justify-between gap-2">
-          <span>{row.email} · {row.locale} · {row.unsubscribedAt ? "unsubscribed" : row.excluded ? "excluded" : "active"}</span>
+          <span>{row.email} · {row.locale} · {row.unsubscribedAt ? c.statusUnsubscribed : row.excluded ? c.statusExcluded : c.statusActive}</span>
           {!row.unsubscribedAt && <button type="button" className={quiet} disabled={unsubscribe.isPending}
             onClick={() => unsubscribe.mutate({ email: row.email }, { onSuccess: refresh, onError: () => setFeedback(c.error) })}>{c.unsubscribe}</button>}
         </li>)}

@@ -47,15 +47,30 @@ const labels = {
     events: { running: "Sürüyor", success: "Tamamlandı", failed: "Başarısız", skipped: "Atlandı", enabled: "Yönetim tarafından etkinleştirildi", disabled: "Yönetim tarafından duraklatıldı" },
     reasons: { setup: "Bağlantı hazır değil", paused: "Zamanlama duraklatıldı", external_media: "Harici dosya kaynağı yapılandırılmalı", budget: "Depolama sınırına ulaşıldı", run_failed: "İş akışı günlüklerini kontrol edin" },
   },
+  uk: {
+    title: "Резервні копії", loading: "Завантаження…", unavailable: "Статус недоступний. Спробуйте ще раз.",
+    enabled: "Розклад увімкнено", disabled: "Розклад призупинено",
+    ready: "З'єднання зі сховищем перевірено", notReady: "Потрібно перевірити налаштування сервера або сховища",
+    help: "Спочатку сервер має перевірити Backblaze B2 і ліміти витрат. Ключі залишаються на сервері та в GitHub, а не в цьому екрані.",
+    schedule: "Щодня о 01:23 UTC. Зберігання: 30 днів. Призупинення не видаляє жодної копії.",
+    activate: "Увімкнути резервне копіювання", pause: "Призупинити", restricted: "Лише суперадміністратор може змінити це налаштування.",
+    lastSuccess: "Остання резервна копія, позначена як завершена", noSuccess: "У журналі подій немає успішно завершеної резервної копії.",
+    evidence: "Цей статус походить із журналу виконань, а не з перевіреного відновлення. Покриття за 30 днів потрібно перевіряти окремо.",
+    health: { paused: "Розклад призупинено", missing: "Попередження: виконань не зафіксовано", invalid: "Попередження: некоректний стан або дата резервної копії", running: "Резервне копіювання триває", overdue: "Попередження: виконання триває щонайменше 2 години", failed: "Попередження: остання резервна копія завершилася помилкою", skipped: "Попередження: останню резервну копію пропущено", stale: "Попередження: немає успіху щонайменше 36 годин", recent: "Останнє виконання позначено як завершене менш ніж 36 годин тому" },
+    checked: "Остання перевірка", history: "Історія", empty: "Подій ще немає.", date: "Дата й час",
+    outcome: "Результат", detail: "Деталі", failedSave: "Налаштування не збережено. Оновіть сторінку й спробуйте знову.",
+    events: { running: "Виконується", success: "Завершено", failed: "Помилка", skipped: "Пропущено", enabled: "Увімкнено адміністратором", disabled: "Призупинено адміністратором" },
+    reasons: { setup: "З'єднання не готове", paused: "Розклад призупинено", external_media: "Потрібно налаштувати зовнішнє джерело файлів", budget: "Досягнуто ліміту сховища", run_failed: "Перевірте журнали workflow" },
+  },
 } as const;
 
 export function productionBackupTabLabel(locale: string) {
-  return labels[locale === "fr" || locale === "tr" ? locale : "en"].title;
+  return (labels[locale as keyof typeof labels] ?? labels.en).title;
 }
 
 export default function ProductionBackupPanel() {
   const { locale } = useI18n();
-  const copy = labels[locale === "fr" || locale === "tr" ? locale : "en"];
+  const copy = labels[locale as keyof typeof labels] ?? labels.en;
   const utils = trpc.useUtils();
   const status = trpc.integrations.productionBackupStatus.useQuery(undefined, { refetchInterval: 30_000 });
   const save = trpc.integrations.setProductionBackupEnabled.useMutation({
