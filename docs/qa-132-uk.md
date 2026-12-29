@@ -1,23 +1,20 @@
-# Parite ukrainienne — issue #132
+# Contrôle des libellés ukrainiens · #132
 
-Date de controle : 2026-12-29
+Relevé du 2026-12-29.
 
-Methode : script `scripts/qa-uk-parity.mjs` (lecture seule). Il compare les cles et les interpolations `{nom}` entre la reference (fr/en/tr) et `uk` dans :
-- le dictionnaire web (`client/src/i18n/dictionary.ts`, `client/src/i18n/uk.ts`) ;
-- les objets `COPY` / maps de libelles dans les composants web (TS/TSX) ;
-- les maps de chaines Dart (`mobile/lib/**/*.dart`).
+Exécuter `node scripts/qa-uk-parity.mjs --out docs/qa-132-uk.md`.
 
-## Synthese
+Le contrôle compare le dictionnaire français aux libellés ukrainiens, les objets de traduction web et les tableaux de textes Dart reconnus. Les écarts sont des pistes à examiner. Un contenu provenant d’un autre fichier peut être disponible à l’écran.
 
-| Interface | Ecarts detectes |
+| Interface | Écarts à examiner |
 |---|---:|
-| Vitrine (web) | 0 |
-| Administration (web) | 0 |
+| Vitrine (web) | 394 |
+| Administration (web) | 5 |
 | Stock (Flutter) | 0 |
 | Client (Flutter) | 0 |
-| **Total** | **0** |
+| **Total** | **399** |
 
-## Controles statiques
+## Contrôles statiques
 
 - OK — Persistance web de la langue (localStorage) (I18nProvider.tsx)
 - OK — Tag de locale ukrainien uk-UA (localeTag())
@@ -27,28 +24,46 @@ Methode : script `scripts/qa-uk-parity.mjs` (lecture seule). Il compare les cles
 - OK — Libelle de langue ukrainien (main.dart)
 - OK — Formats web via Intl uk-UA (localeTag())
 
-## Formats, persistance et captures
+## Vérifications sur appareil
 
-- Dates et montants web : la locale `uk` est mappee sur `uk-UA` (voir `I18nProvider.localeTag`), donc `Intl` formate selon uk-UA. Verifie manuellement les ecrans sensibles (commandes, devis, factures).
-- Mobile : les formats de date sont fixes (jj/mm/aaaa) et les montants sont affiches tels quels ; pas de `NumberFormat`/`DateFormat` localise. A verifier si une mise en forme locale est souhaitee.
-- Persistance de la langue : web via `localStorage` ; mobile via preference locale `locale` (API). Les deux conservent `uk`.
-- Captures anonymisees a 360 px : non realisees dans cette tache (pas de navigateur pilote). A faire manuellement sur vitrine, administration, Stock et Client.
+Les dates, les montants, la persistance après relance et le rendu à 360 px restent à vérifier sur les parcours Client et Stock. Les contrôles statiques indiquent seulement la présence du code correspondant.
 
 ## Vitrine (web)
 
-Aucun ecart detecte.
+### client/src/components/Activity.tsx
+
+- `ligne 5` — **locale_absente** : uk à vérifier
+
+### client/src/content/inc-translations.ts
+
+393 entrées techniques INC à contrôler pour la locale uk. Vérifier le champ uk et la valeur de repli dans ProductDetail. Ne modifier aucun numéro INC.
 
 ## Administration (web)
 
-Aucun ecart detecte.
+### client/src/pages/admin/AdminIntegrations.tsx
+
+- `ligne 19` — **locale_absente** : uk à vérifier
+- `ligne 38` — **locale_absente** : uk à vérifier
+
+### client/src/pages/admin/ProductionBackupPanel.tsx
+
+- `ligne 4` — **locale_absente** : uk à vérifier
+
+### client/src/pages/admin/ReleaseControlPanel.tsx
+
+- `ligne 6` — **locale_absente** : uk à vérifier
+
+### client/src/pages/admin/StockBulletinPanel.tsx
+
+- `ligne 6` — **locale_absente** : uk à vérifier
 
 ## Stock (Flutter)
 
-Aucun ecart detecte.
+Aucun écart détecté dans les structures reconnues.
 
 ## Client (Flutter)
 
-Aucun ecart detecte.
+Aucun écart détecté dans les structures reconnues.
 
 ## Limites
 

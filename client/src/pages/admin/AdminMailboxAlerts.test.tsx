@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from "react-dom/server";
+﻿import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Router } from "wouter";
 import { LOCALES } from "@/i18n/dictionary";
@@ -54,7 +54,7 @@ describe("authorized Mailbox notification disclosure", () => {
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain("Activer le son");
     expect(html).toContain("Tester le son dans cet onglet");
-    expect(html).toContain('href="/admin/mailbox"');
+    expect(html).toContain('href="/admin/communication"');
     expect(html).not.toContain("Marquer les alertes comme lues");
     expect(fixture.playSound).not.toHaveBeenCalled();
     expect(fixture.unlockSound).not.toHaveBeenCalled();

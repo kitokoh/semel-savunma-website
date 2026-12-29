@@ -969,3 +969,24 @@ describe("push device registration isolation (#75)", () => {
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
+
+describe("carrier packing list access", () => {
+  const shipmentId = "3ae5d21b-e2ab-4fe2-8c4d-611139b720bd";
+  const delivery = { shipmentId, recipient: "delivery@example.invalid", carrier: "Test", confirmed: true as const };
+  it("keeps dispatch and the carrier address private", async () => {
+    for (const context of [anonymous, client]) {
+      const code = context.user ? "FORBIDDEN" : "UNAUTHORIZED";
+      const api = makeCaller(context).commercialFlow;
+      await expect(api.carrierDelivery({ shipmentId })).rejects.toMatchObject({ code });
+      await expect(api.sendCarrierPacking(delivery)).rejects.toMatchObject({ code });
+    }
+  });
+  it("rejects missing consent, multiple recipients and injected attachments before any query", async () => {
+    const api = makeCaller(admin).commercialFlow;
+    for (const patch of [{ confirmed: false }, { recipient: "a@example.org,b@example.org" },
+      { recipient: "a@example.org\r\nCc: b@example.org" }, { pdf: "not-from-archive" }]) {
+      const payload = { ...delivery, ...patch };
+      await expect(api.sendCarrierPacking(payload as typeof delivery)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+  });
+});

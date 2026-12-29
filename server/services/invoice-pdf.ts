@@ -8,6 +8,8 @@ import { invoiceLabel, orderStatusLabel, returnKindLabel, toEmailLocale, type Em
 
 export type InvoiceLine = {
   productCode: string;
+  nsn?: string | null;
+  partNumber?: string | null;
   productName: string;
   quantity: number;
   unitPrice?: string | null;
@@ -404,7 +406,8 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
   ];
   function cells(values: string[], head: boolean, row: number) {
     const fontSize = head ? 7.8 : 8.7;
-    const lines = values.map((v, i) => wrap(v, cols[i] - 14, fontSize, head || i === 0));
+    const lines = values.map((v, i) =>
+      v.split("\n").flatMap(value => wrap(value, cols[i] - 14, fontSize, head || i === 0)));
     const n = Math.max(1, ...lines.map((v) => v.length));
     let pos = 0;
     while (pos < n) {
@@ -441,7 +444,8 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
   cells(headers, true, 0);
   data.lines.forEach((line, i) => {
     const desc =
-      line.productName + (!pack && line.targetDate ? " · " + t.due + " " + dateLabel(line.targetDate) : "");
+      [line.productName, line.nsn && "NSN " + line.nsn, line.partNumber && "P/N " + line.partNumber,
+        !pack && line.targetDate && t.due + " " + dateLabel(line.targetDate)].filter(Boolean).join("\n");
     cells(
       [
         line.productCode,

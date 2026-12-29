@@ -325,3 +325,20 @@ export function buildDescription(
   ].filter((p) => Boolean(p && p.trim()));
   return parts.join(" · ");
 }
+
+/** Only explicit identifiers backed by this product can be enriched. */
+export function isReferenceOnly(
+  value: string,
+  row: { nsn: string | null; part_number: string | null },
+): boolean {
+  const text = value.trim();
+  const nsn = /^NSN\s+(\d{4}-\d{2}-\d{3}-\d{4}|\d{13})$/i.exec(text);
+  if (nsn) {
+    const recorded = row.nsn?.trim() ?? "";
+    return /^(?:\d{4}-\d{2}-\d{3}-\d{4}|\d{13})$/.test(recorded)
+      && nsn[1].replaceAll("-", "") === recorded.replaceAll("-", "");
+  }
+  const pn = /^P\/N\s+([A-Z0-9][A-Z0-9./-]*)$/i.exec(text);
+  if (!pn || !/\d/.test(pn[1])) return false;
+  return (row.part_number ?? "").split(",").some(part => part.trim() === pn[1]);
+}

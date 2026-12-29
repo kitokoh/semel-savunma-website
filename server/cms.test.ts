@@ -89,13 +89,14 @@ const mocks = vi.hoisted(() => ({
   listSettings: vi.fn(async () => [
     { key: "contact.email", value: "info@semelsavunma.com", label: "E-mail", group: "contact", kind: "email" },
   ]),
+  saveSettings: vi.fn(async () => ({ saved: 1, changed: 1 })),
   listMedia: vi.fn(async () => []),
   createPage: vi.fn(async () => ({ id: "p1", slug: "news" })),
   deletePage: vi.fn(async () => true),
   cmsStats: vi.fn(async () => ({ content: 1, pages: 1, media: 0, settings: 1, revisions: 0 })),
 }));
 
-const { saveContentBatch, createPage, deletePage } = mocks;
+const { saveContentBatch, createPage, deletePage, saveSettings } = mocks;
 
 vi.mock("./cms", async () => {
   const actual = await vi.importActual<typeof import("./cms")>("./cms");
@@ -229,5 +230,21 @@ describe("cms router — écriture réservée à l'admin", () => {
     await expect(anon.cms.stats()).rejects.toBeInstanceOf(TRPCError);
     const admin = makeCaller({ user: ADMIN });
     expect(await admin.cms.stats()).toMatchObject({ content: 1, pages: 1 });
+  });
+
+  it("saves chosen Play Store / App Store links for the client portal and rejects unsafe URLs", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    await caller.cms.savePublicSearchSettings({ items: [
+      { key: "mobile.playStoreUrl", value: "https://play.google.com/store/apps/details?id=com.semelsavunma.client", label: null, group: "company", kind: "url" },
+      { key: "mobile.appStoreUrl", value: "", label: null, group: "company", kind: "url" },
+    ] });
+    expect(saveSettings).toHaveBeenCalledWith([
+      expect.objectContaining({ key: "mobile.playStoreUrl", value: "https://play.google.com/store/apps/details?id=com.semelsavunma.client" }),
+      expect.objectContaining({ key: "mobile.appStoreUrl", value: "" }),
+    ], { id: ADMIN.id, email: ADMIN.email });
+
+    await expect(caller.cms.savePublicSearchSettings({ items: [
+      { key: "mobile.appStoreUrl", value: "https://evil.example/app", label: null, group: "company", kind: "url" },
+    ] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });

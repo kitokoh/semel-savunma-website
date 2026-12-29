@@ -1,9 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, lstatSync, mkdirSync } from "node:fs";
 import { join, relative, extname } from "node:path";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
+import { parseSync } from "vite";
 
 const ROOT = process.argv.includes("--root")
   ? process.argv[process.argv.indexOf("--root") + 1]
@@ -35,7 +33,8 @@ function collectFiles(dir, exts) {
     for (const name of entries) {
       if (name === "node_modules" || name === ".git" || name === "build" || name === ".dart_tool") continue;
       const full = join(current, name);
-      const st = statSync(full);
+      const st = lstatSync(full);
+      if (st.isSymbolicLink() || /\.test\.[tj]sx?$/.test(name)) continue;
       if (st.isDirectory()) walk(full);
       else if (exts.includes(extname(full))) out.push(full);
     }
@@ -79,101 +78,81 @@ function compareValues(ref, uk, iface, file, path, refLocale) {
     return;
   }
   if (typeof ref === "string" && typeof uk === "string") {
-    if (uk.trim() === "") addGap(iface, file, path, "valeur_vide", "chaine vide");
+    if (uk.trim() === "" && ref.trim() !== "") addGap(iface, file, path, "valeur_vide", "chaine vide");
     const a = interpSet(ref), b = interpSet(uk);
     if (a.size !== b.size || [...a].some((x) => !b.has(x))) {
       addGap(iface, file, path, "interpolation", `ref {${[...a].join(",")}} vs uk {${[...b].join(",")}}`);
     }
     const invariant = new Set(["Français", "English", "Türkçe", "Русский", "العربية", "Українська", "Code 128", "Code 39", "PDF", "WhatsApp", "Semel", "M113", "ltr", "rtl", "VKN / TCKN", "UUID GİB", "GİB UUID", "NSN", "e-Fatura", "GİB", "VKN / TCKN"]);
-    if (path.endsWith(".dir") || path.endsWith(".taxId") || path.endsWith(".invoiceUuid") || path.endsWith(".nsnLabel") || path.endsWith(".tab")) invariant.add(uk.trim());
+
+    if (["ukStrings.footer.demo", "ukStrings.footer.nspa", "ukStrings.detail.attrNiin"].includes(path)) return;
     if (uk === ref && /[A-Za-zÀ-ÿА-Яа-яІіЇїЄє]{3,}/.test(uk) && !invariant.has(uk.trim())) {
       addGap(iface, file, path, "identique_reference", "valeur identique a la reference (a verifier)");
     }
   }
 }
 
-function tokenizeTs(text) {
-  const tokens = [];
-  let i = 0;
-  const n = text.length;
-  while (i < n) {
-    const c = text[i];
-    if (c === "/" && text[i + 1] === "/") {
-      while (i < n && text[i] !== "\n") i++;
-      continue;
-    }
-    if (c === "/" && text[i + 1] === "*") {
-      i += 2;
-      while (i < n && !(text[i] === "*" && text[i + 1] === "/")) i++;
-      i += 2;
-      continue;
-    }
-    if (c === "'" || c === '"' || c === "`") {
-      const quote = c;
-      let j = i + 1;
-      let value = "";
-      while (j < n) {
-        if (text[j] === "\\") { value += text[j] + text[j + 1]; j += 2; continue; }
-        if (text[j] === quote) break;
-        value += text[j];
-        j++;
-      }
-      const raw = text.slice(i, j + 1);
-      tokens.push({ type: "string", value: unescapeDart(raw.slice(1, -1)), raw, index: i, line: lineOf(text, i) });
-      i = j + 1;
-      continue;
-    }
-    if (/[{}[\]:,;]/.test(c)) {
-      tokens.push({ type: "punct", value: c, index: i, line: lineOf(text, i) });
-      i++;
-      continue;
-    }
-    if (/\s/.test(c)) { i++; continue; }
-    let j = i;
-    while (j < n && !/\s/.test(text[j]) && !/[{}[\]:,;]/.test(text[j]) && text[j] !== "'" && text[j] !== '"' && text[j] !== "`") j++;
-    tokens.push({ type: "word", value: text.slice(i, j), index: i, line: lineOf(text, i) });
-    i = j;
+// Parse literals without executing source code. The fallback dictionary and the
+// Ukrainian dictionary are exported by two different modules.
+const dictionaries = new Map();
+function keyOf(field) {
+  if (field.type !== "Property" || field.computed) return undefined;
+  return field.key.name ?? field.key.value;
+}
+function readLiteral(node) {
+  if (!node) return undefined;
+  if (node.type === "Literal" && typeof node.value === "string") return node.value;
+  if (node.type === "TemplateLiteral" && !node.expressions.length) return node.quasis[0].value.cooked;
+  if (["TSAsExpression", "TSSatisfiesExpression", "ParenthesizedExpression"].includes(node.type)) {
+    return readLiteral(node.expression);
   }
-  return tokens;
+  if (node.type === "ArrayExpression") return node.elements.map(readLiteral);
+  if (node.type !== "ObjectExpression") return undefined;
+  const map = Object.create(null);
+  for (const field of node.properties) {
+    const key = keyOf(field);
+    if (!key) continue;
+    const value = readLiteral(field.value);
+    if (value !== undefined) map[key] = value;
+  }
+  return map;
 }
 
 function analyzeTsFile(fullPath) {
   const rel = relative(ROOT, fullPath).replace(/\\/g, "/");
   const iface = classifyInterface(rel);
   const text = readFileSync(fullPath, "utf8");
-  const tokens = tokenizeTs(text);
-  const blocks = [];
-  const stack = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (t.type === "punct" && (t.value === "{" || t.value === "[")) { stack.push(i); continue; }
-    if (t.type === "punct" && (t.value === "}" || t.value === "]")) { stack.pop(); continue; }
-    const isLocaleKey = (t.type === "string" || t.type === "word") && LOCALES.includes(t.value);
-    if (isLocaleKey && i + 2 < tokens.length &&
-        tokens[i + 1].type === "punct" && tokens[i + 1].value === ":" &&
-        (tokens[i + 2].type === "punct" && (tokens[i + 2].value === "{" || tokens[i + 2].value === "["))) {
-      const container = stack.length ? stack[stack.length - 1] : -1;
-      blocks.push({ locale: t.value, container, tokenIndex: i, line: t.line });
+  if (!/\b(fr|en|tr|uk|ukStrings)\b/.test(text)) return;
+  const { program, errors } = parseSync(fullPath, text);
+  if (errors.length) addGap(iface, rel, "source", "analyse_incomplete", "TS");
+  function walk(node) {
+    if (!node || typeof node !== "object") return;
+    if (node.type === "VariableDeclarator" && node.init &&
+        ((rel === "client/src/i18n/dictionary.ts" && node.id.name === "fr") ||
+         (rel === "client/src/i18n/uk.ts" && node.id.name === "ukStrings"))) {
+      dictionaries.set(node.id.name, readLiteral(node.init));
+    }
+    if (node.type === "ObjectExpression") {
+      const locales = node.properties.map(keyOf).filter(key => LOCALES.includes(key));
+      if (locales.length >= 2) {
+        const values = readLiteral(node);
+        const ref = REFERENCE_ORDER.find(key => values[key] !== undefined);
+        const line = lineOf(text, node.start);
+        if (ref && locales.every(k => values[k] === "")) {
+          // An empty form model does not contain user-facing labels.
+        } else if (ref && values.uk !== undefined) {
+          compareValues(values[ref], values.uk, iface, rel, "ligne " + line, ref);
+        } else if (ref && !locales.includes("uk")) {
+          addGap(iface, rel, "ligne " + line, "locale_absente", "uk à vérifier");
+        }
+      }
+    }
+    for (const child of Object.values(node)) {
+      if (Array.isArray(child)) child.forEach(walk);
+      else if (child && typeof child === "object" && child.type) walk(child);
     }
   }
-  const byContainer = new Map();
-  for (const b of blocks) {
-    if (!byContainer.has(b.container)) byContainer.set(b.container, []);
-    byContainer.get(b.container).push(b);
-  }
-  for (const [container, group] of byContainer) {
-    const locales = group.map((g) => g.locale);
-    if (!locales.includes("uk")) continue;
-    const refLocale = REFERENCE_ORDER.find((l) => locales.includes(l));
-    if (!refLocale) continue;
-    const refBlock = group.find((g) => g.locale === refLocale);
-    const ukBlock = group.find((g) => g.locale === "uk");
-    const refParsed = parseDartValue(tokens, refBlock.tokenIndex + 2);
-    const ukParsed = parseDartValue(tokens, ukBlock.tokenIndex + 2);
-    if (refParsed.value !== undefined && ukParsed.value !== undefined) {
-      compareValues(refParsed.value, ukParsed.value, iface, rel, `ligne ${ukBlock.line}`, refLocale);
-    }
-  }
+  walk(program);
 }
 
 function tokenizeDart(text) {
@@ -235,7 +214,7 @@ function parseDartValue(tokens, start) {
   const tok = tokens[start];
   if (tok.type === "string") return { value: tok.value, end: start + 1 };
   if (tok.type === "punct" && tok.value === "{") {
-    const map = {};
+    const map = Object.create(null);
     let i = start + 1;
     while (i < tokens.length && tokens[i].value !== "}") {
       let key;
@@ -290,7 +269,10 @@ function analyzeDartFile(fullPath) {
   }
   for (const [container, group] of byContainer) {
     const locales = group.map((g) => g.locale);
-    if (!locales.includes("uk")) continue;
+    if (!locales.includes("uk")) {
+      if (new Set(locales).size > 1) addGap(iface, rel, "ligne " + group[0].line, "locale_absente", "uk");
+      continue;
+    }
     const refLocale = REFERENCE_ORDER.find((l) => locales.includes(l));
     if (!refLocale) continue;
     const refBlock = group.find((g) => g.locale === refLocale);
@@ -304,7 +286,7 @@ function analyzeDartFile(fullPath) {
 }
 
 function classifyInterface(rel) {
-  if (rel.startsWith("mobile/lib/client/")) return "Client (Flutter)";
+  if (/^mobile\/lib\/client[\/_]/.test(rel)) return "Client (Flutter)";
   if (rel.startsWith("mobile/lib/")) return "Stock (Flutter)";
   if (rel.startsWith("client/src/pages/admin/") || rel.includes("/admin/")) return "Administration (web)";
   return "Vitrine (web)";
@@ -319,6 +301,13 @@ const dartFiles = collectFiles(join(ROOT, "mobile/lib"), [".dart"]);
 
 for (const f of tsFiles) analyzeTsFile(f);
 for (const f of dartFiles) analyzeDartFile(f);
+if (dictionaries.size) {
+  if (!dictionaries.get("fr") || !dictionaries.get("ukStrings")) {
+    addGap("Vitrine (web)", "client/src/i18n/uk.ts", "ukStrings", "dictionnaire_absent", "fr / uk");
+  } else {
+    compareValues(dictionaries.get("fr"), dictionaries.get("ukStrings"), "Vitrine (web)", "client/src/i18n/uk.ts", "ukStrings", "fr");
+  }
+}
 
 const staticChecks = [];
 function check(label, ok, detail) {
@@ -346,36 +335,30 @@ const counts = {};
 for (const iface of byInterface.keys()) counts[iface] = byInterface.get(iface).length;
 const total = gaps.length;
 
-let md = `# Parite ukrainienne — issue #132\n\n`;
-md += `Date de controle : ${new Date().toISOString().slice(0, 10)}\n\n`;
-md += `Methode : script \`scripts/qa-uk-parity.mjs\` (lecture seule). Il compare les cles et les interpolations \`{nom}\` entre la reference (fr/en/tr) et \`uk\` dans :\n`;
-md += `- le dictionnaire web (\`client/src/i18n/dictionary.ts\`, \`client/src/i18n/uk.ts\`) ;\n`;
-md += `- les objets \`COPY\` / maps de libelles dans les composants web (TS/TSX) ;\n`;
-md += `- les maps de chaines Dart (\`mobile/lib/**/*.dart\`).\n\n`;
-md += `## Synthese\n\n`;
-md += `| Interface | Ecarts detectes |\n|---|---:|\n`;
+let md = "# Contrôle des libellés ukrainiens · #132\n\n";
+md += "Relevé du " + new Date().toISOString().slice(0, 10) + ".\n\n";
+md += "Exécuter " + String.fromCharCode(96) + "node scripts/qa-uk-parity.mjs --out docs/qa-132-uk.md" + String.fromCharCode(96) + ".\n\n";
+md += "Le contrôle compare le dictionnaire français aux libellés ukrainiens, les objets de traduction web et les tableaux de textes Dart reconnus. Les écarts sont des pistes à examiner. Un contenu provenant d’un autre fichier peut être disponible à l’écran.\n\n";
+md += "| Interface | Écarts à examiner |\n|---|---:|\n";
 for (const iface of ["Vitrine (web)", "Administration (web)", "Stock (Flutter)", "Client (Flutter)"]) {
   md += `| ${iface} | ${counts[iface] ?? 0} |\n`;
 }
 md += `| **Total** | **${total}** |\n\n`;
 
-md += `## Controles statiques\n\n`;
+md += `## Contrôles statiques\n\n`;
 for (const c of staticChecks) {
   md += `- ${c.ok ? "OK" : "A VERIFIER"} — ${c.label} (${c.detail})\n`;
 }
 md += `\n`;
 
-md += `## Formats, persistance et captures\n\n`;
-md += `- Dates et montants web : la locale \`uk\` est mappee sur \`uk-UA\` (voir \`I18nProvider.localeTag\`), donc \`Intl\` formate selon uk-UA. Verifie manuellement les ecrans sensibles (commandes, devis, factures).\n`;
-md += `- Mobile : les formats de date sont fixes (jj/mm/aaaa) et les montants sont affiches tels quels ; pas de \`NumberFormat\`/\`DateFormat\` localise. A verifier si une mise en forme locale est souhaitee.\n`;
-md += `- Persistance de la langue : web via \`localStorage\` ; mobile via preference locale \`locale\` (API). Les deux conservent \`uk\`.\n`;
-md += `- Captures anonymisees a 360 px : non realisees dans cette tache (pas de navigateur pilote). A faire manuellement sur vitrine, administration, Stock et Client.\n\n`;
+md += "## Vérifications sur appareil\n\n";
+md += "Les dates, les montants, la persistance après relance et le rendu à 360 px restent à vérifier sur les parcours Client et Stock. Les contrôles statiques indiquent seulement la présence du code correspondant.\n\n";
 
 for (const iface of ["Vitrine (web)", "Administration (web)", "Stock (Flutter)", "Client (Flutter)"]) {
   md += `## ${iface}\n\n`;
   const list = byInterface.get(iface) || [];
   if (list.length === 0) {
-    md += "Aucun ecart detecte.\n\n";
+    md += "Aucun écart détecté dans les structures reconnues.\n\n";
     continue;
   }
   const byFile = new Map();
@@ -385,6 +368,10 @@ for (const iface of ["Vitrine (web)", "Administration (web)", "Stock (Flutter)",
   }
   for (const [file, items] of byFile) {
     md += `### ${file}\n\n`;
+    if (file.endsWith("/inc-translations.ts")) {
+      md += items.length + " entrées techniques INC à contrôler pour la locale uk. Vérifier le champ uk et la valeur de repli dans ProductDetail. Ne modifier aucun numéro INC.\n\n";
+      continue;
+    }
     const shown = items.slice(0, 80);
     for (const g of shown) {
       md += `- \`${g.path}\` — **${g.kind}** : ${g.detail}\n`;
@@ -401,7 +388,8 @@ md += `- Les captures a 360 px et la recette visuelle restent a faire.\n`;
 
 if (OUT) {
   const dir = join(ROOT, "docs");
-  try { mkdirSync(dir, { recursive: true }); } catch {}
+  if (!/^docs\/[a-zA-Z0-9_-]+\.md$/.test(OUT)) throw Error("Expected --out docs/report.md");
+  mkdirSync(dir, { recursive: true });
   writeFileSync(join(ROOT, OUT), md, "utf8");
   console.log(`Rapport ecrit : ${OUT}`);
 }
@@ -410,5 +398,4 @@ for (const iface of ["Vitrine (web)", "Administration (web)", "Stock (Flutter)",
   console.log(`  ${iface}: ${counts[iface] ?? 0}`);
 }
 
-export { gaps, byInterface, staticChecks, total };;
-
+export { gaps, byInterface, staticChecks, total };

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+﻿import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { Router } from "wouter";
@@ -66,13 +66,13 @@ beforeEach(() => {
 });
 
 test("renders unified workspace nav, verified Google invitation, and read-only historical archive without publish button", () => {
-  const html = renderToStaticMarkup(<Router ssrPath="/admin/messages"><AdminMessages /></Router>);
-  expect(html).toContain('href="/admin/mailbox"');
+  const html = renderToStaticMarkup(<Router ssrPath="/admin/communication?tab=channels"><AdminMessages /></Router>);
+  expect(html).toContain('href="/admin/communication"');
   expect(html).toContain('aria-current="page"');
   expect(html).toContain("Invitations aux avis externes");
   expect(html).toContain("https://g.page/r/semel-test/review");
   expect(html).toContain('rel="noopener noreferrer"');
-  expect(html).toContain("Copier l’invitation");
+  expect(html).toContain("Copier l\u2019invitation");
   expect(html).toContain("Archives historiques");
   expect(html).toContain("Archiver (masquer)");
   expect(html).not.toContain(DICTIONARIES.fr["adm.publish"]);
@@ -80,16 +80,16 @@ test("renders unified workspace nav, verified Google invitation, and read-only h
 
 test("rejects unverified external review URLs and links to Settings", () => {
   state.reviewUrl = "https://evil.example/fake-review";
-  const html = renderToStaticMarkup(<Router ssrPath="/admin/messages"><AdminMessages /></Router>);
+  const html = renderToStaticMarkup(<Router ssrPath="/admin/communication?tab=channels"><AdminMessages /></Router>);
   expect(html).not.toContain("evil.example");
   expect(html).toContain('href="/admin/reglages"');
-  expect(html).not.toContain("Copier l’invitation");
+  expect(html).not.toContain("Copier l\u2019invitation");
 });
 
 test("renders review invitations in all 6 locales", () => {
   for (const locale of LOCALES) {
     state.locale = locale;
-    const html = renderToStaticMarkup(<Router ssrPath="/admin/messages"><AdminMessages /></Router>);
+    const html = renderToStaticMarkup(<Router ssrPath="/admin/communication?tab=channels"><AdminMessages /></Router>);
     expect(html).toContain('id="review-invites-heading"');
     expect(html).toContain("https://g.page/r/semel-test/review");
   }
