@@ -65,7 +65,7 @@ export type BulletinRow = z.infer<typeof bulletinRow>;
 
 export const bulletinSnapshot = z.strictObject({
   generatedAt: z.iso.datetime(),
-  rows: z.array(bulletinRow).max(5000),
+  rows: z.array(bulletinRow).max(10000),
 });
 export type BulletinSnapshot = z.infer<typeof bulletinSnapshot>;
 

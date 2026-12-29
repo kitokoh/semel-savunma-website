@@ -5,6 +5,8 @@ const store = vi.hoisted(() => ({
   readBulletinSchedule: vi.fn(),
   listBulletinRecipients: vi.fn(),
   buildBulletinSnapshot: vi.fn(),
+  bulletinDeliveryState: vi.fn(),
+  finishBulletinRun: vi.fn(),
   recordBulletinRun: vi.fn(),
   markBulletinScheduleRun: vi.fn(),
   sendBulletinTo: vi.fn(),
@@ -15,6 +17,8 @@ vi.mock("./stock-bulletin-storage", () => ({
   readBulletinSchedule: store.readBulletinSchedule,
   listBulletinRecipients: store.listBulletinRecipients,
   buildBulletinSnapshot: store.buildBulletinSnapshot,
+  bulletinDeliveryState: store.bulletinDeliveryState,
+  finishBulletinRun: store.finishBulletinRun,
   recordBulletinRun: store.recordBulletinRun,
   markBulletinScheduleRun: store.markBulletinScheduleRun,
 }));
@@ -42,6 +46,8 @@ const snapshot = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.bulletinDeliveryState.mockResolvedValue("allowed");
+  store.finishBulletinRun.mockResolvedValue(undefined);
   store.bulletinOrigin.mockReturnValue("https://semelsavunma.com");
   store.readBulletinSchedule.mockResolvedValue(schedule);
   store.listBulletinRecipients.mockResolvedValue([
@@ -63,6 +69,13 @@ test("does nothing when the schedule is disabled", async () => {
   const result = await runStockBulletinWorker(new Date("2026-12-28T09:00:00.000Z"));
   expect(result.ran).toBe(false);
   expect(store.sendBulletinTo).not.toHaveBeenCalled();
+});
+
+test("an empty selection never sends a blank newsletter", async () => {
+  store.buildBulletinSnapshot.mockResolvedValueOnce({ ...snapshot, rows: [] });
+  await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+  expect(store.markBulletinScheduleRun).toHaveBeenCalledWith(expect.objectContaining({ error: "BULLETIN_EMPTY" }));
 });
 
 test("sends only to opted-in recipients and records the slot", async () => {
@@ -116,4 +129,23 @@ test("uses the simulated clock and each recipient's locale", async () => {
   expect(result.ran).toBe(true);
   expect(store.buildBulletinSnapshot).toHaveBeenCalledWith(expect.anything(), "https://semelsavunma.com", "fr", new Date("2026-12-28T08:05:00.000Z"));
   expect(store.sendBulletinTo.mock.calls[0][0].locale).toBe("uk");
+  expect(store.sendBulletinTo.mock.calls[0][0].subject).toMatch(/[\u0400-\u04ff]/);
+});
+
+test.each(["stopped", "withdrawn"])("checks each subscriber immediately before delivery: %s", async state => {
+  store.bulletinDeliveryState.mockResolvedValueOnce(state);
+  await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+  expect(store.finishBulletinRun).toHaveBeenCalledWith("run-1", 0, 0, state === "stopped" ? "cancelled" : null);
+});
+
+test("retains the initial quantity when translating names and counts thrown errors", async () => {
+  store.listBulletinRecipients.mockResolvedValue([{ email: "user@example.test", locale: "en" }]);
+  store.buildBulletinSnapshot.mockResolvedValueOnce(snapshot).mockResolvedValueOnce({
+    ...snapshot, rows: [{ ...snapshot.rows[0], name: "Filter", quantity: 42 }],
+  });
+  store.sendBulletinTo.mockRejectedValueOnce(new Error("test transport"));
+  await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(store.sendBulletinTo.mock.calls[0][0].snapshot.rows[0]).toMatchObject({ name: "Filter", quantity: 3 });
+  expect(store.finishBulletinRun).toHaveBeenCalledWith("run-1", 0, 1, null);
 });
