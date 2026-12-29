@@ -12,7 +12,7 @@ const copy = {
     proxyLimit:"La passerelle a refusé la taille de l’envoi. Réduis le nombre ou la taille des fichiers.",
     limited:"Certaines pièces jointes ne sont pas disponibles dans Mailbox (format, taille ou nombre).",
     caution:"Ouvre uniquement les fichiers provenant d’une source de confiance. Aucun aperçu n’est chargé.",
-    failure:"Impossible de télécharger ce fichier.", preparing:"Préparation des fichiers…",
+    unverified:"Vérification du fichier indisponible. Actualise après la mise à jour de la passerelle.", failure:"Impossible de télécharger ce fichier.", preparing:"Préparation des fichiers…",
     count:"Limite de 3 fichiers : retire une pièce jointe ou choisis moins de fichiers.",
     file:"Un fichier dépasse 3 Mio. Réduis sa taille avant de l’ajouter.",
     total:"Les fichiers dépassent 5 Mio au total. Retire ou réduis une pièce jointe.",
@@ -31,7 +31,7 @@ const copy = {
     proxyLimit:"The gateway rejected the upload size. Try fewer or smaller files.",
     limited:"Some attachments are unavailable in Mailbox (format, size or count).",
     caution:"Open only files from a trusted source. No previews are loaded.",
-    failure:"This file could not be downloaded.", preparing:"Preparing files…",
+    unverified:"File verification unavailable. Refresh after the mail bridge is updated.", failure:"This file could not be downloaded.", preparing:"Preparing files…",
     count:"The limit is 3 files. Remove an attachment or choose fewer files.",
     file:"A file exceeds 3 MiB. Make it smaller before attaching it.",
     total:"The files exceed 5 MiB in total. Remove or shrink an attachment.",
@@ -50,7 +50,7 @@ const copy = {
     proxyLimit:"Ağ geçidi yükleme boyutunu reddetti. Daha az veya daha küçük dosya deneyin.",
     limited:"Bazı ekler Mailbox’ta kullanılamıyor (biçim, boyut veya sayı).",
     caution:"Yalnızca güvendiğiniz kaynaklardan gelen dosyaları açın. Önizleme yüklenmez.",
-    failure:"Bu dosya indirilemedi.", preparing:"Dosyalar hazırlanıyor…",
+    unverified:"Dosya doğrulaması kullanılamıyor. Posta köprüsü güncellendikten sonra yenileyin.", failure:"Bu dosya indirilemedi.", preparing:"Dosyalar hazırlanıyor…",
     count:"Sınır 3 dosya. Bir eki kaldırın veya daha az dosya seçin.",
     file:"Bir dosya 3 MiB sınırını aşıyor. Eklemeden önce küçültün.",
     total:"Dosyaların toplamı 5 MiB sınırını aşıyor. Bir eki kaldırın veya küçültün.",
@@ -69,7 +69,7 @@ const copy = {
     proxyLimit:"رفضت البوابة حجم الإرسال. جرّب ملفات أقل أو أصغر.",
     limited:"بعض المرفقات غير متاحة في Mailbox بسبب النوع أو الحجم أو العدد.",
     caution:"افتح فقط الملفات من مصادر موثوقة. لا تُحمَّل معاينات.",
-    failure:"تعذّر تنزيل هذا الملف.", preparing:"جارٍ تجهيز الملفات…",
+    unverified:"التحقق من الملف غير متاح. حدّث الصفحة بعد تحديث خدمة البريد.", failure:"تعذّر تنزيل هذا الملف.", preparing:"جارٍ تجهيز الملفات…",
     count:"الحد 3 ملفات. احذف مرفقًا أو اختر ملفات أقل.",
     file:"يتجاوز أحد الملفات 3 ميبيبايت. قلّل حجمه قبل إرفاقه.",
     total:"يتجاوز الحجم الإجمالي 5 ميبيبايت. احذف مرفقًا أو قلّل حجمه.",
@@ -88,7 +88,7 @@ const copy = {
     proxyLimit:"Шлюз отклонил запрос из-за размера. Используйте меньше файлов или файлы меньшего размера.",
     limited:"Некоторые вложения недоступны в Mailbox из-за формата, размера или количества.",
     caution:"Открывайте только файлы из надёжных источников. Предпросмотр не загружается.",
-    failure:"Не удалось скачать этот файл.", preparing:"Подготовка файлов…",
+    unverified:"Проверка файла недоступна. Обновите страницу после обновления почтового шлюза.", failure:"Не удалось скачать этот файл.", preparing:"Подготовка файлов…",
     count:"Не более 3 файлов. Удалите вложение или выберите меньше файлов.",
     file:"Один файл больше 3 МиБ. Уменьшите его перед добавлением.",
     total:"Общий размер превышает 5 МиБ. Удалите или уменьшите одно из вложений.",
@@ -107,7 +107,7 @@ const copy = {
     proxyLimit:"Шлюз відхилив запит через розмір. Використайте менше файлів або файли меншого розміру.",
     limited:"Деякі вкладення недоступні у Mailbox через формат, розмір або кількість.",
     caution:"Відкривайте лише файли з надійних джерел. Попередній перегляд не завантажується.",
-    failure:"Не вдалося завантажити цей файл.", preparing:"Підготовка файлів…",
+    unverified:"Перевірка файла недоступна. Оновіть сторінку після оновлення поштового шлюзу.", failure:"Не вдалося завантажити цей файл.", preparing:"Підготовка файлів…",
     count:"Щонайбільше 3 файли. Видаліть вкладення або виберіть менше файлів.",
     file:"Один файл більший за 3 МіБ. Зменште його перед додаванням.",
     total:"Сумарний розмір перевищує 5 МіБ. Видаліть або зменште вкладення.",
@@ -191,7 +191,7 @@ export function MailboxAttachmentPicker({files,change,issue,onIssue}: {
   </section>;
 }
 
-type Listing = {index:number; name:string; size:number};
+type Listing = {index:number; name:string; size:number; mime: "application/pdf" | "image/png" | "image/jpeg" | "text/plain"; sha256?:string};
 export function MailboxAttachmentList({items,limited,account,folder,id}:{
   items:Listing[];limited:boolean;account:"info"|"contact";folder:"inbox"|"sent";id:string;
 }) {
@@ -199,8 +199,11 @@ export function MailboxAttachmentList({items,limited,account,folder,id}:{
   const c = copy[locale];
   const [failure,setFailure] = useState(false);
   const fetchFile = trpc.mailbox.downloadAttachment.useMutation({retry:false,gcTime:0,onError:()=>setFailure(true),
-    onSuccess:file=>{
-      if (attachmentSize(file.base64) !== file.size) {setFailure(true); return;}
+    onSuccess:(file,request)=>{
+      if (attachmentSize(file.base64) !== file.size || file.index !== request.selected.index ||
+          file.name !== request.selected.name || file.mime !== request.selected.mime || file.size !== request.selected.size) {
+        fetchFile.reset(); setFailure(true); return;
+      }
       try {
         const binary = atob(file.base64);
         const bytes = new Uint8Array(binary.length);
@@ -221,11 +224,12 @@ export function MailboxAttachmentList({items,limited,account,folder,id}:{
     <h4 className="flex items-center gap-2 text-sm font-semibold"><Paperclip size={16}/>{c.title}</h4>
     <p className="text-xs text-paper/75">{c.caution}</p>
     {limited && <p className="text-sm text-amber-200">{c.limited}</p>}
+    {items.some(file=>!file.sha256) && <p role="alert" className="text-sm text-amber-200">{c.unverified}</p>}
     {failure && <p role="alert" className="text-sm text-amber-200">{c.failure}</p>}
     <ul>{items.map(file=><li key={file.index} className="flex items-center justify-between gap-2 py-1">
       <span className="min-w-0 truncate text-sm" dir="ltr">{file.name} · {Math.ceil(file.size/1024)} KiB</span>
-      <button type="button" className={button} aria-label={c.download+" "+file.name} disabled={fetchFile.isPending}
-        onClick={()=>{setFailure(false);fetchFile.mutate({account,folder,id,index:file.index});}}>
+      <button type="button" className={button} aria-label={c.download+" "+file.name} disabled={fetchFile.isPending || !file.sha256}
+        onClick={()=>{if (!file.sha256) return; setFailure(false);fetchFile.mutate({account,folder,id,selected:{...file,sha256:file.sha256}});}}>
         <Download size={15}/>{c.download}</button>
     </li>)}</ul>
   </section>;

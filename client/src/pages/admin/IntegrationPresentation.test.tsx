@@ -6,7 +6,7 @@ import AdminIntegrations from "./AdminIntegrations";
 import { readFirebaseCredential } from "./firebaseCredential";
 import { integrationTabFromKey, NotificationJumpLinks, resolveIntegrationTab } from "./IntegrationPresentation";
 
-const fixtures = vi.hoisted(() => ({ push: { pending: false, error: false, data: undefined as undefined | { configured: boolean; sent: number; failed: number; detail?: string } }, search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
+const fixtures = vi.hoisted(() => ({ push: { pending: false, error: false, data: undefined as undefined | { configured: boolean | null; sent: number; failed: number; detail?: string; blocked?: "multiple_devices" | null } }, search: "", locale: "fr", mutate: vi.fn(), statusLoading: false, sentryRead: vi.fn(), posthogRead: vi.fn() }));
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES } = await import("@/i18n/dictionary");
   return {
@@ -42,6 +42,7 @@ vi.mock("@/_core/trpc", () => {
         opportunities: { useQuery: () => ({ data: [] }) },
         setEnabled: mutation,
       },
+      operationsHealth: { status: { useQuery: () => ({ data: undefined, isError: false, isFetching: false, refetch: vi.fn() }) } },
       sentryMonitoring: { status: { useQuery: () => { fixtures.sentryRead(); return { isError: false }; } } },
       posthogMonitoring: { status: { useQuery: () => { fixtures.posthogRead(); return { isError: false }; } } },
       quotes: { deliveryStatus: { useQuery: () => ({ data: { configured: true }, isLoading: false }) } },
@@ -155,12 +156,30 @@ test("Firebase distinguishes a missing device, configuration, rejection and acce
   };
   expect(render(false, 0, 0)).toContain("Vérifiez la connexion Firebase");
   const empty = render(true, 0, 0);
-  expect(empty).toContain("Aucun appareil inscrit pour ce compte");
+  expect(empty).toContain("Aucun appareil Stock inscrit pour ce compte");
   expect(empty).toContain("même compte, autorisez les notifications Android");
   expect(render(true, 0, 3)).toContain("Échec de l’envoi");
   const accepted = render(true, 2, 0);
   expect(accepted).toContain("Demande acceptée par Firebase");
   expect(accepted).toContain("Vérifiez la réception sur le téléphone");
+  expect(accepted).toContain("Uniquement avec un compte administrateur de recette et un téléphone Stock que vous contrôlez.");
+});
+
+test.each(LOCALES)("multiple Stock devices are blocked without showing delivery or provider configuration in %s", (locale) => {
+  fixtures.locale = locale;
+  fixtures.push.data = { configured: null, sent: 0, failed: 0, blocked: "multiple_devices", detail: "private diagnostic" };
+  const html = renderToStaticMarkup(<AdminIntegrations />);
+  expect(html).toContain({
+    fr: "Plusieurs appareils Stock inscrits : test bloqué.",
+    tr: "Birden fazla Stock cihazı kayıtlı: test engellendi.",
+    en: "Multiple Stock devices registered: test blocked.",
+    ar: "أجهزة Stock متعددة مسجّلة: تم إيقاف الاختبار.",
+    ru: "Зарегистрировано несколько устройств Stock: проверка заблокирована.",
+    uk: "Зареєстровано кілька пристроїв Stock: перевірку заблоковано.",
+  }[locale]);
+  expect(html).not.toContain("<dd");
+  expect(html).not.toContain("private diagnostic");
+  expect(fixtures.mutate).not.toHaveBeenCalled();
 });
 
 test("another attempt or a network error replaces the previous result and locks credential changes while sending", () => {

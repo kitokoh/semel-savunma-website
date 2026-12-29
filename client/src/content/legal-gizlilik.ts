@@ -67,7 +67,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Çerezler ve ölçüm" },
     {
       kind: "p",
-      text: "Oturum, güvenlik ve temel site işlevleri için gerekli çerezler her zaman etkindir. İsteğe bağlı analitik çerezler (herkese açık sayfalar için Google Analytics) yalnızca açık onayınızdan sonra başlar; pazarlama izleyicisi şu anda etkin değildir. Seçiminizi istediğiniz zaman çerez tercihleri bağlantısından değiştirebilir veya geri çekebilirsiniz.",
+      text: "Oturum, güvenlik ve temel site işlevleri için gerekli çerezler her zaman etkindir. Harici ziyaretçi ölçümü şu anda devre dışıdır. Tercihlerinizi kaydetmeniz analiz veya pazarlama amaçlı izleme araçlarını etkinleştirmez. Seçiminizi istediğiniz zaman çerez tercihleri bağlantısından değiştirebilir veya geri çekebilirsiniz.",
     },
   ],
 
@@ -109,7 +109,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "Cookies et mesure d'audience" },
     {
       kind: "p",
-      text: "Les cookies nécessaires à la session, à la sécurité et aux fonctions essentielles sont toujours actifs. La mesure d’audience facultative (Google Analytics, pages publiques uniquement) ne démarre qu’après votre accord explicite ; aucun outil marketing n’est actif actuellement. Vous pouvez modifier ou retirer votre choix à tout moment avec le lien « Préférences cookies ».",
+      text: "Les cookies nécessaires à la session, à la sécurité et aux fonctions essentielles sont toujours actifs. La mesure d’audience externe est actuellement désactivée. Enregistrer vos préférences n’active aucun outil de mesure d’audience ou de suivi marketing. Vous pouvez modifier ou retirer votre choix à tout moment avec le lien « Préférences cookies ».",
     },
   ],
 
@@ -151,7 +151,7 @@ export const gizlilik: LegalDoc = {
     { kind: "h", text: "ملفات تعريف الارتباط والقياس" },
     {
       kind: "p",
-      text: "ملفات تعريف الارتباط الضرورية للجلسة والأمان والوظائف الأساسية فعّالة دائمًا. أما قياس الجمهور الاختياري (Google Analytics للصفحات العامة فقط) فلا يبدأ إلا بعد موافقتكم الصريحة، ولا توجد حاليًا أي أداة تسويق مفعّلة. يمكنكم تعديل اختياركم أو سحبه في أي وقت عبر رابط تفضيلات ملفات تعريف الارتباط.",
+      text: "ملفات تعريف الارتباط الضرورية للجلسة والأمان والوظائف الأساسية فعّالة دائمًا. أدوات قياس الزيارات الخارجية معطّلة حاليًا. لا يؤدي حفظ تفضيلاتكم إلى تشغيل أدوات التحليل أو التتبّع التسويقي. يمكنكم تعديل اختياركم أو سحبه في أي وقت عبر رابط تفضيلات ملفات تعريف الارتباط.",
     },
   ],
 

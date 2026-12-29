@@ -40,11 +40,18 @@ on:
 permissions:
   contents: read
 
+# Supersede only older checks for the same pull request. Every push and
+# explicit release order retains its own group and its original safeguards.
+concurrency:
+  group: semel-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     outputs:
       apk: ${{ steps.detect.outputs.apk }}
+      ios: ${{ steps.apple.outputs.ios }}
       retained: ${{ steps.detect.outputs.retained }}
 
     steps:
@@ -133,6 +140,22 @@ jobs:
           APK_REQUIRE_RETAIN: ${{ github.event_name == 'workflow_dispatch' && inputs.web_only == true }}
         run: node scripts/detect-apk-changes.mjs >> "$GITHUB_OUTPUT"
 
+      - name: Check shared mobile changes and native iOS inputs
+        id: apple
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          APK: ${{ steps.detect.outputs.apk }}
+        run: |
+          set -euo pipefail
+          # The Android detector intentionally ignores mobile/ios. Always
+          # build both Apple flavors for manual runs or an unknown baseline.
+          ios=true
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && "$APK" == false && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+             git diff --quiet "$BEFORE" "$GITHUB_SHA" -- mobile/ .github/workflows/ci.yml; then
+            ios=false
+          fi
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
+
       - name: Verify Android deployment policy
         run: |
           node --test scripts/detect-apk-changes.test.mjs scripts/android-artifact.test.mjs scripts/activation.test.mjs scripts/mailbox-diagnostic.test.mjs
@@ -142,6 +165,10 @@ jobs:
           python3 -B -m unittest discover -s scripts -p 'test_check_retained_apks.py'
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
           python3 -B -m unittest discover -s scripts -p 'test_mailbox_notices.py'
+          python3 -B -m unittest discover -s scripts -p 'test_mail_bridge.py'
+          python3 -B scripts/test-prepare-webmail-team-caddy-route.py
+          python3 -B -m unittest discover -s scripts -p 'test_mailbox_password_guard.py'
+          bash scripts/test-inbound-guard.sh
 
       - name: Typecheck
         run: pnpm typecheck
@@ -155,6 +182,16 @@ jobs:
         run: |
           node scripts/check-migrations.mjs
           node --test scripts/migration-order.test.mjs
+          node --test scripts/rollback-compat.test.mjs
+          base="${MIGRATION_BASE_SHA:-}"
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ || "$base" =~ ^0+$ ]]; then
+            base="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
+          fi
+          if [[ -n "$base" ]]; then
+            node scripts/check-rollback-compat.mjs --base "$base"
+          else
+            echo "Aucune version de référence disponible dans ce clone ; contrôle de retour arrière ignoré."
+          fi
 
       - name: Rehearse migration and retry on disposable PostgreSQL 17
         timeout-minutes: 5
@@ -623,9 +660,10 @@ jobs:
           [[ -z "$APK_RETAINED" || "$APK_RETAINED" =~ ^[0-9a-f]{40}$ ]]
           # Never pipe shell source through SSH to a command running Compose.
           # Even a zero exit status must have the final proof for this commit.
+          expected_receipt_b64="$(printf 'SEMEL_ACTIVATED=%s' "$GITHUB_SHA" | base64 -w0)"
           ssh -n -i ~/.ssh/semel_vps -p "$VPS_SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" "bash '/opt/semel/releases/$GITHUB_SHA/scripts/activate-release.sh' '$GITHUB_SHA' '$APK_CHANGED' '$GITHUB_REF_NAME' '$APK_RETAINED'" |
-            awk -v expected="SEMEL_ACTIVATED=$GITHUB_SHA" '{print; last=$0} END {if (last != expected) exit 1}'
+            awk -v expected="SEMEL_ACTIVATED_B64=$expected_receipt_b64" '{print; last=$0} END {if (last != expected) exit 1}'
 
       - name: Inspect deployed VDS and local routes
         env:
@@ -650,7 +688,9 @@ jobs:
               }
               sleep 1
             done
-            echo "Active release: $active_release"
+            printf 'ACTIVE_RELEASE_B64='
+            printf '%s' "$active_release" | base64 -w0
+            printf '\n'
             echo "Containers:"
             docker ps --format "table {{.Names}}\\t{{.Image}}\\t{{.Status}}"
             echo "App health:"
@@ -743,6 +783,8 @@ jobs:
 
   build-ios:
     name: Compiler iOS (sans signature)
+    needs: [build-and-test]
+    if: needs.build-and-test.outputs.ios == 'true'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:

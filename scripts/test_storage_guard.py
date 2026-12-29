@@ -1,4 +1,7 @@
+import base64
 import importlib.util
+import json
+import subprocess
 import os
 from pathlib import Path
 import tempfile
@@ -40,20 +43,24 @@ class StorageGuard(unittest.TestCase):
     def test_logs_require_full_id_matching_export_and_active_release(self):
         def line(message):
             return "Déployer sur le VDS Verinox\tUNKNOWN STEP\t2026-12-20T17:14:04.4292018Z " + message
+        active_pointer = "/opt/semel/releases/" + rev
         log = "\n".join(map(line, [f"#21 exporting manifest list {ident} done",
                                    "#21 naming to docker.io/library/semel-app:latest done",
                                    "Loaded image: semel-app:latest",
-                                   f"Active release: /opt/semel/releases/{rev}"]))
+                                   "ACTIVE_RELEASE_B64=" + base64.b64encode(active_pointer.encode()).decode()]))
         self.assertEqual(evidence.exports(log, rev), {ident: "app"})
+        wrong_pointer = line("ACTIVE_RELEASE_B64=" + base64.b64encode(
+            ("/opt/semel/releases/" + active).encode()).decode())
         for bad in (log.replace("#21 naming", "#20 naming"), log.replace("aaa", "***"),
-                    log.replace("Loaded image", "Other"), log.replace(rev, active), log + "\n" + log):
+                    log.replace("Loaded image", "Other"), log.replace(log.splitlines()[-1], wrong_pointer),
+                    log + "\n" + log, log + "\n" + log.splitlines()[-1]):
             self.assertEqual(evidence.exports(bad, rev), {})
 
     def test_manual_history_requires_proof_and_keeps_two_distinct_fallbacks(self):
         def line(message):
             return "Déployer sur le VDS Verinox\tstep\t2026-12-21T14:13:00Z " + message
-        receipt = line("SEMEL_ACTIVATED=" + active)
-        pointer = line("Active release: /opt/semel/releases/" + active)
+        receipt = line("SEMEL_ACTIVATED_B64=" + base64.b64encode(("SEMEL_ACTIVATED=" + active).encode()).decode())
+        pointer = line("ACTIVE_RELEASE_B64=" + base64.b64encode(("/opt/semel/releases/" + active).encode()).decode())
         logs = {7: "build-and-test\tstep\t2026-12-21T14:15:00Z preview",
                 6: receipt + "\n" + pointer}
         runs = [["release", sha, version, i, "2026-12-20T14:00:00Z", "success"]
@@ -66,7 +73,9 @@ class StorageGuard(unittest.TestCase):
                  ["release", active, history[0][1], 11, "2026-12-19T14:00:00Z", "success"]]
         for event, sha, _, run, _, _ in runs:
             if event == "release":
-                logs[run] = line("SEMEL_ACTIVATED=" + sha) + "\n" + line("Active release: /opt/semel/releases/" + sha)
+                legacy_receipt = base64.b64encode(("SEMEL_ACTIVATED=" + sha).encode()).decode()
+                legacy_pointer = base64.b64encode(("/opt/semel/releases/" + sha).encode()).decode()
+                logs[run] = line("SEMEL_ACTIVATED_B64=" + legacy_receipt) + "\n" + line("ACTIVE_RELEASE_B64=" + legacy_pointer)
         def fetch(run):
             self.assertLessEqual(run, 7)
             return logs.get(run, "legacy")
@@ -74,10 +83,17 @@ class StorageGuard(unittest.TestCase):
         self.assertEqual(result["history"], [list(row) for row in history[:6]])
         self.assertEqual(guard.protected_history(result["history"], active), dict(history[3:6]))
         for bad in ("", pointer, receipt, pointer + "\n" + receipt,
-                    receipt + "\n" + pointer.replace(active, rev), receipt + "\n" + receipt + "\n" + pointer):
+                    receipt + "\n" + line("ACTIVE_RELEASE_B64=" + base64.b64encode(("/opt/semel/releases/" + rev).encode()).decode()),
+                    receipt + "\n" + receipt + "\n" + pointer):
             logs[6] = bad
             with self.assertRaises(ValueError):
                 evidence.collect(runs, fetch)
+
+    def test_legacy_manual_delivery_receipts_remain_verifiable(self):
+        legacy = ["SEMEL_ACTIVATED=" + active, "Active release: /opt/semel/releases/" + active]
+        self.assertTrue(evidence.manual_delivery(legacy, active))
+        self.assertFalse(evidence.manual_delivery([], active))
+        self.assertIsNone(evidence.decode_b64_line("ACTIVE_RELEASE_B64=***", "ACTIVE_RELEASE_B64="))
 
     def test_release_event_without_activation_is_not_production_history(self):
         run = ["release", active, history[0][1], 1, "2026-12-21T14:00:00Z", "success"]
@@ -106,6 +122,30 @@ class StorageGuard(unittest.TestCase):
         for invalid in (history[:3], history[::-1], history + [history[1]]):
             with self.assertRaises(RuntimeError):
                 guard.protected_history(invalid, active)
+
+    def test_scheduler_does_not_require_cleanup_history_for_read_only_modes(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/vds-storage.yml").read_text()
+        self.assertIn(
+            "- name: Prepare successful releases from this repository\n"
+            "        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'recover'\n",
+            workflow,
+        )
+        # Execute the workflow's actual payload construction. In read-only
+        # mode the runner does not need a history file or release logs.
+        shell = workflow.split('          if [[ "$MODE" == recover ]]; then\n', 1)[1]
+        shell = 'if [[ "$MODE" == recover ]]; then\n' + shell.split('          fi\n', 1)[0] + 'fi\n'
+        shell = 'set -eu\n' + shell + 'printf "%s" "$history"'
+        with tempfile.TemporaryDirectory() as temp:
+            env = {**os.environ, "RUNNER_TEMP": temp}
+            for mode in ("check", "audit"):
+                check = subprocess.check_output(["bash", "-c", shell], env={**env, "MODE": mode})
+                self.assertEqual(json.loads(base64.b64decode(check)), {"history": [], "exports": {}})
+            missing = subprocess.run(["bash", "-c", shell], env={**env, "MODE": "recover"}, capture_output=True)
+            self.assertNotEqual(missing.returncode, 0)
+            approved = {"history": history, "exports": {}}
+            (Path(temp) / "semel-history").write_text(json.dumps(approved))
+            encoded = subprocess.check_output(["bash", "-c", shell], env={**env, "MODE": "recover"})
+            self.assertEqual(json.loads(base64.b64decode(encoded)), json.loads(json.dumps(approved)))
 
     def test_storage_audit_is_read_only_and_reports_only_approved_totals(self):
         with tempfile.TemporaryDirectory() as folder:

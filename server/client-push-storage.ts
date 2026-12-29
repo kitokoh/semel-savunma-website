@@ -1,7 +1,8 @@
 import { and, asc, desc, eq, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "./_core/db";
-import { products, users, pushSubscriptions as prefs, pushDevices, pushDispatches as log } from "../drizzle/schema";
+import { products, users, pushSubscriptions as prefs, pushDevices, pushDispatches as log, clientNotificationReads } from "../drizzle/schema";
+import { buildCommercialNotifications, isCommercialNotificationKey, type ClientInboxRow } from "./services/client-notifications";
 
 export async function subscribed(userId: string) {
   const [row] = await db.select().from(prefs).where(eq(prefs.userId, userId));
@@ -115,15 +116,34 @@ export function history() {
     .innerJoin(users, eq(users.id, log.recipient)).orderBy(desc(log.createdAt)).limit(30);
 }
 
-export function inbox(userId: string) {
-  return db.select({
-    id: log.id, title: log.title, body: log.body,
-    createdAt: log.createdAt, openedAt: log.openedAt, productCode: log.productCode,
-  }).from(log).where(and(eq(log.recipient, userId), inArray(log.status, ["accepted", "partial"])))
-    .orderBy(desc(log.createdAt)).limit(50);
+export async function inbox(userId: string): Promise<ClientInboxRow[]> {
+  const [pushRows, userRow] = await Promise.all([
+    db.select({
+      id: log.id, title: log.title, body: log.body,
+      createdAt: log.createdAt, openedAt: log.openedAt, productCode: log.productCode,
+    }).from(log).where(and(eq(log.recipient, userId), inArray(log.status, ["accepted", "partial"])))
+      .orderBy(desc(log.createdAt)).limit(50),
+    db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1),
+  ]);
+  const announcements: ClientInboxRow[] = pushRows.map((row) => ({
+    ...row, kind: "announcement", dossierId: null, dossierReference: null,
+    offerId: null, offerNumber: null, offerRevision: null, proformaId: null,
+    itemCode: null, newDate: null, status: null,
+  }));
+  const commercial = userRow[0]?.email
+    ? await buildCommercialNotifications({ userId, email: userRow[0].email }).catch(() => [])
+    : [];
+  return [...announcements, ...commercial]
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .slice(0, 50);
 }
 
 export async function acknowledge(userId: string, id: string, event: "received" | "tap" | "read") {
+  if (isCommercialNotificationKey(id)) {
+    if (event === "received") return true;
+    await db.insert(clientNotificationReads).values({ userId, notificationKey: id }).onConflictDoNothing();
+    return true;
+  }
   // A foreground callback can arrive before Firebase's response is persisted.
   // Keep the first timestamp across retries and multiple devices of the same user.
   const openedAt = sql`coalesce(${log.openedAt}, now())`;

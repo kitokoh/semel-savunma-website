@@ -56,3 +56,17 @@ name_tr@@@name_en@@@name_ru
 - [ ] Descriptions techniques : la source n'en contient que 12. Décider si on
       les rédige (contenu à valider par la société) ou si on laisse vide.
 - [ ] Enregistrer 0028 au journal et appliquer sur la base de production.
+
+## État admin au 28 décembre 2026
+
+- La couverture affiche désormais les noms **et** les descriptions par langue
+  (`products.translationStats`, champ `descriptions`).
+- Le filtre « Traduction manquante » choisit le champ vérifié : désignation ou
+  description (`products.adminPaged`, `missingField`).
+- Chaque pastille de langue dans la liste ouvre directement l’onglet de la
+  fiche ; deux points indiquent si le nom et la description sont remplis.
+- La barre de filtres est compacte : recherche, actif/inactif et pagination
+  restent visibles ; image, langue, champ, catégorie et taille de page sont
+  repliés derrière « Filtres ».
+- Aucune traduction automatique n’est publiée : l’admin saisit et vérifie la
+  valeur langue par langue.

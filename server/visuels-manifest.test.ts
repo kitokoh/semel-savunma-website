@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+// @ts-ignore - untyped .mjs helper
 import { classifyProvenance } from "../scripts/build-visuels-manifest.mjs";
 
 describe("classifyProvenance (#20)", () => {

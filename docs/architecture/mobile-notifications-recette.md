@@ -23,11 +23,12 @@ jeton, FID ni contenu client n'y figure.
 Ces points ne peuvent pas être prouvés par les tests unitaires et doivent être
 réalisés avec des comptes et téléphones de test autorisés :
 
-- [ ] Installer l'APK **Client** signé, se connecter avec un compte client de test, accorder la permission Android, vérifier l'inscription (compteur « Appareils enregistrés »).
-- [ ] Depuis Administration → Intégrations → Firebase, lancer « Envoyer un test aux appareils de ce compte » et constater la réception **au premier plan** puis **en arrière-plan**.
-- [ ] Vérifier les événements de commande et de devis côté Client, puis les alertes de gestion côté Stock ; contrôler le cloisonnement par rôle et application.
-- [ ] Contrôler déconnexion, changement de compte, refus de permission et reconnexion : un message du compte précédent ne doit plus apparaître.
-- [ ] Consigner versions et résultats **sans** identifiant d'appareil, jeton ou contenu client.
+- [ ] Utiliser un compte administrateur de recette autorisé (pas un compte utilisé par des collaborateurs) et un seul téléphone Stock sous contrôle du testeur, avec l'APK signé et la permission Android accordée. L'inscription seule ne prouve pas la possession physique du téléphone.
+- [ ] Le diagnostic Administration → Intégrations → Firebase est réservé au compte admin connecté et à son inscription Stock. Il doit refuser plusieurs inscriptions avant tout appel externe ; ne pas supprimer des inscriptions réelles pour forcer le test.
+- [ ] Après autorisation du test sur ce compte dédié, constater personnellement le texte neutre à l'écran, d'abord au premier plan puis en arrière-plan. Le compteur « Acceptés par Firebase » ne prouve ni la réception ni l'affichage.
+- [ ] L'APK **Client** doit être vérifié séparément avec un compte de recette client et la notification locale neutre (écran Activité / test sur cet appareil, si disponible). L'API de diagnostic admin n'est pas une recette FCM Client. Un futur test FCM Client doit être conçu pour une inscription consentie, vérifiée et liée au compte, sans réutiliser le diagnostic admin ni un événement métier.
+- [ ] Contrôler déconnexion, changement de compte, refus de permission et reconnexion avec les seuls comptes de recette ; un message du compte précédent ne doit plus apparaître.
+- [ ] Consigner version, acceptation Firebase (si test réseau autorisé), réception et affichage séparément, **sans** identifiant d'appareil, jeton ni contenu client.
 
 ## 3. Suivi #141
 

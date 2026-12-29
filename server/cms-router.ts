@@ -13,6 +13,9 @@ import { invalidateSitemapCache } from "./seo";
 import { emailDeliveryStatus, sendTestEmail } from "./services/email";
 import { normalizeVerificationCode, safeGoogleReviewUrl } from "../shared/public-settings";
 
+/** Groupes de réglages destinés au site public ; tout le reste est privé. */
+const PUBLIC_SETTING_GROUPS = new Set(["company", "contact", "social", "reviews"]);
+
 const localeEnum = z.enum(cms.LOCALES);
 
 const contentItem = z.object({
@@ -124,8 +127,11 @@ export const cmsRouter = router({
 
   publicSettings: publicProcedure.query(async () => {
     const rows = await cms.listSettings();
+    // Liste blanche : seuls les réglages destinés au public sont exposés.
+    // Les codes de vérification SEO, délais commerciaux et paramètres mail
+    // restent privés, même si un nouveau réglage est ajouté dans un autre groupe.
     return Object.fromEntries(
-      rows.filter((r) => r.group !== "email").map((r) => [
+      rows.filter((r) => PUBLIC_SETTING_GROUPS.has(r.group)).map((r) => [
         r.key, r.key === "contact.email" ? publicContactEmail(r.value) : r.value,
       ]),
     );

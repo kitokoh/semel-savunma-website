@@ -904,6 +904,27 @@
       "when": 1815401014000,
       "tag": "0126_vider_photos_fiches_desactivees",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1815401015000,
+      "tag": "0127_client_notification_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1815401016000,
+      "tag": "0128_commercial_line_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1815401017000,
+      "tag": "0129_pn_nsn_wbparts_8_fiches",
+      "breakpoints": true
     }
   ]
 }

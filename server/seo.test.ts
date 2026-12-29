@@ -341,6 +341,24 @@ describe("fiche produit", () => {
     expect(html).toContain('name="description" content="NSN 5945-00-768-7083');
   });
 
+  it("publishes the Ukrainian name, canonical and Product markup on the UK page", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      stockCode: "STK-45",
+      nameUk: "Електромагнітне реле",
+      nameRu: "Электромагнитное реле",
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/uk/urun/STK-45", html: SHELL });
+
+    expect(html).toContain('<html lang="uk" dir="ltr">');
+    expect(html).toContain("<h1>Електромагнітне реле</h1>");
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/uk/urun/STK-45"');
+    expect(html).toContain('hreflang="uk" href="https://semelsavunma.com/uk/urun/STK-45"');
+    expect(html).toContain('"@type":"Product"');
+    expect(html).toContain('"name":"Електромагнітне реле"');
+    expect(html).toContain('name="description" content="Електромагнітне реле');
+  });
+
   it("replie le nom sur l'anglais puis le turc, comme le client", async () => {
     vi.mocked(getProductByCode).mockResolvedValue(product({ stockCode: "STK-43" }));
 
@@ -369,6 +387,32 @@ describe("fiche produit", () => {
     const html = await seo.renderPageAsync({ pathname: "/tr/urun/INCONNU-9", html: SHELL });
 
     expect(html).toBe(SHELL);
+  });
+
+  it("borne le titre à 60 caractères même avec un NSN anomalement long", async () => {
+    const longNsn = "5945-00-768-7083-EXTREMEMENT-LONG-000000000000000000000000000000";
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      nameFr: "Relais électromagnétique de commande auxiliaire pour engin blindé",
+      nsn: longNsn,
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+    const title = /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "";
+
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(title).toContain(longNsn.slice(0, 40));
+  });
+
+  it("ne prête pas le nom de la pièce à une illustration générique et rend un fil d'Ariane", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({ imageKey: "/images/components.jpg" }));
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+
+    expect(html).not.toContain('<img src="https://semelsavunma.com/images/components.jpg" alt=');
+    expect(html).not.toContain('property="og:image:alt"');
+    expect(html).not.toContain('"image":"https://semelsavunma.com/images/components.jpg"');
+    expect(html).toContain('<nav aria-label="Produits"><a href="https://semelsavunma.com/fr">Accueil</a> › ');
+    expect(html).toContain('<a href="https://semelsavunma.com/fr/urunler">Produits</a>');
   });
 });
 

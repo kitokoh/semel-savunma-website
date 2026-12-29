@@ -1381,14 +1381,20 @@ function productTitle(name: string, nsn: string | null | undefined): string {
   const full = `${cleanName}${suffix}${brand}`;
   if (full.length <= 60) return full;
 
+  const withoutLeadingSeparator = (text: string) => text.replace(/^\s*[—–-]\s*/, "").trim();
+
+  // NSN anomalement long : le titre reste borné à 60 caractères, en gardant
+  // la référence plutôt que le nom, sans jamais rendre un titre vide.
+  if (suffix.length > 60) {
+    const nsnOnly = withoutLeadingSeparator(suffix);
+    return nsnOnly.length <= 60 ? nsnOnly : `${nsnOnly.slice(0, 59)}…`;
+  }
+
   // Ce qui doit rester : le NSN (jamais coupé) et la marque si elle tient.
   const keep = suffix + (suffix.length + brand.length <= 60 ? brand : "");
   const room = 60 - keep.length;
-  if (room < 8) {
-    // Le NSN seul mange déjà les 60 caractères : on garde le nom le plus court
-    // possible devant, quitte à dépasser un peu, plutôt que de perdre le NSN.
-    return `${cleanName.slice(0, 8).trim()}${suffix}${brand}`;
-  }
+  if (room === 0) return withoutLeadingSeparator(keep);
+
   // Coupe sur un mot entier : « Relais électromagnétique » devient « Relais »,
   // jamais « Relais électromagnéti ».
   let short = "";
@@ -1398,7 +1404,8 @@ function productTitle(name: string, nsn: string | null | undefined): string {
     short = next;
   }
   if (!short) short = cleanName.slice(0, room);
-  return `${short.replace(/[.,;:—–-]+$/, "")}${keep}`;
+  short = short.replace(/[.,;:—–-]+$/, "").trim();
+  return short ? `${short}${keep}` : withoutLeadingSeparator(keep);
 }
 
 /** Langue réellement rédigée : la langue demandée, sinon le repli de la famille de pages. */
@@ -1674,7 +1681,11 @@ function renderProductPage(
   const mediaId = /^\/media\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(path)?.[1];
   const publicImage = /^\/(?:images|app-storage\/cms)\/[^\\<>"?#]+$/i.test(path)
     && !path.includes("..") && !/\.mp4$/i.test(path);
-  const ogImage = SITE_URL + (mediaId || publicImage ? path : "/images/components.jpg");
+  // `/images/components.jpg` est l'illustration générique du site, pas une
+  // photo de la pièce : elle ne porte jamais le nom du produit en `alt` ni
+  // dans le balisage `Product`.
+  const hasProductPhoto = path.toLowerCase() !== "/images/components.jpg" && Boolean(mediaId || publicImage);
+  const ogImage = SITE_URL + (hasProductPhoto ? path : "/images/components.jpg");
   const preview = mediaId ? `${SITE_URL}/media/share-${mediaId}.jpg` : ogImage;
 
   const alternates = alternatesFor(productPath, LOCALES, DEFAULT_LOCALE);
@@ -1710,7 +1721,7 @@ function renderProductPage(
       // nommait pas une catégorie, et sa colonne turque sortait telle quelle
       // dans une fiche russe.
       category,
-      image: ogImage,
+      ...(hasProductPhoto ? { image: ogImage } : {}),
       url: canonical,
       brand: { "@type": "Brand", name: "Semel Savunma" },
       manufacturer: { "@id": `${SITE_URL}/#organization` },
@@ -1725,7 +1736,7 @@ function renderProductPage(
     canonical,
     alternates,
     ogImage: preview,
-    ogImageAlt: name,
+    ogImageAlt: hasProductPhoto ? name : "",
     ogType: "product",
     verificationMeta: verificationMeta(identity),
     jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
@@ -1740,9 +1751,18 @@ function renderProductPage(
     .filter(Boolean)
     .join("");
 
+  // Fil d'Ariane visible : le JSON-LD BreadcrumbList seul ne le rend pas pour
+  // un crawler ni un lecteur sans JS, alors que la fiche produit le promet.
+  const breadcrumb =
+    `<nav aria-label="${esc(t(locale, "nav.products"))}">` +
+    `<a href="${esc(localizedUrl(locale, "/"))}">${esc(t(locale, "nav.home"))}</a> › ` +
+    `<a href="${esc(localizedUrl(locale, "/urunler"))}">${esc(t(locale, "nav.products"))}</a>` +
+    `</nav>`;
+
   const body =
-    `<main><h1>${esc(name)}</h1>` +
-    (product.imageKey ? `<img src="${esc(ogImage)}" alt="${esc(name)}" />` : "") +
+    `<main>${breadcrumb}<h1>${esc(name)}</h1>` +
+    // Une illustration générique ne porte jamais le nom de la pièce en `alt`.
+    (hasProductPhoto ? `<img src="${esc(ogImage)}" alt="${esc(name)}" />` : "") +
     `<p>${esc(spec || name)}</p><ul>${rows}</ul>` +
     // Références alternatives et tableau technique de la fiche d'origine :
     // un crawler les lit même sans exécuter React.

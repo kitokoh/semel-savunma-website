@@ -127,7 +127,23 @@ describe("parcours commercial — prévisualisation", () => {
   });
 });
 
-import { computeBackorder } from "./commercial-flow";
+import { acceptedOfferLines, computeBackorder } from "./commercial-flow";
+
+describe("parcours commercial — décision par ligne", () => {
+  it("exclut de la commande les lignes explicitement refusées", () => {
+    const lines = [
+      { id: "a", decision: "accepted" },
+      { id: "b", decision: "declined" },
+      { id: "c", decision: "pending" },
+      { id: "d", decision: null },
+    ];
+    expect(acceptedOfferLines(lines).map((line) => line.id)).toEqual(["a", "c", "d"]);
+  });
+
+  it("sans décision par ligne, toutes les lignes sont retenues", () => {
+    expect(acceptedOfferLines([{ id: "a" }, { id: "b" }])).toHaveLength(2);
+  });
+});
 
 describe("parcours commercial — reliquat et colis", () => {
   it("calcule le reste à expédier et à livrer par ligne", () => {
@@ -138,5 +154,51 @@ describe("parcours commercial — reliquat et colis", () => {
     expect(rows[0]).toEqual({ quantity: 5, shipped: 3, delivered: 2, remainingToShip: 2, remainingToDeliver: 1 });
     expect(rows[1]?.remainingToShip).toBe(0);
     expect(rows[1]?.remainingToDeliver).toBe(0);
+  });
+});
+
+describe("parcours commercial — devis multi-lignes", () => {
+  it("additionne plusieurs lignes de quantités et prix différents sans flottant", () => {
+    const totals = offerTotals(
+      [
+        { unitPrice: "0.10", quantity: 3 },
+        { unitPrice: "19.99", quantity: 7 },
+        { unitPrice: "1250.00", quantity: 2 },
+      ],
+      "45.50",
+      "12.25",
+    );
+    expect(totals.subtotal).toBe("2640.23");
+    expect(totals.total).toBe("2697.98");
+  });
+
+  it("gère une ligne à quantité 1 et un prix à deux décimales", () => {
+    expect(lineTotalCents("0.99", 1)).toBe(99n);
+    expect(lineTotalCents("0.99", 100)).toBe(9900n);
+  });
+
+  it("prévisualise un devis multi-lignes avec le total par ligne et le total général", () => {
+    const model = previewOfferModel({
+      reference: "DOS-2026-MULTI",
+      customerName: "Client Multi",
+      customerEmail: "multi@example.test",
+      locale: "fr",
+      currency: "EUR",
+      lines: [
+        { productCode: "A-1", productName: "Filtre", quantity: 3, unitPrice: "4.50" },
+        { productCode: "B-2", productName: "Joint", quantity: 10, unitPrice: "0.35" },
+        { productCode: "C-3", productName: "Pompe", quantity: 1, unitPrice: "120.00" },
+      ],
+      shippingAmount: "9.90",
+      taxAmount: "20.00",
+    });
+    expect(model.lines.map((line) => line.lineTotal)).toEqual(["13.50", "3.50", "120.00"]);
+    expect(model.subtotal).toBe("137.00");
+    expect(model.total).toBe("166.90");
+  });
+
+  it("refuse un prix négatif ou non numérique en le ramenant à zéro", () => {
+    expect(priceCents("-5.00")).toBe(0n);
+    expect(priceCents("12,50")).toBe(0n);
   });
 });

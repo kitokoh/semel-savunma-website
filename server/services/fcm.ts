@@ -113,8 +113,8 @@ async function sendTokens(devices: Array<{ id: string; token: string }>, content
 
 export async function sendPushToUser(userId: string, content: PushContent) {
   try {
-    // The integration test can be launched from either app. Customer events
-    // belong only on devices registered to the client application.
+    // Existing delivery helper: customer events belong only to Client.
+    // The explicit admin integration diagnostic is narrowed separately below.
     const app = content.data?.kind === "test" ? undefined : "client";
     return await sendTokens(await q.listPushDevicesForUser(userId, app), content);
   } catch {
@@ -144,19 +144,29 @@ export function supportReplyContent(itemId: string, locale?: string | null): Pus
   return { title: "Semel", body, data: { kind: "support_reply", itemId } };
 }
 
+/** Admin integration diagnostic only. Do not fan out to several registered
+ * devices or claim that a record proves physical possession. */
 export async function testPushForUser(userId: string, locale?: string | null) {
   const copy = {
-    tr: { title: "Semel Savunma", body: "Anlık bildirimler bu cihazda etkin." },
-    fr: { title: "Semel Savunma", body: "Les notifications instantanées sont activées sur cet appareil." },
-    en: { title: "Semel Savunma", body: "Instant notifications are enabled on this device." },
-    ar: { title: "Semel Savunma", body: "تم تفعيل الإشعارات الفورية على هذا الجهاز." },
-    ru: { title: "Semel Savunma", body: "Мгновенные уведомления включены на этом устройстве." },
-    uk: { title: "Semel Savunma", body: "Миттєві сповіщення ввімкнено на цьому пристрої." },
+    tr: { title: "Semel Savunma", body: "Bildirim testi. Telefonunuzda görüntülendiğini kontrol edin." },
+    fr: { title: "Semel Savunma", body: "Notification de test. Vérifiez son affichage sur le téléphone." },
+    en: { title: "Semel Savunma", body: "Test notification. Check its display on your phone." },
+    ar: { title: "Semel Savunma", body: "إشعار اختباري. تحقق من ظهوره على هاتفك." },
+    ru: { title: "Semel Savunma", body: "Тестовое уведомление. Проверьте его отображение на телефоне." },
+    uk: { title: "Semel Savunma", body: "Тестове сповіщення. Перевірте його відображення на телефоні." },
   }[toEmailLocale(locale)];
-  return sendPushToUser(userId, {
-    ...copy,
-    data: { kind: "test" },
-  });
+  try {
+    const devices = await q.listPushDevicesForUser(userId, "stock");
+    if (devices.length > 1) {
+      return { configured: null, sent: 0, failed: 0, detail: null,
+        blocked: "multiple_devices" as const };
+    }
+    const result = await sendTokens(devices, { ...copy, data: { kind: "test" } });
+    return { ...result, blocked: null };
+  } catch {
+    return { configured: false, sent: 0, failed: 0,
+      detail: "Envoi de la notification impossible pour le moment.", blocked: null };
+  }
 }
 
 export function orderPushContent(input: { reference: string; status?: string; locale?: string | null }) {

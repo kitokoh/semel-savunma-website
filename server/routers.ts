@@ -12,6 +12,7 @@ import { prospectionRouter } from "./prospection";
 import { prospectionVeilleRouter } from "./prospection-veille";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
 import { sentryMonitoringRouter } from "./sentry-monitoring-router";
+import { operationsHealthRouter } from "./operations-health-router";
 import { activity } from "./services/activity";
 import { campaignInput, draftCampaign } from "./services/marketing";
 import { kickQuoteMail, startQuoteMailWorker } from "./services/quote-mail";
@@ -22,6 +23,7 @@ import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
 import { stockBulletinRouter } from "./stock-bulletin-router";
+import { buildPriceListXlsx, buildSeoAuditXlsx, priceListFilename, seoAuditFilename } from "./services/catalogue-xlsx";
 import { userActivityRouter } from "./user-activity";
 import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
@@ -569,11 +571,52 @@ const productsRouter = router({
         status: z.enum(["active", "inactive", "all"]).optional(),
         imageStatus: z.enum(["all", "present", "missing"]).optional(),
         categorySlug: z.string().max(60).optional(),
-        /** Fiches dont le nom manque dans cette langue. */
+        /** Fiches dont le nom ou la description manque dans cette langue. */
         missing: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).optional(),
+        missingField: z.enum(["name", "description"]).optional(),
       }).optional(),
     )
     .query(({ input }) => q.listProductsAdminPaged(input ?? {})),
+
+  /** Audit de provenance des images des fiches actives (#187). */
+  imageAudit: adminProcedure
+    .input(
+      z.object({
+        status: z.enum(["all", "missing", "family", "brand", "unverified", "unknown", "review"]).optional(),
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(200).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.productImageAudit(input ?? {})),
+
+  /** Rapport SEO factuel des fiches actives (#156). */
+  seoAudit: adminProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(200).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.productSeoAudit(input ?? {})),
+
+  /** Export XLSX du rapport SEO interne (toutes les fiches actives à corriger). */
+  exportSeoAudit: adminProcedure.mutation(async ({ ctx }) => {
+    const report = await q.productSeoAudit({ page: 1, pageSize: 6000 });
+    const generatedAt = new Date().toISOString();
+    const buffer = buildSeoAuditXlsx({ totalActive: report.totalActive, items: report.items });
+    await q.writeAudit({
+      actorId: ctx.user.id,
+      actorEmail: ctx.user.email,
+      action: "catalogue.seoExport",
+      entity: "product",
+      after: { totalActive: report.totalActive, affected: report.totalWithIssues },
+    });
+    return {
+      filename: seoAuditFilename(generatedAt),
+      base64: buffer.toString("base64"),
+      rows: report.totalWithIssues,
+    };
+  }),
 
   bulkUpdate: adminProcedure
     .input(
@@ -928,6 +971,27 @@ const commercialPricesRouter = router({
         throw error;
       }
     }),
+  /** Export XLSX de la liste interne des tarifs (#186), filtrée par la recherche. */
+  exportXlsx: adminProcedure
+    .input(z.object({ term: z.string().max(100).optional() }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const rows = await q.listProductPriceHistory(input?.term, 5000);
+      const generatedAt = new Date().toISOString();
+      const buffer = buildPriceListXlsx(rows);
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "price.export",
+        entity: "product_price",
+        after: { term: input?.term ?? null, rows: rows.length },
+      });
+      return {
+        filename: priceListFilename(generatedAt),
+        base64: buffer.toString("base64"),
+        rows: rows.length,
+        internal: true as const,
+      };
+    }),
 });
 
 const quotesRouter = router({
@@ -1013,10 +1077,16 @@ const quotesRouter = router({
       }));
     }),
 
-  /** Public: lets the contact page state whether mail delivery is wired. */
-  deliveryStatus: publicProcedure.query(async () => {
+  /** Public: lets the contact page state whether mail delivery is wired.
+   *  L'adresse de réception configurée est un réglage admin : elle n'est
+   *  exposée qu'aux administrateurs, jamais aux visiteurs anonymes. */
+  deliveryStatus: publicProcedure.query(async ({ ctx }) => {
     const status = await emailDeliveryStatus();
-    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyQuotes };
+    return {
+      configured: status.configured,
+      recipient: ctx.user?.role === "admin" ? status.recipient : null,
+      enabled: status.notifyQuotes,
+    };
   }),
 
   adminList: adminProcedure
@@ -1096,9 +1166,13 @@ const returnsRouter = router({
     };
   }),
 
-  deliveryStatus: publicProcedure.query(async () => {
+  deliveryStatus: publicProcedure.query(async ({ ctx }) => {
     const status = await emailDeliveryStatus();
-    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyReturns };
+    return {
+      configured: status.configured,
+      recipient: ctx.user?.role === "admin" ? status.recipient : null,
+      enabled: status.notifyReturns,
+    };
   }),
 });
 
@@ -1781,6 +1855,7 @@ export const appRouter = router({
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
+  operationsHealth: operationsHealthRouter,
   defensePartsTed: defensePartsTedRouter,
   prospection: prospectionRouter,
   prospectionVeille: prospectionVeilleRouter,

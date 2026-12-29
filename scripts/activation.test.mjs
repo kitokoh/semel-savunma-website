@@ -33,8 +33,9 @@ test("SSH cannot silently finish without the exact final release receipt", t => 
   assert.doesNotMatch(ci, /Reconciling active release pointer/);
   const env = {GITHUB_SHA: sha, GITHUB_REF_NAME: "v2026.12.21-11", APK_CHANGED: "false", APK_RETAINED: prior,
     VPS_USER: "fixture", VPS_HOST: "fixture.invalid", VPS_SSH_PORT: "22"};
-  for (const [output, status, pass] of [["", 0, false], [prior, 0, false], [sha, 1, false], [sha, 0, true]]) {
-    const result = exec(cwd, 'ssh(){ echo "SEMEL_ACTIVATED=$RECEIPT"; return "$SSH_RESULT"; }\n' + step,
+  const receipt = Buffer.from("SEMEL_ACTIVATED=" + sha).toString("base64");
+  for (const [output, status, pass] of [["", 0, false], [Buffer.from("SEMEL_ACTIVATED=" + prior).toString("base64"), 0, false], [receipt, 1, false], [receipt, 0, true]]) {
+    const result = exec(cwd, 'ssh(){ echo "SEMEL_ACTIVATED_B64=$RECEIPT"; return "$SSH_RESULT"; }\n' + step,
       [], {...env, RECEIPT: output, SSH_RESULT: String(status)});
     assert.equal(result.status === 0, pass, result.stderr);
   }
@@ -103,6 +104,7 @@ function fixture(t, {changed = false, probeOnly = false} = {}) {
       case "$*" in
         *check-retained-apks*) echo "$PREVIOUS" ;;
         -c*|*verify-production-ledger*) command "$PYTHON_BINARY" "$@" ;;
+        *prepare-webmail-team-caddy-route.py*) echo webmail >> "$ROOT/events"; [[ "$FAIL" != webmail ]] || return 4 ;;
         *android_manifests*) ;;
         *persist-production-release*) echo persist >> "$ROOT/events" ;;
         *) return 99 ;;
@@ -198,19 +200,19 @@ test("accept only complete reviewed histories, with exact receipts for new migra
 test("the entire release runs once, in order, even with a stdin consumer", t => {
   const result = fixture(t)("");
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(result.events, ["before","backup","migrate","after","rollout","app","persist"]);
-  assert.ok(result.stdout.trim().endsWith("SEMEL_ACTIVATED=" + sha));
+  assert.deepEqual(result.events, ["webmail","before","backup","migrate","after","rollout","app","persist"]);
+  assert.ok(result.stdout.trim().endsWith("SEMEL_ACTIVATED_B64=" + Buffer.from("SEMEL_ACTIVATED=" + sha).toString("base64")));
   const path = join(result.root,"backups");
   assert.equal(readdirSync(path).length, 1);
   assert.equal(gunzipSync(readFileSync(join(path,readdirSync(path)[0]))).toString(), "SELECT 1;\n");
 });
-for (const [fail, last] of Object.entries({mismatch:"before",dump:"backup",empty:"backup",migrate:"migrate",
+for (const [fail, last] of Object.entries({webmail:"webmail",mismatch:"before",dump:"backup",empty:"backup",migrate:"migrate",
   incomplete:"after",rollout:"rollout",app:"app",health:"app"})) {
   test("stop without release receipt on " + fail, t => {
     const result = fixture(t)(fail);
     assert.notEqual(result.status, 0);
     assert.equal(result.events.at(-1), last, result.stderr);
-    assert.doesNotMatch(result.stdout, /SEMEL_ACTIVATED=/);
+    assert.doesNotMatch(result.stdout, /SEMEL_ACTIVATED_B64=/);
     if (last === "backup") assert.deepEqual(readdirSync(join(result.root,"backups")), []);
   });
 }

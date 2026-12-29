@@ -24,6 +24,7 @@ import 'app_strings.dart';
 import 'app_update.dart';
 import 'push_notifications.dart';
 import 'client_inbox.dart';
+import 'client_dossiers.dart';
 import 'app_flavor.dart';
 import 'client/auth_screens.dart';
 import 'client/order_flow.dart';
@@ -4180,6 +4181,8 @@ class ClientHome extends StatefulWidget {
 class _ClientHomeState extends State<ClientHome> {
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> quotes = [];
+  List<Map<String, dynamic>> commercialDossiers = [];
+  int unreadNotifications = 0;
   bool loading = true;
   String? error;
   late final VoidCallback _pushListener;
@@ -4210,15 +4213,27 @@ class _ClientHomeState extends State<ClientHome> {
           'quotes.mineByEmail',
           input: {'email': widget.user['email']},
         ),
+        // Le portail unifié reste lisible même si une API plus ancienne ne
+        // connaît pas encore les dossiers commerciaux ou l'inbox.
+        widget.api
+            .call('commercialFlow.mine')
+            .catchError((Object _) => <dynamic>[]),
+        widget.api
+            .call('clientPush.inbox')
+            .catchError((Object _) => <dynamic>[]),
       ]);
       if (!mounted) return;
+      List<Map<String, dynamic>> rows(dynamic raw) => (raw as List? ?? const [])
+          .whereType<Map>()
+          .map((v) => Map<String, dynamic>.from(v))
+          .toList();
       setState(() {
-        orders = (results[0] as List)
-            .map((v) => Map<String, dynamic>.from(v as Map))
-            .toList();
-        quotes = (results[1] as List)
-            .map((v) => Map<String, dynamic>.from(v as Map))
-            .toList();
+        orders = rows(results[0]);
+        quotes = rows(results[1]);
+        commercialDossiers = rows(results[2]);
+        unreadNotifications = rows(results[3])
+            .where((row) => row['openedAt'] == null)
+            .length;
         loading = false;
       });
     } catch (e) {
@@ -4487,9 +4502,30 @@ class _ClientHomeState extends State<ClientHome> {
     if (mounted && changed == true) load();
   }
 
+  String _dossierSubtitle(Map<String, dynamic> dossier, Map<String, String> c) {
+    final order = dossier['order'];
+    if (order is Map) {
+      final status = order['status']?.toString() ?? '';
+      return '${c['order']} · ${c['order_$status'] ?? status}';
+    }
+    final offers = dossier['offers'];
+    if (offers is List && offers.isNotEmpty && offers.first is Map) {
+      final latest = offers.first as Map;
+      return '${c['offer']} R${latest['revision']} · ${latest['total'] ?? '—'} ${latest['currency'] ?? ''}';
+    }
+    return c['request']!;
+  }
+
+  Future<void> _openDossier(String dossierId) async {
+    await openClientDossier(context, widget.api, dossierId);
+    if (mounted) load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final c = portalStrings(s.locale);
+    final pendingDossiers = commercialDossiers.where(clientOfferAwaitingDecision).toList();
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -4507,15 +4543,39 @@ class _ClientHomeState extends State<ClientHome> {
           CatalogButton(api: widget.api),
           IconButton(
             tooltip: s['notificationSettings'],
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ClientInbox(
-                  api: widget.api,
-                  settings: ClientNotificationSettings(api: widget.api),
-                ),
-              ),
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_outlined),
+                if (unreadNotifications > 0)
+                  Positioned(
+                    right: -6,
+                    top: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        unreadNotifications > 99 ? '99+' : '$unreadNotifications',
+                        style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+              ],
             ),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ClientInbox(
+                    api: widget.api,
+                    settings: ClientNotificationSettings(api: widget.api),
+                  ),
+                ),
+              );
+              if (mounted) load();
+            },
           ),
           IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
           PopupMenuButton<String>(
@@ -4562,7 +4622,7 @@ class _ClientHomeState extends State<ClientHome> {
                   ),
                   const SizedBox(height: 9),
                   Text(
-                    s['myOrders'],
+                    c['dossiers']!,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 25,
@@ -4587,6 +4647,15 @@ class _ClientHomeState extends State<ClientHome> {
                           '${quotes.length}',
                           Icons.request_quote_outlined,
                           Colors.amber,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _metric(
+                          c['dossiers']!,
+                          '${commercialDossiers.length}',
+                          Icons.folder_outlined,
+                          Colors.tealAccent,
                         ),
                       ),
                     ],
@@ -4628,9 +4697,26 @@ class _ClientHomeState extends State<ClientHome> {
               ),
             ),
             if (error != null) _errorCard(error!, load),
+            if (pendingDossiers.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  tileColor: const Color(0xFFEAF4FD),
+                  leading: const Icon(Icons.pending_actions, color: _blue),
+                  title: Text(
+                    c['nextAction']!,
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: _navy),
+                  ),
+                  subtitle: Text(c['pendingOffer']!),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openDossier(pendingDossiers.first['id'].toString()),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             Text(
-              s['myOrders'],
+              c['dossiers']!,
               style: const TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
@@ -4638,8 +4724,29 @@ class _ClientHomeState extends State<ClientHome> {
               ),
             ),
             if (loading) const LinearProgressIndicator(),
-            if (!loading && error == null && orders.isEmpty)
-              _Empty(icon: Icons.local_shipping_outlined, text: s['noOrders']),
+            if (!loading &&
+                error == null &&
+                commercialDossiers.isEmpty &&
+                orders.isEmpty &&
+                quotes.isEmpty)
+              _Empty(icon: Icons.folder_outlined, text: c['noDossiers']!),
+            for (final dossier in commercialDossiers)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.folder_outlined),
+                  ),
+                  title: Text(
+                    '${dossier['reference']}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  subtitle: Text(
+                    '${_dossierSubtitle(dossier, c)} · ${_date(dossier['createdAt'])}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openDossier(dossier['id'].toString()),
+                ),
+              ),
             ...orders.map(
               (order) => Card(
                 child: ListTile(
@@ -4665,17 +4772,6 @@ class _ClientHomeState extends State<ClientHome> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              s['quoteRequests'],
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: _ink,
-              ),
-            ),
-            if (!loading && quotes.isEmpty)
-              _Empty(icon: Icons.request_quote_outlined, text: s['noQuotes']),
             ...quotes.map(_quoteCard),
           ],
         ),

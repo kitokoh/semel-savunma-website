@@ -11,6 +11,9 @@ import {
   markShipmentDelivered, publishOfferBatch, requestOfferRevisionByToken, saveOfferDraft,
   updateOrderLine, previewOfferModel, createAfterSales, updateAfterSales, listAfterSales,
   validateOffer, publishOfferValidated, resendOffer, issueProforma, listProformas, createShipmentWithLines,
+  decideOfferLineByToken, customerOfferAmounts,
+  declineOfferForCustomer, requestOfferRevisionForCustomer,
+  getOfferPdfForCustomer, getProformaPdfForCustomer,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -348,15 +351,51 @@ export const commercialFlowRouter = router({
   acceptMine: protectedProcedure
     .input(z.object({ offerId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+      const email = customerEmail(ctx);
       const result = await acceptOfferForCustomer({
         offerId: input.offerId,
         customerId: ctx.user.id,
-        email: ctx.user.email,
-        name: ctx.user.name?.trim() || ctx.user.email,
+        email,
+        name: ctx.user.name?.trim() || email,
         ip: clientIp(ctx),
       });
       if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
+    }),
+
+  declineMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid(), reason: z.string().max(1000).nullish() }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await declineOfferForCustomer({
+        offerId: input.offerId, customerId: ctx.user.id, email: customerEmail(ctx), reason: input.reason ?? null,
+      });
+      if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
+    }),
+
+  requestRevisionMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid(), message: z.string().trim().min(2).max(2000) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await requestOfferRevisionForCustomer({
+        offerId: input.offerId, customerId: ctx.user.id, email: customerEmail(ctx), message: input.message,
+      });
+      if (!result.ok) throw new TRPCError({ code: "BAD_REQUEST", message: result.error });
+      return result;
+    }),
+
+  offerPdfMine: protectedProcedure
+    .input(z.object({ offerId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const result = await getOfferPdfForCustomer({ offerId: input.offerId, email: customerEmail(ctx) });
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
+      return result;
+    }),
+
+  proformaPdfMine: protectedProcedure
+    .input(z.object({ proformaId: z.uuid() }))
+    .query(async ({ ctx, input }) => {
+      const result = await getProformaPdfForCustomer({ proformaId: input.proformaId, email: customerEmail(ctx) });
+      if (!result) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable." });
       return result;
     }),
 
@@ -367,9 +406,8 @@ export const commercialFlowRouter = router({
     return {
       offer: {
         id: found.offer.id, revision: found.offer.revision, number: found.offer.number,
-        status: found.offer.status, currency: found.offer.currency, subtotal: found.offer.subtotal,
-        shippingAmount: found.offer.shippingAmount, taxAmount: found.offer.taxAmount,
-        total: found.offer.total, validUntil: found.offer.validUntil,
+        status: found.offer.status, currency: found.offer.currency,
+        ...customerOfferAmounts(found.offer, found.lines), validUntil: found.offer.validUntil,
         customerMessage: found.offer.customerMessage, acceptedAt: found.offer.acceptedAt,
         declinedAt: found.offer.declinedAt,
       },
@@ -379,12 +417,25 @@ export const commercialFlowRouter = router({
         locale: found.dossier.locale, currency: found.dossier.currency, status: found.dossier.status,
       },
       lines: found.lines.map((line) => ({
+        id: line.id,
         productCode: line.productCode, productName: line.productName, quantity: line.quantity,
         unitPrice: line.unitPrice, lineTotal: line.lineTotal, fulfillmentPath: line.fulfillmentPath,
         promisedQuantity: line.promisedQuantity, targetDate: line.targetDate,
+        decision: line.decision, decidedAt: line.decidedAt, decisionReason: line.decisionReason,
       })),
     };
   }),
+
+  decideLine: publicProcedure
+    .input(z.object({
+      token: z.string().min(20).max(128),
+      lineId: z.uuid(),
+      decision: z.enum(["accepted", "declined"]),
+      reason: z.string().max(1000).nullish(),
+    }))
+    .mutation(({ input }) => decideOfferLineByToken({
+      token: input.token, lineId: input.lineId, decision: input.decision, reason: input.reason ?? null,
+    })),
 
   accept: publicProcedure
     .input(z.object({ token: z.string().min(20).max(128), name: z.string().trim().min(2).max(160) }))
@@ -398,6 +449,11 @@ export const commercialFlowRouter = router({
     .input(z.object({ token: z.string().min(20).max(128), message: z.string().trim().min(2).max(2000) }))
     .mutation(({ input }) => requestOfferRevisionByToken({ token: input.token, message: input.message })),
 });
+
+function customerEmail(ctx: { user: { email?: string | null } }): string {
+  if (!ctx.user.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Un compte avec e-mail est nécessaire." });
+  return ctx.user.email;
+}
 
 function clientIp(ctx: { c: { req: { header: (name: string) => string | undefined } } }): string | null {
   const forwarded = ctx.c.req.header("x-forwarded-for");

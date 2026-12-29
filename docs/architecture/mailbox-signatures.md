@@ -31,3 +31,7 @@ Aucune migration de schéma. Les réponses sont privées et non mises en cache
 HTTP ; une identité indiquée dans la requête ne peut pas remplacer
 l’identité authentifiée. Aucun texte de signature n’est ajouté aux appels de
 brouillon IA et ni l’enveloppe d’envoi ni le transport SMTP ne sont modifiés.
+
+Les signatures HTML avec logo/images ne sont pas activées tant que la
+passerelle SMTP VDS ne prend pas en charge un assainissement HTML strict et
+l’envoi multipart/HTML vérifié dans les clients mail cibles (#180).

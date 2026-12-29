@@ -649,7 +649,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;3020-00-678-4238;000-ad10100-1.jpg;douteuse;inconnue;inconnue;oui;84.2;Préfixe non reconnu : provenance à documenter avant publication.
 ;3020-00-678-4239;598-ad10005.jpg;conservee;inconnue;inconnue;oui;49.2;Préfixe non reconnu : provenance à documenter avant publication.
 ;3020-00-679-4968;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
-;3020-00-679-8057;002-kkairis-depot-nsn-3020-00-679-8057.jpg;a_traiter;inconnue;inconnue;oui;64.1;Préfixe non reconnu : provenance à documenter avant publication.
+;3020-00-679-8057;002-kkairis-depot-nsn-3020-00-679-8057.jpg;a_traiter;kkairis;a_verifier;oui;64.1;Photo fournisseur kkairis (dépôt).
 ;3020-00-679-9189;359-aab1486.jpg;conservee;inconnue;inconnue;oui;61.7;Préfixe non reconnu : provenance à documenter avant publication.
 ;3020-00-679-9256;229-adsiz-tasarim-2024-10-02t140021-795.jpg;conservee;logo_marque;interne;oui;44.9;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3020-00-679-9257;104-dr03028.jpg;a_traiter;inconnue;inconnue;oui;48.6;Préfixe non reconnu : provenance à documenter avant publication.
@@ -687,25 +687,25 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;3040-00-191-0975;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3040-00-230-0284;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3040-00-364-3307;456-nsn3120-00-491-0314-2024-07-11t154119-279.jpg;conservee;inconnue;inconnue;oui;41.2;Préfixe non reconnu : provenance à documenter avant publication.
-;3040-00-397-3319;004-kkairis-depot-nsn-3040-00-397-3319.jpg;conservee;inconnue;inconnue;oui;68.8;Préfixe non reconnu : provenance à documenter avant publication.
+;3040-00-397-3319;004-kkairis-depot-nsn-3040-00-397-3319.jpg;conservee;kkairis;a_verifier;oui;68.8;Photo fournisseur kkairis (dépôt).
 ;3040-00-402-4422;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3040-00-402-4428;779-adsiz-tasarim-2024-05-19t143624-600.jpg;conservee;logo_marque;interne;oui;42.1;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-00-402-4429;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
-;3040-00-410-1135;005-kkairis-depot-nsn-3040-00-410-1135.jpg;a_traiter;inconnue;inconnue;oui;50.1;Préfixe non reconnu : provenance à documenter avant publication.
-;3040-00-569-9554;006-kkairis-depot-nsn-3040-00-569-9554.jpg;a_traiter;inconnue;inconnue;oui;37.7;Préfixe non reconnu : provenance à documenter avant publication.
+;3040-00-410-1135;005-kkairis-depot-nsn-3040-00-410-1135.jpg;a_traiter;kkairis;a_verifier;oui;50.1;Photo fournisseur kkairis (dépôt).
+;3040-00-569-9554;006-kkairis-depot-nsn-3040-00-569-9554.jpg;a_traiter;kkairis;a_verifier;oui;37.7;Photo fournisseur kkairis (dépôt).
 ;3040-00-678-3266;611-adsiz-tasarim-2024-05-15t144124-692.jpg;conservee;logo_marque;interne;oui;42.5;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-00-678-4233;552-ae10001.jpg;douteuse;inconnue;inconnue;oui;37;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-00-678-4236;554-adsiz-tasarim-2024-05-14t164521-170.jpg;conservee;logo_marque;interne;oui;40;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-00-678-8440;292-nsn3120-00-491-0314-2024-07-09t215557-387.jpg;douteuse;inconnue;inconnue;oui;34.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-00-679-9639;107-nsn3120-00-491-0314-86.jpg;conservee;inconnue;inconnue;oui;56.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-00-692-4152;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
-;3040-00-722-3536;007-kkairis-depot-nsn-3040-00-722-3536.jpg;a_traiter;inconnue;inconnue;oui;35.2;Préfixe non reconnu : provenance à documenter avant publication.
+;3040-00-722-3536;007-kkairis-depot-nsn-3040-00-722-3536.jpg;a_traiter;kkairis;a_verifier;oui;35.2;Photo fournisseur kkairis (dépôt).
 ;3040-00-735-4232;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3040-00-754-0472;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3040-00-754-0473;587-adsiz-tasarim-2024-05-14t210614-963.jpg;conservee;logo_marque;interne;oui;45.1;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-00-776-8063;571-adsiz-tasarim-2024-05-14t191030-733.jpg;conservee;logo_marque;interne;oui;46.2;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-00-782-4189;791-nsn3120-00-491-0314-2024-07-24t174146-608.jpg;douteuse;inconnue;inconnue;oui;53.5;Préfixe non reconnu : provenance à documenter avant publication.
-;3040-00-861-1447;008-kkairis-depot-nsn-3040-00-861-1447.jpg;a_traiter;inconnue;inconnue;oui;51.6;Préfixe non reconnu : provenance à documenter avant publication.
+;3040-00-861-1447;008-kkairis-depot-nsn-3040-00-861-1447.jpg;a_traiter;kkairis;a_verifier;oui;51.6;Photo fournisseur kkairis (dépôt).
 ;3040-00-870-6253;074-nsn3120-00-491-0314-62.jpg;conservee;inconnue;inconnue;oui;32.9;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-00-913-3959;233-adsiz-tasarim-2024-10-02t133958-669.jpg;conservee;logo_marque;interne;oui;31.3;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-00-932-5001;848-adsiz-tasarim-2024-05-19t181759-186.jpg;conservee;logo_marque;interne;oui;45.8;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
@@ -718,7 +718,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;3040-01-059-4297;194-adsiz-tasarim-2024-10-02t163536-703.jpg;conservee;logo_marque;interne;oui;34.5;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3040-01-126-4260;010-cg10124.jpg;conservee;inconnue;inconnue;oui;36.9;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-01-128-9534;004-nsn3120-00-491-0314-13.jpg;conservee;inconnue;inconnue;oui;37;Préfixe non reconnu : provenance à documenter avant publication.
-;3040-01-186-7892;011-kkairis-depot-nsn-3040-01-186-7892.jpg;conservee;inconnue;inconnue;oui;46.2;Préfixe non reconnu : provenance à documenter avant publication.
+;3040-01-186-7892;011-kkairis-depot-nsn-3040-01-186-7892.jpg;conservee;kkairis;a_verifier;oui;46.2;Photo fournisseur kkairis (dépôt).
 ;3040-01-207-3535;378-nsn3120-00-491-0314-2024-07-10t191658-631.jpg;conservee;inconnue;inconnue;oui;37.6;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-01-239-1847;086-nsn3120-00-491-0314-70.jpg;conservee;inconnue;inconnue;oui;30.6;Préfixe non reconnu : provenance à documenter avant publication.
 ;3040-01-422-9390;275-nsn3120-00-491-0314-2024-07-09t203148-196.jpg;conservee;inconnue;inconnue;oui;38.2;Préfixe non reconnu : provenance à documenter avant publication.
@@ -732,14 +732,14 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;3110-00-109-1180;769-dr00262-1.jpg;douteuse;inconnue;inconnue;oui;44.5;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-117-0695;909-dr01680.jpg;conservee;inconnue;inconnue;oui;38.5;Préfixe non reconnu : provenance à documenter avant publication.
 ;;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
-;3110-00-144-8518;012-kkairis-depot-nsn-3110-00-144-8518.jpg;conservee;inconnue;inconnue;oui;64.5;Préfixe non reconnu : provenance à documenter avant publication.
+;3110-00-144-8518;012-kkairis-depot-nsn-3110-00-144-8518.jpg;conservee;kkairis;a_verifier;oui;64.5;Photo fournisseur kkairis (dépôt).
 ;3110-00-151-9137;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3110-00-151-9149;609-adsiz-tasarim-2024-05-15t143749-669.jpg;conservee;logo_marque;interne;oui;35.7;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3110-00-155-6675;564-adsiz-tasarim-2024-05-14t172437-997.jpg;conservee;logo_marque;interne;oui;45.3;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3110-00-156-1432;344-nsn3120-00-491-0314-2024-07-10t161852-355.jpg;conservee;inconnue;inconnue;oui;50.3;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-156-1854;410-nsn3120-00-491-0314-2024-07-11t121844-272.jpg;conservee;inconnue;inconnue;oui;58.9;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-156-7971;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
-;3110-00-198-0272;013-kkairis-depot-nsn-3110-00-198-0272_min.jpg;a_traiter;inconnue;inconnue;oui;45;Préfixe non reconnu : provenance à documenter avant publication.
+;3110-00-198-0272;013-kkairis-depot-nsn-3110-00-198-0272_min.jpg;a_traiter;kkairis;a_verifier;oui;45;Photo fournisseur kkairis (dépôt).
 ;3110-00-198-0576;424-dr00262-3.jpg;douteuse;inconnue;inconnue;oui;44.5;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-227-3620;629-dr00262.jpg;douteuse;inconnue;inconnue;oui;44.5;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-232-3075;390-cb10243.jpg;douteuse;inconnue;inconnue;oui;48.3;Préfixe non reconnu : provenance à documenter avant publication.
@@ -751,7 +751,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;3110-00-679-9631;032-dq00891.jpg;conservee;inconnue;inconnue;oui;39.3;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-762-2221;379-cb10150.jpg;a_traiter;inconnue;inconnue;oui;48;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-770-7842;037-nsn3120-00-491-0314-36.jpg;conservee;inconnue;inconnue;oui;33.8;Préfixe non reconnu : provenance à documenter avant publication.
-;3110-00-790-8170;014-kkairis-depot-nsn-3110-00-790-8170.jpg;a_traiter;inconnue;inconnue;oui;51.3;Préfixe non reconnu : provenance à documenter avant publication.
+;3110-00-790-8170;014-kkairis-depot-nsn-3110-00-790-8170.jpg;a_traiter;kkairis;a_verifier;oui;51.3;Photo fournisseur kkairis (dépôt).
 ;3110-00-999-2341;044-dq00854-1.jpg;conservee;inconnue;inconnue;oui;41.6;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-999-2342;043-nsn3120-00-491-0314-40.jpg;conservee;inconnue;inconnue;oui;42.4;Préfixe non reconnu : provenance à documenter avant publication.
 ;3110-00-999-2518;035-nsn3120-00-491-0314-34.jpg;conservee;inconnue;inconnue;oui;35.9;Préfixe non reconnu : provenance à documenter avant publication.
@@ -777,7 +777,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;3120-00-275-1610;793-dr02952.jpg;douteuse;inconnue;inconnue;oui;54.7;Préfixe non reconnu : provenance à documenter avant publication.
 ;3120-00-318-8189;191-dr02948-8.jpg;douteuse;inconnue;inconnue;oui;49.9;Préfixe non reconnu : provenance à documenter avant publication.
 ;3120-00-335-7289;910-nsn3120-00-491-0314-2024-07-25t132217-454.jpg;conservee;inconnue;inconnue;oui;39.9;Préfixe non reconnu : provenance à documenter avant publication.
-;;015-kkairis-depot-nsn-3120-00-410-1987_min.jpg;a_traiter;inconnue;inconnue;oui;37.8;Préfixe non reconnu : provenance à documenter avant publication.
+;;015-kkairis-depot-nsn-3120-00-410-1987_min.jpg;a_traiter;kkairis;a_verifier;oui;37.8;Photo fournisseur kkairis (dépôt).
 ;;192-nsn3120-00-491-0314-2024-06-02t012946-890.jpg;conservee;inconnue;inconnue;oui;46.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;3120-00-423-4100;888-adsiz-tasarim-2024-05-19t194602-368.jpg;conservee;logo_marque;interne;oui;45.7;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;3120-00-491-0314;016-nsn3120-00-491-0314.jpg;conservee;inconnue;inconnue;oui;35.8;Préfixe non reconnu : provenance à documenter avant publication.
@@ -858,7 +858,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;4140-01-456-5685;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;3020-00-762-4502;098-ad10100.jpg;douteuse;inconnue;inconnue;oui;84.2;Préfixe non reconnu : provenance à documenter avant publication.
 ;4240-00-807-6856;021-nsn3120-00-491-0314-3.jpg;conservee;inconnue;inconnue;oui;39.6;Préfixe non reconnu : provenance à documenter avant publication.
-;4240-00-868-7906;022-kkairis-depot-nsn-4240-00-868-7906.jpg;a_traiter;inconnue;inconnue;oui;45.8;Préfixe non reconnu : provenance à documenter avant publication.
+;4240-00-868-7906;022-kkairis-depot-nsn-4240-00-868-7906.jpg;a_traiter;kkairis;a_verifier;oui;45.8;Photo fournisseur kkairis (dépôt).
 ;4240-00-977-8503;023-nsn3120-00-491-0314-4.jpg;conservee;inconnue;inconnue;oui;30.5;Préfixe non reconnu : provenance à documenter avant publication.
 ;4310-00-939-7098;523-aas1430.jpg;douteuse;inconnue;inconnue;oui;37.8;Préfixe non reconnu : provenance à documenter avant publication.
 ;4310-01-520-7981;293-nsn3120-00-491-0314-2024-07-09t215906-528.jpg;conservee;inconnue;inconnue;oui;37.4;Préfixe non reconnu : provenance à documenter avant publication.
@@ -1004,12 +1004,12 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;4730-00-897-4882;466-aan1368-1.jpg;douteuse;inconnue;inconnue;oui;36.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;4730-00-904-8104;338-whatsapp-gorsel-2025-01-07-saat-19-22-11-76cf9865_min.jpg;a_traiter;inconnue;inconnue;oui;34.6;Préfixe non reconnu : provenance à documenter avant publication.
 ;4730-00-908-3193;535-adsiz-tasarim-2024-05-14t151236-723.jpg;conservee;logo_marque;interne;oui;43.5;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
-;4730-00-908-3195;041-kkairis-depot-nsn-4730-00-908-3195.jpg;a_traiter;inconnue;inconnue;oui;55.3;Préfixe non reconnu : provenance à documenter avant publication.
+;4730-00-908-3195;041-kkairis-depot-nsn-4730-00-908-3195.jpg;a_traiter;kkairis;a_verifier;oui;55.3;Photo fournisseur kkairis (dépôt).
 ;4730-00-914-4713;;introuvable;aucune;sans_objet;sans_objet;;Aucune image source.
 ;4730-00-915-5488;182-adsiz-tasarim-2024-10-03t112148-281.jpg;conservee;logo_marque;interne;oui;33.4;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;4730-00-933-3138;849-adsiz-tasarim-2024-05-19t181958-174.jpg;conservee;logo_marque;interne;oui;42.4;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;4730-00-934-8295;760-adsiz-tasarim-2024-05-18t212553-244.jpg;conservee;logo_marque;interne;oui;39.8;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
-;4730-00-935-1643;042-kkairis-depot-nsn-4730-00-935-1643-1.jpg;conservee;inconnue;inconnue;oui;43.6;Préfixe non reconnu : provenance à documenter avant publication.
+;4730-00-935-1643;042-kkairis-depot-nsn-4730-00-935-1643-1.jpg;conservee;kkairis;a_verifier;oui;43.6;Photo fournisseur kkairis (dépôt).
 ;4730-00-993-7764;832-adsiz-tasarim-2024-05-19t170626-457.jpg;conservee;logo_marque;interne;oui;50.1;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;4730-00-995-1559;414-nsn3120-00-491-0314-2024-07-11t122554-833.jpg;conservee;inconnue;inconnue;oui;39.7;Préfixe non reconnu : provenance à documenter avant publication.
 ;4730-01-007-5259;043-nsn3120-00-491-0314-19.jpg;conservee;inconnue;inconnue;oui;38.3;Préfixe non reconnu : provenance à documenter avant publication.
@@ -1031,7 +1031,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;4730-12-355-7879;816-nsn3120-00-491-0314-2024-07-24t181421-948.jpg;conservee;inconnue;inconnue;oui;42.9;Préfixe non reconnu : provenance à documenter avant publication.
 ;4810-00-332-0071;044-bu10001.jpg;a_traiter;inconnue;inconnue;oui;36.6;Préfixe non reconnu : provenance à documenter avant publication.
 ;4810-00-613-6894;045-4810-00-613-6894_min.jpg;a_traiter;inconnue;inconnue;oui;36.3;Préfixe non reconnu : provenance à documenter avant publication.
-;4810-00-933-4113;046-kkairis-depot-nsn-4810-00-933-4113.jpg;conservee;inconnue;inconnue;oui;38.5;Préfixe non reconnu : provenance à documenter avant publication.
+;4810-00-933-4113;046-kkairis-depot-nsn-4810-00-933-4113.jpg;conservee;kkairis;a_verifier;oui;38.5;Photo fournisseur kkairis (dépôt).
 ;4810-00-974-7605;047-nsn3120-00-491-0314-20.jpg;conservee;inconnue;inconnue;oui;33.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;4810-01-171-4644;048-nsn3120-00-491-0314-21.jpg;conservee;inconnue;inconnue;oui;59.2;Préfixe non reconnu : provenance à documenter avant publication.
 ;4810-01-192-5817;334-nsn3120-00-491-0314-2024-07-10t142613-500.jpg;conservee;inconnue;inconnue;oui;49.4;Préfixe non reconnu : provenance à documenter avant publication.
@@ -1725,7 +1725,7 @@ code;nsn;image;etat;source;licence;fichier_present;ko;note_provenance
 ;6680-00-825-2076;166-adsiz-tasarim-2025-01-03t202551-704.jpg;conservee;logo_marque;interne;oui;44.8;Visuel de marque, pas une pièce : ne doit pas illustrer une fiche.
 ;6680-00-933-3599;167-asx.jpg;conservee;inconnue;inconnue;oui;64.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;6680-00-933-3600;168-whatsapp-gorsel-2025-01-06-saat-20-55-55-00cfa4b6_min.jpg;a_traiter;inconnue;inconnue;oui;36.5;Préfixe non reconnu : provenance à documenter avant publication.
-;6680-00-973-1263;169-kkairis-depot-nsn-6680-00-973-1263.jpg;a_traiter;inconnue;inconnue;oui;36.5;Préfixe non reconnu : provenance à documenter avant publication.
+;6680-00-973-1263;169-kkairis-depot-nsn-6680-00-973-1263.jpg;a_traiter;kkairis;a_verifier;oui;36.5;Photo fournisseur kkairis (dépôt).
 ;6680-01-179-4350;291-nsn3120-00-491-0314-2024-07-09t215328-489.jpg;conservee;inconnue;inconnue;oui;34.1;Préfixe non reconnu : provenance à documenter avant publication.
 ;;586-nsn3120-00-491-0314-2024-07-12t172000-363.jpg;conservee;inconnue;inconnue;oui;32.4;Préfixe non reconnu : provenance à documenter avant publication.
 ;6680-12-192-7766;640-nsn3120-00-491-0314-2024-07-13t170119-249.jpg;conservee;inconnue;inconnue;oui;36.7;Préfixe non reconnu : provenance à documenter avant publication.
