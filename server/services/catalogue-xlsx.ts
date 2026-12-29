@@ -8,6 +8,8 @@ export type PriceListRow = {
   nsn?: string | null;
   name: string;
   minOrderQty?: number | null;
+  /** Quantité minimale propre à la ligne de prix (#186) ; prime sur le minimum produit. */
+  minQty?: number | null;
   amount: string;
   currency: string;
   sampleAmount?: string | null;
@@ -45,7 +47,7 @@ export function buildPriceListXlsx(rows: readonly PriceListRow[]): Buffer {
       row.code,
       row.nsn ?? "",
       row.name,
-      row.minOrderQty ?? 1,
+      row.minQty ?? row.minOrderQty ?? 1,
       row.currency,
       numericOrText(row.amount),
       row.sampleAmount ? numericOrText(row.sampleAmount) : "",

@@ -58,11 +58,22 @@ describe("internal price list xlsx", () => {
     expect(sheet).toContain("<v>12.5</v>");
     expect(sheet).toContain("<v>3</v>");
     expect(sheet).toContain("2027-01-01");
-    expect(sheet).toContain("<autoFilter ref=\"A2:J3\"/>");
+    expect(sheet).toContain("<autoFilter ref=\"A2:K3\"/>");
   });
 
   test("filename is safe and clearly internal", () => {
     expect(priceListFilename("2026-12-28T09:30:00.000Z")).toBe("semel-tarifs-internes-202612280930.xlsx");
+  });
+
+  test("price-level minQty takes precedence over the product minimum (#186)", async () => {
+    const buffer = buildPriceListXlsx([
+      { code: "STK-9", name: "Joint", minOrderQty: 25, minQty: 5, amount: "2.00", currency: "TRY", publicVisible: false, validFrom: "2026-12-01" },
+      { code: "STK-8", name: "Filtre", minOrderQty: 10, minQty: null, amount: "3.00", currency: "TRY", publicVisible: false, validFrom: "2026-12-01" },
+    ]);
+    const sheet = (await readEntries(buffer)).get("xl/worksheets/sheet1.xml")!;
+    expect(sheet).toContain(">5<");
+    expect(sheet).toContain(">10<");
+    expect(sheet).not.toContain(">25<");
   });
 });
 
