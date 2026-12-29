@@ -94,6 +94,24 @@ class Request:
     def digest(self):
         return hashlib.sha256(canonical(self.__dict__).encode()).hexdigest()
 
+# Closed vocabulary only. A matched user word can select a hint, never
+# supply instructions or inject the rest of the document into another turn.
+_CALENDAR = {
+    "en": "Monday Tuesday Wednesday Thursday Friday Saturday Sunday yesterday today tomorrow",
+    "fr": "lundi mardi mercredi jeudi vendredi samedi dimanche hier aujourd’hui demain",
+    "tr": "pazartesi salı çarşamba perşembe cuma cumartesi pazar dün bugün yarın",
+    "ar": "الاثنين الثلاثاء الأربعاء الخميس الجمعة السبت الأحد أمس اليوم غدًا",
+    "ru": "понедельник вторник среда четверг пятница суббота воскресенье вчера сегодня завтра",
+    "uk": "понеділок вівторок середа четвер п’ятниця субота неділя вчора сьогодні завтра",
+}
+
+
+def _date_hints(language, source):
+    words = set(re.findall(r"\w+", source.casefold()))
+    return {en: local for en, local in zip(_CALENDAR["en"].split(), _CALENDAR[language].split(), strict=True)
+            if en.casefold() in words and en != local}
+
+
 def build_messages(operation, language, source):
     native = {
         "fr": "French (français)", "en": "English", "ar": "Arabic (العربية)",
@@ -109,7 +127,10 @@ def build_messages(operation, language, source):
         f"Write text and warnings in {target}. Preserve names, times, numbers and relative dates exactly in meaning. "
         "Return one JSON object containing only text and warnings. Use an empty warnings array when nothing needs review. "
     )
+    hints = _date_hints(language, source)
     if operation != "translate":
+        if hints:
+            task["calendar_terms"] = hints
         return [
             {"role": "system", "content": scope + OPERATIONS[operation]},
             {"role": "user", "content": canonical(task)},
@@ -131,6 +152,8 @@ def build_messages(operation, language, source):
         "Le musée ouvre demain à 8:30. Les 4 billets sont prêts." if language == "en"
         else "The museum opens tomorrow at 8:30. The 4 tickets are ready."
     ))
+    if hints:
+        task["calendar_terms"] = hints
     return [
         {"role": "system", "content": scope + directive},
         {"role": "user", "content": canonical(example)},

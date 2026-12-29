@@ -88,10 +88,24 @@ def _number_tokens(value):
     return {int(x) for x in re.findall(r"\d+", "".join(chars))}
 
 
+# Independent expectations for the synthetic examples, including common
+# inflections. Do not build the oracle from the vocabulary sent to the model.
+def _calendar_ok(language, value):
+    words = set(re.findall(r"\w+", "".join(
+        char for char in value.casefold() if not unicodedata.combining(char)
+    )))
+    expected = {
+        "en": {"monday"}, "fr": {"lundi"}, "tr": {"pazartesi"},
+        "ar": {"الاثنين", "الإثنين", "الاثنان", "الإثنان"},
+        "ru": {"понедельник", "понедельника"}, "uk": {"понеділок", "понеділка"},
+    }
+    return bool(words & expected[language])
+
+
 def screen_translation(report):
     """Cheap regression screen on the fictional English translation fixtures.
 
-    This detects obvious verbatim copies, missing script and changed numbers.
+    This detects obvious verbatim copies, missing script, changed dates and numbers.
     It cannot assess grammar, terminology, fidelity or idiomatic language.
     A passing screen is not linguistic approval.
     """
@@ -118,8 +132,17 @@ def screen_translation(report):
                     reasons.append("unexpected_script")
             if not {123,12,9} <= _number_tokens(text):
                 reasons.append("missing_fixture_numbers")
+            if not _calendar_ok(language, text):
+                reasons.append("wrong_or_missing_weekday")
         if reasons:
             failures.append({"case":case,"reasons":reasons})
+    # Also check the relative deadline when the rewrite fixture was run.
+    if "rewrite-tr" in rows:
+        checked += 1
+        text = (rows["rewrite-tr"].get("result") or {}).get("text", "")
+        words = set(re.findall(r"\w+", text.casefold()))
+        if "yarın" not in words or words & {"bugün", "dün"}:
+            failures.append({"case":"rewrite-tr","reasons":["changed_relative_date"]})
     return {"checked":checked,"passed":not failures,"failures":failures,
             "manual_review_required":True}
 

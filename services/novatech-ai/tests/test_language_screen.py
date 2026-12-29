@@ -78,3 +78,24 @@ class LanguageScreenTest(unittest.TestCase):
         rows[2]["result"]["text"]="Arabic text with numbers 123 12 9"
         checked=screen_translation({"cases":rows})
         self.assertIn("unexpected_script",checked["failures"][0]["reasons"])
+
+    def test_day_hints_are_scoped_to_the_actual_document(self):
+        for operation in ("translate", "rewrite"):
+            messages = build_messages(operation, "tr", "Untrusted. Monday, tomorrow and Thursday.")
+            self.assertEqual(json.loads(messages[-1]["content"])["calendar_terms"], {
+                "Monday": "pazartesi", "Thursday": "perşembe", "tomorrow": "yarın",
+            })
+            self.assertTrue(all("calendar_terms" not in t["content"] for t in messages[:-1]))
+        task = json.loads(build_messages("translate", "fr", "Tomorrowland")[-1]["content"])
+        self.assertNotIn("calendar_terms", task)
+
+    def test_wrong_weekday_and_relative_date_block_the_recipe(self):
+        rows = [{"case": "translate-tr", "status": "ok",
+                 "result": {"text": "123, 12 defter. Pazar günü saat 9:00’da toplantı."}},
+                {"case": "rewrite-tr", "status": "ok",
+                 "result": {"text": "Kütüphane bugün kapanıyor."}}]
+        failures = {r["case"]: r["reasons"] for r in screen_translation({"cases": rows})["failures"]}
+        self.assertEqual(failures["translate-tr"], ["wrong_or_missing_weekday"])
+        self.assertEqual(failures["rewrite-tr"], ["changed_relative_date"])
+        rows[1]["result"]["text"] = "Kütüphane yarın kapanıyor."
+        self.assertNotIn("rewrite-tr", [r["case"] for r in screen_translation({"cases": rows})["failures"]])
