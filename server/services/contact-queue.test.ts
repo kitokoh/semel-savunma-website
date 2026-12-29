@@ -2,11 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "../_core/db";
 import { sendQuoteNotification } from "./email";
 import { deliverNextQuote, quoteMessage } from "./quote-mail";
-import { prepareMail, validPdf, validXlsx } from "./vds-mail";
+import { localReady, prepareMail, submitLocal, validPdf, validXlsx } from "./vds-mail";
 
 // Réglages de messagerie lus par mailPreferences/deliverNextQuote : aucun réglage
 // stocké, on retombe sur les valeurs par défaut bornées.
 vi.mock("../cms", () => ({ readStoredSettings: vi.fn(async () => ({})) }));
+// Même sur un poste relié à un serveur de messagerie, aucun envoi ni accès SQL.
+vi.mock("../_core/db", () => ({ db: { execute: vi.fn() } }));
+vi.mock("./vds-mail", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./vds-mail")>(),
+  localReady: vi.fn(() => false),
+  submitLocal: vi.fn(async () => { throw new Error("Transport réel interdit pendant la recette"); }),
+}));
 
 // Données anonymisées : aucune identité réelle, aucune donnée client.
 const quoteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -41,7 +48,10 @@ const pdfB64 = Buffer.from(pdfRaw).toString("base64");
 const xlsxRaw = "PK\u0003\u0004devis-content";
 const xlsxB64 = Buffer.from(xlsxRaw, "latin1").toString("base64");
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.mocked(db.execute).mockReset();
+  vi.clearAllMocks();
+});
 
 describe("accusé de réception localisé — six langues (#193)", () => {
   const cases: Array<[string, string, string, "ltr" | "rtl"]> = [
@@ -75,7 +85,7 @@ describe("accusé de réception localisé — six langues (#193)", () => {
 });
 
 describe("demande unique — accusé déterministe (#193)", () => {
-  it("génère un Message-ID stable, donc un seul accusé pour une même demande", () => {
+  it("garde le même Message-ID pour deux préparations du même accusé", () => {
     const mail = quoteMessage(receiptJob("fr"), []).message;
     const first = prepareMail(mail);
     const second = prepareMail(mail);
@@ -91,7 +101,7 @@ describe("demande unique — accusé déterministe (#193)", () => {
 
 describe("panne puis reprise SMTP — file durable (#193)", () => {
   it("panne : la remise échoue, le job est relancé (non perdu, non terminé)", async () => {
-    const execute = vi.spyOn(db, "execute");
+    const execute = vi.mocked(db.execute);
     execute
       .mockResolvedValueOnce({ rows: [receiptJob("fr", 1)] } as never)
       .mockResolvedValueOnce({ rows: [] } as never);
@@ -107,7 +117,7 @@ describe("panne puis reprise SMTP — file durable (#193)", () => {
   });
 
   it("reprise : la même demande remet l'accusé localisé une fois puis se termine", async () => {
-    const execute = vi.spyOn(db, "execute");
+    const execute = vi.mocked(db.execute);
     execute
       .mockResolvedValueOnce({ rows: [receiptJob("fr", 2)] } as never)
       .mockResolvedValueOnce({ rows: [] } as never);
@@ -125,7 +135,7 @@ describe("panne puis reprise SMTP — file durable (#193)", () => {
   });
 
   it("borne les relances : après 7 échecs le job passe en échec définitif", async () => {
-    const execute = vi.spyOn(db, "execute");
+    const execute = vi.mocked(db.execute);
     execute
       .mockResolvedValueOnce({ rows: [receiptJob("fr", 7)] } as never)
       .mockResolvedValueOnce({ rows: [] } as never);
@@ -142,10 +152,7 @@ describe("panne puis reprise SMTP — file durable (#193)", () => {
 
 describe("remontée admin pendant la panne (#193)", () => {
   it("tente la notification admin et remonte un échec honnête quand le SMTP factice est absent", async () => {
-    // Sur cet hôte, VDS_MAIL_ENABLED/socket sont absents : localReady() est faux,
-    // send() renvoie not_configured sans lever. La demande reste stockée côté
-    // routers.submit (couvert par routers.test.ts) ; ici on vérifie que l'échec
-    // de la remontée admin est exposé, jamais avalé silencieusement.
+    // Le transport est explicitement désactivé, quels que soient les réglages du poste.
     const outcome = await sendQuoteNotification({
       fullName: "Client Anonyme", email: buyer,
       message: "Demande de devis anonymisée pour essais locaux.",
@@ -153,6 +160,8 @@ describe("remontée admin pendant la panne (#193)", () => {
     });
 
     expect(outcome.sent).toBe(false);
+    expect(localReady).toHaveBeenCalled();
+    expect(submitLocal).not.toHaveBeenCalled();
     if (!outcome.sent) expect(outcome.reason).toBe("not_configured");
   });
 });
@@ -165,7 +174,7 @@ describe("validation des pièces jointes (#193)", () => {
     expect(validPdf(Buffer.from("texte sans en-tête PDF").toString("base64"))).toBe(false);
   });
 
-  it("accepte un XLSX sûr et rejette nom douteux, base64 invalide ou hors ZIP", () => {
+  it("vérifie le nom, le base64 et la signature ZIP du fichier XLSX", () => {
     expect(validXlsx({ filename: "devis.xlsx", base64: xlsxB64 })).toBe(true);
     expect(validXlsx({ filename: "devis.pdf", base64: xlsxB64 })).toBe(false);
     expect(validXlsx({ filename: "../evil.xlsx", base64: xlsxB64 })).toBe(false);

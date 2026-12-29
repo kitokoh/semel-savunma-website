@@ -97,6 +97,7 @@ describe("resolveSize", () => {
   it("borne la taille personnalisée entre 20 et 300 mm et l'arrondit", () => {
     expect(resolveSize({ ...base, sizeMm: { width: 100.4, height: 50.6 } })).toEqual({ width: 100, height: 51 });
     expect(resolveSize({ ...base, sizeMm: { width: 5, height: 999 } })).toEqual({ width: 20, height: 300 });
+    expect(resolveSize({ ...base, sizeMm: { width: 20, height: 300 } })).toEqual({ width: 20, height: 300 });
   });
 
   it("ignore une taille incomplète ou non numérique", () => {
