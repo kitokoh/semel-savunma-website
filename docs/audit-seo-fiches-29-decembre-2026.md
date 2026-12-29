@@ -108,6 +108,16 @@ conserver pour rapprochement avant publication.
 Le code 1015010103284 n’avait pas de P/N structuré au moment du second contrôle.
 Ne pas déduire qu’un NSN remplace une référence constructeur.
 
+### Relecture des noms en local
+
+Après le relevé initial, les noms des codes 1015121435512, 1055010920717,
+5945001162707, 5945012494761 et 5945014117118 ont été repris par le développeur
+catalogue. Les NSN restent renseignés et les autres références des cinq noms
+français sont conservées. Le cas 6110121786396 reste à identifier, car il ne
+resterait que « D 1510 ». La procédure revue ne propose que les préfixes NSN
+exacts et vérifie chaque traduction séparément. Les références au milieu ou à
+la fin et les autres séquences numériques restent à relire manuellement.
+
 ## Reproduire les contrôles locaux
 
 Le relevé utilise la colonne française pour les mesures de longueur. Les compteurs

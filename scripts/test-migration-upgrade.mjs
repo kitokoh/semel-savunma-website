@@ -331,13 +331,14 @@ try {
     CREATE TRIGGER edit_second AFTER UPDATE ON description_qa.products
       FOR EACH ROW WHEN (NEW.code='QA-A') EXECUTE FUNCTION description_qa.edit_second();
   `);
-  const runDescriptions = (...flags) => execFileSync(process.execPath,
-    ["--import", import.meta.resolve("tsx"), resolve("scripts/decrire-fiches.ts"), ...flags], {
+  const runCatalogueTool = (script, ...flags) => execFileSync(process.execPath,
+    ["--import", import.meta.resolve("tsx"), resolve(script), ...flags], {
       // The application loads .env from cwd. Keep it in the empty QA workspace.
       cwd: folder, stdio: "pipe", timeout: 60000,
       env: { ...process.env, NODE_ENV: "test", DB_DRIVER: "tcp", VDS_MAIL_ENABLED: "false",
         DATABASE_URL: `postgres://postgres:${password}@${address}/semel_qa?options=-csearch_path%3Ddescription_qa%2Cpublic` },
     });
+  const runDescriptions = (...flags) => runCatalogueTool("scripts/decrire-fiches.ts", ...flags);
   const sample = async () => (await pool.query(
     "SELECT code,spec_en,spec_ar,spec_ru,spec_uk FROM description_qa.products ORDER BY code",
   )).rows;
@@ -365,6 +366,29 @@ try {
   assert.match(revised.spec_fr, /Sample C.*P\/N 123456/);
   assert.equal(revised.spec_tr, original.spec_tr);
   assert.equal(revised.spec_ar, original.spec_ar);
+  // An operator must explicitly review one locale at the current revision.
+  const runNames = (...flags) => runCatalogueTool("scripts/retirer-nsn-noms.ts", ...flags);
+  const readNames = async () => (await pool.query(
+    "SELECT name_fr, name_tr, xmin::text AS revision FROM description_qa.products WHERE code='QA-C'",
+  )).rows[0];
+  await pool.query("UPDATE description_qa.products SET name_fr='5945 00 079 8667 Relais', name_tr='Röle 5945000798667' WHERE code='QA-C'");
+  const oldNames = await readNames();
+  const proposals = runNames("--rapport").toString().split(/\r?\n/).filter(line => line.startsWith("{"));
+  assert.equal(proposals.length, 1);
+  const proposal = JSON.parse(proposals[0]);
+  assert.equal(proposal.locale, "fr");
+  assert.equal(proposal.proposed, "Relais");
+  assert.deepEqual(await readNames(), oldNames);
+  assert.throws(() => runNames("--apply", "--prefixe"));
+  const applyName = revision => runNames("--apply", "--code=QA-C", "--lang=fr", "--revision=" + revision);
+  await pool.query("UPDATE description_qa.products SET name_en='Relay' WHERE code='QA-C'");
+  assert.throws(() => applyName(oldNames.revision));
+  assert.equal((await readNames()).name_fr, oldNames.name_fr);
+  applyName((await readNames()).revision);
+  const finalNames = await readNames();
+  assert.equal(finalNames.name_fr, "Relais");
+  assert.equal(finalNames.name_tr, oldNames.name_tr);
+  console.log("NSN name preview OK: exact prefix, one locale, stale revisions and unscoped writes rejected.");
   console.log("Description updates OK: report, concurrent edit, existing text and retry.");
   // Exercise real approval, replay and packing-list transactions on an isolated
   // clone. Close every connection to the template before PostgreSQL clones it.
