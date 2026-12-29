@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+﻿import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import type { ReactNode } from "react";
@@ -24,7 +24,7 @@ test("the actual page links only to the existing inbox and contacts, never an ex
   expect(html).toContain("Un message reçu est un échange à lire.");
   expect(html).toContain('data-case-board="fixture"');
   expect([...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]))
-    .toEqual(["/admin/mailbox", "/admin/mailbox?tab=contacts"]);
+    .toEqual(["/admin/communication", "/admin/communication?tab=contacts"]);
   expect(html).toContain('aria-labelledby="inbound-link-0" aria-describedby="inbound-detail-0"');
   expect(html).toContain('aria-labelledby="inbound-link-1" aria-describedby="inbound-detail-1"');
   expect(html).toContain("sm:grid-cols-2");

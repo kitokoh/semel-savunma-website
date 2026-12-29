@@ -8,8 +8,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { communicationModels, communicationChannels, communicationLocales, getCommunicationTemplate,
   type CommunicationChannel, type CommunicationLocale, type CommunicationModel } from "@shared/admin-communication";
-import { AdminShell } from "./AdminDashboard";
-import { CommunicationWorkspaceNav } from "./CommunicationWorkspaceNav";
+import { CommunicationFrame } from "./CommunicationFrame";
 import CommunicationProcessPreview from "./CommunicationProcessPreview";
 import { playMailboxSound, unlockMailboxSound } from "./mailbox-alerts-sound";
 
@@ -178,14 +177,15 @@ const inputClass = "input mt-1 w-full";
 const button = "btn btn--primary btn--sm disabled:opacity-50";
 const quiet = "btn btn--ghost btn--sm disabled:opacity-50";
 
-export default function AdminCommunication() {
+export default function AdminCommunication({ embedded = false }: { embedded?: boolean } = {}) {
   const { locale, t } = useI18n();
   const c = copy[locale];
   const [schedulerTitle, active, inactive, notAvailable, enable, disable, approveScheduler, autoPlanLabel, autoPlanTitle,
     eventSwitch, eventPlanned, eventClaimed, eventFinished, running, probeComplete, probeInterrupted, limits] = scheduler[locale];
   const utils = trpc.useUtils();
   const search = useSearch();
-  const initialTab = new URLSearchParams(search).get("tab");
+  const params = new URLSearchParams(search);
+  const initialTab = params.get("panel") ?? params.get("tab");
   const validTab = (value: string | null): value is typeof tabs[number] | "push" | "bulletin" =>
     value === "push" || value === "bulletin" || (tabs as readonly string[]).includes(value ?? "");
   const [tab, setTab] = useState<typeof tabs[number] | "push" | "bulletin">(validTab(initialTab) ? initialTab : "models");
@@ -239,8 +239,7 @@ export default function AdminCommunication() {
     setDemo(ready && playMailboxSound() ? "ready" : "silent");
   }
 
-  return <AdminShell>
-    <CommunicationWorkspaceNav active="workflow" />
+  return <CommunicationFrame embedded={embedded} active="workflow">
     <p className="mb-4 text-sm text-paper/70">{c.intro}</p>
     <nav aria-label={t("adm.communication")} className="mb-4 flex flex-wrap gap-2">
       {tabs.map((value,index)=>{
@@ -369,5 +368,5 @@ export default function AdminCommunication() {
         {(!data.data?.sends || data.data.sends.length===0) && <li>{c.noSends}</li>}
       </ul>
     </section>}
-  </AdminShell>;
+  </CommunicationFrame>;
 }

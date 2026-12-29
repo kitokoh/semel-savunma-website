@@ -222,7 +222,7 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
             </ul>}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href="/admin/mailbox" onClick={() => { closePanel(); setFlash(0); }} className="font-semibold text-brand underline">{l.mailbox}</Link>
+            <Link href="/admin/communication" onClick={() => { closePanel(); setFlash(0); }} className="font-semibold text-brand underline">{l.mailbox}</Link>
             {count > 0 && <button type="button" className="text-slate-700 underline" onClick={markSeen}>{l.markAlerts}</button>}
             {(status === "disconnected" || status === "notConfigured") && <button type="button" className="inline-flex items-center gap-1 text-brand underline disabled:opacity-60" disabled={notices.isFetching} onClick={() => void notices.refetch()}>
               <RotateCw size={14} aria-hidden="true" />{l.refresh}
@@ -246,7 +246,7 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{open ? description : activeFlash ? `${l.received} : ${format(activeFlash)}` : ""}</div>
       {activeFlash > 0 && createPortal(<div className="fixed bottom-4 start-4 end-4 z-30 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 shadow-lg sm:start-auto sm:max-w-sm">
         <span className="font-semibold">{l.received} : {format(activeFlash)}</span>
-        <Link href="/admin/mailbox" className="ms-auto text-brand underline" onClick={() => setFlash(0)}>{l.mailbox}</Link>
+        <Link href="/admin/communication" className="ms-auto text-brand underline" onClick={() => setFlash(0)}>{l.mailbox}</Link>
         <button type="button" aria-label={l.close} onClick={() => setFlash(0)}><X size={17} aria-hidden /></button>
       </div>, document.body)}
     </div>

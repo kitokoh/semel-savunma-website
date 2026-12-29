@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowDownToLine, CheckCircle2, CircleAlert, Smartphone } from "lucide-react";
 import { AccountShell } from "./ClientDashboard";
 import { useI18n } from "@/i18n/I18nProvider";
+import { resolveMobileStoreLinks } from "@shared/public-settings";
 import { cn } from "@/lib/utils";
 
 import { apkStatus, type Availability } from "./apk-status";
@@ -22,7 +23,8 @@ function formatSize(bytes: number, locale: string) {
 }
 
 export default function ClientMobileApp() {
-  const { t, locale } = useI18n();
+  const { t, locale, settings } = useI18n();
+  const stores = resolveMobileStoreLinks(settings);
   const [availability, setAvailability] = useState<Availability>({ state: "checking" });
   const [attempt, retry] = useState(0);
 
@@ -63,7 +65,7 @@ export default function ClientMobileApp() {
               })[availability.state]}</span>
             </div>
             {availability.state === "ready" && availability.size > 0 && <p className="mt-2 ps-7 font-mono text-[0.65rem] text-white/75">{t("acc.mobileSize")}: {formatSize(availability.size, locale)}</p>}
-            <p className="mt-4 text-xs text-white/75">{t("acc.mobileAndroid")}</p>
+            {!stores.appStoreUrl && <p className="mt-4 text-xs text-white/75">{t("acc.mobileAndroid")}</p>}
           </div>
           <div className="flex flex-col gap-3 min-w-0 lg:max-w-72 lg:items-stretch">
             {availability.state === "ready" ? <a href={APK_URL} download="semel-client.apk"
@@ -71,6 +73,14 @@ export default function ClientMobileApp() {
               <ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> {t("acc.mobileDownload")}
             </a> : availability.state !== "checking" && <button type="button" onClick={() => retry(n => n + 1)}
               className="min-h-12 rounded-lg border border-white/50 px-5 text-sm font-semibold hover:bg-white/10">{t("adm.retry")}</button>}
+            {stores.playStoreUrl && <a href={stores.playStoreUrl} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/[0.06] px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4">
+              {t("acc.mobilePlayStore")}
+            </a>}
+            {stores.appStoreUrl && <a href={stores.appStoreUrl} target="_blank" rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/[0.06] px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4">
+              {t("acc.mobileAppStore")}
+            </a>}
           </div>
         </div>
         <div className="px-6 pb-6 sm:px-9 lg:px-12"><Installation /></div>

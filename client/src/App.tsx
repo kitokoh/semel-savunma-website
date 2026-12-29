@@ -60,17 +60,15 @@ const AdminOrders = lazy(() => import("./pages/admin/AdminOrders"));
 const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminCategories = lazy(() => import("./pages/admin/AdminCategories"));
 const AdminKkairis = lazy(() => import("./pages/admin/AdminKkairis"));
-const AdminMessages = lazy(() => import("./pages/admin/AdminMessages"));
+const AdminCommunicationWorkspace = lazy(() => import("./pages/admin/AdminCommunicationWorkspace"));
+const CommunicationLegacyRedirect = lazy(() => import("./pages/admin/CommunicationLegacyRedirect"));
 const AdminContent = lazy(() => import("./pages/admin/cms/AdminContent"));
 const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
 const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
 const AdminMedia = lazy(() => import("./pages/admin/cms/AdminMedia"));
 const AdminSettings = lazy(() => import("./pages/admin/cms/AdminSettings"));
 const AdminHistory = lazy(() => import("./pages/admin/cms/AdminHistory"));
-const AdminEmails = lazy(() => import("./pages/admin/AdminEmails"));
 const AdminIntegrations = lazy(() => import("./pages/admin/AdminIntegrations"));
-const AdminCommunication = lazy(() => import("./pages/admin/AdminCommunication"));
-const AdminMailbox = lazy(() => import("./pages/admin/AdminMailbox"));
 const AdminInboundRequests = lazy(() => import("./pages/admin/AdminInboundRequests"));
 const AdminDefensePartsProspecting = lazy(() => import("./pages/admin/AdminDefensePartsProspecting"));
 const AdminProspectionModule = lazy(() => import("./pages/admin/AdminProspectionModule"));
@@ -439,7 +437,7 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/messages">
           <AdminOnly>
-            <AdminMessages />
+            <CommunicationLegacyRedirect />
           </AdminOnly>
         </Route>
         <Route path="/admin/blog">
@@ -474,14 +472,14 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/emails">
           <AdminOnly>
-            <AdminEmails />
+            <CommunicationLegacyRedirect />
           </AdminOnly>
         </Route>
         <Route path="/admin/communication">
-          <AdminOnly><AdminCommunication /></AdminOnly>
+          <AdminOnly><AdminCommunicationWorkspace /></AdminOnly>
         </Route>
         <Route path="/admin/mailbox">
-          <AdminOnly><AdminMailbox /></AdminOnly>
+          <AdminOnly><CommunicationLegacyRedirect /></AdminOnly>
         </Route>
         <Route path="/admin/demandes-entrantes">
           <AdminOnly><AdminInboundRequests /></AdminOnly>

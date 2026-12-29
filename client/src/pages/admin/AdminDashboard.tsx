@@ -21,11 +21,8 @@ import {
   Image,
   LayoutDashboard,
   Mail,
-  MailOpen,
-  Inbox,
   ListChecks,
   Menu,
-  MessageSquare,
   Package,
   Plug,
   Settings,
@@ -87,10 +84,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     key: "adm.navCommunication",
     icon: Mail,
     items: [
-      { href: "/admin/mailbox", key: "adm.mailbox", icon: Inbox },
       { href: "/admin/communication", key: "adm.communicationCenter", icon: Mail },
-      { href: "/admin/emails", key: "adm.emailPreviews", icon: MailOpen },
-      { href: "/admin/messages", key: "adm.messages", icon: MessageSquare },
     ],
   },
   {

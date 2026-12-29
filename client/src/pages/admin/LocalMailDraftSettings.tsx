@@ -70,7 +70,7 @@ export default function LocalMailDraftSettings() {
         {status.isPending ? t("adm.loading") : status.isError ? copy.unavailable : status.data?.configured ? copy.ready : copy.missing}
       </p>
       <p className="mt-3 max-w-2xl text-sm text-paper/60">{copy.info}</p>
-      <Link href="/admin/mailbox" className="btn btn--ghost btn--sm mt-4">{copy.go}</Link>
+      <Link href="/admin/communication" className="btn btn--ghost btn--sm mt-4">{copy.go}</Link>
     </section>
     <section className="mt-5 border border-paper/15 bg-steel p-5">
       <h3 className="font-display text-xl text-paper">{cloud.title}</h3>

@@ -10,7 +10,7 @@ const mock = vi.hoisted(() => ({
   locale: "fr",
   labels: {} as Record<string, string>,
   labelsQuery: vi.fn(),
-  location: "/admin/mailbox",
+  location: "/admin/communication",
   role: "admin",
   logout: vi.fn(),
   setLocale: vi.fn(),
@@ -46,7 +46,7 @@ vi.mock("./AdminDefenseTedAlerts", () => ({ default: () => <button aria-label="A
 
 afterEach(() => {
   mock.locale = "fr";
-  mock.location = "/admin/mailbox";
+  mock.location = "/admin/communication";
   mock.role = "admin";
   mock.labels = {};
   mock.labelsQuery.mockClear();
@@ -61,7 +61,7 @@ test("the sticky admin row contains one page heading, activity and the Mailbox b
   expect(html.match(/<h1\b/g)).toHaveLength(1);
   const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
   expect(header).toContain("sticky top-0");
-  expect(header).toContain(DICTIONARIES.fr["adm.mailbox"]);
+  expect(header).toContain(DICTIONARIES.fr["adm.communicationCenter"]);
   expect(header).toContain('aria-label="Notifications Mailbox"');
   expect(header).toContain('aria-label="Activité récente"');
   expect(header).not.toContain(DICTIONARIES.fr["nav.logout"]);
@@ -73,7 +73,7 @@ test("the sticky admin row contains one page heading, activity and the Mailbox b
 test("the localized skip link is before navigation and targets a focusable named section on each page", () => {
   for (const locale of LOCALES) {
     mock.locale = locale;
-    for (const location of ["/admin/mailbox", "/admin/integrations"]) {
+    for (const location of ["/admin/communication", "/admin/integrations"]) {
       mock.location = location;
       const html = renderToStaticMarkup(<AdminShell><button>Page control</button></AdminShell>);
       const firstLink = html.match(/<a href="#([^"]+)"[^>]*>([^<]+)<\/a>/);
@@ -180,7 +180,7 @@ test("profile supplies a return-focus target and never suppresses the consent no
 
 
 const menuGroups = [
-  ["adm.navCommunication", "/admin/mailbox", "/admin/communication", "/admin/emails", "/admin/messages"],
+  ["adm.navCommunication", "/admin/communication"],
   ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/parcours-commercial", "/admin/talepler"],
   ["adm.navProspecting", "/admin/prospection", "/admin/prospection-pieces-detachees"],
   ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/prix"],
@@ -196,7 +196,7 @@ test("the same compact menu uses logical navigation in every language; Prospecti
     mock.locale = locale;
     const dictionary = DICTIONARIES[locale];
     const html = renderToStaticMarkup(<AdminNav />);
-    expect(hrefs(html)).toEqual(["/admin"]);
+    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([, ...routes]) => routes.length === 1).flatMap(([, ...routes]) => routes)]);
     expect(hrefs(html)).not.toContain("/admin/demandes-entrantes");
     expect(hrefs(html)).not.toContain("/admin/kkairis");
     const sections = html.match(/<section[\s\S]+?<\/section>/g) ?? [];
@@ -207,7 +207,8 @@ test("the same compact menu uses logical navigation in every language; Prospecti
       expect(headingId).toBeTruthy();
       expect(section).toContain('id="' + headingId + '"');
       expect(section).toContain(dictionary[label]);
-      expect(hrefs(section)).toEqual(defaultOpen.has(label) ? routes : []);
+      const alwaysVisible = routes.length === 1 || defaultOpen.has(label);
+      expect(hrefs(section)).toEqual(alwaysVisible ? routes : []);
       if (routes.length > 1) {
         const controlled = section.match(/aria-controls="([^"]+)"/)?.[1];
         expect(controlled).toBeTruthy();
@@ -215,7 +216,7 @@ test("the same compact menu uses logical navigation in every language; Prospecti
         expect(section).toContain('aria-expanded="' + defaultOpen.has(label) + '"');
         expect(section).toMatch(/<button type="button"/);
       }
-      expect(section).toMatch(defaultOpen.has(label) ? /<ul id="[^"]+" class=/ : /<ul id="[^"]+" hidden=""/);
+      expect(section).toMatch(alwaysVisible ? /<ul id="[^"]+" class=/ : /<ul id="[^"]+" hidden=""/);
     }
     expect(html).toContain("focus-visible:outline-2");
   }
@@ -226,7 +227,7 @@ test("a deep active route expands its own section and is visible exactly once, e
   for (const [group, ...routes] of menuGroups) {
     mock.location = routes[0] + "?fixture=1";
     const html = renderToStaticMarkup(<AdminNav />);
-    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([key]) => defaultOpen.has(key) || key === group).flatMap(([, ...groupRoutes]) => groupRoutes)]);
+    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([key, ...routes]) => defaultOpen.has(key) || key === group || routes.length === 1).flatMap(([, ...groupRoutes]) => groupRoutes)]);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     expect(html).toContain('href="' + routes[0] + '" aria-current="page"');
     routes.forEach((route) => seen.add(route));
@@ -235,13 +236,13 @@ test("a deep active route expands its own section and is visible exactly once, e
 });
 
 test("highlights only the real current route and uses its label for the top bar", () => {
-  mock.location = "/admin/emails/archive?status=local#recent";
+  mock.location = "/admin/urunler/archive?status=local#recent";
   const html = renderToStaticMarkup(<AdminShell>Dashboard fixture</AdminShell>);
-  expect(html).toContain('href="/admin/emails" aria-current="page"');
+  expect(html).toContain('href="/admin/urunler" aria-current="page"');
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-  expect(html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe(DICTIONARIES.fr["adm.emailPreviews"]);
+  expect(html.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe(DICTIONARIES.fr["adm.products"]);
   expect(html).toContain('aria-haspopup="dialog" aria-expanded="false"');
-  mock.location = "/admin/emails-archive";
+  mock.location = "/admin/urunler-archive";
   expect(renderToStaticMarkup(<AdminNav />)).not.toContain('aria-current="page"');
 });
 
