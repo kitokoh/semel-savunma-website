@@ -1737,18 +1737,19 @@ export async function listQuotesFiltered(query: { status?: string; term?: string
 /** Prix public d'une fiche : dernier tarif actif marqué `public_visible`. */
 export type PublicPrice = {
   amount: string;
+  minQty?: number | null;
   currency: string;
   validFrom: string;
   validUntil: string | null;
   sampleAmount: string | null;
 };
 
-export async function getPublicPricesByProductIds(ids: string[], onDate = new Date().toISOString().slice(0, 10)): Promise<Map<string, PublicPrice>> {
+export async function getPublicPricesByProductIds(ids: string[], onDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date())): Promise<Map<string, PublicPrice>> {
   const map = new Map<string, PublicPrice>();
   if (!ids.length) return map;
   const rows = await db.select({ productId: productPrices.productId, amount: productPrices.amount,
     currency: productPrices.currency, validFrom: productPrices.validFrom,
-    validUntil: productPrices.validUntil, sampleAmount: productPrices.sampleAmount })
+    validUntil: productPrices.validUntil, sampleAmount: productPrices.sampleAmount, minQty: productPrices.minQty })
     .from(productPrices).where(and(
       eq(productPrices.publicVisible, true), inArray(productPrices.productId, ids),
       lte(productPrices.validFrom, onDate),
@@ -1763,7 +1764,10 @@ export type ProductWithPublicPrice<T> = T & { publicPrice: PublicPrice | null };
 
 export async function withPublicPrices<T extends { id: string }>(rows: T[]): Promise<Array<ProductWithPublicPrice<T>>> {
   const prices = await getPublicPricesByProductIds(rows.map(row => row.id));
-  return rows.map(row => ({ ...row, publicPrice: prices.get(row.id) ?? null }));
+  return rows.map(row => {
+    const publicPrice = prices.get(row.id) ?? null;
+    return { ...row, ...(publicPrice?.minQty ? { minOrderQty: publicPrice.minQty } : {}), publicPrice };
+  });
 }
 
 async function attachPublicPrice<T extends { id: string }>(product: T): Promise<ProductWithPublicPrice<T>> {
@@ -1778,6 +1782,7 @@ export async function listProductPriceHistory(term?: string, limit = 300) {
     : undefined;
   return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
     nsn: products.nsn, partNumber: products.partNumber, name: products.nameFr,
+    minOrderQty: products.minOrderQty, minQty: productPrices.minQty,
     amount: productPrices.amount, currency: productPrices.currency,
     validFrom: productPrices.validFrom, validUntil: productPrices.validUntil, note: productPrices.note,
     publicVisible: productPrices.publicVisible, sampleAmount: productPrices.sampleAmount,
@@ -1787,7 +1792,7 @@ export async function listProductPriceHistory(term?: string, limit = 300) {
     .limit(Math.min(5000, Math.max(1, limit)));
 }
 
-export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; createdBy: string }) {
+export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; minQty?: number | null; createdBy: string }) {
   const code = input.productCode.trim();
   const [product] = await db.select({ id: products.id, code: products.code }).from(products)
     .where(or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code), eq(products.partNumber, code)))
@@ -1812,7 +1817,7 @@ export async function createProductPrice(input: { productCode: string; amount: s
       d.insert(productPrices).values({ productId: product.id, amount: input.amount,
         currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil || null,
         note: input.note || null, publicVisible: input.publicVisible ?? false,
-        sampleAmount: input.sampleAmount || null, createdBy: input.createdBy }).returning(),
+        sampleAmount: input.sampleAmount || null, minQty: input.minQty ?? null, createdBy: input.createdBy }).returning(),
     ]);
     return { ...rows[0], productCode: product.code };
   } catch (e) {
@@ -1822,6 +1827,26 @@ export async function createProductPrice(input: { productCode: string; amount: s
     }
     throw e;
   }
+}
+
+/**
+ * Mise à jour d'une ligne de prix existante (#186) : montant, note, quantité
+ * minimale, prix échantillon et publication explicite. La période et la devise
+ * ne sont pas modifiables ici — un changement de période passe par une nouvelle
+ * ligne afin de préserver le contrôle de chevauchement et l'historique.
+ */
+export async function updateProductPrice(id: string, patch: { amount?: string; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; minQty?: number | null }) {
+  const set: Record<string, unknown> = {};
+  if (patch.amount !== undefined) set.amount = patch.amount;
+  if (patch.note !== undefined) set.note = patch.note;
+  if (patch.publicVisible !== undefined) set.publicVisible = patch.publicVisible;
+  if (patch.sampleAmount !== undefined) set.sampleAmount = patch.sampleAmount;
+  if (patch.minQty !== undefined) set.minQty = patch.minQty;
+  if (Object.keys(set).length === 0) return null;
+  const [row] = await db.update(productPrices).set(set).where(eq(productPrices.id, id)).returning();
+  if (!row) return null;
+  const [product] = await db.select({ code: products.code }).from(products).where(eq(products.id, row.productId)).limit(1);
+  return { ...row, productCode: product?.code ?? null };
 }
 
 /** Contrainte d'exclusion PostgreSQL (23P01) : période de prix en double. */

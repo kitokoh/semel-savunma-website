@@ -124,7 +124,7 @@ const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "E
 export default function AdminProducts() {
   const { t, locale } = useI18n();
   // La recherche globale de l'accueil admin ouvre cette page avec `?q=<code>`.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(() => (params.get("q") ?? "").trim());
   const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
@@ -356,6 +356,23 @@ export default function AdminProducts() {
             <span className="ms-1 rounded-full bg-brand-soft/20 px-1.5 font-mono text-[0.625rem] text-brand-soft">{advancedFilterCount}</span>
           )}
         </button>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch(""); setStatus("all"); setImageStatus("all");
+              setMissing(""); setCategorySlug(""); setMissingField("name"); setPage(1);
+              if (params.has("q")) {
+                const next = new URLSearchParams(params);
+                next.delete("q");
+                setParams(next, { replace: true });
+              }
+            }}
+            className="btn btn--ghost btn--sm text-paper/70"
+          >
+            {t("cat.clearFilters")}
+          </button>
+        )}
         <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
       </div>
       {showFilters && (
