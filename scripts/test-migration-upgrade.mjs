@@ -400,11 +400,13 @@ try {
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
   });
-  execFileSync(process.execPath, ["--import", "tsx", "scripts/test-quote-queue.mjs"], {
-    stdio:"inherit", timeout:60000,
-    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
-      DATABASE_URL:`postgres://postgres:${password}@${address}/semel_qa` },
-  });
+  for (const fixture of ["scripts/test-catalogue-search.mjs", "scripts/test-quote-queue.mjs"]) {
+    execFileSync(process.execPath, ["--import", "tsx", fixture], {
+      stdio:"inherit", timeout:60000,
+      env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
+        DATABASE_URL:`postgres://postgres:${password}@${address}/semel_qa` },
+    });
+  }
 } finally {
   try {
     await pool?.end();
