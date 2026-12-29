@@ -742,6 +742,8 @@ export type QuoteInput = {
   quantity?: string | null;
   message: string;
   locale: string;
+  /** Identifiant d'envoi du formulaire : un rejeu ne crée qu'une demande. */
+  submissionId?: string | null;
 };
 
 /** Only canonical public references can trigger an automatic customer email. */
@@ -763,24 +765,35 @@ export async function catalogueQuoteParts(
   return items.map(item => ({ ...byCode.get(item.productCode)!, quantity:item.quantity }));
 }
 
-export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false) {
+export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false): Promise<(typeof quoteRequests.$inferSelect) & { duplicate?: boolean }> {
   const id = crypto.randomUUID();
   const values = {
     id, fullName: input.fullName, company: input.company ?? null,
     email: input.email.toLowerCase(), phone: input.phone ?? null, country: input.country ?? null,
     productCode: input.productCode ?? null, quantity: input.quantity ?? null,
     message: input.message, locale: input.locale,
+    submissionId: input.submissionId ?? null,
   };
-  if (!parts.length && !contactReceipt) {
-    const [row] = await db.insert(quoteRequests).values(values).returning();
+  try {
+    if (!parts.length && !contactReceipt) {
+      const [row] = await db.insert(quoteRequests).values(values).returning();
+      return row;
+    }
+    // Either both the request and its durable receipt exist, or neither does.
+    const [[row]] = await atomic(d => [
+      d.insert(quoteRequests).values(values).returning(),
+      d.insert(quoteMailQueue).values({ quoteId: id, items: parts }),
+    ]);
     return row;
+  } catch (error) {
+    // Un seul enregistrement par identifiant d'envoi : le second clic (ou un
+    // rejeu réseau) reçoit la demande déjà créée, sans nouvelle notification.
+    if (!input.submissionId || !isUniqueViolation(error, "quote_requests_submission_id_uq")) throw error;
+    const [existing] = await db.select().from(quoteRequests)
+      .where(eq(quoteRequests.submissionId, input.submissionId)).limit(1);
+    if (!existing) throw error;
+    return { ...existing, duplicate: true };
   }
-  // Either both the request and its durable receipt exist, or neither does.
-  const [[row]] = await atomic(d => [
-    d.insert(quoteRequests).values(values).returning(),
-    d.insert(quoteMailQueue).values({ quoteId: id, items: parts }),
-  ]);
-  return row;
 }
 
 /** Anti-spam: how many submissions this address made in the last `minutes`. */

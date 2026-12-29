@@ -420,6 +420,24 @@ describe("quotes.submit", () => {
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("TOO_MANY_REQUESTS");
   });
+
+  it("stores once and notifies once when the same submission is replayed", async () => {
+    const submissionId = "33333333-3333-4333-8333-333333333333";
+    const stored = {
+      id: "22222222-2222-4222-8222-222222222222",
+      emailSent: false,
+      createdAt: new Date("2026-12-29T00:00:00Z"),
+    };
+    const caller = makeCaller(anonymous);
+    vi.mocked(createQuote).mockResolvedValueOnce(stored as never);
+    const first = await caller.quotes.submit({ ...VALID_QUOTE, submissionId });
+    vi.mocked(createQuote).mockResolvedValueOnce({ ...stored, duplicate: true } as never);
+    const second = await caller.quotes.submit({ ...VALID_QUOTE, submissionId });
+    expect(createQuote).toHaveBeenLastCalledWith(expect.objectContaining({ submissionId }), [], false);
+    expect(sendQuoteNotification).toHaveBeenCalledOnce();
+    expect(second.reference).toBe(first.reference);
+    expect(second.emailSent).toBe(false);
+  });
 });
 
 describe("admin procedures", () => {
