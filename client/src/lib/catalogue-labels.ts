@@ -59,6 +59,18 @@ export function labelSvg(item:LabelData, logo:string) {
   ${qr}
   </svg>`;
 }
+/**
+ * Document imprimé : une seule étiquette, à la taille exacte du modèle, sans
+ * marge ni en-tête/pied de page. Le titre du document reprend le NSN vérifié
+ * (ou le code) et le modèle, pour retrouver la bonne étiquette dans la file
+ * d'impression.
+ */
+export function printPage(svg:string,item:LabelData,width:number,height:number){
+  const title=`SEMEL ${item.nsn||item.code} · ${item.template}`;
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${xml(title)}</title>
+    <style>@page{size:${width}mm ${height}mm;margin:0}html,body{margin:0;padding:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}svg{display:block}</style><body>${svg}</body></html>`;
+}
+
 export async function outputLabel(item:LabelData,print:boolean){
   const response=await fetch("/images/logo-semel-mark.png");
   if(!response.ok)throw new Error("logo");
@@ -77,6 +89,7 @@ export async function outputLabel(item:LabelData,print:boolean){
   const frame=document.createElement("iframe");
   frame.style.cssText="position:fixed;left:-10000px;top:0;border:0";
   const {width,height}=layouts[item.template];
+  const page=printPage(svg,item,width,height);
   frame.onload=async()=>{
     const doc=frame.contentDocument;
     if(!doc||!frame.contentWindow)return;
@@ -84,8 +97,7 @@ export async function outputLabel(item:LabelData,print:boolean){
     frame.contentWindow.onafterprint=()=>frame.remove();
     frame.contentWindow.print();
   };
-  frame.srcdoc=`<!doctype html><html><meta charset="utf-8"><title>SEMEL ${item.nsn}</title>
-    <style>@page{size:${width}mm ${height}mm;margin:0}body{margin:0;print-color-adjust:exact}svg{display:block}</style><body>${svg}</body></html>`;
+  frame.srcdoc=page;
   document.body.appendChild(frame);
   setTimeout(()=>frame.remove(),120000);
 }
