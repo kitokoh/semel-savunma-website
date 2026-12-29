@@ -73,7 +73,7 @@ des libellés à raccourcir à la main, pas une urgence.
 
 ### 5. Description sous 160 caractères — 28 fiches
 
-Quatre descriptions françaises sont limitées à « P/N » suivi d’une référence
+Lors du relevé initial, quatre descriptions françaises étaient limitées à « P/N » suivi d’une référence
 unique, par exemple « P/N 10922694 ». Les 24 autres descriptions courtes
 peuvent déjà contenir des caractéristiques utiles. Les conserver pendant la
 relecture. Le seuil de longueur est une aide au tri, sans garantie d’indexation.
@@ -86,11 +86,27 @@ des demandes fournisseurs déjà ouvertes (`docs/photos-fournisseurs-demandes/`,
 
 ## Ordre de travail proposé
 
-1. Proposer des descriptions pour les quatre références seules. Conserver une validation humaine avant écriture.
+1. Vérifier les références des descriptions enrichies avec le responsable catalogue avant toute reprise distante.
 2. Faire vérifier les huit préfixes et documenter avec précision chaque référence.
 3. Traiter les libellés ambigus du lot sans espace avec les responsables du catalogue.
 4. Relire les neuf noms de plus de 60 caractères et les 24 autres descriptions courtes.
 5. Vérifier le rendu du lexique dans les six langues sur les pages publiées.
+
+## Contre-vérification du 29 décembre
+
+Après le travail local sur les quatre descriptions, la requête retourne 24 textes
+français courts et aucune référence seule. Les références initiales sont à
+conserver pour rapprochement avant publication.
+
+| Code | Description initiale |
+|---|---|
+| 5945000798667 | P/N 10922694 |
+| 6645004205072 | P/N 11640392 |
+| 1015010103284 | P/N 11608338 |
+| 6110000688498 | P/N 11608361 |
+
+Le code 1015010103284 n’avait pas de P/N structuré au moment du second contrôle.
+Ne pas déduire qu’un NSN remplace une référence constructeur.
 
 ## Reproduire les contrôles locaux
 
