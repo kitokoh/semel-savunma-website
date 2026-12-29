@@ -28,16 +28,19 @@
 | `spec_fr`…`spec_uk` | 48 renseignés | Descriptif, à confronter au produit. |
 | `nsn` | vide | **À collecter** (13 chiffres ou `NNNN-NN-NNN-NNNN`). |
 | `part_number` | vide | **À collecter** (référence fabricant / P/N). |
-| `stock_code` | non extrait dans le CSV du lot | À vérifier : `STK-…` peut être un code stock et non une référence. |
-| `barcode` | non extrait dans le CSV du lot | Contrôle d'étiquette, sans valeur d'identification. |
+| `stock_code` | 48 renseignés, **identiques au `code`** | Aucune information nouvelle : recopié depuis le code, jamais une référence fabricant. |
+| `barcode` | vide sur les 48 | Contrôle d'étiquette, sans valeur d'identification. |
 | `image_key` | vide sur les 48 | **Absence de photo** constatée. |
-| `alternates` | non extrait dans le CSV du lot | Références alternatives publiées sur la fiche d'origine. |
-| `attributes` | non extrait dans le CSV du lot | Tableau technique (FSG, NIIN, INC…) de la fiche d'origine. |
+| `alternates` | vide sur les 48 (`{}`) | Aucune référence alternative publiée sur la fiche d'origine. |
+| `attributes` | renseigné sur **1 fiche** (`2AXM6SHXVF`) | FSG 53, NIIN 00-321-6095, INC 77777, date d'attribution 01/01/1963 : signal à faire confirmer par l'atelier, **pas un NSN**. |
 | `material`, `min_order_qty`, `sort_order` | renseignés ou vides selon fiche | Sans valeur d'identification. |
 
-Champs `inventory_balances` / `inventory_movements` (`lot_code`, `serial_code`,
-`location_id`) : non extraits dans le CSV du lot. À contrôler sur les fiches qui
-ont du stock, car un numéro de lot ou de série peut orienter l'atelier.
+Champs `inventory_balances` / `inventory_movements` : **aucune ligne de stock**
+rattachée aux 48 fiches (0 balance, 0 mouvement) : ni lot, ni numéro de série,
+ni emplacement à relever. La base locale ne contient d'ailleurs aucune ligne
+`inventory_balances` (0 sur 5 497 produits) : l'inventaire n'y est pas chargé,
+ce qui explique l'absence de résultat sans prouver l'absence de stock physique
+en magasin. À confirmer auprès du magasin.
 
 Le code atelier (`server/catalogue-studio.ts`) ne cherche que le NSN, le `code`
 et le `stock_code` : pour ces 48 fiches, **aucune correspondance n'est
@@ -106,7 +109,8 @@ désignation sont reprises telles quelles, sans correction.
 1. **Lecture du marquage** : comparer NSN lu et NSN déjà présent sur la fiche.
    En cas de divergence, ne rien corriger sans second document.
 2. **Forme du NSN** : 13 chiffres ou `NNNN-NN-NNN-NNNN` ; un numéro à 10 chiffres
-   n'est pas un NSN et reste en `a_confirmer`.
+   n'est pas un NSN et reste en `a_confirmer`. Un NIIN seul (`00-321-6095`)
+   n'est pas un NSN complet : il manque le code de classe (FSG).
 3. **Référence fabricant** : vérifier que la référence lue n'est pas un code
    interne (`STK-…`) ni un numéro de série.
 4. **Variante** : même pièce, même matériau, même finition ; noter tout écart
@@ -149,6 +153,9 @@ désignation sont reprises telles quelles, sans correction.
   anglais (« Jeu Plastic Akromparon Palantzou », « Gyroscope-Commande de vol …
   Jiroskoplar ») : la désignation est à confirmer par l'atelier, pas à
   réécrire d'office.
+- **NIIN partiel (`2AXM6SHXVF`)** : la fiche porte un tableau technique avec un
+  NIIN `00-321-6095` et une classe FSG 53. C'est un fragment de référence, pas
+  un NSN : à faire confirmer sur la pièce avant toute saisie.
 
 ## Bilan anonymisé (48 fiches)
 
@@ -210,17 +217,21 @@ sont ceux du catalogue public, nécessaires au rapprochement interne.
 
 - `node --test scripts/lot-h-identification.test.mjs` : 5 contrôles sur
   exemples fictifs (grille, colonnes, absence de déduction, codes STK, variantes).
-- Aucune requête base dans ce lot : la grille est un document de travail.
+- Relevé complémentaire du 2026-12-29 sur la base locale, en lecture seule
+  (`psql` dans le conteneur `messavunma-db`) : `stock_code`, `barcode`,
+  `alternates`, `attributes`, `material` et `inventory_balances` des 48 fiches.
+  Aucune écriture, aucune donnée nominative.
 
 ## Blocages
 
-- Aucune base locale accessible depuis cette session (`docker exec` et
-  `psql` ne répondent pas) : les champs `stock_code`, `barcode`, `alternates`,
-  `attributes` et l'inventaire (`inventory_balances`) **n'ont pas été extraits**
-  pour les 48 fiches. À compléter par le chef de projet ou sur la base locale
-  autorisée.
 - Aucune photo, aucun NSN et aucune référence fabricant : l'identification
   dépend entièrement de la collecte atelier. Aucun numéro n'est déduit.
+- L'inventaire de la base locale est vide (0 `inventory_balances` sur
+  5 497 produits) : l'absence de lot, de série et d'emplacement pour les 48
+  fiches ne conclut pas à l'absence de stock en magasin. À confirmer sur le
+  terrain.
+- Le seul signal technique exploitable (`2AXM6SHXVF`, NIIN `00-321-6095`,
+  FSG 53) reste un fragment à faire confirmer sur la pièce.
 - Aucun accès à la production : les chiffres sont locaux (relevé du
   2026-12-29).
 - Droits des éventuelles photos futures : à confirmer avant toute publication.
