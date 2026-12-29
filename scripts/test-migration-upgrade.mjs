@@ -395,7 +395,7 @@ try {
   await pool.end();
   pool = new pg.Pool({ ...settings, database: "postgres" });
   await pool.query("CREATE DATABASE semel_docs_test TEMPLATE semel_qa");
-  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts"], {
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts", "server/stock-bulletin-storage.test.ts"], {
     stdio:"inherit", timeout:90000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
