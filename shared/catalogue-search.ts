@@ -19,3 +19,27 @@ export function containsPattern(term: string): string {
 export function prefixPattern(term: string): string {
   return `${escapeLikeTerm(term)}%`;
 }
+
+/**
+ * Termes candidats pour une recherche de NSN.
+ *
+ * Un NSN s'écrit avec des tirets en base (`5945-00-768-7083`) mais se tape
+ * aussi sans séparateurs, avec des espaces, ou partiellement (`5945 00 768`).
+ * On ajoute donc la forme « chiffres seuls » dès que le terme contient un
+ * groupement de chiffres. Sans cela, un NSN collé ne trouve rien.
+ */
+export function searchTerms(term: string): string[] {
+  const cleaned = term.trim();
+  if (!cleaned) return [];
+  const terms = [cleaned];
+  if (/\d/.test(cleaned)) {
+    const digits = cleaned.replace(/[^0-9]/g, "");
+    if (digits.length >= 4 && digits !== cleaned) terms.push(digits);
+  }
+  return terms;
+}
+
+/** Motif « commence par » pour chacun des termes candidats. */
+export function prefixPatterns(term: string): string[] {
+  return searchTerms(term).map(prefixPattern);
+}
