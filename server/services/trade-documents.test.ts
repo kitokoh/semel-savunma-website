@@ -16,7 +16,7 @@ import {
   markShipmentDelivered,
   parcelContents,
   publishOfferValidated, publishOfferBatch, validateOffer, saveOfferDraft, resendOffer,
-  shipmentDocument,
+  shipmentDocument, sendCarrierPacking, carrierDelivery,
   getOfferPdfForCustomer,
 } from "./commercial-flow";
 vi.mock("./vds-mail", async (original) => ({
@@ -244,6 +244,25 @@ it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")(
       pdf: customer?.pdf,
       pdfFilename: customer?.fileName,
     });
+    const carrier = { actorId, shipmentId, confirmed: true as const, carrier: "Test", recipient: "logistics@example.invalid" };
+    const toCarrier = () => sendCarrierPacking(carrier);
+    const beforeCarrier = vi.mocked(submitLocal).mock.calls.length;
+    expect(await carrierDelivery(shipmentId)).toBeNull();
+    expect((await sendCarrierPacking({ ...carrier, recipient: email.toUpperCase() })).outcome).toBe("invalid");
+    expect((await sendCarrierPacking({ ...carrier, carrier: "Stale" })).outcome).toBe("invalid");
+    expect(vi.mocked(submitLocal).mock.calls).toHaveLength(beforeCarrier);
+    vi.mocked(submitLocal).mockRejectedValueOnce(Error("Offline"));
+    expect((await toCarrier()).outcome).toBe("failed");
+    expect((await sendCarrierPacking({ ...carrier, recipient: "other@example.invalid" })).outcome).toBe("locked");
+    await Promise.all([toCarrier(), toCarrier()]);
+    expect(await carrierDelivery(shipmentId)).toMatchObject({ status: "sent", recipient: carrier.recipient });
+    expect((await toCarrier()).outcome).toBe("sent");
+    expect(await deliverShipmentDocument(shipmentId)).toBe(true);
+    expect(vi.mocked(submitLocal).mock.calls).toHaveLength(beforeCarrier + 2);
+    expect(vi.mocked(submitLocal).mock.calls.at(-1)?.[0]).toMatchObject({
+      to: [carrier.recipient], pdf: customer?.pdf, pdfFilename: customer?.fileName,
+    });
+    expect(await shipmentDocument(shipmentId, { customerEmail: carrier.recipient })).toBeNull();
     const concurrent = await Promise.all([create(3), create(3)]);
     expect(concurrent.filter((s) => s.ok)).toHaveLength(1);
     const second = concurrent.find((s) => s.ok)!;

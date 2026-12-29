@@ -1,3 +1,4 @@
+import { CarrierPacking } from "./CarrierPacking";
 import { documentCopy,requestCopy,dimensionLabel,type MarkChoices } from "@shared/documentCopy";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
@@ -607,6 +608,7 @@ export default function AdminCommercialFlow() {
                               }catch{setFeedback({ok:false,text:t("adm.error")});}
                             }}>{copy.packing} · PDF</button>
                             {retryButton("packing",s.id)}
+                            {s.carrier?.trim() && <CarrierPacking shipmentId={s.id} carrier={s.carrier.trim()} />}
                           </>}
                           {s.status !== "delivered" && (
                             <button type="button" className="btn btn--ghost btn--sm"

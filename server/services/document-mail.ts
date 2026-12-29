@@ -61,11 +61,12 @@ export async function sendDocumentMail(doc: DocumentMail): Promise<Delivery> {
 // The document UUID is also the notification key. A second click, a replay
 // or delivery confirmation cannot resend a successful dispatch. Only a known
 // failure can be retried. Never release an uncertain claim after an SMTP crash.
-export async function dispatchDocument(doc: DocumentMail & { id: string; dossierId: string; orderId: string }) {
+export async function dispatchDocument(doc: DocumentMail & { id: string; dossierId: string; orderId: string; carrierCopy?: boolean }) {
+  if (doc.carrierCopy && doc.kind !== "packing") throw new Error("Packing list required");
   const table = commercialNotifications;
   const template =
     doc.kind === "packing"
-      ? "shipment_packing_list"
+      ? (doc.carrierCopy ? "shipment_carrier_packing_list" : "shipment_packing_list")
       : doc.kind === "accepted"
         ? "offer_accepted"
         : "order_proforma";
