@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'stock_api.dart';
 import 'app_flavor.dart';
+import 'dossier_notification.dart';
 
 @pragma('vm:entry-point')
 Future<void> semelFirebaseBackgroundHandler(RemoteMessage message) async {
@@ -36,6 +37,8 @@ class PushNotifications {
       GlobalKey<ScaffoldMessengerState>();
   static final ValueNotifier<RemoteMessage?> latestMessage =
       ValueNotifier<RemoteMessage?>(null);
+  static final dossierTap = DossierNotification();
+  static int _session = 0;
 
   static bool _firebaseReady = false;
   static bool _initializing = false;
@@ -48,15 +51,17 @@ class PushNotifications {
 
   static Future<void> bind(StockApi api) async {
     if (!Platform.isAndroid) return;
+    final session = ++_session;
     try {
       if (!_firebaseReady) await _initializeFirebase();
-      if (!_firebaseReady) return;
+      if (!_firebaseReady || session != _session) return;
 
       final settings = await FirebaseMessaging.instance.requestPermission(
         alert: true,
         badge: true,
         sound: true,
       );
+      if (session != _session) return;
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
         // Refus de permission : aucun appareil n'est inscrit pour ce compte.
         _api = null;
@@ -65,9 +70,11 @@ class PushNotifications {
       _api = api;
 
       await _tokenSubscription?.cancel();
+      if (session != _session) return;
       _tokenSubscription = FirebaseMessaging.instance.onRegistered.listen((
         next,
       ) {
+        if (session != _session) return;
         _token = next;
         unawaited(_remember(next));
         unawaited(_register(next));
@@ -91,18 +98,22 @@ class PushNotifications {
             }
           });
       await FirebaseMessaging.instance.register();
+      if (session != _session) return;
 
       // Reconnexion : onRegistered ne se déclenche qu'à l'inscription. Le FID
       // mémorisé localement est réinscrit au compte qui vient de se connecter
       // pour que la reconnexion reçoive de nouveau les notifications (#75).
       final remembered = await api.localPreference('push_fid');
+      if (session != _session) return;
       if (remembered != null && remembered.isNotEmpty) {
         _token = remembered;
         unawaited(_register(remembered));
       }
 
       final initial = await FirebaseMessaging.instance.getInitialMessage();
-      if (initial != null) _notify(initial, foreground: false);
+      if (initial != null && session == _session) {
+        await _notify(initial, foreground: false);
+      }
     } catch (_) {
       // Firebase availability and permission prompts must not block login.
     }
@@ -131,24 +142,25 @@ class PushNotifications {
   }
 
   /// Événements du parcours de commande (offre, proforma, facture, packing list).
-  static const orderEventKinds = {
-    'order_step',
-    'order_invoice',
-    'order_packing_list',
-  };
+  static const orderEventKinds = DossierNotification.kinds;
 
   static bool isOrderEvent(RemoteMessage message) =>
       orderEventKinds.contains(message.data['kind']);
 
-  static void _notify(RemoteMessage message, {required bool foreground}) {
+  static Future<void> _notify(RemoteMessage message, {required bool foreground}) async {
     final api = _api;
+    final session = _session;
     // Aucune session ouverte : un message destiné au compte précédent ne doit
     // ni s'afficher ni être acquitté sous un autre compte (#75).
     if (api == null) return;
     final id = message.data['dispatchId'];
-    if (api != null && appAudience == 'client' &&
-        message.data['kind'] == 'announcement' && id is String) {
-      unawaited(_report(api, id, foreground ? 'received' : 'tap'));
+    if (appAudience == 'client' && message.data['kind'] == 'announcement') {
+      if (id is! String || id.isEmpty) return;
+      final mine = await _report(api, id, foreground ? 'received' : 'tap');
+      if (!mine || session != _session || _api != api) return;
+    }
+    if (!foreground && appAudience == 'client') {
+      dossierTap.recordTap(message.data, message.messageId);
     }
     latestMessage.value = message;
     if (!foreground) return;
@@ -164,12 +176,14 @@ class PushNotifications {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
-  static Future<void> _report(StockApi api, String id, String event) async {
+  static Future<bool> _report(StockApi api, String id, String event) async {
     try {
-      await api.call('clientPush.acknowledge',
+      final acknowledged = await api.call('clientPush.acknowledge',
           mutation: true, input: {'id': id, 'event': event});
+      return acknowledged == true;
     } catch (_) {
       // Offline receipts remain unconfirmed. Do not replay under another account.
+      return false;
     }
   }
 
@@ -197,10 +211,12 @@ class PushNotifications {
   }
 
   static Future<void> unbind(StockApi api) async {
+    _session++;
+    _api = null;
+    dossierTap.clear();
     final token = _token;
     await _tokenSubscription?.cancel();
     _tokenSubscription = null;
-    _api = null;
     // Le message du compte précédent ne doit plus apparaître après la
     // déconnexion ni être repris par le compte suivant (#75).
     latestMessage.value = null;

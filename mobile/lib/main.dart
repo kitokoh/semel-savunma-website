@@ -4182,6 +4182,7 @@ class _ClientHomeState extends State<ClientHome> {
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> quotes = [];
   List<Map<String, dynamic>> commercialDossiers = [];
+  int _loadVersion = 0;
   int unreadNotifications = 0;
   bool loading = true;
   String? error;
@@ -4202,6 +4203,7 @@ class _ClientHomeState extends State<ClientHome> {
   }
 
   Future<void> load() async {
+    final version = ++_loadVersion;
     setState(() {
       loading = true;
       error = null;
@@ -4222,7 +4224,7 @@ class _ClientHomeState extends State<ClientHome> {
             .call('clientPush.inbox')
             .catchError((Object _) => <dynamic>[]),
       ]);
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       List<Map<String, dynamic>> rows(dynamic raw) => (raw as List? ?? const [])
           .whereType<Map>()
           .map((v) => Map<String, dynamic>.from(v))
@@ -4236,8 +4238,10 @@ class _ClientHomeState extends State<ClientHome> {
             .length;
         loading = false;
       });
+      final target = PushNotifications.dossierTap.consume(commercialDossiers);
+      if (target != null) unawaited(_openDossier(target));
     } catch (e) {
-      if (mounted)
+      if (mounted && version == _loadVersion)
         setState(() {
           loading = false;
           error = e.toString();
