@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useParams } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { Brand } from "@/components/SiteHeader";
+import {documentCopy,type SigningImages as Images} from "@shared/documentCopy";
+import {SigningImages} from "@/components/SigningImages";
 import { useI18n } from "@/i18n/I18nProvider";
 
 /**
@@ -11,7 +13,9 @@ import { useI18n } from "@/i18n/I18nProvider";
 export default function CommercialOfferDecision() {
   const params = useParams<{ token: string }>();
   const token = params.token ?? "";
-  const { t } = useI18n();
+  const { t,locale } = useI18n();
+  const [marks,setMarks]=useState<{id:string;images:Images}>();
+  const [reading,setReading]=useState(false);
   const [name, setName] = useState("");
   const [reason, setReason] = useState("");
   const [revisionMessage, setRevisionMessage] = useState("");
@@ -121,11 +125,15 @@ export default function CommercialOfferDecision() {
           </div>
 
           {mode === "accept" && (
-            <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (!canAccept) return; setError(null); accept.mutate({ token, name }); }}>
+            <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (!canAccept||reading) return; setError(null); accept.mutate({ token, name,...(d.offer.requestCustomerMark&&marks?.id===d.offer.id?{images:marks.images}:{}) }); }}>
               <label className="text-xs text-paper/60">{t("cf.yourName")}
                 <input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} className="input mt-1 w-full border-paper/20 bg-ink text-paper" />
               </label>
-              <button type="submit" disabled={!canAccept} className="btn btn--primary">{t("cf.accept")}</button>
+              {d.offer.requestCustomerMark&&<>
+                <p className="text-sm">{documentCopy(locale).optional}</p>
+                <SigningImages value={marks?.id===d.offer.id?marks.images:{}} onChange={images=>setMarks({id:d.offer.id,images})} onBusy={setReading}/>
+              </>}
+              <button type="submit" disabled={!canAccept||reading} className="btn btn--primary">{t("cf.accept")}</button>
             </form>
           )}
           {mode === "decline" && (

@@ -1,3 +1,5 @@
+import { documentCopy, type SigningImages as Images } from "@shared/documentCopy";
+import { SigningImages } from "@/components/SigningImages";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -15,6 +17,7 @@ type Offer = {
   subtotal: string; shippingAmount?: string | null; taxAmount?: string | null; total: string;
   validUntil?: string | null; customerMessage?: string | null; sentAt?: string | Date | null;
   acceptedAt?: string | Date | null; declinedAt?: string | Date | null; hasPdf?: boolean;
+  requestCustomerMark?:boolean;hasAcceptedPdf?:boolean;
   lines?: OfferLine[];
 };
 type OrderLine = {
@@ -23,6 +26,7 @@ type OrderLine = {
   shippedQuantity: number; deliveredQuantity: number; targetDate?: string | null; actualDate?: string | null;
 };
 type Shipment = {
+  hasPackingList?:boolean;
   id: string; carrier?: string | null; trackingNumber?: string | null; shippedAt?: string | Date | null;
   deliveredAt?: string | Date | null; status: string; proofReference?: string | null; createdAt?: string | Date | null;
   lines?: { orderLineId: string; productCode: string; productName: string; quantity: number }[];
@@ -203,6 +207,9 @@ function money(value: string | number | null | undefined, currency: string) {
 
 export default function ClientDossierDetail() {
   const { t, locale } = useI18n();
+  const tradeText=documentCopy(locale);
+  const [marks,setMarks]=useState<{id:string;images:Images}>();
+  const [reading,setReading]=useState(false);
   const L = copy[locale as keyof typeof copy] ?? copy.en;
   const params = useParams<{ id: string }>();
   const utils = trpc.useUtils();
@@ -236,6 +243,7 @@ export default function ClientDossierDetail() {
     setActionError(error.message || t("adm.error"));
   };
   const onDone = () => {
+    setMarks(undefined);
     setActionError(null);
     setActionSaved(true);
     setDecision(null);
@@ -419,6 +427,8 @@ export default function ClientDossierDetail() {
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusPill status={latest.status} />
                   {expired && latest.status === "published" && <StatusPill status="expired" />}
+                  {latest.hasAcceptedPdf&&<button type="button" className="btn btn--primary btn--sm"
+                    onClick={()=>void downloadPdf(()=>utils.commercialFlow.offerPdfMine.fetch({offerId:latest.id,accepted:true}),latest.number+"-accepted.pdf")}>{tradeText.accepted} · PDF</button>}
                   {latest.hasPdf && (
                     <button type="button" onClick={() => void downloadOffer(latest)} className="btn btn--ghost btn--sm text-ink">
                       {L.offerPdf}
@@ -456,10 +466,15 @@ export default function ClientDossierDetail() {
                   {decision === "accept" && hasRetainedLines && (
                     <div className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
                       <p className="text-sm text-ink">{L.acceptHint}</p>
+                      {latest.requestCustomerMark&&<>
+                        <p className="my-2 text-xs text-muted-foreground">{tradeText.optional}</p>
+                        <SigningImages value={marks?.id===latest.id?marks.images:{}}
+                          onChange={images=>setMarks({id:latest.id,images})} onBusy={setReading}/>
+                      </>}
                       <button
                         type="button"
-                        disabled={accept.isPending}
-                        onClick={() => accept.mutate({ offerId: latest.id })}
+                        disabled={accept.isPending||reading}
+                        onClick={() => accept.mutate({ offerId: latest.id,...(latest.requestCustomerMark&&marks?.id===latest.id?{images:marks.images}:{}) })}
                         className="btn btn--primary btn--sm mt-3"
                       >
                         {accept.isPending ? t("acc.submitting") : t("cf.accept")}
@@ -531,6 +546,8 @@ export default function ClientDossierDetail() {
                       </span>
                       <span className="flex flex-wrap items-center gap-2">
                         <StatusPill status={offer.status} />
+                        {offer.hasAcceptedPdf&&<button className="btn btn--primary btn--sm" type="button"
+                          onClick={()=>void downloadPdf(()=>utils.commercialFlow.offerPdfMine.fetch({offerId:offer.id,accepted:true}),offer.number+"-accepted.pdf")}>{tradeText.accepted} · PDF</button>}
                         {offer.hasPdf && (
                           <button type="button" onClick={() => void downloadOffer(offer)} className="btn btn--ghost btn--sm text-ink">
                             {t("cf.downloadPdf")}
@@ -651,6 +668,10 @@ export default function ClientDossierDetail() {
                           </div>
                           <StatusPill status={shipment.status} />
                         </div>
+                        {shipment.hasPackingList&&<button type="button" className="btn btn--ghost btn--sm my-2"
+                          onClick={()=>void downloadPdf(()=>utils.commercialFlow.packingListPdfMine.fetch({shipmentId:shipment.id}),"packing-list.pdf")}>
+                          {tradeText.packing} · PDF
+                        </button>}
                         {shipment.status in L.shipmentStatus && (
                           <p className="mt-1 text-xs text-muted-foreground">{L.shipmentStatus[shipment.status as keyof typeof L.shipmentStatus]}</p>
                         )}
