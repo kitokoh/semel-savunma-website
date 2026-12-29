@@ -26,7 +26,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'orderStarted': 'Commande en cours d’exécution',
     'orderStartedHint': 'La commande a démarré son exécution. La livraison et la facturation seront confirmées séparément.',
     'progress': 'Progression', 'actualDate': 'Date réalisée', 'dateHistory': 'Historique des dates',
-    'noDateHistory': 'Aucun changement de date.', 'proof': 'Preuve / photo', 'shipmentContents': 'Contenu du colis',
+    'noDateHistory': 'Aucun changement de date.', 'proof': 'Preuve / photo', 'packingList': 'Liste de colisage', 'shipmentContents': 'Contenu du colis',
     'proformas': 'Proformas', 'timeline': 'Historique du dossier', 'noEvents': 'Aucun événement enregistré.',
     'notFound': 'Dossier introuvable.', 'subtotal': 'Sous-total', 'dateChange': 'Nouvelle date',
     'declineTitle': 'Refuser l’offre', 'revisionTitle': 'Demander une révision', 'noShipments': 'Aucune expédition pour le moment.',
@@ -57,7 +57,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'orderStarted': 'Order being executed',
     'orderStartedHint': 'The order has started its execution. Delivery and invoicing will be confirmed separately.',
     'progress': 'Progress', 'actualDate': 'Actual date', 'dateHistory': 'Date history',
-    'noDateHistory': 'No date change.', 'proof': 'Proof / photo', 'shipmentContents': 'Shipment contents',
+    'noDateHistory': 'No date change.', 'proof': 'Proof / photo', 'packingList': 'Packing list', 'shipmentContents': 'Shipment contents',
     'proformas': 'Proformas', 'timeline': 'Dossier history', 'noEvents': 'No events recorded.',
     'notFound': 'Dossier not found.', 'subtotal': 'Subtotal', 'dateChange': 'New date',
     'declineTitle': 'Decline offer', 'revisionTitle': 'Request a revision', 'noShipments': 'No shipment yet.',
@@ -88,7 +88,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'orderStarted': 'Sipariş uygulanıyor',
     'orderStartedHint': 'Sipariş uygulamaya başladı. Teslimat ve faturalandırma ayrıca teyit edilecek.',
     'progress': 'İlerleme', 'actualDate': 'Gerçekleşen tarih', 'dateHistory': 'Tarih geçmişi',
-    'noDateHistory': 'Tarih değişikliği yok.', 'proof': 'Kanıt / fotoğraf', 'shipmentContents': 'Koli içeriği',
+    'noDateHistory': 'Tarih değişikliği yok.', 'proof': 'Kanıt / fotoğraf', 'packingList': 'Paketleme listesi', 'shipmentContents': 'Koli içeriği',
     'proformas': 'Proformalar', 'timeline': 'Dosya geçmişi', 'noEvents': 'Kayıtlı olay yok.',
     'notFound': 'Dosya bulunamadı.', 'subtotal': 'Ara toplam', 'dateChange': 'Yeni tarih',
     'declineTitle': 'Teklifi reddet', 'revisionTitle': 'Revizyon iste', 'noShipments': 'Henüz sevkiyat yok.',
@@ -119,7 +119,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'orderStarted': 'Замовлення виконується',
     'orderStartedHint': 'Замовлення передано у виконання. Доставку та виставлення рахунку буде підтверджено окремо.',
     'progress': 'Хід виконання', 'actualDate': 'Фактична дата', 'dateHistory': 'Історія дат',
-    'noDateHistory': 'Змін дати немає.', 'proof': 'Підтвердження / фото', 'shipmentContents': 'Вміст відправлення',
+    'noDateHistory': 'Змін дати немає.', 'proof': 'Підтвердження / фото', 'packingList': 'Пакувальний лист', 'shipmentContents': 'Вміст відправлення',
     'proformas': 'Проформи', 'timeline': 'Історія справи', 'noEvents': 'Подій не зареєстровано.',
     'notFound': 'Справу не знайдено.', 'subtotal': 'Проміжний підсумок', 'dateChange': 'Нова дата',
     'declineTitle': 'Відхилити пропозицію', 'revisionTitle': 'Запросити зміни', 'noShipments': 'Відправлень поки немає.',
@@ -150,7 +150,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'orderStarted': 'الطلب قيد التنفيذ',
     'orderStartedHint': 'بدأ تنفيذ الطلب. سيتم تأكيد التسليم والفوترة بشكل منفصل.',
     'progress': 'التقدم', 'actualDate': 'التاريخ الفعلي', 'dateHistory': 'سجل المواعيد',
-    'noDateHistory': 'لا تغيير في الموعد.', 'proof': 'إثبات / صورة', 'shipmentContents': 'محتويات الشحنة',
+    'noDateHistory': 'لا تغيير في الموعد.', 'proof': 'إثبات / صورة', 'packingList': 'قائمة التعبئة', 'shipmentContents': 'محتويات الشحنة',
     'proformas': 'الفواتير المبدئية', 'timeline': 'سجل الملف', 'noEvents': 'لا توجد أحداث مسجلة.',
     'notFound': 'الملف غير موجود.', 'subtotal': 'المجموع الفرعي', 'dateChange': 'موعد جديد',
     'declineTitle': 'رفض العرض', 'revisionTitle': 'طلب مراجعة', 'noShipments': 'لا توجد شحنات بعد.',
@@ -181,7 +181,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'orderStarted': 'Заказ выполняется',
     'orderStartedHint': 'Заказ передан в исполнение. Доставка и выставление счёта будут подтверждены отдельно.',
     'progress': 'Ход выполнения', 'actualDate': 'Фактическая дата', 'dateHistory': 'История дат',
-    'noDateHistory': 'Изменений даты нет.', 'proof': 'Подтверждение / фото', 'shipmentContents': 'Содержимое отправления',
+    'noDateHistory': 'Изменений даты нет.', 'proof': 'Подтверждение / фото', 'packingList': 'Упаковочный лист', 'shipmentContents': 'Содержимое отправления',
     'proformas': 'Проформы', 'timeline': 'История дела', 'noEvents': 'События не зарегистрированы.',
     'notFound': 'Дело не найдено.', 'subtotal': 'Подытог', 'dateChange': 'Новая дата',
     'declineTitle': 'Отклонить предложение', 'revisionTitle': 'Запросить изменение', 'noShipments': 'Отправлений пока нет.',
@@ -364,26 +364,42 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     }
   }
 
+  bool _sharing = false;
+
   Future<void> _downloadPdf(
     String procedure,
     Map<String, dynamic> input,
     String fallbackName,
   ) async {
+    if (_sharing) return;
+    _sharing = true;
+    final api = widget.api;
+    final dossierId = widget.dossierId;
     final c = portalStrings(AppStrings.of(context).locale);
+    bool current() => mounted && identical(widget.api, api) &&
+        widget.dossierId == dossierId && (ModalRoute.of(context)?.isCurrent ?? true);
     try {
-      final raw = await widget.api.call(procedure, input: input);
-      final pdf = raw is Map ? raw['pdf']?.toString() : null;
-      if (pdf == null || pdf.isEmpty) throw Exception('missing pdf');
-      final name = raw is Map && raw['fileName'] != null
-          ? raw['fileName'].toString()
+      final raw = await api.call(procedure, input: input);
+      if (!current()) return;
+      if (raw is! Map || raw['pdf'] is! String) throw const FormatException();
+      final bytes = base64Decode(raw['pdf'] as String);
+      if (bytes.length < 8 || String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+        throw const FormatException();
+      }
+      final name = raw['fileName'];
+      final safeName = name is String &&
+              RegExp(r'^[a-zA-Z0-9_-]{1,180}\.pdf$', caseSensitive: false).hasMatch(name)
+          ? name
           : fallbackName;
-      await Printing.sharePdf(bytes: base64Decode(pdf), filename: name);
+      await Printing.sharePdf(bytes: bytes, filename: safeName);
     } catch (_) {
-      if (mounted) {
+      if (mounted && current()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(c['error']!)),
         );
       }
+    } finally {
+      _sharing = false;
     }
   }
 
@@ -953,6 +969,18 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
             '${shipment['deliveredAt'] != null ? ' · ${c['delivered']} ${_fmtDate(shipment['deliveredAt'])}' : ''}',
             style: const TextStyle(fontSize: 11, color: _muted),
           ),
+          if (shipment['hasPackingList'] == true) ...[
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              onPressed: () => _downloadPdf(
+                'commercialFlow.packingListPdfMine',
+                {'shipmentId': shipment['id']},
+                'packing-list.pdf',
+              ),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: Text('${c['packingList']} · PDF'),
+            ),
+          ],
           if (proof != null && proof.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text('${c['proof']} : $proof', style: const TextStyle(fontSize: 11, color: _ink)),
