@@ -1,51 +1,38 @@
-# Recette 79 — Stock hors ligne et double reconnexion (lot J)
+# Stock hors ligne et double reconnexion (#79)
 
-Révision testée : `4188d1af` (base de la branche `qa/79-stock-offline`).
+## Résultats de la revue du 29 décembre 2026
 
-## Ce qui a été fait
+| Contrôle | Résultat | Portée |
+|---|---|---|
+| File Flutter | Les 21 cas de la file passent. Une entrée et une sortie sont conservées localement, puis la file revient à zéro. Un second passage et une nouvelle instance ne renvoient aucun mouvement déjà confirmé. | API simulée, sans preuve de solde serveur. |
+| Écriture PostgreSQL 17 | Une entrée de 10 suivie d’une sortie de 4 laisse 6 unités. Les deux identifiants sont rejoués après deux reconnexions indépendantes. Le solde reste à 6 et le journal à deux lignes. | Fonction SQL de stock sur base temporaire avec des connexions réelles. |
+| Recherche et pagination | 206 soldes de test. La référence cible est absente des 200 premiers et présente dans les 6 suivants. Les deux pages contiennent 206 identifiants distincts. | Fonctions de lecture serveur. |
+| Identifiants | La même pièce est retrouvée par code, référence fabricant, référence alternative, valeur du code-barres, code stock, NSN et emplacement. Le solde, l’emplacement et la clé de l’image correspondent. | Le test utilise les valeurs textuelles, sans lecture optique. |
+| Fiche sans mouvement | La référence existe au catalogue avec sa clé d’image et ne génère aucun faux solde. | Aucune photo réelle n’est téléchargée par cette vérification. |
+| Série, lot, transfert et refus | La reprise des opérations conserve les numéros de série et emplacements. Une sortie supérieure au stock est refusée sans ligne de mouvement supplémentaire. | Deux historiques de migration PostgreSQL, de 58 à 138 entrées. |
 
-Ajout de deux cas au test existant `mobile/test/queue_test.dart` :
+## Reproduire
 
-1. **Deux reconnexions successives** — une entrée et une sortie enregistrées
-   hors ligne (2 mouvements en attente), puis `syncOperations()` deux fois de
-   suite : la file revient à zéro, la seconde reconnexion ne renvoie rien, et
-   chaque identifiant d'opération n'est appliqué qu'une fois.
-2. **Redémarrage entre les deux reconnexions** — même scénario avec une
-   nouvelle instance de l'application (comme un redémarrage du téléphone) :
-   les deux mouvements partent au premier retour du réseau, rien ne repart au
-   second.
+1. Depuis `mobile`, avec les dépendances installées, exécuter
+   `flutter test --no-pub test/queue_test.dart`.
+2. Depuis la racine, avec Docker et les dépendances du dépôt, exécuter
+   `node scripts/test-migration-upgrade.mjs`. Ce programme crée son propre
+   conteneur temporaire PostgreSQL, lance `scripts/test-inventory-replay.mjs`
+   après les autres scénarios puis arrête le conteneur.
+3. Vérifier que la commande termine avec le code zéro et que le bilan
+   contient « Stock #79 OK ». Ne fournir aucune adresse de base réelle.
 
-Le point de non-doublon est l'`operationId` (UUID généré au moment de la
-saisie) : le serveur applique un mouvement par identifiant, la file ne
-réémet jamais un identifiant déjà confirmé.
+## À jouer sur téléphone de test
 
-## Ce qui n'a pas pu être exécuté ici
+Les tests de file et de base sont complémentaires. La coupure du réseau
+mobile, le redémarrage physique et le parcours complet sur téléphone
+restent à valider. Sur une base de test autorisée, utiliser les deux
+profils opérateur et lecteur. Vérifier le défilement, la recherche et
+l’affichage de la bonne photo. Scanner l’étiquette physique et comparer
+la fiche à celle obtenue par saisie. Vérifier la création et la modification
+avec photo et vidéo, depuis la caméra puis depuis la galerie.
 
-Le dépôt contient l'application Flutter (`mobile/`), mais `flutter test` n'a
-pas pu être lancé dans cet environnement : le lanceur Linux de Flutter refuse
-le shell fourni (`bad substitution`) et le lanceur Windows réclame `pwsh`, absent.
-Les deux cas ajoutés suivent exactement le style et l'API des tests voisins
-(`TestApi`, `syncOperations`, `pendingOperations`, `applied`), mais **ils n'ont
-pas été exécutés**. Commande à lancer sur un poste équipé :
-
-```bash
-cd mobile
-flutter test test/queue_test.dart
-```
-
-## Recette sur appareil (à faire, non faite ici)
-
-1. Compte et base de test avec plus de 200 soldes.
-2. Rechercher une pièce sans mouvement et une pièce hors première page ;
-   vérifier photo, emplacement et scan.
-3. Couper le réseau, enregistrer une entrée et une sortie.
-4. Relancer l'application, reconnecter deux fois.
-5. Prouver : zéro mouvement en attente, solde modifié une seule fois.
-
-## Blocages
-
-- Exécution des tests Flutter impossible dans cet environnement (ni `pwsh`, ni
-  shell compatible avec le lanceur Flutter). Aucune preuve d'exécution n'est
-  donc fournie pour les deux cas ajoutés.
-- La coupure réseau réelle et le solde réel exigent un appareil et la base de
-  test : non réalisables ici, aucune donnée personnelle.
+Passer hors ligne, enregistrer une entrée et une sortie, relancer, puis
+reconnecter deux fois. Comparer le solde et le journal avant et après.
+Ne jamais effacer une file locale contenant des opérations en attente.
+Noter la version et les résultats sans identifiant personnel.
