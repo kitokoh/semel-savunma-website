@@ -321,6 +321,8 @@ try {
     INSERT INTO description_qa.products(id, code, name_tr, active, spec_ar)
       VALUES (gen_random_uuid(), 'QA-A', 'Sample A', true, 'Manual'),
              (gen_random_uuid(), 'QA-B', 'Sample B', true, NULL);
+    INSERT INTO description_qa.products(id, code, name_tr, active, spec_ar, spec_fr, spec_tr, part_number, nsn)
+      VALUES (gen_random_uuid(), 'QA-C', 'Sample C', true, 'Transmission', 'P/N 123456', 'P/N 999999', '123456', '5945-00-079-8667');
     CREATE FUNCTION description_qa.edit_second() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       UPDATE description_qa.products SET spec_en='Edited meanwhile' WHERE code='QA-B';
@@ -329,8 +331,8 @@ try {
     CREATE TRIGGER edit_second AFTER UPDATE ON description_qa.products
       FOR EACH ROW WHEN (NEW.code='QA-A') EXECUTE FUNCTION description_qa.edit_second();
   `);
-  const runDescriptions = (flag) => execFileSync(process.execPath,
-    ["--import", import.meta.resolve("tsx"), resolve("scripts/decrire-fiches.ts"), flag], {
+  const runDescriptions = (...flags) => execFileSync(process.execPath,
+    ["--import", import.meta.resolve("tsx"), resolve("scripts/decrire-fiches.ts"), ...flags], {
       // The application loads .env from cwd. Keep it in the empty QA workspace.
       cwd: folder, stdio: "pipe", timeout: 60000,
       env: { ...process.env, NODE_ENV: "test", DB_DRIVER: "tcp", VDS_MAIL_ENABLED: "false",
@@ -351,12 +353,36 @@ try {
   const [,recovered] = await sample();
   assert.equal(recovered.spec_en, "Edited meanwhile");
   assert.ok(recovered.spec_ar && recovered.spec_ru && recovered.spec_uk);
+  const readReference = async () => (await pool.query(
+    "SELECT spec_fr,spec_ar,spec_tr FROM description_qa.products WHERE code='QA-C'",
+  )).rows[0];
+  const original = {spec_fr:"P/N 123456",spec_ar:"Transmission",spec_tr:"P/N 999999"};
+  assert.deepEqual(await readReference(), original);
+  runDescriptions("--rapport","--references");
+  assert.deepEqual(await readReference(), original);
+  runDescriptions("--apply","--references");
+  const revised = await readReference();
+  assert.match(revised.spec_fr, /Sample C.*P\/N 123456/);
+  assert.equal(revised.spec_tr, original.spec_tr);
+  assert.equal(revised.spec_ar, original.spec_ar);
   console.log("Description updates OK: report, concurrent edit, existing text and retry.");
-  execFileSync(process.execPath, ["--import", "tsx", "scripts/test-quote-queue.mjs"], {
-    stdio:"inherit", timeout:60000,
-    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
-      DATABASE_URL:`postgres://postgres:${password}@${address}/semel_qa` },
+  // Exercise real approval, replay and packing-list transactions on an isolated
+  // clone. Close every connection to the template before PostgreSQL clones it.
+  await pool.end();
+  pool = new pg.Pool({ ...settings, database: "postgres" });
+  await pool.query("CREATE DATABASE semel_docs_test TEMPLATE semel_qa");
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts"], {
+    stdio:"inherit", timeout:90000,
+    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1",
+      JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
   });
+  for (const fixture of ["scripts/test-catalogue-search.mjs", "scripts/test-quote-queue.mjs"]) {
+    execFileSync(process.execPath, ["--import", "tsx", fixture], {
+      stdio:"inherit", timeout:60000,
+      env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
+        DATABASE_URL:`postgres://postgres:${password}@${address}/semel_qa` },
+    });
+  }
 } finally {
   try {
     await pool?.end();
