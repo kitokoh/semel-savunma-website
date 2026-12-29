@@ -1,12 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DICTIONARIES, LOCALES } from "../../client/src/i18n/dictionary";
 import { db } from "../_core/db";
 import { sendQuoteNotification } from "./email";
 import { deliverNextQuote, quoteMessage } from "./quote-mail";
 import { prepareMail, validPdf, validXlsx } from "./vds-mail";
 
 // Réglages de messagerie lus par mailPreferences/deliverNextQuote : aucun réglage
-// stocké, on retombe sur les valeurs par défaut bornées.
-vi.mock("../cms", () => ({ readStoredSettings: vi.fn(async () => ({})) }));
+// stocké, on retombe sur les valeurs par défaut bornées. Le reste du module cms
+// (LOCALES, listes de contenu) est laissé réel : routers.ts en dépend au chargement.
+vi.mock("../cms", async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return { ...actual, readStoredSettings: vi.fn(async () => ({})) };
+});
 
 // Données anonymisées : aucune identité réelle, aucune donnée client.
 const quoteId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -178,3 +183,41 @@ describe("validation des pièces jointes (#193)", () => {
       .toThrow("PDF incorrect");
   });
 });
+
+// ── Formulaire Contact : libellés des six langues et consentement ────────────
+// Le rendu réel de la page est couvert par la recette navigateur ; ici on fige
+// le socle qui ne doit jamais manquer à une locale, sans jsdom ni navigateur.
+describe("libellés du formulaire Contact — six langues (#193)", () => {
+  const formKeys = [
+    "con.submit", "con.sending", "con.reset", "con.required", "con.errorGeneric",
+    "con.successBody", "con.successRef", "con.successStored", "con.successMailed",
+    "con.name", "con.email", "con.message", "con.productCode", "con.quantity",
+    "con.country", "con.company", "con.phone",
+  ] as const;
+
+  it.each(LOCALES)("complète les 17 libellés du formulaire en %s", (locale) => {
+    const dictionary = DICTIONARIES[locale] as Record<string, string>;
+    for (const key of formKeys) {
+      expect(dictionary[key], `${locale} · ${key}`).toBeTruthy();
+      expect(dictionary[key].trim().length, `${locale} · ${key}`).toBeGreaterThan(0);
+    }
+  });
+
+  it("n'écrit jamais le français par défaut dans une autre locale", () => {
+    const french = DICTIONARIES.fr as Record<string, string>;
+    // « con.email » s'écrit « E-mail » en français comme en anglais et en russe :
+    // l'identité de ces langues est légitime, toute autre ne l'est pas.
+    const identicalByDesign: Array<[string, string]> = [
+      ["en", "con.email"],
+      ["ru", "con.email"],
+    ];
+    for (const locale of LOCALES.filter((l) => l !== "fr")) {
+      const dictionary = DICTIONARIES[locale] as Record<string, string>;
+      const copied = formKeys.filter(
+        (k) => dictionary[k] === french[k] && !identicalByDesign.some(([l, key]) => l === locale && key === k),
+      );
+      expect(copied, `${locale} recopie le français`).toEqual([]);
+    }
+  });
+});
+
