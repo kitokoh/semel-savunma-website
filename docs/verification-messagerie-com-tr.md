@@ -97,4 +97,6 @@ Contrôle depuis le poste Windows, sans authentification ni envoi :
 - SMTP 465 : connexion TLS 1.2 et validation du certificat réussies ; dialogue EHLO/QUIT Postfix réussi avec annonce AUTH PLAIN/LOGIN sous TLS. Certificat valide jusqu'au 17 mars 2027.
 - SMTP 587 : expiration de la connexion depuis ce poste ; ne pas en déduire une panne générale. Le port 465 avec TLS implicite est le réglage documenté.
 
+- HTTPS : le sous-domaine webmail échoue encore lors de la négociation TLS ; le domaine mail renvoie HTTP 404. La page de messagerie intégrée en français répond HTTP 200, ce qui ne prouve pas une session administrateur authentifiée.
+
 Ce contrôle actualise les observations historiques sur les ports 465 et 993. Il ne vérifie pas les mots de passe, la remise de courriel, les en-têtes d'authentification d'un message livré ou une interface webmail indépendante. Aucun changement de DNS, pare-feu, compte ou configuration de production. Ne pas relancer l'installation sur le seul fondement des anciens délais d'attente.
