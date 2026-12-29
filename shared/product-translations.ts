@@ -54,9 +54,8 @@ export function isPublishable(input: PublishableInput): { ok: boolean; missing: 
   if (!input.code?.trim()) missing.push("code");
   if (!input.nsn?.trim()) missing.push("nsn");
   if (!input.imageKey?.trim()) missing.push("image");
-  const hasName = LOCALES.some((locale) => Boolean(valueOf(input, locale, "name")));
-  const hasSpec = LOCALES.some((locale) => Boolean(valueOf(input, locale, "spec")));
-  if (!hasName) missing.push("name");
-  if (!hasSpec) missing.push("spec");
+  for (const { locale, fields } of missingTranslations(input)) {
+    for (const field of fields) missing.push(`${field}:${locale}`);
+  }
   return { ok: missing.length === 0, missing };
 }

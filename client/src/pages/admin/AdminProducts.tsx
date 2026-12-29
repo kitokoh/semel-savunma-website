@@ -681,8 +681,8 @@ export default function AdminProducts() {
                     <span className={cn("font-mono text-[0.625rem] uppercase", p.active ? "text-emerald-300" : "text-paper/35")}>
                       {p.active ? t("adm.active") : t("adm.inactive")}
                     </span>
-                    {!isPublishable({ code: p.code, nsn: p.nsn, imageKey: p.imageKey, nameTr: p.nameTr, nameFr: p.nameFr, nameEn: p.nameEn, nameAr: p.nameAr, nameRu: p.nameRu, nameUk: p.nameUk, specTr: p.specTr, specFr: p.specFr, specEn: p.specEn, specAr: p.specAr, specRu: p.specRu, specUk: p.specUk }).ok && (
-                      <span className="ml-2 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[0.5625rem] text-amber-200">
+                    {!isPublishable(p).ok && (
+                      <span className="ms-2 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[0.5625rem] text-amber-200">
                         {t("adm.incomplete")}
                       </span>
                     )}

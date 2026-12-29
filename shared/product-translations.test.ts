@@ -26,17 +26,23 @@ describe("product translations", () => {
     expect(hasAllNames({ nameTr: "a" })).toBe(false);
   });
 
-  it("publishable only with code, nsn, image and turkish designation/description", () => {
+  it("requires code, NSN, photo and a complete name and description in each language", () => {
     const base = {
       code: "STK-1",
       nsn: "1234-56-789-0123",
       imageKey: "/img.jpg",
       nameTr: "Filtre",
       specTr: "Description",
+      nameFr: "Filtre", specFr: "Description",
+      nameEn: "Filter", specEn: "Description",
+      nameAr: "مرشح", specAr: "وصف",
+      nameRu: "Фильтр", specRu: "Описание",
+      nameUk: "Фільтр", specUk: "Опис",
     };
     expect(isPublishable(base).ok).toBe(true);
     expect(isPublishable({ ...base, imageKey: null }).missing).toContain("image");
-    expect(isPublishable({ ...base, nameTr: null }).missing).toContain("name");
-    expect(isPublishable({ code: "X", nsn: "1", imageKey: "/i", nameFr: "Nom", specEn: "Desc" }).ok).toBe(true);
+    expect(isPublishable({ ...base, nameTr: null, specUk: "  " }).missing).toEqual(["name:tr", "spec:uk"]);
+    expect(isPublishable({ ...base, nsn: " ", code: "" }).missing).toEqual(["code", "nsn"]);
+    expect(isPublishable({ code: "X", nsn: "1", imageKey: "/i", nameFr: "Nom", specEn: "Desc" }).ok).toBe(false);
   });
 });
