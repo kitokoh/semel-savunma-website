@@ -121,6 +121,26 @@ assert.match(messages[1].html,/2,50 EUR/);
 assert.match(messages[1].html,/31,53 TRY/);
 assert.equal(await deliverNextQuote(id,capture),false);
 
+// A small order with no sample tariff must not receive a wholesale quote.
+const demo = await createQuote(input, parts);
+const sampleMails = [];
+const collectSample = async message => { sampleMails.push(message.html); return "test"; };
+await deliverNextQuote(demo.id, collectSample);
+await query("UPDATE products SET min_order_qty=3 WHERE id=$1", [parts[1].id]);
+await now(demo.id);
+await deliverNextQuote(demo.id, collectSample);
+assert.equal((await read(demo.id)).result, "waiting");
+assert.equal(sampleMails.length, 1);
+await query("UPDATE product_prices SET min_qty=4, sample_amount=4.00 WHERE product_id=$1 AND valid_until IS NULL", [parts[1].id]);
+await query("UPDATE products SET min_order_qty=1 WHERE id=$1", [parts[1].id]);
+await now(demo.id);
+await deliverNextQuote(demo.id, collectSample);
+assert.equal((await read(demo.id)).result, "priced");
+assert.equal(sampleMails.length, 2);
+assert.match(sampleMails[1], /8,10 EUR/);
+assert.doesNotMatch(sampleMails[1], /1,20 EUR/);
+await query("UPDATE product_prices SET min_qty=NULL, sample_amount=NULL WHERE product_id=$1", [parts[1].id]);
+
 const next = await createQuote(input,parts);
 await deliverNextQuote(next.id,async()=>{throw Error("simulated local SMTP outage");});
 assert.equal((await read(next.id)).stage,"receipt");

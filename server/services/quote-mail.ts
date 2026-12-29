@@ -10,7 +10,7 @@ type Job = {
   id:string; email:string; locale:string; year:number; items:RequestedPart[];
   stage:"receipt"|"reply"; attempts:number; handled:boolean;
 };
-type Price = {id:string; amount:string; currency:string};
+type Price = {id:string; amount:string; currency:string; minimum?:number; sample?:string|null};
 type Delivery = typeof submitLocal;
 
 export function quoteReplyDelayBounds(settings: Record<string, string>) {
@@ -60,9 +60,18 @@ export function quoteMessage(job:Job, prices:Price[]) {
       quoteThread: { id: job.id, stage: job.stage },
     } };
   }
-  const byId = new Map(prices.filter(p => /^\d{1,12}(?:\.\d{1,2})?$/.test(p.amount)
-    && cents(p.amount)>0n && /^(EUR|TRY|USD|GBP)$/.test(p.currency)).map(p=>[p.id,p]));
-  const priced = !receipt && job.items.length > 0 && job.items.every(p=>byId.has(p.id));
+  // The dated rate can override the product minimum. Below that threshold
+  // require an explicit sample rate, otherwise hold the entire quote for review.
+  const rates = new Map(prices.map(p => [p.id, p]));
+  const byId = new Map<RequestedPart, Price>();
+  for (const item of job.items) {
+    const rate = rates.get(item.id);
+    if (!rate) continue;
+    const value = item.quantity < (rate.minimum ?? 1) ? rate.sample : rate.amount;
+    if (value && /^\d{1,12}(?:\.\d{1,2})?$/.test(value) && cents(value) > 0n &&
+      /^(EUR|TRY|USD|GBP)$/.test(rate.currency)) byId.set(item, { ...rate, amount: value });
+  }
+  const priced = !receipt && job.items.length > 0 && job.items.every(p=>byId.has(p));
   const sums = new Map<string,bigint>();
   const money = (value:bigint,currency:string) => {
     const number = new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value/100n);
@@ -74,7 +83,7 @@ export function quoteMessage(job:Job, prices:Price[]) {
   const rows = job.items.map(item=>{
     let details = "";
     if (priced) {
-      const price = byId.get(item.id)!;
+      const price = byId.get(item)!;
       const each = cents(price.amount);
       const line = each*BigInt(item.quantity);
       sums.set(price.currency,(sums.get(price.currency) ?? 0n)+line);
@@ -133,7 +142,8 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
       : null;
     // Price only still-active products using today's commercial date in Türkiye.
     const prices = job.stage === "receipt" ? [] : (await db.execute<Price>(sql`
-      SELECT DISTINCT ON (p.id) p.id, pp.amount::text, pp.currency
+      SELECT DISTINCT ON (p.id) p.id, pp.amount::text, pp.currency,
+        coalesce(pp.min_qty, p.min_order_qty, 1) AS minimum, pp.sample_amount::text AS sample
       FROM products p JOIN product_prices pp ON pp.product_id=p.id
       WHERE p.active AND (p.id, p.code) IN (${sql.join(job.items.map(p=>sql`(${p.id}::uuid, ${p.code})`),sql`,`)})
         AND pp.valid_from <= (now() AT TIME ZONE 'Europe/Istanbul')::date
