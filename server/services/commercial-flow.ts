@@ -16,7 +16,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { MarkChoices, SigningImages } from "@shared/documentCopy";
 import { documentProfile,normalizeMarks } from "./trade-profile";
 import { acceptedCopy } from "./invoice-pdf";
-import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, ne, sql } from "drizzle-orm";
 import {
   commercialAfterSales,
   commercialDateChanges,
@@ -609,30 +609,52 @@ export async function saveOfferDraft(input: {
   }
   const [latest] = await db.select().from(commercialOffers)
     .where(eq(commercialOffers.dossierId, dossier.id)).orderBy(desc(commercialOffers.revision)).limit(1);
+  // Only exact active catalogue matches. Never copy internal cost or guess a
+  // reference from the display name. A revision owns the captured identifiers.
+  const codes = [...new Set(input.lines.map(line => line.productCode.trim()))];
+  const refs = codes.length ? await db.select({
+    code: products.code, nsn: products.nsn, partNumber: products.partNumber,
+  }).from(products).where(and(inArray(products.code, codes), eq(products.active, true))) : [];
+  const references = new Map(refs.map(row => [row.code, {
+    nsn:row.nsn?.trim() || null, partNumber:row.partNumber?.trim() || null,
+  }]));
   if (latest && latest.status === "draft") {
     // Un brouillon non publié peut être corrigé sur place.
     const totals = offerTotals(input.lines, input.shippingAmount, input.taxAmount);
-    const [updated] = await db.update(commercialOffers).set({
-      currency: input.currency ?? dossier.currency,
-      subtotal: totals.subtotal,
-      shippingAmount: input.shippingAmount ?? null,
-      taxAmount: input.taxAmount ?? null,
-      total: totals.total,
-      validUntil: input.validUntil ?? null,
-      customerMessage: input.customerMessage ?? null,
-      internalNote: input.internalNote ?? null,
-      updatedAt: new Date(),
-    }).where(and(eq(commercialOffers.id, latest.id), eq(commercialOffers.status, "draft"))).returning();
-    if (!updated) return { ok: false as const, error: "Le brouillon a changé entre-temps. Rechargez le dossier." };
-    await db.delete(commercialOfferLines).where(eq(commercialOfferLines.offerId, latest.id));
-    await db.insert(commercialOfferLines).values(input.lines.map((line, index) => ({
-      offerId: latest.id, position: index,
-      productCode: line.productCode.trim(), productName: line.productName.trim(),
-      quantity: Math.max(1, Math.trunc(line.quantity)),
-      unitPrice: line.unitPrice, lineTotal: formatCents(lineTotalCents(line.unitPrice, line.quantity)),
-      fulfillmentPath: line.fulfillmentPath ?? "stock",
-      promisedQuantity: line.promisedQuantity ?? null, targetDate: line.targetDate ?? null,
-    })));
+    if (!input.lines.length) return { ok:false as const, error:"Ajoutez une ligne au brouillon." };
+    // Editing the header and replacing its lines must commit together. The
+    // foreign key is read under the same lock and can never target a published offer.
+    const draftId = sql<string>`(select id from commercial_offers where id=${latest.id}::uuid and status='draft')`;
+    try {
+      await atomic(d => [
+        d.update(commercialOffers).set({
+          validatedAt: null, validatedBy: null, validationNote: null,
+          currency: input.currency ?? dossier.currency,
+          subtotal: totals.subtotal,
+          shippingAmount: input.shippingAmount ?? null,
+          taxAmount: input.taxAmount ?? null,
+          total: totals.total,
+          validUntil: input.validUntil ?? null,
+          customerMessage: input.customerMessage ?? null,
+          internalNote: input.internalNote ?? null,
+          updatedAt: new Date(),
+        }).where(and(eq(commercialOffers.id, latest.id), eq(commercialOffers.status, "draft"))),
+        d.delete(commercialOfferLines).where(eq(commercialOfferLines.offerId, draftId)),
+        d.insert(commercialOfferLines).values(input.lines.map((line, index) => ({
+          offerId: draftId, position: index, ...references.get(line.productCode.trim()),
+          productCode: line.productCode.trim(), productName: line.productName.trim(),
+          quantity: Math.max(1, Math.trunc(line.quantity)),
+          unitPrice: line.unitPrice, lineTotal: formatCents(lineTotalCents(line.unitPrice, line.quantity)),
+          fulfillmentPath: line.fulfillmentPath ?? "stock",
+          promisedQuantity: line.promisedQuantity ?? null, targetDate: line.targetDate ?? null,
+        }))),
+      ]);
+    } catch (error) {
+      const [current] = await db.select({ status: commercialOffers.status }).from(commercialOffers)
+        .where(eq(commercialOffers.id, latest.id)).limit(1);
+      if (current?.status !== "draft") return {ok:false as const, error:"Cette offre a changé. Rechargez le dossier."};
+      throw error;
+    }
     await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_offer.draft_updated",
       entity: "commercial_offer", entityId: latest.id, after: { revision: latest.revision, total: totals.total } });
     return { ok: true as const, offerId: latest.id, revision: latest.revision, status: "draft" as const };
@@ -651,7 +673,7 @@ export async function saveOfferDraft(input: {
       internalNote: input.internalNote ?? null, createdBy: input.actorId,
     }).returning(),
     d.insert(commercialOfferLines).values(input.lines.map((line, index) => ({
-      offerId, position: index,
+      offerId, position: index, ...references.get(line.productCode.trim()),
       productCode: line.productCode.trim(), productName: line.productName.trim(),
       quantity: Math.max(1, Math.trunc(line.quantity)),
       unitPrice: line.unitPrice, lineTotal: formatCents(lineTotalCents(line.unitPrice, line.quantity)),
@@ -679,6 +701,7 @@ function offerPdf(dossier: typeof commercialDossiers.$inferSelect, offer: typeof
     note: offer.customerMessage ?? null,
     lines: lines.map((line) => ({
       productCode: line.productCode, productName: line.productName,
+      nsn: line.nsn, partNumber: line.partNumber,
       quantity: line.quantity, unitPrice: line.unitPrice, lineTotal: line.lineTotal,
       targetDate: line.targetDate,
     })),
@@ -735,7 +758,13 @@ export async function publishOffer(input: {
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
   if (!lines.length) return { ok: false as const, error: "Ajoutez au moins une ligne avant de publier." };
 
-  let validUntil = input.validUntil ?? offer.validUntil;
+  if (!offer.validatedAt || !offer.validatedBy) {
+    return { ok: false as const, error: "Validez le brouillon avant publication." };
+  }
+  if (input.validUntil && input.validUntil !== offer.validUntil) {
+    return { ok: false as const, error: "Enregistrez et validez la nouvelle échéance avant l’envoi." };
+  }
+  let validUntil = offer.validUntil;
   if (!validUntil) {
     const settings = await readStoredSettings(["commercial.offerValidityDays"]);
     const configured = Number(settings["commercial.offerValidityDays"] ?? "30");
@@ -753,6 +782,37 @@ export async function publishOffer(input: {
   const link = `${siteUrl()}/offre-commerciale/${token}`;
   const c = copyFor(dossier.locale);
 
+  // Reserve exactly the approved revision before notifying anyone. Dependent
+  // changes key off the unique token of the winner, including on HTTP batches.
+  const claim = hashToken(token);
+  const { validatedAt, validatedBy } = offer;
+  const winner = sql`exists (select 1 from commercial_offers where id=${offer.id}::uuid
+    and status='published' and token_hash=${claim})`;
+  const now = new Date();
+  const [,[published]] = await atomic(d => [
+    d.select({ id: commercialDossiers.id }).from(commercialDossiers)
+      .where(eq(commercialDossiers.id, dossier.id)).for("update"),
+    d.update(commercialOffers).set({
+      status: "published", validUntil, tokenHash: claim, tokenExpiresAt: expires,
+      requestCustomerMark: profile.request, pdfBase64: pdf,
+      sentAt: null, sentTo: dossier.customerEmail, deliveryStatus: "sending",
+      deliveryDetail: null, messageId: null, updatedAt: now,
+    }).where(and(
+      eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "draft"),
+      eq(commercialOffers.validatedBy, validatedBy), eq(commercialOffers.validatedAt, validatedAt),
+      sql`exists (select 1 from commercial_dossiers where id=${dossier.id}::uuid
+        and customer_email=${dossier.customerEmail} and status not in ('accepted','ordered','closed'))`,
+      sql`not exists (select 1 from commercial_offers other where other.dossier_id=${dossier.id}::uuid
+        and (other.revision>${offer.revision} or other.status='accepted'))`,
+    )).returning({id:commercialOffers.id}),
+    d.update(commercialOffers).set({ status: "superseded", updatedAt: now })
+      .where(and(winner, eq(commercialOffers.dossierId, dossier.id),
+        ne(commercialOffers.id, offer.id), eq(commercialOffers.status, "published"))),
+    d.update(commercialDossiers).set({ status: "offer_published", updatedAt: now })
+      .where(and(winner, eq(commercialDossiers.id, dossier.id))),
+  ]);
+  if (!published) return { ok: false as const, error: "L'offre a changé entre-temps. Rechargez le dossier." };
+
   const mail = await sendMail({
     to: dossier.customerEmail,
     subject: `${c.offer} ${offer.number} — ${dossier.reference}`,
@@ -760,21 +820,10 @@ export async function publishOffer(input: {
     pdf, pdfFilename: filename,
   });
 
-  const now = new Date();
-  const [,[published]] = await atomic((d) => [
-    d.update(commercialOffers).set({ status: "superseded", updatedAt: now })
-      .where(and(eq(commercialOffers.dossierId, dossier.id), eq(commercialOffers.status, "published"))),
-    d.update(commercialOffers).set({
-      status: "published", validUntil, tokenHash: hashToken(token), tokenExpiresAt: expires,
-      requestCustomerMark:profile.request,
-      pdfBase64: pdf, sentAt: mail.sent ? now : null, sentTo: dossier.customerEmail,
-      deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail,
-      messageId: mail.messageId, updatedAt: now,
-    }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "draft"))).returning(),
-    d.update(commercialDossiers).set({ status: "offer_published", updatedAt: now })
-      .where(eq(commercialDossiers.id, dossier.id)),
-  ]);
-  if (!published) return { ok: false as const, error: "L'offre a changé entre-temps. Rechargez le dossier." };
+  await db.update(commercialOffers).set({
+    sentAt: mail.sent ? new Date() : null, deliveryStatus: mail.sent ? "sent" : "failed",
+    deliveryDetail: mail.detail, messageId: mail.messageId, updatedAt: new Date(),
+  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.tokenHash, claim)));
 
   await logNotification({
     dossierId: dossier.id, recipient: dossier.customerEmail, template: "offer_published",
@@ -1542,7 +1591,7 @@ export async function publishOfferBatch(input: {
   const results: Array<{ offerId: string; ok: boolean; sent: boolean; detail: string | null; number?: string }> = [];
   for (const offerId of input.offerIds) {
     try {
-      const result = await publishOffer({ offerId, actorId: input.actorId, actorEmail: input.actorEmail });
+      const result = await publishOfferValidated({ offerId, actorId: input.actorId, actorEmail: input.actorEmail });
       results.push({
         offerId,
         ok: result.ok,
@@ -1704,7 +1753,10 @@ export async function validateOffer(input: {
   const now = new Date();
   const [updated] = await db.update(commercialOffers).set({
     validatedBy: input.actorId, validatedAt: now, validationNote: input.note ?? null, updatedAt: now,
-  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "draft"))).returning();
+  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "draft"),
+    sql`${commercialOffers.validatedAt} is null`,
+    sql`date_trunc('milliseconds', ${commercialOffers.updatedAt})=${offer.updatedAt.toISOString()}::timestamptz`,
+  )).returning();
   if (!updated) return { ok: false as const, error: "L'offre a changé entre-temps." };
   await writeAudit({
     actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_offer.validated",
@@ -1729,6 +1781,16 @@ export async function publishOfferValidated(input: {
   return publishOffer(input);
 }
 
+// Keep the reference on the approved line even if the catalogue is updated.
+function documentLines(orderId:string) {
+  return db.select({
+    ...getTableColumns(commercialOrderLines),
+    nsn: commercialOfferLines.nsn, partNumber: commercialOfferLines.partNumber,
+  }).from(commercialOrderLines)
+    .leftJoin(commercialOfferLines,eq(commercialOfferLines.id,commercialOrderLines.offerLineId))
+    .where(eq(commercialOrderLines.orderId, orderId)).orderBy(asc(commercialOrderLines.position));
+}
+
 /**
  * Émet une proforma pour une commande : document commercial (acompte, délais)
  * explicitement distinct de la facture fiscale. Numérotation PF-… unique.
@@ -1745,8 +1807,7 @@ export async function issueProforma(input: {
   if (!order) return { ok: false as const, error: "Commande introuvable." };
   const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id, order.dossierId)).limit(1);
   if (!dossier) return { ok: false as const, error: "Dossier introuvable." };
-  const lines = await db.select().from(commercialOrderLines)
-    .where(eq(commercialOrderLines.orderId, order.id)).orderBy(asc(commercialOrderLines.position));
+  const lines = await documentLines(order.id);
   const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, order.offerId)).limit(1);
   const number = `PF-${order.reference.replace(/^CMD-/, "")}`;
   const subtotal = lines.reduce((sum, line) => sum + lineTotalCents(line.unitPrice, line.quantity), 0n);
@@ -1774,6 +1835,7 @@ export async function issueProforma(input: {
     customerCountry: dossier.customerCountry, customerTaxId: dossier.customerTaxId, customerTaxOffice: dossier.customerTaxOffice,
     note: input.deliveryTerms ?? null,
     lines: lines.map((line) => ({
+      nsn: line.nsn, partNumber: line.partNumber,
       productCode: line.productCode, productName: line.productName,
       quantity: line.quantity, unitPrice: line.unitPrice,
       targetDate: line.targetDate,
@@ -1816,6 +1878,7 @@ export async function listProformas(orderId: string) {
  */
 export async function shipmentDocument(shipmentId:string, access:{customerEmail:string}|{admin:true}) {
   const [row] = await db.select({
+    carrier: commercialShipments.carrier,
     pdf: commercialPackingLists.pdfBase64, number: commercialPackingLists.number,
     recipient:commercialPackingLists.recipient, locale:commercialPackingLists.locale,
     orderId:commercialOrders.id, dossierId:commercialOrders.dossierId, reference:commercialOrders.reference,
@@ -1838,6 +1901,48 @@ export async function deliverShipmentDocument(shipmentId:string) {
   return dispatchDocument({...doc,id:shipmentId,kind:"packing",filename:doc.fileName});
 }
 
+// Separate, stable UUIDv8 per shipment. Never vary the claim with the
+// address: a second operator cannot redirect an archived packing list.
+function carrierClaim(shipmentId: string) {
+  const hex = createHash("sha256").update("carrier-packing:" + shipmentId.toLowerCase()).digest("hex");
+  return [hex.slice(0,8), hex.slice(8,12), "8" + hex.slice(13,16),
+    "a" + hex.slice(17,20), hex.slice(20,32)].join("-");
+}
+
+export async function carrierDelivery(shipmentId: string) {
+  const t = commercialNotifications;
+  const [row] = await db.select({ recipient: t.recipient, status: t.status }).from(t)
+    .where(and(eq(t.id, carrierClaim(shipmentId)), eq(t.template, "shipment_carrier_packing_list"))).limit(1);
+  return row ?? null;
+}
+
+export async function sendCarrierPacking(input: {
+  shipmentId: string; recipient: string; carrier: string; confirmed: true;
+  actorId: string; actorEmail?: string | null;
+}) {
+  const doc = await shipmentDocument(input.shipmentId, { admin: true });
+  const recipient = input.recipient.trim().toLowerCase();
+  if (!doc?.carrier?.trim() || doc.carrier.trim() !== input.carrier.trim() || input.confirmed !== true
+      || !recipient || recipient === doc.email.trim().toLowerCase()) return { outcome: "invalid" as const };
+  const id = carrierClaim(input.shipmentId);
+  const existing = await carrierDelivery(input.shipmentId);
+  if (existing && existing.recipient !== recipient) return { outcome: "locked" as const };
+  // The only attachment comes from the archived price-free packing list.
+  // Never use the order PDF, a supplied file, a client address or a CC.
+  const sent = await dispatchDocument({
+    id, carrierCopy: true, kind: "packing", recipient, orderId: doc.orderId, dossierId: doc.dossierId,
+    number: doc.number, reference: doc.reference, locale: doc.locale, pdf: doc.pdf, filename: doc.fileName,
+  });
+  const state = await carrierDelivery(input.shipmentId);
+  const outcome = state && state.recipient !== recipient ? "locked" as const :
+    sent ? "sent" as const : state?.status === "sending" ? "sending" as const : "failed" as const;
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_order.carrier_packing",
+    entity: "commercial_shipment", entityId: input.shipmentId, after: { number: doc.number, notificationId: id, outcome },
+  });
+  return { outcome };
+}
+
 export async function retryProforma(proformaId:string) {
   const [row] = await db.select({
     pdf: commercialProformas.pdfBase64, number:commercialProformas.number, reference:commercialOrders.reference,
@@ -1853,7 +1958,7 @@ export async function retryProforma(proformaId:string) {
 
 export type ParcelLine = {orderLineId:string;quantity:number};
 export function parcelContents(
-  orderLines: Array<Pick<typeof commercialOrderLines.$inferSelect,"id"|"quantity"|"productName"|"productCode"|"shippedQuantity"|"fulfillmentPath"|"status">>,
+  orderLines: Array<Pick<typeof commercialOrderLines.$inferSelect,"id"|"quantity"|"productName"|"productCode"|"shippedQuantity"|"fulfillmentPath"|"status"> & {nsn?:string|null;partNumber?:string|null}>,
   packed: Map<string, number>, requested: ParcelLine[],
 ) {
   const seen = new Set<string>();
@@ -1869,7 +1974,8 @@ export function parcelContents(
     const available = line.fulfillmentPath==="stock" ? line.shippedQuantity :
       ["ready","shipped"].includes(line.status) ? line.quantity : line.shippedQuantity;
     if (previous+item.quantity > Math.min(line.quantity,available)) return null;
-    contents.push({ productCode:line.productCode,productName:line.productName,quantity:item.quantity });
+    contents.push({ productCode:line.productCode,productName:line.productName,quantity:item.quantity,
+      nsn:line.nsn, partNumber:line.partNumber });
   }
   return contents;
 }
@@ -1910,7 +2016,7 @@ export async function createShipmentWithLines(input: {
   if (!order || ["cancelled","delivered"].includes(order.status)) return { ok:false as const,error:"Commande introuvable ou clôturée." };
   const [dossier] = await db.select().from(commercialDossiers).where(eq(commercialDossiers.id,order.dossierId)).limit(1);
   if (!dossier?.customerEmail) return { ok:false as const,error:"Coordonnées du destinataire manquantes." };
-  const lines = await db.select().from(commercialOrderLines).where(eq(commercialOrderLines.orderId,order.id));
+  const lines = await documentLines(order.id);
   const packed = await packedByLine(order.id);
   const contents = parcelContents(lines,packed,input.lines);
   if (!contents) return { ok:false as const,error:"Vérifiez les lignes disponibles, les quantités et les colis déjà expédiés." };
@@ -1990,7 +2096,7 @@ export function computeBackorder(lines: Array<{ quantity: number; shippedQuantit
 
 /**
  * Reprise d'envoi : une offre publiée dont l'e-mail a échoué peut être
- * renvoyée sans créer de nouvelle révision. Le jeton reste le même.
+ * renvoyée sans créer de nouvelle révision. Un envoi confirmé reste intact.
  */
 export async function resendOffer(input: { offerId: string; actorId: string; actorEmail?: string | null }) {
   const [offer] = await db.select().from(commercialOffers).where(eq(commercialOffers.id, input.offerId)).limit(1);
@@ -2004,6 +2110,18 @@ export async function resendOffer(input: { offerId: string; actorId: string; act
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86_400_000);
+  if (!offer.pdfBase64 || (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10))) {
+    return {ok:false as const, error:"Document absent ou offre expirée. Préparez une nouvelle révision."};
+  }
+  const claim=hashToken(token);
+  const [reserved] = await db.update(commercialOffers).set({
+    tokenHash:claim, tokenExpiresAt:expires, deliveryStatus:"sending", updatedAt:new Date(),
+  }).where(and(eq(commercialOffers.id,offer.id),eq(commercialOffers.status,"published"),
+    sql`(${commercialOffers.deliveryStatus}='failed' or
+      (${commercialOffers.deliveryStatus}='sending' and ${commercialOffers.updatedAt}<now()-interval '15 minutes'))`,
+    sql`(${commercialOffers.sentTo} is null or ${commercialOffers.sentTo}=${dossier.customerEmail})`,
+  )).returning({id:commercialOffers.id});
+  if (!reserved) return {ok:false as const,error:"Envoi déjà confirmé, en cours ou destinataire modifié."};
   const link = `${siteUrl()}/offre-commerciale/${token}`;
   const c = copyFor(dossier.locale);
   const mail = await sendMail({
@@ -2015,11 +2133,10 @@ export async function resendOffer(input: { offerId: string; actorId: string; act
   });
   const now = new Date();
   await db.update(commercialOffers).set({
-    tokenHash: hashToken(token), tokenExpiresAt: expires,
     sentAt: mail.sent ? now : offer.sentAt, sentTo: dossier.customerEmail,
     deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail,
     messageId: mail.messageId ?? offer.messageId, updatedAt: now,
-  }).where(eq(commercialOffers.id, offer.id));
+  }).where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.tokenHash, claim)));
   await logNotification({
     dossierId: dossier.id, recipient: dossier.customerEmail, template: "offer_resent",
     locale: dossier.locale, status: mail.sent ? "sent" : "failed", detail: mail.detail,

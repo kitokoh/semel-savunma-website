@@ -390,6 +390,16 @@ try {
   assert.equal(finalNames.name_tr, oldNames.name_tr);
   console.log("NSN name preview OK: exact prefix, one locale, stale revisions and unscoped writes rejected.");
   console.log("Description updates OK: report, concurrent edit, existing text and retry.");
+  // Exercise real approval, replay and packing-list transactions on an isolated
+  // clone. Close every connection to the template before PostgreSQL clones it.
+  await pool.end();
+  pool = new pg.Pool({ ...settings, database: "postgres" });
+  await pool.query("CREATE DATABASE semel_docs_test TEMPLATE semel_qa");
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts"], {
+    stdio:"inherit", timeout:90000,
+    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1",
+      JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
+  });
   execFileSync(process.execPath, ["--import", "tsx", "scripts/test-quote-queue.mjs"], {
     stdio:"inherit", timeout:60000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",

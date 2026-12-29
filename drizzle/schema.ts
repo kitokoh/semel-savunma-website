@@ -1469,6 +1469,8 @@ export const commercialOfferLines = pgTable(
       .references(() => commercialOffers.id, { onDelete: "cascade" }),
     position: integer("position").notNull().default(0),
     productCode: text("product_code").notNull(),
+    nsn: text("nsn"),
+    partNumber: text("part_number"),
     productName: text("product_name").notNull(),
     quantity: integer("quantity").notNull().default(1),
     unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
