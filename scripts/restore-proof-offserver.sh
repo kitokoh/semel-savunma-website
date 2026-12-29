@@ -23,6 +23,7 @@ usage() {
 if [[ "${1:-}" == --help ]]; then usage; exit 0; fi
 if [[ "$#" -lt 3 || "$#" -gt 4 ]]; then usage >&2; exit 2; fi
 
+[[ -f "${1:-}" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
 db_archive="$(realpath -e -- "$1")"
 key_file="$(realpath -e -- "$2")"
 pg_bin="$(realpath -e -- "$3")"
@@ -110,7 +111,7 @@ if [[ -n "${EXPECTED_MIGRATIONS:-}" ]]; then
 fi
 echo "PASS: registre de migrations restauré ($migrations entrées)."
 
-for table in users products media_blobs production_backup_control production_backup_activity production_release_control production_release_decisions; do
+for table in users products media_blobs production_backup_control production_backup_activity production_release_control production_release_decisions quote_mail_queue; do
   present="$(sql "SELECT to_regclass('public.$table') IS NOT NULL;")"
   [[ "$present" == t ]] || { echo "Table attendue absente après restauration : $table" >&2; exit 1; }
 done
@@ -133,6 +134,12 @@ fi
 if [[ "$(sql "SELECT to_regclass('public.order_documents') IS NOT NULL;")" == t ]]; then
   photos="$(sql 'SELECT count(*) FROM public.order_documents WHERE private_jpeg IS NOT NULL;')"
   echo "PASS: photos d'expédition privées restaurées ($photos pièces)."
+fi
+
+if [[ "$(sql "SELECT to_regclass('public.quote_mail_queue') IS NOT NULL;")" == t ]]; then
+  mails="$(sql 'SELECT count(*) FROM public.quote_mail_queue;')"
+  sent="$(sql 'SELECT count(*) FROM public.quote_mail_queue WHERE email_sent;')"
+  echo "PASS: courriels de test restaurés ($mails messages, $sent envoyés)."
 fi
 
 if [[ -n "$media_archive" ]]; then
