@@ -36,6 +36,7 @@ describe("product translations", () => {
     };
     expect(isPublishable(base).ok).toBe(true);
     expect(isPublishable({ ...base, imageKey: null }).missing).toContain("image");
-    expect(isPublishable({ ...base, nameTr: null }).missing).toContain("name:tr");
+    expect(isPublishable({ ...base, nameTr: null }).missing).toContain("name");
+    expect(isPublishable({ code: "X", nsn: "1", imageKey: "/i", nameFr: "Nom", specEn: "Desc" }).ok).toBe(true);
   });
 });

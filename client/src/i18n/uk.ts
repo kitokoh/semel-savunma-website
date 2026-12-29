@@ -453,6 +453,7 @@ export const ukStrings = {
   "adm.exportError": "Помилка експорту.",
   "adm.sortOrder": "Порядок",
   "adm.active": "Активний",
+  "adm.incomplete": "Неповний",
   "adm.inactive": "Неактивний",
   "adm.save": "Зберегти",
   "adm.cancel": "Скасувати",
