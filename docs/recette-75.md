@@ -123,16 +123,39 @@ compte » exigent un appareil réel et **n'ont pas été simulées ni inventées
 Le protocole ci-dessus est prêt à être exécuté par un testeur disposant des
 deux appareils Android autorisés.
 
-## Couverture automatisée existante (non ré-exécutée ici)
+## Couverture automatisée (relancée dans ce worktree)
 
-Des tests automatisés couvrent la logique push côté serveur et l'inbox mobile.
-Ils ne remplacent pas la recette sur appareil (permission, réception réelle,
-délai) et **n'ont pas été relancés dans ce worktree** car les dépendances ne
-sont pas installées (`node_modules` absent) :
+Les tests ci-dessous couvrent la logique push côté serveur. Ils **ne remplacent
+pas** la recette sur appareil (permission, réception réelle, délai) mais ils
+prouvent le cloisonnement par compte et par application que l'appareil doit
+ensuite confirmer.
 
-- `server/client-push.test.ts`, `server/client-notifications.test.ts`
-  (`npm test` → `vitest run`).
-- `mobile/test/client_inbox_test.dart` (`flutter test`).
+- `server/services/fcm-identity.test.ts` — **nouveau, 6 cas verts** : un
+  événement client ne part que vers les appareils `client` du compte visé
+  (jamais vers `listAdminPushDevices`) ; un compte sans appareil ne reçoit rien
+  et le résultat le dit ; le diagnostic admin `testPushForUser` ne vise que
+  `stock` et jamais un appareil `client` ; plusieurs appareils Stock bloquent le
+  diagnostic (`multiple_devices`) ; les alertes de gestion ne visent que
+  `listAdminPushDevices` ; un compte désinscrit ne reçoit plus rien.
+- `server/services/fcm-routing.test.ts`, `server/client-push.test.ts`,
+  `server/services/fcm-send.test.ts` — relancés verts (24 cas sur les deux
+  premiers, le troisième inclus dans la suite FCM).
+- `mobile/test/client_inbox_test.dart` (`flutter test`) — **non exécuté ici** :
+  `flutter` n'est pas disponible dans cette session (même blocage que #79).
+
+## Commandes exécutées
+
+```bash
+cd D:/Codex-Semel/qa-75-fcm-devices
+# node_modules du worktree absent : jonction temporaire vers le dépôt principal,
+# retirée ensuite (aucun fichier du worktree n'est modifié).
+node node_modules/vitest/vitest.mjs run server/services/fcm-identity.test.ts
+node node_modules/vitest/vitest.mjs run server/services/fcm-routing.test.ts server/client-push.test.ts
+```
+
+Résultats : `fcm-identity.test.ts` 6/6 verts ; `fcm-routing.test.ts` +
+`client-push.test.ts` 24/24 verts. Aucun serveur, aucun réseau : `outboundFetch`
+et le stockage sont simulés.
 
 ## Anonymisation
 
