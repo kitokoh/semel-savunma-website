@@ -26,6 +26,8 @@ const fixture = vi.hoisted(() => ({
   /** Réponses en désordre : la dernière requête gagne, pas la dernière arrivée. */
   responses: [] as { term: string; items: (typeof item)[]; at: number }[],
   lastTerm: "",
+  loading: false,
+  error: false,
 }));
 
 vi.mock("wouter", () => ({ Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
@@ -35,6 +37,8 @@ vi.mock("@/_core/trpc", () => ({
       globalSearch: {
         useQuery: (input: { term: string }) => {
           fixture.lastTerm = input.term;
+          if (fixture.loading) return { isLoading: true, isError: false, data: undefined };
+          if (fixture.error) return { isLoading: false, isError: true, data: undefined };
           const response = fixture.responses.find((entry) => entry.term === input.term);
           if (response) return { isLoading: false, isError: false, data: { items: response.items } };
           return { isLoading: false, isError: false, data: { items: fixture.items } };
@@ -60,6 +64,8 @@ beforeEach(() => {
   fixture.items = [item];
   fixture.responses = [];
   fixture.lastTerm = "";
+  fixture.loading = false;
+  fixture.error = false;
 });
 
 test("the header trigger opens a dialog labelled for the visitor", () => {
@@ -131,4 +137,48 @@ test("an NSN typed without dashes reaches the server as typed", () => {
 test("a dash-separated NSN is sent literally", () => {
   renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="5945-00-768-7083" />);
   expect(fixture.lastTerm).toBe("5945-00-768-7083");
+});
+
+test("an administrator sees the inactive badge and the admin edit link", () => {
+  fixture.user = { id: "a-1", role: "admin" };
+  fixture.items = [{ ...item, active: false }];
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(html).toContain("gs.inactive");
+  expect(html).toContain("gs.edit");
+  expect(html).toContain("/admin/urunler?q=5945-00-768-7083");
+  expect(html).toContain("/urun/STK-1");
+});
+
+test("a customer opens the product page in the storefront space", () => {
+  fixture.user = { id: "u-1", role: "user" };
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(html).toContain("/urun/STK-1");
+  expect(html).not.toContain("/admin/urunler");
+});
+
+test("loading, empty and error states are explicit", () => {
+  fixture.items = [];
+  fixture.loading = true;
+  const loading = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(loading).toContain('role="status" aria-live="polite"');
+
+  fixture.loading = false;
+  const empty = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="introuvable" />);
+  expect(empty).toContain("gs.empty");
+  expect(empty).toContain("gs.emptyHint");
+
+  fixture.error = true;
+  const error = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(error).toContain("adm.error");
+  expect(error).toContain("adm.retry");
+});
+
+test("out-of-order responses keep the latest debounced term as the source of truth", () => {
+  fixture.responses = [
+    { term: "filtre", items: [item], at: 1 },
+    { term: "huile", items: [], at: 2 },
+  ];
+  fixture.items = [];
+  renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="huile" />);
+  expect(fixture.lastTerm).toBe("huile");
 });
