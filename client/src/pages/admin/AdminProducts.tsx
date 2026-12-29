@@ -356,6 +356,15 @@ export default function AdminProducts() {
             <span className="ms-1 rounded-full bg-brand-soft/20 px-1.5 font-mono text-[0.625rem] text-brand-soft">{advancedFilterCount}</span>
           )}
         </button>
+        {(imageStatus !== "all" || missing !== "" || categorySlug !== "") && (
+          <button
+            type="button"
+            onClick={() => { setImageStatus("all"); setMissing(""); setCategorySlug(""); setMissingField("name"); setPage(1); }}
+            className="btn btn--ghost btn--sm text-paper/70"
+          >
+            {t("cat.clearFilters")}
+          </button>
+        )}
         <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
       </div>
       {showFilters && (
