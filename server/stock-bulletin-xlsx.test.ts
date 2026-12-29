@@ -76,4 +76,39 @@ describe("stock bulletin xlsx", () => {
   test("le nom de fichier est stable et sans caractère interdit", () => {
     expect(stockBulletinFilename("2026-12-26T12:00:00.000Z")).toBe("semel-stock-202612261200.xlsx");
   });
+
+  test("protège contre les formules : les valeurs restent des chaînes inlineStr sans balise f", async () => {
+    const hostile = bulletinSnapshot.parse({
+      generatedAt: "2026-12-26T12:00:00.000Z",
+      rows: [
+        { code: "+1+1", nsn: null, name: "=HYPERLINK(\"http://exemple.test\",\"x\")", quantity: 0, url: bulletinProductUrl("https://semelsavunma.com", "fr", "=cmd") },
+      ],
+    });
+    const files = await readEntries(buildStockBulletinXlsx(hostile));
+    const sheet = files.get("xl/worksheets/sheet1.xml")!;
+    expect(sheet).not.toContain("<f>");
+    expect(sheet).not.toContain("<f ");
+    expect(sheet).toContain('<c r="A2" s="0" t="inlineStr"><is><t xml:space="preserve">+1+1</t></is></c>');
+    expect(sheet).toContain('t="inlineStr"');
+    expect(sheet).toContain("=HYPERLINK(");
+    const rels = files.get("xl/worksheets/_rels/sheet1.xml.rels")!;
+    expect(rels).toContain("TargetMode=\"External\"");
+  });
+
+  test("les liens du tableau, du brouillon et du classeur sont identiques et sans colonne de prix", async () => {
+    const { bulletinDraft } = await import("@shared/stock-bulletin");
+    const draft = bulletinDraft("fr", snapshot, { categories: [], references: [], showQuantities: true });
+    for (const row of snapshot.rows) {
+      expect(draft.body).toContain(row.url);
+    }
+    const files = await readEntries(buildStockBulletinXlsx(snapshot));
+    const sheet = files.get("xl/worksheets/sheet1.xml")!;
+    const rels = files.get("xl/worksheets/_rels/sheet1.xml.rels")!;
+    const targets = [...rels.matchAll(/Target="([^"]+)"/g)].map((match) => match[1]);
+    expect(targets).toEqual(snapshot.rows.map((row) => row.url));
+    expect(sheet).toContain("<hyperlink ref=\"E2\" r:id=\"rId1\"/>");
+    expect(sheet).toContain("<hyperlink ref=\"E3\" r:id=\"rId2\"/>");
+    expect(sheet).not.toMatch(/prix|price|€|EUR/i);
+    expect(draft.body).not.toMatch(/prix|price|€|EUR/i);
+  });
 });
