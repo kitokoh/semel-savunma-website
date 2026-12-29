@@ -95,7 +95,9 @@ export default function ProductDetail() {
     if (locale === "tr") return raw;
     const hit = INC_INDEX.get(raw.trim());
     if (!hit) return raw;
-    return locale === "ru" ? hit.ru : hit.en;
+    if (locale === "ru") return hit.ru;
+    if (locale === "uk") return hit.uk?.trim() || hit.en || raw;
+    return hit.en;
   };
 
   // Les dates d'attribution NSN sont aussi stockées en turc ("15 NISAN 1974").
