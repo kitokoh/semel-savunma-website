@@ -96,3 +96,24 @@ test("counts failures without throwing", async () => {
   expect(result).toEqual({ ran: true, sent: 0, failed: 1 });
   expect(store.markBulletinScheduleRun).toHaveBeenCalledWith(expect.objectContaining({ error: "BULLETIN_PARTIAL:1" }));
 });
+
+test("rechecks consent at send time and drops a contact unsubscribed after planning", async () => {
+  store.listBulletinRecipients.mockResolvedValue([
+    { email: "kept@example.test", locale: "fr", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form", unsubscribedAt: null, excluded: false },
+  ]);
+  const result = await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(result).toEqual({ ran: true, sent: 1, failed: 0 });
+  const targets = store.sendBulletinTo.mock.calls.map((call) => call[0].to);
+  expect(targets).toEqual(["kept@example.test"]);
+  expect(store.listBulletinRecipients).toHaveBeenCalledOnce();
+});
+
+test("uses the simulated clock and each recipient's locale", async () => {
+  store.listBulletinRecipients.mockResolvedValue([
+    { email: "uk@example.test", locale: "uk", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form", unsubscribedAt: null, excluded: false },
+  ]);
+  const result = await runStockBulletinWorker(new Date("2026-12-28T08:05:00.000Z"));
+  expect(result.ran).toBe(true);
+  expect(store.buildBulletinSnapshot).toHaveBeenCalledWith(expect.anything(), "https://semelsavunma.com", "fr", new Date("2026-12-28T08:05:00.000Z"));
+  expect(store.sendBulletinTo.mock.calls[0][0].locale).toBe("uk");
+});

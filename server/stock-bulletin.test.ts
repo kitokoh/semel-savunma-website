@@ -95,4 +95,12 @@ describe("bulletin snapshot and draft", () => {
     expect(draft.body).not.toContain("Availability: 12");
     expect(draft.body).toContain("STOP");
   });
+
+  test("aucun prix interne ne peut entrer dans l'instantané", () => {
+    expect(bulletinSnapshot.safeParse({
+      generatedAt: "2026-12-26T12:00:00.000Z",
+      rows: [{ code: "STK-1", nsn: null, name: "Filtre", quantity: 1, url: "https://semelsavunma.com/fr/urun/STK-1", price: "99.00" }],
+    }).success).toBe(false);
+    expect(bulletinSnapshot.parse(snapshot).rows[0]).not.toHaveProperty("price");
+  });
 });

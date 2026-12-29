@@ -116,3 +116,25 @@ test("non super-admin cannot save schedule or send", async () => {
     .rejects.toMatchObject({ code: "FORBIDDEN" });
   await expect(reader.send({ scope, locale: "fr" })).rejects.toMatchObject({ code: "FORBIDDEN" });
 });
+
+test("manual send counts provider failures and never retries a slot already recorded", async () => {
+  store.listBulletinRecipients.mockResolvedValue([
+    { email: "a@example.test", locale: "fr", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form", unsubscribedAt: null, excluded: false },
+    { email: "b@example.test", locale: "en", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form", unsubscribedAt: null, excluded: false },
+  ]);
+  store.recordBulletinRun.mockResolvedValue({ id: "run-1" });
+  store.sendBulletinTo.mockResolvedValueOnce({ sent: true, id: "msg-1" }).mockResolvedValueOnce({ sent: false, reason: "provider_error" });
+  const result = await superAdmin().send({ scope, locale: "fr" });
+  expect(result).toEqual({ sent: 1, failed: 1, test: false });
+  expect(store.sendBulletinTo).toHaveBeenCalledTimes(2);
+
+  store.recordBulletinRun.mockResolvedValue(null);
+  await expect(superAdmin().send({ scope, locale: "fr" })).rejects.toMatchObject({ code: "CONFLICT", message: "BULLETIN_ALREADY_SENT" });
+});
+
+test("manual send checks recipients at call time and refuses when none remain", async () => {
+  store.listBulletinRecipients.mockResolvedValue([]);
+  await expect(superAdmin().send({ scope, locale: "fr" })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+  expect(store.recordBulletinRun).not.toHaveBeenCalled();
+  expect(store.sendBulletinTo).not.toHaveBeenCalled();
+});
