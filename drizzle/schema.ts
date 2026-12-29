@@ -285,6 +285,8 @@ export const productPrices = pgTable(
     publicVisible: boolean("public_visible").notNull().default(false),
     /** Prix d'un échantillon/numune (quantité 1 sous le minimum), optionnel. */
     sampleAmount: numeric("sample_amount", { precision: 14, scale: 2 }),
+    /** Quantité minimale propre à cette ligne de prix (#186) ; NULL = minimum du produit. */
+    minQty: integer("min_qty"),
     validFrom: date("valid_from").notNull(),
     validUntil: date("valid_until"),
     note: text("note"),
