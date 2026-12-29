@@ -17,6 +17,7 @@ export function AccountNav() {
   const items = [
     { href: "/hesabim", key: "acc.overview" as const },
     { href: "/hesabim/dossiers", key: "acc.dossiers" as const },
+    { href: "/hesabim/siparisler", key: "acc.orders" as const },
     { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
@@ -77,6 +78,15 @@ export function AccountShell({ children, showActivity = false }: { children: Rea
         <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
           <Brand />
           <div className="flex items-center gap-2">
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="btn btn--ghost btn--sm text-ink"
+                aria-label={t("nav.admin")}
+              >
+                {t("nav.admin")}
+              </Link>
+            )}
             <ClientNotificationBell />
             <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-ink">
               {t("nav.logout")}
