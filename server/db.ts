@@ -1737,18 +1737,19 @@ export async function listQuotesFiltered(query: { status?: string; term?: string
 /** Prix public d'une fiche : dernier tarif actif marqué `public_visible`. */
 export type PublicPrice = {
   amount: string;
+  minQty?: number | null;
   currency: string;
   validFrom: string;
   validUntil: string | null;
   sampleAmount: string | null;
 };
 
-export async function getPublicPricesByProductIds(ids: string[], onDate = new Date().toISOString().slice(0, 10)): Promise<Map<string, PublicPrice>> {
+export async function getPublicPricesByProductIds(ids: string[], onDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date())): Promise<Map<string, PublicPrice>> {
   const map = new Map<string, PublicPrice>();
   if (!ids.length) return map;
   const rows = await db.select({ productId: productPrices.productId, amount: productPrices.amount,
     currency: productPrices.currency, validFrom: productPrices.validFrom,
-    validUntil: productPrices.validUntil, sampleAmount: productPrices.sampleAmount })
+    validUntil: productPrices.validUntil, sampleAmount: productPrices.sampleAmount, minQty: productPrices.minQty })
     .from(productPrices).where(and(
       eq(productPrices.publicVisible, true), inArray(productPrices.productId, ids),
       lte(productPrices.validFrom, onDate),
@@ -1763,7 +1764,10 @@ export type ProductWithPublicPrice<T> = T & { publicPrice: PublicPrice | null };
 
 export async function withPublicPrices<T extends { id: string }>(rows: T[]): Promise<Array<ProductWithPublicPrice<T>>> {
   const prices = await getPublicPricesByProductIds(rows.map(row => row.id));
-  return rows.map(row => ({ ...row, publicPrice: prices.get(row.id) ?? null }));
+  return rows.map(row => {
+    const publicPrice = prices.get(row.id) ?? null;
+    return { ...row, ...(publicPrice?.minQty ? { minOrderQty: publicPrice.minQty } : {}), publicPrice };
+  });
 }
 
 async function attachPublicPrice<T extends { id: string }>(product: T): Promise<ProductWithPublicPrice<T>> {
