@@ -41,6 +41,28 @@ aucune déduction.
 Aucune fiche sur les 41 n'a reçu de NSN par simple ressemblance visuelle. Les 10 NSN proposés
 (catégories 1 et 2) reposent sur une correspondance documentaire vérifiée en nomenclature officielle.
 
+### Contrôle du 2026-12-29 — les 10 propositions (décomptes)
+
+Relevé d'une référence fabricant (P/N + CAGE ou MILSPEC) et d'une source précise, **indépendantes du
+nom de fichier** : les 10 propositions portent une référence fabricant distincte du NIIN, et aucune
+ne s'appuie sur le nom de fichier `verifie-nsn-…jpg`.
+
+| Verdict | Fiches |
+|---|---:|
+| NSN confirmé (référence fabricant + source publique concordantes) | 8 |
+| À confirmer (motif à trancher) | 2 |
+| Écarté | 0 |
+| **Total** | **10** |
+
+- 8 des 10 fiches portent le NIIN recopié comme second `part_number` : ce n'est pas une référence
+  fabricant, la preuve repose sur le premier P/N et sa CAGE.
+- Le statut « Cancelled » de 6680-00-933-3600 n'est **pas** retrouvé sur les sources publiques consultées : le
+  motif est retiré, le NSN reste à confirmer pour un autre motif (P/N FNSS 98013043 vs MS24544-2).
+- Pour 2510-01-321-1221, le conflit est **de libellé** (« Vis Goupille » pour « Shackle, Screw Pin ») ;
+  le NSN et la référence Oshkosh 3819275 sont cohérents.
+
+Détail par code et sources : dossier privé (non commité), voir « Reproduction ».
+
 ### Catégorie 1 — NSN confirmés (certitude élevée)
 
 Correspondance documentaire : le second `part_number` = NIIN, NSN existant, item name officiel cohérent
@@ -61,8 +83,8 @@ avec le libellé/la plateforme ; plusieurs MPN cross-listés par la nomenclature
 
 | Code | NSN | Point à confirmer |
 |---|---|---|
-| STK-U2NT1IJX | 6680-00-933-3600 | NSN signalé **« Cancelled »** par une source ; MPN fabricant absent des alternates officiels. |
-| STK-WPCEXRL0 | 2510-01-321-1221 | **Conflit de désignation** : nom FR « Vis Goupille » vs item officiel « Shackle, Leaf Spring Assembly ». |
+| STK-U2NT1IJX | 6680-00-933-3600 | P/N de la fiche 98013043 (FNSS, CAGE T0720) ≠ référence de nomenclature MS24544-2 : lien documentaire à confirmer. Statut « Cancelled » **non retrouvé** (sources publiques consultées : NSN actif). |
+| STK-WPCEXRL0 | 2510-01-321-1221 | **Conflit de libellé** : nom FR « Vis Goupille » vs item officiel « Shackle, Leaf Spring Assembly » (P/N Oshkosh 3819275 cohérent). Décision de renommage à prendre. |
 
 ### Catégorie 3 — Référence fabricant confirmée, NSN en attente
 
@@ -91,8 +113,8 @@ faire en atelier ; photo inchangée.
 
 ## Blocages / à confirmer par le responsable
 
-1. **Catégorie 2** : trancher le statut « Cancelled » (STK-U2NT1IJX) et le conflit de désignation
-   (STK-WPCEXRL0) avant toute intégration.
+1. **Catégorie 2** : confirmer le lien fiche ↔ NSN pour STK-U2NT1IJX (le motif « Cancelled » est
+   retiré, non vérifié) et trancher le libellé de STK-WPCEXRL0 avant toute intégration.
 2. **Catégorie 3** : décider si une codification OTAN interne est disponible pour les pièces OE
    Mercedes/Bosch/GM ; sinon les maintenir sans NSN.
 3. **Catégorie 4** : transmettre les 21 fiches à l'atelier pour relevé de marquage ; aucune ne doit
@@ -104,5 +126,6 @@ faire en atelier ; photo inchangée.
 
 Lecture seule du fichier de répartition `…-B-nsn-seul.csv` ; recherches de nomenclature officielle
 (NSN/MILSPEC) et de sources fabricant. Détails par code (sources, dates, certitude, points à confirmer,
-droits) dans le dossier privé : `D:/Codex-Semel/output/audit-187/lot-b-evidence-2026-12-29.md`.
+droits) dans le dossier privé, non commité : `D:/Codex-Semel/output/audit-187/lot-b-evidence-2026-12-29.md`
+et `D:/Codex-Semel/output/audit-187/lot-b-controle-2026-12-29.md` (contrôle des 10 propositions).
 Aucun accès base de production, aucun secret, aucune donnée client, aucun courriel.
