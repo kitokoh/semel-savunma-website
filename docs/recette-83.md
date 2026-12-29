@@ -5,8 +5,11 @@ simulé (`SEMEL_MAIL_BRIDGE` pointé sur un socket inexistant, `node:http`
 simulé). Aucun vrai courriel, aucun réglage DNS, aucun compte réel, aucun
 identifiant.
 
-Révision testée : `4ccf5591` (base de la branche `qa/83-mail-identities`).
-Test isolé : `server/mail-identites.test.ts` (3 cas, 3 verts).
+Révision testée : `ad36df71` (branche `qa/83-mail-identities`, dossier
+`D:/Codex-Semel/qa-83-mail-identities`).
+Tests isolés : `server/mail-identites.test.ts` (3 cas, 3 verts) et
+`scripts/test_mail_bridge.py` (38 cas, 38 verts) — le second couvre le pont
+lui-même, simulé sans serveur externe.
 
 ## Ce que le test vérifie
 
@@ -18,13 +21,32 @@ Test isolé : `server/mail-identites.test.ts` (3 cas, 3 verts).
 | Liste | `info` vs `contact` | chaque liste ne contient que les messages de sa boîte, jamais ceux de l'autre |
 | Pièce jointe | `info` | la pièce part avec `account: "info"`, jamais avec l'autre |
 
+## Ce que le test du pont vérifie (nouveau)
+
+`scripts/test_mail_bridge.py`,
+`test_two_fictive_mailboxes_keep_their_identity_in_headers_envelope_reply_forward_and_archive`,
+sur deux boîtes fictives `info` et `contact` et un relais SMTP simulé
+(`mail_bridge.Relay` remplacé par un mock ; aucun socket ouvert, aucun
+courriel) :
+
+| Étape | Vérifié |
+|---|---|
+| En-têtes | `From: SEMEL Savunma <info@semelsavunma.com.tr>` puis `<contact@…>` selon la boîte |
+| Enveloppe SMTP | `from_addr` = l'adresse de la boîte choisie, `to_addrs` = le destinataire |
+| Réponse | depuis la boîte qui a reçu, `In-Reply-To` = `Message-ID` du message reçu, `reply_to` lu sur l'en-tête |
+| Transfert | depuis l'autre boîte, vers un tiers, `In-Reply-To` d'origine conservé |
+| Envoyés | chaque boîte ne voit que ses lignes, toutes avec son adresse ; aucun identifiant commun |
+| Archivage | `contactsUpdate status=archived` qualifie le contact, sans retirer aucun message d'une boîte |
+
 ## Ce que le test ne peut pas prouver (et pourquoi)
 
 Le pont qui écrit réellement les en-têtes `From`, `Reply-To`, l'enveloppe
-SMTP et le dossier Envoyés **n'est pas dans ce dépôt** : c'est le service
-`mailbox` de la VDS, avec qui l'application parle par socket Unix. Ce que
-l'application lui transmet est le champ `account` (`info` | `contact` |
-`resend`) ; elle ne construit aucune adresse d'expéditeur pour ces deux boîtes.
+SMTP et le dossier Envoyés **n'est pas sur la VDS comme un service séparé** :
+c'est `scripts/mail_bridge.py`, présent dans ce dépôt, exécuté dans le
+conteneur `mailbox` et joint par socket Unix. Le test ci-dessus le couvre
+localement, avec un relais simulé. Ce qui reste hors de portée d'un test :
+le comportement du vrai Postfix (réécriture d'en-tête, dossier Envoyés créé
+par la VDS), et donc le diagnostic du mélange d'expéditeurs en production.
 
 Côté application, un seul chemin construit des en-têtes :
 
@@ -55,11 +77,25 @@ Le protocole du pont est documenté dans `docs/messagerie-semel.md` (action
 `list` sur `account` + `folder`). Le contrat d'appel de l'application est
 `server/mailbox.ts` l. 74–120 (`local()`).
 
+Ce que le pont fait et ne fait pas (lu dans `scripts/mail_bridge.py`) :
+
+- `submit` construit `From` avec `formataddr(("SEMEL Savunma", account + DOMAIN))`
+  et envoie avec `from_addr=account + DOMAIN` : l'identité est portée par le
+  champ `account` reçu de l'application, jamais devinée.
+- Le pont n'écrit **aucun** fichier dans un dossier `Sent` : les « Envoyés »
+  affichés viennent de la table `sent` (une ligne par envoi, filtrée par
+  `account`), pas d'un Maildir. Un dossier `.Sent` présent sur la VDS reste
+  donc hors du contrôle de ce test.
+- Il n'existe pas d'action « archiver un message » : l'archivage porte sur le
+  **contact** (`address_book.status = 'archived'`), pas sur le courrier.
+
 ## Commandes
 
 ```bash
-cd C:/Users/hp/semel-worktrees/qa-83-mail-identities
+cd D:/Codex-Semel/qa-83-mail-identities
 node C:/Users/hp/semel-savunma-website/node_modules/vitest/vitest.mjs run server/mail-identites.test.ts
+cd scripts && python -m unittest test_mail_bridge.MailTests.test_two_fictive_mailboxes_keep_their_identity_in_headers_envelope_reply_forward_and_archive
+cd scripts && python -m unittest test_mail_bridge   # 38 cas, ~10 min sur ce poste
 ```
 
 ## Blocages
