@@ -1,3 +1,4 @@
+import { CarrierPacking } from "./CarrierPacking";
 import { documentCopy,requestCopy,dimensionLabel,type MarkChoices } from "@shared/documentCopy";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
@@ -8,6 +9,15 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 type Line = { productCode: string; productName: string; quantity: number; unitPrice: string; fulfillmentPath: "stock" | "production" | "procurement"; promisedQuantity?: number | null; targetDate?: string | null };
 type DossierLine = { productCode: string; productName: string; quantity: number; fulfillmentPath: "stock" | "production" | "procurement" };
 
+const offerGuidance = {
+  fr: ["Renseignez un prix et une quantité pour chaque ligne.", "Enregistrez vos modifications avant de valider.", "Reprendre le brouillon", "Préparer le devis"],
+  tr: ["Her satır için fiyat ve miktar girin.", "Onaylamadan önce değişiklikleri kaydedin.", "Taslağa devam et", "Teklif hazırla"],
+  en: ["Enter a price and quantity for each line.", "Save changes before approval.", "Resume draft", "Prepare quote"],
+  ar: ["أدخل سعر وكمية كل بند.", "احفظ التغييرات قبل الاعتماد.", "متابعة المسودة", "إعداد عرض السعر"],
+  ru: ["Укажите цену и количество для каждой позиции.", "Сохраните изменения перед утверждением.", "Продолжить черновик", "Подготовить предложение"],
+  uk: ["Вкажіть ціну та кількість для кожної позиції.", "Збережіть зміни перед затвердженням.", "Продовжити чернетку", "Підготувати пропозицію"],
+} as const;
+const emptyOffer = { validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" };
 const PATHS = ["stock", "production", "procurement"] as const;
 const LINE_STATUSES = ["pending", "allocated", "in_production", "qc", "ready", "shipped", "delivered", "backorder"] as const;
 
@@ -48,7 +58,15 @@ export default function AdminCommercialFlow() {
   });
   const [dossierLines, setDossierLines] = useState<DossierLine[]>([{ productCode: "", productName: "", quantity: 1, fulfillmentPath: "stock" }]);
   const [offerLines, setOfferLines] = useState<Line[]>([]);
-  const [offerMeta, setOfferMeta] = useState({ validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" });
+  const [offerMeta, setOfferMeta] = useState(emptyOffer);
+  const [dirty, setDirty] = useState(false);
+  const [incomplete, saveFirst, resume, prepare] = offerGuidance[locale];
+  const pricedLines = offerLines.map(l => ({...l,unitPrice:l.unitPrice.trim().replace(",", ".")}));
+  const complete = pricedLines.length > 0 &&
+    [offerMeta.shippingAmount, offerMeta.taxAmount].every(v=>!v.trim() || /^\d{1,12}(?:[.,]\d{1,2})?$/.test(v.trim())) &&
+    pricedLines.every(l =>
+    l.productCode.trim() && l.productName.trim() && Number.isInteger(l.quantity) && l.quantity >= 1 &&
+    l.quantity <= 9999 && /^\d{1,12}(?:\.\d{1,2})?$/.test(l.unitPrice));
   const [dateEdit, setDateEdit] = useState<{ lineId: string; newDate: string; reasonInternal: string; customerMessage: string } | null>(null);
   const emptyShipment={ carrier:"",trackingNumber:"",proofReference:"",packages:"1",incoterm:"",gross:"",net:"",dimensions:"" };
   const [shipment, setShipment] = useState(emptyShipment);
@@ -80,14 +98,14 @@ export default function AdminCommercialFlow() {
   const create = trpc.commercialFlow.create.useMutation({
     onSuccess: (row) => {
       setCreating(false); setFeedback({ ok: true, text: t("cf.saved") });
-      setOpenId(row.id); void list.refetch();
+      openDossier(row.id); void list.refetch();
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const saveDraft = trpc.commercialFlow.saveOfferDraft.useMutation({
     onSuccess: (r) => {
       setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error });
-      if (r.ok) void detail.refetch();
+      if (r.ok) { setDirty(false); void detail.refetch(); }
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
@@ -101,10 +119,16 @@ export default function AdminCommercialFlow() {
   });
   const publish = trpc.commercialFlow.publishOffer.useMutation({
     onSuccess: (r) => {
-      setFeedback({ ok: r.ok, text: r.ok ? t("cf.published") : `${t("cf.error")} — ${r.detail ?? ""}` });
+      if ("sent" in r) sentFeedback(Boolean(r.sent));
+      else setFeedback({ok:false,text:r.error ?? t("cf.error")});
+      if ("sent" in r) {setOfferLines([]); setOfferMeta(emptyOffer); setPreview(null);}
       void detail.refetch(); void list.refetch();
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
+  });
+  const resend = trpc.commercialFlow.resendOffer.useMutation({
+    onSuccess: r => { if ("sent" in r) sentFeedback(Boolean(r.sent)); else setFeedback({ok:false,text:r.error ?? t("cf.error")}); void detail.refetch(); },
+    onError: e => setFeedback({ok:false,text:e.message}),
   });
   const updateLine = trpc.commercialFlow.updateLine.useMutation({
     onSuccess: (r) => { setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error }); void detail.refetch(); },
@@ -145,27 +169,43 @@ export default function AdminCommercialFlow() {
 
   const latestOffer = dossier?.offers?.[0];
 
+  const draft = latestOffer?.status === "draft" ? latestOffer : null;
+  const busyOffer = saveDraft.isPending || publish.isPending || validateOffer.isPending || resend.isPending;
+  function openDossier(id:string) {
+    setOpenId(id); setOfferLines([]); setOfferMeta(emptyOffer); setPreview(null); setDirty(false);
+    setChoices(undefined); setUnits({}); setShipment(emptyShipment); setTerms(""); setValidity("");
+    setAfterSales({lineId:"",kind:"return",message:""}); setDateEdit(null);
+  }
   function startOfferFromDossier() {
     if (!dossier) return;
+    if (draft) {
+      setOfferLines(draft.lines.map(({ productCode, productName, quantity, unitPrice, fulfillmentPath, promisedQuantity, targetDate }) =>
+        ({ productCode, productName, quantity, unitPrice, fulfillmentPath, promisedQuantity, targetDate })));
+      setOfferMeta({validUntil:draft.validUntil ?? "", shippingAmount:draft.shippingAmount ?? "",
+        taxAmount:draft.taxAmount ?? "", customerMessage:draft.customerMessage ?? "", internalNote:draft.internalNote ?? ""});
+      setPreview(null); setDirty(false);
+      return;
+    }
+    setDirty(true);
     setOfferLines(dossier.lines.map((line) => ({
       productCode: line.productCode, productName: line.productName, quantity: line.quantity,
       unitPrice: "", fulfillmentPath: line.fulfillmentPath,
       promisedQuantity: line.promisedQuantity ?? null, targetDate: line.targetDate ?? null,
     })));
-    setOfferMeta({ validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" });
+    setOfferMeta(emptyOffer);
     setPreview(null);
   }
 
   async function runPreview() {
     if (!dossier) return;
-    const lines = offerLines.filter((l) => l.productCode.trim() && l.productName.trim() && l.unitPrice.trim());
-    if (!lines.length) return;
+    if (!complete) return;
+    const lines = pricedLines;
     try {
       const model = await utils.commercialFlow.previewOffer.fetch({
         reference: dossier.reference, customerName: dossier.customerName, customerEmail: dossier.customerEmail,
         customerCompany: dossier.customerCompany ?? null, customerAddress: dossier.customerAddress ?? null,
         locale: dossier.locale as "fr" | "en" | "ar" | "tr" | "ru" | "uk", currency: dossier.currency as "EUR" | "TRY" | "USD" | "GBP",
-        lines, shippingAmount: offerMeta.shippingAmount || null, taxAmount: offerMeta.taxAmount || null,
+        lines, shippingAmount: offerMeta.shippingAmount.trim().replace(",", ".") || null, taxAmount: offerMeta.taxAmount.trim().replace(",", ".") || null,
         validUntil: offerMeta.validUntil || null, customerMessage: offerMeta.customerMessage || null,
       });
       setPreview({ subtotal: model.subtotal, total: model.total, lines: model.lines.map((l) => ({ productCode: l.productCode, lineTotal: l.lineTotal })) });
@@ -249,7 +289,7 @@ export default function AdminCommercialFlow() {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <StatusPill status={row.status} />
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => { setOpenId(row.id); setOfferLines([]);setChoices(undefined);setUnits({});setShipment(emptyShipment);setTerms("");setValidity(""); }}>{t("cf.open")}</button>
+                  <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer} onClick={() => openDossier(row.id)}>{t("cf.open")}</button>
                 </div>
               </li>
             ))}
@@ -307,6 +347,8 @@ export default function AdminCommercialFlow() {
                         <li key={line.id} className="flex justify-between gap-2">
                           <span className="truncate">
                             {line.productCode} × {line.quantity}
+                            {line.nsn && <span className="ms-2 font-mono" dir="ltr">NSN {line.nsn}</span>}
+                            {line.partNumber && <span className="ms-2 font-mono" dir="ltr">P/N {line.partNumber}</span>}
                             {line.decision && line.decision !== "pending" ? ` · ${line.decision === "accepted" ? t("cf.offerAccepted") : t("cf.offerDeclined")}` : ""}
                           </span>
                           <span className="shrink-0 font-mono">{line.unitPrice} → {line.lineTotal}</span>
@@ -321,9 +363,10 @@ export default function AdminCommercialFlow() {
                 <div className="mb-4 rounded-lg border border-hairline p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <h4 className="text-sm font-semibold text-ink">{t("cf.saveDraft")}</h4>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={startOfferFromDossier}>{t("cf.addLine")}</button>
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || dirty} onClick={startOfferFromDossier}>{draft ? resume : prepare}</button>
                   </div>
-                  {offerLines.length === 0 && <p className="text-xs text-muted-foreground">{t("cf.noOffers")}</p>}
+                  <fieldset className="min-w-0" disabled={busyOffer} hidden={!offerLines.length}
+                    onChange={()=>{setDirty(true);setPreview(null);}}>
                   <div className="space-y-2">
                     {offerLines.map((line, index) => (
                       <div key={index} className="grid gap-2 sm:grid-cols-4">
@@ -346,6 +389,10 @@ export default function AdminCommercialFlow() {
                   </div>
                   <textarea className="input mt-2 w-full" rows={2} placeholder={t("cf.message")} value={offerMeta.customerMessage} onChange={(e) => setOfferMeta({ ...offerMeta, customerMessage: e.target.value })} />
                   <input className="input mt-2 w-full" placeholder={t("cf.internalNote")} value={offerMeta.internalNote} onChange={(e) => setOfferMeta({ ...offerMeta, internalNote: e.target.value })} />
+                  </fieldset>
+                  {!!offerLines.length && (!complete || dirty) && (
+                    <p role="status" className="mt-2 text-xs text-muted-foreground">{!complete ? incomplete : saveFirst}</p>
+                  )}
                   {preview && (
                     <div className="mt-2 rounded-md border border-hairline bg-paper-2 p-2 text-xs">
                       <p className="font-semibold text-ink">{t("cf.preview")} · {t("cf.total")} {preview.total} {dossier.currency}</p>
@@ -357,31 +404,36 @@ export default function AdminCommercialFlow() {
                     </div>
                   )}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className="btn btn--ghost btn--sm" disabled={offerLines.length === 0} onClick={() => void runPreview()}>
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || !complete} onClick={() => void runPreview()}>
                       {t("cf.preview")}
                     </button>
-                    <button type="button" className="btn btn--ghost btn--sm" disabled={saveDraft.isPending || offerLines.length === 0}
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || !complete || !dirty}
                       onClick={() => saveDraft.mutate({
                         dossierId: dossier.id,
-                        lines: offerLines.filter((l) => l.productCode.trim() && l.productName.trim() && l.unitPrice.trim()),
+                        lines: pricedLines,
                         validUntil: offerMeta.validUntil || null,
-                        shippingAmount: offerMeta.shippingAmount || null,
-                        taxAmount: offerMeta.taxAmount || null,
+                        shippingAmount: offerMeta.shippingAmount.trim().replace(",", ".") || null,
+                        taxAmount: offerMeta.taxAmount.trim().replace(",", ".") || null,
                         customerMessage: offerMeta.customerMessage || null,
                         internalNote: offerMeta.internalNote || null,
                       })}>
                       {t("cf.saveDraft")}
                     </button>
                     {latestOffer?.status === "draft" && !latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--ghost btn--sm" disabled={validateOffer.isPending}
+                      <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || dirty || detail.isFetching}
                         onClick={() => validateOffer.mutate({ offerId: latestOffer.id })}>
                         {t("cf.validate")}
                       </button>
                     )}
+                    {latestOffer?.status==="published" && (latestOffer.deliveryStatus==="failed" ||
+                      (latestOffer.deliveryStatus==="sending" && Date.now()-new Date(latestOffer.updatedAt).getTime()>900000)) && (
+                      <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer||dirty}
+                        onClick={()=>resend.mutate({offerId:latestOffer.id})}>{copy.retry}</button>
+                    )}
                     {latestOffer?.status==="draft"&&signingOptions(true)}
                     {latestOffer?.status === "draft" && latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--primary btn--sm" disabled={publish.isPending||!marks}
-                        onClick={() => publish.mutate({ marks,offerId: latestOffer.id, validUntil: offerMeta.validUntil || null })}>
+                      <button type="button" className="btn btn--primary btn--sm" disabled={busyOffer || dirty || detail.isFetching || !marks}
+                        onClick={() => publish.mutate({ marks,offerId: latestOffer.id })}>
                         {t("cf.publish")}
                       </button>
                     )}
@@ -556,6 +608,7 @@ export default function AdminCommercialFlow() {
                               }catch{setFeedback({ok:false,text:t("adm.error")});}
                             }}>{copy.packing} · PDF</button>
                             {retryButton("packing",s.id)}
+                            {s.carrier?.trim() && <CarrierPacking shipmentId={s.id} carrier={s.carrier.trim()} />}
                           </>}
                           {s.status !== "delivered" && (
                             <button type="button" className="btn btn--ghost btn--sm"

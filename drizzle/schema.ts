@@ -403,12 +403,14 @@ export const quoteRequests = pgTable(
     quotationAdminNote: text("quotation_admin_note"),
     quotationSentAt: timestamp("quotation_sent_at", { withTimezone: true }),
     quotationEmailId: text("quotation_email_id"),
+    submissionKey: text("submission_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("quotes_created_idx").on(t.createdAt),
     index("quotes_status_idx").on(t.status),
     index("quotes_email_idx").on(t.email),
+    uniqueIndex("quote_requests_submission_key_uq").on(t.submissionKey),
   ],
 );
 
@@ -1467,6 +1469,8 @@ export const commercialOfferLines = pgTable(
       .references(() => commercialOffers.id, { onDelete: "cascade" }),
     position: integer("position").notNull().default(0),
     productCode: text("product_code").notNull(),
+    nsn: text("nsn"),
+    partNumber: text("part_number"),
     productName: text("product_name").notNull(),
     quantity: integer("quantity").notNull().default(1),
     unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),

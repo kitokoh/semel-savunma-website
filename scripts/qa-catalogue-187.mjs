@@ -14,7 +14,7 @@
 // contenu de l'image). Un visuel partagé entre plusieurs fiches n'est pas
 // compté comme une erreur : il est signalé pour contrôle humain.
 import fs from "node:fs";
-import path from "node:path";
+import path, { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const LOCALES = ["fr", "tr", "en", "ar", "ru", "uk"];
@@ -59,6 +59,23 @@ const BRAND_PATTERNS = BRAND_TOKENS.map((token) => ({
   token,
   re: new RegExp(`(^|[^\\p{L}\\p{N}])${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=$|[^\\p{L}\\p{N}])`, "iu"),
 }));
+
+function inside(root, path) {
+  const rel = relative(root, path);
+  return rel && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
+}
+
+export function filePresent(root, key) {
+  if (!key.startsWith("/images/") || /[\\:\0?#]/.test(key)) return false;
+  const path = resolve(root, key.slice("/images/".length));
+  if (!inside(root, path) || !fs.existsSync(path)) return false;
+  try {
+    const real = fs.realpathSync(path);
+    if (!inside(root, real)) return false;
+    const stat = fs.statSync(real);
+    return stat.isFile() && stat.size > 0;
+  } catch { return false; }
+}
 
 export function fileNameOf(value) {
   return String(value ?? "").trim().replace(/\\/g, "/").split("/").pop() ?? "";
@@ -112,6 +129,12 @@ export function classifyPhoto(imageKey, { imageExists = () => true, mediaExists 
     return { status: "absence", source: "aucune", manualReview: false, note: "Aucune image." };
   }
   const provenance = provenanceOf(key);
+  if (key.startsWith("/images/") && !imageExists(key)) {
+    return { status: "fichier_casse", source: provenance.source, manualReview: false, note: "Fichier absent ou vide." };
+  }
+  if (key.startsWith("/media/") && !mediaIdOf(key)) {
+    return { status: "fichier_casse", source: provenance.source, manualReview: false, note: "Identifiant média invalide." };
+  }
   if (provenance.source === "visuel_famille") {
     return { status: "image_defaut", source: provenance.source, manualReview: false, note: provenance.note };
   }
@@ -128,10 +151,7 @@ export function classifyPhoto(imageKey, { imageExists = () => true, mediaExists 
   if (!provenance.usable) {
     return { status: "a_verifier", source: provenance.source, manualReview: true, note: provenance.note };
   }
-  if (/^\/images\//i.test(key)) {
-    if (!imageExists(key)) {
-      return { status: "fichier_casse", source: provenance.source, manualReview: false, note: "Fichier absent du disque." };
-    }
+  if (key.startsWith("/images/")) {
     return { status: "photo_propre", source: provenance.source, manualReview: false, note: provenance.note };
   }
   return { status: "a_verifier", source: provenance.source, manualReview: true, note: "Stockage non contrôlé localement." };
@@ -285,8 +305,23 @@ export function auditCatalogue(products, options = {}) {
   };
 }
 
-function csvCell(value) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+export function csvCell(value) {
+  const clean = String(value ?? "").replace(/[\r\n\t]/g, " ");
+  const safe = /^\s*[=+@-]/.test(clean) ? "'" + clean : clean;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+
+// One owner per product. Missing structured codes are never inferred from the name.
+export function taskBatches(rows) {
+  const batches = { "A-photo-nsn": [], "B-nsn-seul": [], "G-recherche-pn": [], "H-identification": [] };
+  for (const row of rows) {
+    if (row.photo_status !== "absence") {
+      if (isBlank(row.nsn)) batches["B-nsn-seul"].push(row);
+    } else if (!isBlank(row.nsn)) batches["A-photo-nsn"].push(row);
+    else if (!isBlank(row.part_number)) batches["G-recherche-pn"].push(row);
+    else batches["H-identification"].push(row);
+  }
+  return batches;
 }
 
 export function renderCsv(audit) {
@@ -312,7 +347,7 @@ export function renderCsv(audit) {
 export function renderReport(audit, { date, csvFile, imagesDir }) {
   const pct = (n) => `${(100 * n / Math.max(audit.scope.active, 1)).toFixed(1)} %`;
   const photoLabels = {
-    photo_propre: "Photo produit connue et fichier présent",
+    photo_propre: "Fichier présent avec un préfixe reconnu, identité à confirmer",
     a_verifier: "Visuel à vérifier manuellement (provenance non vérifiée, inconnue, marque ou média interne)",
     image_defaut: "Image par défaut (visuel de famille ou générique)",
     absence: "Absence de photo (`image_key` vide ou NULL)",
@@ -382,8 +417,12 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     if (key === "--help" || key === "-h") {
-      console.log("Usage: node --env-file=.env scripts/qa-catalogue-187.mjs [--images client/public] [--out docs/qualite-catalogue] [--date YYYY-MM-DD]");
+      console.log("Usage: node --env-file=.env scripts/qa-catalogue-187.mjs [--images client/public] [--out docs/qualite-catalogue] [--date YYYY-MM-DD] [--lots]");
       process.exit(0);
+    }
+    if (key === "--lots") {
+      args.lots = true;
+      continue;
     }
     if (key === "--images" || key === "--out" || key === "--date") {
       const value = argv[++i];
@@ -397,16 +436,26 @@ function parseArgs(argv) {
   return args;
 }
 
+export function localDatabaseUrl(value) {
+  const url = new URL(value);
+  if (!["postgresql:", "postgres:"].includes(url.protocol)
+    || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    || [...url.searchParams.keys()].some(key => !["sslmode", "application_name", "schema"].includes(key))) {
+    throw new Error("Cet inventaire exige une base PostgreSQL locale.");
+  }
+  return url.href;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL absent : relancer avec --env-file=.env");
   const { default: pg } = await import("pg");
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const client = new pg.Client({ connectionString: localDatabaseUrl(process.env.DATABASE_URL) });
   await client.connect();
   let products = [];
   let mediaIds = new Set();
   try {
-    await client.query("BEGIN TRANSACTION READ ONLY");
+    await client.query("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
     const result = await client.query(`
       select code, name_fr, name_tr, name_en, name_ar, name_ru, name_uk,
              spec_fr, spec_tr, spec_en, spec_ar, spec_ru, spec_uk,
@@ -415,21 +464,29 @@ async function main() {
       order by code
     `);
     products = result.rows;
-    const media = await client.query("select media_id from media_blobs");
+    const media = await client.query("select media_id from media_blobs where content_type like 'image/%' and length(trim(data_base64))>0");
     mediaIds = new Set(media.rows.map((row) => String(row.media_id).toLowerCase()));
     await client.query("ROLLBACK");
   } finally {
     await client.end();
   }
 
+  const imageRoot = fs.realpathSync(path.resolve(args.images, "images"));
   const audit = auditCatalogue(products, {
-    imageExists: (key) => fs.existsSync(path.join(args.images, key.replace(/^\/+/, ""))),
+    imageExists: (key) => filePresent(imageRoot, key),
     mediaExists: (id) => mediaIds.has(String(id).toLowerCase()),
   });
   fs.mkdirSync(args.out, { recursive: true });
   const csvFile = path.posix.join(args.out.replace(/\\/g, "/"), `catalogue-187-${args.date}.csv`);
   const reportFile = path.posix.join(args.out.replace(/\\/g, "/"), `bilan-187-${args.date}.md`);
-  fs.writeFileSync(csvFile, renderCsv(audit), "utf8");
+  fs.writeFileSync(csvFile, "\uFEFF" + renderCsv(audit), { encoding: "utf8", mode: 0o600 });
+  if (args.lots) {
+    for (const [label, rows] of Object.entries(taskBatches(audit.rows))) {
+      const file = path.join(args.out, `catalogue-187-${args.date}-${label}.csv`);
+      fs.writeFileSync(file, "\uFEFF" + renderCsv({ rows }), { encoding: "utf8", mode: 0o600 });
+      console.log(`${label} — ${rows.length} fiches`);
+    }
+  }
   fs.writeFileSync(reportFile, renderReport(audit, { date: args.date, csvFile, imagesDir: args.images }), "utf8");
   console.log(`Bilan : ${reportFile}`);
   console.log(`CSV : ${csvFile} (${audit.rows.length} fiches actives)`);
@@ -437,8 +494,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error) => {
-    console.error(`Échec de l'inventaire #187 : ${error.message}`);
+  main().catch(() => {
+    console.error("Échec de l'inventaire #187. Vérifier la base locale, les options et les dossiers.");
     process.exit(1);
   });
 }

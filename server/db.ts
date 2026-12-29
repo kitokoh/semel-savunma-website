@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describeProduct } from "./catalogue-descriptions";
 import { detailPhotos, displayPhoto } from "./catalogue-photos";
 import {
@@ -742,6 +743,8 @@ export type QuoteInput = {
   quantity?: string | null;
   message: string;
   locale: string;
+  /** Identifiant d'envoi du formulaire : un rejeu ne crée qu'une demande. */
+  submissionId?: string | null;
 };
 
 /** Only canonical public references can trigger an automatic customer email. */
@@ -763,24 +766,56 @@ export async function catalogueQuoteParts(
   return items.map(item => ({ ...byCode.get(item.productCode)!, quantity:item.quantity }));
 }
 
-export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false) {
+// Bind a retry to the original address, message, receipt choice and line items.
+// A new payload with a reused browser token must never reveal another request.
+function submissionKey(input: QuoteInput, parts: RequestedPart[], receipt: boolean) {
+  if (!input.submissionId) return null;
+  return createHash("sha256").update(JSON.stringify([
+    input.submissionId, input.email.toLowerCase(), input.fullName, input.company,
+    input.phone, input.country, input.productCode, input.quantity, input.message,
+    input.locale, receipt, parts.map(p => [p.code, p.quantity]),
+  ])).digest("hex");
+}
+
+async function priorQuote(key: string) {
+  const [row] = await db.select().from(quoteRequests)
+    .where(eq(quoteRequests.submissionKey, key)).limit(1);
+  return row ? { ...row, duplicate: true as const } : null;
+}
+
+export async function replayQuote(input: QuoteInput, parts: RequestedPart[], receipt: boolean) {
+  const key = submissionKey(input, parts, receipt);
+  return key ? priorQuote(key) : null;
+}
+
+export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false):
+  Promise<(typeof quoteRequests.$inferSelect) & { duplicate?: boolean }> {
   const id = crypto.randomUUID();
+  const key = submissionKey(input, parts, contactReceipt);
   const values = {
     id, fullName: input.fullName, company: input.company ?? null,
     email: input.email.toLowerCase(), phone: input.phone ?? null, country: input.country ?? null,
     productCode: input.productCode ?? null, quantity: input.quantity ?? null,
-    message: input.message, locale: input.locale,
+    message: input.message, locale: input.locale, submissionKey: key,
   };
-  if (!parts.length && !contactReceipt) {
-    const [row] = await db.insert(quoteRequests).values(values).returning();
+  try {
+    if (!parts.length && !contactReceipt) {
+      const [row] = await db.insert(quoteRequests).values(values).returning();
+      return row;
+    }
+    // Insert and enqueue in one transaction, including when requests race.
+    const [[row]] = await atomic(d => [
+      d.insert(quoteRequests).values(values).returning(),
+      d.insert(quoteMailQueue).values({ quoteId: id, items: parts }),
+    ]);
     return row;
+  } catch (error) {
+    if (key && isUniqueViolation(error, "quote_requests_submission_key_uq")) {
+      const replay = await priorQuote(key);
+      if (replay) return replay;
+    }
+    throw error;
   }
-  // Either both the request and its durable receipt exist, or neither does.
-  const [[row]] = await atomic(d => [
-    d.insert(quoteRequests).values(values).returning(),
-    d.insert(quoteMailQueue).values({ quoteId: id, items: parts }),
-  ]);
-  return row;
 }
 
 /** Anti-spam: how many submissions this address made in the last `minutes`. */

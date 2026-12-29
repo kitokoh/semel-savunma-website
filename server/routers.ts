@@ -882,6 +882,8 @@ startQuoteMailWorker();
 startProspectionWorker();
 startLoginRetentionWorker();
 const quoteInput = z.object({
+  /** Identifiant d'envoi du formulaire : un double clic ne crée qu'une demande. */
+  submissionId: z.uuid().optional(),
   contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
   company: z.string().max(160).nullish(),
@@ -998,12 +1000,11 @@ const quotesRouter = router({
   /** Public: stores the request, then really tries to e-mail the sales desk. */
   submit: publicProcedure.input(quoteInput).mutation(async ({ input }) => {
     const recent = await q.recentQuoteCount(input.email, 10);
-    if (recent >= 3) {
-      throw new TRPCError({
-        code: "TOO_MANY_REQUESTS",
-        message: "Trop de demandes envoyées récemment depuis cette adresse. Réessayez dans quelques minutes.",
-      });
-    }
+    const tooMany = () => new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: "Trop de demandes envoyées récemment depuis cette adresse. Réessayez dans quelques minutes.",
+    });
+    if (recent >= 3 && !input.submissionId) throw tooMany();
 
     const items = input.items ?? [];
     const parts = items.length ? await q.catalogueQuoteParts(items, input.locale) : [];
@@ -1018,9 +1019,17 @@ const quotesRouter = router({
       message: [input.message, ...parts.map(p => `${p.code} x ${p.quantity} — ${p.name}` + (p.minOrderQty && p.quantity < p.minOrderQty ? ` (échantillon/numune — minimum ${p.minOrderQty})` : ""))].filter(Boolean).join("\n"),
     } : input;
     const receiptOnly = !parts.length && input.contactReceipt === true;
-    const row = await q.createQuote(request, parts, receiptOnly);
-    if (parts.length || receiptOnly) kickQuoteMail(row.id);
+    // The third accepted request can be retried even after reaching the quota.
+    const row = recent >= 3
+      ? await q.replayQuote(request, parts, receiptOnly)
+      : await q.createQuote(request, parts, receiptOnly);
+    if (!row) throw tooMany();
     const reference = `DEV-${(row.createdAt ?? new Date()).getUTCFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
+    if (row.duplicate) {
+      // Double clic ou rejeu : la demande existe déjà, ne pas renvoyer d'e-mail.
+      return { id: row.id, reference, emailSent: row.emailSent ?? false, emailReason: null, emailDetail: null };
+    }
+    if (parts.length || receiptOnly) kickQuoteMail(row.id);
 
     const outcome = await sendQuoteNotification({ ...request, reference })
       .catch(() => ({sent:false as const, reason:"provider_error" as const, detail:"Notification interne indisponible."}));
@@ -1038,7 +1047,7 @@ const quotesRouter = router({
       emailSent: outcome.sent,
       // The UI must be able to say the truth: stored, but not mailed.
       emailReason: outcome.sent ? null : outcome.reason,
-      emailDetail: outcome.sent ? null : outcome.detail,
+      emailDetail: null, // Provider diagnostics stay in the internal record.
     };
   }),
 
@@ -1162,7 +1171,7 @@ const returnsRouter = router({
       reference,
       emailSent: outcome.sent,
       emailReason: outcome.sent ? null : outcome.reason,
-      emailDetail: outcome.sent ? null : outcome.detail,
+      emailDetail: null, // Provider diagnostics stay in the internal record.
     };
   }),
 

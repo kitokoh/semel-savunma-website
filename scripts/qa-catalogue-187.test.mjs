@@ -4,9 +4,18 @@ import {
   auditCatalogue,
   brandMentions,
   classifyPhoto,
+  localDatabaseUrl,
   renderCsv,
   renderReport,
+  taskBatches,
 } from "./qa-catalogue-187.mjs";
+
+test("limite le bilan local à PostgreSQL en boucle locale", () => {
+  assert.equal(localDatabaseUrl("postgresql://127.0.0.1:5432/catalogue"), "postgresql://127.0.0.1:5432/catalogue");
+  for (const url of ["postgres://db.example.org/test", "postgres://localhost/test?host=example.org", "https://localhost/"]) {
+    assert.throws(() => localDatabaseUrl(url));
+  }
+});
 
 const base = (over = {}) => ({
   code: "TEST-1",
@@ -133,4 +142,28 @@ test("génère un CSV par code et un bilan daté sans information de connexion",
   assert.match(report, /Descriptif UK vide \| 0 \|/);
   assert.doesNotMatch(report, /postgres:\/\//);
   assert.doesNotMatch(report, /DATABASE_URL=/);
+});
+
+test("contrôle aussi les images sans préfixe connu et les identifiants invalides", () => {
+  for (const key of ["/images/products/absent.jpg", "/images/web-nsn-absent.jpg", "/media/invalide"]) {
+    assert.equal(classifyPhoto(key, options).status, "fichier_casse");
+  }
+});
+
+test("protège les cellules CSV sans décaler les colonnes ou les lignes", () => {
+  const csv = renderCsv(auditCatalogue([base({ code: "=1+1", name_fr: "\t@nom", part_number: 'a;"b\nc' })], options));
+  assert.equal(csv.trimEnd().split("\r\n").length, 2);
+  assert.match(csv, /"'=1\+1";"' @nom";/);
+  assert.match(csv, /"a;""b c"/);
+});
+
+test("répartit exactement une fois chaque fiche active sans NSN ou sans image", () => {
+  const audit = auditCatalogue([
+    base({code: "A", image_key: ""}), base({code: "B", nsn: null}),
+    base({code: "G", image_key: null, nsn: " "}),
+    base({code: "H", image_key: null, nsn: null, part_number: " "}),
+    base({code: "OK"}), base({code: "OFF", nsn: null, active: false}),
+  ], options);
+  const lots = taskBatches(audit.rows);
+  assert.deepEqual(Object.values(lots).map(rows => rows.map(r => r.code)), [["A"], ["B"], ["G"], ["H"]]);
 });

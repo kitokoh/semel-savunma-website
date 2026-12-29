@@ -16,7 +16,7 @@ import {
   decideOfferLineByToken, customerOfferAmounts,
   declineOfferForCustomer, requestOfferRevisionForCustomer,
   getOfferPdfForCustomer, getProformaPdfForCustomer,
-  retryProforma, deliverShipmentDocument, shipmentDocument,
+  retryProforma, deliverShipmentDocument, shipmentDocument, carrierDelivery, sendCarrierPacking,
   LINE_STATUSES,
 } from "./services/commercial-flow";
 
@@ -180,6 +180,17 @@ export const commercialFlowRouter = router({
     .input(z.object({id:z.uuid(), kind:z.enum(["proforma","packing"])}))
     .mutation(async ({input})=>({sent:input.kind==="packing"
       ? (await deliverShipmentDocument(input.id))===true : await retryProforma(input.id)})),
+
+  carrierDelivery: adminProcedure
+    .input(z.object({ shipmentId: z.uuid() }))
+    .query(({input}) => carrierDelivery(input.shipmentId)),
+
+  sendCarrierPacking: adminProcedure
+    .input(z.strictObject({
+      shipmentId: z.uuid(), carrier: z.string().trim().min(1).max(160),
+      recipient: z.string().trim().pipe(z.email().max(254)), confirmed: z.literal(true),
+    }))
+    .mutation(({ctx, input}) => sendCarrierPacking({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
 
   packingListPdf: adminProcedure
     .input(z.object({shipmentId:z.uuid()}))

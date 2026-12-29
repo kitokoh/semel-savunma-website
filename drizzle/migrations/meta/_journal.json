@@ -932,6 +932,20 @@
       "when": 1815401018000,
       "tag": "0130_shipment_packing_pdf",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1815401020000,
+      "tag": "0131_quote_submission_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1815401030000,
+      "tag": "0132_offer_reference_snapshot",
+      "breakpoints": true
     }
   ]
 }
