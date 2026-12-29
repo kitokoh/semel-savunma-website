@@ -30,8 +30,7 @@ Cas couverts :
 Commande exécutée :
 
 ```powershell
-node C:/Users/hp/semel-savunma-website/node_modules/vitest/vitest.mjs run server/quote-confidentiality.lot81.test.ts
-# depuis C:/Users/hp/semel-savunma-website (config vitest du repo), copie temporaire du test supprimée ensuite
+node node_modules/vitest/vitest.mjs run server/quote-confidentiality.test.ts
 ```
 
 Résultat : **1 fichier / 8 tests PASS**.

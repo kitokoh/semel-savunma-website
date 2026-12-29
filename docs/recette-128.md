@@ -103,8 +103,7 @@ modifier le serveur.
 ## 7. Commandes
 
 ```bash
-cd C:/Users/hp/semel-worktrees/qa-128-role-boundaries
-node C:/Users/hp/semel-savunma-website/node_modules/vitest/vitest.mjs run server/droits-roles.test.ts
+node node_modules/vitest/vitest.mjs run server/droits-roles.test.ts
 ```
 
 ## 8. Blocages

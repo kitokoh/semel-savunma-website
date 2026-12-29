@@ -665,6 +665,9 @@ class MailTests(unittest.TestCase):
                 self.assertEqual(len(header.addresses), 1)
                 self.assertEqual(header.addresses[0].display_name, "SEMEL Savunma")
                 self.assertEqual(header.addresses[0].addr_spec, address)
+                # With no explicit Reply-To a mail client replies to From.
+                self.assertIsNone(call.args[0].get("Reply-To"))
+                self.assertEqual(call.args[0]["To"].addresses[0].addr_spec, "test@example.com")
                 self.assertEqual(call.kwargs, {"from_addr": address, "to_addrs": ["test@example.com"]})
 
     @patch.object(mail.Relay, "_get_socket")

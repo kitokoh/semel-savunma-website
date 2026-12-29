@@ -17,10 +17,10 @@ Révision testée : `4188d1af` (base de la branche `qa/191-mail-architecture`).
 | DMARC | `v=DMARC1; p=none; adkim=r; aspf=r` | même, §3 |
 | PTR | `mail.semelsavunma.com.tr` | même, §3 |
 | Boîtes | `info@`, `contact@`, `no-reply@` (automatique) | `server/services/vds-mail.ts` |
-| Envoi applicatif | socket Unix `/run/semel-mail/smtp.sock` (`SEMEL_MAIL_BRIDGE`), Postfix local, pas de 587 public | `docs/messagerie-semel.md` |
+| Envoi applicatif | `/run/semel-mail/smtp.sock` pour les courriels automatiques. `SEMEL_MAIL_BRIDGE=/bridge/mail.sock` pour la messagerie. | `docker-compose.production.yml`, `server/services/vds-mail.ts` |
 | Webmail public | aucun : `webmail.` échoue en TLS, `mail.` répond 404 | `verification-messagerie-com-tr.md` §4 |
 | Accès réel | interface intégrée `/fr/admin/mailbox` (SPA derrière session admin) | même §4 |
-| Accès client | IMAPS `mail.semelsavunma.com.tr:993` ; soumission externe 587 désactivée ; 465 TLS valide au 29/12 | même §8 |
+| Accès client | IMAPS `mail.semelsavunma.com.tr:993`. TLS vérifié sur 465 le 29/12. Délai dépassé sur 587 depuis le poste testé. | même §8 |
 
 ## 2. Qui envoie quoi (code du dépôt)
 
@@ -31,9 +31,9 @@ Révision testée : `4188d1af` (base de la branche `qa/191-mail-architecture`).
   `resend`. Pour `info`/`contact`, l'application transmet le compte au pont ;
   pour `resend`, l'envoi passe par `https://api.resend.com/emails` avec
   `Idempotency-Key`.
-- Le pont VDS (hors dépôt) pose les en-têtes, l'enveloppe et le dossier
-  Envoyés : c'est là que se situe le seul risque de mélange d'expéditeurs
-  (diagnostic à faire, voir `docs/recette-83.md`).
+- Le pont des boîtes (`scripts/mail_bridge.py`) construit l’expéditeur et l’enveloppe SMTP à partir du compte sélectionné.
+  Il tient un historique local des soumissions. L’application Gmail et son compte sortant se vérifient séparément.
+  Voir `docs/recette-83.md` pour les contrôles sur données fictives.
 
 ## 3. Ce qui reste à vérifier sur la VDS (non fait ici)
 

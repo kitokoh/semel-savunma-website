@@ -13,7 +13,7 @@ Date : 2026-12-29. Base : main (merge d4e0e2cb). Aucune modification de code.
 |---|---|---|---|---|
 | Lecture catalogue public | OK | OK | OK | OK |
 | Recherche globale | OK | OK | OK (inclut inactifs) | OK (inclut inactifs) |
-| Espace client (commandes, devis) | Refusé | OK (ses données) | Refusé | Refusé |
+| Commandes personnelles via `mine` | Refusé | Ses commandes | Ses commandes | Ses commandes |
 | Administration (stats, commandes) | Refusé | Refusé | OK | OK |
 | Rôles utilisateurs | Refusé | Refusé | Refusé | OK |
 | Maintenance / release | Refusé | Refusé | Lecture | Écriture |
