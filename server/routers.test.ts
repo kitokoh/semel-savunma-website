@@ -82,6 +82,7 @@ vi.mock("./db", () => ({
   ORDER_STATUSES: ["new", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   catalogueQuoteParts: vi.fn(async (items: {productCode:string; quantity:number}[]) =>
     items.map(item => ({...item, code:item.productCode, name:"Référence test", id:"test"}))),
+  replayQuote: vi.fn(async () => null),
   createQuote: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111" })),
     markQuoteEmail: vi.fn(async () => undefined),
     recentQuoteCount: vi.fn(async () => 0),
@@ -346,6 +347,7 @@ describe("quotes.submit", () => {
     // The UI relies on this to avoid claiming "e-mail sent" when it was not.
     expect(res.emailSent).toBe(false);
     expect(res.emailReason).toBe("not_configured");
+    expect(res.emailDetail).toBeNull();
     expect(res.reference).toMatch(/^DEV-\d{4}-/);
   });
 
@@ -419,6 +421,39 @@ describe("quotes.submit", () => {
     const err = await caller.quotes.submit(VALID_QUOTE).catch((e) => e);
     expect(err).toBeInstanceOf(TRPCError);
     expect((err as TRPCError).code).toBe("TOO_MANY_REQUESTS");
+  });
+
+  it("allows only an identical replay after the third request", async () => {
+    const { replayQuote } = await import("./db");
+    const caller = makeCaller(anonymous);
+    const input = { ...VALID_QUOTE, submissionId: "33333333-3333-4333-8333-333333333333", contactReceipt: true };
+    vi.mocked(recentQuoteCount).mockResolvedValue(3);
+    vi.mocked(replayQuote).mockResolvedValueOnce({
+      id: "22222222-2222-4222-8222-222222222222", emailSent: true, duplicate: true,
+    } as never);
+    expect(await caller.quotes.submit(input)).toMatchObject({ emailSent: true });
+    await expect(caller.quotes.submit({ ...input, message: "A different request" }))
+      .rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    expect(createQuote).not.toHaveBeenCalled();
+    expect(sendQuoteNotification).not.toHaveBeenCalled();
+  });
+
+  it("stores once and notifies once when the same submission is replayed", async () => {
+    const submissionId = "33333333-3333-4333-8333-333333333333";
+    const stored = {
+      id: "22222222-2222-4222-8222-222222222222",
+      emailSent: false,
+      createdAt: new Date("2026-12-29T00:00:00Z"),
+    };
+    const caller = makeCaller(anonymous);
+    vi.mocked(createQuote).mockResolvedValueOnce(stored as never);
+    const first = await caller.quotes.submit({ ...VALID_QUOTE, submissionId });
+    vi.mocked(createQuote).mockResolvedValueOnce({ ...stored, duplicate: true } as never);
+    const second = await caller.quotes.submit({ ...VALID_QUOTE, submissionId });
+    expect(createQuote).toHaveBeenLastCalledWith(expect.objectContaining({ submissionId }), [], false);
+    expect(sendQuoteNotification).toHaveBeenCalledOnce();
+    expect(second.reference).toBe(first.reference);
+    expect(second.emailSent).toBe(false);
   });
 });
 

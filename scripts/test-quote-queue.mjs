@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
 assert.equal(process.env.VDS_MAIL_ENABLED, "false");
-const { catalogueQuoteParts, createQuote, listQuotesFiltered, listAccountQuotes, createOrder,
+const { catalogueQuoteParts, createQuote, replayQuote, listQuotesFiltered, listAccountQuotes, createOrder,
   getOrderForUser, listOrdersByUserPaged, listOrdersByUser, updateOrderStatus, createOrderPhoto,
   getOrderById, OrderNotFoundError, OrderStatusTransitionError } = await import("../server/db.ts");
 const { deliverNextQuote, quoteMessage } = await import("../server/services/quote-mail.ts");
@@ -208,5 +208,31 @@ await studio.saveLabel({id:existing.id,nsn:existing.nsn,template:'compact'});
 assert.equal((await studio.labels())[0].title,'örnek');
 assert.equal((await studio.labels())[0].template,'compact');
 console.log("Studio OK: two NSNs, approval, cover preservation, idempotent media, label snapshot.");
+// Test on PostgreSQL itself, with concurrent requests and a forced queue failure.
+const retryContact = { ...input, email: "retry@example.invalid", submissionId: crypto.randomUUID() };
+const attempts = await Promise.all(Array.from({length: 6}, () => createQuote(retryContact, [], true)));
+assert.equal(new Set(attempts.map(row => row.id)).size, 1);
+assert.equal(attempts.filter(row => !row.duplicate).length, 1);
+assert.ok(await read(attempts[0].id));
+assert.equal((await replayQuote(retryContact, [], true)).id, attempts[0].id);
+for (const change of [{email: "second@example.invalid"}, {message: "My corrected request"}]) {
+  assert.equal(await replayQuote({...retryContact,...change}, [], true), null);
+}
+assert.equal(await replayQuote(retryContact, [], false), null);
+assert.equal(await replayQuote(retryContact, parts, true), null);
+const silent = await createQuote(retryContact, [], false);
+assert.notEqual(silent.id, attempts[0].id);
+assert.equal(await read(silent.id), undefined);
+assert.equal((await createQuote(retryContact, [], false)).id, silent.id);
+const rollback = {...retryContact, email: "rollback@example.invalid"};
+await query("ALTER TABLE quote_mail_queue ADD CONSTRAINT qa_queue_failure CHECK (false) NOT VALID");
+try {
+  await assert.rejects(createQuote(rollback, [], true));
+  assert.equal(await replayQuote(rollback, [], true), null);
+} finally {
+  await query("ALTER TABLE quote_mail_queue DROP CONSTRAINT qa_queue_failure");
+}
+assert.ok(await read((await createQuote(rollback, [], true)).id));
+console.log("Contact OK: race, scoped retries, receipt opt-out, atomic rollback and retry.");
 await client.end();
 console.log("Quote queue OK: concurrent claims, receipt, delay, current prices, currencies, threading, SMTP retry, missing price, manual intervention, six languages.");
