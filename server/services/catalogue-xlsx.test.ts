@@ -83,9 +83,10 @@ describe("internal price list xlsx", () => {
       { code: "STK-3", name: "Pièce C", minOrderQty: null, minQty: null, amount: "3.00", currency: "EUR", publicVisible: false, validFrom: "2026-12-01" },
     ]);
     const sheet = (await readEntries(buffer)).get("xl/worksheets/sheet1.xml")!;
-    // row 3 = STK-1 minQty 1, row 4 = STK-2 minQty 2, row 5 = STK-3 default 1
-    expect(sheet).toContain(">1<");
-    expect(sheet).toContain(">2<");
+    // D is minimum quantity. Amounts in column F also contain 1 and 2.
+    expect(sheet).toMatch(/<c r="D3"[^>]*><v>1<\/v><\/c>/);
+    expect(sheet).toMatch(/<c r="D4"[^>]*><v>2<\/v><\/c>/);
+    expect(sheet).toMatch(/<c r="D5"[^>]*><v>1<\/v><\/c>/);
     // product minOrderQty 25 must not leak when price minQty is 1/2
     expect(sheet).not.toContain(">25<");
   });
