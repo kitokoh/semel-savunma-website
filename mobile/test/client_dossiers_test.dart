@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:semel_stock/app_strings.dart';
@@ -11,10 +13,9 @@ import 'package:semel_stock/stock_api.dart';
 class DossierApi extends StockApi {
   Map<String, dynamic>? dossier;
   bool fail = false;
+  Future<Map<String, String>> Function()? packingResponse;
   final mutations = <Map<String, dynamic>>[];
   final calls = <Map<String, dynamic>>[];
-  String packingPdf = '';
-  String packingFileName = 'packing-list.pdf';
 
   @override
   Future<dynamic> call(
@@ -36,7 +37,7 @@ class DossierApi extends StockApi {
       case 'commercialFlow.proformaPdfMine':
         return {'pdf': '', 'fileName': 'document.pdf'};
       case 'commercialFlow.packingListPdfMine':
-        return {'pdf': packingPdf, 'fileName': packingFileName};
+        return packingResponse!();
       case 'products.detail':
         return {
           'product': {
@@ -214,6 +215,27 @@ class _SixLocaleStrings extends LocalizationsDelegate<AppStrings> {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final shareCalls = <MethodCall>[];
+  late Uint8List sample;
+  setUpAll(() async {
+    final doc = pw.Document();
+    doc.addPage(pw.Page(build: (_) => pw.Text('Packing list - fictitious shipment')));
+    sample = await doc.save();
+  });
+
+  setUp(() {
+    shareCalls.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('net.nfet.printing'), (call) async {
+      if (call.method == 'sharePdf') shareCalls.add(call);
+      return 1;
+    });
+  });
+
+  Future<Map<String, String>> validPacking() async =>
+      {'pdf': base64Encode(sample), 'fileName': 'packing-list-PL-42.pdf'};
+
   Future<void> open(
     WidgetTester tester,
     DossierApi api, {
@@ -221,6 +243,7 @@ void main() {
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        key: ValueKey(api),
         locale: Locale(locale),
         supportedLocales: [for (final code in _SixLocaleStrings.codes) Locale(code)],
         localizationsDelegates: [
@@ -389,7 +412,7 @@ void main() {
     expect(find.text('DOS-2026-ABC123'), findsWidgets);
   });
 
-  testWidgets('shows the packing list label in all six languages', (
+  testWidgets('shows the packing list in all six languages and downloads it', (
     tester,
   ) async {
     const expected = {
@@ -402,7 +425,10 @@ void main() {
     };
     for (final entry in expected.entries) {
       expect(portalStrings(entry.key)['packingList'], isNotEmpty);
-      final api = DossierApi()..dossier = orderDossier(packingList: true);
+      final api = DossierApi()
+        ..packingResponse = validPacking
+        ..dossier = orderDossier(packingList: true);
+      shareCalls.clear();
       await open(tester, api, locale: entry.key);
       await tester.scrollUntilVisible(
         find.text(entry.value),
@@ -410,67 +436,74 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(entry.value), findsOneWidget);
+      await tester.ensureVisible(find.text(entry.value));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry.value));
+      await tester.pumpAndSettle();
+      expect(shareCalls, hasLength(1));
+      final shared = shareCalls.single.arguments as Map;
+      expect(shared['name'], 'packing-list-PL-42.pdf');
+      expect(shared['doc'], orderedEquals(sample));
+      expect(
+        api.calls.any(
+          (call) =>
+              call['path'] == 'commercialFlow.packingListPdfMine' &&
+              (call['input'] as Map?)?['shipmentId'] == 'sh1',
+        ),
+        isTrue,
+      );
     }
   });
 
-  testWidgets('shares the downloaded packing list bytes and file name', (
-    tester,
-  ) async {
-    final shared = <MethodCall>[];
-    const channel = MethodChannel('net.nfet.printing');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      shared.add(call);
-      return 1;
-    });
-    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null));
-
-    const pdf = '%PDF-1.4\nfake packing list\n%%EOF\n';
-    final api = DossierApi()
-      ..dossier = orderDossier(packingList: true)
-      ..packingPdf = base64Encode(utf8.encode(pdf))
-      ..packingFileName = 'packing-list-CMD-2026-000777.pdf';
+  testWidgets('keeps partial parcels separate and allows retry after a failed download', (tester) async {
+    final data = orderDossier(packingList: true);
+    final shipments = data['order']['shipments'] as List;
+    shipments.add(<String, Object?>{...shipments.first as Map<String, Object?>, 'id': 'sh2', 'trackingNumber': 'TRK-124', 'hasPackingList': false});
+    final api = DossierApi()..dossier = data;
     await open(tester, api);
-
-    await tester.scrollUntilVisible(
-      find.text('Liste de colisage · PDF'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(find.text('Liste de colisage · PDF'));
+    final button = find.text('Liste de colisage · PDF');
+    await tester.scrollUntilVisible(button, 180, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(button);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Liste de colisage · PDF'));
+    expect(button, findsOneWidget);
+    for (final failure in ['offline', 'expired', 'empty', 'not-a-pdf']) {
+      api.packingResponse = () async {
+        if (failure == 'offline' || failure == 'expired') throw ApiException(failure);
+        return {'pdf': failure == 'empty' ? '' : base64Encode(utf8.encode('<html>login</html>'))};
+      };
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text(portalStrings('fr')['error']!), findsOneWidget);
+      expect(shareCalls, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+    api.packingResponse = validPacking;
+    await tester.tap(button);
     await tester.pumpAndSettle();
-
-    expect(
-      api.calls.any(
-        (call) =>
-            call['path'] == 'commercialFlow.packingListPdfMine' &&
-            (call['input'] as Map?)?['shipmentId'] == 'sh1',
-      ),
-      isTrue,
-    );
-    final share = shared.singleWhere((call) => call.method == 'sharePdf');
-    final args = Map<String, dynamic>.from(share.arguments as Map);
-    expect(args['name'], 'packing-list-CMD-2026-000777.pdf');
-    expect(args['doc'], Uint8List.fromList(utf8.encode(pdf)));
-    expect(find.text('Impossible de charger le dossier.'), findsNothing);
+    expect(shareCalls, hasLength(1));
   });
 
-  testWidgets('empty or refused PDF shows a localized error and does not share', (
-    tester,
-  ) async {
-    final shared = <MethodCall>[];
-    const channel = MethodChannel('net.nfet.printing');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      shared.add(call);
-      return 1;
-    });
-    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null));
+  testWidgets('ignores a late document after leaving the dossier', (tester) async {
+    final pending = Completer<Map<String, String>>();
+    final api = DossierApi()
+      ..dossier = orderDossier(packingList: true)
+      ..packingResponse = () => pending.future;
+    await open(tester, api);
+    final button = find.text('Liste de colisage · PDF');
+    await tester.scrollUntilVisible(button, 180, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.tap(button);
+    expect(api.calls.where((c) => c['path'] == 'commercialFlow.packingListPdfMine'), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    pending.complete(await validPacking());
+    await tester.pumpAndSettle();
+    expect(shareCalls, isEmpty);
+  });
 
+  testWidgets('empty or refused PDF shows a localized error and does not share', (tester) async {
     const labels = {
       'fr': ['Liste de colisage · PDF', 'Impossible de charger le dossier.'],
       'en': ['Packing list · PDF', 'Could not load the dossier.'],
@@ -480,22 +513,18 @@ void main() {
       'ru': ['Упаковочный лист · PDF', 'Не удалось загрузить дело.'],
     };
     for (final entry in labels.entries) {
-      shared.clear();
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-      final api = DossierApi()..dossier = orderDossier(packingList: true);
+      final api = DossierApi()
+        ..dossier = orderDossier(packingList: true)
+        ..packingResponse = () async => {'pdf': ''};
       await open(tester, api, locale: entry.key);
-      await tester.scrollUntilVisible(
-        find.text(entry.value[0]),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.ensureVisible(find.text(entry.value[0]));
+      final button = find.text(entry.value[0]);
+      await tester.scrollUntilVisible(button, 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(button);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(entry.value[0]));
+      await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text(entry.value[1]), findsOneWidget);
-      expect(shared.where((call) => call.method == 'sharePdf'), isEmpty);
+      expect(shareCalls, isEmpty);
     }
   });
 
