@@ -5,11 +5,17 @@ simulé (`SEMEL_MAIL_BRIDGE` pointé sur un socket inexistant, `node:http`
 simulé). Aucun vrai courriel, aucun réglage DNS, aucun compte réel, aucun
 identifiant.
 
-Révision testée : `ad36df71` (branche `qa/83-mail-identities`, dossier
+Révision testée : `f83f2b6d` (branche `qa/83-mail-identities`, dossier
 `D:/Codex-Semel/qa-83-mail-identities`).
 Tests isolés : `server/mail-identites.test.ts` (3 cas, 3 verts) et
 `scripts/test_mail_bridge.py` (38 cas, 38 verts) — le second couvre le pont
-lui-même, simulé sans serveur externe.
+lui-même, simulé sans serveur externe. Les deux suites ont été relancées sur
+cette révision : 3/3 verts et 38/38 verts en 58 s.
+
+Le pont, lui, n'est **pas** un serveur externe : c'est `scripts/mail_bridge.py`
+dans ce dépôt, exécuté dans le conteneur `mailbox` et joint par socket Unix.
+Son code n'a pas été modifié par ce lot : seuls les tests et cette recette
+ont changé.
 
 ## Ce que le test vérifie
 
@@ -41,12 +47,14 @@ courriel) :
 ## Ce que le test ne peut pas prouver (et pourquoi)
 
 Le pont qui écrit réellement les en-têtes `From`, `Reply-To`, l'enveloppe
-SMTP et le dossier Envoyés **n'est pas sur la VDS comme un service séparé** :
-c'est `scripts/mail_bridge.py`, présent dans ce dépôt, exécuté dans le
-conteneur `mailbox` et joint par socket Unix. Le test ci-dessus le couvre
-localement, avec un relais simulé. Ce qui reste hors de portée d'un test :
-le comportement du vrai Postfix (réécriture d'en-tête, dossier Envoyés créé
-par la VDS), et donc le diagnostic du mélange d'expéditeurs en production.
+SMTP et le dossier Envoyés est `scripts/mail_bridge.py`, présent dans ce dépôt
+et exécuté dans le conteneur `mailbox`, joint par socket Unix. Le test
+ci-dessus le couvre localement, avec un relais simulé. Ce qui reste hors de
+portée d'un test : la version réellement déployée sur la VDS, le comportement
+du vrai Postfix (réécriture d'en-tête, dossier Envoyés créé par la VDS), et
+donc le diagnostic du mélange d'expéditeurs en production. Le pont lui-même
+n'écrit aucun `Reply-To` (cf. plus bas) : la recette ne peut donc pas
+constater un `Reply-To` « resté sur la boîte sélectionnée ».
 
 Côté application, un seul chemin construit des en-têtes :
 
@@ -61,8 +69,10 @@ Côté application, un seul chemin construit des en-têtes :
 
 ### Diagnostic du « mélange des expéditeurs »
 
-Le seul endroit où un expéditeur peut être mélangé est le pont VDS. Le dépôt
-ne contient ni son code ni ses journaux ; la recette se limite donc à
+Le seul endroit où un expéditeur peut être mélangé est le pont en production.
+Son code est dans ce dépôt (`scripts/mail_bridge.py`), mais ce qui tourne sur
+la VDS et ses journaux ne sont pas dans la recette : le test couvre le code
+local avec un relais simulé, pas le déploiement. La recette se limite donc à
 consigner le point de contrôle à faire sur la VDS, sans l'exécuter :
 
 1. `dc ps mailbox` : le service tourne.
@@ -70,8 +80,10 @@ consigner le point de contrôle à faire sur la VDS, sans l'exécuter :
    test autorisée ; relever l'en-tête `From` et le dossier Envoyés de `info`.
 3. Refaire avec `contact` ; vérifier que le message part de `contact` et
    n'apparaît que dans les Envoyés de `contact`.
-4. Vérifier `Reply-To` sur une réponse : il doit rester l'adresse de la boîte
-   sélectionnée.
+4. Refaire une réponse depuis l'autre boîte : relever le `From` et l'enveloppe
+   (SMTP `MAIL FROM` dans les journaux Postfix). Le pont n'écrit pas de
+   `Reply-To` : seul `From`/enveloppe porte l'identité de la boîte, et c'est
+   l'application qui choisit le destinataire.
 
 Le protocole du pont est documenté dans `docs/messagerie-semel.md` (action
 `list` sur `account` + `folder`). Le contrat d'appel de l'application est
@@ -81,7 +93,11 @@ Ce que le pont fait et ne fait pas (lu dans `scripts/mail_bridge.py`) :
 
 - `submit` construit `From` avec `formataddr(("SEMEL Savunma", account + DOMAIN))`
   et envoie avec `from_addr=account + DOMAIN` : l'identité est portée par le
-  champ `account` reçu de l'application, jamais devinée.
+  champ `account` reçu de l'application, jamais devinée. Le pont ne pose aucun
+  en-tête `Reply-To` : une réponse garde l'identité de la boîte qui l'émet
+  (`From` et enveloppe), et c'est l'application qui choisit le destinataire.
+  En-têtes écrits : `From`, `To`, `Subject`, `Date`, `Message-ID`, et
+  `In-Reply-To`/`References` si un fil est transmis — rien d'autre.
 - Le pont n'écrit **aucun** fichier dans un dossier `Sent` : les « Envoyés »
   affichés viennent de la table `sent` (une ligne par envoi, filtrée par
   `account`), pas d'un Maildir. Un dossier `.Sent` présent sur la VDS reste
@@ -93,14 +109,23 @@ Ce que le pont fait et ne fait pas (lu dans `scripts/mail_bridge.py`) :
 
 ```bash
 cd D:/Codex-Semel/qa-83-mail-identities
-node C:/Users/hp/semel-savunma-website/node_modules/vitest/vitest.mjs run server/mail-identites.test.ts
+node node_modules/vitest/vitest.mjs run server/mail-identites.test.ts
 cd scripts && python -m unittest test_mail_bridge.MailTests.test_two_fictive_mailboxes_keep_their_identity_in_headers_envelope_reply_forward_and_archive
-cd scripts && python -m unittest test_mail_bridge   # 38 cas, ~10 min sur ce poste
+cd scripts && python -m unittest test_mail_bridge   # 38 cas, ~58 s sur ce poste
 ```
 
 ## Blocages
 
-- Le code du pont (en-têtes, enveloppe, dossier Envoyés) n'est pas dans le
-  dépôt : le diagnostic du mélange d'expéditeurs reste à faire sur la VDS, avec
-  deux boîtes de test autorisées. Aucune action de production n'a été faite.
+- Le test couvre `scripts/mail_bridge.py` avec un relais simulé ; le
+  comportement du vrai Postfix et des journaux de la VDS reste à vérifier sur
+  place, avec deux boîtes de test autorisées. Aucune action de production n'a
+  été faite.
 - Aucun courriel réel n'a été envoyé.
+- Le dossier `qa-83-mail-identities` n'a pas de `node_modules` à lui : la
+  commande vitest suppose `node_modules/vitest/vitest.mjs` résolu dans le
+  dossier (lien ou installation locale), sinon `vitest/config` est introuvable.
+- Le paragraphe « côté application, un seul chemin construit des en-têtes »
+  cite `server/services/vds-mail.ts` (`prepareMail`) : ce chemin (devis,
+  proformas, statuts de commande, bulletin de stock) n'est pas couvert par le
+  test du lot, qui ne porte que sur `mailbox.send` et sur le pont. À vérifier
+  séparément si le lot doit l'inclure.
