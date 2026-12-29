@@ -186,7 +186,7 @@ void main() {
     expect(find.text('Залишки'), findsOneWidget);
     expect(find.text('Запасів немає'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, skip: clientBuild);
 
   testWidgets('Stock en ukrainien : l’erreur de chargement reste lisible', (
     tester,
@@ -198,7 +198,7 @@ void main() {
     expect(api.summaryCalls, greaterThan(0));
     expect(find.textContaining('Мережа недоступна'), findsWidgets);
     expect(tester.takeException(), isNull);
-  });
+  }, skip: clientBuild);
 
   testWidgets('Stock en ukrainien : refus d’accès magasin', (tester) async {
     await narrow(tester);
@@ -212,7 +212,21 @@ void main() {
     );
     expect(find.text('Спробувати ще раз'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, skip: clientBuild);
+
+  testWidgets('Client uk : le démarrage ignore les droits magasin', (tester) async {
+    await narrow(tester);
+    final api = _RecipeApi(warehouseRole: null);
+    await tester.pumpWidget(SemelStockApp(api: api));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClientHome), findsOneWidget);
+    expect(find.byType(StockHome), findsNothing);
+    expect(find.byType(WarehouseAccessNotice), findsNothing);
+    expect(api.ordersCalls, greaterThan(0));
+    expect(api.balancesCalls, 0);
+    expect(api.summaryCalls, 0);
+    expect(tester.takeException(), isNull);
+  }, skip: !clientBuild);
 
   testWidgets('Client en ukrainien : date et devise de la commande', (
     tester,
