@@ -61,7 +61,7 @@ const AdminProducts = lazy(() => import("./pages/admin/AdminProducts"));
 const AdminCategories = lazy(() => import("./pages/admin/AdminCategories"));
 const AdminKkairis = lazy(() => import("./pages/admin/AdminKkairis"));
 const AdminCommunicationWorkspace = lazy(() => import("./pages/admin/AdminCommunicationWorkspace"));
-const CommunicationLegacyRedirect = lazy(() => import("./pages/admin/CommunicationLegacyRedirect"));
+const AdminLegacyRedirect = lazy(() => import("./pages/admin/AdminLegacyRedirect"));
 const AdminContent = lazy(() => import("./pages/admin/cms/AdminContent"));
 const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
 const AdminPages = lazy(() => import("./pages/admin/cms/AdminPages"));
@@ -73,7 +73,6 @@ const AdminInboundRequests = lazy(() => import("./pages/admin/AdminInboundReques
 const AdminDefensePartsProspecting = lazy(() => import("./pages/admin/AdminDefensePartsProspecting"));
 const AdminProspectionModule = lazy(() => import("./pages/admin/AdminProspectionModule"));
 const AdminTerminology = lazy(() => import("./pages/admin/AdminTerminology"));
-const AdminLoginProviders = lazy(() => import("./pages/admin/AdminLoginProviders"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
 const AdminAudit = lazy(() => import("./pages/admin/AdminAudit"));
@@ -437,7 +436,7 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/messages">
           <AdminOnly>
-            <CommunicationLegacyRedirect />
+            <AdminLegacyRedirect />
           </AdminOnly>
         </Route>
         <Route path="/admin/blog">
@@ -472,14 +471,14 @@ function LocalizedRoutes() {
         </Route>
         <Route path="/admin/emails">
           <AdminOnly>
-            <CommunicationLegacyRedirect />
+            <AdminLegacyRedirect />
           </AdminOnly>
         </Route>
         <Route path="/admin/communication">
           <AdminOnly><AdminCommunicationWorkspace /></AdminOnly>
         </Route>
         <Route path="/admin/mailbox">
-          <AdminOnly><CommunicationLegacyRedirect /></AdminOnly>
+          <AdminOnly><AdminLegacyRedirect /></AdminOnly>
         </Route>
         <Route path="/admin/demandes-entrantes">
           <AdminOnly><AdminInboundRequests /></AdminOnly>
@@ -500,7 +499,7 @@ function LocalizedRoutes() {
             de la page Intégrations. L'ancienne adresse /admin/connexions reste
             valide : elle redirige vers /admin/integrations. */}
         <Route path="/admin/connexions">
-          <AdminOnly><AdminLoginProviders /></AdminOnly>
+          <AdminOnly><AdminLegacyRedirect /></AdminOnly>
         </Route>
 
         {/* Anciennes adresses du site d'origine (/sayfa/…, /kategoriler…). */}

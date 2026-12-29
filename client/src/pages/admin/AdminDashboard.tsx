@@ -146,6 +146,24 @@ const HIDDEN_NAV: readonly NavItem[] = [
   { href: "/admin/demandes-entrantes", key: "adm.inboundRequests", icon: ListChecks },
   { href: "/admin/kkairis", key: "adm.kkairis", icon: RefreshCw },
 ];
+
+/**
+ * Anciennes adresses retirées du menu (#179) → page qui les remplace.
+ * Les favoris et liens entrants restent valides par redirection.
+ * Une adresse sans correspondance directe est ignorée (pas de boucle).
+ */
+export const ADMIN_LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
+  "/admin/emails": "/admin/communication?tab=templates",
+  "/admin/messages": "/admin/communication?tab=channels",
+  "/admin/mailbox": "/admin/communication",
+  "/admin/connexions": "/admin/integrations",
+};
+
+/** Cible d'une ancienne adresse admin, ou null si la route n'est pas redirigée. */
+export function adminLegacyRedirect(location: string): string | null {
+  const path = (location.split(/[?#]/, 1)[0] ?? "").replace(/\/+$/, "") || "/";
+  return ADMIN_LEGACY_REDIRECTS[path] ?? null;
+}
 const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items), ...HIDDEN_NAV];
 
 export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" | "button" | "metaKey" | "altKey" | "ctrlKey" | "shiftKey">) {
