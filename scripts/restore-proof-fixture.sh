@@ -14,6 +14,8 @@ CREATE TABLE media_blobs (media_id uuid PRIMARY KEY, data_base64 text NOT NULL);
 INSERT INTO media_blobs VALUES (gen_random_uuid(), 'AQID');
 CREATE TABLE order_documents (private_jpeg bytea);
 INSERT INTO order_documents VALUES (decode('ffd8ffd9','hex'));
+CREATE TABLE quote_mail_queue (id integer, email text, email_sent boolean);
+INSERT INTO quote_mail_queue VALUES (1,'test1@example.invalid',true),(2,'test2@example.invalid',false);
 SQL
 for table in users products production_backup_control production_backup_activity production_release_control production_release_decisions; do
   "$bin/psql" -X -v ON_ERROR_STOP=1 -c "CREATE TABLE $table (id integer)"
