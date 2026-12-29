@@ -175,6 +175,45 @@ it("renders execution progress, date history, shipment and proforma for an accep
   expect(html).not.toContain(DICTIONARIES.fr["cf.accept"]);
 });
 
+it("disables offer acceptance when every line has been declined", () => {
+  const declined = {
+    ...offerDossier,
+    offers: [{
+      ...offerDossier.offers[0],
+      lines: offerDossier.offers[0].lines.map((line) => ({ ...line, decision: "declined" })),
+    }, offerDossier.offers[1]],
+  };
+  model.dossiers = [declined];
+  const html = renderToStaticMarkup(<ClientDossierDetail />);
+  expect(html).toContain(DICTIONARIES.fr["cf.offerDeclined"]);
+  const acceptButton = html.match(/<button[^>]*>[^<]*Accepter l’offre<\/button>/)?.[0];
+  expect(acceptButton).toBeDefined();
+  expect(acceptButton).toContain('disabled=""');
+  expect(html).not.toContain("Une seule commande est créée");
+});
+
+it("keeps acceptance available when at least one line is retained", () => {
+  const partial = {
+    ...offerDossier,
+    offers: [{
+      ...offerDossier.offers[0],
+      subtotal: "30.00", shippingAmount: "10.00", taxAmount: "6.00", total: "46.00",
+      lines: [
+        { ...offerDossier.offers[0].lines[0], decision: "pending" },
+        { productCode: "B-2", productName: "Joint", quantity: 1, unitPrice: "10.00", lineTotal: "10.00", fulfillmentPath: "stock", decision: "declined" },
+      ],
+    }, offerDossier.offers[1]],
+  };
+  model.dossiers = [partial];
+  model.products = [...products, { code: "B-2", stockCode: "B-2", nsn: null, imageKey: null, category: null, nameFr: "Joint" }];
+  const html = renderToStaticMarkup(<ClientDossierDetail />);
+  expect(html).toContain(DICTIONARIES.fr["cf.offerDeclined"]);
+  expect(html).toContain("30.00 EUR");
+  const acceptButton = html.match(/<button[^>]*>[^<]*Accepter l’offre<\/button>/)?.[0];
+  expect(acceptButton).toBeDefined();
+  expect(acceptButton).not.toContain('disabled=""');
+});
+
 it("shows a clear not-found state and a retryable error state", () => {
   model.dossiers = [];
   const missing = renderToStaticMarkup(<ClientDossierDetail />);

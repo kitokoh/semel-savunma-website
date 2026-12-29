@@ -306,6 +306,34 @@ void main() {
     expect(find.text('Accepter l’offre'), findsNothing);
   });
 
+  testWidgets('disables acceptance when every offer line is declined', (
+    tester,
+  ) async {
+    final dossier = offerDossier();
+    final offer = (dossier['offers'] as List).first as Map<String, dynamic>;
+    offer['lines'] = (offer['lines'] as List)
+        .map((line) => <String, dynamic>{
+              ...(line as Map<String, dynamic>),
+              'decision': 'declined',
+            })
+        .toList();
+    final api = DossierApi()..dossier = dossier;
+    await open(tester, api);
+
+    await tester.scrollUntilVisible(
+      find.widgetWithText(FilledButton, 'Accepter l’offre'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Refusée'), findsWidgets);
+    final accept = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Accepter l’offre'),
+    );
+    expect(accept.onPressed, isNull);
+    expect(find.text('Demander une révision'), findsOneWidget);
+    expect(api.mutations, isEmpty);
+  });
+
   testWidgets('error state offers a retry that restores the dossier', (
     tester,
   ) async {
