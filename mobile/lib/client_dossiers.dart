@@ -364,26 +364,42 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     }
   }
 
+  bool _sharing = false;
+
   Future<void> _downloadPdf(
     String procedure,
     Map<String, dynamic> input,
     String fallbackName,
   ) async {
+    if (_sharing) return;
+    _sharing = true;
+    final api = widget.api;
+    final dossierId = widget.dossierId;
     final c = portalStrings(AppStrings.of(context).locale);
+    bool current() => mounted && identical(widget.api, api) &&
+        widget.dossierId == dossierId && (ModalRoute.of(context)?.isCurrent ?? true);
     try {
-      final raw = await widget.api.call(procedure, input: input);
-      final pdf = raw is Map ? raw['pdf']?.toString() : null;
-      if (pdf == null || pdf.isEmpty) throw Exception('missing pdf');
-      final name = raw is Map && raw['fileName'] != null
-          ? raw['fileName'].toString()
+      final raw = await api.call(procedure, input: input);
+      if (!current()) return;
+      if (raw is! Map || raw['pdf'] is! String) throw const FormatException();
+      final bytes = base64Decode(raw['pdf'] as String);
+      if (bytes.length < 8 || String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+        throw const FormatException();
+      }
+      final name = raw['fileName'];
+      final safeName = name is String &&
+              RegExp(r'^[a-zA-Z0-9_-]{1,180}\.pdf$', caseSensitive: false).hasMatch(name)
+          ? name
           : fallbackName;
-      await Printing.sharePdf(bytes: base64Decode(pdf), filename: name);
+      await Printing.sharePdf(bytes: bytes, filename: safeName);
     } catch (_) {
-      if (mounted) {
+      if (mounted && current()) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(c['error']!)),
         );
       }
+    } finally {
+      _sharing = false;
     }
   }
 
