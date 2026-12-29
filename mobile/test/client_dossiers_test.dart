@@ -1,5 +1,10 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/client_dossiers.dart';
 import 'package:semel_stock/stock_api.dart';
 
@@ -7,6 +12,9 @@ class DossierApi extends StockApi {
   Map<String, dynamic>? dossier;
   bool fail = false;
   final mutations = <Map<String, dynamic>>[];
+  final calls = <Map<String, dynamic>>[];
+  String packingPdf = '';
+  String packingFileName = 'packing-list.pdf';
 
   @override
   Future<dynamic> call(
@@ -14,6 +22,7 @@ class DossierApi extends StockApi {
     Object? input,
     bool mutation = false,
   }) async {
+    calls.add({'path': path, 'input': input});
     switch (path) {
       case 'commercialFlow.mine':
         if (fail) throw const ApiException('offline');
@@ -26,6 +35,8 @@ class DossierApi extends StockApi {
       case 'commercialFlow.offerPdfMine':
       case 'commercialFlow.proformaPdfMine':
         return {'pdf': '', 'fileName': 'document.pdf'};
+      case 'commercialFlow.packingListPdfMine':
+        return {'pdf': packingPdf, 'fileName': packingFileName};
       case 'products.detail':
         return {
           'product': {
@@ -98,7 +109,7 @@ Map<String, dynamic> offerDossier() => {
       'order': null,
     };
 
-Map<String, dynamic> orderDossier() => {
+Map<String, dynamic> orderDossier({bool packingList = false}) => {
       ...offerDossier(),
       'status': 'ordered',
       'offers': [
@@ -140,6 +151,7 @@ Map<String, dynamic> orderDossier() => {
             'deliveredAt': null,
             'status': 'in_transit',
             'proofReference': '/app-storage/orders/o1/proof.pdf',
+            'hasPackingList': packingList,
             'createdAt': '2026-12-10T08:00:00Z',
             'lines': [
               {
@@ -185,10 +197,38 @@ Map<String, dynamic> orderDossier() => {
       },
     };
 
+class _SixLocaleStrings extends LocalizationsDelegate<AppStrings> {
+  const _SixLocaleStrings();
+
+  static const codes = ['fr', 'en', 'tr', 'uk', 'ar', 'ru'];
+
+  @override
+  bool isSupported(Locale locale) => codes.contains(locale.languageCode);
+
+  @override
+  Future<AppStrings> load(Locale locale) =>
+      SynchronousFuture(AppStrings(locale.languageCode));
+
+  @override
+  bool shouldReload(_SixLocaleStrings old) => false;
+}
+
 void main() {
-  Future<void> open(WidgetTester tester, DossierApi api) async {
+  Future<void> open(
+    WidgetTester tester,
+    DossierApi api, {
+    String locale = 'fr',
+  }) async {
     await tester.pumpWidget(
-      MaterialApp(home: ClientDossierScreen(api: api, dossierId: 'd1')),
+      MaterialApp(
+        locale: Locale(locale),
+        supportedLocales: [for (final code in _SixLocaleStrings.codes) Locale(code)],
+        localizationsDelegates: [
+          const _SixLocaleStrings(),
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: ClientDossierScreen(api: api, dossierId: 'd1'),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -347,5 +387,134 @@ void main() {
     await tester.tap(find.text('Réessayer'));
     await tester.pumpAndSettle();
     expect(find.text('DOS-2026-ABC123'), findsWidgets);
+  });
+
+  testWidgets('shows the packing list label in all six languages', (
+    tester,
+  ) async {
+    const expected = {
+      'fr': 'Liste de colisage · PDF',
+      'en': 'Packing list · PDF',
+      'tr': 'Paketleme listesi · PDF',
+      'uk': 'Пакувальний лист · PDF',
+      'ar': 'قائمة التعبئة · PDF',
+      'ru': 'Упаковочный лист · PDF',
+    };
+    for (final entry in expected.entries) {
+      expect(portalStrings(entry.key)['packingList'], isNotEmpty);
+      final api = DossierApi()..dossier = orderDossier(packingList: true);
+      await open(tester, api, locale: entry.key);
+      await tester.scrollUntilVisible(
+        find.text(entry.value),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(entry.value), findsOneWidget);
+    }
+  });
+
+  testWidgets('shares the downloaded packing list bytes and file name', (
+    tester,
+  ) async {
+    final shared = <MethodCall>[];
+    const channel = MethodChannel('net.nfet.printing');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      shared.add(call);
+      return 1;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    const pdf = '%PDF-1.4\nfake packing list\n%%EOF\n';
+    final api = DossierApi()
+      ..dossier = orderDossier(packingList: true)
+      ..packingPdf = base64Encode(utf8.encode(pdf))
+      ..packingFileName = 'packing-list-CMD-2026-000777.pdf';
+    await open(tester, api);
+
+    await tester.scrollUntilVisible(
+      find.text('Liste de colisage · PDF'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Liste de colisage · PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Liste de colisage · PDF'));
+    await tester.pumpAndSettle();
+
+    expect(
+      api.calls.any(
+        (call) =>
+            call['path'] == 'commercialFlow.packingListPdfMine' &&
+            (call['input'] as Map?)?['shipmentId'] == 'sh1',
+      ),
+      isTrue,
+    );
+    final share = shared.singleWhere((call) => call.method == 'sharePdf');
+    final args = Map<String, dynamic>.from(share.arguments as Map);
+    expect(args['name'], 'packing-list-CMD-2026-000777.pdf');
+    expect(args['doc'], Uint8List.fromList(utf8.encode(pdf)));
+    expect(find.text('Impossible de charger le dossier.'), findsNothing);
+  });
+
+  testWidgets('empty or refused PDF shows a localized error and does not share', (
+    tester,
+  ) async {
+    final shared = <MethodCall>[];
+    const channel = MethodChannel('net.nfet.printing');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      shared.add(call);
+      return 1;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    const labels = {
+      'fr': ['Liste de colisage · PDF', 'Impossible de charger le dossier.'],
+      'en': ['Packing list · PDF', 'Could not load the dossier.'],
+      'tr': ['Paketleme listesi · PDF', 'Dosya yüklenemedi.'],
+      'uk': ['Пакувальний лист · PDF', 'Не вдалося завантажити справу.'],
+      'ar': ['قائمة التعبئة · PDF', 'تعذر تحميل الملف.'],
+      'ru': ['Упаковочный лист · PDF', 'Не удалось загрузить дело.'],
+    };
+    for (final entry in labels.entries) {
+      shared.clear();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      final api = DossierApi()..dossier = orderDossier(packingList: true);
+      await open(tester, api, locale: entry.key);
+      await tester.scrollUntilVisible(
+        find.text(entry.value[0]),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text(entry.value[0]));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry.value[0]));
+      await tester.pumpAndSettle();
+      expect(find.text(entry.value[1]), findsOneWidget);
+      expect(shared.where((call) => call.method == 'sharePdf'), isEmpty);
+    }
+  });
+
+  testWidgets('hides the packing list button when the shipment has none', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = orderDossier();
+    await open(tester, api);
+    await tester.scrollUntilVisible(
+      find.textContaining('DHL · TRK-123'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining(' · PDF'), findsNothing);
+    expect(
+      api.calls.where(
+        (call) => call['path'] == 'commercialFlow.packingListPdfMine',
+      ),
+      isEmpty,
+    );
   });
 }
