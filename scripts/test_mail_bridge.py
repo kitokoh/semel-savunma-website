@@ -711,7 +711,7 @@ class MailTests(unittest.TestCase):
         for account, rows in envoyes.items():
             self.assertTrue(rows)
             self.assertEqual([row["from"] for row in rows], [addresses[account]] * len(rows))
-        self.assertEqual({row["to"][0] for row in envoyes["info"]}, {dest, "client-fictif@example.test"})
+        self.assertEqual({row["to"][0] for row in envoyes["info"]}, {dest, "reply@example.test"})
         self.assertEqual({row["to"][0] for row in envoyes["contact"]}, {dest})
         self.assertFalse({row["id"] for row in envoyes["info"]} & {row["id"] for row in envoyes["contact"]})
 
