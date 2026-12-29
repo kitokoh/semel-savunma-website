@@ -132,6 +132,21 @@ describe("cms router — lecture publique", () => {
     mocks.listSettings.mockResolvedValueOnce([row, { ...row, key: "smtp.user", group: "email" }]);
     expect(await makeCaller().cms.publicSettings()).toEqual({ "contact.email": row.value });
   });
+
+  it("exposes only public setting groups, hiding SEO, commercial and mail settings", async () => {
+    const base = { value: "x", label: "X", kind: "text" };
+    mocks.listSettings.mockResolvedValueOnce([
+      { ...base, key: "company.name", value: "Semel Savunma", group: "company" },
+      { ...base, key: "reviews.googleUrl", value: "https://example.org/review", group: "reviews" },
+      { ...base, key: "seo.googleVerification", value: "secret-token", group: "seo" },
+      { ...base, key: "commercial.offerValidityDays", value: "30", group: "commercial" },
+      { ...base, key: "email.recipient", value: "private@example.org", group: "email" },
+    ]);
+    expect(await makeCaller().cms.publicSettings()).toEqual({
+      "company.name": "Semel Savunma",
+      "reviews.googleUrl": "https://example.org/review",
+    });
+  });
 });
 
 describe("cms router — écriture réservée à l'admin", () => {

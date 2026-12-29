@@ -29,7 +29,7 @@ test("composer exposes a constrained file picker, validates limits and encodes s
 
 test("the viewer renders a download button without previewing or fetching files",()=>{
   const html=renderToStaticMarkup(<MailboxAttachmentList account="info" folder="inbox" id="fixture"
-    items={[{index:0,name:"agenda.txt",size:36}]} limited={true}/>);
+    items={[{index:0,name:"agenda.txt",size:36,mime:"text/plain",sha256:"a".repeat(64)}]} limited={true}/>);
   expect(html).toContain("Télécharger agenda.txt");
   expect(html).toContain("Certaines pièces jointes");
   expect(html).toContain("Aucun aperçu");
@@ -63,4 +63,12 @@ test("both allowed attachments with worst-case JSON escaping remain below the ma
   ],subject:"Agenda",body:"\u0001".repeat(50000)};
   expect(Buffer.byteLength(JSON.stringify(data))).toBeLessThan(MAILBOX_ATTACHMENT_JSON_LIMIT);
   expect(MAILBOX_ATTACHMENT_JSON_LIMIT).toBeLessThan(8_000_000);
+});
+
+test("an old bridge manifest lacking a fingerprint cannot initiate a download",()=>{
+  const html=renderToStaticMarkup(<MailboxAttachmentList account="info" folder="inbox" id="fixture"
+    items={[{index:0,name:"agenda.txt",size:36,mime:"text/plain"}]} limited={false}/>);
+  expect(html).toContain("Vérification du fichier indisponible");
+  expect(html).toMatch(/<button[^>]*disabled=""/);
+  expect(mocks.mutate).not.toHaveBeenCalled();
 });

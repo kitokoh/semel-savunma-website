@@ -1,0 +1,177 @@
+name: SEMEL recovery and access checks
+on:
+  workflow_dispatch:
+  # Independently check the ledger after the 01:23 UTC backup window.
+  schedule:
+    - cron: '47 5 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recovery-check.yml']
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/recovery-check.yml
+      - scripts/backup-production.sh
+      - scripts/backup-maintain.sh
+      - scripts/backup-verify.sh
+      - .github/workflows/backup-maintenance.yml
+      - .github/workflows/production-backup.yml
+      - scripts/test-backup-restore-local.sh
+      - scripts/check-backup-freshness.py
+      - scripts/test_backup_freshness.py
+      - scripts/test-backup-production.sh
+      - scripts/check-b2-private.py
+      - scripts/test_b2_private.py
+      - scripts/semel-storage-guard.py
+      - scripts/semel-build-evidence.py
+      - scripts/test_storage_guard.py
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify synthetic metadata and backup orchestration without providers
+        run: |
+          for f in scripts/backup-*.sh; do bash -n "$f"; done
+          python3 -B scripts/test_backup_freshness.py
+          python3 -B scripts/test_storage_guard.py
+          python3 -B scripts/test_b2_private.py
+          bash scripts/test-backup-production.sh
+      - name: Restore synthetic database, shipment photos and media in isolation
+        run: |
+          set -euo pipefail
+          docker build -t recovery-test - <<'DOCKER'
+          FROM postgres:17-trixie
+          RUN apt-get update -qq && apt-get install -y --no-install-recommends restic python3 util-linux
+          USER postgres
+          DOCKER
+          docker run --rm --network none --entrypoint bash -v "$PWD/scripts:/fixture/scripts:ro" -v "$PWD/drizzle/migrations:/fixture/drizzle/migrations:ro" recovery-test \
+            /fixture/scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
+
+  verify:
+    needs: restore
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      (needs.restore.result == 'success' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    concurrency:
+      group: semel-production
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify active deployment without exporting data
+        env:
+          DAILY: ${{ vars.PRODUCTION_BACKUPS_ENABLED }}
+          BACKUP_KEY_PRESENT: ${{ secrets.VPS_BACKUP_SSH_PRIVATE_KEY != '' }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          umask 077
+          sshdir="$(mktemp -d)"
+          trap 'rm -rf -- "$sshdir"' EXIT
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$sshdir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$sshdir/known_hosts"
+          unset VPS_SSH_PRIVATE_KEY VPS_KNOWN_HOSTS
+          if [[ "$DAILY" == true ]]; then echo SCHEDULE_ON; else echo SCHEDULE_OFF; fi
+          remote=(ssh -T -F /dev/null -i "$sshdir/key" -p "$VPS_SSH_PORT"
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null
+            -o UserKnownHostsFile="$sshdir/known_hosts" "$VPS_USER@$VPS_HOST")
+          ledger="$(timeout 90 "${remote[@]}" 'bash -s' < scripts/probe-production-ledger.sh 2>/dev/null)"
+          [[ "$ledger" == *:verified:* ]] && echo ARCHIVE_READABLE || echo ARCHIVE_UNCONFIRMED
+          report="$(timeout 60 "${remote[@]}" 'bash -s' 2>/dev/null <<'REMOTE'
+          set -euo pipefail
+          rev="$(readlink -f /opt/semel/current)"
+          [[ "$rev" =~ ^/opt/semel/releases/[a-f0-9]{40}$ ]]
+          cfg=ready
+          kit="$(readlink -f /opt/semel/backup/active || true)"
+          if [[ "$kit" =~ ^/opt/semel/backup/kit\.[a-zA-Z0-9]{8}$ && -O "$kit" ]]; then
+            export PATH="$kit/bin:$PATH"
+            [[ -s /opt/semel/backup/restore-ok && -x "$kit/backup-maintain.sh" ]] || cfg=incomplete
+          else
+            cfg=incomplete
+            kit="$rev/scripts"
+          fi
+          for f in config.sh restic-password rclone.conf; do
+            [[ -s "/opt/semel/backup/$f" ]] || cfg=incomplete
+          done
+          for helper in check-b2-private.py check-backup-freshness.py; do
+            [[ -s "$kit/$helper" && ! -L "$kit/$helper" ]] || cfg=incomplete
+          done
+          tools=ready
+          for bin in restic rclone python3 flock; do
+            command -v "$bin" >/dev/null || tools=incomplete
+          done
+          uid="$(docker exec semel-app-1 node -p 'process.env.SUPER_ADMIN_ID || ""')"
+          [[ "$uid" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || uid=''
+          flags="$(docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=8000' semel-db-1 sh -c 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
+          SELECT EXISTS(SELECT 1 FROM public.users WHERE id::text='$uid' AND role='admin'),
+            EXISTS(SELECT 1 FROM public.production_backup_control WHERE id=1 AND ready),
+            EXISTS(SELECT 1 FROM public.production_backup_control WHERE id=1 AND enabled),
+            COALESCE((SELECT status='success' AND started_at <= finished_at
+                AND finished_at > now()-interval '36 hours' AND finished_at <= now()
+              FROM public.production_backup_activity
+              WHERE status IN ('running','skipped','failed','success')
+              ORDER BY started_at DESC, id DESC LIMIT 1), false);
+          SQL
+          )"
+          [[ "$(readlink -f /opt/semel/current)" == "$rev" ]]
+          printf '%s|%s|%s' "$cfg" "$tools" "$flags"
+          REMOTE
+          )"
+          [[ "$report" =~ ^(ready|incomplete)\|(ready|incomplete)(\|[tf]){4}$ ]] || exit 1
+          IFS='|' read -r config tools role ready enabled recent <<< "$report"
+          # Only fixed status labels go into the report, never the SSH output.
+          report_flag() {
+            local label="$1" value="$2" expected="$3"
+            if [[ "$value" == "$expected" ]]; then
+              echo "${label}_YES"
+            else
+              echo "${label}_NO"
+            fi
+          }
+          report_flag BACKUP_FILES_PRESENT "$config" ready
+          report_flag BACKUP_TOOLS_PRESENT "$tools" ready
+          report_flag BACKUP_KEY_PRESENT "$BACKUP_KEY_PRESENT" true
+          report_flag BACKUP_ADMIN_READY "$ready" t
+          report_flag BACKUP_ADMIN_ENABLED "$enabled" t
+          report_flag BACKUP_LATEST_RUN_SUCCESS_WITHIN_36H "$recent" t
+          [[ "$role" == t ]] && echo ADMIN_BINDING_VERIFIED || echo ADMIN_BINDING_UNCONFIRMED
+          if [[ "$config" == ready && "$tools" == ready && "$ready" == t && "$BACKUP_KEY_PRESENT" == true ]]; then
+            echo BACKUP_PREREQUISITES_PRESENT
+          else
+            echo BACKUP_PREREQUISITES_UNCONFIRMED
+          fi
+          active="$(timeout 45 "${remote[@]}" 'python3 - /opt/semel/downloads/mobile' < scripts/check-retained-apks.py 2>/dev/null)"
+          [[ "$active" =~ ^[a-f0-9]{40}$ ]]
+          echo "Verified both active APK archives from $active"
+          node scripts/check-public-domains.mjs
+          [[ "$role" == t && "$ledger" == *:verified:* ]] || exit 1
+          if [[ "$DAILY" == true ]]; then
+            if [[ "$BACKUP_KEY_PRESENT" != true || "$report" != 'ready|ready|t|t|t|t' ]]; then
+              echo "::error::Backup prerequisites or last run not verified. Check the private backup activity ledger."
+              exit 1
+            fi
+            echo "Latest run reported successful within 36 hours. This does not prove recovery." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Scheduled backup disabled. No off-site recovery proof."
+            echo "**Scheduled backup disabled.** No off-site recovery proof." >> "$GITHUB_STEP_SUMMARY"
+          fi

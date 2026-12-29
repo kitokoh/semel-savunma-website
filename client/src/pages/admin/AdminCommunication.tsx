@@ -1,6 +1,8 @@
 import { PushCenter } from "../PushCenter";
+import StockBulletinPanel from "./StockBulletinPanel";
 import AdminWebNotificationProof from "./AdminWebNotificationProof";
 import { useState, type FormEvent } from "react";
+import { useSearch } from "wouter";
 import { Bell, CalendarDays, ClipboardList, FlaskConical, Mail, ScrollText } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -182,7 +184,11 @@ export default function AdminCommunication() {
   const [schedulerTitle, active, inactive, notAvailable, enable, disable, approveScheduler, autoPlanLabel, autoPlanTitle,
     eventSwitch, eventPlanned, eventClaimed, eventFinished, running, probeComplete, probeInterrupted, limits] = scheduler[locale];
   const utils = trpc.useUtils();
-  const [tab, setTab] = useState<typeof tabs[number] | "push">("models");
+  const search = useSearch();
+  const initialTab = new URLSearchParams(search).get("tab");
+  const validTab = (value: string | null): value is typeof tabs[number] | "push" | "bulletin" =>
+    value === "push" || value === "bulletin" || (tabs as readonly string[]).includes(value ?? "");
+  const [tab, setTab] = useState<typeof tabs[number] | "push" | "bulletin">(validTab(initialTab) ? initialTab : "models");
   const [model, setModel] = useState<CommunicationModel>("internalCheck");
   const [channel, setChannel] = useState<CommunicationChannel>("email");
   const [lang, setLang] = useState<CommunicationLocale>(locale);
@@ -246,8 +252,12 @@ export default function AdminCommunication() {
       {canManage && <button type="button" aria-pressed={tab==="push"} onClick={()=>setTab("push")}
         className={"btn btn--sm inline-flex items-center gap-2 " + (tab==="push"?"btn--primary":"btn--ghost")}>
         <Bell size={16} aria-hidden="true"/>SEMEL Client · Push</button>}
+      <button type="button" aria-pressed={tab==="bulletin"} onClick={()=>setTab("bulletin")}
+        className={"btn btn--sm inline-flex items-center gap-2 " + (tab==="bulletin"?"btn--primary":"btn--ghost")}>
+        <Mail size={16} aria-hidden="true"/>{locale === "en" ? "Stock bulletin" : "Bulletin de stock"}</button>
     </nav>
     {tab==="push" && canManage && <PushCenter/>}
+    {tab==="bulletin" && <StockBulletinPanel/>}
     {data.isError && <p role="alert" className="mb-3 text-sm text-amber-200">{c.errors.unavailable}</p>}
     {data.data && !canManage && <p className="mb-3 text-sm text-paper/70">{c.role}</p>}
     {tab==="models" && <section className={panel}>

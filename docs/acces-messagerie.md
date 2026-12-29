@@ -1,5 +1,14 @@
 # Consulter le courrier SEMEL
 
+## Accès à la messagerie : l’interface d’administration
+
+Il n’existe **aucun webmail public** sur un sous-domaine dédié : `webmail.semelsavunma.com.tr` n’aboutit pas (échec TLS) et `mail.semelsavunma.com.tr` répond `404` (il sert uniquement aux logiciels de courrier). L’accès à la messagerie se fait **exclusivement via l’interface d’administration**, à l’adresse `/admin/mailbox` :
+
+- [https://semelsavunma.com/fr/admin/mailbox](https://semelsavunma.com/fr/admin/mailbox) (français)
+- [https://semelsavunma.com/tr/admin/mailbox](https://semelsavunma.com/tr/admin/mailbox) (turc)
+
+Le domaine `semelsavunma.com.tr` redirige (301) vers `semelsavunma.com` : utilisez donc l’adresse en `.com`. Voir `docs/verification-messagerie-com-tr.md` pour le détail des contrôles du 26 décembre 2026.
+
 ## Depuis le navigateur
 
 1. Connectez-vous au [portail d’administration](https://semelsavunma.com/fr/admin) avec un compte administrateur.

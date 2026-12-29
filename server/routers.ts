@@ -1,3 +1,5 @@
+import { loginSecurityAuditRouter, recordPasswordLogin } from "./login-security-audit";
+import { startLoginRetentionWorker } from "./login-security-retention";
 import { startProspectionWorker } from "./prospection-worker";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { isIP } from "node:net";
@@ -10,6 +12,7 @@ import { prospectionRouter } from "./prospection";
 import { prospectionVeilleRouter } from "./prospection-veille";
 import { posthogMonitoringRouter } from "./admin-posthog-health";
 import { sentryMonitoringRouter } from "./sentry-monitoring-router";
+import { operationsHealthRouter } from "./operations-health-router";
 import { activity } from "./services/activity";
 import { campaignInput, draftCampaign } from "./services/marketing";
 import { kickQuoteMail, startQuoteMailWorker } from "./services/quote-mail";
@@ -19,16 +22,29 @@ import { notifySignup } from "./services/email";
 import {uploadImage,UploadError,decodeShipmentPhoto} from "./media-service";
 import { supportRouter } from "./support";
 import { mailboxRouter } from "./mailbox";
+import { stockBulletinRouter } from "./stock-bulletin-router";
+import { buildPriceListXlsx, buildSeoAuditXlsx, priceListFilename, seoAuditFilename } from "./services/catalogue-xlsx";
 import { userActivityRouter } from "./user-activity";
 import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
+import { commercialFlowRouter } from "./commercial-flow-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
+import {
+  activeDecision,
+  finishDecision,
+  listDecisions,
+  listReleaseCandidates,
+  readMaintenance,
+  requestReleaseAction,
+  setMaintenance,
+} from "./services/release-control";
+import { assertWritesAllowed, clearMaintenanceCache } from "./services/maintenance-guard";
 import { deploymentModel, generateLocalMailDraft, LocalMailDraftError, localMailDraftInput } from "./services/local-mail-draft";
 import { CloudDraftError, cloudMailDraftInput, generateCloudMailDraft } from "./services/cloud-mail-draft";
 import { activeCloudDraftRoute, CloudDraftConfigurationError, cloudDraftSettingsStatus, updateCloudDraftSettings, updateCloudDraftSettingsInput } from "./services/cloud-mail-draft-settings";
@@ -37,7 +53,13 @@ import { readMailDraftPreferences, saveMailDraftPreferences } from "./services/m
 import { TRPCError } from "@trpc/server";
 import { createHash, randomBytes } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
-import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
+import {
+  router,
+  middleware,
+  publicProcedure as basePublicProcedure,
+  protectedProcedure as baseProtectedProcedure,
+  adminProcedure as baseAdminProcedure,
+} from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
 import { db } from "./_core/db";
@@ -63,6 +85,18 @@ import {
   sendCustomerQuotation,
   sendReturnNotification,
 } from "./services/email";
+
+// Maintenance mode: every mutation is refused while the switch is on, except
+// the documented exemptions (sign-in, the release control itself). Queries keep
+// serving so the public site and the admin screen stay readable.
+const maintenanceGuard = middleware(async ({ type, path, next }) => {
+  if (type === "mutation") await assertWritesAllowed(path);
+  return next();
+});
+
+const publicProcedure = basePublicProcedure.use(maintenanceGuard);
+const protectedProcedure = baseProtectedProcedure.use(maintenanceGuard);
+const adminProcedure = baseAdminProcedure.use(maintenanceGuard);
 
 // ── Journal de connexion et d'activité (événements explicites uniquement) ────
 export function trustedActivityIp(peer: unknown, forwarded: unknown, configured: unknown): string | null {
@@ -104,7 +138,20 @@ const authRouter = router({
 
   registerPushDevice: protectedProcedure.input(z.object({
     token: z.string().trim().min(10).max(256), app: z.enum(["stock", "client"]),
-  })).mutation(({ ctx, input }) => q.registerPushDevice({ userId: ctx.user.id, ...input })),
+  })).mutation(async ({ ctx, input }) => {
+    // Cloisonnement par rôle et application (#75) : un appareil Stock n'est
+    // inscrit que pour un administrateur ou un compte autorisé au magasin ;
+    // un appareil Client n'est inscrit que pour un compte client.
+    if (input.app === "stock") {
+      const inventoryRole = ctx.user.role === "admin" ? "manager" : await q.inventoryRoleForUser(ctx.user.id);
+      if (inventoryRole !== "operator" && inventoryRole !== "manager") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Ce compte n’a pas accès à l’application Stock." });
+      }
+    } else if (ctx.user.role === "admin") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Un compte administrateur n’inscrit pas d’appareil Client." });
+    }
+    return q.registerPushDevice({ userId: ctx.user.id, ...input });
+  }),
 
   unregisterPushDevice: protectedProcedure.input(z.object({ token: z.string().trim().min(10).max(256) }))
     .mutation(({ ctx, input }) => q.unregisterPushDevice(ctx.user.id, input.token)),
@@ -211,6 +258,7 @@ const authRouter = router({
       const ip = activityIp(ctx);
       try {
         const user = await authProvider().login(ctx.c, input.email, input.password);
+        await recordPasswordLogin(user.id, ctx.c);
         await journalActivity({ event: "login", userId: user.id, email: user.email, ip });
         return user;
       } catch (e) {
@@ -326,6 +374,15 @@ const productsRouter = router({
       const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
       const active = rows.filter((product): product is NonNullable<typeof product> => Boolean(product?.active));
       return q.withPublicPrices(active);
+    }),
+
+  /** Fiches de plusieurs references (code, code stock ou NSN), pour les lignes client. */
+  byCodes: publicProcedure
+    .input(z.object({ codes: z.array(z.string().trim().min(1).max(80)).max(60) }))
+    .query(async ({ input }) => {
+      const unique = [...new Set(input.codes)];
+      const rows = await Promise.all(unique.map((code) => q.getProductByCode(code)));
+      return rows.filter((product): product is NonNullable<typeof product> => Boolean(product));
     }),
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
@@ -445,6 +502,27 @@ const productsRouter = router({
     .input(z.object({ term: z.string().min(1).max(80) }))
     .query(({ input }) => q.searchActiveProducts(input.term)),
 
+  /**
+   * Recherche globale produit / NSN depuis la vitrine, l'espace client et
+   * l'administration. Ouverte à tous ; un administrateur voit en plus les
+   * références désactivées (statut `active` renvoyé sur chaque fiche).
+   */
+  globalSearch: publicProcedure
+    .input(
+      z.object({
+        term: z.string().trim().min(1).max(80),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const includeInactive = ctx.user?.role === "admin";
+      const items = await q.searchGlobalProducts(input.term, {
+        limit: input.limit,
+        includeInactive,
+      });
+      return { term: input.term, items, includeInactive };
+    }),
+
   /** Fiche d'une référence : `/urun/<code>` (code stock, NSN ou code interne). */
   detail: publicProcedure
     .input(z.object({ code: z.string().min(1).max(80) }))
@@ -493,11 +571,52 @@ const productsRouter = router({
         status: z.enum(["active", "inactive", "all"]).optional(),
         imageStatus: z.enum(["all", "present", "missing"]).optional(),
         categorySlug: z.string().max(60).optional(),
-        /** Fiches dont le nom manque dans cette langue. */
+        /** Fiches dont le nom ou la description manque dans cette langue. */
         missing: z.enum(["tr", "fr", "en", "ar", "ru", "uk"]).optional(),
+        missingField: z.enum(["name", "description"]).optional(),
       }).optional(),
     )
     .query(({ input }) => q.listProductsAdminPaged(input ?? {})),
+
+  /** Audit de provenance des images des fiches actives (#187). */
+  imageAudit: adminProcedure
+    .input(
+      z.object({
+        status: z.enum(["all", "missing", "family", "brand", "unverified", "unknown", "review"]).optional(),
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(200).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.productImageAudit(input ?? {})),
+
+  /** Rapport SEO factuel des fiches actives (#156). */
+  seoAudit: adminProcedure
+    .input(
+      z.object({
+        page: z.number().int().min(1).optional(),
+        pageSize: z.number().int().min(1).max(200).optional(),
+      }).optional(),
+    )
+    .query(({ input }) => q.productSeoAudit(input ?? {})),
+
+  /** Export XLSX du rapport SEO interne (toutes les fiches actives à corriger). */
+  exportSeoAudit: adminProcedure.mutation(async ({ ctx }) => {
+    const report = await q.productSeoAudit({ page: 1, pageSize: 6000 });
+    const generatedAt = new Date().toISOString();
+    const buffer = buildSeoAuditXlsx({ totalActive: report.totalActive, items: report.items });
+    await q.writeAudit({
+      actorId: ctx.user.id,
+      actorEmail: ctx.user.email,
+      action: "catalogue.seoExport",
+      entity: "product",
+      after: { totalActive: report.totalActive, affected: report.totalWithIssues },
+    });
+    return {
+      filename: seoAuditFilename(generatedAt),
+      base64: buffer.toString("base64"),
+      rows: report.totalWithIssues,
+    };
+  }),
 
   bulkUpdate: adminProcedure
     .input(
@@ -761,6 +880,7 @@ const inventoryRouter = router({
 // ── Demandes de devis ───────────────────────────────────────────────────────
 startQuoteMailWorker();
 startProspectionWorker();
+startLoginRetentionWorker();
 const quoteInput = z.object({
   contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
@@ -792,6 +912,10 @@ const quotationLineInput = z.object({
 async function deliverQuotation(input: z.infer<typeof quotationLineInput>, adminId: string) {
   const row = await q.getQuoteById(input.id);
   if (!row) return { id: input.id, sent: false, detail: "Demande introuvable." };
+  const requestedParts = await q.getQuoteRequestedParts(row.id);
+  if (requestedParts && requestedParts.length > 1) {
+    return { id: input.id, sent: false, detail: "Cette demande contient plusieurs références. Établissez une offre multi-lignes dans Commandes clients avant de l’envoyer." };
+  }
   if (!row.productCode?.trim()) return { id: input.id, sent: false, detail: "La demande ne contient pas de référence produit." };
   if (Number(input.amount) <= 0) return { id: input.id, sent: false, detail: "Le prix doit être supérieur à zéro." };
   if (input.validUntil < new Date().toISOString().slice(0, 10)) return { id: input.id, sent: false, detail: "La date de validité est déjà passée." };
@@ -846,6 +970,27 @@ const commercialPricesRouter = router({
         if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
         throw error;
       }
+    }),
+  /** Export XLSX de la liste interne des tarifs (#186), filtrée par la recherche. */
+  exportXlsx: adminProcedure
+    .input(z.object({ term: z.string().max(100).optional() }).optional())
+    .mutation(async ({ ctx, input }) => {
+      const rows = await q.listProductPriceHistory(input?.term, 5000);
+      const generatedAt = new Date().toISOString();
+      const buffer = buildPriceListXlsx(rows);
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "price.export",
+        entity: "product_price",
+        after: { term: input?.term ?? null, rows: rows.length },
+      });
+      return {
+        filename: priceListFilename(generatedAt),
+        base64: buffer.toString("base64"),
+        rows: rows.length,
+        internal: true as const,
+      };
     }),
 });
 
@@ -932,10 +1077,16 @@ const quotesRouter = router({
       }));
     }),
 
-  /** Public: lets the contact page state whether mail delivery is wired. */
-  deliveryStatus: publicProcedure.query(async () => {
+  /** Public: lets the contact page state whether mail delivery is wired.
+   *  L'adresse de réception configurée est un réglage admin : elle n'est
+   *  exposée qu'aux administrateurs, jamais aux visiteurs anonymes. */
+  deliveryStatus: publicProcedure.query(async ({ ctx }) => {
     const status = await emailDeliveryStatus();
-    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyQuotes };
+    return {
+      configured: status.configured,
+      recipient: ctx.user?.role === "admin" ? status.recipient : null,
+      enabled: status.notifyQuotes,
+    };
   }),
 
   adminList: adminProcedure
@@ -1015,9 +1166,13 @@ const returnsRouter = router({
     };
   }),
 
-  deliveryStatus: publicProcedure.query(async () => {
+  deliveryStatus: publicProcedure.query(async ({ ctx }) => {
     const status = await emailDeliveryStatus();
-    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyReturns };
+    return {
+      configured: status.configured,
+      recipient: ctx.user?.role === "admin" ? status.recipient : null,
+      enabled: status.notifyReturns,
+    };
   }),
 });
 
@@ -1128,6 +1283,104 @@ const ordersRouter = router({
 
 // ── Administration ──────────────────────────────────────────────────────────
 const adminRouter = router({
+  loginSecurityAudit: loginSecurityAuditRouter,
+  releaseControl: adminProcedure.query(async ({ ctx }) => {
+    const [maintenance, decisions, active, candidates] = await Promise.all([
+      readMaintenance(),
+      listDecisions(50),
+      activeDecision(),
+      listReleaseCandidates(process.env.COMMIT_SHA ?? null),
+    ]);
+    return {
+      maintenance,
+      decisions,
+      active: active
+        ? { id: active.id, action: active.action, tag: active.tag, status: active.status, createdAt: active.createdAt }
+        : null,
+      candidates: candidates.candidates,
+      main: candidates.main,
+      canManage: isSuperAdmin(ctx.user.id),
+    };
+  }),
+  setMaintenance: superAdminProcedure
+    .input(z.object({
+      active: z.boolean(),
+      message: z.string().max(300).optional(),
+      until: z.string().datetime().optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await setMaintenance({
+        active: input.active,
+        message: input.message ?? null,
+        until: input.until ? new Date(input.until) : null,
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+      });
+      clearMaintenanceCache();
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: input.active ? "release.maintenance_on" : "release.maintenance_off",
+        entity: "production_release_control",
+        entityId: "1",
+        after: { active: result.active, message: result.message, until: result.until },
+      });
+      return result;
+    }),
+  requestReleaseAction: superAdminProcedure
+    .input(z.object({
+      action: z.enum(["deploy", "rollback"]),
+      tag: z.string().max(80),
+      confirmTag: z.string().max(80),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await requestReleaseAction({
+        action: input.action,
+        tag: input.tag,
+        confirmTag: input.confirmTag,
+        deployedCommit: process.env.COMMIT_SHA ?? null,
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+      });
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: `release.${input.action}_requested`,
+        entity: "production_release_decisions",
+        entityId: result.decision.id,
+        after: { tag: result.candidate.tag, commit: result.candidate.commit },
+      });
+      return {
+        decision: {
+          id: result.decision.id,
+          action: result.decision.action,
+          tag: result.decision.tag,
+          commitSha: result.decision.commitSha,
+          status: result.decision.status,
+          createdAt: result.decision.createdAt,
+        },
+        candidate: result.candidate,
+      };
+    }),
+  finishReleaseDecision: superAdminProcedure
+    .input(z.object({
+      id: z.uuid(),
+      status: z.enum(["running", "succeeded", "failed", "rejected"]),
+      detail: z.string().max(500).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const row = await finishDecision({ id: input.id, status: input.status, detail: input.detail ?? null });
+      if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "RELEASE_DECISION_NOT_FOUND" });
+      await q.writeAudit({
+        actorId: ctx.user.id,
+        actorEmail: ctx.user.email,
+        action: "release.decision_finished",
+        entity: "production_release_decisions",
+        entityId: input.id,
+        after: { status: input.status },
+      });
+      return { id: row.id, status: row.status };
+    }),
   releaseStatus: adminProcedure.query(() => getLatestRelease()),
   mainRevision: adminProcedure.query(() => getMainRevision()),
 
@@ -1591,15 +1844,18 @@ export const appRouter = router({
   support: supportRouter,
   orders: ordersRouter,
   customerOrders: customerOrdersRouter,
+  commercialFlow: commercialFlowRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
   userActivity: userActivityRouter,
   communication: adminCommunicationRouter,
+  stockBulletin: stockBulletinRouter,
   adminInterfaceLabels: adminInterfaceLabelsRouter,
   inboundRequests: inboundRequestsRouter,
   sentryMonitoring: sentryMonitoringRouter,
   posthogMonitoring: posthogMonitoringRouter,
+  operationsHealth: operationsHealthRouter,
   defensePartsTed: defensePartsTedRouter,
   prospection: prospectionRouter,
   prospectionVeille: prospectionVeilleRouter,

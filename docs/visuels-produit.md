@@ -210,3 +210,45 @@ kkairis : elles gardent le visuel de secours.
 3. Pour `a_traiter` et `introuvable` : fournir les visuels ; ils se rattachent par le code produit, sans toucher au code du site.
 
 4. Après chaque lot : `UPDATE products SET image_key = …` par code, puis régénérer ce manifeste.
+
+## Manifeste de provenance (issue #20)
+
+`scripts/build-visuels-manifest.mjs` produit, à partir de l'inventaire
+`visuels-produit.csv` et du dossier `client/public/images/products` :
+
+- `docs/visuels-produit-provenance.csv` — une ligne par référence active avec
+  `source`, `licence`, `fichier_present`, `ko` et `note_provenance` ;
+- `docs/visuels-produit-provenance.json` — même contenu, structuré.
+
+La provenance est déduite du **préfixe du fichier** (`kkairis-nsn-`,
+`verifie-nsn-`, `web-nsn-`, `bing-`, `wbparts-`, `nsnlookup-`), jamais d'une
+ressemblance visuelle. Un préfixe non reconnu reste `inconnue` ; un visuel
+`*-adsiz-tasarim-*` est classé `logo_marque` (pas une pièce). Les fichiers
+`web-nsn-` restent `non_verifiee` et ne sont jamais affichés.
+
+```bash
+node scripts/build-visuels-manifest.mjs          # régénère le manifeste
+node scripts/build-visuels-manifest.mjs --check  # résumé par source
+```
+
+Les lots historiques numérotent les fichiers (`002-kkairis-depot-…`) : le
+numéro de lot est retiré avant de lire le préfixe. Le manifeste du 28 décembre
+2026 classe ainsi 16 photos `kkairis`, 280 visuels de marque et 1 136 préfixes
+inconnus sur les 3 533 lignes de l’inventaire.
+
+## Audit des images dans l’administration
+
+Administration → Produits → **Audit des images** classe les visuels des fiches
+actives à partir du préfixe du fichier (aucune reconnaissance visuelle) et
+propose une action par état : sans photo, visuel de famille, visuel de marque,
+non vérifiée (`web-nsn-*`, `bing-*`), provenance inconnue, à confirmer
+(`kkairis`, `verifie`, `wbparts`, `nsnlookup`, médias internes).
+
+- Chaque ligne montre le code, le NSN, la source, la licence supposée et
+  l’action recommandée.
+- Les filtres par état et la pagination permettent de traiter les lots ; les
+  compteurs couvrent toutes les fiches actives.
+- Une image non vérifiée ou un visuel de marque n’est jamais compté comme photo
+  utilisable dans l’audit SEO.
+- Retirer un filigrane ne contourne pas les droits : remplacer l’image par une
+  source autorisée ou garder le visuel de famille.

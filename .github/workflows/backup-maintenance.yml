@@ -1,0 +1,132 @@
+name: Maintenance des sauvegardes privées
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Opération sans déploiement du site, depuis main
+        type: choice
+        options: [prepare, refresh-scripts, refresh-and-connect, connect, first-backup, verify-restore]
+        required: true
+      revision:
+        description: SHA complet de main vérifié pour cette intervention
+        type: string
+        required: true
+      diagnostic_public:
+        description: Clé publique de diagnostic B2 facultative, RSA 3072 SPKI en base64
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  maintenance:
+    if: github.ref == 'refs/heads/main' && inputs.revision == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: semel-production
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Préparer les outils de sauvegarde Ubuntu sans modifier le système du VDS
+        if: inputs.operation == 'prepare' || startsWith(inputs.operation, 'refresh-')
+        shell: bash
+        env:
+          MODE: ${{ inputs.operation }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kit/bin"
+          for file in backup-production.sh check-backup-freshness.py check-b2-private.py backup-maintain.sh backup-verify.sh; do
+            install -m 700 "scripts/$file" "$RUNNER_TEMP/kit/"
+          done
+          cd "$RUNNER_TEMP"
+          if [[ "$MODE" == refresh-* ]]; then
+            tar -czf kit.tar.gz -C kit .
+            exit 0
+          fi
+          sudo apt-get update -qq
+          apt-get download restic rclone
+          for prog in rclone restic; do
+            dpkg-deb -x "$prog"_*.deb "package-$prog"
+            install -m 700 "package-$prog/usr/bin/$prog" kit/bin/
+            "kit/bin/$prog" version
+          done
+          tar -czf kit.tar.gz -C kit .
+      - name: Exécuter la maintenance sur le serveur, sortie limitée aux contrôles
+        env:
+          TASK: ${{ inputs.operation }}
+          DIAGNOSTIC: ${{ inputs.diagnostic_public }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          SEALED_SETUP: ${{ secrets.SEMEL_BACKUP_SEALED_SETUP }}
+          RESTRICTED_PUBLIC: ${{ secrets.SEMEL_BACKUP_PUBLIC }}
+          PINNED_BUCKET: ${{ secrets.SEMEL_BACKUP_CONSOLE_BUCKET_ID }}
+          SCHEDULE_ON: ${{ vars.PRODUCTION_BACKUPS_ENABLED }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          umask 077
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ "$TASK" == verify-restore || "$SCHEDULE_ON" != true ]]
+          [[ -n "$VPS_SSH_PRIVATE_KEY" && -n "$VPS_KNOWN_HOSTS" ]]
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s\n' "$VPS_SSH_PRIVATE_KEY" > "$tmp/id"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$tmp/known"
+          unset VPS_SSH_PRIVATE_KEY VPS_KNOWN_HOSTS
+          remote=(ssh -T -F /dev/null -i "$tmp/id" -p "$VPS_SSH_PORT" -o IdentitiesOnly=yes
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null
+            -o UserKnownHostsFile="$tmp/known" -o ClearAllForwardings=yes -o ConnectTimeout=20
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$VPS_USER@$VPS_HOST")
+          case "$TASK" in
+            prepare|refresh-scripts|refresh-and-connect)
+              # Stream only the audited kit into a new, private directory.
+              "${remote[@]}" 'set -eu; umask 077
+                root=/opt/semel/backup
+                test ! -L "$root"
+                mkdir -p "$root"
+                test "$(stat -c %u:%a "$root")" = "$(id -u):700"
+                cd "$root"
+                if test -e active; then
+                  test -L active && test -f active/backup-maintain.sh || exit 1
+                fi
+                stage=$(mktemp -d kit.XXXXXXXX)
+                tar -xzf - --no-same-owner -C "$stage"
+                if test ! -e "$stage/bin/restic"; then
+                  test -L active
+                  test -O active/bin/restic && test -O active/bin/rclone
+                  ln active/bin/restic "$stage/bin/restic"
+                  ln active/bin/rclone "$stage/bin/rclone"
+                fi
+                test -x "$stage/backup-maintain.sh"
+                test -x "$stage/bin/restic"
+                test -x "$stage/bin/rclone"
+                ln -s "$stage" "$stage.link"
+                mv -Tf "$stage.link" active' < "$RUNNER_TEMP/kit.tar.gz"
+              if [[ "$TASK" == refresh-and-connect ]]; then TASK=connect; else TASK=prepare; fi
+              ;;
+          esac
+          case "$TASK" in
+            connect)
+              [[ "$SEALED_SETUP" =~ ^[A-Za-z0-9+/]{512}$ && "$RESTRICTED_PUBLIC" =~ ^[A-Za-z0-9+/]{68}$ ]]
+              [[ -z "$PINNED_BUCKET" || "$PINNED_BUCKET" =~ ^[a-f0-9]{24}$ ]]
+              [[ -z "$DIAGNOSTIC" || "$DIAGNOSTIC" =~ ^[A-Za-z0-9+/=]{500,640}$ ]]
+              printf '%s\n%s\n%s\n%s\n' "$SEALED_SETUP" "$RESTRICTED_PUBLIC" "$PINNED_BUCKET" "$DIAGNOSTIC" > "$tmp/sealed"
+              unset SEALED_SETUP RESTRICTED_PUBLIC
+              ;;
+            prepare|first-backup|verify-restore) ;;
+            *) exit 2 ;;
+          esac
+          touch "$tmp/sealed"
+          status=0
+          "${remote[@]}" "bash /opt/semel/backup/active/backup-maintain.sh $TASK" < "$tmp/sealed" > "$tmp/result" 2>/dev/null || status=$?
+          grep -Ex '(OK|STEP) [a-z_-]{2,40}|WRAPPING_PUBLIC [A-Za-z0-9+/=]{500,640}|SEALED_B2 [A-Za-z0-9+/]{512}' "$tmp/result" || true
+          [[ "$status" == 0 ]] && grep -Fxq "OK $TASK" "$tmp/result" || exit 1

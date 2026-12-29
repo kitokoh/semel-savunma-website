@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Download, RefreshCw, RotateCcw, Search } from "lucide-react";
+import { ChevronDown, Download, FileUp, RefreshCw, RotateCcw, Search, Undo2 } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 
@@ -141,6 +141,35 @@ export async function retryContacts(
   if (wasReady && !next.isError && next.data === "ready") await reload();
 }
 
+const manualContactCopy = {
+  fr:["Ajouter un contact","Adresse e-mail","Contact ajouté.","Ce contact existe déjà, sans modification.","Impossible d’ajouter le contact.","Aucun message ni inscription à une liste."],
+  en:["Add a contact","Email address","Contact added.","This contact already exists and was not changed.","Unable to add contact.","No message or mailing-list subscription."],
+  tr:["Kişi ekle","E-posta adresi","Kişi eklendi.","Kişi zaten var ve değiştirilmedi.","Kişi eklenemedi.","Mesaj veya posta listesi aboneliği yok."],
+  ar:["إضافة جهة اتصال","عنوان البريد الإلكتروني","تمت إضافة جهة الاتصال.","جهة الاتصال موجودة ولم تتغير.","تعذرت إضافة جهة الاتصال.","لا رسالة ولا اشتراك في قائمة بريدية."],
+  ru:["Добавить контакт","Электронная почта","Контакт добавлен.","Контакт уже существует и не изменён.","Не удалось добавить контакт.","Без отправки или подписки."],
+  uk:["Додати контакт","Електронна пошта","Контакт додано.","Контакт уже існує й не змінено.","Не вдалося додати контакт.","Без надсилання або підписки."],
+} as const;
+
+const relationKeys = ["unknown","customer","prospect","supplier","carrier","administrative","replacement","automated"] as const;
+type Relationship = typeof relationKeys[number];
+const relationshipCopy = {
+  fr: {label:"Relation",unknown:"À qualifier",customer:"Client confirmé",prospect:"Prospect",supplier:"Fournisseur",carrier:"Transporteur",administrative:"Administration",replacement:"Contact de remplacement",automated:"Automatique / non exploitable",source:"Source",sourceMail:"Boîte mail",sourceManual:"Ajout manuel",sourceImport:"Historique importé",lastSeen:"Dernier échange",receivedCount:"En-têtes reçus",sentCount:"En-têtes envoyés"},
+  en: {label:"Relationship",unknown:"Needs review",customer:"Confirmed customer",prospect:"Prospect",supplier:"Supplier",carrier:"Carrier",administrative:"Administration",replacement:"Replacement contact",automated:"Automated / unusable",source:"Source",sourceMail:"Mailbox",sourceManual:"Manual entry",sourceImport:"Imported history",lastSeen:"Last exchange",receivedCount:"Received headers",sentCount:"Sent headers"},
+  tr: {label:"İlişki",unknown:"İncelenecek",customer:"Doğrulanmış müşteri",prospect:"Potansiyel müşteri",supplier:"Tedarikçi",carrier:"Taşıyıcı",administrative:"Kamu kurumu",replacement:"Yedek kişi",automated:"Otomatik / kullanılamaz",source:"Kaynak",sourceMail:"Posta kutusu",sourceManual:"Elle eklendi",sourceImport:"İçe aktarılan geçmiş",lastSeen:"Son iletişim",receivedCount:"Alınan başlıklar",sentCount:"Gönderilen başlıklar"},
+  ar: {label:"العلاقة",unknown:"بانتظار المراجعة",customer:"عميل مؤكد",prospect:"عميل محتمل",supplier:"مورد",carrier:"ناقل",administrative:"جهة إدارية",replacement:"جهة اتصال بديلة",automated:"آلي / غير صالح",source:"المصدر",sourceMail:"صندوق البريد",sourceManual:"إضافة يدوية",sourceImport:"سجل مستورد",lastSeen:"آخر تواصل",receivedCount:"رؤوس واردة",sentCount:"رؤوس صادرة"},
+  ru: {label:"Связь",unknown:"На проверку",customer:"Подтверждённый клиент",prospect:"Потенциальный клиент",supplier:"Поставщик",carrier:"Перевозчик",administrative:"Администрация",replacement:"Замещающий контакт",automated:"Автоматический / непригодный",source:"Источник",sourceMail:"Почтовый ящик",sourceManual:"Добавлен вручную",sourceImport:"Импортированная история",lastSeen:"Последний обмен",receivedCount:"Входящие заголовки",sentCount:"Исходящие заголовки"},
+  uk: {label:"Зв’язок",unknown:"Потребує перевірки",customer:"Підтверджений клієнт",prospect:"Потенційний клієнт",supplier:"Постачальник",carrier:"Перевізник",administrative:"Адміністрація",replacement:"Контакт на заміну",automated:"Автоматичний / непридатний",source:"Джерело",sourceMail:"Поштова скринька",sourceManual:"Додано вручну",sourceImport:"Імпортована історія",lastSeen:"Останній обмін",receivedCount:"Вхідні заголовки",sentCount:"Вихідні заголовки"},
+} as const;
+
+const importCopy = {
+  fr:{title:"Importer un historique",hint:"CSV ou VCF · 2,5 Mo max · aperçu avant import",choose:"Choisir CSV/VCF",preview:"Prévisualiser",commit:"Importer les nouveaux contacts",batch:"Contacts nouveaux",existing:"Déjà présents, inchangés",invalid:"Adresses ignorées",duplicates:"Doublons regroupés",undo:"Annuler cet import",done:"Import terminé. Aucun envoi ni consentement marketing n’a été créé.",repeated:"Ce fichier a déjà été importé. Aucun nouveau contact ajouté.", undone:"Import annulé. Les contacts qualifiés ou modifiés ont été conservés.",error:"Fichier invalide ou import impossible.",confirm:"Importer les nouveaux contacts ? Aucun message ne sera envoyé."},
+  en:{title:"Import history",hint:"CSV or VCF · 2.5 MB max · preview before import",choose:"Choose CSV/VCF",preview:"Preview",commit:"Import new contacts",batch:"New contacts",existing:"Already present, unchanged",invalid:"Addresses skipped",duplicates:"Duplicates grouped",undo:"Undo this import",done:"Import complete. No email was sent and no marketing consent was created.",repeated:"File already imported. No new contacts added.", undone:"Import undone. Qualified or changed contacts were preserved.",error:"Invalid file or import failed.",confirm:"Import the new contacts? No message will be sent."},
+  tr:{title:"Geçmişi içe aktar",hint:"CSV veya VCF · en fazla 2,5 MB · içe aktarmadan önce önizleme",choose:"CSV/VCF seç",preview:"Önizle",commit:"Yeni kişileri içe aktar",batch:"Yeni kişiler",existing:"Zaten mevcut, değiştirilmedi",invalid:"Atlanan adresler",duplicates:"Birleştirilen tekrarlar",undo:"Bu içe aktarmayı geri al",done:"İçe aktarma tamamlandı. E-posta gönderilmedi ve pazarlama izni oluşturulmadı.",repeated:"Bu dosya daha önce içe aktarıldı. Yeni kişi eklenmedi.", undone:"İçe aktarma geri alındı. İncelenen veya değiştirilen kişiler korundu.",error:"Dosya geçersiz veya içe aktarma başarısız.",confirm:"Yeni kişiler içe aktarılsın mı? Hiçbir mesaj gönderilmeyecek."},
+  ar:{title:"استيراد السجل",hint:"CSV أو VCF · بحد أقصى 2.5 ميغابايت · معاينة قبل الاستيراد",choose:"اختيار CSV/VCF",preview:"معاينة",commit:"استيراد جهات الاتصال الجديدة",batch:"جهات اتصال جديدة",existing:"موجودة مسبقًا دون تغيير",invalid:"عناوين تم تجاهلها",duplicates:"تكرارات تم دمجها",undo:"التراجع عن هذا الاستيراد",done:"اكتمل الاستيراد. لم يُرسل بريد ولم تُنشأ موافقة تسويقية.",repeated:"سبق استيراد الملف. لم تتم إضافة جهات اتصال جديدة.", undone:"تم التراجع. حُفظت جهات الاتصال التي تمت مراجعتها أو تعديلها.",error:"الملف غير صالح أو تعذر الاستيراد.",confirm:"هل تريد استيراد جهات الاتصال الجديدة؟ لن يتم إرسال أي رسالة."},
+  ru:{title:"Импорт истории",hint:"CSV или VCF · до 2,5 МБ · предварительный просмотр",choose:"Выбрать CSV/VCF",preview:"Просмотр",commit:"Импортировать новые контакты",batch:"Новые контакты",existing:"Уже есть, без изменений",invalid:"Пропущенные адреса",duplicates:"Объединённые дубликаты",undo:"Отменить импорт",done:"Импорт завершён. Письма не отправлялись, согласие на рассылку не создавалось.",repeated:"Файл уже импортирован. Новые контакты не добавлены.", undone:"Импорт отменён. Проверенные или изменённые контакты сохранены.",error:"Файл недопустим или импорт не выполнен.",confirm:"Импортировать новые контакты? Сообщения отправляться не будут."},
+  uk:{title:"Імпорт історії",hint:"CSV або VCF · до 2,5 МБ · попередній перегляд",choose:"Вибрати CSV/VCF",preview:"Переглянути",commit:"Імпортувати нові контакти",batch:"Нові контакти",existing:"Уже є, без змін",invalid:"Пропущені адреси",duplicates:"Об’єднані дублікати",undo:"Скасувати імпорт",done:"Імпорт завершено. Листи не надсилалися, згоду на розсилку не створено.",repeated:"Файл уже імпортовано. Нових контактів не додано.", undone:"Імпорт скасовано. Перевірені або змінені контакти збережено.",error:"Файл недійсний або імпорт не виконано.",confirm:"Імпортувати нові контакти? Повідомлення не надсилатимуться."},
+} as const;
+
 export function MailboxContacts() {
   const { locale } = useI18n();
   const c = contactCopy[locale];
@@ -152,6 +181,14 @@ export function MailboxContacts() {
   const [category, setCategory] = useState<Category | "">("");
   const [offset, setOffset] = useState(0);
   const [msg, setMsg] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [importSource, setImportSource] = useState<{name:string;content:string} | null>(null);
+  const [importMessage, setImportMessage] = useState("");
+  const [importBatch, setImportBatch] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<{new:number;existing:number;invalid?:number;duplicates?:number} | null>(null);
+  const [addLabel,emailLabel,added,duplicate,addError,noSend] = manualContactCopy[locale];
+  const rel = relationshipCopy[locale];
+  const imp = importCopy[locale];
   useEffect(() => {
     const timer = window.setTimeout(()=>{setOffset(0);setQuery(term.trim())}, 240);
     return ()=>window.clearTimeout(timer);
@@ -171,6 +208,13 @@ export function MailboxContacts() {
   const settled = term.trim() === query;
   const hasFilters = !!term || state !== "active" || !!category;
   const current = stateOfContacts === "ready" && settled && list.isSuccess;
+  const add = trpc.mailbox.contactsCreate.useMutation({retry:false,gcTime:0,onSuccess:(result,variables)=>{
+    setMsg(result.created ? added : duplicate);
+    setNewEmail("");
+    const email = variables.email.trim().toLowerCase();
+    setOffset(0); setQuery(email); search(email); setState("all"); setCategory("");
+    void utils.mailbox.contactsList.invalidate();
+  }});
   const update = trpc.mailbox.contactsUpdate.useMutation({retry:false, gcTime:0, onSuccess:()=>{
     setMsg(c.saved); void utils.mailbox.contactsList.invalidate();
   }});
@@ -187,6 +231,20 @@ export function MailboxContacts() {
     window.setTimeout(()=>URL.revokeObjectURL(url), 1000);
     download.reset();
   }});
+  const previewImport = trpc.mailbox.contactsImportPreview.useMutation({retry:false,gcTime:0,onError:()=>setImportMessage(imp.error)});
+  const commitImport = trpc.mailbox.contactsImport.useMutation({retry:false,gcTime:0,onSuccess:result=>{
+    setImportSource(null);
+    previewImport.reset();
+    setImportBatch(result.undone ? null : result.batch_id);
+    setImportResult(result);
+    setImportMessage(result.undone ? imp.undone : result.already_imported ? imp.repeated : imp.done);
+    setOffset(0); setState("all"); setCategory(""); setQuery(""); search("");
+    void utils.mailbox.contactsList.invalidate();
+  },onError:()=>setImportMessage(imp.error)});
+  const undoImport = trpc.mailbox.contactsImportUndo.useMutation({retry:false,gcTime:0,onSuccess:result=>{
+    setImportMessage(`${imp.undone} (${result.removed} / ${result.kept})`); setImportBatch(null); setImportResult(null);
+    void utils.mailbox.contactsList.invalidate();
+  },onError:()=>setImportMessage(imp.error)});
   function clearFilters() {
     setOffset(0); search(""); setQuery(""); setState("active"); setCategory("");
     setMsg(""); update.reset(); download.reset();
@@ -210,6 +268,62 @@ export function MailboxContacts() {
           onClick={()=>{setMsg("");download.mutate(filter)}}><Download size={16} aria-hidden="true"/>{c.download}</button>
       </div>
     </header>
+    <form className="my-4 flex flex-wrap items-end gap-2" onSubmit={e=>{
+      e.preventDefault();
+      if (!ready || add.isPending) return;
+      setMsg(""); add.mutate({email:newEmail.trim()});
+    }}>
+      <label className="block text-sm">{emailLabel}
+        <input dir="ltr" type="email" required autoComplete="off" className={field+" mt-1"} maxLength={254}
+          value={newEmail} disabled={!ready || add.isPending} onChange={e=>{setNewEmail(e.target.value); add.reset();}}/>
+      </label>
+      <button type="submit" className={button} disabled={!ready || !newEmail.trim() || add.isPending}>{addLabel}</button>
+      <p className="basis-full text-xs text-paper/70">{noSend}</p>
+      {add.isError && <p role="alert">{addError}</p>}
+    </form>
+    <section className="my-4 rounded-lg border border-paper/15 bg-ink/35 p-3 sm:p-4" aria-labelledby="contact-history-import-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h4 id="contact-history-import-title" className="text-sm font-semibold">{imp.title}</h4>
+          <p className="mt-1 text-xs text-paper/70">{imp.hint}</p></div>
+        <label className={button+" cursor-pointer"}>
+          <FileUp size={15} aria-hidden="true"/>{imp.choose}
+          <input className="sr-only" type="file" accept=".csv,.vcf,text/csv,text/vcard" disabled={!ready || previewImport.isPending || commitImport.isPending}
+            onChange={async e=>{
+              const file=e.currentTarget.files?.[0]; e.currentTarget.value="";
+              setImportSource(null); setImportBatch(null); setImportResult(null); setImportMessage(""); previewImport.reset();
+              if (!file) return;
+              if (file.size>2_500_000 || !/\.(csv|vcf)$/i.test(file.name)) {setImportMessage(imp.error);return}
+              try { setImportSource({name:file.name,content:await file.text()}); }
+              catch { setImportMessage(imp.error); }
+            }}/>
+        </label>
+      </div>
+      {importSource && <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="max-w-full truncate text-xs text-paper/75" dir="auto">{importSource.name}</span>
+        <button type="button" className={button} disabled={!ready || previewImport.isPending || commitImport.isPending}
+          onClick={()=>{setImportMessage("");previewImport.mutate(importSource)}}>{imp.preview}</button>
+      </div>}
+      {previewImport.data && importSource && <div className="mt-3 rounded-md border border-paper/10 p-3">
+        <dl className="grid gap-2 text-xs sm:grid-cols-4">
+          <div><dt className="text-paper/60">{imp.batch}</dt><dd className="text-paper">{previewImport.data.new}</dd></div>
+          <div><dt className="text-paper/60">{imp.existing}</dt><dd className="text-paper">{previewImport.data.existing}</dd></div>
+          <div><dt className="text-paper/60">{imp.invalid}</dt><dd className="text-paper">{previewImport.data.invalid}</dd></div>
+          <div><dt className="text-paper/60">{imp.duplicates}</dt><dd className="text-paper">{previewImport.data.duplicates}</dd></div>
+        </dl>
+        {previewImport.data.rows.length>0 && <ul className="mt-3 grid gap-1 text-xs sm:grid-cols-2" aria-label={imp.title}>
+          {previewImport.data.rows.slice(0,8).map(row=><li key={row.email} className="truncate" dir="ltr">{row.existing ? "✓ " : "+ "}{row.email}</li>)}
+        </ul>}
+        <p className="mt-3 text-xs text-paper/70">{noSend}</p>
+        <button type="button" className={button+" mt-3"} disabled={!ready || !importSource || previewImport.isPending || commitImport.isPending}
+          onClick={()=>{if (window.confirm(imp.confirm)) {setImportMessage("");commitImport.mutate(importSource)}}}>
+          <FileUp size={15} aria-hidden="true"/>{imp.commit}
+        </button>
+      </div>}
+      {importResult && importBatch && <button type="button" className={button+" mt-3"} disabled={undoImport.isPending}
+        onClick={()=>undoImport.mutate({batch_id:importBatch})}><Undo2 size={15} aria-hidden="true"/>{imp.undo}</button>}
+      {importMessage && <p role="status" className="mt-2 text-xs text-paper/80">{importMessage}</p>}
+      {(previewImport.isError || commitImport.isError || undoImport.isError) && <p role="alert" className="mt-2 text-xs text-amber-200">{imp.error}</p>}
+    </section>
     <div className="my-4 grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
       <label className="block text-sm">
         <span className="flex items-center gap-1.5"><Search size={14} aria-hidden="true"/>{c.search}</span>
@@ -249,7 +363,7 @@ export function MailboxContacts() {
             <ChevronDown size={17} aria-hidden="true" className="shrink-0 text-brand-soft"/>
             <span className="min-w-0 flex-1 break-all text-start text-sm font-semibold" dir="ltr">{row.email}</span>
             <span className="rounded bg-paper/10 px-2 py-0.5 text-xs text-paper">{c[row.status]}</span>
-            <span className="text-xs text-paper/75">{c[row.category]}</span>
+            <span className="text-xs text-paper/75">{rel[row.relationship]}</span>
           </summary>
           <div className="space-y-3 border-t border-paper/15 p-3 sm:p-4">
             <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
@@ -260,13 +374,18 @@ export function MailboxContacts() {
               <div><dt className="text-xs text-paper/70">{d.firstSeen}</dt><dd>{showDate(row.first_seen)}</dd></div>
               <div><dt className="text-xs text-paper/70">{d.lastReceived}</dt><dd>{showDate(row.received)}</dd></div>
               <div><dt className="text-xs text-paper/70">{d.lastSent}</dt><dd>{showDate(row.sent)}</dd></div>
+              {row.last_seen!==null && <div><dt className="text-xs text-paper/70">{rel.lastSeen}</dt><dd>{showDate(row.last_seen)}</dd></div>}
+              {row.received_count!==null && <div><dt className="text-xs text-paper/70">{rel.receivedCount}</dt><dd>{row.received_count}</dd></div>}
+              {row.sent_count!==null && <div><dt className="text-xs text-paper/70">{rel.sentCount}</dt><dd>{row.sent_count}</dd></div>}
+              <div><dt className="text-xs text-paper/70">{rel.source}</dt><dd>{row.source === "history_import" ? rel.sourceImport : row.source === "manual" ? rel.sourceManual : rel.sourceMail}</dd></div>
             </dl>
-            <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={e=>{
+            <form className="grid gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end" onSubmit={e=>{
               e.preventDefault();
               if (!current || update.isPending) return;
               const form = new FormData(e.currentTarget);
               setMsg("");
-              update.mutate({email:row.email,status:form.get("status") as State,category:form.get("category") as Category});
+              update.mutate({email:row.email,status:form.get("status") as State,category:form.get("category") as Category,
+                relationship:form.get("relationship") as Relationship});
             }}>
               <label className="block text-sm">{c.status}
                 <select key={row.status} name="status" className={field+" mt-1"} defaultValue={row.status} disabled={!current || update.isPending}>
@@ -276,6 +395,11 @@ export function MailboxContacts() {
               <label className="block text-sm">{c.category}
                 <select key={row.category} name="category" className={field+" mt-1"} defaultValue={row.category} disabled={!current || update.isPending}>
                   {categories.map(key=><option key={key} value={key}>{c[key]}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm">{rel.label}
+                <select key={row.relationship} name="relationship" className={field+" mt-1"} defaultValue={row.relationship} disabled={!current || update.isPending}>
+                  {relationKeys.map(key=><option key={key} value={key}>{rel[key]}</option>)}
                 </select>
               </label>
               <button type="submit" className={button+" justify-self-start"} disabled={!current || update.isPending}>{c.save}</button>

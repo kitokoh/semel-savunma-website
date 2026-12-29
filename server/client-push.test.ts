@@ -7,7 +7,7 @@ import { sendPushToUser } from "./services/fcm";
 vi.mock("./client-push-storage", () => ({
   enqueue: vi.fn(), cancel: vi.fn(), scheduled: vi.fn(), takeNext: vi.fn(), activeProduct:vi.fn(),
   inbox: vi.fn(), acknowledge: vi.fn(),
-  claim: vi.fn(), audience: vi.fn(), finish: vi.fn(), history: vi.fn(), subscribe: vi.fn(), subscribed: vi.fn(),
+  claim: vi.fn(), audience: vi.fn(), finish: vi.fn(), history: vi.fn(), devices: vi.fn(), subscribe: vi.fn(), subscribed: vi.fn(),
   marketingConsent: vi.fn(), setMarketingConsent: vi.fn(),
 }));
 vi.mock("./services/fcm", () => ({ sendPushToUser: vi.fn() }));
@@ -134,4 +134,19 @@ test("le consentement commercial est explicite et révocable (#141)", async () =
   expect(store.setMarketingConsent).toHaveBeenCalledWith(draft.recipient, true);
   await caller(draft.recipient, "user").setMarketingConsent(false);
   expect(store.setMarketingConsent).toHaveBeenLastCalledWith(draft.recipient, false);
+});
+
+test("device aggregates never expose tokens and stay super-admin only (#75)", async () => {
+  vi.mocked(store.devices).mockResolvedValue([
+    { app: "client", role: "user", count: 3, lastSeen: new Date() },
+    { app: "stock", role: "admin", count: 2, lastSeen: new Date() },
+  ] as never);
+  const rows = await caller().devices();
+  expect(rows).toEqual([
+    { app: "client", role: "user", count: 3, lastSeen: expect.any(Date) },
+    { app: "stock", role: "admin", count: 2, lastSeen: expect.any(Date) },
+  ]);
+  for (const role of ["admin", "user"]) {
+    await expect(caller(draft.recipient, role).devices()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  }
 });

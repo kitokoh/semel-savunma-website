@@ -81,7 +81,7 @@ export const clientPushRouter = router({
   }),
   inbox: protectedProcedure.query(({ ctx }) => store.inbox(ctx.user.id)),
   acknowledge: protectedProcedure.input(z.object({
-    id: z.uuid(), event: z.enum(["received", "tap", "read"]),
+    id: z.string().trim().min(1).max(160), event: z.enum(["received", "tap", "read"]),
   }).strict()).mutation(({ ctx, input }) => store.acknowledge(ctx.user.id, input.id, input.event)),
   preference: protectedProcedure.query(({ ctx }) => store.subscribed(ctx.user.id)),
   subscribe: protectedProcedure.input(z.boolean())
@@ -93,6 +93,7 @@ export const clientPushRouter = router({
   audience: superAdminProcedure.input(z.string().trim().max(100))
     .query(({ input }) => store.audience({ search: input })),
   history: superAdminProcedure.query(() => store.history()),
+  devices: superAdminProcedure.query(() => store.devices()),
   send: superAdminProcedure.input(draft).mutation(async ({ ctx, input }) => {
     if (!await store.claim({ ...input, author: ctx.user.id })) {
       throw new TRPCError({ code: "CONFLICT" });

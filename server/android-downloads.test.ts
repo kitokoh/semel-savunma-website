@@ -28,7 +28,6 @@ vi.mock("./admin-posthog-health", () => ({ startPosthogHealthWorker: vi.fn() }))
 const client = "/api/mobile/client/latest.apk";
 const adminClient = "/api/admin/mobile/client/latest.apk";
 const stock = "/api/admin/mobile/latest.apk";
-const paths = [client, adminClient, stock];
 let folder: string;
 
 
@@ -61,17 +60,18 @@ function request(path: string, method: "HEAD" | "GET", range?: string) {
     { method, headers: range ? { Range: range } : {} }));
 }
 
-it.each(["HEAD", "GET"] as const)("checks session and role on all three %s downloads", async method => {
+it.each(["HEAD", "GET"] as const)("keeps Stock admin-only and lets clients download the public Client APK (%s)", async method => {
   vi.stubEnv("MOBILE_CLIENT_APK_PATH", join(folder, "client.apk"));
   vi.stubEnv("MOBILE_APK_PATH", join(folder, "stock.apk"));
-  for (const path of paths) expect((await request(path, method)).status).toBe(401);
+  expect((await request(client, method)).status).toBe(200);
+  for (const path of [adminClient, stock]) expect((await request(path, method)).status).toBe(401);
   fixture.session.mockResolvedValue({ id: "buyer", role: "user" });
   for (const path of [stock, adminClient]) expect((await request(path, method)).status).toBe(403);
   const customer = await request(client, method);
   expect(customer.status).toBe(200);
   expect(await customer.text()).toBe(method === "HEAD" ? "" : "client-123");
   fixture.session.mockResolvedValue({ id: "admin", role: "admin" });
-  expect((await request(client, method)).status).toBe(403);
+  expect((await request(client, method)).status).toBe(200);
   for (const path of [adminClient, stock]) {
     const result = await request(path, method);
     expect(result.status).toBe(200);
@@ -80,7 +80,7 @@ it.each(["HEAD", "GET"] as const)("checks session and role on all three %s downl
     expect(result.headers.get("content-length")).toBe("10");
     expect(await result.text()).toBe(method === "HEAD" ? "" : path === stock ? "stock-4567" : "client-123");
   }
-  expect(fixture.session).toHaveBeenCalledTimes(9);
+  expect(fixture.session).toHaveBeenCalledTimes(6);
 });
 
 it("resumes the correct client file and refuses unavailable ranges and absent versions", async () => {

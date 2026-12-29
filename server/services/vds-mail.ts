@@ -15,6 +15,7 @@ export function localReady() {
 
 type Message = {
   to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string;
+  xlsx?: { filename: string; base64: string };
   quoteThread?: { id: string; stage: "receipt" | "reply" };
 };
 export function prepareMail(m: Message) {
@@ -31,18 +32,23 @@ export function prepareMail(m: Message) {
   const subject = parts.map(p => "=?UTF-8?B?" + Buffer.from(p).toString("base64") + "?=").join("\r\n ");
   const boundary = "semel-" + randomUUID();
   if (m.pdf && (!m.sales || !validPdf(m.pdf))) throw new Error("PDF incorrect");
+  if (m.xlsx && !validXlsx(m.xlsx)) throw new Error("XLSX incorrect");
+  const mixed = Boolean(m.pdf || m.xlsx);
   const data = [
     "From: Semel Savunma <" + from + ">", "To: " + to,
     ...(reply ? ["Reply-To: " + reply] : []),
     "Date: " + new Date().toUTCString(), "Message-ID: <" + id + ">",
     ...(parent ? ["In-Reply-To: " + parent, "References: " + parent] : []),
     "Subject: " + subject, "MIME-Version: 1.0",
-    ...(m.pdf ? ['Content-Type: multipart/mixed; boundary="'+boundary+'"', "", "--"+boundary] : []),
+    ...(mixed ? ['Content-Type: multipart/mixed; boundary="'+boundary+'"', "", "--"+boundary] : []),
     "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "",
     ...(Buffer.from(m.html).toString("base64").match(/.{1,76}/g) ?? []), "",
     ...(m.pdf ? ["--"+boundary,"Content-Type: application/pdf",
       'Content-Disposition: attachment; filename="proforma.pdf"', "Content-Transfer-Encoding: base64","",
       ...(m.pdf.match(/.{1,76}/g) ?? []), "--"+boundary+"--",""] : []),
+    ...(m.xlsx ? ["--"+boundary,"Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      'Content-Disposition: attachment; filename="'+m.xlsx.filename+'"', "Content-Transfer-Encoding: base64","",
+      ...(m.xlsx.base64.match(/.{1,76}/g) ?? []), "--"+boundary+"--",""] : []),
   ].join("\r\n");
   return { id, to, from, data };
 }
@@ -68,4 +74,13 @@ export function validPdf(s:string) {
   const b = Buffer.from(s,"base64");
   return b.toString("base64") === s && b.subarray(0,5).toString() === "%PDF-" &&
     b.subarray(-1024).toString("latin1").trimEnd().endsWith("%%EOF");
+}
+
+/** Pièce jointe XLSX : nom sûr, base64 valide, en-tête ZIP et taille bornée. */
+export function validXlsx(attachment: { filename: string; base64: string }) {
+  const { filename, base64 } = attachment;
+  if (!/^[A-Za-z0-9_-]+\.xlsx$/.test(filename)) return false;
+  if (!base64 || base64.length > 4000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return false;
+  const b = Buffer.from(base64, "base64");
+  return b.toString("base64") === base64 && b.subarray(0, 2).toString("latin1") === "PK";
 }

@@ -341,6 +341,24 @@ describe("fiche produit", () => {
     expect(html).toContain('name="description" content="NSN 5945-00-768-7083');
   });
 
+  it("publishes the Ukrainian name, canonical and Product markup on the UK page", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      stockCode: "STK-45",
+      nameUk: "Електромагнітне реле",
+      nameRu: "Электромагнитное реле",
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/uk/urun/STK-45", html: SHELL });
+
+    expect(html).toContain('<html lang="uk" dir="ltr">');
+    expect(html).toContain("<h1>Електромагнітне реле</h1>");
+    expect(html).toContain('rel="canonical" href="https://semelsavunma.com/uk/urun/STK-45"');
+    expect(html).toContain('hreflang="uk" href="https://semelsavunma.com/uk/urun/STK-45"');
+    expect(html).toContain('"@type":"Product"');
+    expect(html).toContain('"name":"Електромагнітне реле"');
+    expect(html).toContain('name="description" content="Електромагнітне реле');
+  });
+
   it("replie le nom sur l'anglais puis le turc, comme le client", async () => {
     vi.mocked(getProductByCode).mockResolvedValue(product({ stockCode: "STK-43" }));
 
@@ -369,6 +387,32 @@ describe("fiche produit", () => {
     const html = await seo.renderPageAsync({ pathname: "/tr/urun/INCONNU-9", html: SHELL });
 
     expect(html).toBe(SHELL);
+  });
+
+  it("borne le titre à 60 caractères même avec un NSN anomalement long", async () => {
+    const longNsn = "5945-00-768-7083-EXTREMEMENT-LONG-000000000000000000000000000000";
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      nameFr: "Relais électromagnétique de commande auxiliaire pour engin blindé",
+      nsn: longNsn,
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+    const title = /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "";
+
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(title).toContain(longNsn.slice(0, 40));
+  });
+
+  it("ne prête pas le nom de la pièce à une illustration générique et rend un fil d'Ariane", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({ imageKey: "/images/components.jpg" }));
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+
+    expect(html).not.toContain('<img src="https://semelsavunma.com/images/components.jpg" alt=');
+    expect(html).not.toContain('property="og:image:alt"');
+    expect(html).not.toContain('"image":"https://semelsavunma.com/images/components.jpg"');
+    expect(html).toContain('<nav aria-label="Produits"><a href="https://semelsavunma.com/fr">Accueil</a> › ');
+    expect(html).toContain('<a href="https://semelsavunma.com/fr/urunler">Produits</a>');
   });
 });
 
@@ -590,10 +634,33 @@ describe("données structurées", () => {
     expect(graph.some((n) => n["@type"] === "CollectionPage")).toBe(false);
     expect(graph.some((n) => n["@type"] === "Product")).toBe(false);
   });
+
+  it("déclare le site et sa recherche catalogue sur l'accueil", async () => {
+    const graph = graphOf(await seo.renderPageAsync({ pathname: "/fr", html: SHELL }))["@graph"];
+    const website = graph.find((node) => node["@type"] === "WebSite");
+    expect(website?.url).toBe(seo.SITE_URL);
+    expect(website?.potentialAction).toMatchObject({
+      "@type": "SearchAction",
+      target: { urlTemplate: expect.stringContaining("/fr/urunler?q={search_term_string}") },
+    });
+  });
 });
 
 // robots.txt et llms.txt sont la porte d'entrée des moteurs et des IA : une
 // faute ici retire le site des réponses générées.
+describe("vérification du domaine", () => {
+  it("publishes safe verification tokens and rejects markup", () => {
+    const html = seo.verificationMeta({
+      googleVerification: "abcDEF123_-",
+      bingVerification: 'abc" /><script>alert(1)</script>',
+    });
+    expect(html).toContain('<meta name="google-site-verification" content="abcDEF123_-" />');
+    expect(html).not.toContain("msvalidate.01");
+    expect(html).not.toContain("<script>");
+    expect(seo.verificationMeta({ googleVerification: "short", bingVerification: "" })).toBe("");
+  });
+});
+
 describe("robots.txt et llms.txt", () => {
   it("robots.txt interdit les espaces privés et autorise nommément les IA", () => {
     const txt = seo.robotsTxt();
@@ -629,6 +696,14 @@ describe("robots.txt et llms.txt", () => {
     expect(txt).toContain("/sitemap.xml");
     // La règle commerciale ne doit jamais être omise : pas de prix publiés.
     expect(txt.toLowerCase()).toContain("prices are not published");
+  });
+
+  it("llms-full.txt ajoute des informations de catalogue sans promettre prix ou disponibilité", () => {
+    const txt = seo.llmsFullTxt();
+    expect(txt).toContain("## Public pages and their purpose");
+    expect(txt).toContain("## Product reference guidance");
+    expect(txt).toContain("Do not infer availability");
+    expect(txt).toContain("Prices are not public catalogue data.");
   });
 });
 

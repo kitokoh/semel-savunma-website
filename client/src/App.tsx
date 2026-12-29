@@ -2,9 +2,11 @@ import { ADMIN_TERMINOLOGY_PATH } from "./pages/admin/admin-terminology-coverage
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Router, Link } from "wouter";
 import Protected from "./_core/Protected";
+import { LazyBoundary } from "./_core/LazyBoundary";
 import { AdminSessionGate } from "./pages/admin/AdminSessionGate";
 import { useI18n } from "./i18n/I18nProvider";
 import SiteHeader from "./components/SiteHeader";
+import { PublicContentFrame } from "./components/PublicContentFrame";
 import SiteFooter from "./components/SiteFooter";
 import WhatsAppBubble from "./components/WhatsAppBubble";
 import { CookiePreferencesProvider } from "./components/CookieConsent";
@@ -33,6 +35,8 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const ClientDashboard = lazy(() => import("./pages/client/ClientDashboard"));
+const ClientDossiers = lazy(() => import("./pages/client/ClientDossiers"));
+const ClientDossierDetail = lazy(() => import("./pages/client/ClientDossierDetail"));
 const ClientOrders = lazy(() => import("./pages/client/ClientOrders"));
 const ClientRequests = lazy(() => import("./pages/client/ClientRequests"));
 const OrderTracking = lazy(() => import("./pages/client/OrderTracking"));
@@ -47,6 +51,8 @@ const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const NotAdmin = lazy(() => import("./pages/admin/AdminDashboard").then((m) => ({ default: m.NotAdmin })));
 const AdminQuotes = lazy(() => import("./pages/admin/AdminQuotes"));
 const AdminCustomerOrders = lazy(() => import("./pages/admin/AdminCustomerOrders"));
+const AdminCommercialFlow = lazy(() => import("./pages/admin/AdminCommercialFlow"));
+const CommercialOfferDecision = lazy(() => import("./pages/CommercialOfferDecision"));
 const OfferAccept = lazy(() => import("./pages/OfferAccept"));
 const ProformaSign = lazy(() => import("./pages/ProformaSign"));
 const AdminPrices = lazy(() => import("./pages/admin/AdminPrices"));
@@ -165,20 +171,22 @@ function PageTransition() {
 
 /** Public pages share the marketing chrome (header + footer). */
 function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { locale } = useI18n();
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <div className="flex-1">{children}</div>
-      <SiteFooter />
-      <WhatsAppBubble />
-    </div>
+    <PublicContentFrame
+      locale={locale}
+      header={<SiteHeader />}
+      footer={<><SiteFooter /><WhatsAppBubble /></>}
+    >
+      {children}
+    </PublicContentFrame>
   );
 }
 
 /** Admin routes use the shared gate with the existing loading and denied views. */
 function AdminOnly({ children }: { children: React.ReactNode }) {
   return <AdminSessionGate loading={<Loading />} denied={
-    <Suspense fallback={<Loading />}><NotAdmin /></Suspense>
+    <LazyBoundary><Suspense fallback={<Loading />}><NotAdmin /></Suspense></LazyBoundary>
   }>{children}</AdminSessionGate>;
 }
 
@@ -216,6 +224,9 @@ function LocalizedRoutes() {
   const { locale } = useI18n();
   return (
     <Router base={`/${locale}`}>
+      {/* Un chunk d'écran disparu après un déploiement (nouveau build) ne doit
+          pas remplacer toute la page par « Something went wrong ». */}
+      <LazyBoundary>
       <Suspense fallback={<Loading />}>
         <Switch>
         {/* ── public ── */}
@@ -307,6 +318,16 @@ function LocalizedRoutes() {
             <ClientDashboard />
           </Protected>
         </Route>
+        <Route path="/hesabim/dossiers">
+          <Protected>
+            <ClientDossiers />
+          </Protected>
+        </Route>
+        <Route path="/hesabim/dossiers/:id">
+          <Protected>
+            <ClientDossierDetail />
+          </Protected>
+        </Route>
         <Route path="/hesabim/talepler">
           <Protected>
             <ClientRequests />
@@ -375,7 +396,13 @@ function LocalizedRoutes() {
             <AdminCustomerOrders />
           </AdminOnly>
         </Route>
+        <Route path="/admin/parcours-commercial">
+          <AdminOnly>
+            <AdminCommercialFlow />
+          </AdminOnly>
+        </Route>
         <Route path="/offre/:token" component={OfferAccept} />
+        <Route path="/offre-commerciale/:token" component={CommercialOfferDecision} />
         <Route path="/proforma/:token" component={ProformaSign} />
         <Route path="/admin/urunler">
           <AdminOnly>
@@ -533,6 +560,7 @@ function LocalizedRoutes() {
         <Route component={NotFound} />
         </Switch>
       </Suspense>
+      </LazyBoundary>
     </Router>
   );
 }

@@ -1,22 +1,25 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Bell, Check, RefreshCw } from "lucide-react";
+import { useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { ProductQuickView } from "@/components/ProductQuickView";
 
 const copy = {
-  fr: { title: "Notifications", empty: "Aucune notification pour le moment.", retry: "Réessayer", unread: "non lues", read: "Marquer comme lue", loading: "Chargement des notifications", error: "Impossible de charger les notifications." },
-  en: { title: "Notifications", empty: "No notifications yet.", retry: "Retry", unread: "unread", read: "Mark as read", loading: "Loading notifications", error: "Notifications could not be loaded." },
-  tr: { title: "Bildirimler", empty: "Henüz bildirim yok.", retry: "Yeniden dene", unread: "okunmamış", read: "Okundu olarak işaretle", loading: "Bildirimler yükleniyor", error: "Bildirimler yüklenemedi." },
-  ar: { title: "الإشعارات", empty: "لا توجد إشعارات حاليًا.", retry: "إعادة المحاولة", unread: "غير مقروءة", read: "وضع علامة مقروء", loading: "جارٍ تحميل الإشعارات", error: "تعذر تحميل الإشعارات." },
-  ru: { title: "Уведомления", empty: "Уведомлений пока нет.", retry: "Повторить", unread: "непрочитанных", read: "Отметить как прочитанное", loading: "Загрузка уведомлений", error: "Не удалось загрузить уведомления." },
-  uk: { title: "Сповіщення", empty: "Поки що сповіщень немає.", retry: "Повторити", unread: "непрочитаних", read: "Позначити як прочитане", loading: "Завантаження сповіщень", error: "Не вдалося завантажити сповіщення." },
+  fr: { title: "Notifications", empty: "Aucune notification pour le moment.", retry: "Réessayer", unread: "non lues", read: "Marquer comme lue", loading: "Chargement des notifications", error: "Impossible de charger les notifications.", dossier: "Dossier", openDossier: "Ouvrir le dossier" },
+  en: { title: "Notifications", empty: "No notifications yet.", retry: "Retry", unread: "unread", read: "Mark as read", loading: "Loading notifications", error: "Notifications could not be loaded.", dossier: "Dossier", openDossier: "Open dossier" },
+  tr: { title: "Bildirimler", empty: "Henüz bildirim yok.", retry: "Yeniden dene", unread: "okunmamış", read: "Okundu olarak işaretle", loading: "Bildirimler yükleniyor", error: "Bildirimler yüklenemedi.", dossier: "Dosya", openDossier: "Dosyayı aç" },
+  ar: { title: "الإشعارات", empty: "لا توجد إشعارات حاليًا.", retry: "إعادة المحاولة", unread: "غير مقروءة", read: "وضع علامة مقروء", loading: "جارٍ تحميل الإشعارات", error: "تعذر تحميل الإشعارات.", dossier: "الملف", openDossier: "فتح الملف" },
+  ru: { title: "Уведомления", empty: "Уведомлений пока нет.", retry: "Повторить", unread: "непрочитанных", read: "Отметить как прочитанное", loading: "Загрузка уведомлений", error: "Не удалось загрузить уведомления.", dossier: "Дело", openDossier: "Открыть дело" },
+  uk: { title: "Сповіщення", empty: "Поки що сповіщень немає.", retry: "Повторити", unread: "непрочитаних", read: "Позначити як прочитане", loading: "Завантаження сповіщень", error: "Не вдалося завантажити сповіщення.", dossier: "Справа", openDossier: "Відкрити справу" },
 } as const;
 
 export function ClientNotificationBell() {
   const { locale } = useI18n();
   const labels = copy[locale as keyof typeof copy] ?? copy.en;
   const utils = trpc.useUtils();
+  const [, navigate] = useLocation();
+  const details = useRef<HTMLDetailsElement>(null);
   const inbox = trpc.clientPush.inbox.useQuery(undefined, { refetchInterval: 30000, retry: 1 });
   const acknowledge = trpc.clientPush.acknowledge.useMutation({
     onSuccess: async () => { await utils.clientPush.inbox.invalidate(); },
@@ -27,12 +30,17 @@ export function ClientNotificationBell() {
 
   function open(row: (typeof rows)[number]) {
     if (!row.openedAt) acknowledge.mutate({ id: row.id, event: "read" });
+    if (row.dossierId) {
+      details.current?.removeAttribute("open");
+      navigate(`/hesabim/dossiers/${row.dossierId}`);
+      return;
+    }
     if (row.productCode) setProductCode(row.productCode);
   }
 
   return (
     <>
-      <details className="group relative">
+      <details ref={details} className="group relative">
         <summary
           aria-label={`${labels.title}${unread ? ` · ${unread} ${labels.unread}` : ""}`}
           title={labels.title}
@@ -66,6 +74,13 @@ export function ClientNotificationBell() {
                     <span className="min-w-0 flex-1">
                       <strong className="block text-sm font-semibold">{row.title}</strong>
                       <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">{row.body}</span>
+                      {row.dossierReference && (
+                        <span className="mt-1.5 inline-flex flex-wrap items-center gap-1 text-xs text-brand">
+                          <span className="font-mono" dir="ltr">{row.dossierReference}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{labels.openDossier}</span>
+                        </span>
+                      )}
                       <time className="mt-1 block text-xs text-muted-foreground" dateTime={new Date(row.createdAt).toISOString()}>{new Date(row.createdAt).toLocaleString(locale)}</time>
                     </span>
                   </button>

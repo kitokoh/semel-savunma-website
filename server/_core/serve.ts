@@ -12,6 +12,7 @@ import {
   sitemapXml,
   sitemapFile,
   llmsTxt,
+  llmsFullTxt,
   DEFAULT_LOCALE,
   SITE_URL,
   isKnownPublicPath,
@@ -186,6 +187,11 @@ export function mountClient(app: Hono): void {
     c.header("Content-Type", "text/plain; charset=utf-8");
     c.header("Cache-Control", "public, max-age=3600");
     return c.body(llmsTxt());
+  });
+  app.get("/llms-full.txt", (c) => {
+    c.header("Content-Type", "text/plain; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.body(llmsFullTxt());
   });
 
   // `/` sans langue : redirection AVANT le middleware statique (sinon il sert

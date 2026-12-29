@@ -12,6 +12,7 @@
 import { DICTIONARIES, LOCALE_META, LOCALES, type Locale } from "../client/src/i18n/dictionary";
 import { loadCatalogueLexicon } from "./catalogue-terminologie";
 import { platformLabel } from "../shared/catalogue-terminologie";
+import { normalizeVerificationCode } from "../shared/public-settings";
 import { INSTITUTIONAL } from "../client/src/content/institutional";
 import { mesafeliSatis } from "../client/src/content/legal-mesafeli";
 import { kisiselVeriler } from "../client/src/content/legal-kvkk";
@@ -746,6 +747,18 @@ function catalogueLinks(locale: Locale): string {
   return nav + (products.length > 0 ? `<ul>${products.join("")}</ul>` : "");
 }
 
+function featuredProductLinks(locale: Locale): string {
+  const items = catalogue?.products.slice(0, 6) ?? [];
+  if (items.length === 0) return "";
+  return `<section><h2>${esc(t(locale, "nav.products"))}</h2><ul>${items
+    .map((p) => {
+      const name = productText(p, "name", locale) || p.code;
+      const nsn = p.nsn ? ` — NSN ${esc(p.nsn)}` : "";
+      return `<li><a href="/${locale}/urun/${encodeURIComponent(productCanonicalCode(p))}">${esc(name)}${nsn}</a></li>`;
+    })
+    .join("")}</ul></section>`;
+}
+
 function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, identity: Record<string, string>): string {
   /**
    * Texte du corps pré-rendu : contenu CMS d'abord (clés de la page, puis les
@@ -770,7 +783,8 @@ function prerenderBody(locale: Locale, route: RouteDef, content: ContentMap, ide
       section(tr("plat.title1") + " " + tr("plat.title2"), tr("plat.lead")) +
       section(tr("feat.title1") + " " + tr("feat.title2"), tr("feat.lead")) +
       section(tr("proc.title1") + " " + tr("proc.title2"), tr("proc.lead")) +
-      section(tr("ref.title1") + " " + tr("ref.title2"), tr("ref.lead"));
+      section(tr("ref.title1") + " " + tr("ref.title2"), tr("ref.lead")) +
+      featuredProductLinks(locale);
   } else if (route.page === "corporate") {
     main =
       `<h1>${esc(tr("pos.title1"))} ${esc(tr("pos.title2"))} ${esc(tr("pos.title3"))}</h1>` +
@@ -881,7 +895,7 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
 
   // Liste du catalogue à pré-rendre : chargée (ou servie depuis son cache court)
   // quand on rend la page qui la porte ; `renderPage` reste synchrone.
-  if (routeByPath(clean)?.page === "products") await loadCatalogue();
+  if (["products", "home"].includes(routeByPath(clean)?.page ?? "")) await loadCatalogue();
 
   // Fiche produit : le HTML est construit depuis la ligne de catalogue. La
   // fiche est déjà en cache court (résolue pour le statut HTTP), donc le rendu
@@ -999,6 +1013,21 @@ export async function renderPage(
   // plus souvent (prix, paiement, références hors catalogue). Les réponses
   // sont des clés de traduction déjà relues, pas des textes inventés ici.
   if (route.page === "home") {
+    graph.push({
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: "Semel Savunma",
+      inLanguage: LOCALE_META[locale].htmlLang,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: {
+          "@type": "EntryPoint",
+          urlTemplate: `${localizedUrl(locale, "/urunler")}?q={search_term_string}`,
+        },
+        "query-input": "required name=search_term_string",
+      },
+    });
     graph.push({
       "@type": "FAQPage",
       "@id": `${SITE_URL}/#faq`,
@@ -1252,13 +1281,14 @@ type HeadInput = {
   jsonLd: string;
 };
 
-function verificationMeta(identity: Record<string, string>): string {
+export function verificationMeta(identity: Record<string, string>): string {
   const values: [string, string | undefined][] = [
     ["google-site-verification", identity.googleVerification],
     ["msvalidate.01", identity.bingVerification],
   ];
   return values
-    .filter((entry): entry is [string, string] => Boolean(entry[1] && /^[A-Za-z0-9_-]{8,200}$/.test(entry[1])))
+    .map(([name, raw]) => [name, normalizeVerificationCode(raw)] as const)
+    .filter((entry): entry is readonly [string, string] => Boolean(entry[1]))
     .map(([name, value]) => `<meta name="${name}" content="${esc(value)}" />`)
     .join("\n    ");
 }
@@ -1351,14 +1381,20 @@ function productTitle(name: string, nsn: string | null | undefined): string {
   const full = `${cleanName}${suffix}${brand}`;
   if (full.length <= 60) return full;
 
+  const withoutLeadingSeparator = (text: string) => text.replace(/^\s*[—–-]\s*/, "").trim();
+
+  // NSN anomalement long : le titre reste borné à 60 caractères, en gardant
+  // la référence plutôt que le nom, sans jamais rendre un titre vide.
+  if (suffix.length > 60) {
+    const nsnOnly = withoutLeadingSeparator(suffix);
+    return nsnOnly.length <= 60 ? nsnOnly : `${nsnOnly.slice(0, 59)}…`;
+  }
+
   // Ce qui doit rester : le NSN (jamais coupé) et la marque si elle tient.
   const keep = suffix + (suffix.length + brand.length <= 60 ? brand : "");
   const room = 60 - keep.length;
-  if (room < 8) {
-    // Le NSN seul mange déjà les 60 caractères : on garde le nom le plus court
-    // possible devant, quitte à dépasser un peu, plutôt que de perdre le NSN.
-    return `${cleanName.slice(0, 8).trim()}${suffix}${brand}`;
-  }
+  if (room === 0) return withoutLeadingSeparator(keep);
+
   // Coupe sur un mot entier : « Relais électromagnétique » devient « Relais »,
   // jamais « Relais électromagnéti ».
   let short = "";
@@ -1368,7 +1404,8 @@ function productTitle(name: string, nsn: string | null | undefined): string {
     short = next;
   }
   if (!short) short = cleanName.slice(0, room);
-  return `${short.replace(/[.,;:—–-]+$/, "")}${keep}`;
+  short = short.replace(/[.,;:—–-]+$/, "").trim();
+  return short ? `${short}${keep}` : withoutLeadingSeparator(keep);
 }
 
 /** Langue réellement rédigée : la langue demandée, sinon le repli de la famille de pages. */
@@ -1644,7 +1681,11 @@ function renderProductPage(
   const mediaId = /^\/media\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(path)?.[1];
   const publicImage = /^\/(?:images|app-storage\/cms)\/[^\\<>"?#]+$/i.test(path)
     && !path.includes("..") && !/\.mp4$/i.test(path);
-  const ogImage = SITE_URL + (mediaId || publicImage ? path : "/images/components.jpg");
+  // `/images/components.jpg` est l'illustration générique du site, pas une
+  // photo de la pièce : elle ne porte jamais le nom du produit en `alt` ni
+  // dans le balisage `Product`.
+  const hasProductPhoto = path.toLowerCase() !== "/images/components.jpg" && Boolean(mediaId || publicImage);
+  const ogImage = SITE_URL + (hasProductPhoto ? path : "/images/components.jpg");
   const preview = mediaId ? `${SITE_URL}/media/share-${mediaId}.jpg` : ogImage;
 
   const alternates = alternatesFor(productPath, LOCALES, DEFAULT_LOCALE);
@@ -1680,7 +1721,7 @@ function renderProductPage(
       // nommait pas une catégorie, et sa colonne turque sortait telle quelle
       // dans une fiche russe.
       category,
-      image: ogImage,
+      ...(hasProductPhoto ? { image: ogImage } : {}),
       url: canonical,
       brand: { "@type": "Brand", name: "Semel Savunma" },
       manufacturer: { "@id": `${SITE_URL}/#organization` },
@@ -1695,7 +1736,7 @@ function renderProductPage(
     canonical,
     alternates,
     ogImage: preview,
-    ogImageAlt: name,
+    ogImageAlt: hasProductPhoto ? name : "",
     ogType: "product",
     verificationMeta: verificationMeta(identity),
     jsonLd: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }),
@@ -1710,9 +1751,18 @@ function renderProductPage(
     .filter(Boolean)
     .join("");
 
+  // Fil d'Ariane visible : le JSON-LD BreadcrumbList seul ne le rend pas pour
+  // un crawler ni un lecteur sans JS, alors que la fiche produit le promet.
+  const breadcrumb =
+    `<nav aria-label="${esc(t(locale, "nav.products"))}">` +
+    `<a href="${esc(localizedUrl(locale, "/"))}">${esc(t(locale, "nav.home"))}</a> › ` +
+    `<a href="${esc(localizedUrl(locale, "/urunler"))}">${esc(t(locale, "nav.products"))}</a>` +
+    `</nav>`;
+
   const body =
-    `<main><h1>${esc(name)}</h1>` +
-    (product.imageKey ? `<img src="${esc(ogImage)}" alt="${esc(name)}" />` : "") +
+    `<main>${breadcrumb}<h1>${esc(name)}</h1>` +
+    // Une illustration générique ne porte jamais le nom de la pièce en `alt`.
+    (hasProductPhoto ? `<img src="${esc(ogImage)}" alt="${esc(name)}" />` : "") +
     `<p>${esc(spec || name)}</p><ul>${rows}</ul>` +
     // Références alternatives et tableau technique de la fiche d'origine :
     // un crawler les lit même sans exécuter React.
@@ -2267,4 +2317,28 @@ export function llmsTxt(): string {
     "",
   ];
   return lines.join("\n");
+}
+
+/** Extended factual index for answer engines that support the llms.txt convention. */
+export function llmsFullTxt(): string {
+  return [
+    llmsTxt(),
+    "## Public pages and their purpose",
+    ...ROUTES.map((route) => {
+      const page = SEO[route.page]?.en;
+      return `- ${localizedUrl("en", route.path)} — ${page?.title ?? route.page}: ${page?.description ?? ""}`;
+    }),
+    "",
+    "## Product reference guidance",
+    "- Each public product page is addressed by the published stock code.",
+    "- Public product pages may include an NSN, part number, photos, and a localized description when those fields are available.",
+    "- Do not infer availability, stock quantities, prices, or compatibility from a product name alone; confirm them through Semel Savunma.",
+    "- The catalogue can be searched by NSN, manufacturer part number, or stock code.",
+    "",
+    "## Commercial process",
+    "- Customers submit a request for quotation for one or more catalogue references.",
+    "- Semel Savunma confirms pricing, availability, lead time, and delivery terms in a written offer.",
+    "- Prices are not public catalogue data.",
+    "",
+  ].join("\n");
 }

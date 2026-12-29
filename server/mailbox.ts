@@ -3,6 +3,7 @@ import { MAILBOX_ATTACHMENT_BASE64, MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT
   MAILBOX_ATTACHMENT_LIMIT, MAILBOX_ATTACHMENT_MIME_TYPES,
   MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_MIB, attachmentErrorCode, attachmentIssueForFiles, attachmentSize } from "@shared/mailboxAttachments";
 import { request as httpRequest } from "node:http";
+import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { router, adminProcedure } from "./_core/trpc";
 import { env } from "./_core/env";
@@ -22,9 +23,11 @@ const attachmentManifest = z.object({
   name:z.string().max(90).regex(/^[A-Za-z0-9_-]+\.(?:pdf|png|jpe?g|txt)$/),
   mime:z.enum(MAILBOX_ATTACHMENT_MIME_TYPES),
   size:z.number().int().positive().max(MAILBOX_ATTACHMENT_BYTES),
+  sha256:z.string().regex(/^[0-9a-f]{64}$/).optional(),
 });
-const attachmentData = attachmentManifest.extend({base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)})
+const attachmentData = attachmentManifest.omit({sha256:true}).extend({base64:z.string().max(MAILBOX_ATTACHMENT_BASE64)})
   .refine(a=>attachmentSize(a.base64)===a.size);
+const selectedAttachment = attachmentManifest.extend({sha256:z.string().regex(/^[0-9a-f]{64}$/)}).strict();
 const upload = z.object({
   name:z.string().min(1,{error:"ATTACHMENT_FORMAT"}).max(255,{error:"ATTACHMENT_FORMAT"}),
   base64:z.string().max(MAILBOX_ATTACHMENT_BASE64,{error:"ATTACHMENT_FILE_SIZE"}),
@@ -124,6 +127,7 @@ const detail = summary.extend({
 });
 const qualification = z.enum(["new","reviewed","archived"]);
 const category = z.enum(["general","administrative","team","other"]);
+const relationship = z.enum(["unknown","customer","prospect","supplier","carrier","administrative","replacement","automated"]);
 const contactsFilter = z.object({
   q:z.string().trim().max(180).optional(),
   state:z.enum(["active","all","new","reviewed","archived"]).optional(),
@@ -132,7 +136,18 @@ const contactsFilter = z.object({
 const contactRow = z.object({
   email:z.string().max(254), status:qualification, category,
   first_seen:z.number().int().nonnegative(), received:z.number().int().nonnegative().nullable(),
-  sent:z.number().int().nonnegative().nullable(),
+  sent:z.number().int().nonnegative().nullable(), relationship, source:z.enum(["mail_observed","manual","history_import"]),
+  last_seen:z.number().int().nonnegative().nullable(), received_count:z.number().int().nonnegative().nullable(),
+  sent_count:z.number().int().nonnegative().nullable(),
+});
+const contactImportFile = z.object({
+  name:z.string().min(1).max(128).regex(/\.(?:csv|vcf)$/i),
+  content:z.string().min(1).max(2_500_000),
+}).strict();
+const contactImportPreview = z.object({
+  batch_id:z.string().regex(/^[0-9a-f]{64}$/), total:z.number().int().nonnegative(), new:z.number().int().nonnegative(),
+  existing:z.number().int().nonnegative(), invalid:z.number().int().nonnegative(), duplicates:z.number().int().nonnegative(),
+  rows:z.array(z.object({email:z.string().max(254),first_seen:z.number().int().nonnegative().nullable(),existing:z.boolean()})).max(100),
 });
 const path = (box: z.infer<typeof folder>) => box === "sent" ? "/emails" : "/emails/receiving";
 
@@ -215,8 +230,14 @@ export const mailboxRouter = router({
     ctx.c?.header("Cache-Control","private, no-store");
     return local("contactsList",input,z.object({data:z.array(contactRow).max(25),has_more:z.boolean()}));
   }),
+  contactsCreate: adminProcedure.input(z.object({
+    email:z.string().trim().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),
+  }).strict()).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsCreate",{email:input.email.toLowerCase()},z.object({created:z.boolean()}));
+  }),
   contactsUpdate: adminProcedure.input(z.object({
-    email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,
+    email:z.string().max(254).regex(/^[^<>\s,;@]+@[^<>\s,;@]+$/),status:qualification,category,relationship:relationship.default("unknown"),
   }))
     .mutation(async ({ctx,input})=>{
       ctx.c?.header("Cache-Control","private, no-store");
@@ -227,6 +248,22 @@ export const mailboxRouter = router({
   contactsExport: adminProcedure.input(contactsFilter).mutation(({ctx,input})=>{
     ctx.c?.header("Cache-Control","private, no-store");
     return local("contactsExport",input,z.union([z.object({csv:z.string().max(2_000_000)}),z.object({too_many:z.literal(true)})]));
+  }),
+  contactsImportPreview: adminProcedure.input(contactImportFile).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsImportPreview",input,contactImportPreview);
+  }),
+  contactsImport: adminProcedure.input(contactImportFile).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsImport",{...input,actor:String(ctx.user.id)},z.object({
+      batch_id:z.string().regex(/^[0-9a-f]{64}$/),new:z.number().int().nonnegative(),existing:z.number().int().nonnegative(),
+      invalid:z.number().int().nonnegative().optional(),duplicates:z.number().int().nonnegative().optional(),
+      already_imported:z.boolean(),undone:z.boolean(),
+    }));
+  }),
+  contactsImportUndo: adminProcedure.input(z.object({batch_id:z.string().regex(/^[0-9a-f]{64}$/)})).mutation(({ctx,input})=>{
+    ctx.c?.header("Cache-Control","private, no-store");
+    return local("contactsImportUndo",input,z.object({undone:z.literal(true),removed:z.number().int().nonnegative(),kept:z.number().int().nonnegative()}));
   }),
   status: adminProcedure.query(async () => {
     const mail = await mailboxPreferences();
@@ -249,10 +286,19 @@ export const mailboxRouter = router({
       attachmentsLimited:input.account!=="resend" && !!mail.attachments_limited,
       messageId:mail.message_id && /^<[^\s<>]{1,900}>$/.test(mail.message_id) ? mail.message_id : undefined};
   }),
-  downloadAttachment: adminProcedure.input(z.object({account:localAccount,folder,id:z.uuid(),index:attachmentIndex}))
-    .mutation(({ctx,input})=>{
+  downloadAttachment: adminProcedure.input(z.object({account:localAccount,folder,id:z.uuid(),selected:selectedAttachment}).strict())
+    .mutation(async ({ctx,input})=>{
       ctx.c?.header("Cache-Control","private, no-store");
-      return local("downloadAttachment",input,attachmentData);
+      const {selected,...message} = input;
+      // Keep the bridge request compatible, but never return a response
+      // that doesn't match the explicitly selected manifest and content.
+      const file = await local("downloadAttachment",{...message,index:selected.index},attachmentData);
+      const bytes = Buffer.from(file.base64,"base64");
+      if (file.index !== selected.index || file.name !== selected.name || file.mime !== selected.mime ||
+          file.size !== selected.size || bytes.toString("base64") !== file.base64 ||
+          createHash("sha256").update(bytes).digest("hex") !== selected.sha256)
+        throw new TRPCError({code:"BAD_GATEWAY",message:"ATTACHMENT_FORMAT"});
+      return file;
     }),
   send: mailSend.input(z.object({
     account,

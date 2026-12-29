@@ -12,6 +12,7 @@ class ScreenApi extends StockApi {
   Completer<dynamic>? pendingDetail;
   Object? balances;
   Future<List<dynamic>> Function(Map)? fetchBalances;
+  List<Map<String, dynamic>>? dossiers;
   Object? submitted;
   final order = {'id': '1', 'reference': 'SEM-01', 'status': 'shipped'};
 
@@ -36,6 +37,10 @@ class ScreenApi extends StockApi {
         return [];
       case 'orders.mine':
         return [order];
+      case 'commercialFlow.mine':
+        return dossiers ?? <dynamic>[];
+      case 'clientPush.inbox':
+        return <dynamic>[];
       case 'quotes.submit':
         submitted = input;
         return {'reference': 'DEV-01', 'emailSent': true};
@@ -321,5 +326,50 @@ void main() {
       ],
       'customerNote': '',
     });
+  });
+
+  testWidgets('client home highlights the next dossier decision and opens it', (
+    tester,
+  ) async {
+    final api = ScreenApi()
+      ..dossiers = [
+        {
+          'id': 'd1',
+          'reference': 'DOS-2026-ABC123',
+          'status': 'offer_published',
+          'currency': 'EUR',
+          'createdAt': '2026-02-04T10:00:00Z',
+          'lines': [],
+          'offers': [
+            {
+              'id': 'offer-2',
+              'revision': 2,
+              'number': 'OFF-2026-ABC123-R2',
+              'status': 'published',
+              'currency': 'EUR',
+              'total': '25.00',
+              'validUntil': '2099-12-31',
+              'hasPdf': false,
+              'lines': [],
+            },
+          ],
+          'order': null,
+        },
+      ];
+    await home(tester, api);
+    expect(find.text('Prochaine étape'), findsOneWidget);
+    expect(find.text('Dossiers'), findsWidgets);
+    expect(find.text('DOS-2026-ABC123'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Prochaine étape'),
+      160,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Prochaine étape'));
+    await tester.pumpAndSettle();
+    expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('DOS-2026-ABC123'), findsOneWidget);
   });
 }

@@ -49,7 +49,7 @@ trap 'exit 143' TERM
 export TEST="$t" HOME="$t/home" XDG_CACHE_HOME="$t/cache"
 export PGHOST="$t/sock" PGPORT=52781 PGUSER=postgres PGDATABASE=fixture
 release="$t/semel/releases/0000000000000000000000000000000000000000"
-mkdir -p -- "$PGHOST" "$HOME" "$XDG_CACHE_HOME" "$t/bin" "$t/repos" "$t/semel/backup" "$release"
+mkdir -p -- "$PGHOST" "$HOME" "$XDG_CACHE_HOME" "$t/bin" "$t/repos" "$t/semel/backup" "$release/scripts"
 ln -s -- "$release" "$t/semel/current"
 
 "$PGBIN/initdb" -D "$t/pgdata" -U postgres --auth-local=trust --auth-host=reject >/dev/null
@@ -64,10 +64,13 @@ ln -s -- "$release" "$t/semel/current"
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE public.files (id integer PRIMARY KEY);
 CREATE TABLE public.order_documents (id integer PRIMARY KEY, storage_key text, content_type text);
-CREATE TABLE public.app_state (id integer PRIMARY KEY, generation text NOT NULL);
-CREATE TABLE public.media_blobs (id integer PRIMARY KEY REFERENCES public.app_state(id), octets bytea NOT NULL);
-INSERT INTO public.app_state VALUES (1, 'before');
-INSERT INTO public.media_blobs VALUES (1, decode('000102ff', 'hex'));
+CREATE TABLE public.media (id uuid PRIMARY KEY, generation text NOT NULL);
+INSERT INTO public.media VALUES ('11111111-1111-4111-8111-111111111111', 'before');
+SQL
+"$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0003_complete_stellaris.sql"
+"$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.media_blobs (media_id, data_base64)
+  SELECT id, encode(decode('000102ff', 'hex'), 'base64') FROM public.media;
 UPDATE public.production_backup_control SET enabled = true WHERE id = 1;
 SQL
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0063_private_shipment_photo.sql"
@@ -94,7 +97,7 @@ case "$1" in
       'exec pg_dump '*)
         if [[ "$*" == *--exclude-table-data=public.media_blobs* ]]; then
           # Commit after the orchestration exports its snapshot, before either dump.
-          "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -c "BEGIN; UPDATE public.app_state SET generation='after'; UPDATE public.media_blobs SET octets=decode('deadbeef','hex'); COMMIT;" </dev/null
+          "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -c "BEGIN; UPDATE public.media SET generation='after'; UPDATE public.media_blobs SET data_base64=encode(decode('deadbeef','hex'),'base64'); COMMIT;" </dev/null
         fi;;
       'exec psql -X '*) ;;
       *) exit 42;;
@@ -108,20 +111,24 @@ MOCK
 cat > "$t/bin/restic" <<'MOCK'
 #!/bin/bash
 set -Eeuo pipefail
+flags=()
+if [[ "$1" == --no-lock && "$2" == --no-cache ]]; then flags=("$1" "$2"); shift 2; fi
 [[ "$1" == -r && "$2" =~ ^rclone:semel-b2:test-backup/(database|media)$ ]]
 kind="${BASH_REMATCH[1]}"
-exec "$RESTIC_REAL" -r "$TEST/repos/$kind" "${@:3}"
+exec "$RESTIC_REAL" "${flags[@]}" -r "$TEST/repos/$kind" "${@:3}"
 MOCK
 cat > "$t/bin/rclone" <<'MOCK'
 #!/bin/bash
 set -Eeuo pipefail
-[[ "$*" == 'size semel-b2:test-backup --json' ]]
+[[ "$*" == 'size semel-b2:test-backup --b2-versions --json' ]]
 printf '{"bytes":%s}\n' "$(du -sb -- "$TEST/repos" | cut -f1)"
 MOCK
 chmod 700 "$t/bin/"*
 
 # Exercise the production script unchanged except for the /opt/semel test root.
 sed "s|/opt/semel|$t/semel|g" "$repo/scripts/backup-production.sh" > "$t/runner.sh"
+sed "s|/opt/semel|$t/semel|g" "$repo/scripts/check-backup-freshness.py" > "$release/scripts/check-backup-freshness.py"
+printf '%s\n' 'import sys' 'sys.exit(0 if sys.argv[1:] == ["test-backup"] else 1)' > "$release/scripts/check-b2-private.py"
 export PATH="$t/bin:$PATH"
 bash "$t/runner.sh" || {
   [[ ! -f "$t/semel/backup/last-run.log" ]] || cat "$t/semel/backup/last-run.log" >&2
@@ -143,7 +150,7 @@ restore "$t/restore/database/database/postgresql.dump"
 [[ "$(sql recovered "SELECT encode(private_jpeg,'hex') FROM public.order_documents WHERE id=1 AND storage_key IS NULL")" == 'ffd81234ffd9' ]]
 [[ "$(sql recovered 'SELECT COUNT(*) FROM public.media_blobs')" == 0 ]]
 restore "$t/restore/media/media/media-blobs.dump"
-generation="SELECT generation || ':' || encode(octets,'hex') FROM public.app_state JOIN public.media_blobs USING (id)"
+generation="SELECT generation || ':' || encode(decode(data_base64,'base64'),'hex') FROM public.media m JOIN public.media_blobs b ON m.id=b.media_id"
 [[ "$(sql recovered "$generation")" == 'before:000102ff' ]]
 [[ "$(sql fixture "$generation")" == 'after:deadbeef' ]]
 [[ "$(sql fixture 'SELECT status FROM public.production_backup_activity')" == success ]]
