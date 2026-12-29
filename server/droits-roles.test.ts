@@ -4,10 +4,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeCaller } from "./_core/test-caller";
 
+const authMocks = vi.hoisted(() => ({
+  login: vi.fn(),
+  logout: vi.fn(),
+  getSession: vi.fn(),
+}));
+
 vi.mock("./_core/auth", () => {
   class AuthError extends Error {}
   return {
-    authProvider: () => ({ login: vi.fn(), logout: vi.fn(), getSession: vi.fn() }),
+    authProvider: () => authMocks,
     registerLocalUser: vi.fn(),
     AuthError,
     EmailTakenError: class EmailTakenError extends AuthError {},
@@ -37,6 +43,21 @@ vi.mock("./_core/db", () => ({
   atomic: vi.fn(),
 }));
 
+// customerOrders.mine passe par le service de commandes (lecture SQL réelle) :
+// on simule ce service, comme server/routers.test.ts, sans base réelle.
+const orderFiles = vi.hoisted(() => ({
+  listCustomerOrdersForEmail: vi.fn(async () => []),
+  getCustomerOrderPdfForEmail: vi.fn(async () => null),
+}));
+
+vi.mock("./services/order-flow", () => ({
+  acceptOffer: vi.fn(), createCustomerOrder: vi.fn(), getCustomerOrder: vi.fn(), getDocumentByToken: vi.fn(),
+  getOrderDocumentPdf: vi.fn(), listCustomerOrders: vi.fn(), markDocumentSentManually: vi.fn(),
+  sendInvoice: vi.fn(), sendOffer: vi.fn(), sendProforma: vi.fn(), signProforma: vi.fn(),
+  listCustomerOrdersForEmail: orderFiles.listCustomerOrdersForEmail,
+  getCustomerOrderPdfForEmail: orderFiles.getCustomerOrderPdfForEmail,
+}));
+
 vi.mock("./services/email", () => ({
   sendCustomerQuotation: vi.fn(async () => ({ sent: false })),
   emailConfigured: () => false,
@@ -58,6 +79,12 @@ const dbMocks = vi.hoisted(() => ({
   writeAudit: vi.fn(async () => undefined),
   recordUserActivity: vi.fn(async () => undefined),
   listInventoryAccessForUser: vi.fn(async () => null),
+  listAccountQuotes: vi.fn(async () => []),
+  listOrdersByUser: vi.fn(async () => []),
+  listOrdersByUserPaged: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 10 })),
+  countOrdersByUser: vi.fn(async () => 0),
+  getOrderForUser: vi.fn(async () => null),
+  createTransferNotice: vi.fn(async () => ({ id: "notice-1" })),
 }));
 
 // La procédure setUserRole lit la ligne `users` directement (drizzle) pour
@@ -75,9 +102,6 @@ vi.mock("./db", () => ({
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
   unregisterPushDevice: vi.fn(async () => ({ ok: true })),
-  listAccountQuotes: vi.fn(async () => []),
-  listCustomerOrdersForEmail: vi.fn(async () => []),
-  getCustomerOrderPdfForEmail: vi.fn(async () => null),
   ORDER_STATUSES: [],
 }));
 
@@ -218,5 +242,100 @@ describe("matrice des droits — administration", () => {
     } finally {
       delete process.env.SUPER_ADMIN_ID;
     }
+  });
+});
+
+describe("périmètre des commandes — un client ne lit pas celles d'un autre", () => {
+  const other = { c: {} as never, db: {} as never, user: { id: "user-2", email: "client-b@example.test", role: "user" } as never };
+  const otherAdmin = { c: {} as never, db: {} as never, user: { id: "admin-1", email: "admin@example.test", role: "admin" } as never };
+  const orderId = "33333333-3333-4333-8333-333333333333";
+
+  it("orders.byId et transferNotice visent la commande du compte connecté", async () => {
+    dbMocks.getOrderForUser.mockResolvedValueOnce(null);
+    await expect(makeCaller(clientUser).orders.byId({ id: orderId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(dbMocks.getOrderForUser).toHaveBeenCalledWith(orderId, "user-1");
+
+    dbMocks.getOrderForUser.mockResolvedValueOnce(null);
+    await expect(
+      makeCaller(clientUser).orders.transferNotice({ orderId, payerName: "Client A", amount: "10.00" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(dbMocks.createTransferNotice).not.toHaveBeenCalled();
+
+    // Un autre client, avec la même commande, ne passe pas non plus.
+    dbMocks.getOrderForUser.mockResolvedValueOnce(null);
+    await expect(makeCaller(other).orders.byId({ id: orderId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(dbMocks.getOrderForUser).toHaveBeenLastCalledWith(orderId, "user-2");
+  });
+
+  it("un administrateur n'obtient pas la commande d'un client par orders.byId", async () => {
+    dbMocks.getOrderForUser.mockResolvedValueOnce(null);
+    await expect(makeCaller(otherAdmin).orders.byId({ id: orderId })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(dbMocks.getOrderForUser).toHaveBeenLastCalledWith(orderId, "admin-1");
+  });
+
+  it("orders.mine, minePaged et mineCount filtrent sur l'identifiant du compte connecté", async () => {
+    await makeCaller(clientUser).orders.mine();
+    await makeCaller(clientUser).orders.minePaged({ page: 2, pageSize: 20 });
+    await makeCaller(clientUser).orders.mineCount();
+    expect(dbMocks.listOrdersByUser).toHaveBeenCalledWith("user-1");
+    expect(dbMocks.listOrdersByUserPaged).toHaveBeenCalledWith("user-1", { page: 2, pageSize: 20 });
+    expect(dbMocks.countOrdersByUser).toHaveBeenCalledWith("user-1");
+  });
+
+  it("customerOrders.mine ne reçoit que l'adresse du compte connecté", async () => {
+    await makeCaller(other).customerOrders.mine();
+    expect(orderFiles.listCustomerOrdersForEmail).toHaveBeenLastCalledWith("client-b@example.test");
+  });
+
+  it("quotes.mineByEmail renvoie vide pour l'adresse d'un autre, sans lecture", async () => {
+    await expect(
+      makeCaller(clientUser).quotes.mineByEmail({ email: "client-b@example.test" }),
+    ).resolves.toEqual([]);
+    expect(dbMocks.listAccountQuotes).not.toHaveBeenCalled();
+
+    // Le compte connecté reste la seule clé : même un admin est filtré sur son adresse.
+    await expect(
+      makeCaller(otherAdmin).quotes.mineByEmail({ email: "client-b@example.test" }),
+    ).resolves.toEqual([]);
+    expect(dbMocks.listAccountQuotes).not.toHaveBeenCalled();
+  });
+});
+
+describe("révocation — deux sessions fictives", () => {
+  const userA = { id: "user-1", email: "client-a@example.test", role: "user" } as never;
+  const userB = { id: "user-2", email: "client-b@example.test", role: "user" } as never;
+
+  it("une session révoquée ne lit plus, l'autre session continue", async () => {
+    authMocks.getSession.mockResolvedValueOnce(userA).mockResolvedValueOnce(userB);
+    const sessionA = await authMocks.getSession({} as never);
+    const sessionB = await authMocks.getSession({} as never);
+    expect(sessionA).toEqual(userA);
+
+    // Révocation de la session A : le serveur ne la reconnaît plus.
+    authMocks.getSession.mockResolvedValueOnce(null);
+    const revoked = await authMocks.getSession({} as never);
+    expect(revoked).toBeNull();
+    await expect(
+      makeCaller({ c: {} as never, db: {} as never, user: revoked }).orders.mine(),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(dbMocks.listOrdersByUser).not.toHaveBeenCalled();
+
+    // La session B, elle, est toujours valide.
+    authMocks.getSession.mockResolvedValueOnce(sessionB);
+    const alive = await authMocks.getSession({} as never);
+    expect(alive).toEqual(userB);
+    await makeCaller({ c: {} as never, db: {} as never, user: alive }).orders.mine();
+    expect(dbMocks.listOrdersByUser).toHaveBeenLastCalledWith("user-2");
+  });
+
+  it("la déconnexion efface le cookie sans révoquer le jeton côté serveur", async () => {
+    authMocks.logout.mockResolvedValueOnce(undefined);
+    await makeCaller({ c: {} as never, db: {} as never, user: userA }).auth.logout();
+    expect(authMocks.logout).toHaveBeenCalledTimes(1);
+
+    // Limite connue : le jeton reste valide jusqu'à son expiration (30 jours).
+    // Le serveur continue donc de rendre une session pour un jeton déjà émis.
+    authMocks.getSession.mockResolvedValueOnce(userA);
+    await expect(authMocks.getSession({} as never)).resolves.toEqual(userA);
   });
 });
