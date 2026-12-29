@@ -15,6 +15,16 @@ describe("labelSvg", () => {
     expect(() => labelSvg({ ...base, nsn: "123" }, "/logo.png")).toThrow("NSN");
   });
 
+  it("utilise des dimensions personnalisées bornées (#149)", () => {
+    expect(labelSvg({ ...base, sizeMm: { width: 100, height: 50 } }, "/logo.png")).toContain('width="100mm"');
+    expect(labelSvg({ ...base, sizeMm: { width: 100, height: 50 } }, "/logo.png")).toContain('height="50mm"');
+    // Hors bornes : ramenées dans la plage 20–300 mm.
+    expect(labelSvg({ ...base, sizeMm: { width: 5, height: 999 } }, "/logo.png")).toContain('width="20mm"');
+    expect(labelSvg({ ...base, sizeMm: { width: 5, height: 999 } }, "/logo.png")).toContain('height="300mm"');
+    // Taille incomplète : gabarit du modèle conservé.
+    expect(labelSvg({ ...base, sizeMm: { width: NaN, height: 50 } }, "/logo.png")).toContain(`width="${layouts.semel.width}mm"`);
+  });
+
   it("n'affiche aucun champ optionnel s'ils sont absents", () => {
     const svg = labelSvg(base, "/logo.png");
     expect(svg).not.toContain("LOT ");

@@ -629,6 +629,9 @@ export const catalogueLabels = pgTable("catalogue_labels", {
   barcode: text("barcode"),
   qr: text("qr"),
   marginMm: integer("margin_mm"),
+  /** Dimensions personnalisées en mm (#149) ; NULL = gabarit du modèle. */
+  widthMm: integer("width_mm"),
+  heightMm: integer("height_mm"),
   createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [index("catalogue_labels_by_product").on(t.productId, t.createdAt.desc())]);
