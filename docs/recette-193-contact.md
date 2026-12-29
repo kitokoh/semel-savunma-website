@@ -83,6 +83,24 @@ est `client@example.test`.
 4. Monter un SMTP local factice, couper le socket, soumettre, rétablir, vérifier
    l'accusé localisé et la remontée admin dans la boîte factice.
 
+## Script Playwright (ajouté après le rapport initial)
+
+`e2e/contact-193.spec.ts` (208 lignes, commit `90379551`) prépare la recette
+navigateur : 38 cas — 6 langues × 2 largeurs (360 et 1440 px) × 3 parcours
+(rendu sans débordement, clavier/consentement/double clic, panne puis reprise)
+plus deux cas transverses (préremplissage par `?ref=`, validation avec focus).
+
+- Aucun envoi externe : `page.route` intercepte `quotes.submit` et
+  `quotes.deliveryStatus`, tout autre hôte est abandonné (`route.abort()`).
+- Le pilote `@playwright/test` n'est pas installé dans le dépôt : le script est
+  **écrit et syntaxiquement vérifié** (`esbuild` et `tsc --noEmit` passent), mais
+  **jamais exécuté**. Il ne fait donc pas partie des preuves ci-dessus.
+- Commande prévue sur un poste équipé, serveur de dev lancé (`npm run dev`) :
+
+```bash
+npx playwright test e2e/contact-193.spec.ts
+```
+
 ## Blocages
 
 - Recette navigateur non exécutable dans cet environnement (aucun pilote).
