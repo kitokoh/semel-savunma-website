@@ -305,7 +305,7 @@ test("the desktop sidebar has a named, keyboard-native disclosure without changi
 test("les anciennes adresses admin retirées du menu redirigent vers leur page", () => {
   for (const [from, to] of Object.entries(ADMIN_LEGACY_REDIRECTS)) {
     expect(adminLegacyRedirect(from)).toBe(to);
-    expect(adminLegacyRedirect(from + "?tab=contacts")).toBe(to);
+    expect(adminLegacyRedirect(from + "?tab=unknown")).toBe(to);
     expect(adminLegacyRedirect(from + "/")).toBe(to);
     expect(hrefs(renderToStaticMarkup(<AdminNav />))).not.toContain(from);
   }
@@ -313,4 +313,9 @@ test("les anciennes adresses admin retirées du menu redirigent vers leur page",
   expect(adminLegacyRedirect("/admin/communication")).toBeNull();
   expect(adminLegacyRedirect("/admin/mailbox-archive")).toBeNull();
   expect(adminLegacyRedirect("/hesabim")).toBeNull();
+  expect(adminLegacyRedirect("/admin/mailbox?tab=contacts")).toBe("/admin/communication?tab=contacts");
+  for (const panel of ["reviews", "newsletter", "transfers"]) {
+    expect(adminLegacyRedirect("/admin/messages?tab=" + panel)).toBe("/admin/communication?tab=channels&panel=" + panel);
+  }
+  expect(adminLegacyRedirect("/admin/connexions")).toBe("/admin/integrations?tab=login");
 });

@@ -1,4 +1,4 @@
-import { Redirect, useLocation } from "wouter";
+import { Redirect, useLocation, useSearch } from "wouter";
 import { adminLegacyRedirect } from "./AdminDashboard";
 
 /**
@@ -8,7 +8,8 @@ import { adminLegacyRedirect } from "./AdminDashboard";
  */
 export default function AdminLegacyRedirect() {
   const [location] = useLocation();
-  const target = adminLegacyRedirect(location);
+  const search = useSearch();
+  const target = adminLegacyRedirect(location + "?" + search);
   if (!target) return null;
   return <Redirect to={target} replace />;
 }

@@ -1,4 +1,5 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
+import { legacyCommunicationHref } from "./CommunicationWorkspaceNav";
 import { AdminVersionStatus } from "./AdminVersionStatus";
 import { ReleaseControlPanel } from "./ReleaseControlPanel";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
@@ -156,13 +157,16 @@ export const ADMIN_LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
   "/admin/emails": "/admin/communication?tab=templates",
   "/admin/messages": "/admin/communication?tab=channels",
   "/admin/mailbox": "/admin/communication",
-  "/admin/connexions": "/admin/integrations",
+  "/admin/connexions": "/admin/integrations?tab=login",
 };
 
 /** Cible d'une ancienne adresse admin, ou null si la route n'est pas redirigée. */
 export function adminLegacyRedirect(location: string): string | null {
   const path = (location.split(/[?#]/, 1)[0] ?? "").replace(/\/+$/, "") || "/";
-  return ADMIN_LEGACY_REDIRECTS[path] ?? null;
+  if (!Object.hasOwn(ADMIN_LEGACY_REDIRECTS, path)) return null;
+  if (path === "/admin/connexions") return ADMIN_LEGACY_REDIRECTS[path]!;
+  const search = location.split("#", 1)[0]?.split("?", 2)[1] ?? "";
+  return legacyCommunicationHref(path, search);
 }
 const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items), ...HIDDEN_NAV];
 
