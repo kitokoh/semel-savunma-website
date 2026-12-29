@@ -127,7 +127,7 @@ node node_modules/vitest/vitest.mjs run server/routers.test.ts
 node node_modules/typescript/bin/tsc --noEmit
 ```
 
-Résultats au 2026-12-29 : `server/droits-roles.test.ts` 18 tests verts,
+Résultats au 2026-12-29 : `server/droits-roles.test.ts` 20 tests verts,
 `server/routers.test.ts` 73 tests verts, `tsc --noEmit` sans erreur.
 
 ## 8. Blocages
@@ -135,3 +135,19 @@ Résultats au 2026-12-29 : `server/droits-roles.test.ts` 18 tests verts,
 Aucun blocage de test. Deux constats à arbitrer : la révocation de session
 absente (§ 4) et l'absence de rôle « viewer » dans la navigation d'administration
 (tous les rôles magasin voient la même interface, seule l'API restreint).
+
+## 9. Limites de la recette (à lire avant de conclure)
+
+- **Révocation** : elle n'est vérifiée que sur deux sessions fictives, à l'échelon
+du routeur (`getSession` simulé, § 4). Rien ne prouve la révocation d'un jeton
+réellement émis : le serveur n'a ni table de sessions ni liste de révocation.
+- **Cookies** : le comportement réel du navigateur (`HttpOnly`, `Secure`,
+`SameSite`, expiration) n'est pas observé ; il n'est pas testé ici.
+- **Menu** : aucun test automatisé ne couvre l'interface ; la matrice repose sur
+les procédures tRPC. Une recette visuelle manuelle reste à faire.
+- **Rôles magasin** : la navigation d'administration ne distingue pas `viewer`,
+`operator` et `manager` ; seule l'API restreint.
+- **Données** : uniquement des données fictives (`*.test`), aucune base réelle,
+aucun compte réel, aucun secret.
+- **Périmètre** : lot D seul ; aucune correction du serveur (constats § 4 et
+§ 5 bis laissés à un lot serveur).

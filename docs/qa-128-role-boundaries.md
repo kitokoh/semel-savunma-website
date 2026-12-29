@@ -106,7 +106,7 @@ node node_modules/typescript/bin/tsc --noEmit
 ```
 
 Résultats au 2026-12-29 : `server/routers.test.ts` 73 tests verts,
-`server/droits-roles.test.ts` 15 tests verts, `tsc --noEmit` sans erreur.
+`server/droits-roles.test.ts` 20 tests verts, `tsc --noEmit` sans erreur.
 
 ## Blocages
 
