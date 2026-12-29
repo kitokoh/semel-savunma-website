@@ -31,6 +31,13 @@ async function readEntries(buffer: Buffer) {
 }
 
 describe("stock bulletin xlsx", () => {
+  test("les titres et la colonne masquée suivent le destinataire", async () => {
+    const files = await readEntries(buildStockBulletinXlsx(snapshot, { locale: "uk", showQuantities: false }));
+    const sheet = files.get("xl/worksheets/sheet1.xml")!;
+    expect(sheet).toContain("Посилання на товар");
+    expect(sheet).not.toContain("Наявність");
+    expect(sheet).toContain('ref="D2"');
+  });
   test("crc32 correspond à la valeur de référence", () => {
     expect(crc32(Buffer.from("123456789"))).toBe(0xcbf43926);
   });
@@ -54,6 +61,7 @@ describe("stock bulletin xlsx", () => {
   test("la feuille contient les références, la disponibilité et les liens cliquables", async () => {
     const files = await readEntries(buildStockBulletinXlsx(snapshot));
     const sheet = files.get("xl/worksheets/sheet1.xml")!;
+    expect(sheet).toContain(snapshot.generatedAt);
     expect(sheet).toContain("STK-1");
     expect(sheet).toContain("2530-01-412-7788");
     expect(sheet).toContain("Filtre à huile");

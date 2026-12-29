@@ -16,7 +16,15 @@ function escapeHtml(value: string): string {
 
 /** Origine canonique configurée (jamais une URL locale). */
 export function bulletinOrigin(): string {
-  return env.config("SITE_URL", "https://semelsavunma.com").replace(/\/+$/, "");
+  const fallback = "https://semelsavunma.com";
+  try {
+    const url = new URL(env.config("SITE_URL", fallback));
+    if (url.protocol === "https:" && !url.username && !url.password &&
+      /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname) && !/\.(?:localhost|local|internal|test|invalid)$/i.test(url.hostname)) {
+      return url.origin;
+    }
+  } catch { /* Invalid local configuration must never appear in a customer email. */ }
+  return fallback;
 }
 
 /** Rend le corps texte du brouillon en HTML simple, liens cliquables. */
@@ -41,9 +49,9 @@ export async function sendBulletinTo(input: {
 }): Promise<BulletinSendOutcome> {
   if (!localReady()) return { sent: false, reason: "not_configured" };
   const draft = bulletinDraft(input.locale, input.snapshot, input.scope);
-  const subject = input.subject?.trim() || input.subject === "" ? input.subject! : draft.subject;
+  const subject = input.subject?.trim() || draft.subject;
   const body = input.body?.trim() ? input.body : draft.body;
-  const xlsx = buildStockBulletinXlsx(input.snapshot, { showQuantities: input.scope.showQuantities });
+  const xlsx = buildStockBulletinXlsx(input.snapshot, { locale: input.locale, showQuantities: input.scope.showQuantities });
   try {
     const id = await submitLocal({
       to: [input.to],

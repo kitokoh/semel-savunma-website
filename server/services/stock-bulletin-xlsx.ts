@@ -1,4 +1,4 @@
-import type { BulletinRow, BulletinSnapshot } from "@shared/stock-bulletin";
+import type { BulletinLocale, BulletinRow, BulletinSnapshot } from "@shared/stock-bulletin";
 import { columnName, crc32, escapeXml, zipEntries } from "./xlsx";
 
 export { crc32 };
@@ -9,9 +9,17 @@ export { crc32 };
  * publiques. Aucun prix n'est écrit.
  */
 
-const HEADERS = ["Référence", "NSN", "Désignation", "Disponibilité", "Lien fiche"] as const;
+const HEADERS = {
+  fr: ["Référence", "NSN", "Désignation", "Disponibilité", "Lien fiche"],
+  en: ["Reference", "NSN", "Name", "Availability", "Product link"],
+  tr: ["Referans", "NSN", "Ürün adı", "Mevcut stok", "Ürün bağlantısı"],
+  ar: ["المرجع", "NSN", "اسم المنتج", "المتاح", "رابط المنتج"],
+  ru: ["Артикул", "NSN", "Наименование", "В наличии", "Ссылка на товар"],
+  uk: ["Артикул", "NSN", "Назва", "Наявність", "Посилання на товар"],
+} satisfies Record<BulletinLocale, string[]>;
 
 export type StockBulletinXlsxOptions = {
+  locale?: BulletinLocale;
   /** Afficher la colonne Disponibilité. */
   showQuantities?: boolean;
   /** Libellé de la feuille. */
@@ -21,7 +29,7 @@ export type StockBulletinXlsxOptions = {
 /** Construit le classeur XLSX du bulletin à partir d'un instantané horodaté. */
 export function buildStockBulletinXlsx(snapshot: BulletinSnapshot, options: StockBulletinXlsxOptions = {}): Buffer {
   const showQuantities = options.showQuantities !== false;
-  const headers = showQuantities ? [...HEADERS] : HEADERS.filter((h) => h !== "Disponibilité");
+  const headers = HEADERS[options.locale ?? "fr"].filter((_, index) => showQuantities || index !== 3);
   const rows = snapshot.rows;
   const lastColumn = columnName(headers.length - 1);
   const lastRow = rows.length + 1;
@@ -45,6 +53,10 @@ export function buildStockBulletinXlsx(snapshot: BulletinSnapshot, options: Stoc
     links.push({ ref: `${columnName(values.length - 1)}${r}`, target: row.url });
     sheetRows.push(`<row r="${r}">${cells.join("")}</row>`);
   });
+
+  // The UTC snapshot is readable even when the file is separated from the email.
+  const footer = lastRow + 2;
+  sheetRows.push('<row r="' + footer + '">' + cell("C" + footer, "UTC · " + snapshot.generatedAt, 1) + "</row>");
 
   const hyperlinks = links.length
     ? `<hyperlinks>${links.map((link, i) => `<hyperlink ref="${link.ref}" r:id="rId${i + 1}"/>`).join("")}</hyperlinks>`

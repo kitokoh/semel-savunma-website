@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { deliverBulletin } from "./services/stock-bulletin-delivery";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { adminProcedure, router } from "./_core/trpc";
@@ -11,7 +13,6 @@ import {
   bulletinDraft,
   bulletinSlotKey,
   nextBulletinRun,
-  type BulletinLocale,
 } from "@shared/stock-bulletin";
 import {
   buildBulletinSnapshot,
@@ -42,7 +43,8 @@ const previewInput = z.strictObject({
 const sendInput = z.strictObject({
   scope: bulletinScope,
   locale: bulletinLocale,
-  subject: z.string().trim().min(1).max(300).optional(),
+  sendId: z.uuid().optional(),
+  subject: z.string().trim().min(1).max(300).regex(/^[^\r\n]+$/).optional(),
   body: z.string().trim().min(1).max(50000).optional(),
   /** Envoi de test vers une seule adresse autorisée. */
   testTo: z.email().max(254).optional(),
@@ -78,7 +80,7 @@ export const stockBulletinRouter = router({
     try {
       const snapshot = await buildBulletinSnapshot(input.scope, bulletinOrigin(), input.locale);
       const draft = bulletinDraft(input.locale, snapshot, input.scope);
-      return { snapshot, draft };
+      return { snapshot, draft, sendId: randomUUID() };
     } catch {
       throw unavailable();
     }
@@ -87,7 +89,7 @@ export const stockBulletinRouter = router({
   exportXlsx: adminProcedure.input(previewInput).mutation(async ({ input }) => {
     try {
       const snapshot = await buildBulletinSnapshot(input.scope, bulletinOrigin(), input.locale);
-      const buffer = buildStockBulletinXlsx(snapshot, { showQuantities: input.scope.showQuantities });
+      const buffer = buildStockBulletinXlsx(snapshot, { locale: input.locale, showQuantities: input.scope.showQuantities });
       return {
         filename: stockBulletinFilename(snapshot.generatedAt),
         base64: buffer.toString("base64"),
@@ -131,9 +133,10 @@ export const stockBulletinRouter = router({
     if (!isSuperAdmin(ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN" });
     try {
       const snapshot = await buildBulletinSnapshot(input.scope, bulletinOrigin(), input.locale);
+      if (!snapshot.rows.length) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "BULLETIN_EMPTY" });
       const draft = bulletinDraft(input.locale, snapshot, input.scope);
       const subject = input.subject ?? draft.subject;
-      const body = input.body ?? draft.body;
+      const body = input.body ? input.body + "\n\n" + draft.body : draft.body;
 
       if (input.testTo) {
         const outcome = await sendBulletinTo({
@@ -152,7 +155,7 @@ export const stockBulletinRouter = router({
       if (recipients.length === 0) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "BULLETIN_NO_RECIPIENTS" });
       }
-      const slotKey = `manual:${snapshot.generatedAt}`;
+      const slotKey = "manual:" + (input.sendId ?? snapshot.generatedAt.slice(0, 16));
       const run = await recordBulletinRun({
         slotKey,
         generatedAt: new Date(snapshot.generatedAt),
@@ -162,26 +165,16 @@ export const stockBulletinRouter = router({
         sent: 0,
         failed: 0,
         trigger: "manual",
-        status: "sent",
+        status: "sending",
         actorId: ctx.user.id,
       });
       if (!run) throw new TRPCError({ code: "CONFLICT", message: "BULLETIN_ALREADY_SENT" });
 
-      let sent = 0;
-      let failed = 0;
-      for (const recipient of recipients) {
-        const outcome = await sendBulletinTo({
-          to: recipient.email,
-          locale: recipient.locale as BulletinLocale,
-          snapshot,
-          scope: input.scope,
-          subject,
-          body,
-        });
-        if (outcome.sent) sent++;
-        else failed++;
-      }
-      return { sent, failed, test: false as const };
+      const totals = await deliverBulletin({
+        runId: run.id, recipients, snapshot, scope: input.scope,
+        locale: input.locale, subject: input.subject, intro: input.body,
+      });
+      return { ...totals, test: false as const };
     } catch (error) {
       if (error instanceof TRPCError) throw error;
       throw unavailable();
