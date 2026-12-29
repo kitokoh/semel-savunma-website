@@ -257,6 +257,13 @@ export default function AdminProducts() {
   }
 
   function toggleActive(id: string, active: boolean) {
+    if (active) {
+      const p = rows.find((r) => r.id === id);
+      if (p && !isPublishable({ code: p.code, nsn: p.nsn, imageKey: p.imageKey, nameTr: p.nameTr, nameFr: p.nameFr, nameEn: p.nameEn, nameAr: p.nameAr, nameRu: p.nameRu, nameUk: p.nameUk, specTr: p.specTr, specFr: p.specFr, specEn: p.specEn, specAr: p.specAr, specRu: p.specRu, specUk: p.specUk }).ok) {
+        setMsg({ ok: false, text: t("adm.incomplete") });
+        return;
+      }
+    }
     update.mutate({ id, patch: { active } },{onSuccess:()=>{list.refetch();stats.refetch()}});
   }
 
