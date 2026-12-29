@@ -15,7 +15,7 @@ import {
   issueProforma,
   markShipmentDelivered,
   parcelContents,
-  publishOffer,
+  publishOfferValidated, publishOfferBatch, validateOffer, saveOfferDraft, resendOffer,
   shipmentDocument,
   getOfferPdfForCustomer,
 } from "./commercial-flow";
@@ -91,6 +91,7 @@ describe("trade documents", () => {
     const data = {
       ...base,
       locale,
+      lines: base.lines.map(l=>({...l,nsn:"9999-00-000-0001",partNumber:"TEST-42"})),
       packing: { partnerType: "carrier" as const, partnerName: "Delivery", trackingNumber: "TR-987", packages: 2 },
     };
     const pages = buildInvoicePages(data);
@@ -100,6 +101,8 @@ describe("trade documents", () => {
       .map((b) => b.text)
       .join(" ");
     expect(text).toContain("TR-987");
+    expect(text).toContain("NSN 9999-00-000-0001");
+    expect(text).toContain("P/N TEST-42");
     expect(text).not.toMatch(/122\.71|1227\.10|EUR/);
     expect(validPdf(buildInvoicePdf(data).toString("base64"))).toBe(true);
   });
@@ -160,8 +163,40 @@ it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")(
         lineTotal: "25.00",
         fulfillmentPath: "production",
       });
-    const published = await publishOffer({ offerId: offer.id, actorId });
-    expect(published.ok).toBe(true);
+    const publish = () => publishOfferValidated({ offerId: offer.id, actorId });
+    const batch = () => publishOfferBatch({ offerIds: [offer.id], actorId });
+    const validate = () => validateOffer({ offerId: offer.id, actorId, actorRole: "admin" });
+    expect((await publish()).ok).toBe(false);
+    expect((await batch()).sent).toBe(0);
+    expect((await validate()).ok).toBe(true);
+    const code = "DEMO-" + key;
+    await db.insert(schema.products).values({code, nsn:"9999-00-000-0001", partNumber:"ORIGINAL",
+      nameFr:"Article", nameTr:"Ürün", nameAr:"منتج", category:"test", platform:"test"});
+    const edit = await saveOfferDraft({
+      dossierId: dossier.id, actorId,
+      lines: [{ productCode: code, productName: "Test", quantity: 5, unitPrice: "6.00", fulfillmentPath: "production" }],
+    });
+    expect(edit.ok).toBe(true);
+    await db.update(schema.products).set({partNumber:"CHANGED"}).where(eq(schema.products.code,code));
+    expect((await batch()).sent).toBe(0);
+    expect((await publish()).ok).toBe(false);
+    expect(submitLocal).not.toHaveBeenCalled();
+    expect((await validate()).ok).toBe(true);
+    expect((await publishOfferValidated({offerId:offer.id,actorId,validUntil:"2099-01-01"})).ok).toBe(false);
+    vi.mocked(submitLocal).mockRejectedValueOnce(Error("SMTP down"));
+    const attempts = await Promise.all([publish(), publish()]);
+    expect(attempts.filter(r => "sent" in r)).toHaveLength(1);
+    expect(submitLocal).toHaveBeenCalledTimes(1);
+    const failed = (await getDossier(dossier.id))!.offers[0];
+    expect(failed.status).toBe("published");
+    expect(failed.deliveryStatus).toBe("failed");
+    expect(failed.total).toBe("30.00");
+    expect(failed.lines[0]).toMatchObject({unitPrice:"6.00",nsn:"9999-00-000-0001",partNumber:"ORIGINAL"});
+    const retry = () => resendOffer({offerId:offer.id,actorId});
+    expect((await Promise.all([retry(), retry()])).filter(r=>r.ok)).toHaveLength(1);
+    expect((await retry()).ok).toBe(false);
+    expect(submitLocal).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(submitLocal).mock.calls[1][0].pdf).toEqual(failed.pdfBase64);
     const accept = await acceptOfferForCustomer({
       offerId: offer.id,
       customerId: user.id,
