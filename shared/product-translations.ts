@@ -1,4 +1,4 @@
-/** Statut de complétude des traductions d'une fiche produit. */
+/** Statut de complétude des traductions et de publication d'une fiche produit. */
 
 export type ProductTranslationFields = {
   nameTr?: string | null;
@@ -16,6 +16,12 @@ export type ProductTranslationFields = {
 };
 
 export type LocaleCode = "tr" | "fr" | "en" | "ar" | "ru" | "uk";
+
+export type PublishableInput = ProductTranslationFields & {
+  code?: string | null;
+  nsn?: string | null;
+  imageKey?: string | null;
+};
 
 const LOCALES: LocaleCode[] = ["tr", "fr", "en", "ar", "ru", "uk"];
 
@@ -40,4 +46,15 @@ export function missingTranslations(fields: ProductTranslationFields): { locale:
 /** Vrai si toutes les langues ont au moins le nom. */
 export function hasAllNames(fields: ProductTranslationFields): boolean {
   return LOCALES.every((locale) => Boolean(valueOf(fields, locale, "name")));
+}
+
+/** Vérifie si une fiche peut être publiée (désignation, description, code/NSN, image). */
+export function isPublishable(input: PublishableInput): { ok: boolean; missing: string[] } {
+  const missing: string[] = [];
+  if (!input.code?.trim()) missing.push("code");
+  if (!input.nsn?.trim()) missing.push("nsn");
+  if (!input.imageKey?.trim()) missing.push("image");
+  if (!valueOf(input, "tr", "name")) missing.push("name:tr");
+  if (!valueOf(input, "tr", "spec")) missing.push("spec:tr");
+  return { ok: missing.length === 0, missing };
 }
