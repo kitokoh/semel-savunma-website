@@ -1878,6 +1878,7 @@ export async function listProformas(orderId: string) {
  */
 export async function shipmentDocument(shipmentId:string, access:{customerEmail:string}|{admin:true}) {
   const [row] = await db.select({
+    carrier: commercialShipments.carrier,
     pdf: commercialPackingLists.pdfBase64, number: commercialPackingLists.number,
     recipient:commercialPackingLists.recipient, locale:commercialPackingLists.locale,
     orderId:commercialOrders.id, dossierId:commercialOrders.dossierId, reference:commercialOrders.reference,
@@ -1898,6 +1899,48 @@ export async function deliverShipmentDocument(shipmentId:string) {
   const doc = await shipmentDocument(shipmentId,{admin:true});
   if (!doc) return null;
   return dispatchDocument({...doc,id:shipmentId,kind:"packing",filename:doc.fileName});
+}
+
+// Separate, stable UUIDv8 per shipment. Never vary the claim with the
+// address: a second operator cannot redirect an archived packing list.
+function carrierClaim(shipmentId: string) {
+  const hex = createHash("sha256").update("carrier-packing:" + shipmentId.toLowerCase()).digest("hex");
+  return [hex.slice(0,8), hex.slice(8,12), "8" + hex.slice(13,16),
+    "a" + hex.slice(17,20), hex.slice(20,32)].join("-");
+}
+
+export async function carrierDelivery(shipmentId: string) {
+  const t = commercialNotifications;
+  const [row] = await db.select({ recipient: t.recipient, status: t.status }).from(t)
+    .where(and(eq(t.id, carrierClaim(shipmentId)), eq(t.template, "shipment_carrier_packing_list"))).limit(1);
+  return row ?? null;
+}
+
+export async function sendCarrierPacking(input: {
+  shipmentId: string; recipient: string; carrier: string; confirmed: true;
+  actorId: string; actorEmail?: string | null;
+}) {
+  const doc = await shipmentDocument(input.shipmentId, { admin: true });
+  const recipient = input.recipient.trim().toLowerCase();
+  if (!doc?.carrier?.trim() || doc.carrier.trim() !== input.carrier.trim() || input.confirmed !== true
+      || !recipient || recipient === doc.email.trim().toLowerCase()) return { outcome: "invalid" as const };
+  const id = carrierClaim(input.shipmentId);
+  const existing = await carrierDelivery(input.shipmentId);
+  if (existing && existing.recipient !== recipient) return { outcome: "locked" as const };
+  // The only attachment comes from the archived price-free packing list.
+  // Never use the order PDF, a supplied file, a client address or a CC.
+  const sent = await dispatchDocument({
+    id, carrierCopy: true, kind: "packing", recipient, orderId: doc.orderId, dossierId: doc.dossierId,
+    number: doc.number, reference: doc.reference, locale: doc.locale, pdf: doc.pdf, filename: doc.fileName,
+  });
+  const state = await carrierDelivery(input.shipmentId);
+  const outcome = state && state.recipient !== recipient ? "locked" as const :
+    sent ? "sent" as const : state?.status === "sending" ? "sending" as const : "failed" as const;
+  await writeAudit({
+    actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_order.carrier_packing",
+    entity: "commercial_shipment", entityId: input.shipmentId, after: { number: doc.number, notificationId: id, outcome },
+  });
+  return { outcome };
 }
 
 export async function retryProforma(proformaId:string) {
