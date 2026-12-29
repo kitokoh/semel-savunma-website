@@ -8,6 +8,7 @@ import {
   type ImageAuditStatus,
   type SeoIssue,
 } from "../shared/catalogue-audit";
+import { containsPattern, prefixPattern } from "../shared/catalogue-search";
 import { purchaseStatuses } from "../shared/mobile";
 import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
@@ -410,7 +411,7 @@ export async function listProductsPaged(query: ProductQuery) {
     filters.push(eq(products.category, query.family));
   }
   if (term) {
-    const t = `%${term}%`;
+    const t = containsPattern(term);
     filters.push(
       or(
         ilike(products.code, t),
@@ -436,7 +437,7 @@ export async function listProductsPaged(query: ProductQuery) {
   // lignes.
   const order = (() => {
     if (term && (query.sort ?? "pertinence") === "pertinence") {
-      const prefix = `${term}%`;
+      const prefix = prefixPattern(term);
       return [
         sql`(${products.code} ILIKE ${prefix} OR ${products.nsn} ILIKE ${prefix} OR ${products.partNumber} ILIKE ${prefix} OR ${products.stockCode} ILIKE ${prefix}) DESC`,
         asc(products.sortOrder),
@@ -495,7 +496,7 @@ export async function countProductsByFamily(): Promise<Record<string, number>> {
 }
 
 export async function searchActiveProducts(term: string, limit = 100) {
-  const t = `%${term}%`;
+  const t = containsPattern(term);
   const rows = await db
     .select()
     .from(products)
@@ -536,7 +537,9 @@ export async function searchGlobalProducts(
   options: { limit?: number; includeInactive?: boolean } = {},
 ) {
   const limit = Math.min(50, Math.max(1, options.limit ?? 20));
-  const t = `%${term.trim()}%`;
+  const cleaned = term.trim();
+  const t = containsPattern(cleaned);
+  const prefix = prefixPattern(cleaned);
   const filters = [
     or(
       ilike(products.code, t),
@@ -558,7 +561,7 @@ export async function searchGlobalProducts(
     .from(products)
     .where(and(...filters))
     .orderBy(
-      sql`(${products.code} ILIKE ${`${term.trim()}%`} OR ${products.nsn} ILIKE ${`${term.trim()}%`} OR ${products.partNumber} ILIKE ${`${term.trim()}%`} OR ${products.stockCode} ILIKE ${`${term.trim()}%`}) DESC`,
+      sql`(${products.code} ILIKE ${prefix} OR ${products.nsn} ILIKE ${prefix} OR ${products.partNumber} ILIKE ${prefix} OR ${products.stockCode} ILIKE ${prefix}) DESC`,
       asc(products.sortOrder),
       asc(products.code),
     )

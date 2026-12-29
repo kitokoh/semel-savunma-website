@@ -1077,10 +1077,16 @@ const quotesRouter = router({
       }));
     }),
 
-  /** Public: lets the contact page state whether mail delivery is wired. */
-  deliveryStatus: publicProcedure.query(async () => {
+  /** Public: lets the contact page state whether mail delivery is wired.
+   *  L'adresse de réception configurée est un réglage admin : elle n'est
+   *  exposée qu'aux administrateurs, jamais aux visiteurs anonymes. */
+  deliveryStatus: publicProcedure.query(async ({ ctx }) => {
     const status = await emailDeliveryStatus();
-    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyQuotes };
+    return {
+      configured: status.configured,
+      recipient: ctx.user?.role === "admin" ? status.recipient : null,
+      enabled: status.notifyQuotes,
+    };
   }),
 
   adminList: adminProcedure
@@ -1160,9 +1166,13 @@ const returnsRouter = router({
     };
   }),
 
-  deliveryStatus: publicProcedure.query(async () => {
+  deliveryStatus: publicProcedure.query(async ({ ctx }) => {
     const status = await emailDeliveryStatus();
-    return { configured: status.configured, recipient: status.recipient, enabled: status.notifyReturns };
+    return {
+      configured: status.configured,
+      recipient: ctx.user?.role === "admin" ? status.recipient : null,
+      enabled: status.notifyReturns,
+    };
   }),
 });
 

@@ -388,6 +388,32 @@ describe("fiche produit", () => {
 
     expect(html).toBe(SHELL);
   });
+
+  it("borne le titre à 60 caractères même avec un NSN anomalement long", async () => {
+    const longNsn = "5945-00-768-7083-EXTREMEMENT-LONG-000000000000000000000000000000";
+    vi.mocked(getProductByCode).mockResolvedValue(product({
+      nameFr: "Relais électromagnétique de commande auxiliaire pour engin blindé",
+      nsn: longNsn,
+    }));
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+    const title = /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "";
+
+    expect(title.length).toBeLessThanOrEqual(60);
+    expect(title).toContain(longNsn.slice(0, 40));
+  });
+
+  it("ne prête pas le nom de la pièce à une illustration générique et rend un fil d'Ariane", async () => {
+    vi.mocked(getProductByCode).mockResolvedValue(product({ imageKey: "/images/components.jpg" }));
+
+    const html = await seo.renderPageAsync({ pathname: "/fr/urun/STK-42", html: SHELL });
+
+    expect(html).not.toContain('<img src="https://semelsavunma.com/images/components.jpg" alt=');
+    expect(html).not.toContain('property="og:image:alt"');
+    expect(html).not.toContain('"image":"https://semelsavunma.com/images/components.jpg"');
+    expect(html).toContain('<nav aria-label="Produits"><a href="https://semelsavunma.com/fr">Accueil</a> › ');
+    expect(html).toContain('<a href="https://semelsavunma.com/fr/urunler">Produits</a>');
+  });
 });
 
 // Ces pages étaient dans le sitemap mais recevaient le shell générique :

@@ -26,6 +26,12 @@ vi.mock("./_core/auth", () => {
 vi.mock("./services/email", () => ({
   sendCustomerQuotation: vi.fn(async () => ({ sent: false, detail: "offline" })),
   emailConfigured: () => false,
+  emailDeliveryStatus: vi.fn(async () => ({
+    configured: true,
+    recipient: "private-inbox@semelsavunma.com.tr",
+    notifyQuotes: true,
+    notifyReturns: true,
+  })),
   quoteRecipient: () => "info@semelsavunma.com",
   sendQuoteNotification: vi.fn(async () => ({
     sent: false,
@@ -665,6 +671,25 @@ describe("Dedicated administrator",()=>{
       expect(await makeCaller(admin).admin.privileges()).toEqual({superAdmin:false});
       await expect(makeCaller(admin).admin.setUserRole({id:"11111111-1111-4111-8111-111111111111",role:"admin"})).rejects.toMatchObject({code:"FORBIDDEN"});
     }finally{vi.unstubAllEnvs()}
+  });
+});
+
+describe("statut public de la messagerie", () => {
+  it("n'expose l'adresse de réception configurée qu'aux administrateurs", async () => {
+    for (const caller of [makeCaller(anonymous), makeCaller(client)]) {
+      expect(await caller.quotes.deliveryStatus()).toEqual({
+        configured: true, recipient: null, enabled: true,
+      });
+      expect(await caller.returns.deliveryStatus()).toEqual({
+        configured: true, recipient: null, enabled: true,
+      });
+    }
+    expect(await makeCaller(admin).quotes.deliveryStatus()).toEqual({
+      configured: true, recipient: "private-inbox@semelsavunma.com.tr", enabled: true,
+    });
+    expect(await makeCaller(admin).returns.deliveryStatus()).toEqual({
+      configured: true, recipient: "private-inbox@semelsavunma.com.tr", enabled: true,
+    });
   });
 });
 

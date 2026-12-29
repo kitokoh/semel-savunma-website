@@ -8,7 +8,7 @@ dans le dépôt au moment du lancement : le rapport ne contient aucun chiffre sa
 
 | | Point | Attendu (site d'origine) | Constaté |
 |---|---|---|---|
-| ✅ | Références catalogue importées | 3 479 | 5086 |
+| ✅ | Références catalogue importées | 3 479 | 5097 |
 | ✅ | Catégories de plateforme | 20 | 20 |
 | ✅ | Fiches avec détails techniques | > 0 | 1780 |
 | ✅ | Page /kurumsal/arge | TR + FR + AR + EN | 4 langue(s) |
