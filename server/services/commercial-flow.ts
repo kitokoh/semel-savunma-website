@@ -1188,6 +1188,9 @@ export async function ensureOrderForAcceptedOffer(
   offer: typeof commercialOffers.$inferSelect,
   dossier: typeof commercialDossiers.$inferSelect,
 ) {
+  if (offer.status !== "accepted" || offer.dossierId !== dossier.id) {
+    throw new Error("Seule une offre acceptée dans ce dossier peut générer une commande.");
+  }
   const [existing] = await db.select().from(commercialOrders)
     .where(eq(commercialOrders.offerId, offer.id)).limit(1);
   if (existing) return existing;
@@ -1233,7 +1236,8 @@ export async function ensureOrderForAcceptedOffer(
     });
     return created;
   } catch (error) {
-    if (isUniqueViolation(error, "commercial_orders_offer_uq")) {
+    // PostgreSQL may report either constraint when two requests race on the same offer.
+    if (isUniqueViolation(error, "commercial_orders_offer_uq") || isUniqueViolation(error, "commercial_orders_idem_uq")) {
       const [raced] = await db.select().from(commercialOrders)
         .where(eq(commercialOrders.offerId, offer.id)).limit(1);
       if (raced) return raced;
