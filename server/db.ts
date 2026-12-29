@@ -742,6 +742,8 @@ export type QuoteInput = {
   quantity?: string | null;
   message: string;
   locale: string;
+  /** Identifiant d'envoi du formulaire : un rejeu ne crée qu'une demande. */
+  submissionId?: string | null;
 };
 
 /** Only canonical public references can trigger an automatic customer email. */
@@ -763,14 +765,36 @@ export async function catalogueQuoteParts(
   return items.map(item => ({ ...byCode.get(item.productCode)!, quantity:item.quantity }));
 }
 
-export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false) {
+export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false): Promise<(typeof quoteRequests.$inferSelect) & { duplicate?: boolean }> {
   const id = crypto.randomUUID();
   const values = {
     id, fullName: input.fullName, company: input.company ?? null,
     email: input.email.toLowerCase(), phone: input.phone ?? null, country: input.country ?? null,
     productCode: input.productCode ?? null, quantity: input.quantity ?? null,
     message: input.message, locale: input.locale,
+    ...(input.submissionId ? { submissionId: input.submissionId } : {}),
   };
+  if (input.submissionId) {
+    // Un seul enregistrement par identifiant d'envoi : le second clic (ou un
+    // rejeu réseau) reçoit la demande déjà créée, sans nouvelle notification.
+    const [inserted] = await db.insert(quoteRequests).values(values)
+      .onConflictDoNothing({ target: quoteRequests.submissionId }).returning();
+    if (!inserted) {
+      const [existing] = await db.select().from(quoteRequests)
+        .where(eq(quoteRequests.submissionId, input.submissionId)).limit(1);
+      if (existing) return { ...existing, duplicate: true };
+      throw new Error("Demande introuvable pour cet identifiant d'envoi.");
+    }
+    if (parts.length || contactReceipt) {
+      try {
+        await db.insert(quoteMailQueue).values({ quoteId: id, items: parts });
+      } catch (error) {
+        await db.delete(quoteRequests).where(eq(quoteRequests.id, id));
+        throw error;
+      }
+    }
+    return inserted;
+  }
   if (!parts.length && !contactReceipt) {
     const [row] = await db.insert(quoteRequests).values(values).returning();
     return row;

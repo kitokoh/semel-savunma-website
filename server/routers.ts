@@ -882,6 +882,8 @@ startQuoteMailWorker();
 startProspectionWorker();
 startLoginRetentionWorker();
 const quoteInput = z.object({
+  /** Identifiant d'envoi du formulaire : un double clic ne crée qu'une demande. */
+  submissionId: z.uuid().optional(),
   contactReceipt: z.boolean().optional(),
   fullName: z.string().trim().min(2, "Indiquez votre nom.").max(160),
   company: z.string().max(160).nullish(),
@@ -1019,8 +1021,12 @@ const quotesRouter = router({
     } : input;
     const receiptOnly = !parts.length && input.contactReceipt === true;
     const row = await q.createQuote(request, parts, receiptOnly);
-    if (parts.length || receiptOnly) kickQuoteMail(row.id);
     const reference = `DEV-${(row.createdAt ?? new Date()).getUTCFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
+    if (row.duplicate) {
+      // Double clic ou rejeu : la demande existe déjà, ne pas renvoyer d'e-mail.
+      return { id: row.id, reference, emailSent: row.emailSent ?? false, emailReason: null, emailDetail: null };
+    }
+    if (parts.length || receiptOnly) kickQuoteMail(row.id);
 
     const outcome = await sendQuoteNotification({ ...request, reference })
       .catch(() => ({sent:false as const, reason:"provider_error" as const, detail:"Notification interne indisponible."}));

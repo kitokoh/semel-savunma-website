@@ -403,12 +403,14 @@ export const quoteRequests = pgTable(
     quotationAdminNote: text("quotation_admin_note"),
     quotationSentAt: timestamp("quotation_sent_at", { withTimezone: true }),
     quotationEmailId: text("quotation_email_id"),
+    submissionId: uuid("submission_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index("quotes_created_idx").on(t.createdAt),
     index("quotes_status_idx").on(t.status),
     index("quotes_email_idx").on(t.email),
+    uniqueIndex("quote_requests_submission_id_uq").on(t.submissionId),
   ],
 );
 
