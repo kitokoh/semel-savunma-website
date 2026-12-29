@@ -7,6 +7,7 @@ export type PriceListRow = {
   code: string;
   nsn?: string | null;
   name: string;
+  minOrderQty?: number | null;
   amount: string;
   currency: string;
   sampleAmount?: string | null;
@@ -30,6 +31,7 @@ export function buildPriceListXlsx(rows: readonly PriceListRow[]): Buffer {
       "Référence",
       "NSN",
       "Désignation",
+      "Qté min.",
       "Devise",
       "Prix unitaire",
       "Prix échantillon",
@@ -38,11 +40,12 @@ export function buildPriceListXlsx(rows: readonly PriceListRow[]): Buffer {
       "Fin de validité",
       "Note interne",
     ],
-    widths: [20, 22, 44, 10, 14, 16, 20, 16, 16, 44],
+    widths: [20, 22, 44, 10, 10, 14, 16, 20, 16, 16, 44],
     rows: rows.map((row) => [
       row.code,
       row.nsn ?? "",
       row.name,
+      row.minOrderQty ?? 1,
       row.currency,
       numericOrText(row.amount),
       row.sampleAmount ? numericOrText(row.sampleAmount) : "",

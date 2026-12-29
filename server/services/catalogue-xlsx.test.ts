@@ -34,6 +34,7 @@ describe("internal price list xlsx", () => {
         code: "STK-1",
         nsn: "2530-01-412-7788",
         name: "Filtre & joint <spécial>",
+        minOrderQty: 25,
         amount: "12.50",
         currency: "EUR",
         sampleAmount: "3.00",
@@ -52,6 +53,8 @@ describe("internal price list xlsx", () => {
     expect(sheet).toContain("STK-1");
     expect(sheet).toContain("2530-01-412-7788");
     expect(sheet).toContain("Filtre &amp; joint &lt;spécial&gt;");
+    expect(sheet).toContain("Qté min.");
+    expect(sheet).toContain(">25<");
     expect(sheet).toContain("<v>12.5</v>");
     expect(sheet).toContain("<v>3</v>");
     expect(sheet).toContain("2027-01-01");
