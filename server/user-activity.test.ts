@@ -36,3 +36,17 @@ test("the super administrator sees all accounts and may filter by user", async (
   expect(result.retentionDays).toBe(90);
   expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: "loginFailed", limit: 50 });
 });
+
+test("rejects unknown fields so no page path or token can enter the journal query", async () => {
+  const api = caller({ id: adminId, role: "admin" });
+  await expect(api.journal({ path: "/admin?token=secret" } as never)).rejects.toThrow();
+  await expect(api.journal({ userId: adminId, event: "login", limit: 201 })).rejects.toThrow();
+  await expect(api.journal({ userId: adminId, event: "login", limit: 0 })).rejects.toThrow();
+  expect(listUserActivity).not.toHaveBeenCalledWith(expect.objectContaining({ path: expect.anything() }));
+});
+
+test("super administrator without user filter sees all accounts", async () => {
+  const api = caller({ id: owner, role: "admin" });
+  await api.journal();
+  expect(listUserActivity).toHaveBeenCalledWith({ userId: undefined, event: undefined, limit: undefined });
+});

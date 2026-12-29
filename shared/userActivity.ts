@@ -40,5 +40,14 @@ export function normalizeActivityIp(raw: string | null | undefined): string | nu
     return value.split(".").some((part) => Number(part) > 255) ? null : value;
   }
   if (value.includes(".") || !value.includes(":")) return null;
-  return value;
+  return isIpv6Literal(value) ? value : null;
+}
+
+/** IPv6 littéral : 8 groupes de 1 à 4 chiffres hexadécimaux, ou une seule compression `::`. */
+function isIpv6Literal(value: string): boolean {
+  const parts = value.split("::");
+  if (parts.length > 2) return false;
+  const groups = [...(parts[0] ? parts[0].split(":") : []), ...(parts[1] ? parts[1].split(":") : [])];
+  if (groups.some((group) => !/^[0-9a-fA-F]{1,4}$/.test(group))) return false;
+  return parts.length === 2 ? groups.length < 8 : groups.length === 8;
 }
