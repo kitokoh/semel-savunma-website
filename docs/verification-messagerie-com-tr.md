@@ -87,3 +87,14 @@ La branche `feat/mail-operations-webmail` et la PR #191 mentionnées dans la
 demande n'existaient pas sur le dépôt (seules `main` et
 `feat/commercial-core-v2` étaient présentes). La branche a donc été créée depuis
 `main` et ce document y est proposé.
+
+## 8. Mise à jour du 29 décembre 2026
+
+Contrôle depuis le poste Windows, sans authentification ni envoi :
+
+- MX : `10 mail.semelsavunma.com.tr`. SPF, DKIM (`vds2026`) et DMARC publiés ; DMARC reste en observation (`p=none`).
+- IMAPS 993 : connexion TLS 1.2 et validation du certificat réussies.
+- SMTP 465 : connexion TLS 1.2 et validation du certificat réussies ; dialogue EHLO/QUIT Postfix réussi avec annonce AUTH PLAIN/LOGIN sous TLS. Certificat valide jusqu'au 17 mars 2027.
+- SMTP 587 : expiration de la connexion depuis ce poste ; ne pas en déduire une panne générale. Le port 465 avec TLS implicite est le réglage documenté.
+
+Ce contrôle actualise les observations historiques sur les ports 465 et 993. Il ne vérifie pas les mots de passe, la remise de courriel, les en-têtes d'authentification d'un message livré ou une interface webmail indépendante. Aucun changement de DNS, pare-feu, compte ou configuration de production. Ne pas relancer l'installation sur le seul fondement des anciens délais d'attente.
