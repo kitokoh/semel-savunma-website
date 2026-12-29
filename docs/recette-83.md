@@ -45,6 +45,15 @@ node node_modules/vitest/vitest.mjs run server/mail-identites.test.ts
 python -m unittest discover -s scripts -p test_mail_bridge.py
 ```
 
+## Résultats de la revue du 29 décembre
+
+Trois tests du routeur et 38 tests Python ont réussi avec des identités
+fictives. Le pont lit le `Reply-To` du message entrant pour préparer la
+réponse. Pour les envois manuels, il renseigne l’enveloppe et le champ
+`From` avec le compte choisi. Le transfert conserve le lien au message
+d’origine lorsque ses références sont transmises. Archiver une fiche de
+contact ne retire pas les courriels du compte.
+
 ## Limites
 
 Le test ne couvre pas l’application Gmail ni la remise par un fournisseur réel.
