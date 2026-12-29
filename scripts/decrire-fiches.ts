@@ -1,26 +1,8 @@
 /**
- * Complète les descriptions factuelles des fiches dans les langues qui n'en
- * ont pas (`spec_en`, `spec_ar`, `spec_ru`, `spec_uk`).
- *
- * Les 1 930 fiches importées depuis kkairis n'ont qu'une `spec_fr` : la colonne
- * anglaise, arabe, russe et ukrainienne est vide, alors que le reste du
- * catalogue (3 564 fiches) les a toutes.
- *
- * La description est construite par `buildDescription` — le même générateur que
- * `spec_fr` — à partir des seules données de la fiche : son nom dans la langue,
- * sa famille, sa plateforme et sa référence (NSN, à défaut P/N, à défaut code).
- * Aucune performance, aucune norme, aucune durée de vie n'est affirmée.
- *
- * Sont aussi reprises les descriptions réduites à la seule référence
- * (« P/N 11608338 », « NSN 5945-00-079-8667 ») : elles ne portent ni famille,
- * ni plateforme, ni phrase utile pour un moteur de recherche. La valeur
- * remplacée est conservée dans le rapport, jamais perdue de vue.
- *
- * Rien n'est écrasé : seules les colonnes vides ou réduites à la référence
- * sont remplies.
- *
- *   npx tsx scripts/decrire-fiches.ts --rapport   # ce qui serait fait
- *   npx tsx scripts/decrire-fiches.ts --apply     # écrit en base
+ * Complète les champs vides des six langues sans modifier les fiches inactives.
+ * --rapport affiche les propositions. --apply ne remplit que les champs vides.
+ * Ajouter --references aux deux commandes pour enrichir aussi les références
+ * seules, vérifiées sur la fiche et conservées dans le texte généré.
  */
 import "../server/_core/load-env";
 import { db } from "../server/_core/db";
@@ -29,7 +11,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { loadCatalogueLexicon } from "../server/catalogue-terminologie";
 import { buildDescription, familyLabel, isReferenceOnly, platformLabel, type CatLocale } from "../shared/catalogue-terminologie";
 
-const apply = process.argv.includes("--apply");
+const apply = process.argv.includes("--apply") && !process.argv.includes("--rapport");
+const includeReferences = process.argv.includes("--references");
 /** Les six langues publiées : une description vide ou réduite à la référence
  *  est reprise dans chacune, y compris `fr` et `tr`. */
 const LOCALES: CatLocale[] = ["tr", "fr", "en", "ar", "ru", "uk"];
@@ -127,17 +110,19 @@ async function main() {
     for (const locale of LOCALES) {
       const column = COLUMN[locale] as keyof Row;
       const current = (row[column] ?? "") as string;
-      if (current.trim() && !isReferenceOnly(current)) continue;
+      const existing = current.trim();
+      if (existing && (!includeReferences || !isReferenceOnly(existing, row))) continue;
       const name = ((row[NAME_COLUMN[locale] as keyof Row] ?? "") as string).trim()
         || ((row.name_tr ?? "") as string).trim()
         || row.code;
       const family = familyLabel(row.category, locale, lexicon.types);
       const platform = platformLabel(row.platform, locale, lexicon.platforms);
-      const reference = row.nsn
+      const reference = existing || (row.nsn
         ? `NSN ${row.nsn}`
         : row.part_number
           ? `P/N ${row.part_number}`
-          : (row.stock_code ?? "") || row.code;
+          : (row.stock_code ?? "") || row.code);
+      if (!apply && existing) console.log(JSON.stringify({ code: row.code, locale, existing }));
       values[`spec${locale.charAt(0).toUpperCase()}${locale.slice(1)}`] =
         buildDescription({ name, family, platform, reference }, locale);
     }
@@ -161,7 +146,7 @@ async function main() {
     // xmin identifie la version lue pendant ce traitement. Une modification
     // concurrente, même sans mise à jour de updated_at, préserve la fiche entière.
     const changed = await db.update(products).set(update.values).where(and(
-      eq(products.id, update.id),
+      eq(products.id, update.id), eq(products.active, true),
       sql`xmin::text = ${update.revision}`,
     )).returning({ id: products.id });
     written += changed.length;

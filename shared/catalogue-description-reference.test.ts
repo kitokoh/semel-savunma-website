@@ -1,21 +1,22 @@
 import { expect, it } from "vitest";
 import { isReferenceOnly } from "./catalogue-terminologie";
 
-it("reconnaît une description réduite à la seule référence", () => {
-  for (const value of ["P/N 11608338", "NSN 5945-00-079-8667", "P/N 10922694, A15379", "p/n 11640392", "NSN 1015-01-010-3284"]) {
-    expect(isReferenceOnly(value), value).toBe(true);
+const row = { nsn: "5945-00-079-8667", part_number: "10922694, A15379" };
+
+it("accepts only a documented reference prefixed by its type", () => {
+  for (const value of ["P/N 10922694", "p/n A15379", "NSN 5945-00-079-8667", "NSN 5945000798667"]) {
+    expect(isReferenceOnly(value, row), value).toBe(true);
   }
 });
 
-it("ne touche pas une description qui porte famille, plateforme ou phrase", () => {
+it("preserves manual words, ambiguous lists and unmatched identifiers", () => {
   for (const value of [
-    "Sous-ensemble monté",
-    "24 V · groupe moteur",
-    "P/N 11608338 · Famille : Électronique · Plateforme : M48A5 / M60 / MOLF · Référence : P/N 11608338 · Semel Savunma — Konya.",
-    "NSN 1015-01-010-3284 · Родина : Електроніка · Платформа : M60 / M48A5",
-    "Texte saisi",
-    "",
+    "Manual", "Transmission", "10922694", "P/N 11608338", "P/N 10922694, A15379",
+    "P/N 10922694 avec joint", "NSN 5945000798668", "24 V · groupe moteur",
+    "P/N 10922694 · Famille : Électronique", "NSN 5945-00-079-8667 · Родина", "",
   ]) {
-    expect(isReferenceOnly(value), value).toBe(false);
+    expect(isReferenceOnly(value, row), value).toBe(false);
   }
+  expect(isReferenceOnly("P/N 10922694", { ...row, part_number: null })).toBe(false);
+  expect(isReferenceOnly("NSN 5945000798667", { ...row, nsn: null })).toBe(false);
 });

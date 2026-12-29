@@ -1,21 +1,21 @@
 import { expect, it } from "vitest";
+import { stripNsn } from "./catalogue-nsn-name";
 
-/** Le retrait tel que le fait scripts/retirer-nsn-noms.ts (nsn renseigné). */
-function stripNsn(name: string, nsn: string): string {
-  let out = name;
-  const spaced = nsn.split("-").join(" ");
-  out = out.replace(new RegExp(spaced.replace(/ /g, "\\s+"), "g"), " ");
-  out = out.replace(new RegExp(nsn.replace(/\D/g, ""), "g"), " ");
-  return out.replace(/\s+/g, " ").trim();
-}
-
-it("retire le NSN espacé ou collé sans toucher au reste", () => {
-  expect(stripNsn("5945 01 249 4761 JC J2A 003 M6106 19 014 RELAY", "5945-01-249-4761"))
-    .toBe("JC J2A 003 M6106 19 014 RELAY");
-  expect(stripNsn("100109 3100 1015 12 143 5512 HOEHENRICHTVORRICHT", "1015-12-143-5512"))
-    .toBe("100109 3100 HOEHENRICHTVORRICHT");
-  expect(stripNsn("352202053901 5945 00 116 2707 RELAY ELECTROMAGNETIC", "5945-00-116-2707"))
-    .toBe("352202053901 RELAY ELECTROMAGNETIC");
-  expect(stripNsn("RECHENGERAET BALLISTIK 1220121475617", "1220-12-147-5617"))
-    .toBe("RECHENGERAET BALLISTIK");
+const nsn = "5945-01-249-4761";
+it.each(["5945 01 249 4761", "5945012494761", nsn, "NSN: 5945012494761"])(
+  "only removes the full verified prefix %s", (prefix) => {
+    expect(stripNsn(prefix + " JC J2A 003 M6106 19 014 RELAY", nsn)).toBe("JC J2A 003 M6106 19 014 RELAY");
+    expect(stripNsn(prefix + " Реле", nsn)).toBe("Реле");
+    expect(stripNsn(prefix + " صمام", nsn)).toBe("صمام");
+  },
+);
+it("preserves a suffix, unrelated references and ambiguous names", () => {
+  for (const name of [
+    "Relay 5945012494761", "12345 5945 01 249 4761 Relay", "59450124947610 Valve",
+    "5945012494761 D 1510", "5945012494761 P/N 003", "5945012494761",
+    "5945012494761 JC M6106", "5945012494761-X Relay", "5945-01-249-4762 Valve",
+  ]) expect(stripNsn(name, nsn), name).toBeNull();
+  for (const bad of [null, "", "5945", ".*", "5945-01-249-4761A"]) {
+    expect(stripNsn("5945 01 249 4761 Relay", bad)).toBeNull();
+  }
 });

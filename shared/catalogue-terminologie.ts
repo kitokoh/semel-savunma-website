@@ -326,14 +326,19 @@ export function buildDescription(
   return parts.join(" · ");
 }
 
-/**
- * Vrai pour une description qui ne porte que la référence (« P/N 11608338 »,
- * « NSN 5945-00-079-8667 », ou la référence nue) : ni famille, ni plateforme,
- * ni phrase. Ces valeurs n'apportent rien à un moteur de recherche et sont
- * traitées comme des descriptions absentes.
- */
-export function isReferenceOnly(value: string): boolean {
+/** Only explicit identifiers backed by this product can be enriched. */
+export function isReferenceOnly(
+  value: string,
+  row: { nsn: string | null; part_number: string | null },
+): boolean {
   const text = value.trim();
-  if (!text) return false;
-  return /^(?:P\/N|NSN)\s+[A-Za-z0-9./, -]+$/i.test(text) || /^[A-Za-z0-9][A-Za-z0-9./-]{5,}$/.test(text);
+  const nsn = /^NSN\s+(\d{4}-\d{2}-\d{3}-\d{4}|\d{13})$/i.exec(text);
+  if (nsn) {
+    const recorded = row.nsn?.trim() ?? "";
+    return /^(?:\d{4}-\d{2}-\d{3}-\d{4}|\d{13})$/.test(recorded)
+      && nsn[1].replaceAll("-", "") === recorded.replaceAll("-", "");
+  }
+  const pn = /^P\/N\s+([A-Z0-9][A-Z0-9./-]*)$/i.exec(text);
+  if (!pn || !/\d/.test(pn[1])) return false;
+  return (row.part_number ?? "").split(",").some(part => part.trim() === pn[1]);
 }
