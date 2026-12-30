@@ -65,18 +65,40 @@ Aucun fichier de production modifié : `server/user-activity.ts` et `server/db.t
 # aucune sortie (0 erreur)
 ```
 
-## 5. Limites et blocages
+## 5. Rejeu sur la base PostgreSQL locale (complément)
 
-- **Doubles uniquement.** Aucune base PostgreSQL réelle, aucun proxy réel, aucun journal de
-  production : les preuves portent sur le SQL rendu par Drizzle (requête et paramètres liés)
-  et sur des fixtures. La sémantique exacte du couple `(created_at, id) < (sous-requête)` est
-  celle de PostgreSQL, non exécutée ici.
-- **Pagination sur dates identiques** : le tri et le curseur sont prouvés côté SQL ; le
-  parcours page par page est prouvé avec `listUserActivity` simulé (le double ne rejoue pas
-  le tri). Les UUID de test sont triés en JS pour refléter l'ordre `id desc`.
+Après le commit `68225220`, la suite #181 a été rejouée contre la base PostgreSQL 17.12
+locale du poste (`messavunma-db`, `127.0.0.1:5433`, schéma déjà migré), via le module
+`server/_core/db` réel (`DB_DRIVER=tcp`) et des lignes fictives `@fixture.invalid`,
+supprimées après chaque essai. Aucune donnée de production n'a été lue ni écrite, aucune
+migration n'a été appliquée.
+
+| Vérification réelle | Résultat |
+| --- | --- |
+| Curseur `(created_at, id)` sur trois événements à la même seconde | page 1 : `…3333`, `…2222` ; curseur `…2222` ; page 2 : `…1111` ; `nextCursor: null` — aucun saut, aucun doublon |
+| Ancre d'un autre compte, ou hors période demandée | page vide (0 ligne), la sous-requête ne trouve pas l'ancre |
+| Rétention 90 jours | l'entrée `auth` de 2026-01-01 est invisible à la lecture |
+| Purge `recordUserActivity` | l'entrée `auth` expirée est supprimée ; l'entrée `auth` récente et l'entrée `product` ancienne restent |
+| Rôles refusés | anonyme `UNAUTHORIZED`, client, `super_admin` en rôle `user`, admin ordinaire sur un autre compte `FORBIDDEN` |
+| `login_security_events` | écriture (`password`, `Chrome`, `trustedIp: null`), lecture super-admin, refus des autres rôles |
+| Expiration migrée 0125 | un événement inséré à `now() - 31 jours` est supprimé par le trigger `AFTER INSERT`, l'événement récent reste |
+
+Résidu laissé dans la base locale de développement : une ligne fictive dans
+`login_security_events` (`user_id = cccccccc-cccc-4ccc-8ccc-cccccccccccc`, créée le
+2026-12-30). Elle est immuable pendant 30 jours (trigger 0125) et sera purgée par
+`expire_login_security_events()` à l'échéance ; aucune suppression n'a été forcée.
+
+## 6. Limites et blocages
+
+- **Preuves par doubles pour l'essentiel**, complétées par le rejeu réel ci-dessus : pas de
+  proxy réel, pas de journal de production. Les preuves par double portent sur le SQL rendu
+  par Drizzle et sur des fixtures.
+- **Pagination sur dates identiques** : le tri et le curseur sont prouvés côté SQL, et le
+  parcours page par page a été rejoué sur PostgreSQL réel avec trois événements de même
+  horodatage.
 - **Purge** : la borne temporelle vient de l'horloge de l'application (`Date.now()` moins
   90 jours), pas de l'horloge PostgreSQL ; la purge des événements de sécurité
-  (`login_security_events`) passe par la fonction migrée 0125, hors de ce lot.
+  (`login_security_events`) passe par la fonction migrée 0125, vérifiée par son trigger.
 - **En-tête `x-forwarded-for`** : la garde suppose `SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER`
   configuré sur le pair exact du proxy ; par défaut l'IP reste `null`. Comportement prouvé
   par double, pas sur un proxy réel.
