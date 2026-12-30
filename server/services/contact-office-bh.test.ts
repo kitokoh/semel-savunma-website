@@ -22,7 +22,12 @@ vi.mock("./vds-mail", () => ({
   submitLocal: mocks.submitLocal,
 }));
 
-import { sendQuoteNotification, type QuoteEmailData } from "./email";
+import {
+  sendNewOrderNotification,
+  sendQuoteNotification,
+  sendReturnNotification,
+  type QuoteEmailData,
+} from "./email";
 
 /** Réglages fictifs : boîte interne du bureau, canaux activés. */
 const OFFICE = "contact@semelsavunma.com.tr";
@@ -400,5 +405,88 @@ describe("erreur du transport simulé (#193)", () => {
 
     await expect(sendQuoteNotification(quote())).resolves.toMatchObject({ sent: true });
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("même garde pour les autres notifications internes (BH-1)", () => {
+  const order = {
+    reference: "CMD-FICTIVE-1",
+    customerName: "Claire Fictive",
+    customerEmail: "client@example.test",
+    locale: "fr",
+  };
+  const ret = {
+    email: "client@example.test",
+    orderReference: "CMD-FICTIVE-1",
+    kind: "return",
+    locale: "fr",
+    reference: "RET-2026-AAAAAA",
+  };
+
+  it.each(["attacker@example.test", "pas-une-adresse", "contact@", "@semelsavunma.com.tr"])(
+    "la nouvelle commande refuse la boîte « %s » avant le transport",
+    async (office) => {
+      mocks.readStoredSettings.mockResolvedValue({ "email.recipient": office });
+
+      const outcome = await sendNewOrderNotification(order);
+
+      expect(outcome).toEqual({
+        sent: false,
+        reason: "not_configured",
+        detail: "Aucune boîte interne validée pour la notification.",
+      });
+      expect(mocks.submitLocal).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["attacker@example.test", "pas-une-adresse", "contact@", "@semelsavunma.com.tr"])(
+    "le retour / annulation refuse la boîte « %s » avant le transport",
+    async (office) => {
+      mocks.readStoredSettings.mockResolvedValue({ "email.recipient": office });
+
+      const outcome = await sendReturnNotification(ret);
+
+      expect(outcome).toEqual({
+        sent: false,
+        reason: "not_configured",
+        detail: "Aucune boîte interne validée pour la notification.",
+      });
+      expect(mocks.submitLocal).not.toHaveBeenCalled();
+    },
+  );
+
+  it("n'envoie plus rien, même quand le canal est actif et le transport prêt", async () => {
+    mocks.readStoredSettings.mockResolvedValue({
+      "email.recipient": "attacker@example.test",
+      "email.notify.newOrders": "true",
+      "email.notify.returns": "true",
+    });
+
+    await expect(sendNewOrderNotification(order)).resolves.toMatchObject({ sent: false });
+    await expect(sendReturnNotification(ret)).resolves.toMatchObject({ sent: false });
+    expect(mocks.submitLocal).not.toHaveBeenCalled();
+  });
+
+  it("garde le destinataire validé pour la nouvelle commande et le retour", async () => {
+    await expect(sendNewOrderNotification(order)).resolves.toMatchObject({ sent: true });
+    expect(sentMessage().to).toEqual([OFFICE]);
+    expect(sentMessage().replyTo).toBe("client@example.test");
+
+    vi.clearAllMocks();
+    mocks.localReady.mockReturnValue(true);
+    mocks.submitLocal.mockResolvedValue("message-id-fictif-6");
+    mocks.readStoredSettings.mockResolvedValue({ "email.recipient": "info@semelsavunma.com.tr" });
+
+    await expect(sendReturnNotification(ret)).resolves.toMatchObject({ sent: true });
+    expect(sentMessage().to).toEqual(["info@semelsavunma.com.tr"]);
+  });
+
+  it("n'atteint jamais la boîte du client comme destinataire du bureau", async () => {
+    mocks.readStoredSettings.mockResolvedValue({ "email.recipient": "attacker@example.test" });
+
+    await sendNewOrderNotification(order);
+    await sendReturnNotification(ret);
+
+    expect(mocks.submitLocal).not.toHaveBeenCalled();
   });
 });
