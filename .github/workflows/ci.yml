@@ -54,6 +54,24 @@ jobs:
       ios: ${{ steps.apple.outputs.ios }}
       retained: ${{ steps.detect.outputs.retained }}
 
+    # Base jetable de la recette AU (#158) : PostgreSQL 17 sur 127.0.0.1, une
+    # seule base semel_docs_test, migrée depuis le dépôt puis abandonnée avec
+    # le runner. Aucune base partagée, aucun secret, aucune production.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: semel_au
+          POSTGRES_PASSWORD: semel_au
+          POSTGRES_DB: semel_qa
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd="pg_isready -U semel_au -d semel_qa"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=12
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -198,6 +216,32 @@ jobs:
       - name: Rehearse migration and retry on disposable PostgreSQL 17
         timeout-minutes: 5
         run: node scripts/test-migration-upgrade.mjs
+
+      # Recette AU (#158) : devis à trois lignes dont une sans prix. Le service
+      # postgres ci-dessus est jetable (tmpfs du runner) ; le test refuse toute
+      # autre base que semel_docs_test sur 127.0.0.1 et exige la messagerie
+      # coupée. Il tourne seul, sans parallélisme de fichiers.
+      - name: AU three-line quote on disposable PostgreSQL 17
+        timeout-minutes: 10
+        env:
+          NODE_ENV: test
+          DB_DRIVER: tcp
+          VDS_MAIL_ENABLED: 'false'
+          SEMEL_AU_TEST: '1'
+          JWT_SECRET: ci-only-au-test-secret-not-used-for-sessions
+          PGHOST: 127.0.0.1
+          PGPORT: '55432'
+          PGUSER: semel_au
+          PGPASSWORD: semel_au
+          PGDATABASE: semel_qa
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -c 'CREATE DATABASE semel_docs_test TEMPLATE semel_qa'
+          DATABASE_URL="postgres://semel_au:semel_au@127.0.0.1:55432/semel_docs_test" \
+            node --import tsx scripts/migrate-catalogue-safely.mjs
+          DATABASE_URL="postgres://semel_au:semel_au@127.0.0.1:55432/semel_docs_test" \
+            node node_modules/vitest/vitest.mjs run --no-file-parallelism \
+              server/services/quote-three-lines-au.test.ts
 
       - name: Validate production release metadata updater
         run: |
