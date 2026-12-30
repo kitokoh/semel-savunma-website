@@ -120,3 +120,25 @@ livrés et une décision du responsable.
   cause unique du défaut Gmail.
 - Aucune donnée client, aucun secret, aucun message réel, aucune modification
   de production. Le transport reste au développeur K (#83).
+
+## 6. Contrôle complémentaire du 30 décembre 2026
+
+- Version active vérifiée : v2026.12.29-1, 132/132 migrations. Le routage
+  des raccourcis HTTPS ajouté ultérieurement dans main n'est pas déployé
+  sur cette version.
+- `mail.semelsavunma.com.tr` répond HTTP 404 ; `mail.semelsavunma.com`
+  et `webmail.semelsavunma.com.tr` échouent à la négociation HTTPS.
+- `webmail.semelsavunma.com` répond HTTP 200 avec une page de connexion
+  Roundcube. Le DNS le dirige vers un hébergement distinct du VDS des
+  boîtes .com.tr. Cette page ne prouve pas que les identifiants des boîtes
+  VDS y sont utilisables ; ne pas les confier à cet hébergement sans
+  validation de la liaison et de son autorisation.
+- La page intégrée `/fr/admin/mailbox` répond HTTP 200 sans preuve
+  d'authentification. Aucun mot de passe, connexion à une boîte, envoi
+  ni changement DNS/VDS n'a été effectué.
+
+## 7. Pourquoi l'ancienne interface personnalisée ne s'ouvre plus
+
+Le [journal du déploiement du 29 décembre](https://github.com/kitokoh/semel-savunma-website/actions/runs/52464710300/job/162306664740) indique à 07:26 UTC : `Webmail preservation not opted in; release left unchanged.` Le Caddyfile du commit actif `6d1821af` répond explicitement 404 à `mail.semelsavunma.com.tr`. Le mécanisme de préservation de la passerelle webmail d'équipe (`#219`) n'a donc pas ajouté ses routes HTTPS au fichier de cette release. Cela confirme une rupture de routage de l'accès web ; cela ne prouve pas que les boîtes, le thème ou les services d'origine ont été supprimés, ni que le même nom d'hôte servait auparavant cette page.
+
+La récupération doit vérifier en privé la présence et l'état des services de webmail existants, de leurs sockets et de la configuration approuvée. Conserver la double authentification et l'isolation des boîtes. Ne pas créer le marqueur d'activation, réinitialiser les comptes, reconfigurer DNS ou recharger Caddy tant que les prérequis et la route cible ne sont pas validés. Les nouveaux raccourcis de main vers le portail d'administration ne reconstituent pas à eux seuls une interface indépendante avec son ancien thème.

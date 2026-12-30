@@ -2,9 +2,11 @@
 
 ## Accès à la messagerie : l’interface d’administration
 
-Dans un navigateur, ouvrez la messagerie de l’administration avec un compte habilité. Les raccourcis HTTPS `mail.semelsavunma.com` et `mail.semelsavunma.com.tr` ouvrent la page turque. Pour une autre langue, utilisez le sélecteur de langue ou les liens directs ci-dessous.
+Dans un navigateur, ouvrez la messagerie de l’administration avec un compte habilité. **Contrôle du 30 décembre 2026** : la version en production v2026.12.29-1 répond encore HTTP 404 sur `mail.semelsavunma.com.tr` ; la négociation HTTPS échoue sur `mail.semelsavunma.com`. Les raccourcis vers la page turque sont prévus dans main, mais pas encore présents sur cette version. Utilisez les liens directs ci-dessous.
 
-Sur `webmail.semelsavunma.com.tr`, la passerelle d’équipe à double authentification est prioritaire lorsqu’elle est installée et vérifiée. Sinon, la racine ouvre la messagerie de l’administration. Le sous-domaine `webmail.semelsavunma.com` relève d’un autre hébergement.
+Sur `webmail.semelsavunma.com.tr`, la négociation HTTPS échoue encore depuis le poste testé. La passerelle d’équipe à double authentification est prioritaire lorsqu’elle est installée et vérifiée ; sinon, le routage prévu ouvre la messagerie de l’administration.
+
+Le sous-domaine [webmail.semelsavunma.com](https://webmail.semelsavunma.com/) répond HTTP 200 et présente une page de connexion Roundcube. Il relève d’un autre hébergement que le VDS .com.tr : la liaison avec les boîtes .com.tr n’est pas vérifiée. Ne saisissez pas leurs identifiants sur cet hébergement tant que son autorisation et sa liaison IMAP ne sont pas confirmées.
 
 Sur téléphone, le serveur IMAP reste `mail.semelsavunma.com.tr` sur le port 993 avec TLS. Un raccourci web ne configure ni le compte IMAP ni le serveur d’envoi.
 
