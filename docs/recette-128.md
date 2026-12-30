@@ -77,6 +77,31 @@ valide jusqu'à son expiration (30 jours). Il n'existe ni table de sessions ni
 liste de révocation. C'est un constat, pas une correction : le lot interdit de
 modifier le serveur.
 
+### Constat de révocation de jeton (lot D, preuve `server/session-revocation-128.test.ts`)
+
+Le test `server/session-revocation-128.test.ts` (lot D, commit `33a225c1`)
+simule deux sessions actives — A, administratrice (`users.role = admin`) ; B,
+cliente (`users.role = user`) — et rejoue le contexte à chaque requête comme
+`createContext` (`authProvider().getSession(c)`), sans base réelle ni compte
+réel. Ce qu'il établit, et ce qu'il ne peut pas établir :
+
+| Ce qui est révoqué | Preuve | Requête suivante |
+| --- | --- | --- |
+| Rôle administrateur de A (`users.role` passe à `user`) | `getSession` relit la ligne `users` ; le JWT ne porte pas le rôle | `admin.users`, `admin.privileges`, `admin.analytics`, `admin.audit` → `FORBIDDEN`, aucune lecture en base (`listUsersAdmin`, `getAdminAnalytics`, `listAudit` non appelés) |
+| Droit magasin (`inventory_access` sans rôle pour A, plus de `manager` implicite) | `inventoryRoleForUser` relit à chaque appel | `inventory.balances`, `movements`, `access`, `grantAccess`, `revokeAccess`, `record` → `FORBIDDEN`, sans lecture ni écriture |
+| Droit magasin retiré à B entre deux requêtes (`operator` → aucun) | même contrôle, sans toucher au rôle de compte | `inventory.me` répond `operator`, puis `inventory.balances` → `FORBIDDEN` |
+| Session dont le jeton n'est plus reconnu (`getSession` → `null`) | jeton expiré, falsifié ou signé avec une autre clé | `UNAUTHORIZED` sur `orders.mine`, `admin.users`, `inventory.balances`, sans lecture |
+
+**Ce que le test ne prouve pas** : la révocation d'un jeton déjà émis. La
+déconnexion efface le cookie mais ne révoque pas le JWT côté serveur (pas de
+table de sessions, pas de liste de révocation) : un jeton copié avant la
+déconnexion reste valide jusqu'à son expiration, 30 jours. Le test ne fait que
+constater ce comportement (`getSession` rend encore la session pour un jeton
+déjà émis) ; il ne le corrige pas et ne le couvre pas par une preuve serveur.
+De même, la révocation du rôle et du droit magasin est vérifiée à l'échelon du
+routeur, avec un fournisseur de session simulé : elle n'est pas observée sur un
+cookie réel de navigateur (`HttpOnly`, `Secure`, `SameSite`), ni sur la VDS.
+
 ## 5. Absence de fuite des identifiants
 
 - `toSessionUser` retire `password_hash` avant que la session n'atteigne les
