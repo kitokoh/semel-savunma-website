@@ -9,6 +9,15 @@ export type ParsedSheet = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+/**
+ * Minuscules stables pour l'import : le turc « İ » (I pointé) et « I »
+ * deviennent « i », le point combinant produit par toLowerCase() est retiré.
+ * Sans cela, « İBRAHİM@… » et « ibrahim@… » resteraient deux adresses distinctes.
+ */
+export function foldLower(value: string): string {
+  return value.replace(/İ/g, "i").replace(/I/g, "i").toLowerCase().replace(/\u0307/g, "");
+}
+
 /** Lit un fichier Excel (.xlsx) ou CSV et renvoie les lignes en texte. */
 export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
   if (!file.size || file.size > 2_000_000) throw new Error("INVALID_FILE_SIZE");
@@ -37,10 +46,10 @@ export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
 export function guessColumns(headers: string[]): { email: string; owner: string; interest: string; qualification: string } {
   const find = (pattern: RegExp) => headers.find((header) => pattern.test(header)) ?? "";
   return {
-    email: find(/mail|courriel|e-?mail/i),
-    owner: find(/propri|owner|nom|name|contact|soci[eé]t|company|entreprise|destinataire/i),
-    interest: find(/domaine|domain|int[eé]r[eê]t|interest|secteur|sector|activit|besoin|need/i),
-    qualification: find(/qualif|statut|status|client|customer|type|cat[eé]gorie|category/i),
+    email: find(/mail|courriel|e-?mail|e-?posta|eposta/i),
+    owner: find(/propri|owner|nom|name|contact|soci[eé]t|company|entreprise|destinataire|sahip|sahib|ad soyad|ki[sş]i|yetkili|firma|[sş]irket/i),
+    interest: find(/domaine|domain|int[eé]r[eê]t|interest|secteur|sector|activit|besoin|need|ilgi|alan|sekt[oö]r|konu/i),
+    qualification: find(/qualif|statut|status|client|customer|type|cat[eé]gorie|category|durum|stat[uü]|nitelik/i),
   };
 }
 
@@ -54,7 +63,7 @@ export function mapRows(
   let invalid = 0;
   let duplicates = 0;
   for (const row of rows) {
-    const email = (row[mapping.email] ?? "").trim().toLowerCase();
+    const email = foldLower((row[mapping.email] ?? "").trim());
     if (!EMAIL_RE.test(email) || email.length > 254) { invalid += 1; continue; }
     if (seen.has(email)) {
       const previous = contacts.find(c=>c.email===email);
@@ -68,7 +77,7 @@ export function mapRows(
       email,
       ownerName: (row[mapping.owner] ?? "").trim().slice(0, 160) || null,
       interest: (row[mapping.interest] ?? "").trim().slice(0, 200) || null,
-      qualification: mapping.qualification ? (row[mapping.qualification] ?? "").trim().slice(0, 80) || null : null,
+      qualification: mapping.qualification ? knownQualification(row[mapping.qualification]) : null,
     });
   }
   return { contacts, invalid, duplicates };
@@ -90,6 +99,25 @@ export type ImportValidation = {
 
 const KNOWN_QUALIFICATIONS = new Set(["client", "in_progress", "prospect", "do_not_contact"]);
 
+/** Orthographes équivalentes d'une qualification connue (tr/de), ramenées à la valeur canonique. */
+const QUALIFICATION_ALIASES: Record<string, string> = {
+  "müşteri": "client",
+  "musteri": "client",
+  "çıkma": "do_not_contact",
+  "çikma": "do_not_contact",
+  "cikma": "do_not_contact",
+  "aday": "prospect",
+  "prospekt": "prospect",
+  "teklif": "in_progress",
+};
+
+/** Qualification connue, insensible à la casse (turc compris) ; null sinon. */
+function knownQualification(raw: string | null | undefined): ImportRow["qualification"] {
+  const value = foldLower((raw ?? "").trim());
+  const canonical = QUALIFICATION_ALIASES[value] ?? value;
+  return KNOWN_QUALIFICATIONS.has(canonical) ? canonical : null;
+}
+
 /** Valide chaque ligne et renvoie les contacts retenus + les lignes écartées avec leur motif. */
 export function validateRows(
   rows: Record<string, string>[],
@@ -102,14 +130,14 @@ export function validateRows(
   let duplicates = 0;
   rows.forEach((row, index) => {
     const line = index + 2;
-    const email = (row[mapping.email] ?? "").trim().toLowerCase();
+    const email = foldLower((row[mapping.email] ?? "").trim());
     if (!EMAIL_RE.test(email) || email.length > 254) {
       invalid += 1;
       issues.push({ line, email, reason: "invalid_email" });
       return;
     }
     const rawQualification = mapping.qualification ? (row[mapping.qualification] ?? "").trim().slice(0, 80) : "";
-    const qualification = rawQualification || null;
+    const qualification = rawQualification ? knownQualification(rawQualification) ?? rawQualification : null;
     if (qualification && !KNOWN_QUALIFICATIONS.has(qualification)) {
       invalid += 1;
       issues.push({ line, email, reason: "invalid_email" });

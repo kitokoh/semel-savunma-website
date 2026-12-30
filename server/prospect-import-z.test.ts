@@ -146,12 +146,10 @@ describe("lot Z — en-têtes du modèle d'import", () => {
 
 // ── 2. Accents turcs ─────────────────────────────────────────────────────────
 describe("lot Z — accents turcs (i/İ/ı, ç, ş, ğ, ö, ü)", () => {
-  test("un en-tête turc n'est pas reconnu par guessColumns (constat, pas un correctif)", () => {
-    // Les motifs de guessColumns sont français/anglais ; « E-posta », « Sahip »,
-    // « İlgi Alanı », « Durum » ne matchent rien. L'opérateur choisit la colonne
-    // à la main dans les listes déroulantes de l'aperçu.
+  test("les en-têtes turcs sont reconnus par guessColumns", () => {
+    // Motifs étendus au turc : « E-posta », « Sahip », « İlgi Alanı », « Durum ».
     expect(guessColumns(["E-posta", "Sahip", "İlgi Alanı", "Durum"]))
-      .toEqual({ email: "", owner: "", interest: "", qualification: "" });
+      .toEqual({ email: "E-posta", owner: "Sahip", interest: "İlgi Alanı", qualification: "Durum" });
   });
 
   test("les valeurs turques traversent CSV et XLSX sans corruption", async () => {
@@ -200,11 +198,33 @@ describe("lot Z — accents turcs (i/İ/ı, ç, ş, ğ, ö, ü)", () => {
     expect(parseQualification("Doğrudan")).toBeNull();
   });
 
-  test("un accent turc non prévu par le motif reste hors barème : « MÜŞTERİ » n'est pas reconnu", () => {
-    // Motif de parseQualification : /^(…|müşteri|…)$/i — le İ majuscule de
-    // « MÜŞTERİ » ne correspond pas au i du motif (constat, pas un correctif).
+  test("les qualifications turques sont reconnues sans égard à la casse, y compris « MÜŞTERİ »", () => {
+    // foldLower ramène İ/I à i avant la comparaison : « MÜŞTERİ » vaut client,
+    // « ÇIKMA » vaut do_not_contact, « Prospekt »/« PROSPEKT » valent prospect.
+    // parseQualification (serveur) garde son motif sans drapeau /i sur le İ :
+    // « MÜŞTERİ » y reste null (constat, hors périmètre du client).
     expect(parseQualification("MÜŞTERİ")).toBeNull();
     expect(parseQualification("müşteri")).toBe("client");
+    expect(parseQualification("Prospekt")).toBe("prospect");
+    const mapping = { email: "email", owner: "", interest: "", qualification: "qualification" };
+    for (const [raw, expected] of [["MÜŞTERİ", "client"], ["Prospekt", "prospect"], ["PROSPEKT", "prospect"], ["ÇIKMA", "do_not_contact"], ["Client", "client"]]) {
+      const result = validateRows([{ email: "cas@example.invalid", qualification: raw }], mapping);
+      expect(result.contacts[0]?.qualification).toBe(expected);
+      expect(result.invalid).toBe(0);
+    }
+  });
+
+  test("« İBRAHİM@… » et « ibrahim@… » sont la même adresse (doublon, pas deux contacts)", () => {
+    const mapping = { email: "email", owner: "", interest: "", qualification: "qualification" };
+    const result = validateRows([
+      { email: "İBRAHİM@EXAMPLE.INVALID", qualification: "prospect" },
+      { email: "ibrahim@example.invalid", qualification: "prospect" },
+    ], mapping);
+    expect(result.contacts).toHaveLength(1);
+    expect(result.contacts[0]?.email).toBe("ibrahim@example.invalid");
+    expect(result.duplicates).toBe(1);
+    expect(result.invalid).toBe(0);
+    expect(result.issues[0]).toMatchObject({ line: 3, reason: "duplicate" });
   });
 
   test("un accent turc dans un e-mail invalide est neutralisé dans le rapport CSV", () => {
