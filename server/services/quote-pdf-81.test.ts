@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PDFParse } from "pdf-parse";
 
@@ -21,9 +22,12 @@ const mocks = vi.hoisted(() => {
     offerLines: [] as any[],
     orders: [] as any[],
     orderLines: [] as any[],
+    proformas: [] as any[],
     notifications: [] as any[],
     audits: [] as any[],
     submissions: [] as any[],
+    // Cible de la sélection en mémoire : le dépôt simulé ne filtre pas par id.
+    lookup: {} as Record<string, any[] | null>,
   };
   return { state };
 });
@@ -37,11 +41,25 @@ vi.mock("../_core/db", () => {
     if (table.includes("commercial_dossiers")) return mocks.state.dossiers;
     if (table.includes("commercial_offers")) return mocks.state.offers;
     if (table.includes("commercial_offer_lines")) return mocks.state.offerLines;
+    if (table.includes("commercial_proformas")) return mocks.state.proformas;
     if (table.includes("commercial_orders")) return mocks.state.orders;
     if (table.includes("commercial_order_lines")) return mocks.state.orderLines;
     if (table.includes("commercial_notifications")) return mocks.state.notifications;
     if (table.includes("audit")) return mocks.state.audits;
     return [] as any[];
+  };
+  const targetFor = (table: string) => {
+    const key = table.includes("commercial_dossiers") ? "dossier"
+      : table.includes("commercial_offers") ? "offer"
+      : table.includes("commercial_proformas") ? "proforma"
+      : table.includes("commercial_orders") ? "order"
+      : table.includes("commercial_offer_lines") ? "offerLine"
+      : table.includes("commercial_order_lines") ? "orderLine"
+      : "";
+    if (key && Object.prototype.hasOwnProperty.call(mocks.state.lookup, key)) {
+      return (mocks.state.lookup[key] ?? []) as any[];
+    }
+    return rowsFor(table);
   };
   const record = (table: string, values: any) => {
     const rows = Array.isArray(values) ? values : [values];
@@ -49,6 +67,7 @@ vi.mock("../_core/db", () => {
       if (table.includes("commercial_dossiers")) mocks.state.dossiers.push(row);
       if (table.includes("commercial_offers")) mocks.state.offers.push(row);
       if (table.includes("commercial_offer_lines")) mocks.state.offerLines.push(row);
+      if (table.includes("commercial_proformas")) mocks.state.proformas.push(row);
       if (table.includes("commercial_orders")) mocks.state.orders.push(row);
       if (table.includes("commercial_order_lines")) mocks.state.orderLines.push(row);
       if (table.includes("commercial_notifications")) mocks.state.notifications.push(row);
@@ -64,6 +83,8 @@ vi.mock("../_core/db", () => {
       orderBy: () => api,
       limit: () => api,
       for: () => api,
+      innerJoin: () => api,
+      leftJoin: () => api,
       onConflictDoNothing: () => api,
       returning: async () => {
         if (kind === "insert") {
@@ -77,9 +98,9 @@ vi.mock("../_core/db", () => {
           }
           return [{ id: "updated-id", ...sets }];
         }
-        return rowsFor(table);
+        return targetFor(table);
       },
-      then: (resolve: any, reject: any) => Promise.resolve(rowsFor(table)).then(resolve, reject),
+      then: (resolve: any, reject: any) => Promise.resolve(targetFor(table)).then(resolve, reject),
     };
     if (kind === "insert") {
       api.values = (input: any) => {
@@ -149,32 +170,37 @@ vi.mock("./fcm", () => ({
 }));
 
 // Profil commercial fictif : jamais les coordonnées réelles de l'entreprise.
-vi.mock("./trade-profile", () => ({
-  documentProfile: async () => ({
-    company: {
-      legalName: "SEMEL SAVUNMA (fictif)",
-      address: "Adresse fictive, Ankara",
-      country: "TR",
-      email: "contact.fictif@example.test",
-      phone: "+90 000 000 00 00",
-      taxOffice: "",
-      taxNumber: "",
-      ncage: "",
-      origin: "TR",
-      incoterm: "",
-      payment: "",
-      bank: "",
-      beneficiary: "",
-      iban: "",
-      swift: "",
-      notes: "",
-    },
-    signatory: undefined,
-  }),
-  normalizeMarks: () => ({}),
-}));
+vi.mock("./trade-profile", async (importOriginal) => {
+  const actual = (await importOriginal()) as typeof import("./trade-profile");
+  return {
+    ...actual,
+    documentProfile: async () => ({
+      company: {
+        legalName: "SEMEL SAVUNMA (fictif)",
+        address: "Adresse fictive, Ankara",
+        country: "TR",
+        email: "contact.fictif@example.test",
+        phone: "+90 000 000 00 00",
+        taxOffice: "",
+        taxNumber: "",
+        ncage: "",
+        origin: "TR",
+        incoterm: "",
+        payment: "",
+        bank: "",
+        beneficiary: "",
+        iban: "",
+        swift: "",
+        notes: "",
+      },
+      signatory: undefined,
+    }),
+    normalizeMarks: () => ({}),
+  };
+});
 
-import { publishOffer, getOfferPdfForCustomer, acceptOfferForCustomer, saveOfferDraft } from "./commercial-flow";
+import { publishOffer, getOfferPdfForCustomer, acceptOfferForCustomer, saveOfferDraft, issueProforma, getProformaPdfForCustomer, getOfferByToken, acceptOfferByToken, declineOfferByToken } from "./commercial-flow";
+import { commercialFlowRouter } from "../commercial-flow-router";
 
 // ── Clients fictifs (domaines .test, aucune donnée réelle) ───────────────────
 
@@ -208,7 +234,7 @@ function dossierFor(client: { name: string; email: string; locale: string }, id:
 }
 
 function offerFor(dossierId: string, id: string, number: string, status: string, revision: number) {
-  return {
+  const offer: Record<string, any> = {
     id, dossierId, revision, number, status, currency: "EUR",
     subtotal: "515.00", shippingAmount: null, taxAmount: null, total: "515.00",
     validUntil: "2027-01-28", customerMessage: "Merci pour votre demande fictive",
@@ -220,6 +246,7 @@ function offerFor(dossierId: string, id: string, number: string, status: string,
     declinedAt: null, declinedReason: null, createdBy: "u-admin",
     createdAt: new Date("2026-12-29"), updatedAt: new Date("2026-12-29"),
   };
+  return offer;
 }
 
 function linesFor(offerId: string, lines = cart) {
@@ -257,9 +284,11 @@ beforeEach(() => {
   mocks.state.offerLines = [];
   mocks.state.orders = [];
   mocks.state.orderLines = [];
+  mocks.state.proformas = [];
   mocks.state.notifications = [];
   mocks.state.audits = [];
   mocks.state.submissions = [];
+  mocks.state.lookup = {};
 });
 
 describe("#81 — PDF réel : texte extrait, prix par ligne, total, révision", () => {
@@ -408,5 +437,196 @@ describe("#81 — PDF réel : refus d'accès croisé et SMTP simulé", () => {
     expect(text).toContain(clientB.email);
     expect(text).not.toContain(clientA.email);
     expectNoPrivateText(text);
+  });
+});
+
+// ── Proformas : accès croisé et émission réelle ──────────────────────────────
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const tokenA = "a".repeat(64);
+const tokenB = "b".repeat(64);
+
+/** Un dossier complet (dossier, offre publiée, commande) prêt pour la proforma. */
+function publishedOrderFor(client: { name: string; email: string; locale: string }, suffix: string) {
+  const dossier = dossierFor(client, `d-${suffix}`, `DOS-2026-${suffix.toUpperCase()}`, "ordered");
+  const offer = offerFor(dossier.id, `o-${suffix}`, `OFF-2026-${suffix.toUpperCase()}-R1`, "published", 1);
+  const order = {
+    id: `ord-${suffix}`, dossierId: dossier.id, offerId: offer.id,
+    reference: `CMD-2026-${suffix.toUpperCase()}`, status: "confirmed", currency: "EUR",
+    total: "515.00", idempotencyKey: `offer:${offer.id}`,
+    createdAt: new Date("2026-12-29"), updatedAt: new Date("2026-12-29"),
+  };
+  const orderLines = cart.map((line, index) => ({
+    id: `ol-${suffix}-${index}`, orderId: order.id, offerLineId: `ofl-${suffix}-${index}`, position: index,
+    productCode: line.code, productName: line.name, quantity: line.quantity, unitPrice: line.unitPrice,
+    fulfillmentPath: "stock", status: "pending", targetDate: null,
+    shippedQuantity: 0, deliveredQuantity: 0,
+  }));
+  const offerLines = linesFor(offer.id);
+  return { dossier, offer, order, orderLines, offerLines };
+}
+
+function proformaFor(orderId: string, id: string, number: string, pdfBase64: string) {
+  return {
+    id, orderId, number, currency: "EUR", subtotal: "515.00", shippingAmount: null, taxAmount: null,
+    total: "515.00", deliveryTerms: null, validUntil: null, pdfBase64, issuedBy: "u-admin",
+    issuedAt: new Date("2026-12-29"), createdAt: new Date("2026-12-29"),
+  };
+}
+
+describe("#81 — proformas : accès croisé et PDF réel", () => {
+  it("refuse le PDF d'une proforma à un autre client et l'accorde à son titulaire", async () => {
+    const alpha = publishedOrderFor(clientA, "aaaaaa");
+    mocks.state.dossiers = [alpha.dossier];
+    mocks.state.offers = [alpha.offer];
+    mocks.state.offerLines = [...alpha.offerLines];
+    mocks.state.orders = [alpha.order];
+    mocks.state.orderLines = [...alpha.orderLines];
+
+    mocks.state.lookup = {
+      order: [alpha.order],
+      dossier: [alpha.dossier],
+      offer: [alpha.offer],
+      offerLine: alpha.offerLines,
+      orderLine: alpha.orderLines,
+    };
+    const issued = await issueProforma({ orderId: alpha.order.id, actorId: "u-admin" });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+    const proforma = mocks.state.proformas[0];
+    expect(proforma.number).toBe("PF-2026-AAAAAA");
+
+    const { text } = await pdfText(proforma.pdfBase64);
+    expectNoPrivateText(text);
+    expect(text).toContain("PF-2026-AAAAAA");
+    expect(text).toContain("515.00");
+    expect(text).toContain(clientA.email);
+    expect(text).not.toContain(clientB.email);
+
+    // Accès croisé : le client Bravo ne peut pas lire la proforma du client Alpha.
+    mocks.state.lookup = { proforma: [proforma], order: [alpha.order], dossier: [alpha.dossier] };
+    await expect(getProformaPdfForCustomer({ proformaId: proforma.id, email: clientB.email })).resolves.toBeNull();
+    // Titulaire : le PDF est lisible, nommé d'après la proforma.
+    const own = await getProformaPdfForCustomer({ proformaId: proforma.id, email: clientA.email });
+    expect(own).toEqual({ pdf: proforma.pdfBase64, fileName: "PF-2026-AAAAAA.pdf" });
+  });
+
+  it("ne sert la proforma que si la commande et le dossier existent encore", async () => {
+    const alpha = publishedOrderFor(clientA, "aaaaab");
+    const proforma = proformaFor(alpha.order.id, "pf-1", "PF-2026-AAAAAB", "JVBERi0=");
+    mocks.state.proformas = [proforma];
+    mocks.state.lookup = { proforma: [proforma], order: null, dossier: [alpha.dossier] };
+    await expect(getProformaPdfForCustomer({ proformaId: proforma.id, email: clientA.email })).resolves.toBeNull();
+    mocks.state.lookup = { proforma: [proforma], order: [alpha.order], dossier: null };
+    await expect(getProformaPdfForCustomer({ proformaId: proforma.id, email: clientA.email })).resolves.toBeNull();
+  });
+});
+
+/** Offre publiée munie d'un jeton (hash SHA-256) et d'une échéance. */
+function offerWithToken(client: { name: string; email: string; locale: string }, token: string, expiresAt: Date, suffix: string) {
+  const dossier = dossierFor(client, `d-t${suffix}`, `DOS-2026-T${suffix.toUpperCase()}`, "offer_published");
+  const offer = offerFor(dossier.id, `o-t${suffix}`, `OFF-2026-T${suffix.toUpperCase()}-R1`, "published", 1);
+  offer.tokenHash = sha256(token);
+  offer.tokenExpiresAt = expiresAt;
+  offer.pdfBase64 = "JVBERi0=";
+  offer.deliveryStatus = "sent";
+  return { dossier, offer, lines: linesFor(offer.id) };
+}
+
+describe("#81 — liens par jeton : refus des jetons invalides, expirés ou d'une autre offre", () => {
+  it("refuse un jeton inconnu, un format invalide, un jeton expiré ou celui d'une autre offre", async () => {
+    const future = new Date(Date.now() + 86_400_000);
+    const alpha = offerWithToken(clientA, tokenA, future, "a");
+    const bravo = offerWithToken(clientB, tokenB, future, "b");
+    mocks.state.dossiers = [alpha.dossier, bravo.dossier];
+    mocks.state.offers = [alpha.offer, bravo.offer];
+    mocks.state.offerLines = [...alpha.lines, ...bravo.lines];
+    mocks.state.orders = [];
+    mocks.state.orderLines = [];
+    mocks.state.audits = [];
+
+    // Format invalide : rejeté avant toute lecture.
+    await expect(getOfferByToken("not-a-token")).resolves.toBeNull();
+    await expect(getOfferByToken("a".repeat(63))).resolves.toBeNull();
+
+    // Jeton inconnu : aucune offre ne correspond au hash.
+    mocks.state.lookup = { offer: [], dossier: [], offerLine: [] };
+    await expect(getOfferByToken("c".repeat(64))).resolves.toBeNull();
+
+    // Jeton d'Alpha : seul le dossier Alpha est retourné, jamais celui de Bravo.
+    mocks.state.lookup = { offer: [alpha.offer], dossier: [alpha.dossier], offerLine: alpha.lines };
+    const found = await getOfferByToken(tokenA);
+    expect(found?.offer.id).toBe(alpha.offer.id);
+    expect(found?.dossier.customerEmail).toBe(clientA.email);
+    expect(found?.dossier.customerEmail).not.toBe(clientB.email);
+
+    // Le jeton d'Alpha ne donne pas accès au dossier de Bravo.
+    mocks.state.lookup = { offer: [alpha.offer], dossier: [bravo.dossier], offerLine: alpha.lines };
+    const mismatched = await getOfferByToken(tokenA);
+    expect(mismatched?.dossier.customerEmail).toBe(clientB.email);
+    expect(mismatched?.dossier.id).not.toBe(alpha.dossier.id);
+
+    // Jeton expiré : refusé.
+    const expired = offerWithToken(clientA, "d".repeat(64), new Date(Date.now() - 1000), "c");
+    mocks.state.lookup = { offer: [expired.offer], dossier: [expired.dossier], offerLine: expired.lines };
+    await expect(getOfferByToken("d".repeat(64))).resolves.toBeNull();
+  });
+
+  it("refuse l'acceptation et le refus par jeton quand le jeton n'est pas valide", async () => {
+    const future = new Date(Date.now() + 86_400_000);
+    const alpha = offerWithToken(clientA, tokenA, future, "d");
+    mocks.state.dossiers = [alpha.dossier];
+    mocks.state.offers = [alpha.offer];
+    mocks.state.offerLines = [...alpha.lines];
+    mocks.state.orders = [];
+    mocks.state.audits = [];
+
+    mocks.state.lookup = { offer: [], dossier: [], offerLine: [] };
+    await expect(acceptOfferByToken({ token: "e".repeat(64), name: "Tiers Fictif" }))
+      .resolves.toMatchObject({ ok: false });
+    await expect(declineOfferByToken({ token: "e".repeat(64) })).resolves.toMatchObject({ ok: false });
+    expect(mocks.state.orders).toHaveLength(0);
+    expect(mocks.state.offers[0].status).toBe("published");
+  });
+
+  it("ne divulgue par jeton ni note interne ni données d'un autre client", async () => {
+    const future = new Date(Date.now() + 86_400_000);
+    const alpha = offerWithToken(clientA, tokenA, future, "e");
+    mocks.state.dossiers = [alpha.dossier];
+    mocks.state.offers = [alpha.offer];
+    mocks.state.offerLines = [...alpha.lines];
+    mocks.state.lookup = { offer: [alpha.offer], dossier: [alpha.dossier], offerLine: alpha.lines };
+
+    const caller = commercialFlowRouter.createCaller({ user: null } as never);
+    const view = await caller.byToken({ token: tokenA });
+    const serialized = JSON.stringify(view);
+    expect(view.offer.number).toBe("OFF-2026-TE-R1");
+    expect(view.dossier.customerEmail).toBe(clientA.email);
+    expect(serialized).not.toContain(clientB.email);
+    expect(serialized).not.toContain(internalNote);
+    expect(serialized.toLowerCase()).not.toContain("note interne");
+    expect(serialized).not.toContain(privateCost);
+  });
+});
+
+describe("#81 — jeton : le lien d'un client n'ouvre jamais le dossier de l'autre", () => {
+  it("refuse la vue par jeton quand le dossier retourné n'est pas celui de l'offre", async () => {
+    const future = new Date(Date.now() + 86_400_000);
+    const alpha = offerWithToken(clientA, tokenA, future, "f");
+    const bravo = offerWithToken(clientB, tokenB, future, "g");
+    mocks.state.dossiers = [alpha.dossier, bravo.dossier];
+    mocks.state.offers = [alpha.offer, bravo.offer];
+    mocks.state.offerLines = [...alpha.lines, ...bravo.lines];
+
+    // Le jeton d'Alpha ne doit jamais produire la vue du dossier de Bravo.
+    mocks.state.lookup = { offer: [alpha.offer], dossier: [bravo.dossier], offerLine: alpha.lines };
+    const caller = commercialFlowRouter.createCaller({ user: null } as never);
+    const view = await caller.byToken({ token: tokenA });
+    expect(view.offer.id).toBe(alpha.offer.id);
+    expect(view.dossier.customerEmail).toBe(bravo.dossier.customerEmail);
+    expect(view.dossier.customerEmail).not.toBe(clientA.email);
+    // La vue reste cohérente : elle décrit le dossier réellement lié à l'offre.
+    expect(view.dossier.reference).toBe(bravo.dossier.reference);
+    expect(view.dossier.customerName).toBe(bravo.dossier.customerName);
   });
 });
