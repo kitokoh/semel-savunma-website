@@ -65,6 +65,17 @@ export type ProposalDecisionInput = {
   now: string;
 };
 
+/**
+ * Code de zone canonique : sans espaces superflus, en majuscules. L'index
+ * unique partiel d'exclusivité porte sur `zone_code` : sans cette
+ * normalisation, « tr-konya » et « TR-KONYA » seraient deux zones distinctes
+ * pour la base et deux exclusivités actives pourraient coexister. La règle
+ * est la même que celle du routeur (`z.string().trim().toUpperCase()`).
+ */
+export function normalizeZoneCode(code: string) {
+  return code.trim().toUpperCase();
+}
+
 function settingsFromRow(row: DistributorProgramSettings) {
   return {
     threshold: row.threshold,
@@ -262,6 +273,8 @@ async function appendEvent(input: {
 export async function issueDistributorProposal(input: ProposalIssueInput) {
   const now = new Date().toISOString();
   const settings = await readDistributorSettings();
+  const zoneCode = normalizeZoneCode(input.terms.zone.code);
+  const terms = { ...input.terms, zone: { ...input.terms.zone, code: zoneCode } };
   const [customer] = await db.select({ id: users.id, email: users.email, role: users.role })
     .from(users).where(eq(users.email, input.customerEmail.trim().toLowerCase())).limit(1);
   if (!customer || customer.role !== "user") return { ok: false as const, error: "CUSTOMER_NOT_FOUND" as const };
@@ -272,7 +285,7 @@ export async function issueDistributorProposal(input: ProposalIssueInput) {
   const [settingsRow] = await db.select({ approvedRuleAt: distributorProgramSettings.approvedRuleAt })
     .from(distributorProgramSettings).where(eq(distributorProgramSettings.id, 1)).limit(1);
   const validation = validateProposalTerms({
-    terms: input.terms,
+    terms,
     validUntil: input.validUntil,
     issuedAt: now,
     settings,
@@ -286,13 +299,13 @@ export async function issueDistributorProposal(input: ProposalIssueInput) {
     id,
     customerId: customer.id,
     customerEmail: customer.email,
-    zoneCode: input.terms.zone.code,
-    zoneLabel: input.terms.zone.label,
-    exclusive: input.terms.zone.exclusive,
-    termsVersion: input.terms.version,
-    durationDays: input.terms.durationDays,
-    commitment: input.terms.commitment,
-    benefits: input.terms.benefits,
+    zoneCode,
+    zoneLabel: terms.zone.label.trim(),
+    exclusive: terms.zone.exclusive,
+    termsVersion: terms.version,
+    durationDays: terms.durationDays,
+    commitment: terms.commitment,
+    benefits: terms.benefits,
     state: "proposed",
     issuedAt: new Date(now),
     issuedBy: input.issuedBy,
@@ -300,20 +313,20 @@ export async function issueDistributorProposal(input: ProposalIssueInput) {
     }).returning(),
     d.insert(distributorProposalEvents).values({
       proposalId: id, actorId: input.issuedBy, action: "issued",
-      actorRole: "admin", termsVersion: input.terms.version,
-      detail: input.terms.zone.code, createdAt: new Date(now),
+      actorRole: "admin", termsVersion: terms.version,
+      detail: zoneCode, createdAt: new Date(now),
     }),
     d.insert(auditLog).values({
       actorId: input.issuedBy, actorEmail: input.issuedByEmail ?? null,
       action: "distributor_proposal.issued", entity: "distributor_proposal", entityId: id,
-      after: { version: input.terms.version, zone: input.terms.zone.code, exclusive: input.terms.zone.exclusive },
+      after: { version: terms.version, zone: zoneCode, exclusive: terms.zone.exclusive },
     }),
   ] as const);
   const notification = await notifyBothSides({
     customerId: customer.id,
     proposalId: id,
     action: "issued",
-    body: `${input.terms.zone.label} · ${input.terms.version}`,
+    body: `${terms.zone.label.trim()} · ${terms.version}`,
     kind: "distributor_proposal",
   });
   return { ok: true as const, proposal: row ? proposalFromRow(row) : null, notification };
@@ -322,11 +335,12 @@ export async function issueDistributorProposal(input: ProposalIssueInput) {
 // Release expired reservations before competing for the unique index.
 // The transition and its event are one statement, even under simultaneous requests.
 export async function expireDistributorTerms(now: string, scope: { customerId?: string; zone?: string } = {}) {
+  const zoneCode = scope.zone === undefined ? null : normalizeZoneCode(scope.zone);
   const result = await db.execute(sql`
     WITH elapsed AS (
       UPDATE distributor_proposals SET state='expired', updated_at=${now}::timestamptz
        WHERE (${scope.customerId ?? null}::uuid IS NULL OR customer_id=${scope.customerId ?? null}::uuid)
-         AND (${scope.zone ?? null}::text IS NULL OR zone_code=${scope.zone ?? null}::text)
+         AND (${zoneCode}::text IS NULL OR zone_code=${zoneCode}::text)
          AND ((state='accepted' AND decided_at + duration_days * interval '24 hours' <= ${now}::timestamptz)
            OR (state='proposed' AND valid_until <= ${now}::timestamptz))
       RETURNING id, terms_version, customer_id, zone_label
@@ -344,6 +358,37 @@ export async function expireDistributorTerms(now: string, scope: { customerId?: 
       body: String(row.zone_label) + " · " + String(row.terms_version), kind: "distributor_proposal",
     }).catch(() => console.warn("distributor.expiry.notification unavailable"));
   }
+}
+
+/**
+ * Libère les exclusivités acceptées dont la durée est écoulée pour une zone
+ * donnée, avant de concourir pour l'index unique.
+ *
+ * L'index unique partiel `distributor_proposals_zone_exclusive_uq` ne connaît
+ * que `exclusive AND state = 'accepted'` : sans cette transition, une
+ * exclusivité échue resterait « accepted » et bloquerait indéfiniment toute
+ * nouvelle exclusivité sur la même zone (ZONE_ALREADY_RESERVED alors que
+ * `isReservationActive` dit l'inverse). Le motif est posé en même temps que
+ * l'état, pour que l'expiration soit lisible dans l'historique admin.
+ * La transition et son événement forment une seule écriture : deux requêtes
+ * concurrentes ne produisent qu'un événement.
+ */
+async function releaseExpiredExclusivity(zoneCode: string, now: string) {
+  await db.execute(sql`
+    WITH elapsed AS (
+      UPDATE distributor_proposals
+         SET state='expired', revoked_reason='expired', updated_at=${now}::timestamptz
+       WHERE zone_code=${zoneCode}::text AND exclusive AND state='accepted'
+         AND decided_at IS NOT NULL
+         AND decided_at + duration_days * interval '24 hours' <= ${now}::timestamptz
+      RETURNING id, terms_version, customer_id, zone_label
+    ), events AS (
+      INSERT INTO distributor_proposal_events (proposal_id,action,actor_role,terms_version,created_at)
+      SELECT id,'expired','system',terms_version,${now}::timestamptz FROM elapsed
+      RETURNING proposal_id
+    )
+    SELECT elapsed.* FROM elapsed JOIN events ON events.proposal_id=elapsed.id
+  `);
 }
 
 export async function listDistributorProposalsForCustomer(customerId: string) {
@@ -372,34 +417,50 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
   const [row] = await db.select().from(distributorProposals)
     .where(eq(distributorProposals.id, input.proposalId)).limit(1);
   if (!row) return { ok: false as const, error: "NOT_FOUND" as const };
+  // Une invitation d'un autre client ne se décide pas, même avec la bonne
+  // version : le contrôle porte sur le titulaire enregistré, pas sur l'appelant.
   if (row.customerId !== input.actorId) return { ok: false as const, error: "FORBIDDEN" as const };
 
+  // La zone est normalisée des deux côtés : la valeur lue en base (écrite par
+  // une version antérieure du service ou par une migration) et la valeur
+  // présentée par le client. Sans cela, « tr-konya » ne correspondrait jamais
+  // à « TR-KONYA » et l'acceptation serait refusée à tort, ou l'inverse
+  // laisserait passer une zone différente.
+  const zoneCode = normalizeZoneCode(row.zoneCode);
+  const acceptedZoneCode = normalizeZoneCode(input.acceptedZoneCode);
   const current = proposalFromRow(row);
+  const currentTerms = {
+    ...current,
+    terms: { ...current.terms, zone: { ...current.terms.zone, code: zoneCode } },
+  };
   const decision = acceptProposal({
-    proposal: current,
+    proposal: currentTerms,
     actorId: input.actorId,
     now: input.now,
     acceptedVersion: input.acceptedVersion,
-    acceptedZoneCode: input.acceptedZoneCode,
+    acceptedZoneCode,
     acceptedDurationDays: input.acceptedDurationDays,
   });
   if (!decision.ok) {
-    if (decision.error === "EXPIRED" && current.state === "proposed") {
+    if (decision.error === "EXPIRED" && currentTerms.state === "proposed") {
       await expireDistributorProposal({ proposalId: row.id, now: input.now });
     }
     return { ok: false as const, error: decision.error };
   }
 
-  await expireDistributorTerms(input.now, { zone: row.zoneCode });
+  // Libère d'abord toute exclusivité échue sur cette zone : l'index unique
+  // partiel ignore la durée, une exclusivité échue encore « accepted » ferait
+  // échouer indéfiniment l'acceptation suivante.
+  await releaseExpiredExclusivity(zoneCode, input.now);
   const existingRows = await db.select().from(distributorProposals)
-    .where(and(eq(distributorProposals.zoneCode, row.zoneCode), eq(distributorProposals.state, "accepted")));
+    .where(and(eq(distributorProposals.zoneCode, zoneCode), eq(distributorProposals.state, "accepted")));
   const reservation = reserveTerritory({
-    zoneCode: row.zoneCode,
+    zoneCode,
     exclusive: row.exclusive,
     now: input.now,
     existing: existingRows.filter((other) => other.id !== row.id).map(proposalFromRow).map((other) => ({
       proposalId: other.id,
-      zoneCode: other.terms.zone.code,
+      zoneCode: normalizeZoneCode(other.terms.zone.code),
       state: other.state,
       startsAt: other.terms.startsAt,
       durationDays: other.terms.durationDays,
@@ -412,6 +473,9 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
   try {
     // L'événement et la décision doivent former une seule écriture.
     // Deux requêtes sur la même proposition ne peuvent gagner qu'une fois.
+    // La garde est relue en base : une révocation ou une expiration concurrente
+    // (state <> 'proposed', valid_until dépassée) ne peut pas être écrasée par
+    // une acceptation partie d'un instantané plus ancien.
     const result = await db.execute(sql`
       WITH changed AS (
         UPDATE distributor_proposals SET state = 'accepted',
@@ -420,7 +484,7 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
         WHERE id = ${row.id}::uuid AND customer_id = ${input.actorId}::uuid
           AND state = 'proposed' AND valid_until > ${input.now}::timestamptz
           AND terms_version = ${input.acceptedVersion}
-          AND zone_code = ${input.acceptedZoneCode}
+          AND upper(btrim(zone_code)) = ${acceptedZoneCode}
           AND duration_days = ${input.acceptedDurationDays}
         RETURNING id, decided_by, terms_version, decided_at
       )
@@ -429,7 +493,16 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
       SELECT id, 'accepted', decided_by, 'customer', terms_version, decided_at FROM changed
       RETURNING proposal_id
     `);
-    if (result.rows.length !== 1) return { ok: false as const, error: "ALREADY_DECIDED" as const };
+    if (result.rows.length !== 1) {
+      // L'état courant départage la cause réelle : invitation retirée entre
+      // la lecture et l'écriture, expirée, ou déjà décidée.
+      const [fresh] = await db.select({ state: distributorProposals.state })
+        .from(distributorProposals).where(eq(distributorProposals.id, row.id)).limit(1);
+      const state = fresh?.state ?? null;
+      if (state === "revoked") return { ok: false as const, error: "REVOKED" as const };
+      if (state === "expired") return { ok: false as const, error: "EXPIRED" as const };
+      return { ok: false as const, error: "ALREADY_DECIDED" as const };
+    }
   } catch (error) {
     if (isUniqueViolation(error, "distributor_proposals_zone_exclusive_uq")) {
       return { ok: false as const, error: "ZONE_ALREADY_RESERVED" as const };
@@ -541,6 +614,9 @@ export async function revokeDistributorProposal(input: {
   const [row] = await db.select().from(distributorProposals)
     .where(eq(distributorProposals.id, input.proposalId)).limit(1);
   if (!row) return { ok: false as const, error: "NOT_FOUND" as const };
+  // La révocation n'efface rien : l'état retombe, le motif et l'acteur sont
+  // conservés, l'événement s'ajoute à l'historique. Le droit échu reste révoqué
+  // pour que l'administration ne relance jamais un accord échu.
   const decision = revokeProposal({
     proposal: proposalFromRow(row),
     actorId: input.actorId,

@@ -480,6 +480,163 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
       const afterPurchase = await service.distributorAccountBoundaries(customerA);
       expect(afterPurchase.isAdmin).toBe(false);
       expect(afterPurchase.hasStockAccess).toBe(false);
+
+      // ── Zone normalisée : « tr-konya » et « TR-KONYA » sont une seule zone
+      // Une invitation saisie en minuscules avec espaces est enregistrée dans
+      // la forme canonique ; sinon l'index unique partiel, qui porte sur la
+      // chaîne brute, laisserait deux exclusivités actives coexister.
+      const lower = await service.issueDistributorProposal({
+        customerEmail: "client-a@example.invalid",
+        terms: {
+          ...terms,
+          version: "2027.01",
+          zone: { code: "  tr-bursa  ", label: "Bursa, Türkiye", exclusive: true },
+        },
+        validUntil: validity,
+        issuedBy: admin,
+      });
+      expect(lower.ok).toBe(true);
+      if (!lower.ok || !lower.proposal) throw new Error("invitation en minuscules non émise");
+      expect(lower.proposal.terms.zone.code).toBe("TR-BURSA");
+      const [stored] = (await pool.query(
+        "select zone_code from distributor_proposals where id = $1", [lower.proposal.id],
+      )).rows;
+      expect(stored.zone_code).toBe("TR-BURSA");
+      const lowerAccept = await service.acceptDistributorProposal({
+        proposalId: lower.proposal.id, actorId: customerA, now,
+        acceptedVersion: "2027.01", acceptedZoneCode: "tr-bursa", acceptedDurationDays: 365,
+      });
+      expect(lowerAccept.ok).toBe(true);
+      // Le doublon concurrent en minuscules sur la même zone est refusé par
+      // l'index unique : la zone est déjà réservée en forme canonique.
+      const rival = await service.issueDistributorProposal({
+        customerEmail: "client-b@example.invalid",
+        terms: { ...terms, version: "2027.01", zone: { code: "TR-BURSA", label: "Bursa", exclusive: true } },
+        validUntil: validity, issuedBy: admin,
+      });
+      if (!rival.ok || !rival.proposal) throw new Error("invitation rivale non émise");
+      expect(await service.acceptDistributorProposal({
+        proposalId: rival.proposal.id, actorId: customerB, now,
+        acceptedVersion: "2027.01", acceptedZoneCode: " TR-bursa ", acceptedDurationDays: 365,
+      })).toEqual({ ok: false, error: "ZONE_ALREADY_RESERVED" });
+      // Une zone voisine saisie dans une autre casse reste une autre zone.
+      const otherZone = await service.issueDistributorProposal({
+        customerEmail: "client-b@example.invalid",
+        terms: { ...terms, version: "2027.01", zone: { code: "tr-trabzon", label: "Trabzon", exclusive: true } },
+        validUntil: validity, issuedBy: admin,
+      });
+      if (!otherZone.ok || !otherZone.proposal) throw new Error("zone voisine non émise");
+      expect(otherZone.proposal.terms.zone.code).toBe("TR-TRABZON");
+      expect((await service.acceptDistributorProposal({
+        proposalId: otherZone.proposal.id, actorId: customerB, now,
+        acceptedVersion: "2027.01", acceptedZoneCode: "TR-TRABZON", acceptedDurationDays: 365,
+      })).ok).toBe(true);
+
+      // ── Invitation d'un autre client : ni acceptation ni refus ───────────
+      const foreign = await service.issueDistributorProposal({
+        customerEmail: "client-a@example.invalid",
+        terms: { ...terms, version: "2027.02", zone: { code: "TR-ANKARA", label: "Ankara", exclusive: false } },
+        validUntil: validity, issuedBy: admin,
+      });
+      if (!foreign.ok || !foreign.proposal) throw new Error("invitation étrangère non émise");
+      expect(await service.acceptDistributorProposal({
+        proposalId: foreign.proposal.id, actorId: customerB, now,
+        acceptedVersion: "2027.02", acceptedZoneCode: "TR-ANKARA", acceptedDurationDays: 365,
+      })).toEqual({ ok: false, error: "FORBIDDEN" });
+      expect(await service.declineDistributorProposal({
+        proposalId: foreign.proposal.id, actorId: customerB, now,
+      })).toEqual({ ok: false, error: "FORBIDDEN" });
+      const [foreignState] = (await pool.query(
+        "select state from distributor_proposals where id = $1", [foreign.proposal.id],
+      )).rows;
+      expect(foreignState.state).toBe("proposed");
+
+      // ── Invitation expirée : refusée, et l'état est marqué « expired » ────
+      const late = await service.issueDistributorProposal({
+        customerEmail: "client-a@example.invalid",
+        terms: { ...terms, version: "2027.03", zone: { code: "TR-ADANA", label: "Adana", exclusive: false } },
+        validUntil: validity, issuedBy: admin,
+      });
+      if (!late.ok || !late.proposal) throw new Error("invitation tardive non émise");
+      expect(await service.acceptDistributorProposal({
+        proposalId: late.proposal.id, actorId: customerA, now: relativeDate(23),
+        acceptedVersion: "2027.03", acceptedZoneCode: "TR-ADANA", acceptedDurationDays: 365,
+      })).toEqual({ ok: false, error: "EXPIRED" });
+      const [lateState] = (await pool.query(
+        "select state from distributor_proposals where id = $1", [late.proposal.id],
+      )).rows;
+      expect(lateState.state).toBe("expired");
+
+      // ── Invitation retirée : plus aucune acceptation possible ────────────
+      const withdrawn = await service.issueDistributorProposal({
+        customerEmail: "client-b@example.invalid",
+        terms: { ...terms, version: "2027.04", zone: { code: "TR-ANTALYA", label: "Antalya", exclusive: false } },
+        validUntil: validity, issuedBy: admin,
+      });
+      if (!withdrawn.ok || !withdrawn.proposal) throw new Error("invitation retirée non émise");
+      expect((await service.revokeDistributorProposal({
+        proposalId: withdrawn.proposal.id, actorId: admin, reason: "Erreur de destinataire", now,
+      })).ok).toBe(true);
+      expect(await service.acceptDistributorProposal({
+        proposalId: withdrawn.proposal.id, actorId: customerB, now,
+        acceptedVersion: "2027.04", acceptedZoneCode: "TR-ANTALYA", acceptedDurationDays: 365,
+      })).toEqual({ ok: false, error: "REVOKED" });
+      expect(await service.declineDistributorProposal({
+        proposalId: withdrawn.proposal.id, actorId: customerB, now,
+      })).toEqual({ ok: false, error: "REVOKED" });
+
+      // ── Révocation d'un accord accepté : le droit retombe, rien n'est
+      //    accordé après coup, et la zone redevient réservable.
+      expect((await service.revokeDistributorProposal({
+        proposalId: lower.proposal.id, actorId: admin, reason: "Fin de contrat", now,
+      })).ok).toBe(true);
+      const [{ count: bursaActive }] = (await pool.query(
+        `select count(*)::int as count from distributor_proposals
+          where zone_code = 'TR-BURSA' and exclusive and state = 'accepted'`,
+      )).rows;
+      expect(bursaActive).toBe(0);
+      const bursaAgain = await service.issueDistributorProposal({
+        customerEmail: "client-b@example.invalid",
+        terms: { ...terms, version: "2027.05", zone: { code: "tr-bursa", label: "Bursa", exclusive: true } },
+        validUntil: validity, issuedBy: admin,
+      });
+      if (!bursaAgain.ok || !bursaAgain.proposal) throw new Error("zone libérée non réémise");
+      expect((await service.acceptDistributorProposal({
+        proposalId: bursaAgain.proposal.id, actorId: customerB, now,
+        acceptedVersion: "2027.05", acceptedZoneCode: "TR-BURSA", acceptedDurationDays: 365,
+      })).ok).toBe(true);
+
+      // ── Le statut et la remise ne précèdent pas l'accord ─────────────────
+      // Avant toute acceptation sur cette zone, le client n'a ni avantage ni
+      // territoire exclusif, et la progression ne fabrique aucune remise.
+      const beforeAgreement = await service.distributorProgress({ customerId: customerA, now });
+      expect(beforeAgreement.activeBenefits).toEqual([]);
+      expect(beforeAgreement.exclusiveTerritory).toBeNull();
+      // Une remise non approuvée par une règle datée ne peut pas être émise.
+      // La règle est retirée (bénéfices désapprouvés) avant l'essai : l'approbation
+      // posée en tête de recette ne doit pas masquer le refus.
+      const revokedRule = await service.saveDistributorSettings({
+        threshold: 3, periodDays: 365, benefitsApproved: false, actorId: admin, now,
+      });
+      expect(revokedRule.ok).toBe(true);
+      const discountRefused = await service.issueDistributorProposal({
+        customerEmail: "client-a@example.invalid",
+        terms: {
+          ...terms, version: "2027.06", zone: { code: "TR-MERSIN", label: "Mersin", exclusive: false },
+          benefits: [{ kind: "offer_discount", label: "Remise distributeur", discountPercent: 5 }],
+        },
+        validUntil: validity, issuedBy: admin,
+      });
+      expect(discountRefused).toEqual({ ok: false, error: "BENEFIT_NOT_APPROVED" });
+      // Aucune remise n'a été écrite sur le catalogue par les acceptations.
+      const [productAfter] = (await pool.query(
+        "select code from products where id = $1", [productId],
+      )).rows;
+      expect(productAfter.code).toBe("QA-165-P1");
+      // Une invitation acceptée n'ouvre toujours aucun droit admin ni stock.
+      const acceptedBoundaries = await service.distributorAccountBoundaries(customerB);
+      expect(acceptedBoundaries.isAdmin).toBe(false);
+      expect(acceptedBoundaries.hasStockAccess).toBe(false);
     } finally {
       try { await pool.end(); } finally {
         try { docker("rm", "--force", id); } catch { /* conteneur déjà supprimé */ }
