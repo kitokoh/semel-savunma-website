@@ -285,6 +285,12 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   String? actionError;
   bool actionSaved = false;
   String? decision;
+  /// Offre affichée au moment où le panneau de décision a été ouvert.
+  /// Une nouvelle offre rend le panneau caduc : la décision ne s'applique
+  /// jamais à une révision que le client n'a pas relue.
+  String? decisionOfferId;
+  /// Verrou synchrone : un second appui part avant que `busy` ne soit rendu.
+  bool _acting = false;
   Map<String, dynamic>? dossier;
   final reason = TextEditingController();
   final revision = TextEditingController();
@@ -319,11 +325,23 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
         }
       }
       if (!mounted) return;
+      final nextLatest = _latestOfferId(found);
+      final changed = nextLatest != _latestOfferId(dossier);
       setState(() {
         dossier = found;
         loading = false;
         error = null;
+        if (changed) {
+          decision = null;
+          decisionOfferId = null;
+          actionError = null;
+          actionSaved = false;
+        }
       });
+      if (changed) {
+        reason.clear();
+        revision.clear();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -334,6 +352,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   }
 
   Future<void> _act(String procedure, Map<String, dynamic> input) async {
+    if (_acting) return;
+    _acting = true;
     setState(() {
       busy = true;
       actionError = null;
@@ -361,6 +381,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
         busy = false;
         actionError = e is ApiException ? e.message : c['error'];
       });
+    } finally {
+      _acting = false;
     }
   }
 
@@ -438,6 +460,30 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
 
   bool get _canDecide =>
       dossier != null && clientOfferAwaitingDecision(dossier!);
+
+  /// Identifiant de l'offre la plus récente affichée (la première de la liste).
+  static String? _latestOfferId(Map<String, dynamic>? dossier) {
+    if (dossier == null) return null;
+    final offers = _maps(dossier['offers']);
+    if (offers.isEmpty) return null;
+    return offers.first['id']?.toString();
+  }
+
+  /// Panneau ouvert pour l'offre affichée ; null dès qu'une autre offre arrive.
+  String? _panelFor(Map<String, dynamic> offer) {
+    if (decision == null) return null;
+    if (decisionOfferId != offer['id']?.toString()) return null;
+    return decision;
+  }
+
+  void _toggleDecision(Map<String, dynamic> offer, String next) {
+    setState(() {
+      final same =
+          decision == next && decisionOfferId == offer['id']?.toString();
+      decision = same ? null : next;
+      decisionOfferId = same ? null : offer['id']?.toString();
+    });
+  }
 
   Widget _box({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) =>
       Container(
@@ -525,6 +571,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     final isExpired = status == 'published' &&
         offer['validUntil'] != null &&
         offer['validUntil'].toString().compareTo(DateTime.now().toIso8601String().substring(0, 10)) < 0;
+    final panel = _panelFor(offer);
     return _box(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,21 +643,21 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               runSpacing: 8,
               children: [
                 FilledButton(
-                  onPressed: busy || !hasRetainedLines ? null : () => setState(() => decision = decision == 'accept' ? null : 'accept'),
+                  onPressed: busy || !hasRetainedLines ? null : () => _toggleDecision(offer, 'accept'),
                   child: Text(c['accept']!),
                 ),
                 OutlinedButton(
-                  onPressed: busy ? null : () => setState(() => decision = decision == 'revision' ? null : 'revision'),
+                  onPressed: busy ? null : () => _toggleDecision(offer, 'revision'),
                   child: Text(c['requestRevision']!),
                 ),
                 TextButton(
-                  onPressed: busy ? null : () => setState(() => decision = decision == 'decline' ? null : 'decline'),
+                  onPressed: busy ? null : () => _toggleDecision(offer, 'decline'),
                   style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
                   child: Text(c['decline']!),
                 ),
               ],
             ),
-            if (decision == 'accept' && hasRetainedLines)
+            if (panel == 'accept' && hasRetainedLines)
               _decisionPanel(
                 c,
                 title: c['accept']!,
@@ -618,7 +665,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                 actionLabel: c['accept']!,
                 onConfirm: () => _act('commercialFlow.acceptMine', {'offerId': offer['id']}),
               ),
-            if (decision == 'decline')
+            if (panel == 'decline')
               _decisionPanel(
                 c,
                 title: c['declineTitle']!,
@@ -633,7 +680,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                   'reason': reason.text.trim().isEmpty ? null : reason.text.trim(),
                 }),
               ),
-            if (decision == 'revision')
+            if (panel == 'revision')
               _decisionPanel(
                 c,
                 title: c['revisionTitle']!,
