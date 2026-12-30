@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Bell, Check, RefreshCw } from "lucide-react";
 import { useLocation } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -16,6 +16,7 @@ const copy = {
 
 export function ClientNotificationBell() {
   const { locale } = useI18n();
+  const panelId = useId();
   const labels = copy[locale as keyof typeof copy] ?? copy.en;
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
@@ -27,6 +28,17 @@ export function ClientNotificationBell() {
   const [productCode, setProductCode] = useState<string | null>(null);
   const rows = inbox.data ?? [];
   const unread = rows.filter(row => !row.openedAt).length;
+
+  // Échap referme le panneau et rend le focus à la cloche (convention ARIA).
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !details.current?.open) return;
+      details.current.removeAttribute("open");
+      details.current.querySelector<HTMLElement>("summary")?.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   function open(row: (typeof rows)[number]) {
     if (!row.openedAt) acknowledge.mutate({ id: row.id, event: "read" });
@@ -43,13 +55,15 @@ export function ClientNotificationBell() {
       <details ref={details} className="group relative">
         <summary
           aria-label={`${labels.title}${unread ? ` · ${unread} ${labels.unread}` : ""}`}
+          aria-haspopup="true"
+          aria-controls={panelId}
           title={labels.title}
           className="relative grid h-10 w-10 cursor-pointer list-none place-items-center rounded-lg border border-hairline bg-white text-ink transition hover:border-brand hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden"
         >
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
         </summary>
-        <section dir={locale === "ar" ? "rtl" : undefined} className="absolute end-0 top-full z-40 mt-2 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-hairline bg-white text-ink shadow-xl">
+        <section id={panelId} dir={locale === "ar" ? "rtl" : undefined} className="absolute end-0 top-full z-40 mt-2 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-hairline bg-white text-ink shadow-xl">
           <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
             <h2 className="font-display text-base font-semibold">{labels.title}</h2>
             <span className="text-xs text-muted-foreground">{unread} {labels.unread}</span>
