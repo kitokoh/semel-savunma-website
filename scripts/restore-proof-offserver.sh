@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Off-server restore proof (issue #77).
 #
-# Restores an encrypted production backup into a throwaway PostgreSQL 17
+# Restores a verified pair of recovered Restic dumps or an encrypted backup into a throwaway PostgreSQL 17
 # cluster on an isolated machine. Never connects to production, never prints
 # row contents, never leaves the decrypted dump behind.
 #
@@ -17,26 +17,39 @@ umask 077
 
 usage() {
   echo 'Usage: restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir> [media-blobs.dump.enc]'
+  echo '   or: restore-proof-offserver.sh --restic-pair <recovered-dir> <trusted-pair.sha256> <pg-bin-dir>'
   echo 'Restores into a throwaway PostgreSQL 17 cluster; never touches production.'
 }
 
 if [[ "${1:-}" == --help ]]; then usage; exit 0; fi
-if [[ "$#" -lt 3 || "$#" -gt 4 ]]; then usage >&2; exit 2; fi
-
-[[ -f "$1" && -s "$1" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
-db_archive="$(realpath -e -- "$1")"
-key_file="$(realpath -e -- "$2")"
-pg_bin="$(realpath -e -- "$3")"
+# Never let a libpq service, hostaddr or inherited connection settings
+# override the private Unix socket selected below.
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS PGPASSWORD PGPASSFILE PGREQUIREPEER PGTARGETSESSIONATTRS
+pair=
 media_archive=""
-if [[ "$#" -eq 4 ]]; then media_archive="$(realpath -e -- "$4")"; fi
-
-[[ -f "$db_archive" && -s "$db_archive" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
-[[ -f "$key_file" && -s "$key_file" ]] || { echo "Clé absente ou vide." >&2; exit 2; }
+if [[ "${1:-}" == --restic-pair ]]; then
+  [[ "$#" == 4 ]] || { usage >&2; exit 2; }
+  pair="$3"
+  pg_bin="$(realpath -e -- "$4")"
+  db_archive="$2/postgresql.dump"
+  media_archive="$2/media-blobs.dump"
+  for file in "$db_archive" "$media_archive" "$pair"; do
+    [[ -f "$file" && -s "$file" && ! -L "$file" ]] || { echo "Paire Restic absente ou vide." >&2; exit 2; }
+  done
+else
+  if [[ "$#" -lt 3 || "$#" -gt 4 ]]; then usage >&2; exit 2; fi
+  [[ -f "$1" && -s "$1" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
+  db_archive="$(realpath -e -- "$1")"
+  key_file="$(realpath -e -- "$2")"
+  pg_bin="$(realpath -e -- "$3")"
+  if [[ "$#" -eq 4 ]]; then media_archive="$(realpath -e -- "$4")"; fi
+  [[ -f "$key_file" && -s "$key_file" ]] || { echo "Clé absente ou vide." >&2; exit 2; }
+  command -v openssl >/dev/null || { echo "openssl requis." >&2; exit 2; }
+fi
 [[ -d "$pg_bin" ]] || { echo "Répertoire PostgreSQL introuvable." >&2; exit 2; }
 for bin in initdb pg_ctl postgres createdb pg_restore psql; do
   [[ -x "$pg_bin/$bin" ]] || { echo "Binaire PostgreSQL 17 manquant : $bin" >&2; exit 2; }
 done
-command -v openssl >/dev/null || { echo "openssl requis." >&2; exit 2; }
 [[ "$("$pg_bin/postgres" --version)" =~ [[:space:]]17\. ]] || { echo "PostgreSQL 17 requis." >&2; exit 2; }
 
 verify_sidecar() {
@@ -55,10 +68,12 @@ decrypt() {
   [[ -s "$target" ]] || { echo "Archive déchiffrée vide." >&2; exit 1; }
 }
 
-verify_sidecar "$db_archive"
-if [[ -n "$media_archive" ]]; then
-  [[ -f "$media_archive" && -s "$media_archive" ]] || { echo "Archive médias absente ou vide." >&2; exit 2; }
-  verify_sidecar "$media_archive"
+if [[ -z "$pair" ]]; then
+  verify_sidecar "$db_archive"
+  if [[ -n "$media_archive" ]]; then
+    [[ -f "$media_archive" && -s "$media_archive" ]] || { echo "Archive médias absente ou vide." >&2; exit 2; }
+    verify_sidecar "$media_archive"
+  fi
 fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/semel-restore-proof.XXXXXXXX")"
@@ -80,7 +95,20 @@ export PGHOST="$work/sock" PGPORT=52793 PGUSER=postgres PGDATABASE=proof
 export HOME="$work/home" XDG_CACHE_HOME="$work/cache"
 mkdir -p -- "$HOME" "$XDG_CACHE_HOME"
 
-decrypt "$db_archive" "$work/database.dump"
+if [[ -n "$pair" ]]; then
+  # Match the exact two-line manifest written by backup-production.sh.
+  # Never interpret user-supplied filenames from a checksum file.
+  cp -- "$db_archive" "$work/database.dump"
+  cp -- "$media_archive" "$work/media.dump"
+  {
+    printf '%s  postgresql.dump\n' "$(sha256sum < "$work/database.dump" | cut -d' ' -f1)"
+    printf '%s  media-blobs.dump\n' "$(sha256sum < "$work/media.dump" | cut -d' ' -f1)"
+  } > "$work/verified.sha256"
+  cmp -s "$pair" "$work/verified.sha256" || { echo "Paire Restic incohérente." >&2; exit 1; }
+else
+  decrypt "$db_archive" "$work/database.dump"
+  if [[ -n "$media_archive" ]]; then decrypt "$media_archive" "$work/media.dump"; fi
+fi
 "$pg_bin/pg_restore" --list < "$work/database.dump" > "$work/database.toc" ||
   { echo "Archive PostgreSQL illisible." >&2; exit 1; }
 grep -Eq ' TABLE DATA public media_blobs ' "$work/database.toc" &&
@@ -92,14 +120,22 @@ grep -Eq ' TABLE DATA public media_blobs ' "$work/database.toc" &&
   -l "$work/postgres.log" -w start >/dev/null || { echo "PostgreSQL indisponible." >&2; exit 1; }
 "$pg_bin/createdb" proof
 
-"$pg_bin/pg_restore" --exit-on-error --no-owner --no-privileges --dbname=proof "$work/database.dump" ||
-  { echo "Restauration de la base échouée." >&2; exit 1; }
-
+restore_section() {
+  "$pg_bin/pg_restore" --exit-on-error --no-owner --no-privileges --dbname=proof \
+    --section="$1" "$2" 2>"$work/restore.log" ||
+    { echo "Restauration de la section $1 échouée." >&2; exit 1; }
+}
+restore_section pre-data "$work/database.dump"
+restore_section data "$work/database.dump"
 if [[ -n "$media_archive" ]]; then
-  decrypt "$media_archive" "$work/media.dump"
-  "$pg_bin/pg_restore" --exit-on-error --no-owner --no-privileges --dbname=proof "$work/media.dump" ||
-    { echo "Restauration de la médiathèque échouée." >&2; exit 1; }
+  "$pg_bin/pg_restore" --list < "$work/media.dump" > "$work/media.toc"
+  # Only media rows belong in this second dump.
+  awk '!/^;/ && NF { if ($0 !~ / TABLE DATA public media_blobs /) exit 1; n++ }
+    END { if (n != 1) exit 1 }' "$work/media.toc" ||
+    { echo "Contenu de la médiathèque inattendu." >&2; exit 1; }
+  restore_section data "$work/media.dump"
 fi
+restore_section post-data "$work/database.dump"
 
 sql() { "$pg_bin/psql" -XAt -v ON_ERROR_STOP=1 -d proof -c "$1"; }
 
@@ -126,12 +162,16 @@ fi
 echo "PASS: médiathèque restaurée ($blobs objets, $bytes octets)."
 
 if [[ "$blobs" -gt 0 ]]; then
+  [[ "$(sql "SELECT NOT EXISTS(SELECT 1 FROM public.media_blobs WHERE data_base64 IS NULL OR octet_length(decode(data_base64,'base64')) = 0);")" == t ]] ||
+    { echo "Objet vide dans la médiathèque." >&2; exit 1; }
   sample="$(sql "SELECT octet_length(decode(data_base64,'base64')) FROM public.media_blobs ORDER BY media_id LIMIT 1;")"
   [[ "$sample" =~ ^[0-9]+$ && "$sample" -gt 0 ]] || { echo "Échantillon de pièce jointe vide." >&2; exit 1; }
   echo "PASS: échantillon de pièce jointe lisible ($sample octets)."
 fi
 
 if [[ "$(sql "SELECT to_regclass('public.order_documents') IS NOT NULL;")" == t ]]; then
+  [[ "$(sql 'SELECT NOT EXISTS(SELECT 1 FROM public.order_documents WHERE octet_length(private_jpeg)=0);')" == t ]] ||
+    { echo "Photo de livraison vide." >&2; exit 1; }
   photos="$(sql 'SELECT count(*) FROM public.order_documents WHERE private_jpeg IS NOT NULL;')"
   echo "PASS: photos d'expédition privées restaurées ($photos pièces)."
 fi

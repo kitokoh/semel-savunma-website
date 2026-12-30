@@ -22,7 +22,7 @@ function sha256(file) {
 // Encrypt a synthetic plaintext with the same openssl parameters the script
 // expects, so the decrypt step is exercised for real.
 function encrypt(plain, archive, key) {
-  writeFileSync(plain, "synthetic dump bytes");
+  writeFileSync(plain, plain.endsWith("media.dump") ? "synthetic media bytes" : "synthetic dump bytes");
   const result = spawnSync("openssl", [
     "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-salt",
     "-in", plain, "-out", archive, "-pass", `file:${key}`,
@@ -45,7 +45,7 @@ function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample =
   write("initdb", `echo "initdb $*" >> "${log}"\nmkdir -p "$2"\n`);
   write("pg_ctl", `echo "pg_ctl $*" >> "${log}"\nif [[ "$*" == *start* ]]; then touch "$2/postmaster.pid"; fi\nif [[ "$*" == *stop* ]]; then rm -f "$2/postmaster.pid"; fi\n`);
   write("createdb", `echo "createdb $*" >> "${log}"\n`);
-  write("pg_restore", `echo "pg_restore $*" >> "${log}"\nif [[ "$*" == *--list* ]]; then cat >/dev/null; echo "1; 0 0 TABLE DATA public users postgres"; exit 0; fi\ncat >/dev/null 2>&1 || true\nexit 0\n`);
+  write("pg_restore", `echo "pg_restore $*" >> "${log}"\nif [[ "$*" == *--list* ]]; then if grep -q "synthetic media" ; then echo "1; 0 0 TABLE DATA public media_blobs postgres"; else echo "1; 0 0 TABLE DATA public users postgres"; fi; exit 0; fi\ncat >/dev/null 2>&1 || true\nexit 0\n`);
   write("psql", `echo "psql $*" >> "${log}"\nq="\${@: -1}"\ncase "$q" in
   *"drizzle.__drizzle_migrations"*) echo "${migrations}";;
   *"to_regclass"*) if [[ -n "${missingTable}" && "$q" == *"${missingTable}"* ]]; then echo f; else echo t; fi;;
@@ -162,3 +162,40 @@ test("refuse une médiathèque vide quand l'archive médias est fournie", t => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Médiathèque vide/);
 });
+
+function recovered(t) {
+  const root = scratch(t);
+  writeFileSync(join(root, "restore-proof-offserver.sh"), script);
+  const pg = fakePg(root);
+  const db = join(root, "postgresql.dump"), media = join(root, "media-blobs.dump");
+  const manifest = join(root, "last-pair.sha256");
+  writeFileSync(db, "synthetic dump bytes");
+  writeFileSync(media, "synthetic media bytes");
+  writeFileSync(manifest, sha256(db) + "  postgresql.dump\n" + sha256(media) + "  media-blobs.dump\n");
+  return { root, pg, media, manifest, args: ["--restic-pair", root, manifest, pg.bin] };
+}
+
+test("vérifie une paire Restic avant de recréer les contraintes et conserve les originaux", t => {
+  const {root, pg, media, args} = recovered(t);
+  const result = run(root, args);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /PREUVE_RESTAURATION_OK/);
+  assert.equal(readFileSync(media, "utf8"), "synthetic media bytes");
+  const log = readFileSync(pg.log, "utf8");
+  assert.match(log, /--section=pre-data [^\n]*database.dump[\s\S]*--section=data [^\n]*database.dump[\s\S]*--section=data [^\n]*media.dump[\s\S]*--section=post-data/);
+});
+
+for (const mode of ["autre lot", "empreinte manquante", "ligne ajoutée", "médias vides"]) {
+  test("refuse avant initdb une paire Restic incorrecte · " + mode, t => {
+    const { root, pg, media, manifest, args } = recovered(t);
+    if (mode === "autre lot") writeFileSync(media, "other backup");
+    if (mode === "empreinte manquante") writeFileSync(manifest, readFileSync(manifest, "utf8").split("\n")[0]+"\n");
+    if (mode === "ligne ajoutée") writeFileSync(manifest, "private-marker\n", {flag: "a"});
+    if (mode === "médias vides") writeFileSync(media, "");
+    const result = run(root, args);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Paire Restic/);
+    assert.doesNotMatch(result.stderr+result.stdout, /private-marker|PREUVE_RESTAURATION_OK/);
+    assert.throws(() => readFileSync(pg.log), { code: "ENOENT" });
+  });
+}

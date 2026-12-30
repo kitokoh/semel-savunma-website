@@ -361,4 +361,17 @@ committée, collée dans un ticket ou dans un journal GitHub.
 
 Le workflow **Répétition de restauration isolée** utilise exclusivement des données fictives, sans clé de production. Il vérifie PostgreSQL 17 hors réseau et les deux archives. Une base seule produit uniquement `BASE_SEULE_OK`.
 
-La sauvegarde quotidienne utilise Restic. Les fichiers OpenSSL de cet exercice sont un format distinct. Pour une vérification réelle, récupérer séparément les instantanés Restic de même lot sur une machine isolée avec `restic restore --verify`, puis préparer les archives ci-dessus en local. Vérifier séparément les fichiers externes. Consigner la durée et les écarts sans données client. Une restauration réelle reste à documenter.
+### Contrôler directement le lot Restic du service quotidien
+
+1. Sur une machine séparée avec un disque chiffré, récupérer les deux instantanés du même lot avec `restic restore --verify`. Vérifier le même identifiant de lot et le même répertoire de travail de la sauvegarde. Placer uniquement les deux fichiers récupérés `postgresql.dump` et `media-blobs.dump` dans un répertoire privé appelé `recovered`.
+2. Utiliser le fichier `last-pair.sha256` conservé **au moment de la sauvegarde**, obtenu par un canal de confiance indépendant des deux archives. Conserver ce relevé par lot hors du VDS avant que le cycle suivant le remplace. Une empreinte recalculée sur les téléchargements ne valide pas leur provenance. En l’absence du relevé correspondant, la vérification du lot reste à faire.
+3. Couper le réseau et utiliser un compte sans privilèges avec l’espace temporaire nécessaire aux deux copies et à PostgreSQL. Lancer le contrôle ci-dessous. Si le nombre de migrations au moment de l’export est connu, renseigner aussi la variable `EXPECTED_MIGRATIONS`.
+
+```bash
+bash scripts/restore-proof-offserver.sh --restic-pair \
+  ./recovered ./last-pair.sha256 /usr/lib/postgresql/17/bin
+```
+
+Le contrôle compare les deux empreintes avant de créer le serveur temporaire, réimporte la base et les médias avant les contraintes, puis vérifie les fichiers vides et la file de devis. Le succès exige le code de sortie zéro et `PREUVE_RESTAURATION_OK`. Seul l’espace de travail temporaire est supprimé. Les fichiers récupérés restent sous la responsabilité de l’opérateur. Vérifier séparément les fichiers externes et les boîtes de courrier, puis consigner durée et écarts sans données personnelles.
+
+La répétition automatisée utilise des données fictives. Une restauration réelle depuis B2 reste à documenter.

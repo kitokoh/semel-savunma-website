@@ -22,6 +22,13 @@ for table in users products production_backup_control production_backup_activity
 done
 "$bin/pg_dump" -Fc --exclude-table-data=public.media_blobs > database.dump
 "$bin/pg_dump" -Fc --data-only --table=public.media_blobs > media.dump
+mkdir recovered
+cp database.dump recovered/postgresql.dump
+cp media.dump recovered/media-blobs.dump
+(cd recovered && sha256sum postgresql.dump media-blobs.dump) > last-pair.sha256
+INSERT_EMPTY="INSERT INTO media_blobs VALUES (gen_random_uuid(), '');"
+"$bin/psql" -X -v ON_ERROR_STOP=1 -c "$INSERT_EMPTY"
+"$bin/pg_dump" -Fc --data-only --table=public.media_blobs > empty-object.dump
 "$bin/pg_ctl" -D db -w stop
 openssl rand -hex 32 > key
 for file in database.dump media.dump; do
@@ -32,3 +39,16 @@ EXPECTED_MIGRATIONS=1 bash /scripts/restore-proof-offserver.sh database.dump.enc
 grep -Fxq PREUVE_RESTAURATION_OK proof.log
 grep -Fq '1 objets, 3 octets' proof.log
 grep -Fq '2 tâches, 1 en attente' proof.log
+
+# An inherited libpq address must not override the local proof socket.
+PGHOSTADDR=192.0.2.1 PGCONNECT_TIMEOUT=2 EXPECTED_MIGRATIONS=1 bash /scripts/restore-proof-offserver.sh \
+  --restic-pair recovered last-pair.sha256 "$bin" > restic.log
+grep -Fxq PREUVE_RESTAURATION_OK restic.log
+grep -Fq '1 objets, 3 octets' restic.log
+cp empty-object.dump recovered/media-blobs.dump
+if bash /scripts/restore-proof-offserver.sh --restic-pair recovered last-pair.sha256 "$bin" > refusal.log 2>&1; then exit 1; fi
+grep -Fq 'Paire Restic incohérente' refusal.log
+(cd recovered && sha256sum postgresql.dump media-blobs.dump) > last-pair.sha256
+if bash /scripts/restore-proof-offserver.sh --restic-pair recovered last-pair.sha256 "$bin" > refusal.log 2>&1; then exit 1; fi
+grep -Fq 'Objet vide' refusal.log
+echo 'PASS: Restic pair, mixed snapshots and empty objects.'
