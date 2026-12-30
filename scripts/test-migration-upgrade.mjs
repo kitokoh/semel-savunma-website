@@ -401,9 +401,10 @@ try {
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
   });
   await pool.query("CREATE DATABASE semel_162_test TEMPLATE semel_qa");
-  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/partial-shipping-162.test.ts"], {
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--no-file-parallelism",
+    "server/services/partial-shipping-162.test.ts", "server/services/shipping-replay-ao.test.ts"], {
     stdio:"inherit", timeout:180_000,
-    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_PARTIAL_162:"1",
+    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_PARTIAL_162:"1", SEMEL_AO_162:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_162_test` },
   });
   for (const fixture of ["scripts/test-catalogue-search.mjs", "scripts/test-quote-queue.mjs", "scripts/test-inventory-replay.mjs"]) {

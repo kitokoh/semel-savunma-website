@@ -46,7 +46,6 @@ vi.mock("./fcm", () => ({
 }));
 
 type ShipResult = Awaited<ReturnType<typeof createShipmentWithLines>>;
-type OkShipment = Extract<ShipResult, { ok: true }>;
 
 function refusal(result: ShipResult): string | null {
   return result.ok ? null : result.error;

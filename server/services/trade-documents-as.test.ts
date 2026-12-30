@@ -36,8 +36,8 @@ import {
   markChoices,
   normalizeMarks,
   selectMarks,
-  type Signer,
 } from "./trade-profile";
+import type { Signer } from "@shared/documentCopy";
 import { formatCents, lineTotalCents, offerTotals, priceCents } from "./commercial-flow";
 import { validPdf } from "./vds-mail";
 
@@ -115,7 +115,7 @@ const NAMES = [
 ];
 const CODES = ["AS-FIC-0001", "AS-FIC-0002", "AS-FIC-0003", "AS-FIC-0004"];
 
-const lines: Line[] = Array.from({ length: 27 }, (_, i) => {
+const lines: (Line & { unitPrice: string })[] = Array.from({ length: 27 }, (_, i) => {
   const n = i + 1;
   const quantity = (n % 7) + 1;
   const unitPrice = (1000 + n * 137.29).toFixed(2);

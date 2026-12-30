@@ -127,7 +127,8 @@ def extract_verified(archive, destination, expected=None):
             if member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
                 raise tarfile.TarError("membre non ordinaire ou lien")
             parts = Path(member.name).parts
-            if member.name.startswith(("/", "\\")) or ".." in parts or ":" in member.name:
+            if (not parts or parts[0] != "vmail" or ".." in parts
+                    or "\\" in member.name or (os.name == "nt" and ":" in member.name)):
                 raise tarfile.TarError("chemin hors dossier")
         # Lecture complète (CRC et flux) avant de créer quoi que ce soit.
         for member in members:
@@ -137,7 +138,12 @@ def extract_verified(archive, destination, expected=None):
                     raise tarfile.TarError("membre illisible")
                 while stream.read(1 << 16):
                     pass
-        bundle.extractall(destination, filter="data")
+        # Ne jamais extraire dans un répertoire existant, même vide.
+        destination.mkdir(mode=0o700)
+        def private_member(member, path):
+            safe = tarfile.data_filter(member, path)
+            return safe.replace(mode=0o700 if safe.isdir() else 0o600)
+        bundle.extractall(destination, filter=private_member)
     restored = destination / "vmail"
     if expected is not None:
         actual = {"vmail/" + p.relative_to(restored).as_posix():
@@ -145,7 +151,7 @@ def extract_verified(archive, destination, expected=None):
                   for p in restored.rglob("*") if p.is_file()}
         if actual != expected:
             # Ne rien laisser d'exploitable derrière un refus.
-            shutil.rmtree(destination, ignore_errors=True)
+            shutil.rmtree(destination)
             raise tarfile.TarError("empreinte différente après restauration")
     return restored
 
@@ -315,7 +321,7 @@ class MailRestoreTests(unittest.TestCase):
                          [mail.identity("info/.Rejets/1700000002.fiche77-rejet")])
         self.assertEqual([row["id"] for row in contact],
                          [mail.identity("contact/contact/1700000001.fiche77-contact")])
-        self.assertTrue(all(row["id"].startswith("") and row["last_event"] in ("INBOX", "Rejets")
+        self.assertTrue(all(row["id"] and row["last_event"] in ("INBOX", "Rejets")
                             for row in info))
         # Un identifiant de info ne se lit pas depuis contact.
         with self.assertRaises(StopIteration):
@@ -379,6 +385,10 @@ class MailRestoreTests(unittest.TestCase):
                     bundle.addfile(member, io.BytesIO(b"data"))
             target = self.private / ("restauration-" + kind)
             with self.subTest(kind=kind):
+                if kind == "flux" and os.name != "nt":
+                    restored = extract_verified(hostile, target)
+                    self.assertEqual((restored / "info/new/message:2,S").read_bytes(), b"data")
+                    continue
                 with self.assertRaises(tarfile.TarError):
                     extract_verified(hostile, target)
                 self.assertFalse((self.private / "hors-dossier.txt").exists())
