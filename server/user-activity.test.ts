@@ -126,3 +126,11 @@ test("the cursor only walks down inside the requested period and never widens th
   await expect(api.journal({ afterId: "2026-12-29" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   expect(listUserActivity).toHaveBeenCalledTimes(1);
 });
+
+test("a late request scoped to a previous login cannot read another session's journal", async () => {
+  const api = caller({ id: owner, role: "admin" });
+  await expect(api.journal({ viewerId: adminId, limit: 50 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(listUserActivity).not.toHaveBeenCalled();
+  const selection = { viewerId: owner, userId: adminId, event: "login" as const, afterId: adminId, limit: 50 };
+  await expect(api.journal(selection)).resolves.toMatchObject({ scope: "all", selection });
+});

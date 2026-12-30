@@ -6,6 +6,8 @@ import { USER_ACTIVITY_EVENTS, USER_ACTIVITY_RETENTION_DAYS } from "@shared/user
 import { listUserActivity } from "./db";
 
 const journalInput = z.strictObject({
+  // Scope the browser query cache to the viewer. Authority always comes from the session.
+  viewerId: z.uuid().optional(),
   userId: z.uuid().optional(),
   event: z.enum(USER_ACTIVITY_EVENTS).optional(),
   limit: z.number().int().min(1).max(200).optional(),
@@ -23,6 +25,7 @@ export const userActivityRouter = router({
    * administrator sees all accounts and may filter by user.
    */
   journal: adminProcedure.input(journalInput.optional()).query(async ({ ctx, input }) => {
+    if (input?.viewerId && input.viewerId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN" });
     const all = isSuperAdmin(ctx.user.id);
     const requested = input?.userId;
     if (!all && requested && requested !== ctx.user.id) {
@@ -39,6 +42,7 @@ export const userActivityRouter = router({
     });
     const page = rows.slice(0, limit);
     return {
+      selection: input?.viewerId ? input : undefined,
       scope: all ? ("all" as const) : ("self" as const),
       retentionDays: USER_ACTIVITY_RETENTION_DAYS,
       rows: page,
