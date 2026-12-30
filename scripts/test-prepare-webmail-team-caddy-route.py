@@ -214,15 +214,40 @@ class RecetteBB(unittest.TestCase):
             sys.argv = old
 
     def test_chemin_de_release_valide_hors_hote(self):
-        # Sur ce poste (Windows), Path réécrit les séparateurs : le chemin valide
-        # n'est pas reconnu et run() s'arrête avant toute lecture. Aucun fichier réel.
+        # Selon la plateforme, Path("/opt/semel/...") garde les séparateurs
+        # (Linux : marqueur absent -> sortie sans erreur, aucun fichier réel lu)
+        # ou les réécrit (Windows : ValueError avant toute lecture). Dans les
+        # deux cas aucun fichier réel n'est modifié.
         old = sys.argv
         try:
             sys.argv = ["prepare-webmail-team-caddy-route.py", "/opt/semel/releases/" + "a" * 40 + "/Caddyfile.production"]
-            with self.assertRaises(ValueError):
+            try:
                 p.run()
+            except ValueError:
+                pass
         finally:
             sys.argv = old
+
+    def test_lecture_fichier_proprietaire_si_posix(self):
+        # Couvre read_owned() là où os.geteuid/O_NOFOLLOW existent (Linux) :
+        # fichier temporaire root, mode exact, taille bornée, lien refusé.
+        if not hasattr(os, "geteuid") or not hasattr(os, "O_NOFOLLOW"):
+            self.skipTest("read_owned exige un système POSIX (os.geteuid, O_NOFOLLOW)")
+        self.assertEqual(os.geteuid(), 0, "le bac Linux doit tourner en root")
+        good = self.root / "good"
+        good.write_bytes(b"abc")
+        os.chmod(good, 0o644)
+        self.assertEqual(p.read_owned(good, 0o644, 10), b"abc")
+        for name, path, mode, size in [
+            ("mauvais_mode", good, 0o600, 10),
+            ("trop_grand", good, 0o644, 2),
+        ]:
+            with self.subTest(cas=name), self.assertRaises(ValueError):
+                p.read_owned(path, mode, size)
+        link = self.root / "lien"
+        os.symlink(str(good), str(link))
+        with self.assertRaises(ValueError):
+            p.read_owned(link, 0o644, 10)
 
 
 class Policy(unittest.TestCase):
