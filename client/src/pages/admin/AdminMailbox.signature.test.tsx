@@ -53,6 +53,7 @@ vi.mock("@/_core/trpc", () => ({ trpc: {
     } },
     signatureGet: { useQuery: (input: unknown) => mock.signatureGet(input) },
     signatureSave: { useMutation: () => ({ mutateAsync: mock.signatureSave, isPending: false }) },
+    downloadAttachment: { useMutation: () => ({ mutate: vi.fn(), isPending: false, reset: vi.fn() }) },
     send: { useMutation: (options?: { onSuccess?: () => void }) => ({
       mutate: (input: { account: string; body: string; subject: string; to: string; nonce: string }) => {
         mock.drafts.push(input);
