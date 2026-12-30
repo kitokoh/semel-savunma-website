@@ -249,16 +249,16 @@ describe("#200 · pays vendeur et acheteur, devise, totaux", () => {
   });
 
   it("constate ce que le moteur imprime quand le pays vendeur est vide", () => {
-    // Écart consigné (docs/recette-V-200.md §5) : sans pays vendeur réglé,
-    // le panneau émetteur n'affiche pas de pays, mais la ligne « Pays
-    // d’origine » reprend le pays d'origine du profil (Türkiye), qui n'a pas
-    // été vidé ici. Aucun pays n'est inventé : la valeur vient du profil.
+    // Sans pays vendeur réglé, le panneau émetteur porte un tiret explicite
+    // (#200) ; la ligne « Pays d’origine » reprend le pays d'origine du profil
+    // (Türkiye), qui n'a pas été vidé ici. Aucun pays n'est inventé : la valeur
+    // vient du profil, le tiret signale le champ inconnu.
     const text = textOf(
       buildInvoicePages({ ...proforma, company: { ...seller, country: "" }, ...selectMarks(signerA) }),
     );
     expect(text).toContain("Pays de destination · Algérie");
     expect(text).toContain("Pays d’origine · Türkiye");
-    // Avec origine vide aussi : aucune ligne « Pays d’origine ».
+    // Avec origine vide aussi : le champ reste imprimé avec un tiret (#200).
     const noOrigin = textOf(
       buildInvoicePages({
         ...proforma,
@@ -266,7 +266,7 @@ describe("#200 · pays vendeur et acheteur, devise, totaux", () => {
         ...selectMarks(signerA),
       }),
     );
-    expect(noOrigin).not.toContain("Pays d’origine");
+    expect(noOrigin).toContain("Pays d’origine · —");
     expect(noOrigin).toContain("Pays de destination · Algérie");
   });
 
