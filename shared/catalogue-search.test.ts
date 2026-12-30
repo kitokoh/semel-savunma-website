@@ -13,9 +13,9 @@ describe("motifs de recherche catalogue", () => {
 
 describe("termes candidats pour un NSN", () => {
   it("garde le terme tel quel et ajoute la forme chiffres seuls", () => {
-    expect(searchTerms("5945-00-768-7083")).toEqual(["5945-00-768-7083", "5945007687083"]);
+    expect(searchTerms("5945-00-768-7083")).toEqual(["5945-00-768-7083", "5945007687083", "5945 00 768 7083"]);
     expect(searchTerms("5945 00 768")).toEqual(["5945 00 768", "594500768", "5945-00-768"]);
-    expect(searchTerms("5945007687083")).toEqual(["5945007687083", "5945-00-768-7083"]);
+    expect(searchTerms("5945007687083")).toEqual(["5945007687083", "5945-00-768-7083", "5945 00 768 7083"]);
   });
 
   it("ne fabrique pas de forme chiffres pour un terme sans groupement", () => {
@@ -30,6 +30,6 @@ describe("termes candidats pour un NSN", () => {
   });
 
   it("produit les motifs « commence par » de chaque candidat", () => {
-    expect(searchTerms("5945-00-768").map(prefixPattern)).toEqual(["5945-00-768%", "594500768%"]);
+    expect(searchTerms("5945-00-768").map(prefixPattern)).toEqual(["5945-00-768%", "594500768%", "5945 00 768%"]);
   });
 });

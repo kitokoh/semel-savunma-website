@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
@@ -56,6 +58,29 @@ it("offers only the store links configured by the admin, even before the APK che
   expect(html).toContain(DICTIONARIES.fr["acc.mobileAppStore"]);
   expect(html).toContain('rel="noopener noreferrer"');
   expect(html).not.toContain(DICTIONARIES.fr["acc.mobileAndroid"]);
+});
+
+// Réponses locales simulées du scénario #98 : l'écran interroge uniquement
+// l'APK Client en HEAD, jamais le paquet Stock réservé à l'administration.
+const source = readFileSync(path.resolve(__dirname, "ClientMobileApp.tsx"), "utf-8");
+
+it("probes only the Client APK in HEAD and never the Stock package", () => {
+  expect(source).toContain('const APK_URL = "/api/mobile/client/latest.apk";');
+  expect(source.match(/fetch\(/g)).toHaveLength(1);
+  expect(source).toContain('fetch(APK_URL, { method: "HEAD"');
+  // Une seule URL d'APK dans l'écran, celle du paquet Client.
+  expect(source.match(/latest\.apk/g)).toHaveLength(1);
+  expect(source).not.toMatch(/admin\/mobile|semel-stock|Semel Stock/i);
+});
+
+it("keeps the six-language copy free of Stock wording", () => {
+  for (const locale of LOCALES) {
+    model.locale = locale;
+    const html = renderToStaticMarkup(<ClientMobileApp />);
+    expect(html).not.toContain("Semel Stock");
+    expect(html).not.toMatch(/admin\/mobile|semel-stock/);
+  }
+  model.locale = "fr";
 });
 
 it("ignores an unsafe store setting and hides the corresponding button", () => {

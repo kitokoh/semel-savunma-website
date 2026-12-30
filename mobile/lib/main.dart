@@ -19,6 +19,8 @@ import 'package:printing/printing.dart';
 import 'package:uuid/uuid.dart';
 
 import 'stock_api.dart';
+import 'stock_balances.dart';
+import 'stock_scanner.dart';
 import 'item_support.dart';
 import 'app_strings.dart';
 import 'app_update.dart';
@@ -28,6 +30,7 @@ import 'client_dossiers.dart';
 import 'app_flavor.dart';
 import 'client/auth_screens.dart';
 import 'client/order_flow.dart';
+import 'client/distributor_profile.dart';
 import 'core/catalog_cache.dart';
 import 'core/connectivity_service.dart';
 
@@ -1676,192 +1679,65 @@ class _QueueScreenState extends State<QueueScreen> {
   }
 }
 
-class BalancesScreen extends StatefulWidget {
-  const BalancesScreen({
-    super.key,
-    required this.api,
-    required this.role,
-    this.initialTerm,
-  });
+class BalancesScreen extends StatelessWidget {
+  const BalancesScreen({super.key, required this.api, required this.role, this.initialTerm});
   final StockApi api;
   final String role;
   final String? initialTerm;
-  @override
-  State<BalancesScreen> createState() => _BalancesScreenState();
-}
-
-class _BalancesScreenState extends State<BalancesScreen> {
-  final search = TextEditingController();
-  static const pageSize = 50;
-  final rows = <Map<String, dynamic>>[];
-  int request = 0, offset = 0;
-  String appliedTerm = '';
-  bool busy = true;
-  bool hasMore = false, paging = false;
-  String? error;
-  @override
-  void initState() {
-    super.initState();
-    search.text = widget.initialTerm ?? '';
-    load();
-  }
 
   @override
-  void dispose() {
-    search.dispose();
-    super.dispose();
-  }
-
-  Future<void> load({bool append = false}) async {
-    if (append && (busy || paging || !hasMore)) return;
-    final term = search.text.trim();
-    final more = append && term == appliedTerm;
-    final start = more ? offset : 0;
-    final current = ++request;
-    setState(() {
-      busy = !more;
-      paging = more;
-      error = null;
-    });
-    try {
-      final result = await widget.api.call(
-        'inventory.balances',
-        input: {'term': term, 'limit': pageSize, 'offset': start},
-      ) as List;
-      if (!mounted || current != request) return;
-      final page = result.map((r) => Map<String, dynamic>.from(r as Map)).toList();
-      if (!more) rows.clear();
-      final known = rows.map((row) => row['id']).toSet();
-      final before = rows.length;
-      for (final row in page) {
-        if (row['id'] == null || known.add(row['id'])) rows.add(row);
-      }
-      hasMore = page.length == pageSize && rows.length > before;
-      offset = start + page.length;
-      appliedTerm = term;
-    } catch (e) {
-      if (!mounted || current != request) return;
-      if (!more) rows.clear();
-      error = e.toString();
-    }
-    if (mounted && current == request) setState(() => busy = paging = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        AppStrings.of(context)['stockTitle'],
-        style: TextStyle(fontWeight: FontWeight.w800),
-      ),
-      actions: [
-        CatalogButton(api: widget.api, edit: widget.role != 'viewer'),
-        IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
-      ],
-    ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
-          child: TextField(
-            controller: search,
-            textInputAction: TextInputAction.search,
-            maxLength: 100,
-            onSubmitted: (_) => load(),
-            decoration: InputDecoration(
-              counterText: '',
-              hintText: AppStrings.of(context)['searchPlaceholder'],
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                onPressed: load,
-                icon: const Icon(Icons.arrow_forward),
-              ),
-            ),
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return StockBalancesScreen(
+      api: api,
+      role: role,
+      initialTerm: initialTerm,
+      onOpenMovement: () => Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => MovementScreen(api: api, initialAction: 'opening'),
+      )),
+      onOpenCatalog: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Catalog(api, false),
+      )),
+      actions: (sheetContext, b) => [
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => LabelPrintDialog(api: api, balance: b),
           ),
+          icon: const Icon(Icons.qr_code_2),
+          label: Text(s['printLabel']),
         ),
-        Expanded(
-          child: busy
-              ? const Center(child: CircularProgressIndicator())
-              : error != null && rows.isEmpty
-              ? _errorCard(error!, load)
-              : rows.isEmpty
-              ? SingleChildScrollView(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _Empty(
-                          icon: Icons.inventory_2_outlined,
-                          text: AppStrings.of(context)['noStock'],
-                        ),
-                        Text(
-                          AppStrings.of(context)[appliedTerm.isEmpty ? 'noStockHelp' : 'stockNoMatch'],
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 12,
-                            height: 1.45,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        FilledButton.icon(
-                          onPressed: widget.role == 'viewer'
-                              ? null
-                              : () async {
-                                  final saved = await Navigator.of(context)
-                                      .push<bool>(
-                                        MaterialPageRoute(
-                                          builder: (_) => MovementScreen(
-                                            api: widget.api,
-                                            initialAction: 'opening',
-                                          ),
-                                        ),
-                                      );
-                                  if (saved == true && mounted) load();
-                                },
-                          icon: const Icon(Icons.playlist_add_check_rounded),
-                          label: Text(
-                            AppStrings.of(context)['addOpeningStock'],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => Catalog(widget.api, false),
-                            ),
-                          ),
-                          icon: const Icon(Icons.search),
-                          label: Text(AppStrings.of(context)['browseCatalog']),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: load,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: rows.length + (hasMore ? 1 : 0),
-                    separatorBuilder: (_, _) => const SizedBox(height: 7),
-                    itemBuilder: (_, i) {
-                      if (i < rows.length) return _balanceTile(context, rows[i], widget.api);
-                      if (paging) return const Center(child: CircularProgressIndicator());
-                      if (error != null) return _errorCard(error!, () => load(append: true));
-                      return OutlinedButton.icon(
-                        icon: const Icon(Icons.expand_more),
-                        label: Text(AppStrings.of(context)['loadMoreStock']),
-                        onPressed: () => load(append: true),
-                      );
-                    },
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () async {
+            Navigator.of(sheetContext).pop();
+            try {
+              final result = await api.call(
+                'products.detail',
+                input: {'code': b['code']},
+              ) as Map?;
+              final product = result?['product'];
+              if (!context.mounted || product is! Map) return;
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProductPage(
+                    api,
+                    false,
+                    Map<String, dynamic>.from(product),
                   ),
                 ),
+              );
+            } catch (e) {
+              if (context.mounted) _toast(context, e.toString());
+            }
+          },
+          icon: const Icon(Icons.open_in_new),
+          label: Text(s['productDetails']),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class MovementScreen extends StatefulWidget {
@@ -2052,8 +1928,9 @@ class _MovementScreenState extends State<MovementScreen> {
         _SectionTitle(AppStrings.of(context)['operation']),
         DropdownButtonFormField<String>(
           initialValue: action,
+          isExpanded: true,
           items: _localizedActionLabels(AppStrings.of(context)).entries
-              .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+              .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis)))
               .toList(),
           onChanged: (v) => setState(() {
             action = v ?? action;
@@ -2241,6 +2118,7 @@ class _MovementScreenState extends State<MovementScreen> {
     ];
     return DropdownButtonFormField<String?>(
       key: ValueKey((action, label)),
+      isExpanded: true,
       initialValue: value,
       items: items,
       onChanged: changed,
@@ -2434,68 +2312,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
         style: TextStyle(fontWeight: FontWeight.w800),
       ),
     ),
-    body: Column(
-      children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-              color: _navy,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  MobileScanner(
-                    key: ObjectKey(controller),
-                    controller: controller,
-                    onDetect: (capture) {
-                      if (handled) return;
-                      final value = capture.barcodes.firstOrNull?.rawValue;
-                      if (value != null && value.isNotEmpty) {
-                        handled = true;
-                        HapticFeedback.selectionClick();
-                        widget.onFound(value);
-                      }
-                    },
-                  ),
-                  IgnorePointer(
-                    child: Container(
-                      width: 250,
-                      height: 170,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.white, width: 2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                  ),
-                  const Positioned(
-                    left: 18,
-                    right: 18,
-                    bottom: 22,
-                    child: Text(
-                      'QR  •  DataMatrix  •  Code 128',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
-          child: Text(
-            AppStrings.of(context)['scannerHint'],
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _muted, height: 1.4),
-          ),
-        ),
-      ],
+    body: StockScannerScreen(
+      key: ObjectKey(controller),
+      controller: controller,
+      onFound: (value) {
+        if (handled) return;
+        handled = true;
+        HapticFeedback.selectionClick();
+        widget.onFound(value);
+      },
     ),
   );
 }
@@ -3331,309 +3156,6 @@ Widget _movementTile(BuildContext context, Map<String, dynamic> m) {
   );
 }
 
-Widget _balanceTile(
-  BuildContext context,
-  Map<String, dynamic> b,
-  StockApi api,
-) => Card(
-  child: ListTile(
-    onTap: () => _showBalanceDetails(context, b, api),
-    leading: _InventoryThumbnail(api: api, imageKey: b['imageKey']?.toString()),
-    title: Text(
-      "${b['code'] ?? ''} · ${_productName({'nameFr': b['nameFr'], 'nameTr': b['name'], 'nameEn': b['nameEn'], 'nameUk': b['nameUk']}, Localizations.localeOf(context).languageCode)}",
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontWeight: FontWeight.w700),
-    ),
-    subtitle: Text(
-      [
-        if (b['locationCode'] != null)
-          [b['locationCode'], b['locationName']].whereType<String>().join(' · ')
-        else
-          "${AppStrings.of(context)['location']} · ${AppStrings.of(context)['notSpecified']}",
-        if (b['serialCode'] != null) "${AppStrings.of(context)['serialNumber']} ${b['serialCode']}",
-        if (b['lotCode'] != null) "${AppStrings.of(context)['lotNumber']} ${b['lotCode']}",
-      ].join('  •  '),
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
-    ),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${b['quantity']}',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: _navy,
-              ),
-            ),
-            Text(AppStrings.of(context)['pcs'], style: const TextStyle(fontSize: 10, color: _muted)),
-          ],
-        ),
-        IconButton(
-          tooltip: AppStrings.of(context)['printLabel'],
-          visualDensity: VisualDensity.compact,
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (_) => LabelPrintDialog(api: api, balance: b),
-          ),
-          icon: const Icon(Icons.qr_code_2, size: 18),
-        ),
-      ],
-    ),
-  ),
-);
-
-void _showBalanceDetails(
-  BuildContext context,
-  Map<String, dynamic> b,
-  StockApi api,
-) {
-  final s = AppStrings.of(context);
-  final locale = Localizations.localeOf(context).languageCode;
-  final name = _productName({
-    'nameFr': b['nameFr'],
-    'nameTr': b['name'],
-    'nameEn': b['nameEn'],
-    'nameUk': b['nameUk'],
-  }, locale);
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              name,
-              style: Theme.of(sheetContext).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            _InventoryProductImage(
-              api: api,
-              imageKey: b['imageKey']?.toString(),
-              height: 240,
-            ),
-            const SizedBox(height: 14),
-            _detailLine(s['productCode'], b['code']),
-            _detailLine(s['stockCode'], b['stockCode']),
-            _detailLine(s['barcode'], b['barcode']),
-            _detailLine('NSN', b['nsn']),
-            _detailLine('P/N', b['partNumber']),
-            _detailLine(s['platform'], b['platform']),
-            _detailLine(s['family'], b['category']),
-            _detailLine(s['material'], b['material']),
-            _detailLine(s['quantity'], '${b['quantity']} ${s['pieces']}'),
-            _detailLine(s['lotNumber'], b['lotCode']),
-            _detailLine(s['serialNumber'], b['serialCode']),
-            _detailLine(
-              s['location'],
-              [
-                b['locationCode'],
-                b['locationName'],
-              ].where((v) => v != null && '$v'.isNotEmpty).join(' · '),
-            ),
-            _detailLine(
-              s['lastUpdated'],
-              b['updatedAt'] == null ? null : _date(b['updatedAt']),
-            ),
-            if (_localizedProductText(b, locale).isNotEmpty) ...[
-              const Divider(height: 22),
-              Text(
-                s['productDescription'],
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                _localizedProductText(b, locale),
-                style: const TextStyle(color: _muted, height: 1.45),
-              ),
-            ],
-            if (b['attributes'] is List &&
-                (b['attributes'] as List).isNotEmpty) ...[
-              const Divider(height: 22),
-              Text(
-                s['technicalData'],
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 4),
-              for (final attribute in b['attributes'] as List)
-                if (attribute is Map)
-                  _detailLine(
-                    attribute['label']?.toString() ?? '',
-                    attribute['value'],
-                  ),
-            ],
-            if (b['alternates'] is List && (b['alternates'] as List).isNotEmpty)
-              _detailLine(
-                s['alternateCodes'],
-                (b['alternates'] as List).join(' · '),
-              ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => LabelPrintDialog(api: api, balance: b),
-              ),
-              icon: const Icon(Icons.qr_code_2),
-              label: Text(s['printLabel']),
-            ),
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              onPressed: () async {
-                Navigator.of(sheetContext).pop();
-                try {
-                  final result = await api.call(
-                    'products.detail',
-                    input: {'code': b['code']},
-                  ) as Map?;
-                  final product = result?['product'];
-                  if (!context.mounted || product is! Map) return;
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ProductPage(
-                        api,
-                        false,
-                        Map<String, dynamic>.from(product),
-                      ),
-                    ),
-                  );
-                } catch (e) {
-                  if (context.mounted) _toast(context, e.toString());
-                }
-              },
-              icon: const Icon(Icons.open_in_new),
-              label: Text(s['productDetails']),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-String _localizedProductText(Map<String, dynamic> product, String locale) =>
-    (product['spec${locale[0].toUpperCase()}${locale.substring(1)}'] ??
-            product['specEn'] ??
-            product['specTr'] ??
-            product['specFr'] ??
-            '')
-        .toString();
-
-Widget _detailLine(String label, Object? value) {
-  final text = value?.toString().trim() ?? '';
-  if (text.isEmpty) return const SizedBox.shrink();
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 7),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 116,
-          child: Text(
-            label,
-            style: const TextStyle(color: _muted, fontSize: 12),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _InventoryThumbnail extends StatelessWidget {
-  const _InventoryThumbnail({required this.api, this.imageKey});
-  final StockApi api;
-  final String? imageKey;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 54,
-    height: 54,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: imageKey == null || imageKey!.isEmpty
-          ? const _InventoryImageFallback()
-          : Image.network(
-              api.absoluteUrl(imageKey!),
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const _InventoryImageFallback(),
-            ),
-    ),
-  );
-}
-
-class _InventoryProductImage extends StatelessWidget {
-  const _InventoryProductImage({
-    required this.api,
-    required this.imageKey,
-    required this.height,
-  });
-  final StockApi api;
-  final String? imageKey;
-  final double height;
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(18),
-    child: Container(
-      height: height,
-      color: const Color(0xFFEAF2FC),
-      alignment: Alignment.center,
-      child: imageKey == null || imageKey!.isEmpty
-          ? const _InventoryImageFallback(iconSize: 44)
-          : InteractiveViewer(
-              minScale: 1,
-              maxScale: 5,
-              child: Image.network(
-                api.absoluteUrl(imageKey!),
-                fit: BoxFit.contain,
-                width: double.infinity,
-                height: height,
-                errorBuilder: (_, _, _) =>
-                    const _InventoryImageFallback(iconSize: 44),
-              ),
-            ),
-    ),
-  );
-}
-
-class _InventoryImageFallback extends StatelessWidget {
-  const _InventoryImageFallback({this.iconSize = 25});
-  final double iconSize;
-  @override
-  Widget build(BuildContext context) => Container(
-    color: const Color(0xFFEAF2FC),
-    alignment: Alignment.center,
-    child: Icon(
-      Icons.precision_manufacturing_outlined,
-      color: _blue,
-      size: iconSize,
-    ),
-  );
-}
-
 Widget _errorCard(String error, VoidCallback retry) => Card(
   color: const Color(0xFFFFF3F0),
   child: Padding(
@@ -3699,11 +3221,14 @@ String _date(dynamic v) {
   if (v == null) return '';
   try {
     final d = DateTime.parse(v.toString()).toLocal();
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   } catch (_) {
     return '';
   }
 }
+
+String _statusLabel(AppStrings strings, dynamic status) =>
+    strings[status?.toString() ?? ''];
 
 String _roleLabel(String role) => switch (role) {
   'manager' => 'Responsable',
@@ -4283,7 +3808,7 @@ class _ClientHomeState extends State<ClientHome> {
                     ),
                   ),
                   Text(
-                    '${s['orderStatus']}: ${s[detail['status']?.toString() ?? '']}',
+                    '${s['orderStatus']}: ${_statusLabel(s, detail['status'])}',
                     style: const TextStyle(color: _muted),
                   ),
                   const Divider(height: 28),
@@ -4372,13 +3897,13 @@ class _ClientHomeState extends State<ClientHome> {
                         Icons.check_circle_outline,
                         color: _blue,
                       ),
-                      title: Text('${s[event['status']?.toString() ?? '']}'),
+                      title: Text(_statusLabel(s, event['status'])),
                       subtitle: Text(
                         '${event['note'] ?? ''} · ${_date(event['createdAt'])}',
                       ),
                     ),
                   ),
-                  if (events.isEmpty) Text('${s[detail['status']?.toString() ?? '']}'),
+                  if (events.isEmpty) Text(_statusLabel(s, detail['status'])),
                 ],
               ),
             ),
@@ -4596,6 +4121,16 @@ class _ClientHomeState extends State<ClientHome> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'logout') widget.onLogout();
+              if (v == 'distributor') {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DistributorProfileScreen(
+                      api: widget.api,
+                      user: widget.user,
+                    ),
+                  ),
+                );
+              }
               if (v == 'version') {
                 final s = AppStrings.of(context);
                 showAboutDialog(
@@ -4609,6 +4144,10 @@ class _ClientHomeState extends State<ClientHome> {
               }
             },
             itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'distributor',
+                child: Text(distributorMenuLabel(AppStrings.of(context).locale)),
+              ),
               PopupMenuItem(value: 'version', child: Text(s['appVersion'])),
               PopupMenuItem(value: 'logout', child: Text(s['logout'])),
             ],
@@ -4781,7 +4320,7 @@ class _ClientHomeState extends State<ClientHome> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
-                    '${s['orderStatus']}: ${s[order['status']?.toString() ?? '']} · ${_date(order['createdAt'])}',
+                    '${s['orderStatus']}: ${_statusLabel(s, order['status'])} · ${_date(order['createdAt'])}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                 ),

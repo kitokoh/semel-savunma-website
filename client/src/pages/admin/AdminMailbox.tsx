@@ -3,7 +3,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { localAvailability, localReply } from "./browserMailAI";
-import { applyMailTemplate, mailboxUi, signedBody } from "./mailbox-compose";
+import { applyMailTemplate, forwardAttachmentState, forwardBlockReason, forwardCopy, forwardedMessage, forwardSubject, mailboxUi, signedBody, type ForwardableAttachment, type MailboxForwardCopy } from "./mailbox-compose";
 import { communicationModels, getCommunicationTemplate } from "@shared/admin-communication";
 import { MailboxSignatureEditor, MailboxSignatureForDraft, signatureCopy, useMailboxSignature } from "./MailboxSignature";
 import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
@@ -19,7 +19,7 @@ import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { filterMailboxPage, MailboxPageFilter } from "./MailboxPageFilter";
 import { MailboxContacts } from "./MailboxContacts";
 import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
-import { attachmentErrorCode, type AttachmentIssue } from "@shared/mailboxAttachments";
+import { attachmentErrorCode, attachmentIssueForFiles, type AttachmentIssue } from "@shared/mailboxAttachments";
 
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const plain = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
@@ -27,7 +27,8 @@ const primary = "btn btn--sm btn--primary disabled:opacity-40";
 const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-3 sm:p-4";
 type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
-type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[] };
+type ForwardSource = { attachments: ForwardableAttachment[]; limited: boolean };
+type Draft = { forwardSource?:ForwardSource; to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[]; sourceId?:string; forwarded?:{index:number; file:File}[] };
 
 const actionStripCopy = {
   fr: { label: "Actions rapides", draft: "Brouillon en cours", sends: "Envois & erreurs", reminders: "Rappels", reviews: "Invitations aux avis", newsletter: "Newsletter" },
@@ -78,6 +79,9 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   const [attachmentError,setAttachmentError] = useState(false);
   const [attachmentSelectionIssue,setAttachmentSelectionIssue] = useState<AttachmentIssue>();
   const preparingFiles = useRef(false);
+  // Dernier brouillon connu : une piece jointe reprise est ajoutee a partir de
+  // cet etat, jamais d'une capture perimee du rendu.
+  const draftRef = useRef<Draft | undefined>(undefined);
   const cloud = cloudDraftCopy[locale];
   const search = useSearch();
   const contacts = new URLSearchParams(search).get("tab") === "contacts";
@@ -91,6 +95,7 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   const [pages,setPages] = useState<string[]>([]);
   const [pane,setPane] = useState<MailboxPane>("list");
   const [draft,edit] = useState<Draft>();
+  draftRef.current = draft;
   const [notice,notify] = useState("");
   const list = trpc.mailbox.list.useQuery({account,folder,after:pages.at(-1)},
     {enabled:!!ready && !contacts,retry:false,refetchInterval:60000,gcTime:0});
@@ -162,11 +167,24 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   const bodyToSend = draft ? signedBody(draft.body,draft.withSignature ? draft.signatureText : "") : "";
   const page = list.data?.data;
   const visible = page ? filterMailboxPage(page, filter, locale) : undefined;
+  // Pieces jointes du message d'origine, relevees avant confirmation : une
+  // piece que le lecteur ne peut pas ouvrir est nommee, jamais abandonnee en
+  // silence, et rien ne part sans que l'utilisateur l'ait vue. Tant que le
+  // message n'est pas relu, on ne conclut pas qu'il n'y a rien a joindre.
+  const forwardState = draft?.sourceId
+    ? draft.forwardSource
+      ? forwardAttachmentState(draft.forwardSource.attachments, draft.forwardSource.limited)
+      : { carried: [], unavailable: [], limited: false, pending: true }
+    : { carried: [], unavailable: [], limited: false, pending: false };
+  const forwardNotice = draft?.sourceId && !forwardState.pending ? forwardBlockReason(forwardState, forwardCopy[locale]) : "";
+  const forwardBlocked = !!draft?.sourceId && forwardState.unavailable.length > 0;
+  const forwardUnchecked = !!draft?.sourceId && !draft.forwardSource;
   function resetSuggestion() {
     setDraftLanguage(undefined);
     setNotes(""); setExternalConsent(false); browserAI.reset(); serverAI.reset(); externalAI.reset();
   }
   const utils = trpc.useUtils();
+  const downloadAttachment = trpc.mailbox.downloadAttachment.useMutation({retry:false,gcTime:0});
   const send = trpc.mailbox.send.useMutation({retry:false,gcTime:0,onSuccess:()=>{
     edit(undefined); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); select(undefined); setPane("list"); setPages([]); setFolder("sent");
     focusReturn.current = undefined;
@@ -184,23 +202,48 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
     edit(undefined); setAttachmentError(false); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(undefined); setPane("list"); notify("");
     return true;
   }
-  function compose(reply:boolean, body = "", trigger?: HTMLElement) {
+  function compose(mode:"new"|"reply"|"forward", body = "", trigger?: HTMLElement) {
     if (!leave()) return;
     const subject = selected?.subject || "";
+    const received = read.data?.body ?? "";
+    const reply = mode === "reply";
+    const forward = mode === "forward";
     if (trigger) focusReturn.current = trigger;
     setSignatureOpen(false);
     setPane("composer");
     focusNext.current = "work";
-    edit({to:reply ? read.data?.reply || "" : "",subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject) : "",
-      body,nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
-      withSignature:!!signature.current.text,signatureText:signature.current.text,files:[]});
+    // Le transfert conserve l'objet, l'expediteur, la date et le corps
+    // d'origine. Le bloc est construit en texte : aucune balise du message
+    // d'origine n'est reprise, et le destinataire reste a saisir.
+    const header = forward ? forwardedMessage({
+      from: selected?.from ?? "",
+      date: selected ? new Date(selected.created_at).toLocaleString(locale) : "",
+      subject,
+      body: received,
+    }, forwardCopy[locale] as MailboxForwardCopy) : "";
+    edit({
+      to:reply ? read.data?.reply || "" : "",
+      subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject)
+        : forward ? forwardSubject(subject) : "",
+      body:forward ? (body ? body+"\n\n"+header : header) : body,
+      nonce:crypto.randomUUID(),
+      messageId:reply?read.data?.messageId:undefined,
+      withSignature:!!signature.current.text,signatureText:signature.current.text,files:[],
+      sourceId:forward && selected ? selected.id : undefined,
+      // Opening the composer closes the reader. Keep the exact attachment
+      // metadata in this draft, independent of the reader's query lifetime.
+      forwardSource:forward && read.data
+        ? { attachments:read.data.attachments ?? [], limited:!!read.data.attachmentsLimited }
+        : undefined,
+      forwarded:[],
+    });
   }
   function update(value:Partial<Draft>) {
     if (draft) edit({...draft,...value,nonce:crypto.randomUUID()});
     send.reset();
   }
   async function submitDraft() {
-    if (!draft || remote || busy || preparingFiles.current || attachmentSelectionIssue || bodyToSend.length > 50000) return;
+    if (!draft || remote || busy || preparingFiles.current || attachmentSelectionIssue || forwardBlocked || forwardUnchecked || bodyToSend.length > 50000) return;
     preparingFiles.current = true;
     setAttachmentError(false);
     setEncodingFiles(true);
@@ -240,6 +283,45 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
     select(undefined);
     setPane("composer");
   }
+  // Une piece jointe du message d'origine est reprise avec le transfert
+  // seulement si elle a ete lue et verifiee. Les autres sont signalees.
+  async function attachForwarded(index: number) {
+    if (!draft || remote || busy || preparingFiles.current || forwardBlocked || !draft.sourceId) return;
+    if (draft.forwarded?.some(source => source.index === index)) return;
+    const file = forwardState.carried.find(entry => entry.index === index);
+    if (!file || !file.sha256) return;
+    const issue = attachmentIssueForFiles([...draft.files, file]);
+    if (issue) { setAttachmentSelectionIssue(issue); return; }
+    const origin = draft.nonce;
+    preparingFiles.current = true;
+    setAttachmentError(false);
+    setEncodingFiles(true);
+    try {
+      const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+        downloadAttachment.mutate({account, folder, id: draft.sourceId!, selected: {...file, sha256: file.sha256!}},
+          {onSuccess: data => {
+            try {
+              const binary = atob(data.base64);
+              const out = new Uint8Array(binary.length);
+              for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+              resolve(out.buffer as ArrayBuffer);
+            } catch { reject(new Error("attachment unavailable")); }
+          }, onError: () => reject(new Error("attachment unavailable"))});
+      });
+      // Le brouillon n'est modifie que s'il est encore celui qui a demande la
+      // piece : on repart de l'etat courant, jamais d'une capture perimee, et
+      // un transfert quitte pendant l'attente n'est pas ranime.
+      const current = draftRef.current;
+      if (!current || current.nonce !== origin) return;
+      const picked = new File([bytes], file.name, {type: file.mime as string});
+      setAttachmentError(false);
+      send.reset();
+      setAttachmentSelectionIssue(undefined);
+      edit({...current, nonce: crypto.randomUUID(), files: [...current.files, picked],
+        forwarded: [...(current.forwarded ?? []), { index: file.index, file: picked }]});
+    } catch { setAttachmentError(true); }
+    finally { preparingFiles.current = false; setEncodingFiles(false); }
+  }
   const showNavigation = contacts || view === "list";
   const toolbar = showNavigation ? "flex" : "hidden lg:flex";
   return <CommunicationFrame embedded={embedded} active={contacts ? "contacts" : "mailbox"}>
@@ -265,7 +347,7 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
         {!remote && owner && <button ref={signatureTrigger} type="button" className={plain} aria-expanded={signatureOpen}
           aria-controls={signatureId} onClick={event=>signatureOpen ? closeSignature() : openSignature(event.currentTarget)}>{signatureCopy[locale][0]}</button>}
         {view !== "composer" && <button type="button" className={primary} disabled={busy || remote || (!draft && !ready)}
-          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose(false, "", event.currentTarget)}>
+          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose("new", "", event.currentTarget)}>
           <PenLine size={15} aria-hidden="true"/>{draft ? nav.resume : c.write}
         </button>}
         <Link className="text-xs text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
@@ -422,16 +504,34 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
             toggle={withSignature=>update({withSignature,signatureText:draft.signatureText || signature.current.text})}
             useLatest={()=>update({withSignature:true,signatureText:signature.current.text})}
             manage={openSignature} />}
+          {draft.sourceId && (forwardState.pending || forwardState.carried.length > 0 || forwardState.limited || forwardState.unavailable.length > 0) &&
+            <section className="rounded border border-paper/15 px-3 py-2" aria-label={forwardCopy[locale].attachments}>
+              <h3 className="text-sm font-semibold">{forwardCopy[locale].attachments}</h3>
+              <p className="mt-1 text-xs text-paper/75">{u.forwardAttachmentsHelp}</p>
+              {forwardState.pending && <p role="status" className="mt-1 text-xs text-paper/70">{u.forwardPending}</p>}
+              {forwardNotice && <p role="alert" className="mt-2 text-sm text-amber-200">{forwardNotice}{" "}
+                {forwardBlocked && <span>{forwardCopy[locale].blocked}</span>}</p>}
+              {forwardBlocked && <button type="button" className={plain + " mt-2"} disabled={busy} onClick={leave}>{u.forwardCancel}</button>}
+              <ul className="mt-1 divide-y divide-paper/15">
+                {forwardState.carried.map(file=><li key={file.index} className="flex items-center justify-between gap-2 py-1">
+                  <span className="min-w-0 truncate text-sm" dir="ltr">{file.name} · {Math.ceil(file.size/1024)} KiB</span>
+                  {draft.forwarded?.some(source => source.index === file.index)
+                    ? <span className="text-xs text-paper/70">{attachmentsText.selected}</span>
+                    : <button type="button" className={plain} disabled={busy || forwardBlocked}
+                        onClick={()=>void attachForwarded(file.index)}>{u.forwardAttach}</button>}
+                </li>)}
+              </ul>
+            </section>}
           <MailboxAttachmentPicker files={draft.files} issue={attachmentSelectionIssue}
             onIssue={issue=>{setAttachmentSelectionIssue(issue);setAttachmentError(false);send.reset();}}
-            change={files=>{setAttachmentError(false);update({files});}} />
+            change={files=>{setAttachmentError(false);update({files,forwarded:draft.forwarded?.filter(source => files.includes(source.file))});}} />
         </fieldset>
         {bodyToSend.length > 50000 && <p role="alert" className="text-amber-200">{u.tooLong}</p>}
         {encodingFiles && <p role="status" className="text-sm text-paper/75">{attachmentsText.preparing}</p>}
         {rejectedAttachment ? <p role="alert" className="text-amber-200">{attachmentIssueMessage(locale,rejectedAttachment)}</p>
           : attachmentError ? <p role="alert" className="text-amber-200">{attachmentsText.invalid}</p>
             : send.error && <p role="alert">{attachmentsText.unknown}</p>}
-        <button type="submit" className={primary} disabled={busy || !!attachmentSelectionIssue || bodyToSend.length > 50000 || !draft.body.trim() || !draft.subject.trim()}>{send.isPending?t("adm.loading"):c.send}</button>
+        <button type="submit" className={primary} disabled={busy || !!attachmentSelectionIssue || forwardBlocked || forwardUnchecked || bodyToSend.length > 50000 || !draft.body.trim() || !draft.subject.trim()}>{send.isPending?t("adm.loading"):c.send}</button>
         <button type="button" className={plain} disabled={busy}
           onClick={()=>{if(leave()) focusNext.current="list";}}>{c.close}</button>
       </form> : view === "reader" && selected ? <article aria-labelledby={workId} className={card+" space-y-4 [overflow-wrap:anywhere]"}>
@@ -443,11 +543,14 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
         {read.isError && <MailboxIssue text={nav.read} locale={locale}
           pending={read.isFetching} retry={()=>void read.refetch()} />}
         {!read.isError && read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
-          {folder==="inbox" && !remote && <button className={primary} onClick={()=>compose(true)}>{c.reply}</button>}
+          {folder==="inbox" && !remote && <div className="flex flex-wrap gap-2">
+            <button className={primary} onClick={()=>compose("reply")}>{c.reply}</button>
+            <button className={plain} onClick={()=>compose("forward")}>{c.forward}</button>
+          </div>}
           {!remote && <MailboxAttachmentList key={account+"/"+folder+"/"+id} items={read.data.attachments}
             limited={read.data.attachmentsLimited} account={account} folder={folder} id={id} />}
           {!remote && <LocalMailboxContextPanel key={account+"/"+folder+"/"+id+"/"+locale} body={read.data.body}
-            onReply={folder==="inbox" ? body=>compose(true,body) : undefined}/>}</>}
+            onReply={folder==="inbox" ? body=>compose("reply",body) : undefined}/>}</>}
       </article> : <div className={card+" hidden text-sm text-paper/60 lg:block"}>{c.pick}</div>}
     </div>
     </>}

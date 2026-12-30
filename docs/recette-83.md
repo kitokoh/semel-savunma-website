@@ -60,3 +60,27 @@ Le test ne couvre pas l’application Gmail ni la remise par un fournisseur rée
 Pour établir la cause d’une inversion, comparer la boîte active, l’adresse
 d’envoi choisie, le compte SMTP associé et les en-têtes du message remis sur
 une boîte de test autorisée. Ne publier ni mot de passe ni journal nominatif.
+
+## Bascule après reconnexion (lot K)
+`scripts/test_mail_identity_switch.py`,
+`test_bascule_identite_garde_expediteur_enveloppe_reponse_transfert_envoyes_pieces_apres_reconnexion`,
+sur deux boîtes fictives `contact` (ancienne identité) et `info` (nouvelle) et
+un relais SMTP simulé (`mail_bridge.Relay` remplacé par un mock ; aucun socket
+ouvert, aucun courriel) :
+
+| Étape | Vérifié |
+|---|---|
+| Message reçu | `client-fictif@example.test` écrit à `contact@…` ; `from`, `reply_to` et `message_id` lus sur l'en-tête |
+| Réponse, ancienne boîte | `From: SEMEL Savunma <contact@semelsavunma.com.tr>`, `from_addr` = `contact@…`, `In-Reply-To` = `Message-ID` reçu |
+| Réponse, nouvelle boîte | même fil traité par `info` : `From` et `from_addr` = `info@…`, `In-Reply-To` conservé, aucun `Reply-To` posé par le pont |
+| Transfert | depuis `info` vers un tiers fictif, pièce PDF fictive dans le même message, `from_addr` = `info@…` |
+| Reconnexion | base du pont fermée puis rouverte avant toutes les relectures |
+| Envoyés après reconnexion | `contact` ne voit que sa ligne (`to` = client), `info` les siennes (`to` = client et tiers), aucun identifiant commun |
+| Pièce jointe après reconnexion | retrouvée par `read` et `downloadAttachment` sur la seule boîte émettrice (nom, taille, mime, octets) ; `downloadAttachment` refusé depuis l'autre compte |
+| Boîtes | le message reçu reste dans la seule boîte qui l'a reçu |
+
+Exécution depuis la racine du dépôt avec des boîtes fictives et un SMTP simulé.
+
+~~~sh
+python -B -m unittest discover -s scripts -p test_mail_identity_switch.py
+~~~

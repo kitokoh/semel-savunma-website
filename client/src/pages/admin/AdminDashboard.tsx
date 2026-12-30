@@ -266,7 +266,7 @@ export function adminDrawerTabTarget(length: number, position: number, backward:
   return undefined;
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = false }: { children: React.ReactNode; readOnlyNotice?: boolean; lightWorkspace?: boolean }) {
   const { t, locale } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
@@ -287,6 +287,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const desktopMenuLabel = desktopMenuCopy[locale][desktopNavOpen ? "hide" : "show"];
   const [hideDesktopTooltip, setHideDesktopTooltip] = useState(false);
   const showAdminNav = user?.role === "admin";
+  // Un rôle magasin (viewer, operator, manager) n'ouvre jamais l'administration :
+  // l'écran le dit et ne propose que la consultation, le serveur refusant les écritures.
+  const readOnlyShell = readOnlyNotice && !!user && !showAdminNav;
   const adminLabels = trpc.adminInterfaceLabels.labels.useQuery({ locale }, {
     enabled: showAdminNav, retry: false, staleTime: 30_000,
   });
@@ -446,8 +449,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <div className="mx-auto max-w-[1700px] px-3 py-3 sm:px-5 lg:px-8 lg:py-5">
+          {readOnlyShell && <p role="note" data-admin-readonly="true"
+            className="mb-3 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs font-medium leading-snug text-amber-900 sm:px-4">
+            <span className="font-semibold">{t("adm.readOnly")}</span>{" — "}{t("adm.readOnlyHint")}
+          </p>}
           <section id={pageContentId} ref={pageContent} tabIndex={-1} aria-labelledby={pageHeadingId}
-            className="min-h-[65vh] scroll-mt-24 rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5 lg:rounded-[1.35rem] lg:p-7">
+            className={lightWorkspace
+              ? "min-h-[65vh] scroll-mt-24 text-slate-900 focus-visible:outline-2 focus-visible:outline-brand"
+              : "min-h-[65vh] scroll-mt-24 rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5 lg:rounded-[1.35rem] lg:p-7"}>
             {children}
           </section>
         </div>
@@ -492,7 +501,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 export function NotAdmin() {
   const { t } = useI18n();
   return (
-    <AdminShell>
+    <AdminShell readOnlyNotice={false}>
       <div className="border border-paper/20 bg-steel p-8 text-center">
         <h2 className="font-display text-xl font-semibold text-paper">{t("adm.notAdmin")}</h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-paper/60">{t("adm.notAdminHint")}</p>

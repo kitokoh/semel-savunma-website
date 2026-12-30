@@ -77,6 +77,21 @@ valide jusqu'à son expiration (30 jours). Il n'existe ni table de sessions ni
 liste de révocation. C'est un constat, pas une correction : le lot interdit de
 modifier le serveur.
 
+### Constat de révocation de jeton (lot D, preuve `server/session-revocation-128.test.ts`)
+
+Le test `server/session-revocation-128.test.ts` (lot D, commit `33a225c1`)
+simule deux sessions actives — A, administratrice (`users.role = admin`) ; B,
+cliente (`users.role = user`) — et rejoue le contexte à chaque requête comme
+`createContext` (`authProvider().getSession(c)`), sans base réelle ni compte
+réel. Ce qu'il établit, et ce qu'il ne peut pas établir :
+
+| Ce qui est révoqué | Preuve | Requête suivante |
+| --- | --- | --- |
+| Rôle administrateur de A (`users.role` passe à `user`) | `getSession` relit la ligne `users` ; le JWT ne porte pas le rôle | `admin.users`, `admin.privileges`, `admin.analytics`, `admin.audit` → `FORBIDDEN`, aucune lecture en base (`listUsersAdmin`, `getAdminAnalytics`, `listAudit` non appelés) |
+| Droit magasin (`inventory_access` sans rôle pour A, plus de `manager` implicite) | `inventoryRoleForUser` relit à chaque appel | `inventory.balances`, `movements`, `access`, `grantAccess`, `revokeAccess`, `record` → `FORBIDDEN`, sans lecture ni écriture |
+| Droit magasin retiré à B entre deux requêtes (`operator` → aucun) | même contrôle, sans toucher au rôle de compte | `inventory.me` répond `operator`, puis `inventory.balances` → `FORBIDDEN` |
+| Session dont le jeton n'est plus reconnu (`getSession` → `null`) | jeton expiré, falsifié ou signé avec une autre clé | `UNAUTHORIZED` sur `orders.mine`, `admin.users`, `inventory.balances`, sans lecture |
+
 ## 5. Absence de fuite des identifiants
 
 - `toSessionUser` retire `password_hash` avant que la session n'atteigne les
@@ -86,13 +101,14 @@ modifier le serveur.
 - Aucun secret (`SUPER_ADMIN_ID`, `JWT_SECRET`, chaîne de connexion) n'est
   renvoyé par une procédure ni journalisé dans les preuves.
 
-## 5 bis. Constats du test (comportement réel, non corrigé)
+## 5 bis. Contrôles distincts lors du changement de rôle
 
-- `admin.setUserRole` sur le super-administrateur renvoie `BAD_REQUEST` et non
-  `FORBIDDEN` : la garde « dernier administrateur » (compteur d'administrateurs)
-  est évaluée avant la garde « super-administrateur ». Dans les deux cas aucune
-  écriture n'a lieu (`setUserRole` n'est pas appelé), mais le code d'erreur ne
-  correspond pas à l'intention du code. À corriger dans un lot serveur.
+Avec un appelant super-administrateur, la procédure valide d’abord le format UUID de la cible.
+Un identifiant mal formé donne BAD_REQUEST avant toute lecture du compteur.
+Un UUID valide désignant le super-administrateur donne FORBIDDEN avant le comptage.
+Pour une autre cible administratrice, le retrait du dernier rôle admin donne BAD_REQUEST
+après lecture du compteur. Les trois cas doivent laisser les rôles inchangés.
+
 - Les procédures d'appareil vivent sous `auth.registerPushDevice` (routers.ts
   l. 140) et non à la racine du routeur.
 

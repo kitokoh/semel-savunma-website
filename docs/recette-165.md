@@ -1,0 +1,140 @@
+# Recette #165 — Programme partenaire distributeur (lot P)
+
+Branche : `qa/165-partner-territories` — dossier `D:/Codex-Semel/qa-165-partner-territories`.
+Base de départ : `4188d1af` (merge PR #251).
+Aucun push, aucun déploiement, aucun envoi réel, aucune donnée de production.
+
+## 1. Périmètre du lot
+
+- Deux acceptations concurrentes sur une même zone exclusive : une seule
+  exclusivité accordée, l'autre refusée.
+- Expiration, refus, révocation : états et historique.
+- Absence de droits d'administration et d'accès stock pour le distributeur.
+- Aucun point accordé par une demande de devis, une offre non acceptée, un
+  dossier ou une commande annulée ; seule une commande **livrée** en donne.
+- Migration additive, renumérotation laissée au responsable intégration.
+
+## 2. Ce qui existe dans le dépôt
+
+| Fichier | Rôle |
+| --- | --- |
+| `drizzle/migrations/0136_distributor_program.sql` | Tables additives, index unique partiel d'exclusivité, contraintes d'état |
+| `drizzle/schema.ts` | Déclarations Drizzle des 3 tables |
+| `drizzle/migrations/meta/_journal.json` | Entrée 0136 |
+| `shared/distributor-program.ts` | Modèle métier pur (règles, sans base ni horloge) |
+| `shared/distributor-program.test.ts` | 24 tests unitaires du modèle |
+| `server/services/distributor-program.ts` | Service base : réglages, émission, acceptation, refus, expiration, révocation, progression |
+| `server/distributor-program.test.ts` | Recette sur base PostgreSQL 17 jetable (Docker, tmpfs, port aléatoire) |
+
+## 3. Garanties vérifiées
+
+### 3.1 Une seule exclusivité par zone, même en concurrence
+
+- Contrainte base : index unique partiel
+  `distributor_proposals_zone_exclusive_uq` sur `(zone_code) WHERE exclusive AND state = 'accepted'`.
+- Règle applicative : `reserveTerritory()` refuse une seconde réservation active
+  (`ZONE_ALREADY_RESERVED`) avant l'écriture.
+- Le service répond `ZONE_ALREADY_RESERVED` quand l'index unique refuse la
+  seconde écriture (`isUniqueViolation`), sans jamais laisser deux lignes
+  exclusives acceptées.
+- **Preuve exécutée** : deux propositions pour `TR-KONYA` (exclusives, même
+  version, même durée) émises pour deux clients distincts, puis
+  `Promise.all` sur les deux acceptations → exactement une acceptée, une
+  refusée `ZONE_ALREADY_RESERVED`, et `count(*) = 1` en base pour la zone.
+
+### 3.2 Expiration, refus, révocation
+
+- Expiration : `expireDistributorProposal()` passe `proposed → expired` si et
+  seulement si `valid_until < now` ; une acceptation tardive répond `EXPIRED`.
+- Refus : `declineDistributorProposal()` passe `proposed → declined`, aucune
+  zone réservée, note conservée.
+- Révocation : `revokeDistributorProposal()` exige un motif, passe
+  `proposed|accepted → revoked`, conserve `revoked_at/by/reason` et l'historique
+  (`distributor_proposal_events` : `issued`, `accepted`, `revoked`).
+- Chaque transition est refusée par un `WHERE state = …` conditionnel : un
+  rejeu concurrent ne peut pas écraser une décision.
+
+### 3.3 Aucun droit stock, aucun droit admin
+
+- Le service n'écrit jamais `users.role` ni `inventory_access` : seules des
+  lectures y figurent (`distributorAccountBoundaries`).
+- **Preuve exécutée** : après acceptation, `isAdmin = false`,
+  `hasStockAccess = false`, `inventory_access` vide pour les deux clients,
+  aucun `role = 'admin'`.
+- `distributorCapabilities()` du modèle pur renvoie `isAdmin=false`,
+  `hasStockAccess=false` pour un rôle client.
+
+### 3.4 Aucun point avant achat validé
+
+- `countVerifiedPurchases()` ne retient qu'une commande `delivered`, datée,
+  non annulée, rattachée au client et dans la période ; dédoublonnage par
+  `orderId`.
+- Les sources `quote_request`, `offer`, `dossier`, `cancelled_order` donnent
+  `counted = 0` et `eligible = false` (test unitaire dédié).
+- **Preuve exécutée** : dossier de demande + brouillon d'offre non acceptée →
+  `deliveredCount = 0`, `eligible = false` ; puis trois commandes réellement
+  livrées (offre validée → publiée → acceptée → sortie de stock → expédition →
+  preuve de livraison) → `deliveredCount = 3`, `remaining = 0`,
+  `eligible = true`, `activeBenefits = []`, `exclusiveTerritory = null`.
+
+## 4. Base jetable
+
+`server/distributor-program.test.ts` démarre son propre conteneur
+`postgres:17-alpine` (`--tmpfs /var/lib/postgresql/data`, port `127.0.0.1::5432`
+aléatoire, mot de passe aléatoire par exécution), applique toutes les migrations
+du journal dans un dossier temporaire, puis supprime le conteneur en `finally`.
+
+- Aucune connexion à `messavunma-db` (5433) ni à une base de production.
+- Aucun compte réel : utilisateurs `admin@example.invalid`,
+  `client-a@example.invalid`, `client-b@example.invalid`.
+- SMTP désactivé (`VDS_MAIL_ENABLED=false`), push mocké (`vi.mock("./services/fcm")`).
+- Le test est sauté proprement (`describe.skipIf`) si Docker est indisponible.
+
+## 5. Commandes exécutées et résultats
+
+```bash
+node node_modules/vitest/vitest.mjs run shared/distributor-program.test.ts
+node node_modules/vitest/vitest.mjs run server/distributor-program.test.ts
+node node_modules/vitest/vitest.mjs run shared/distributor-program.test.ts server/distributor-program.test.ts
+```
+
+Résultat final : **2 fichiers, 25 tests, 25 passés** (24 unitaires + 1 recette
+base isolée, 66,8 s).
+
+### Corrections apportées pour obtenir ce résultat
+
+1. Le parcours de livraison exige une sortie de stock réelle
+   (`allocateStockForLine` → `apply_inventory_operation`) : la base jetable
+   reçoit un solde `inventory_balances` de 3 unités pour le produit de QA
+   (`QA-165-P1`). Sans cela : `STOCK_INSUFFICIENT`.
+2. `markShipmentDelivered` horodate la livraison avec l'horloge réelle de la
+   base, alors que l'évaluation utilisait `now = 2026-12-29T12:00:00.000Z`
+   (antérieur aux livraisons) : les points tombaient hors période et
+   `deliveredCount` valait 0. L'évaluation finale utilise désormais
+   `new Date().toISOString()` ; les assertions sur l'état
+   (`3`, `remaining = 0`, `eligible = true`) sont inchangées.
+
+## 6. Migration 0136
+
+L’intégration ajoute 0136_distributor_program au journal (index 139) après
+0135_label_custom_size. Les migrations antérieures sont inchangées.
+Le contrôle de concurrence porte sur deux clients distincts pour une zone
+et sur deux validations de la même invitation. Dans le second cas,
+un seul événement d’acceptation doit être enregistré.
+
+## 7. Limites et blocages
+
+- La recette prouve la concurrence par `Promise.all` sur deux appels de
+  service, avec la garantie d'index unique en filet ; elle ne remplace pas un
+  test de charge multi-processus.
+- Le test d'intégration dépend de Docker (sauté sinon) et dure ~1 à 2 minutes.
+- `valid_until` est comparé en UTC ; les fuseaux d'affichage restent à la
+  charge de l'interface.
+- Les écrans sont intégrés au profil client et à la liste des utilisateurs.
+  Leur rendu en conditions réelles reste à valider séparément.
+- Les appels client et admin sont contrôlés par les six tests de
+  `server/distributor-router.test.ts`. Le compte est dérivé de la session.
+  La date de début du droit correspond au consentement et la fin est exclue.
+  La vérification automatique est effectuée toutes les 15 minutes en production,
+  ainsi qu’avant une acceptation concurrente pour la même zone. Les notifications
+  de test sont simulées. Une remise proposée ne modifie aucun tarif catalogue.

@@ -98,6 +98,7 @@ type Line = {
 };
 
 type DocChip = { key: string; label: string; detail?: string; href?: string; downloadId?: string; fileName?: string };
+type FilterItem = { key: KindFilter; labelKey: "cli.dossierAll" | "cli.dossierRequests" | "cli.dossierOffers" | "cli.dossierOrders" };
 
 type Dossier = {
   key: string;
@@ -110,11 +111,11 @@ type Dossier = {
   lines: Line[];
   docs: DocChip[];
   orderOfferHref?: string;
-  acceptOfferId?: string;
+  reviewOffer?: boolean;
   detailHref?: string;
 };
 
-const FILTERS: { key: KindFilter; labelKey: "cli.dossierAll" | "cli.dossierRequests" | "cli.dossierOffers" | "cli.dossierOrders" }[] = [
+const FILTERS: FilterItem[] = [
   { key: "all", labelKey: "cli.dossierAll" },
   { key: "request", labelKey: "cli.dossierRequests" },
   { key: "offer", labelKey: "cli.dossierOffers" },
@@ -157,14 +158,11 @@ export default function ClientDossiers() {
     else url.searchParams.set("type", next);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
-  const [productCode, setProductCode] = useState<string | null>(null);
-  const acceptOffer = trpc.commercialFlow.acceptMine.useMutation({
-    onSuccess: () => {
-      void utils.commercialFlow.mine.invalidate();
-      void utils.customerOrders.mine.invalidate();
-    },
+  const [query, setQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("q") ?? "";
   });
-
+  const [productCode, setProductCode] = useState<string | null>(null);
   const orders = trpc.orders.mine.useQuery();
   const requests = trpc.quotes.mineByEmail.useQuery(
     { email: user?.email ?? "" },
@@ -173,10 +171,11 @@ export default function ClientDossiers() {
   const customerOrders = trpc.customerOrders.mine.useQuery();
   const commercialDossiers = trpc.commercialFlow.mine.useQuery();
 
-  const orderRows = (orders.data ?? []) as unknown as OrderRow[];
-  const quoteRows = (requests.data ?? []) as unknown as QuoteRow[];
-  const customerRows = (customerOrders.data ?? []) as unknown as CustomerOrderRow[];
-  const commercialRows = (commercialDossiers.data ?? []) as unknown as CommercialDossierRow[];
+  const listOf = <T,>(data: unknown): T[] => (Array.isArray(data) ? data as T[] : []);
+  const orderRows = listOf<OrderRow>(orders.data);
+  const quoteRows = listOf<QuoteRow>(requests.data);
+  const customerRows = listOf<CustomerOrderRow>(customerOrders.data);
+  const commercialRows = listOf<CommercialDossierRow>(commercialDossiers.data);
 
   const codes = [
     ...new Set([
@@ -343,7 +342,7 @@ export default function ClientDossiers() {
       status: row.order?.status ?? latestOffer?.status ?? row.status,
       kind: row.order ? "order" : latestOffer ? "offer" : "request",
       kindKey: row.order ? "cli.kindOrder" : latestOffer ? "cli.kindOffer" : "cli.kindRequest",
-      acceptOfferId: !row.order && latestOffer?.status === "published" ? latestOffer.id : undefined,
+      reviewOffer: !row.order && row.status !== "revision_requested" && latestOffer?.status === "published",
       detailHref: `/hesabim/dossiers/${row.id}${contextQuery}`,
       lines: row.lines.map((line) => {
         const product = findProduct(line.productCode);
@@ -368,7 +367,13 @@ export default function ClientDossiers() {
     offer: dossiers.filter((d) => d.kind === "offer").length,
     order: dossiers.filter((d) => d.kind === "order").length,
   };
-  const visible = filter === "all" ? dossiers : dossiers.filter((d) => d.kind === filter);
+  const normalizedQuery = query.trim().toLowerCase();
+  const visible = dossiers.filter((d) => {
+    if (filter !== "all" && d.kind !== filter) return false;
+    if (!normalizedQuery) return true;
+    const hay = [d.reference, ...d.lines.map((l) => l.code), ...d.lines.map((l) => l.name)].join(" ").toLowerCase();
+    return hay.includes(normalizedQuery);
+  });
 
   const isLoading = orders.isLoading || requests.isLoading || customerOrders.isLoading || commercialDossiers.isLoading;
   const isError = orders.isError || requests.isError || customerOrders.isError || commercialDossiers.isError;
@@ -395,21 +400,40 @@ export default function ClientDossiers() {
         </Link>
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label={t("acc.dossiers")}>
-        {FILTERS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={filter === item.key}
-            onClick={() => chooseFilter(item.key)}
-            className={`btn btn--sm ${filter === item.key ? "btn--primary" : "btn--ghost text-ink"}`}
-          >
-            {t(item.labelKey)} · {counts[item.key]}
-          </button>
-        ))}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("acc.dossiers")}>
+          {FILTERS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={filter === item.key}
+              onClick={() => chooseFilter(item.key)}
+              className={`btn btn--sm ${filter === item.key ? "btn--primary" : "btn--ghost text-ink"}`}
+            >
+              {t(item.labelKey)} · {counts[item.key]}
+            </button>
+          ))}
+        </div>
+        <label className="block text-xs text-muted-foreground sm:min-w-64">
+          <span className="sr-only">{t("adm.search")}</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("adm.search")}
+            aria-label={t("adm.search")}
+            className="input w-full"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
       </div>
 
-      {isLoading && <Spinner label={t("acc.loading")} />}
+      {isLoading && (
+        <div role="status" aria-busy="true">
+          <Spinner label={t("acc.loading")} />
+        </div>
+      )}
 
       {isError && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -429,7 +453,7 @@ export default function ClientDossiers() {
         </div>
       )}
 
-      {!isLoading && !isError && visible.length === 0 && (
+      {!isLoading && !isError && dossiers.length === 0 && (
         <EmptyState
           title={t("cli.dossierEmpty")}
           hint={t("acc.noOrdersHint")}
@@ -438,6 +462,13 @@ export default function ClientDossiers() {
               {t("acc.browse")} <span className="arw">→</span>
             </Link>
           }
+        />
+      )}
+
+      {!isLoading && !isError && dossiers.length > 0 && visible.length === 0 && (
+        <EmptyState
+          title={t("adm.noResults")}
+          hint={t("adm.search")}
         />
       )}
 
@@ -452,7 +483,9 @@ export default function ClientDossiers() {
                     <p className="eyebrow">{t(dossier.kindKey)}</p>
                     <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{dossier.reference}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {new Date(dossier.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
+                      <time dateTime={Number.isFinite(new Date(dossier.createdAt).getTime()) ? new Date(dossier.createdAt).toISOString() : undefined}>
+                        {new Date(dossier.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
+                      </time>
                       {" · "}{dossier.lines.length} {t("acc.items")} · {totalQty} {t("acc.qty")}
                     </p>
                   </div>
@@ -475,7 +508,8 @@ export default function ClientDossiers() {
                         <button
                           type="button"
                           onClick={() => setProductCode(line.code)}
-                          className="group min-w-0 flex-1 text-start"
+                          aria-haspopup="dialog"
+                          className="group min-w-0 flex-1 rounded-md text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                         >
                           <span className="block line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-brand">{line.name}</span>
                           <span className="mt-1 block truncate font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{line.code}</span>
@@ -494,7 +528,7 @@ export default function ClientDossiers() {
                 )}
 
                 <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-4 py-3 sm:px-5">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2 sm:basis-auto">
                     <span className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground">{t("cli.documents")}</span>
                     {dossier.docs.length === 0 && <span className="text-xs text-muted-foreground">{t("cli.noDocuments")}</span>}
                     {dossier.docs.map((doc) =>
@@ -504,7 +538,7 @@ export default function ClientDossiers() {
                           href={doc.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-md border border-hairline px-2 py-1 text-xs text-brand hover:border-brand"
+                          className="break-all rounded-md border border-hairline px-2 py-1 text-xs text-brand hover:border-brand"
                         >
                           {doc.label}{doc.detail ? ` · ${doc.detail}` : ""} <span aria-hidden="true">↗</span>
                         </a>
@@ -513,35 +547,25 @@ export default function ClientDossiers() {
                           key={doc.key}
                           type="button"
                           onClick={() => void downloadDoc(doc)}
-                          className="rounded-md border border-hairline px-2 py-1 text-xs text-brand hover:border-brand"
+                          className="break-all rounded-md border border-hairline px-2 py-1 text-xs text-brand hover:border-brand"
                         >
                           {doc.label}{doc.detail ? ` · ${doc.detail}` : ""} · {t("cli.downloadPdf")}
                         </button>
                       ) : (
-                        <span key={doc.key} className="rounded-md border border-hairline px-2 py-1 text-xs text-ink">
+                        <span key={doc.key} className="break-all rounded-md border border-hairline px-2 py-1 text-xs text-ink">
                           {doc.label}{doc.detail ? ` · ${doc.detail}` : ""}
                         </span>
                       ),
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {dossier.acceptOfferId && (
-                      <button
-                        type="button"
-                        disabled={acceptOffer.isPending}
-                        onClick={() => acceptOffer.mutate({ offerId: dossier.acceptOfferId! })}
-                        className="btn btn--primary btn--sm"
-                      >
-                        {acceptOffer.isPending ? t("acc.submitting") : t("cf.accept")} <span className="arw">→</span>
-                      </button>
-                    )}
                     {dossier.orderOfferHref && (
                       <Link href={dossier.orderOfferHref} className="btn btn--primary btn--sm">
                         {t("cli.orderOffer")} <span className="arw">→</span>
                       </Link>
                     )}
                     {dossier.detailHref && (
-                      <Link href={dossier.detailHref} className="btn btn--ghost btn--sm text-ink">
+                      <Link href={dossier.detailHref} className={dossier.reviewOffer ? "btn btn--primary btn--sm" : "btn btn--ghost btn--sm text-ink"}>
                         {t("acc.detail")} <span className="arw">→</span>
                       </Link>
                     )}
@@ -552,11 +576,6 @@ export default function ClientDossiers() {
                     )}
                   </div>
                 </footer>
-                {acceptOffer.isError && dossier.acceptOfferId && (
-                  <p role="alert" className="border-t border-destructive/20 bg-destructive/5 px-4 py-2 text-sm text-destructive sm:px-5">
-                    {acceptOffer.error.message || t("adm.error")}
-                  </p>
-                )}
               </article>
             );
           })}

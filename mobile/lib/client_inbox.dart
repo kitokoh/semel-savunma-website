@@ -6,6 +6,12 @@ import 'client_dossiers.dart';
 import 'push_notifications.dart';
 import 'stock_api.dart';
 
+/// Boîte de réception client (#161, lot X).
+///
+/// Source unique pour le web (`client/src/components/ClientNotificationBell.tsx`)
+/// et le mobile : mêmes libellés par langue, même calcul du compteur non lu,
+/// même plafond `99+`, même appel `clientPush.acknowledge {id, event: 'read'}`
+/// déclenché sans ouvrir la notification.
 class ClientInbox extends StatefulWidget {
   const ClientInbox({super.key, required this.api, required this.settings});
   final StockApi api;
@@ -16,71 +22,126 @@ class ClientInbox extends StatefulWidget {
 }
 
 class _ClientInboxState extends State<ClientInbox> {
-  static const copy = {
-    'fr': [
-      'Nouveautés et offres SEMEL',
-      'Aucune annonce',
-      'Actualiser',
-      'Service indisponible',
-      'Lecture non synchronisée',
-      'Préférences',
-    ],
-    'en': [
-      'SEMEL news and offers',
-      'No announcements',
-      'Refresh',
-      'Service unavailable',
-      'Read status not synced',
-      'Preferences',
-    ],
-    'tr': [
-      'SEMEL haber ve teklifleri',
-      'Duyuru yok',
-      'Yenile',
-      'Hizmet kullanılamıyor',
-      'Okundu bilgisi eşitlenemedi',
-      'Tercihler',
-    ],
-    'uk': [
-      'Новини та пропозиції SEMEL',
-      'Немає оголошень',
-      'Оновити',
-      'Сервіс недоступний',
-      'Статус читання не синхронізовано',
-      'Налаштування',
-    ],
-    'ru': [
-      'Новости и предложения SEMEL',
-      'Нет уведомлений',
-      'Обновить',
-      'Сервис недоступен',
-      'Статус прочтения не синхронизирован',
-      'Настройки',
-    ],
-    'ar': [
-      'أخبار وعروض SEMEL',
-      'لا توجد إشعارات',
-      'تحديث',
-      'الخدمة غير متاحة',
-      'لم تتم مزامنة حالة القراءة',
-      'الإعدادات',
-    ],
+  /// Libellés de la boîte de réception, langue par langue.
+  ///
+  /// Repris mot pour mot de `client/src/components/ClientNotificationBell.tsx`
+  /// (`copy`) afin que le web et le mobile affichent le même texte.
+  static const copy = <String, Map<String, String>>{
+    'fr': {
+      'title': 'Notifications',
+      'empty': 'Aucune notification pour le moment.',
+      'refresh': 'Actualiser',
+      'unavailable': 'Impossible de charger les notifications.',
+      'retry': 'Réessayer',
+      'notSynced': 'Lecture non synchronisée',
+      'preferences': 'Préférences',
+      'unread': 'non lues',
+      'read': 'Marquer comme lue',
+      'loading': 'Chargement des notifications',
+      'announcements': 'Nouveautés et offres SEMEL',
+    },
+    'en': {
+      'title': 'Notifications',
+      'empty': 'No notifications yet.',
+      'refresh': 'Refresh',
+      'unavailable': 'Notifications could not be loaded.',
+      'retry': 'Retry',
+      'notSynced': 'Read status not synced',
+      'preferences': 'Preferences',
+      'unread': 'unread',
+      'read': 'Mark as read',
+      'loading': 'Loading notifications',
+      'announcements': 'SEMEL news and offers',
+    },
+    'tr': {
+      'title': 'Bildirimler',
+      'empty': 'Henüz bildirim yok.',
+      'refresh': 'Yenile',
+      'unavailable': 'Bildirimler yüklenemedi.',
+      'retry': 'Yeniden dene',
+      'notSynced': 'Okundu bilgisi eşitlenemedi',
+      'preferences': 'Tercihler',
+      'unread': 'okunmamış',
+      'read': 'Okundu olarak işaretle',
+      'loading': 'Bildirimler yükleniyor',
+      'announcements': 'SEMEL haber ve teklifleri',
+    },
+    'uk': {
+      'title': 'Сповіщення',
+      'empty': 'Поки що сповіщень немає.',
+      'refresh': 'Оновити',
+      'unavailable': 'Не вдалося завантажити сповіщення.',
+      'retry': 'Повторити',
+      'notSynced': 'Статус читання не синхронізовано',
+      'preferences': 'Налаштування',
+      'unread': 'непрочитаних',
+      'read': 'Позначити як прочитане',
+      'loading': 'Завантаження сповіщень',
+      'announcements': 'Новини та пропозиції SEMEL',
+    },
+    'ru': {
+      'title': 'Уведомления',
+      'empty': 'Уведомлений пока нет.',
+      'refresh': 'Обновить',
+      'unavailable': 'Не удалось загрузить уведомления.',
+      'retry': 'Повторить',
+      'notSynced': 'Статус прочтения не синхронизирован',
+      'preferences': 'Настройки',
+      'unread': 'непрочитанных',
+      'read': 'Отметить как прочитанное',
+      'loading': 'Загрузка уведомлений',
+      'announcements': 'Новости и предложения SEMEL',
+    },
+    'ar': {
+      'title': 'الإشعارات',
+      'empty': 'لا توجد إشعارات حاليًا.',
+      'refresh': 'تحديث',
+      'unavailable': 'تعذر تحميل الإشعارات.',
+      'retry': 'إعادة المحاولة',
+      'notSynced': 'لم تتم مزامنة حالة القراءة',
+      'preferences': 'الإعدادات',
+      'unread': 'غير مقروءة',
+      'read': 'وضع علامة مقروء',
+      'loading': 'جارٍ تحميل الإشعارات',
+      'announcements': 'أخبار وعروض SEMEL',
+    },
   };
   static const consentCopy = {
-    'fr': 'J’accepte de recevoir les offres commerciales et nouveautés SEMEL. Je peux retirer ce consentement à tout moment.',
-    'en': 'I agree to receive SEMEL commercial offers and news. I can withdraw this consent at any time.',
-    'tr': 'SEMEL ticari teklif ve yeniliklerini almayı kabul ediyorum. Bu onayı istediğim zaman geri çekebilirim.',
-    'uk': 'Я погоджуюся отримувати комерційні пропозиції та новини SEMEL. Згоду можна відкликати будь-коли.',
+    'fr':
+        'J’accepte de recevoir les offres commerciales et nouveautés SEMEL. Je peux retirer ce consentement à tout moment.',
+    'en':
+        'I agree to receive SEMEL commercial offers and news. I can withdraw this consent at any time.',
+    'tr':
+        'SEMEL ticari teklif ve yeniliklerini almayı kabul ediyorum. Bu onayı istediğim zaman geri çekebilirim.',
+    'uk':
+        'Я погоджуюся отримувати комерційні пропозиції та новини SEMEL. Згоду можна відкликати будь-коли.',
+    'ru':
+        'Я согласен получать коммерческие предложения и новости SEMEL. Согласие можно отозвать в любой момент.',
+    'ar':
+        'أوافق على تلقي العروض التجارية وأخبار SEMEL. يمكنني سحب هذا الموافقة في أي وقت.',
   };
-  List<String> get labels => copy[AppStrings.of(context).locale] ?? copy['fr']!;
-  String get consentLabel =>
-      consentCopy[AppStrings.of(context).locale] ?? consentCopy['fr']!;
+
+  /// Langue active, avec repli français comme le reste de l'application.
+  String get locale {
+    final code = AppStrings.of(context).locale;
+    return copy.containsKey(code) ? code : 'fr';
+  }
+
+  Map<String, String> get labels => copy[locale]!;
+  String get consentLabel => consentCopy[locale] ?? consentCopy['fr']!;
   List<Map<String, dynamic>>? entries;
   bool? subscribed;
   bool? consent;
   bool saving = false;
   bool failed = false;
   int request = 0;
+
+  /// Notifications dont l'acquittement « read » est en cours d'envoi.
+  final Set<String> _pending = <String>{};
+
+  /// Notifications déjà acquittées dans cette boîte : un double appui ne
+  /// renvoie pas un second `clientPush.acknowledge`.
+  final Set<String> _settled = <String>{};
 
   @override
   void initState() {
@@ -129,7 +190,7 @@ class _ClientInboxState extends State<ClientInbox> {
       );
       if (mounted) setState(() => subscribed = value);
     } catch (_) {
-      if (mounted) _warn(labels[3]);
+      if (mounted) _warn(labels['unavailable']!);
     } finally {
       if (mounted) {
         setState(() => saving = false);
@@ -148,7 +209,7 @@ class _ClientInboxState extends State<ClientInbox> {
       );
       if (mounted) setState(() => consent = value);
     } catch (_) {
-      if (mounted) _warn(labels[3]);
+      if (mounted) _warn(labels['unavailable']!);
     } finally {
       if (mounted) {
         setState(() => saving = false);
@@ -170,7 +231,7 @@ class _ClientInboxState extends State<ClientInbox> {
       if (!mounted) return;
       final product = data is Map ? data['product'] : null;
       if (product is! Map || product['code'] != code) {
-        _warn(labels[3]);
+        _warn(labels['unavailable']!);
         return;
       }
       await Navigator.of(context).push(
@@ -183,47 +244,127 @@ class _ClientInboxState extends State<ClientInbox> {
         ),
       );
     } catch (_) {
-      if (mounted) _warn(labels[3]);
+      if (mounted) _warn(labels['unavailable']!);
     }
   }
 
-  Future<void> _read(Map<String, dynamic> row) async {
-    if (row['openedAt'] != null) return;
+  /// Marque une notification comme lue sans ouvrir son contenu.
+  ///
+  /// Un double appui (ou un appui pendant l'envoi) ne produit qu'un seul
+  /// acquittement : l'identifiant est réservé dans [_pending] jusqu'à la
+  /// réponse du serveur. Une notification déjà lue n'est jamais réacquittée.
+  Future<bool> _markRead(Map<String, dynamic> row) async {
+    final id = row['id'];
+    if (id is! String || id.isEmpty) return false;
+    if (row['openedAt'] != null || _settled.contains(id)) return true;
+    if (!_pending.add(id)) return false;
     try {
       final ok = await widget.api.call(
         'clientPush.acknowledge',
         mutation: true,
-        input: {'id': row['id'], 'event': 'read'},
+        input: {'id': id, 'event': 'read'},
       );
-      if (!mounted) return;
+      if (!mounted) return false;
       if (ok == true) {
-        setState(() => row['openedAt'] = true);
-      } else {
-        _warn(labels[4]);
+        setState(() {
+          row['openedAt'] = true;
+          _settled.add(id);
+        });
+        return true;
       }
+      _warn(labels['notSynced']!);
+      return false;
     } catch (_) {
-      if (mounted) _warn(labels[4]);
+      if (mounted) _warn(labels['notSynced']!);
+      return false;
+    } finally {
+      _pending.remove(id);
     }
+  }
+
+  /// Appui sur le corps de la notification : elle est lue puis ouverte.
+  Future<void> _openRow(Map<String, dynamic> row) async {
+    final id = row['id'];
+    if (id is String && _pending.contains(id)) return;
+    await _markRead(row);
+    if (!mounted) return;
+    if (row['dossierId'] is String) {
+      await openClientDossier(context, widget.api, row['dossierId'] as String);
+      if (mounted) await _reload();
+    } else if (row['productCode'] is String) {
+      await _openProduct(row['productCode'] as String);
+    }
+  }
+
+  /// Nombre de notifications non lues de la boîte courante.
+  int get unreadCount =>
+      (entries ?? const <Map<String, dynamic>>[])
+          .where((row) => row['openedAt'] == null)
+          .length;
+
+  /// Badge du compteur : `N` jusqu'à 99, `99+` au-delà, vide à zéro.
+  static String badgeLabel(int unread) {
+    if (unread <= 0) return '';
+    return unread > 99 ? '99+' : '$unread';
+  }
+
+  String _created(Map<String, dynamic> row) {
+    final value = row['createdAt'];
+    if (value is! String) return '';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    final local = parsed.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
   }
 
   @override
   Widget build(BuildContext context) {
     final c = labels;
+    final unread = unreadCount;
+    final badge = badgeLabel(unread);
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppStrings.of(context)['notificationSettings']),
+        title: Text(c['title']!),
         actions: [
+          if (unread > 0)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Semantics(
+                  label: '$unread ${c['unread']}',
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.error,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badge,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.onError,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           IconButton(
-            tooltip: c[2],
+            tooltip: c['refresh']!,
             onPressed: _reload,
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
-            tooltip: c[5],
+            tooltip: c['preferences']!,
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => widget.settings)),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => widget.settings),
+            ),
           ),
         ],
       ),
@@ -231,7 +372,7 @@ class _ClientInboxState extends State<ClientInbox> {
         padding: const EdgeInsets.all(16),
         children: [
           SwitchListTile(
-            title: Text(c[0]),
+            title: Text(c['announcements']!),
             value: subscribed == true,
             onChanged: saving || subscribed == null || failed
                 ? null
@@ -246,114 +387,105 @@ class _ClientInboxState extends State<ClientInbox> {
           ),
           const Divider(),
           if (failed)
-            TextButton(onPressed: _reload, child: Text('${c[3]} · ${c[2]}'))
+            TextButton(
+              onPressed: _reload,
+              child: Text('${c['unavailable']} · ${c['retry']}'),
+            )
           else if (entries == null)
-            const Center(child: CircularProgressIndicator())
+            Center(child: Text(c['loading']!))
           else if (entries!.isEmpty)
-            Center(child: Text(c[1])),
-          for (final row in entries ?? <Map<String, dynamic>>[])
-            if (row['dossierId'] is String)
-              Card(
-                key: ValueKey(row['id']),
-                child: ListTile(
-                  leading: Icon(
-                    row['openedAt'] == null
-                        ? Icons.mark_email_unread
-                        : Icons.drafts_outlined,
-                  ),
-                  title: Text(row['title'] as String),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(row['body'] as String),
-                      if (row['dossierReference'] is String)
-                        Text(
-                          '${row['dossierReference']}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF2588D8),
-                          ),
-                        ),
-                      Text(
-                        DateTime.parse(row['createdAt'] as String)
-                            .toLocal()
-                            .toString()
-                            .split('.')
-                            .first,
-                      ),
-                    ],
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await _read(row);
-                    if (!mounted || !context.mounted) return;
-                    await openClientDossier(
-                      context,
-                      widget.api,
-                      row['dossierId'] as String,
-                    );
-                    if (mounted) _reload();
-                  },
-                ),
-              )
-            else if (row['productCode'] is String)
-              Card(
-                key: ValueKey(row['id']),
-                child: ListTile(
-                  leading: Icon(
-                    row['openedAt'] == null
-                        ? Icons.mark_email_unread
-                        : Icons.drafts_outlined,
-                  ),
-                  title: Text(row['title'] as String),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(row['body'] as String),
-                      Text(
-                        DateTime.parse(row['createdAt'] as String)
-                            .toLocal()
-                            .toString()
-                            .split('.')[0],
-                      ),
-                    ],
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await _read(row);
-                    if (mounted) {
-                      await _openProduct(row['productCode'] as String);
-                    }
-                  },
-                ),
-              )
-            else
-              Card(
-                key: ValueKey(row['id']),
-                child: ExpansionTile(
-                  leading: Icon(
-                    row['openedAt'] == null
-                        ? Icons.mark_email_unread
-                        : Icons.drafts_outlined,
-                  ),
-                  title: Text(row['title'] as String),
-                  subtitle: Text(
-                    DateTime.parse(row['createdAt'] as String)
-                        .toLocal()
-                        .toString()
-                        .split('.')[0],
-                  ),
-                  onExpansionChanged: (open) {
-                    if (open) _read(row);
-                  },
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(row['body'] as String),
-                    ),
-                  ],
+            Center(child: Text(c['empty']!))
+          else ...[
+            if (unread > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  '$unread ${c['unread']}',
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
+            for (final row in entries!) _row(row, c),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(Map<String, dynamic> row, Map<String, String> c) {
+    final id = row['id'];
+    final opened = row['openedAt'] != null;
+    final busy = id is String && _pending.contains(id);
+    final created = _created(row);
+    final leading = Icon(
+      opened ? Icons.drafts_outlined : Icons.mark_email_unread,
+    );
+    final readAction = IconButton(
+      tooltip: c['read']!,
+      icon: const Icon(Icons.done_all),
+      onPressed: opened || busy ? null : () => _markRead(row),
+    );
+    if (row['dossierId'] is String) {
+      return Card(
+        key: ValueKey(id),
+        child: ListTile(
+          leading: leading,
+          title: Text(row['title'] as String),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(row['body'] as String),
+              if (row['dossierReference'] is String)
+                Text(
+                  '${row['dossierReference']}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF2588D8),
+                  ),
+                ),
+              Text(created),
+            ],
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [readAction, const Icon(Icons.chevron_right)],
+          ),
+          onTap: () => _openRow(row),
+        ),
+      );
+    }
+    if (row['productCode'] is String) {
+      return Card(
+        key: ValueKey(id),
+        child: ListTile(
+          leading: leading,
+          title: Text(row['title'] as String),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(row['body'] as String), Text(created)],
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [readAction, const Icon(Icons.chevron_right)],
+          ),
+          onTap: () => _openRow(row),
+        ),
+      );
+    }
+    return Card(
+      key: ValueKey(id),
+      child: ExpansionTile(
+        leading: leading,
+        title: Text(row['title'] as String),
+        subtitle: Text(created),
+        trailing: readAction,
+        onExpansionChanged: (open) {
+          if (open) _markRead(row);
+        },
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(row['body'] as String),
+          ),
         ],
       ),
     );

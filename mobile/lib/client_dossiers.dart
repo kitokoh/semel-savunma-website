@@ -42,6 +42,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'En attente', 'line_allocated': 'Stock alloué', 'line_in_production': 'En fabrication',
     'line_qc': 'Contrôle qualité', 'line_ready': 'Prêt', 'line_shipped': 'Expédié', 'line_delivered': 'Livré',
     'line_backorder': 'Reliquat en attente', 'order_confirmed': 'Confirmée', 'order_in_progress': 'En cours',
+    'order_partially_delivered': 'Partiellement livrée', 'awaitingDelivery': 'Reste à recevoir',
     'order_partially_shipped': 'Partiellement expédiée', 'order_shipped': 'Expédiée', 'order_delivered': 'Livrée',
     'order_cancelled': 'Annulée', 'ship_prepared': 'Préparé', 'ship_in_transit': 'En transit',
     'ship_delivered': 'Livré', 'ship_exception': 'Incident de transport',
@@ -73,6 +74,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Pending', 'line_allocated': 'Stock allocated', 'line_in_production': 'In production',
     'line_qc': 'Quality control', 'line_ready': 'Ready', 'line_shipped': 'Shipped', 'line_delivered': 'Delivered',
     'line_backorder': 'Backorder', 'order_confirmed': 'Confirmed', 'order_in_progress': 'In progress',
+    'order_partially_delivered': 'Partially delivered', 'awaitingDelivery': 'Still to receive',
     'order_partially_shipped': 'Partially shipped', 'order_shipped': 'Shipped', 'order_delivered': 'Delivered',
     'order_cancelled': 'Cancelled', 'ship_prepared': 'Prepared', 'ship_in_transit': 'In transit',
     'ship_delivered': 'Delivered', 'ship_exception': 'Transport exception',
@@ -104,6 +106,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Bekliyor', 'line_allocated': 'Stok ayrıldı', 'line_in_production': 'Üretimde',
     'line_qc': 'Kalite kontrol', 'line_ready': 'Hazır', 'line_shipped': 'Sevk edildi', 'line_delivered': 'Teslim edildi',
     'line_backorder': 'Beklemede (reliquat)', 'order_confirmed': 'Onaylandı', 'order_in_progress': 'Hazırlanıyor',
+    'order_partially_delivered': 'Kısmen teslim edildi', 'awaitingDelivery': 'Teslim alınacak',
     'order_partially_shipped': 'Kısmi sevk', 'order_shipped': 'Sevk edildi', 'order_delivered': 'Teslim edildi',
     'order_cancelled': 'İptal', 'ship_prepared': 'Hazırlandı', 'ship_in_transit': 'Yolda',
     'ship_delivered': 'Teslim edildi', 'ship_exception': 'Taşıma sorunu',
@@ -135,6 +138,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Очікує', 'line_allocated': 'Склад виділено', 'line_in_production': 'У виробництві',
     'line_qc': 'Контроль якості', 'line_ready': 'Готово', 'line_shipped': 'Відправлено', 'line_delivered': 'Доставлено',
     'line_backorder': 'Очікуваний залишок', 'order_confirmed': 'Підтверджено', 'order_in_progress': 'У роботі',
+    'order_partially_delivered': 'Частково доставлено', 'awaitingDelivery': 'Залишилося отримати',
     'order_partially_shipped': 'Частково відправлено', 'order_shipped': 'Відправлено', 'order_delivered': 'Доставлено',
     'order_cancelled': 'Скасовано', 'ship_prepared': 'Підготовлено', 'ship_in_transit': 'У дорозі',
     'ship_delivered': 'Доставлено', 'ship_exception': 'Проблема транспортування',
@@ -166,6 +170,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'قيد الانتظار', 'line_allocated': 'تم تخصيص المخزون', 'line_in_production': 'قيد التصنيع',
     'line_qc': 'مراقبة الجودة', 'line_ready': 'جاهز', 'line_shipped': 'تم الشحن', 'line_delivered': 'تم التسليم',
     'line_backorder': 'كمية متبقية قيد الانتظار', 'order_confirmed': 'مؤكد', 'order_in_progress': 'قيد التنفيذ',
+    'order_partially_delivered': 'تم التسليم جزئيًا', 'awaitingDelivery': 'المتبقي للاستلام',
     'order_partially_shipped': 'مشحون جزئيًا', 'order_shipped': 'تم الشحن', 'order_delivered': 'تم التسليم',
     'order_cancelled': 'ملغى', 'ship_prepared': 'تم التحضير', 'ship_in_transit': 'قيد النقل',
     'ship_delivered': 'تم التسليم', 'ship_exception': 'مشكلة في النقل',
@@ -197,6 +202,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Ожидает', 'line_allocated': 'Склад выделен', 'line_in_production': 'В производстве',
     'line_qc': 'Контроль качества', 'line_ready': 'Готово', 'line_shipped': 'Отгружено', 'line_delivered': 'Доставлено',
     'line_backorder': 'Ожидаемый остаток', 'order_confirmed': 'Подтверждён', 'order_in_progress': 'В работе',
+    'order_partially_delivered': 'Частично доставлено', 'awaitingDelivery': 'Осталось получить',
     'order_partially_shipped': 'Частично отгружен', 'order_shipped': 'Отгружен', 'order_delivered': 'Доставлен',
     'order_cancelled': 'Отменён', 'ship_prepared': 'Подготовлено', 'ship_in_transit': 'В пути',
     'ship_delivered': 'Доставлено', 'ship_exception': 'Проблема транспортировки',
@@ -241,7 +247,12 @@ bool clientOfferAwaitingDecision(Map<String, dynamic> dossier) {
 String _fmtDate(dynamic value) {
   if (value == null) return '—';
   try {
-    final date = DateTime.parse(value.toString()).toLocal();
+    final text = value.toString();
+    // Les champs API date-only sont calendaires ; appliquer le fuseau local
+    // pourrait les décaler d’un jour. Les horodatages restent localisés.
+    final date = text.contains('T')
+        ? DateTime.parse(text).toLocal()
+        : DateTime.parse(text);
     return '${_two(date.day)}/${_two(date.month)}/${date.year}';
   } catch (_) {
     return value.toString();
@@ -285,6 +296,12 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   String? actionError;
   bool actionSaved = false;
   String? decision;
+  /// Offre affichée au moment où le panneau de décision a été ouvert.
+  /// Une nouvelle offre rend le panneau caduc : la décision ne s'applique
+  /// jamais à une révision que le client n'a pas relue.
+  String? decisionOfferId;
+  /// Verrou synchrone : un second appui part avant que `busy` ne soit rendu.
+  bool _acting = false;
   Map<String, dynamic>? dossier;
   final reason = TextEditingController();
   final revision = TextEditingController();
@@ -319,11 +336,23 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
         }
       }
       if (!mounted) return;
+      final nextLatest = _latestOfferId(found);
+      final changed = nextLatest != _latestOfferId(dossier);
       setState(() {
         dossier = found;
         loading = false;
         error = null;
+        if (changed) {
+          decision = null;
+          decisionOfferId = null;
+          actionError = null;
+          actionSaved = false;
+        }
       });
+      if (changed) {
+        reason.clear();
+        revision.clear();
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -334,6 +363,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   }
 
   Future<void> _act(String procedure, Map<String, dynamic> input) async {
+    if (_acting) return;
+    _acting = true;
     setState(() {
       busy = true;
       actionError = null;
@@ -361,6 +392,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
         busy = false;
         actionError = e is ApiException ? e.message : c['error'];
       });
+    } finally {
+      _acting = false;
     }
   }
 
@@ -438,6 +471,30 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
 
   bool get _canDecide =>
       dossier != null && clientOfferAwaitingDecision(dossier!);
+
+  /// Identifiant de l'offre la plus récente affichée (la première de la liste).
+  static String? _latestOfferId(Map<String, dynamic>? dossier) {
+    if (dossier == null) return null;
+    final offers = _maps(dossier['offers']);
+    if (offers.isEmpty) return null;
+    return offers.first['id']?.toString();
+  }
+
+  /// Panneau ouvert pour l'offre affichée ; null dès qu'une autre offre arrive.
+  String? _panelFor(Map<String, dynamic> offer) {
+    if (decision == null) return null;
+    if (decisionOfferId != offer['id']?.toString()) return null;
+    return decision;
+  }
+
+  void _toggleDecision(Map<String, dynamic> offer, String next) {
+    setState(() {
+      final same =
+          decision == next && decisionOfferId == offer['id']?.toString();
+      decision = same ? null : next;
+      decisionOfferId = same ? null : offer['id']?.toString();
+    });
+  }
 
   Widget _box({required Widget child, EdgeInsets padding = const EdgeInsets.all(14)}) =>
       Container(
@@ -525,6 +582,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     final isExpired = status == 'published' &&
         offer['validUntil'] != null &&
         offer['validUntil'].toString().compareTo(DateTime.now().toIso8601String().substring(0, 10)) < 0;
+    final panel = _panelFor(offer);
     return _box(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -547,7 +605,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${c['validity']} ${offer['validUntil'] ?? '—'}',
+                      '${c['validity']} ${_fmtDate(offer['validUntil'])}',
                       style: const TextStyle(fontSize: 12, color: _muted),
                     ),
                   ],
@@ -596,21 +654,21 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               runSpacing: 8,
               children: [
                 FilledButton(
-                  onPressed: busy || !hasRetainedLines ? null : () => setState(() => decision = decision == 'accept' ? null : 'accept'),
+                  onPressed: busy || !hasRetainedLines ? null : () => _toggleDecision(offer, 'accept'),
                   child: Text(c['accept']!),
                 ),
                 OutlinedButton(
-                  onPressed: busy ? null : () => setState(() => decision = decision == 'revision' ? null : 'revision'),
+                  onPressed: busy ? null : () => _toggleDecision(offer, 'revision'),
                   child: Text(c['requestRevision']!),
                 ),
                 TextButton(
-                  onPressed: busy ? null : () => setState(() => decision = decision == 'decline' ? null : 'decline'),
+                  onPressed: busy ? null : () => _toggleDecision(offer, 'decline'),
                   style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
                   child: Text(c['decline']!),
                 ),
               ],
             ),
-            if (decision == 'accept' && hasRetainedLines)
+            if (panel == 'accept' && hasRetainedLines)
               _decisionPanel(
                 c,
                 title: c['accept']!,
@@ -618,7 +676,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                 actionLabel: c['accept']!,
                 onConfirm: () => _act('commercialFlow.acceptMine', {'offerId': offer['id']}),
               ),
-            if (decision == 'decline')
+            if (panel == 'decline')
               _decisionPanel(
                 c,
                 title: c['declineTitle']!,
@@ -633,7 +691,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                   'reason': reason.text.trim().isEmpty ? null : reason.text.trim(),
                 }),
               ),
-            if (decision == 'revision')
+            if (panel == 'revision')
               _decisionPanel(
                 c,
                 title: c['revisionTitle']!,
@@ -741,7 +799,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
             ],
           ),
         ),
-        for (final line in lines) _orderLineCard(line, dates, c, currency),
+        for (final line in lines)
+          _orderLineCard(line, dates, c, currency, order['status'] == 'cancelled'),
         if (globalDates.isNotEmpty) _dateHistoryCard(globalDates, c),
         if (proformas.isNotEmpty)
           _box(
@@ -825,7 +884,10 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     List<Map<String, dynamic>> dates,
     Map<String, String> c,
     String currency,
+    bool cancelled,
   ) {
+    final quantity = int.tryParse('${line['quantity']}') ?? 0;
+    final received = int.tryParse('${line['deliveredQuantity']}') ?? 0;
     final status = line['status']?.toString() ?? 'pending';
     final path = line['fulfillmentPath']?.toString();
     final steps = _lineSteps(path);
@@ -882,8 +944,10 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
             children: [
               Text('${c['shipped']} : ${line['shippedQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
               Text('${c['delivered']} : ${line['deliveredQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['targetDate']} : ${line['targetDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['actualDate']} : ${line['actualDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              if (!cancelled)
+                Text('${c['awaitingDelivery']} : ${quantity > received ? quantity - received : 0}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text('${c['targetDate']} : ${line['targetDate'] != null ? _fmtDate(line['targetDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text('${c['actualDate']} : ${line['actualDate'] != null ? _fmtDate(line['actualDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
             ],
           ),
           const SizedBox(height: 6),
@@ -914,7 +978,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${change['previousDate'] ?? '—'} → ${change['newDate'] ?? '—'}',
+                  '${change['previousDate'] != null ? _fmtDate(change['previousDate']) : '—'} → '
+                  '${change['newDate'] != null ? _fmtDate(change['newDate']) : '—'}',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
                 ),
                 if (change['customerMessage'] != null &&
@@ -1182,7 +1247,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                           title: Text('${offer['number']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
                             '${c['offer_${offer['status']}'] ?? offer['status']} · ${offer['total'] ?? '—'} ${offer['currency'] ?? ''}'
-                            '${offer['validUntil'] != null ? '\n${c['validity']} ${offer['validUntil']}' : ''}',
+                            '${offer['validUntil'] != null ? '\n${c['validity']} ${_fmtDate(offer['validUntil'])}' : ''}',
                           ),
                           trailing: offer['hasPdf'] == true
                               ? IconButton(

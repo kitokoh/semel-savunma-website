@@ -276,10 +276,17 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
   const t = documentTerms(locale);
   const copy = documentCopy(locale);
   const seller = data.company ?? COMPANY;
-  const sellerCountry =
-    data.company?.country && !seller.address.toLowerCase().endsWith(data.company.country.toLowerCase())
-      ? data.company.country
-      : null;
+  // Le pays de la société est imprimé une seule fois dans le panneau émetteur :
+  // si l'adresse le porte déjà (où qu'il soit placé), on ne l'ajoute pas en
+  // doublon. Sinon il est repris de son propre champ, jamais inventé.
+  const sellerCountry = (() => {
+    const country = (data.company?.country ?? "").trim();
+    if (!country) return null;
+    const address = (seller.address ?? "").trim();
+    const escaped = country.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const alreadyInAddress = new RegExp("(^|[^\\p{L}\\p{N}])" + escaped + "([^\\p{L}\\p{N}]|$)", "iu").test(address);
+    return alreadyInAddress ? null : country;
+  })();
   const label = (key: Parameters<typeof invoiceLabel>[1]) => invoiceLabel(locale, key);
   const pack = data.packing;
   const priced = !pack && data.lines.some((l) => l.unitPrice != null || l.lineTotal != null);
@@ -353,6 +360,9 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
       y += h + 12;
     } while (offset < Math.max(l.length, r.length));
   }
+  // Pays vendeur : imprimé dans le panneau émetteur (une seule fois, jamais
+  // dupliqué avec l'adresse), ou un tiret explicite si le champ est vide.
+  const sellerCountryLine = sellerCountry ?? (data.company?.country?.trim() ? null : "—");
   panels(
     pack ? t.consignee : label("customer"),
     pack ? (pack.partnerType === "carrier" ? t.carrier : t.forwarder) : "SEMEL SAVUNMA",
@@ -372,7 +382,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
           pack.partnerEmail,
           pack.trackingNumber && t.tracking + "  " + pack.trackingNumber,
         ]
-      : [seller.legalName, seller.address, sellerCountry, seller.email, seller.phone],
+      : [seller.legalName, seller.address, sellerCountryLine, seller.email, seller.phone],
   );
   if (pack) {
     const fields = [
@@ -391,7 +401,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     });
     y += h;
     if(pack.dimensions){
-      const rows=wrap(dimensionLabel[locale]+"  ·  "+pack.dimensions,width-16,9);
+      const rows=wrap(dimensionLabel[locale]+(locale === "ar" ? "  " : "  ·  ")+pack.dimensions,width-16,9);
       ensure(rows.length*13+9);
       rows.forEach(row=>{txt(row,left+6,y+8,9,true,navy);y+=13;});
       y+=8;
@@ -409,14 +419,18 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     const lines = values.map((v, i) =>
       v.split("\n").flatMap(value => wrap(value, cols[i] - 14, fontSize, head || i === 0)));
     const n = Math.max(1, ...lines.map((v) => v.length));
+    // Keep the same font size. Recover the excess space around long line items.
+    const compact = !head && data.lines.length >= 12;
+    const inset = compact ? 6 : 12;
+    const leading = compact ? 10 : 11;
     let pos = 0;
     while (pos < n) {
-      if (y + 24 > bottom || (!head && y + 12 + 11 * (n - pos) > bottom && n - pos < 42 && y > 165)) {
+      if (y + inset + leading > bottom || (!head && y + inset + leading * (n - pos) > bottom && n - pos < 42 && y > 165)) {
         start();
         if (!head) cells(headers, true, 0);
       }
-      const count = Math.min(n - pos, Math.floor((bottom - y - 12) / 11));
-      const h = 12 + count * 11;
+      const count = Math.min(n - pos, Math.floor((bottom - y - inset) / leading));
+      const h = inset + count * leading;
       if (head || row % 2 === 1) rect(left, y, width, h, head ? navy : "#F3F6FA");
       let x = left;
       lines.forEach((column, i) => {
@@ -427,7 +441,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
             txt(
               v,
               x + (numeric ? cols[i] - 8 : 8),
-              y + 14 + j * 11,
+              y + (compact ? 10.5 : 14) + j * leading,
               fontSize,
               head || i === 0,
               head ? white : i === 0 ? blue : ink,
@@ -498,30 +512,31 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
   if (!pack && !priced && data.totalAmount == null) paragraph("", label("priceNote"));
   if (data.note) paragraph(copy.notes, data.note);
   const c = data.company;
-  if (c) {
-    const field = (name: string, v?: string | null) => (v ? name + "  ·  " + v : null);
-    const trade = [
-      field(copy.origin, c.origin),
-      field(copy.destination, data.customerCountry),
-      ...(!pack ? [field("Incoterm", c.incoterm), field(copy.payment, c.payment)] : []),
-    ].filter(Boolean);
-    const bank = pack
-      ? []
-      : [
-          field(copy.beneficiary, c.beneficiary),
-          field(copy.bank, c.bank),
-          field("IBAN", c.iban),
-          field("SWIFT / BIC", c.swift),
-        ].filter(Boolean);
-    if (trade.length || bank.length)
-      panels(
-        copy.title,
-        pack ? copy.address : copy.bank,
-        trade,
-        pack ? [c.legalName, c.address, sellerCountry, c.email, c.phone] : bank,
-      );
-    if (!pack && c.notes) paragraph(copy.notes, c.notes);
-  }
+  // Origine réelle des marchandises et destination de l'acheteur : deux champs
+  // distincts du pays du vendeur. Un champ inconnu est rendu par un tiret
+  // explicite, jamais par un pays deviné.
+  const field = (name: string, v?: string | null) =>
+    name + "  ·  " + ((v ?? "").trim() || "—");
+  const trade = [
+    field(copy.origin, c?.origin),
+    field(copy.destination, data.customerCountry),
+    ...(!pack && c ? [field("Incoterm", c.incoterm), field(copy.payment, c.payment)] : []),
+  ];
+  const bank = pack
+    ? []
+    : [
+        field(copy.beneficiary, c?.beneficiary),
+        field(copy.bank, c?.bank),
+        field("IBAN", c?.iban),
+        field("SWIFT / BIC", c?.swift),
+      ];
+  panels(
+    copy.title,
+    pack ? copy.address : copy.bank,
+    trade,
+    pack ? [c?.legalName, c?.address, sellerCountry, c?.email, c?.phone] : bank,
+  );
+  if (!pack && c?.notes) paragraph(copy.notes, c.notes);
   if (data.signatory) {
     const s = data.signatory;
     const rows = [...wrap(s.name, 226, 10, true), ...wrap(s.position, 226, 9, false)];
@@ -574,12 +589,23 @@ export function buildInvoicePdf(data: InvoiceData): Buffer {
       if (b.t === "rect") doc.setFillColor(b.color).rect(b.x, b.y, b.w, b.h, "F");
       else if (b.t === "logo") doc.addImage(logo, "PNG", left, 45, 56, 35.7, "semel");
       else if (b.t === "mark") drawMark(doc, b.image, b.x, b.y, b.w, b.h);
-      else
+      else {
         doc
           .setFont("Semel", b.bold ? "bold" : "normal")
           .setTextColor(b.color)
-          .setFontSize(b.size)
-          .text(b.text, b.x, b.y, { align: b.align });
+          .setFontSize(b.size);
+        // A bidi conversion of the complete string can swap dimensions and
+        // date components. Give numeric values their own LTR text run.
+        const pair = b.text.match(/^([\p{Script=Arabic} .:·]+?)\s+([0-9][^\p{Script=Arabic}]*)$/u);
+        if (pair) {
+          const [, caption, value] = pair;
+          const gap = doc.getTextWidth(" ");
+          const valueWidth = doc.getTextWidth(value);
+          const x = b.align === "right" ? b.x - doc.getTextWidth(caption) - gap - valueWidth : b.x;
+          doc.text(value, x, b.y);
+          doc.text(caption, x + valueWidth + gap, b.y);
+        } else doc.text(b.text, b.x, b.y, { align: b.align });
+      }
     }
   });
   return Buffer.from(doc.output("arraybuffer"));

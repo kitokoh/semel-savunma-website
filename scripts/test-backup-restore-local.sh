@@ -62,6 +62,14 @@ ln -s -- "$release" "$t/semel/current"
 # Apply the backup control and shipment photo migrations to synthetic tables.
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 -f "$repo/drizzle/migrations/0055_backup_administration.sql"
 "$PGBIN/psql" -Xq -v ON_ERROR_STOP=1 <<'SQL'
+CREATE SCHEMA drizzle;
+CREATE TABLE drizzle.__drizzle_migrations AS SELECT 1 AS id;
+CREATE TABLE public.users (id integer);
+CREATE TABLE public.products (id integer);
+CREATE TABLE public.production_release_control (id integer);
+CREATE TABLE public.production_release_decisions (id integer);
+CREATE TABLE public.quote_mail_queue (id integer, completed_at timestamptz);
+INSERT INTO public.quote_mail_queue VALUES (1,NULL),(2,now());
 CREATE TABLE public.files (id integer PRIMARY KEY);
 CREATE TABLE public.order_documents (id integer PRIMARY KEY, storage_key text, content_type text);
 CREATE TABLE public.media (id uuid PRIMARY KEY, generation text NOT NULL);
@@ -142,6 +150,16 @@ for kind in database media; do
   "$RESTIC_REAL" -r "$t/repos/$kind" restore latest --target "$t/restore/$kind" --verify --quiet
 done
 [[ "${tags[0]}" == "${tags[1]}" && "${tags[0]}" =~ ^semel-[0-9]{8}T[0-9]{6}Z$ ]]
+
+# Prove that the original producer manifest covers both restored files exactly.
+mkdir "$t/paired"
+ln "$t/restore/database/database/postgresql.dump" "$t/paired/postgresql.dump"
+ln "$t/restore/media/media/media-blobs.dump" "$t/paired/media-blobs.dump"
+EXPECTED_MIGRATIONS=1 bash "$repo/scripts/restore-proof-offserver.sh" --restic-pair \
+  "$t/paired" "$t/semel/backup/last-pair.sha256" "$PGBIN" > "$t/proof.log"
+grep -Fxq PREUVE_RESTAURATION_OK "$t/proof.log"
+grep -Fq '2 tâches, 1 en attente' "$t/proof.log"
+echo 'PASS: both Restic restores match the original manifest and pass the off-server drill.'
 
 sql() { "$PGBIN/psql" -XAt -v ON_ERROR_STOP=1 -d "$1" -c "$2"; }
 restore() { "$PGBIN/pg_restore" --exit-on-error --no-owner --no-privileges --dbname recovered "$1"; }

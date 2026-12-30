@@ -31,6 +31,7 @@ import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
 import { commercialFlowRouter } from "./commercial-flow-router";
+import { distributorRouter, startDistributorExpiryWorker } from "./distributor-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -882,6 +883,7 @@ const inventoryRouter = router({
 startQuoteMailWorker();
 startProspectionWorker();
 startLoginRetentionWorker();
+startDistributorExpiryWorker();
 const quoteInput = z.object({
   /** Identifiant d'envoi du formulaire : un double clic ne crée qu'une demande. */
   submissionId: z.uuid().optional(),
@@ -1876,6 +1878,7 @@ export const appRouter = router({
   orders: ordersRouter,
   customerOrders: customerOrdersRouter,
   commercialFlow: commercialFlowRouter,
+  distributor: distributorRouter,
   newsletter: newsletterRouter,
   integrations: integrationsRouter,
   mailbox: mailboxRouter,

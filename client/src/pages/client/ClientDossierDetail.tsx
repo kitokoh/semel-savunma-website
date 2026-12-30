@@ -1,6 +1,6 @@
 import { documentCopy, type SigningImages as Images } from "@shared/documentCopy";
 import { SigningImages } from "@/components/SigningImages";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, localeTagOf, pickLocalized } from "@/i18n/I18nProvider";
@@ -194,6 +194,7 @@ const LINE_STATUS_KEYS: Record<string, string> = {
 };
 const ORDER_STATUS_KEYS: Record<string, string> = {
   confirmed: "cf.orderConfirmed", in_progress: "cf.orderInProgress",
+  partially_delivered: "st.partially_delivered", cancelled: "st.cancelled",
   partially_shipped: "cf.orderPartial", shipped: "cf.orderShipped", delivered: "cf.orderDelivered",
 };
 
@@ -214,16 +215,21 @@ export default function ClientDossierDetail() {
   const params = useParams<{ id: string }>();
   const utils = trpc.useUtils();
   const [productCode, setProductCode] = useState<string | null>(null);
-  const [decision, setDecision] = useState<"accept" | "decline" | "revision" | null>(null);
+  const [reviewId, setReviewId] = useState<string | undefined>(undefined);
+  const [openPanel, setDecision] = useState<"accept" | "decline" | "revision" | null>(null);
   const [reason, setReason] = useState("");
   const [revisionMessage, setRevisionMessage] = useState("");
   const [actionSaved, setActionSaved] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  // Garde synchrone : un second clic sur Accepter part avant que `isPending`
+  // ne soit rendu. Le serveur reste idempotent, la page ne double pas l'envoi.
+  const decisionLock = useRef(false);
   const listType = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("type");
   const backHref = listType ? `/hesabim/dossiers?type=${encodeURIComponent(listType)}` : "/hesabim/dossiers";
 
   useEffect(() => {
+    decisionLock.current = false;
     setDecision(null);
     setReason("");
     setRevisionMessage("");
@@ -232,17 +238,20 @@ export default function ClientDossierDetail() {
     setPdfError(null);
   }, [params.id]);
 
-  const mine = trpc.commercialFlow.mine.useQuery();
+  // Le suivi (statut de ligne, expédition, date) se rafraîchit sans recharger.
+  const mine = trpc.commercialFlow.mine.useQuery(undefined, { refetchInterval: 60000, refetchIntervalInBackground: false });
   const refresh = () => {
     void utils.commercialFlow.mine.invalidate();
     void utils.customerOrders.mine.invalidate();
     void utils.clientPush.inbox.invalidate();
   };
   const onError = (error: { message?: string }) => {
+    decisionLock.current = false;
     setActionSaved(false);
     setActionError(error.message || t("adm.error"));
   };
   const onDone = () => {
+    decisionLock.current = false;
     setMarks(undefined);
     setActionError(null);
     setActionSaved(true);
@@ -251,14 +260,44 @@ export default function ClientDossierDetail() {
     setRevisionMessage("");
     refresh();
   };
+  /** Une seule décision par offre en vol : le verrou est posé avant l'appel. */
+  function decideOnce(run: () => void) {
+    if (decisionLock.current) return;
+    decisionLock.current = true;
+    run();
+  }
+  /** Ouvre/ferme un panneau de décision et donne le focus à son premier champ. */
+  function toggleDecision(next: "accept" | "decline" | "revision") {
+    const open = decision !== next;
+    setReviewId(open ? latest?.id : undefined);
+    setDecision(open ? next : null);
+    if (!open) return;
+    const id = next === "decline" ? "dossier-decline-reason" : next === "revision" ? "dossier-revision-message" : "dossier-accept-confirm";
+    requestAnimationFrame(() => {
+      const field = document.getElementById(id);
+      if (field instanceof HTMLElement) field.focus({ preventScroll: false });
+    });
+  }
   const accept = trpc.commercialFlow.acceptMine.useMutation({ onSuccess: onDone, onError });
   const decline = trpc.commercialFlow.declineMine.useMutation({ onSuccess: onDone, onError });
   const revise = trpc.commercialFlow.requestRevisionMine.useMutation({ onSuccess: onDone, onError });
 
-  const rows = (mine.data ?? []) as unknown as Dossier[];
+  const hasData = mine.data !== undefined;
+  const rows = (Array.isArray(mine.data) ? mine.data : []) as unknown as Dossier[];
   const dossier = rows.find((row) => row.id === params.id);
   const offers = dossier?.offers ?? [];
   const latest = offers[0];
+  // Le rafraîchissement peut remplacer l'offre pendant la relecture du client.
+  // Ne jamais appliquer un consentement ou une signature à la révision suivante.
+  const decision = latest && reviewId === latest.id ? openPanel : null;
+  useEffect(() => {
+    setDecision(null);
+    setReviewId(undefined);
+    setMarks(undefined);
+    setReason("");
+    setRevisionMessage("");
+    setActionError(null);
+  }, [latest?.id]);
   const older = offers.slice(1);
   const order = dossier?.order ?? null;
   const codes = [...new Set([
@@ -281,8 +320,15 @@ export default function ClientDossierDetail() {
     const found = product(code);
     return (found ? pickLocalized(found, "name", locale) : "") || fallback || code;
   };
-  const dateText = (value: string | Date | null | undefined) =>
-    value ? new Date(value).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" }) : "—";
+  const dateText = (value: string | Date | null | undefined) => {
+    if (!value) return "—";
+    // Une date seule (YYYY-MM-DD) se lit en calendrier local, sinon elle
+    // recule d'un jour à l'ouest de Greenwich.
+    const day = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T00:00:00`)
+      : new Date(value);
+    return Number.isNaN(day.getTime()) ? "—" : day.toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" });
+  };
   const dateTimeText = (value: string | Date | null | undefined) =>
     value ? new Date(value).toLocaleString(localeTagOf(locale), { dateStyle: "medium", timeStyle: "short" }) : "—";
 
@@ -324,7 +370,7 @@ export default function ClientDossierDetail() {
             photoPendingLabel={t("cat.photoPending")}
           />
         </div>
-        <button type="button" onClick={() => setProductCode(line.productCode)} className="group min-w-0 flex-1 text-start">
+        <button type="button" onClick={() => setProductCode(line.productCode)} aria-haspopup="dialog" className="group min-w-0 flex-1 rounded-md text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
           <span className="block line-clamp-2 text-sm font-medium leading-snug text-ink group-hover:text-brand">{name}</span>
           {line.decision === "declined" && <span className="text-xs text-destructive">{t("cf.offerDeclined")}</span>}
           <span className="mt-1 block truncate font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{line.productCode}</span>
@@ -350,7 +396,11 @@ export default function ClientDossierDetail() {
         <span className="arw" aria-hidden="true">←</span> {L.back}
       </Link>
 
-      {mine.isLoading && <Spinner label={t("acc.loading")} />}
+      {mine.isLoading && (
+        <div role="status" aria-busy="true">
+          <Spinner label={t("acc.loading")} />
+        </div>
+      )}
 
       {mine.isError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -359,7 +409,7 @@ export default function ClientDossierDetail() {
         </div>
       )}
 
-      {!mine.isLoading && !mine.isError && !dossier && (
+      {!mine.isLoading && !mine.isError && hasData && !dossier && (
         <EmptyState
           title={L.notFound}
           action={<Link href={backHref} className="btn btn--primary btn--sm">{L.back}</Link>}
@@ -368,7 +418,7 @@ export default function ClientDossierDetail() {
 
       {dossier && (
         <div className="space-y-5">
-          <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-hairline bg-white p-5">
+          <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-hairline bg-white p-4 sm:p-5">
             <div className="min-w-0">
               <p className="eyebrow">{L.request}</p>
               <h2 className="mt-1 break-all font-mono text-lg font-semibold text-ink" dir="ltr">{dossier.reference}</h2>
@@ -382,13 +432,23 @@ export default function ClientDossierDetail() {
             {revisionPending ? (
               <span className="pill pill--read">{t("cf.revisionRequested")}</span>
             ) : (
-              <StatusPill status={order?.status ?? latest?.status ?? dossier.status} />
+              <>
+                <StatusPill status={order?.status ?? latest?.status ?? dossier.status} />
+                {!order && !latest && dossier.status === "revision_requested" && (
+                  <span className="pill pill--read">{t("cf.revisionRequested")}</span>
+                )}
+              </>
             )}
           </header>
 
-          {(actionSaved || revisionPending) && (
+          {actionSaved && (
             <p role="status" className="rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-brand">
-              {actionSaved ? L.actionSaved : t("cf.revisionRequested")}
+              {L.actionSaved}
+            </p>
+          )}
+          {!actionSaved && revisionPending && (
+            <p className="rounded-lg border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-brand">
+              {t("cf.revisionRequested")}
             </p>
           )}
           {(actionError || pdfError) && (
@@ -421,7 +481,7 @@ export default function ClientDossierDetail() {
                   <p className="eyebrow">{L.latestOffer} · {t("cf.revision")} R{latest.revision}</p>
                   <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{latest.number}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {L.validity} <span dir="ltr">{latest.validUntil ?? "—"}</span>
+                    {L.validity} <span dir="ltr" className="font-mono">{latest.validUntil ?? "—"}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -452,19 +512,19 @@ export default function ClientDossierDetail() {
               {canDecide && (
                 <div className="border-t border-hairline px-4 py-4 sm:px-5">
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={pending || !hasRetainedLines} onClick={() => setDecision(decision === "accept" ? null : "accept")} className="btn btn--primary btn--sm" aria-expanded={decision === "accept"}>
+                    <button type="button" disabled={pending || !hasRetainedLines} onClick={() => toggleDecision("accept")} className="btn btn--primary btn--sm" aria-expanded={decision === "accept"} aria-controls="dossier-accept-panel">
                       {t("cf.accept")}
                     </button>
-                    <button type="button" disabled={pending} onClick={() => setDecision(decision === "revision" ? null : "revision")} className="btn btn--ghost btn--sm text-ink" aria-expanded={decision === "revision"}>
+                    <button type="button" disabled={pending} onClick={() => toggleDecision("revision")} className="btn btn--ghost btn--sm text-ink" aria-expanded={decision === "revision"} aria-controls="dossier-revision-panel">
                       {t("cf.requestRevision")}
                     </button>
-                    <button type="button" disabled={pending} onClick={() => setDecision(decision === "decline" ? null : "decline")} className="btn btn--ghost btn--sm text-destructive" aria-expanded={decision === "decline"}>
+                    <button type="button" disabled={pending} onClick={() => toggleDecision("decline")} className="btn btn--ghost btn--sm text-destructive" aria-expanded={decision === "decline"} aria-controls="dossier-decline-panel">
                       {t("cf.decline")}
                     </button>
                   </div>
 
                   {decision === "accept" && hasRetainedLines && (
-                    <div className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
+                    <div id="dossier-accept-panel" className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
                       <p className="text-sm text-ink">{L.acceptHint}</p>
                       {latest.requestCustomerMark&&<>
                         <p className="my-2 text-xs text-muted-foreground">{tradeText.optional}</p>
@@ -472,9 +532,11 @@ export default function ClientDossierDetail() {
                           onChange={images=>setMarks({id:latest.id,images})} onBusy={setReading}/>
                       </>}
                       <button
+                        id="dossier-accept-confirm"
                         type="button"
-                        disabled={accept.isPending||reading}
-                        onClick={() => accept.mutate({ offerId: latest.id,...(latest.requestCustomerMark&&marks?.id===latest.id?{images:marks.images}:{}) })}
+                        disabled={accept.isPending || reading}
+                        aria-busy={accept.isPending}
+                        onClick={() => decideOnce(() => accept.mutate({ offerId: latest.id, ...(latest.requestCustomerMark && marks?.id === latest.id ? { images: marks.images } : {}) }))}
                         className="btn btn--primary btn--sm mt-3"
                       >
                         {accept.isPending ? t("acc.submitting") : t("cf.accept")}
@@ -483,7 +545,7 @@ export default function ClientDossierDetail() {
                   )}
 
                   {decision === "decline" && (
-                    <div className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
+                    <div id="dossier-decline-panel" className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
                       <h4 className="text-sm font-semibold text-ink">{L.declineTitle}</h4>
                       <label htmlFor="dossier-decline-reason" className="mt-2 block text-xs text-muted-foreground">{L.declineReason}</label>
                       <textarea
@@ -497,7 +559,8 @@ export default function ClientDossierDetail() {
                       <button
                         type="button"
                         disabled={decline.isPending}
-                        onClick={() => decline.mutate({ offerId: latest.id, reason: reason.trim() || null })}
+                        aria-busy={decline.isPending}
+                        onClick={() => decideOnce(() => decline.mutate({ offerId: latest.id, reason: reason.trim() || null }))}
                         className="btn btn--primary btn--sm mt-2"
                       >
                         {decline.isPending ? t("acc.submitting") : L.confirmDecline}
@@ -506,7 +569,7 @@ export default function ClientDossierDetail() {
                   )}
 
                   {decision === "revision" && (
-                    <div className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
+                    <div id="dossier-revision-panel" className="mt-3 rounded-lg border border-hairline bg-paper-2 p-3">
                       <h4 className="text-sm font-semibold text-ink">{L.revisionTitle}</h4>
                       <label htmlFor="dossier-revision-message" className="mt-2 block text-xs text-muted-foreground">{L.revisionMessage}</label>
                       <textarea
@@ -521,7 +584,8 @@ export default function ClientDossierDetail() {
                       <button
                         type="button"
                         disabled={revise.isPending || revisionMessage.trim().length < 2}
-                        onClick={() => revise.mutate({ offerId: latest.id, message: revisionMessage.trim() })}
+                        aria-busy={revise.isPending}
+                        onClick={() => decideOnce(() => revise.mutate({ offerId: latest.id, message: revisionMessage.trim() }))}
                         className="btn btn--primary btn--sm mt-2"
                       >
                         {revise.isPending ? t("acc.submitting") : L.sendRevision}
@@ -541,7 +605,7 @@ export default function ClientDossierDetail() {
                   <li key={offer.id} className="rounded-lg border border-hairline p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="min-w-0">
-                        <b className="font-mono" dir="ltr">{offer.number}</b>
+                        <b className="break-all font-mono" dir="ltr">{offer.number}</b>
                         <span className="text-muted-foreground"> · {t("cf.revision")} R{offer.revision} · {money(offer.total, offer.currency)}</span>
                       </span>
                       <span className="flex flex-wrap items-center gap-2">
@@ -555,7 +619,7 @@ export default function ClientDossierDetail() {
                         )}
                       </span>
                     </div>
-                    {offer.validUntil && <p className="mt-1 text-xs text-muted-foreground">{L.validity} <span dir="ltr">{offer.validUntil}</span></p>}
+                    {offer.validUntil && <p className="mt-1 text-xs text-muted-foreground">{L.validity} <span dir="ltr" className="font-mono">{offer.validUntil}</span></p>}
                   </li>
                 ))}
               </ul>
@@ -566,11 +630,11 @@ export default function ClientDossierDetail() {
             <>
               <section className="rounded-xl border border-hairline bg-white p-4 sm:p-5">
                 <header className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <p className="eyebrow">{t("cf.order")}</p>
-                    <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{order.reference}</h3>
+                    <h3 className="mt-1 break-all font-mono text-sm font-semibold text-ink" dir="ltr">{order.reference}</h3>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-semibold" dir="ltr">{money(order.total, order.currency)}</span>
                     <StatusPill status={order.status} />
                   </div>
@@ -589,7 +653,7 @@ export default function ClientDossierDetail() {
                           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-hairline bg-paper-2">
                             <ProductVisual src={found?.imageKey ?? undefined} alt={name} category={found?.category ?? "mecanique"} code={line.productCode} photoPendingLabel={t("cat.photoPending")} />
                           </div>
-                          <button type="button" onClick={() => setProductCode(line.productCode)} className="group min-w-0 flex-1 text-start">
+                          <button type="button" onClick={() => setProductCode(line.productCode)} aria-haspopup="dialog" className="group min-w-0 flex-1 rounded-md text-start focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                             <span className="block text-sm font-medium text-ink group-hover:text-brand">{name}</span>
                             <span className="mt-0.5 block font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{line.productCode} · {L.qty} {line.quantity}</span>
                           </button>
@@ -623,6 +687,7 @@ export default function ClientDossierDetail() {
                         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
                           <div><dt className="text-muted-foreground">{t("cf.shipped")}</dt><dd className="font-mono">{line.shippedQuantity}/{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.delivered")}</dt><dd className="font-mono">{line.deliveredQuantity}/{line.quantity}</dd></div>
+                          {order.status !== "cancelled" && <div><dt className="text-muted-foreground">{t("cf.awaitingDelivery")}</dt><dd className="font-mono">{Math.max(0,line.quantity-line.deliveredQuantity)}</dd></div>}
                           <div><dt className="text-muted-foreground">{t("cf.targetDate")}</dt><dd className="font-mono" dir="ltr">{line.targetDate ?? "—"}</dd></div>
                           <div><dt className="text-muted-foreground">{L.actualDate}</dt><dd className="font-mono" dir="ltr">{line.actualDate ?? "—"}</dd></div>
                         </dl>
@@ -659,8 +724,8 @@ export default function ClientDossierDetail() {
                       <li key={shipment.id} className="rounded-lg border border-hairline p-3">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="text-sm">
-                            <p><span className="text-muted-foreground">{t("cf.carrier")} : </span>{shipment.carrier || "—"}</p>
-                            <p className="mt-1"><span className="text-muted-foreground">{t("cf.tracking")} : </span><span className="font-mono" dir="ltr">{shipment.trackingNumber || "—"}</span></p>
+                            <p className="break-words"><span className="text-muted-foreground">{t("cf.carrier")} : </span>{shipment.carrier || "—"}</p>
+                            <p className="mt-1"><span className="text-muted-foreground">{t("cf.tracking")} : </span><span className="break-all font-mono" dir="ltr">{shipment.trackingNumber || "—"}</span></p>
                             <p className="mt-1 text-xs text-muted-foreground">
                               {dateText(shipment.shippedAt ?? shipment.createdAt)}
                               {shipment.deliveredAt ? ` · ${t("cf.delivered")} ${dateText(shipment.deliveredAt)}` : ""}
@@ -673,7 +738,9 @@ export default function ClientDossierDetail() {
                           {tradeText.packing} · PDF
                         </button>}
                         {shipment.status in L.shipmentStatus && (
-                          <p className="mt-1 text-xs text-muted-foreground">{L.shipmentStatus[shipment.status as keyof typeof L.shipmentStatus]}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {t("cf.shipment")} : {L.shipmentStatus[shipment.status as keyof typeof L.shipmentStatus]}
+                          </p>
                         )}
                         {shipment.proofReference && (
                           <p className="mt-2 text-xs">
@@ -710,7 +777,7 @@ export default function ClientDossierDetail() {
                           <span>
                             <b className="font-mono" dir="ltr">{proforma.number}</b>
                             <span className="text-muted-foreground"> · {money(proforma.total, proforma.currency)}</span>
-                            {proforma.validUntil && <span className="block text-xs text-muted-foreground">{L.validity} <span dir="ltr">{proforma.validUntil}</span></span>}
+                            {proforma.validUntil && <span className="block text-xs text-muted-foreground">{L.validity} <span dir="ltr" className="font-mono">{proforma.validUntil}</span></span>}
                           </span>
                           {proforma.hasPdf && (
                             <button type="button" onClick={() => void downloadProforma(proforma)} className="btn btn--ghost btn--sm text-ink">

@@ -19,6 +19,12 @@ afterEach(() => vi.unstubAllEnvs());
 test("journal requires an administrator and limits a regular administrator to their own events", async () => {
   await expect(caller(null).journal()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   await expect(caller({ id: adminId, role: "user" }).journal()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  // Rôle « super_admin » : non-admin, refusé comme un client, avec ou sans filtre.
+  await expect(caller({ id: owner, role: "super_admin" }).journal()).rejects.toMatchObject({ code: "FORBIDDEN" });
+  await expect(caller({ id: owner, role: "super_admin" }).journal({ userId: owner })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  // Un client, même avec son propre identifiant en filtre, n'obtient rien.
+  await expect(caller({ id: adminId, role: "user" }).journal({ userId: adminId, event: "login" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(listUserActivity).not.toHaveBeenCalled();
 
   const ordinary = caller({ id: adminId, role: "admin" });
   await expect(ordinary.journal({ userId: owner })).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -71,4 +77,60 @@ test("returns a bounded page and only a next cursor when another row exists", as
   vi.mocked(listUserActivity).mockResolvedValueOnce([first, second]).mockResolvedValueOnce([second]);
   await expect(api.journal({ limit: 1 })).resolves.toMatchObject({ rows: [first], nextCursor: first.id });
   await expect(api.journal({ limit: 1, afterId: first.id })).resolves.toMatchObject({ rows: [second], nextCursor: null });
+});
+
+// AZ #181 — pagination sur des dates identiques : l'ordre se fait sur
+// (created_at desc, id desc) et le curseur est le couple (date, id), sinon des
+// événements de même seconde seraient sautés ou répétés d'une page à l'autre.
+test("pages events that share the same timestamp without skipping or repeating one", async () => {
+  const at = "2026-12-29T12:00:00.000Z";
+  // Ordre attendu : date identique, donc id décroissant (même tri que la requête).
+  const ids = [owner, adminId, "5c9f1a2b-3d4e-4f50-8a6b-7c8d9e0f1a2b"].sort().reverse();
+  const all = ids.map(id => ({ id, createdAt: at, userId: owner, email: null, event: "login" as const, ip: null }));
+  const seen: string[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 3; page += 1) {
+    const after = cursor ? all.findIndex(row => row.id === cursor) + 1 : 0;
+    vi.mocked(listUserActivity).mockResolvedValueOnce(all.slice(after, after + 2));
+    const result = await caller({ id: owner, role: "admin" }).journal({ userId: owner, limit: 1, ...(cursor ? { afterId: cursor } : {}) });
+    seen.push(...result.rows.map(row => row.id));
+    expect(result.rows.length).toBeLessThanOrEqual(1);
+    expect(listUserActivity).toHaveBeenLastCalledWith({
+      userId: owner, event: undefined, limit: 2, ...(cursor ? { afterId: cursor } : {}),
+    });
+    cursor = result.nextCursor ?? undefined;
+    if (!cursor) break;
+  }
+  expect(seen).toEqual(ids);
+  expect(new Set(seen).size).toBe(ids.length);
+  // Un admin ordinaire qui se passe son propre identifiant reste dans sa portée.
+  vi.mocked(listUserActivity).mockClear();
+  await caller({ id: adminId, role: "admin" }).journal({ userId: adminId, limit: 1 });
+  expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: undefined, limit: 2 });
+});
+
+test("the cursor only walks down inside the requested period and never widens the scope", async () => {
+  const api = caller({ id: adminId, role: "admin" });
+  const at = "2026-12-29T12:00:00.000Z";
+  const first = { id: owner, createdAt: at, userId: adminId, email: null, event: "logout" as const, ip: null };
+  const second = { ...first, id: adminId };
+  vi.mocked(listUserActivity).mockResolvedValueOnce([first, second]);
+  const result = await api.journal({ from: "2026-12-01T00:00:00.000Z", before: "2027-01-01T00:00:00.000Z", limit: 1 });
+  expect(result).toMatchObject({ scope: "self", rows: [first], nextCursor: first.id });
+  expect(listUserActivity).toHaveBeenCalledWith({
+    userId: adminId, event: undefined, limit: 2,
+    from: "2026-12-01T00:00:00.000Z", before: "2027-01-01T00:00:00.000Z",
+  });
+  // Le curseur est un identifiant d'entrée, pas une date : une valeur qui n'est
+  // pas un UUID est refusée avant toute lecture.
+  await expect(api.journal({ afterId: "2026-12-29" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  expect(listUserActivity).toHaveBeenCalledTimes(1);
+});
+
+test("a late request scoped to a previous login cannot read another session's journal", async () => {
+  const api = caller({ id: owner, role: "admin" });
+  await expect(api.journal({ viewerId: adminId, limit: 50 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(listUserActivity).not.toHaveBeenCalled();
+  const selection = { viewerId: owner, userId: adminId, event: "login" as const, afterId: adminId, limit: 50 };
+  await expect(api.journal(selection)).resolves.toMatchObject({ scope: "all", selection });
 });

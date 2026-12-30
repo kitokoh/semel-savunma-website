@@ -65,3 +65,8 @@ Depuis la racine du dépôt avec les dépendances installées, exécuter
 Depuis `mobile`, exécuter
 `flutter test --no-pub test/client_inbox_test.dart test/dossier_notification_test.dart`.
 Le ticket reste ouvert jusqu’à la validation sur les deux applications.
+
+Le test `flutter test --no-pub test/fcm_session_75_test.dart` vérifie le parcours
+Android avec une messagerie simulée, y compris le retrait de l’identifiant
+au changement de compte. Répéter avec `--dart-define=SEMEL_APP_FLAVOR=client`.
+La [fiche de relevé](recette-75-fiche-releve.md) est réservée aux essais réels.

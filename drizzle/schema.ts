@@ -1746,3 +1746,81 @@ export const communicationSupports = pgTable(
     index("communication_supports_created_idx").on(t.createdAt),
   ],
 );
+
+// ── Programme partenaire distributeur (#165, lot P) ──────────────────────────
+// Tables additives : réglages datés, propositions versionnées et historique.
+// Aucune colonne de `users` ni d'`inventory_access` n'est touchée par le statut.
+
+/** Réglages administrables du programme : seuil, période, approbation des avantages. */
+export const distributorProgramSettings = pgTable(
+  "distributor_program_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    threshold: integer("threshold").notNull().default(3),
+    periodDays: integer("period_days").notNull().default(365),
+    benefitsApproved: boolean("benefits_approved").notNull().default(false),
+    approvedRuleAt: timestamp("approved_rule_at", { withTimezone: true }),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+);
+
+/** Proposition de statut partenaire distributeur, versionnée et datée. */
+export const distributorProposals = pgTable(
+  "distributor_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    customerEmail: text("customer_email").notNull(),
+    zoneCode: text("zone_code").notNull(),
+    zoneLabel: text("zone_label").notNull(),
+    exclusive: boolean("exclusive").notNull().default(false),
+    termsVersion: text("terms_version").notNull(),
+    durationDays: integer("duration_days").notNull(),
+    commitment: text("commitment").notNull(),
+    benefits: jsonb("benefits").$type<Array<{ kind: string; label: string; discountPercent?: number | null }>>().notNull().default([]),
+    /** proposed | accepted | declined | expired | revoked */
+    state: text("state").notNull().default("proposed"),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    issuedBy: uuid("issued_by").references(() => users.id, { onDelete: "set null" }),
+    validUntil: timestamp("valid_until", { withTimezone: true }).notNull(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decisionNote: text("decision_note"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokedBy: uuid("revoked_by").references(() => users.id, { onDelete: "set null" }),
+    revokedReason: text("revoked_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("distributor_proposals_customer_idx").on(t.customerId),
+    index("distributor_proposals_zone_idx").on(t.zoneCode),
+    index("distributor_proposals_state_idx").on(t.state),
+    uniqueIndex("distributor_proposals_zone_exclusive_uq").on(t.zoneCode)
+      .where(sql`${t.exclusive} AND ${t.state} = 'accepted'`),
+  ],
+);
+
+/** Historique des transitions : émission, acceptation, refus, expiration, révocation. */
+export const distributorProposalEvents = pgTable(
+  "distributor_proposal_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proposalId: uuid("proposal_id")
+      .notNull()
+      .references(() => distributorProposals.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    actorRole: text("actor_role").notNull().default("admin"),
+    termsVersion: text("terms_version").notNull(),
+    detail: text("detail"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("distributor_proposal_events_proposal_idx").on(t.proposalId),
+    index("distributor_proposal_events_created_idx").on(t.createdAt),
+  ],
+);

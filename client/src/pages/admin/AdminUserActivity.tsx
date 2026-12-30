@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/_core/useAuth";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { USER_ACTIVITY_EVENTS, type UserActivityEvent } from "@shared/userActivity";
@@ -107,12 +108,30 @@ const COPY = {
 export function dateBoundary(value: string, nextDay = false): string | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
   const date = new Date(`${value}T00:00:00`);
-  if (!Number.isFinite(date.getTime())) return undefined;
+  if (!Number.isFinite(date.getTime()) || date.getDate() !== Number(value.slice(8))) return undefined;
   if (nextDay) date.setDate(date.getDate() + 1);
   return date.toISOString();
 }
 
 export default function AdminUserActivity({ users }: { users: { id: string; email: string }[] }) {
+  const { user, adminSessionUnavailable, adminSessionChecking } = useAuth();
+  if (!user?.id || user.role !== "admin" || adminSessionUnavailable || adminSessionChecking) return null;
+  return <ActivityJournal key={user.id} viewerId={user.id} users={users}/>;
+}
+
+type JournalSelection = {
+  viewerId?: string; userId?: string; event?: UserActivityEvent;
+  from?: string; before?: string; afterId?: string; limit?: number;
+};
+
+// Compare the selection acknowledged by the server, even for empty pages.
+export function pageMatchesSelection(page: JournalSelection | undefined, current: JournalSelection) {
+  return !!page && page.viewerId === current.viewerId && page.userId === current.userId &&
+    page.event === current.event && page.from === current.from && page.before === current.before &&
+    page.afterId === current.afterId && page.limit === current.limit;
+}
+
+function ActivityJournal({ viewerId, users }: { viewerId: string; users: { id: string; email: string }[] }) {
   const { locale } = useI18n();
   const c = COPY[locale];
   const [event, setEvent] = useState<"" | UserActivityEvent>("");
@@ -123,15 +142,20 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
   const fromBoundary = dateBoundary(from);
   const beforeBoundary = dateBoundary(through, true);
   const invalidPeriod = Boolean((from && !fromBoundary) || (through && !beforeBoundary) || (from && through && from > through));
-  const query = trpc.userActivity.journal.useQuery({
+  const selection = {
+    viewerId,
     ...(userId ? { userId } : {}),
     ...(event ? { event } : {}),
     ...(fromBoundary ? { from: fromBoundary } : {}),
     ...(beforeBoundary ? { before: beforeBoundary } : {}),
     ...(cursors.length ? { afterId: cursors.at(-1) } : {}),
     limit: 50,
-  }, { enabled: !invalidPeriod });
-  const data = query.data;
+  };
+  const query = trpc.userActivity.journal.useQuery(selection, { enabled: !invalidPeriod, gcTime: 0, retry: false, refetchOnMount: "always",
+    refetchOnWindowFocus: "always", refetchInterval: 60_000 });
+  const stale = !!query.data && !pageMatchesSelection(query.data.selection, selection);
+  const data = stale || invalidPeriod || query.isError || query.isFetching || query.isPlaceholderData ||
+    query.isPaused || !query.isFetchedAfterMount ? undefined : query.data;
   const canSeeAll = data?.scope === "all";
   const retentionDays = data?.retentionDays ?? 90;
 
@@ -178,8 +202,8 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
       </div>
 
       {invalidPeriod && <p role="alert" className="mt-3 text-sm text-red-200">{c.invalidPeriod}</p>}
-      {!invalidPeriod && query.isLoading && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
-      {!invalidPeriod && query.isError && (
+      {!invalidPeriod && (query.isLoading || query.isFetching) && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
+      {!invalidPeriod && (query.isError || query.isPaused || (stale && !query.isFetching)) && (
         <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
           <span>{c.error}</span>
           <button type="button" onClick={() => void query.refetch()} className="btn btn--ghost btn--sm text-paper">

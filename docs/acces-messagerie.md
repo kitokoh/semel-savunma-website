@@ -40,6 +40,8 @@ Le dossier Rejets est associé à la boîte info. Si un élément manque, change
 
 Dans l’application Gmail, choisissez votre profil, puis **Ajouter un autre compte → Autre → Personnel (IMAP)**. Configurez la réception et l’envoi comme ci-dessus. N’acceptez jamais une alerte de certificat. Dans Gmail sur ordinateur, l’ajout d’une adresse d’expédition seule ne synchronise pas les dossiers IMAP.
 
+**Contrôle du 30 décembre 2026** — Les pages d’accès française et turque répondent HTTP 200. Les serveurs IMAP 993 et SMTP 465 ont présenté un certificat valide pour `mail.semelsavunma.com.tr` et répondu en TLS 1.3 avant authentification. Le [diagnostic interne](https://github.com/kitokoh/semel-savunma-website/actions/runs/52688066604) a validé le pont de messagerie, le relais SMTP avec une commande sans envoi et le signalement des nouveaux messages. Ces contrôles ne valident ni le mot de passe d’une boîte ni la remise à un destinataire.
+
 **Contrôle du 29 décembre 2026 (depuis le poste Windows)** : IMAPS 993 et SMTP 465 répondent en TLS 1.2 avec un certificat valide pour le serveur de courrier (expiration le 17 mars 2027). Sur 465, Postfix annonce AUTH PLAIN/LOGIN sous TLS. Le port 587 n'a pas répondu lors du contrôle ; utiliser 465 en SSL/TLS et non STARTTLS. Aucun identifiant, aucun envoi et aucune modification DNS ou VDS. La connexion effective de chaque boîte et la remise du premier message de test restent à vérifier.
 
 ## Activation sur le VDS, uniquement si nécessaire

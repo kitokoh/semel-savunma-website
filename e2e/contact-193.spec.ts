@@ -8,7 +8,7 @@ type Locale = (typeof LOCALES)[number];
 // Largeurs demandées par le lot : mobile 360 px et bureau 1440 px.
 const WIDTHS = [360, 1440] as const;
 
-const BASE = "http://127.0.0.1:5193";
+const BASE = "http://127.0.0.1:" + (process.env.SEMEL_E2E_PORT ?? "5193");
 
 // Référence de test : aucune donnée réelle, format catalogue du site.
 const REF = "DEV-2026-AAAAAA";

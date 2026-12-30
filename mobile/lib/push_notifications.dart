@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 import 'stock_api.dart';
@@ -51,6 +52,13 @@ class PushNotifications {
 
   static Future<void> bind(StockApi api) async {
     if (!Platform.isAndroid) return;
+    return _bindAndroid(api);
+  }
+
+  @visibleForTesting
+  static Future<void> bindAndroidForTest(StockApi api) => _bindAndroid(api);
+
+  static Future<void> _bindAndroid(StockApi api) async {
     final session = ++_session;
     try {
       if (!_firebaseReady) await _initializeFirebase();
@@ -71,10 +79,12 @@ class PushNotifications {
 
       await _tokenSubscription?.cancel();
       if (session != _session) return;
+      String? registeredInSession;
       _tokenSubscription = FirebaseMessaging.instance.onRegistered.listen((
         next,
       ) {
-        if (session != _session) return;
+        if (session != _session || next == registeredInSession) return;
+        registeredInSession = next;
         _token = next;
         unawaited(_remember(next));
         unawaited(_register(next));
@@ -105,7 +115,8 @@ class PushNotifications {
       // pour que la reconnexion reçoive de nouveau les notifications (#75).
       final remembered = await api.localPreference('push_fid');
       if (session != _session) return;
-      if (remembered != null && remembered.isNotEmpty) {
+      if (registeredInSession == null && remembered != null && remembered.isNotEmpty) {
+        registeredInSession = remembered;
         _token = remembered;
         unawaited(_register(remembered));
       }

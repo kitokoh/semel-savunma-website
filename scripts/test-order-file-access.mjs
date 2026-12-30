@@ -94,7 +94,10 @@ export async function checkOrderFileAccess({query,owner,other,staff,storageKey})
   let started = false;
   try {
     if (!server.listening) await once(server,"listening");
-    const backend = "127.0.0.1:"+server.address().port;
+    // Docker Desktop runs the proxy in a VM. Keep the HTTP test server and
+    // the published listener on the host loopback, including on Windows.
+    const desktop = process.platform === "win32" || process.platform === "darwin";
+    const backend = (desktop ? "host.docker.internal:" : "127.0.0.1:")+server.address().port;
     const reserve = createServer().listen(0,"127.0.0.1");
     await once(reserve,"listening");
     const edge = "127.0.0.1:"+reserve.address().port;
@@ -112,22 +115,25 @@ export async function checkOrderFileAccess({query,owner,other,staff,storageKey})
       auto_https off
     }
     ${snippet.replaceAll("app:3000",backend)}
-    http://${edge} {
-      bind 127.0.0.1
+    http://${desktop ? ":8080" : edge} {
+      ${desktop ? "" : "bind 127.0.0.1"}
       import order_file_access
       reverse_proxy ${backend}
     }`;
     const image = readFileSync(new URL("../docker-compose.production.yml",import.meta.url),"utf8")
       .match(/image: (caddy:[\d.]+-alpine)\b/)?.[1];
     assert.ok(image);
-    docker("run","--rm","--detach","--network","host","--name",name,"--env","CONFIG="+local,
+    const network = desktop ? ["--publish",edge+":8080"] : ["--network","host"];
+    docker("run","--rm","--detach",...network,"--name",name,"--env","CONFIG="+local,
       image,"sh","-c",'printf "%s\\n" "$CONFIG" | caddy run --config - --adapter caddyfile');
     started = true;
     const url = "http://"+edge;
-    for(let i=0;i<40;i++){
-      if(await fetch(url+"/ready").then(r=>r.ok,()=>false))break;
+    let ready = false;
+    for(let i=0;i<100;i++){
+      if(await fetch(url+"/ready", {signal:AbortSignal.timeout(1000)}).then(r=>r.ok,()=>false)){ready=true;break;}
       await delay(100);
     }
+    assert.ok(ready, "Local Caddy test proxy could not reach the isolated order fixture");
     const path = "/app-storage/"+storageKey;
     async function check(cookie,status,route=path,method="GET") {
       const previous = reads;

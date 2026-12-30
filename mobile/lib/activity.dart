@@ -8,6 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import 'stock_api.dart';
 import 'app_strings.dart';
 
+String _activityStamp(String value) {
+  final parsed = DateTime.tryParse(value)?.toLocal();
+  if (parsed == null) return value;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(parsed.day)}/${two(parsed.month)}/${parsed.year} ${two(parsed.hour)}:${two(parsed.minute)}';
+}
+
 const activityChannel = MethodChannel('semel/activity');
 
 int activityStamp(List rows) => rows.isEmpty
@@ -239,7 +246,7 @@ class _ActivityButtonState extends State<ActivityButton> {
                     ListTile(
                       title: Text(words[kinds.indexOf(r['kind'] as String)]),
                       subtitle: Text(
-                        "${r['ref'] ?? ''}  ${DateTime.parse(r['at'] as String).toLocal().toString().split('.').first}",
+                        "${r['ref'] ?? ''}  ${_activityStamp(r['at'] as String)}",
                       ),
                     ),
               ],

@@ -23,6 +23,17 @@ function numericOrText(value: string): number | string {
   return /^\d{1,12}(?:\.\d{1,2})?$/.test(value.trim()) ? Number(value) : value;
 }
 
+/**
+ * Une cellule texte qui commence par un signe d'interprétation (`=`, `+`, `-`,
+ * `@`, ou une tabulation / un saut de ligne en tête) est préfixée d'une
+ * apostrophe : Excel et LibreOffice la lisent alors comme du texte et non
+ * comme une formule. Une désignation ou une note recopiée d'un fournisseur
+ * peut arriver avec un `=` en tête sans que personne l'ait voulu.
+ */
+export function neutralizeFormulaCell(value: string): string {
+  return /^\s*[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
+}
+
 export const INTERNAL_PRICE_LIST_WARNING = "DOCUMENT INTERNE — Tarifs fournisseurs confidentiels — Ne pas diffuser";
 
 export function buildPriceListXlsx(rows: readonly PriceListRow[]): Buffer {
@@ -44,17 +55,17 @@ export function buildPriceListXlsx(rows: readonly PriceListRow[]): Buffer {
     ],
     widths: [20, 22, 44, 10, 10, 14, 16, 20, 16, 16, 44],
     rows: rows.map((row) => [
-      row.code,
-      row.nsn ?? "",
-      row.name,
+      neutralizeFormulaCell(row.code),
+      neutralizeFormulaCell(row.nsn ?? ""),
+      neutralizeFormulaCell(row.name),
       row.minQty ?? row.minOrderQty ?? 1,
-      row.currency,
+      neutralizeFormulaCell(row.currency),
       numericOrText(row.amount),
       row.sampleAmount ? numericOrText(row.sampleAmount) : "",
       row.publicVisible ? "OUI" : "non",
-      row.validFrom,
-      row.validUntil ?? "",
-      row.note ?? "",
+      neutralizeFormulaCell(row.validFrom),
+      neutralizeFormulaCell(row.validUntil ?? ""),
+      neutralizeFormulaCell(row.note ?? ""),
     ]),
   });
 }

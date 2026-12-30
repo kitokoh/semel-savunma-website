@@ -29,5 +29,5 @@ export function searchTerms(term: string): string[] {
   if (digits.length < 4 || digits.length > 13) return [cleaned];
   const grouped = [digits.slice(0, 4), digits.slice(4, 6), digits.slice(6, 9), digits.slice(9)]
     .filter(Boolean).join("-");
-  return [...new Set([cleaned, digits, grouped])];
+  return [...new Set([cleaned, digits, grouped, grouped.replaceAll("-", " ")])];
 }

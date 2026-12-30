@@ -380,6 +380,10 @@ class AppStrings {
       'catalogNeverSynced': 'Каталог ще не синхронізовано',
       'catalogSyncNow': 'Синхронізувати каталог',
       'catalogSynced': 'Каталог синхронізовано',
+      'scannerPermissionDenied': 'Доступ до камери заборонено',
+      'scannerUnavailable': 'Камера недоступна',
+      'scannerError': 'Помилка камери',
+      'scannerPermissionHint': 'Увімкніть камеру в налаштуваннях телефону або введіть код у пошуку запасів.',
     },
     'fr': {
       'quickAddReviewTitle': 'Vérifier la proposition IA',
@@ -734,6 +738,10 @@ class AppStrings {
       'catalogNeverSynced': 'Catalogue jamais synchronisé',
       'catalogSyncNow': 'Synchroniser le catalogue',
       'catalogSynced': 'Catalogue synchronisé',
+      'scannerPermissionDenied': 'Accès caméra refusé',
+      'scannerUnavailable': 'Caméra indisponible',
+      'scannerError': 'Erreur de la caméra',
+      'scannerPermissionHint': 'Autorisez la caméra dans les réglages du téléphone ou saisissez le code dans la recherche du stock.',
     },
     'en': {
       'quickAddReviewTitle': 'Review AI suggestion',
@@ -1087,6 +1095,10 @@ class AppStrings {
       'catalogNeverSynced': 'Catalogue never synced',
       'catalogSyncNow': 'Sync catalogue',
       'catalogSynced': 'Catalogue synced',
+      'scannerPermissionDenied': 'Camera access denied',
+      'scannerUnavailable': 'Camera unavailable',
+      'scannerError': 'Camera error',
+      'scannerPermissionHint': 'Allow the camera in the phone settings or type the code in the stock search.',
     },
     'tr': {
       'quickAddReviewTitle': 'Yapay zekâ önerisini inceleyin',
@@ -1439,6 +1451,10 @@ class AppStrings {
       'catalogNeverSynced': 'Katalog hiç eşitlenmedi',
       'catalogSyncNow': 'Kataloğu eşitle',
       'catalogSynced': 'Katalog eşitlendi',
+      'scannerPermissionDenied': 'Kamera erişimi reddedildi',
+      'scannerUnavailable': 'Kamera kullanılamıyor',
+      'scannerError': 'Kamera hatası',
+      'scannerPermissionHint': 'Telefon ayarlarından kamerayı açın veya kodu stok aramasına yazın.',
     },
   };
 }

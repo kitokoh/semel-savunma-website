@@ -12,6 +12,7 @@
 import { DICTIONARIES, LOCALE_META, LOCALES, type Locale } from "../client/src/i18n/dictionary";
 import { loadCatalogueLexicon } from "./catalogue-terminologie";
 import { platformLabel } from "../shared/catalogue-terminologie";
+import { isFamilyVisual } from "../shared/catalogue-visuals";
 import { normalizeVerificationCode } from "../shared/public-settings";
 import { INSTITUTIONAL } from "../client/src/content/institutional";
 import { mesafeliSatis } from "../client/src/content/legal-mesafeli";
@@ -175,6 +176,23 @@ async function loadCatalogue(): Promise<void> {
 }
 
 /**
+ * Rameaux seuls, pour une fiche rendue hors de /urunler : le slug de la fiche
+ * se résout dans la langue demandée sans charger la liste des fiches. Une
+ * liste vide (base momentanément indisponible) n'est pas tenue pour un cache
+ * valide : la tentative suivante la refait. Le partage avec `loadCatalogue`
+ * est volontaire — un seul cache.
+ */
+async function loadCategories(): Promise<void> {
+  if (catalogue && catalogue.categories.length > 0 && Date.now() - catalogue.at < CATALOGUE_TTL_MS) return;
+  try {
+    const categories = await listProductCategories();
+    catalogue = { at: Date.now(), products: catalogue?.products ?? [], categories };
+  } catch {
+    // Base indisponible : on garde la liste précédente, ou aucune.
+  }
+}
+
+/**
  * Nom du rameau : langue demandée, sinon l'anglais, puis le TR (langue de
  * référence du catalogue). Le russe retombe sur l'anglais tant que la colonne
  * `name_ru` est vide — même repli que `pickLocalized` côté client.
@@ -231,7 +249,12 @@ async function resolveProduct(code: string): Promise<ProductRow | null> {
   const hit = productCache.get(code);
   if (hit && Date.now() - hit.at < PRODUCT_TTL_MS) return hit.row;
   const row = await getProductByCode(code);
-  if (productCache.size >= PRODUCT_CACHE_MAX) productCache.clear();
+  // Éviction de la plus ancienne entrée seulement : vider tout le cache au
+  // plafond oubliait la fiche que le rendu venait de résoudre et refaisait la
+  // requête à chaque fiche rendue ensuite (recette AE-156). Le code demandé
+  // sort avant l'éviction pour être réinséré en tête (ordre d'insertion).
+  productCache.delete(code);
+  if (productCache.size >= PRODUCT_CACHE_MAX) productCache.delete(productCache.keys().next().value!);
   productCache.set(code, { at: Date.now(), row });
   return row;
 }
@@ -551,7 +574,9 @@ function attributeValue(locale: Locale, raw: string): string {
   if (!raw || locale === "tr") return raw;
   const hit = INC_INDEX.get(raw.trim());
   if (!hit) return raw;
-  return locale === "ru" ? hit.ru : hit.en;
+  if (locale === "ru") return hit.ru;
+  if (locale === "uk") return hit.uk?.trim() || hit.en || raw;
+  return hit.en;
 }
 
 // Dates d'attribution NSN, elles aussi stockées en turc ("15 NISAN 1974").
@@ -904,6 +929,10 @@ export async function renderPageAsync({ pathname, html }: RenderInput): Promise<
   if (productCode) {
     // Le lexique de plateformes doit etre charge avant le rendu synchrone.
     await loadPlatformLexicon();
+    // Le rameau de la fiche (slug) vient du catalogue : sans lui, une fiche
+    // servie hors de /urunler retombait sur la famille technique au lieu du
+    // rameau dans la langue demandée (recette AE-156).
+    await loadCategories();
     try {
       const product = await resolveProduct(decodeSafe(productCode));
       if (product) return renderProductPage(html, locale, product, await siteIdentity());
@@ -1396,14 +1425,19 @@ function productTitle(name: string, nsn: string | null | undefined): string {
   if (room === 0) return withoutLeadingSeparator(keep);
 
   // Coupe sur un mot entier : « Relais électromagnétique » devient « Relais »,
-  // jamais « Relais électromagnéti ».
+  // jamais « Relais électromagnéti ». Un nom d'un seul mot (référence, nom
+  // sans espace) est coupé à la longueur utile : sans ça le titre se réduisait
+  // au NSN et à la marque, et le nom disparaissait de la page de résultats.
   let short = "";
   for (const word of cleanName.split(" ")) {
     const next = short ? `${short} ${word}` : word;
     if (next.length > room) break;
     short = next;
   }
-  if (!short) short = cleanName.slice(0, room);
+  if (!short) {
+    short = cleanName.slice(0, room).replace(/[.,;:—–-]+$/, "").trim();
+    if (!short && cleanName) short = Array.from(cleanName)[0] ?? "";
+  }
   short = short.replace(/[.,;:—–-]+$/, "").trim();
   return short ? `${short}${keep}` : withoutLeadingSeparator(keep);
 }
@@ -1644,6 +1678,15 @@ function productText(product: ProductRow, field: "name" | "spec", locale: Locale
   return "";
 }
 
+/**
+ * P/N affiché après le préfixe « P/N » : certaines fiches stockent déjà la
+ * valeur avec son préfixe (« P/N 12713754 »), qui ne doit pas sortir deux fois
+ * dans la description (« P/N P/N 12713754 »).
+ */
+function partNumberLabel(raw: string): string {
+  return raw.trim().replace(/^P\/N\s*:?\s*/i, "").trim() || raw.trim();
+}
+
 /** Description factuelle et utile : nom, détail, catégorie et références vérifiées. */
 function productDescription(product: ProductRow, locale: Locale): string {
   const name = productText(product, "name", locale)
@@ -1651,7 +1694,7 @@ function productDescription(product: ProductRow, locale: Locale): string {
   const spec = productText(product, "spec", locale);
   const reference = [
     product.nsn ? `NSN ${product.nsn}` : "",
-    product.partNumber ? `P/N ${product.partNumber}` : "",
+    product.partNumber ? `P/N ${partNumberLabel(product.partNumber)}` : "",
   ].filter(Boolean).join(" · ") || product.code;
   return [name, spec !== name ? spec : "", productCategory(product, locale),
     platformText(product.platform, locale), reference, "Semel Savunma, Konya"]
@@ -1681,10 +1724,14 @@ function renderProductPage(
   const mediaId = /^\/media\/([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.exec(path)?.[1];
   const publicImage = /^\/(?:images|app-storage\/cms)\/[^\\<>"?#]+$/i.test(path)
     && !path.includes("..") && !/\.mp4$/i.test(path);
-  // `/images/components.jpg` est l'illustration générique du site, pas une
-  // photo de la pièce : elle ne porte jamais le nom du produit en `alt` ni
-  // dans le balisage `Product`.
-  const hasProductPhoto = path.toLowerCase() !== "/images/components.jpg" && Boolean(mediaId || publicImage);
+  // `/images/components.jpg` et les visuels de famille
+  // (`/images/products/categorie-<famille>.jpg`) sont des illustrations
+  // génériques, pas une photo de la pièce : elles ne portent jamais le nom du
+  // produit en `alt` ni dans le balisage `Product` (recette AE-156).
+  const hasProductPhoto =
+    path.toLowerCase() !== "/images/components.jpg" &&
+    !isFamilyVisual(path) &&
+    Boolean(mediaId || publicImage);
   const ogImage = SITE_URL + (hasProductPhoto ? path : "/images/components.jpg");
   const preview = mediaId ? `${SITE_URL}/media/share-${mediaId}.jpg` : ogImage;
 
@@ -1744,7 +1791,7 @@ function renderProductPage(
 
   const rows = [
     product.nsn ? `<li>NSN : ${esc(product.nsn)}</li>` : "",
-    product.partNumber ? `<li>P/N : ${esc(product.partNumber)}</li>` : "",
+    product.partNumber ? `<li>P/N : ${esc(partNumberLabel(product.partNumber))}</li>` : "",
     product.stockCode ? `<li>${esc(t(locale, "detail.stockCode"))} : ${esc(product.stockCode)}</li>` : "",
     `<li>${esc(t(locale, "feat.platform"))} : ${esc(platformText(product.platform, locale))}</li>`,
   ]
@@ -1890,6 +1937,8 @@ const fileCache = new Map<string, Cached>();
  */
 export function invalidateSitemapCache(): void {
   productCache.clear();
+  catalogue = null;
+  platformLexicon = null;
   sitemapCache = null;
   fileCache.clear();
 }

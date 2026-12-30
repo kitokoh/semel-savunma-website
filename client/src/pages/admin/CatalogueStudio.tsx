@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Camera,Printer,ScanLine,Sparkles,Upload,X} from "lucide-react";
 import {trpc} from "@/_core/trpc";
 import {useI18n} from "@/i18n/I18nProvider";
-import {layouts,labelSvg,outputLabel,type LabelLayout,type LabelData} from "@/lib/catalogue-labels";
+import {layouts,labelSvg,outputLabel,labelCodesFit,type LabelLayout,type LabelData} from "@/lib/catalogue-labels";
 
 const messages = {
  fr:["Photo + NSN","Étiquettes","Générer","Prendre une photo","Importer","Deuxième pièce (en bas)","Préparer avec l’IA","Nettoyage local","Avant","Aperçu","Publier","J’ai vérifié les numéros, le marquage et les droits sur cette photo.","Créer une fiche","Ajouter en galerie","Modèles","Imprimer","Enregistrer","Historique","Demander à l’IA","Configurer OpenAI","Effacer la clé","Envoyer la photo à OpenAI pour retouche et suggestion des noms. Des frais API peuvent s’appliquer.","Ajouter le marquage SEMEL","Choisir une fiche","Vérifiez les données et réessayez.","Le NSN doit contenir 13 chiffres.","Nom","Enregistré","Fermer","Nouvelle image","Clé enregistrée","Clé requise pour l’IA","Rechercher","Photo du haut","Risque de doublon ou fiche inactive","Aucune fiche","Générer une petite étiquette pour…","Utiliser l’original"],
@@ -24,6 +24,21 @@ const primary=btn+" !bg-blue-600 hover:!bg-blue-500";
 const field="block w-full rounded-md border border-white/20 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-sky-400";
 const api=trpc.catalogueStudio;
 type Mode="photo"|"label";
+
+// Messages d'échec de l'atelier photo, dans les trois langues de travail.
+const failCopy={
+ fr:{permission:"Action refusée : votre compte n’a pas les droits pour cette opération. Aucune photo n’a été publiée.",provider:"Le fournisseur d’images est momentanément indisponible. La photo d’origine est conservée : réessayez plus tard."},
+ tr:{permission:"İşlem reddedildi: hesabınızın bu işlem için yetkisi yok. Hiçbir fotoğraf yayımlanmadı.",provider:"Görsel sağlayıcısı geçici olarak kullanılamıyor. Orijinal fotoğraf korunuyor: daha sonra tekrar deneyin."},
+ en:{permission:"Action refused: your account is not allowed to do this. No photo was published.",provider:"The image provider is temporarily unavailable. The original photo is kept: try again later."},
+} as const;
+const providerError=(e:unknown)=>{
+ const error=e as {data?:{code?:string;httpStatus?:number};message?:string}|null|undefined;
+ return error?.data?.code==="BAD_GATEWAY"||error?.data?.httpStatus===502||error?.message==="CATALOGUE_PREVIEW_UNAVAILABLE";
+};
+const deniedError=(e:unknown)=>{
+ const error=e as {data?:{code?:string;httpStatus?:number}|null;message?:string}|null|undefined;
+ return error?.data?.code==="FORBIDDEN"||error?.data?.code==="UNAUTHORIZED"||error?.data?.httpStatus===401||error?.data?.httpStatus===403;
+};
 
 export function StudioButtons(){
  const {locale}=useI18n(), m=messages[locale];
@@ -56,6 +71,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  const archive=api.labels.useQuery(undefined,{enabled:!isPhoto,retry:false});
  const save=api.saveLabel.useMutation(),style=api.layout.useMutation();
  const preview=api.prepare.useMutation({gcTime:0,retry:false}),publish=api.publish.useMutation({gcTime:0,retry:false});
+ const copy=failCopy[locale as keyof typeof failCopy]??failCopy.fr;
  const utils=trpc.useUtils();
  const [selected,setSelected]=useState<string[]>([]);
  const [draft,setDraft]=useState([fresh(),fresh()]);
@@ -69,7 +85,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  const groups=valid?info.data:byText&&term===ref1.trim()&&search.data?[{nsn:term,matches:search.data}]:undefined;
  const choices=groups?.map((g,i)=>g.matches.length===1&&g.matches[0].available?g.matches[0]:g.matches.find(r=>r.id===selected[i]&&r.available));
  const picked=choices?.[0];
- const ready=groups?.every((g,i)=>g.matches.length?!!choices?.[i]:!!draft[i].nameTr.trim()&&!!draft[i].nameFr.trim()&&!!draft[i].nameAr.trim());
+ const ready=!!groups?.length&&groups.every((g,i)=>g.matches.length?!!choices?.[i]:!!draft[i].nameTr.trim()&&!!draft[i].nameFr.trim()&&!!draft[i].nameAr.trim());
  function invalidate(clearNames=true){
    setApproved(false);setEdited("");setDone([]);setError("");setSuccess("");setLabel(null);
    if(clearNames){setSelected([]);setDraft([fresh(),fresh()])}
@@ -77,7 +93,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  async function run(task:()=>Promise<void>){
    if(busy)return;
    setError("");setSuccess("");setBusy(true);
-   try{await task()}catch{setError(m[24])}finally{setBusy(false)}
+   try{await task()}catch(e){setError(providerError(e)?copy.provider:deniedError(e)?copy.permission:m[24])}finally{setBusy(false)}
  }
  async function configure(remove:boolean){
    try{
@@ -102,7 +118,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
    preview.reset();
  }
  async function apply(){
-   if(!groups||!ready||!approved||!edited)return;
+   if(!groups?.length||!ready||!approved||!edited)return;
    const result=await publish.mutateAsync({approved:true,image:edited,items:groups.map((g,i)=>{
      const match=choices?.[i];
      return {...draft[i],nsn:g.nsn,id:match?.id??null};
@@ -120,6 +136,15 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
     marginMm:opt.marginMm===""?undefined:Number(opt.marginMm),
     sizeMm:opt.widthMm!==""&&opt.heightMm!==""?{width:Number(opt.widthMm),height:Number(opt.heightMm)}:undefined});
  }
+ const codesOk=!label||labelCodesFit(label);
+ const codeHint={
+   fr:"Code illisible à cette taille. Agrandissez l’étiquette ou raccourcissez le code. Le Code 128 exige des caractères ASCII imprimables.",
+   tr:"Kod bu boyutta okunamıyor. Etiketi büyütün veya kodu kısaltın. Code 128 için yalnızca yazdırılabilir ASCII karakterleri kullanın.",
+   en:"Code cannot be printed at this size. Enlarge the label or shorten the code. Code 128 needs printable ASCII.",
+   ru:"Увеличьте этикетку или сократите код. Для Code 128 допустимы только печатные символы ASCII.",
+   uk:"Збільште етикетку або скоротіть код. Для Code 128 дозволено лише друковані символи ASCII.",
+   ar:"كبّر الملصق أو اختصر الرمز. استخدم أحرف ASCII القابلة للطباعة فقط لرمز Code 128.",
+ }[locale];
  return <dialog ref={modal} aria-labelledby="studio-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     className="fixed inset-0 m-auto max-h-[93dvh] w-[min(96vw,860px)] max-w-none overflow-y-auto rounded-xl border border-white/15 bg-[#101e33] p-0 text-white shadow-2xl backdrop:bg-slate-950/75">
   <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#101e33] px-5 py-4">
@@ -151,11 +176,11 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
    </details>}
    {isPhoto&&ref1&&!valid&&<p className="text-amber-200">{m[25]}</p>}
    {((valid&&info.isFetching)||(byText&&search.isFetching))&&<p>{m[32]}…</p>}
-   {((valid&&info.error)||(byText&&search.error))&&<p role="alert">{m[24]}</p>}
+   {((valid&&info.error)||(byText&&search.error))&&<p role="alert">{deniedError((valid?info.error:search.error))?copy.permission:m[24]}</p>}
    {groups?.map((g,i)=><div key={g.nsn} className="rounded-lg border border-white/15 bg-black/10 p-3">
      <div className="flex flex-wrap items-center justify-between gap-2">
        <strong dir="ltr" className="font-mono text-sky-200">{g.nsn}</strong>
-       <span>{g.matches.length?(choices?.[i]?isPhoto?m[13]:"✓":m[34]):isPhoto?m[12]:m[35]}</span>
+       <span>{g.matches.length?(choices?.[i]?isPhoto?m[13]:"✓":isPhoto?(g.matches.length>1?m[23]:m[34]):m[34]):isPhoto?m[12]:m[35]}</span>
      </div>
      {g.matches.length>0?<div className="mt-2 flex flex-wrap items-center gap-3">
         {choices?.[i]?.imageKey&&<MagnifiedPhoto src={choices[i]?.imageKey??""} className="size-14 rounded bg-white object-contain" alt=""/>}
@@ -211,7 +236,8 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
       <button className={btn} disabled={!picked||prompt.trim().length<2||!status.data?.configured}
         onClick={()=>void run(()=>design(true))}><Sparkles size={16}/>{m[18]}</button>
     </div>
-    {label&&<div className="space-y-3">
+    {!codesOk&&<p role="alert" className="rounded-lg bg-amber-100 p-3 text-amber-950">{codeHint}</p>}
+    {label&&codesOk&&<div className="space-y-3">
       <div className="mx-auto max-w-md overflow-hidden rounded-md bg-white [&_svg]:h-auto [&_svg]:w-full"
         dangerouslySetInnerHTML={{__html:labelSvg(label,"/images/logo-semel-mark.png")}}/>
       <div className="flex flex-wrap justify-center gap-2">
@@ -248,6 +274,6 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
     </details>}
    </div>
   </fieldset>
-  {(busy||error||success)&&<div role="status" className="sticky bottom-0 border-t border-white/15 bg-slate-900 p-4 text-center text-sky-100">{busy?"•••":error||success}</div>}
+  {(busy||error||success)&&<div role={error?"alert":"status"} className="sticky bottom-0 border-t border-white/15 bg-slate-900 p-4 text-center text-sky-100">{busy?"•••":error||success}</div>}
  </dialog>
 }

@@ -34,7 +34,7 @@ String _productName(Map<dynamic, dynamic> product, String language) {
 
 String _date(dynamic v) {
   if (v == null) return '—';
-  final parsed = DateTime.tryParse(v.toString());
+  final parsed = DateTime.tryParse(v.toString())?.toLocal();
   if (parsed == null) return v.toString();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(parsed.day)}.${two(parsed.month)}.${parsed.year} '

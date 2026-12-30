@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { decimalInput } from "./decimal-input";
 import { TRPCError } from "@trpc/server";
 import {superAdminProcedure} from "./permissions";
 import {privateProfile,tradeInput,readTradeCompany,readOwnSigner,saveOwnSigner,saveTradeCompany,signingImages,markChoices} from "./services/trade-profile";
@@ -220,8 +221,8 @@ export const commercialFlowRouter = router({
       packages:z.number().int().min(1).max(9999).optional(),
       dimensions:z.string().trim().max(240).nullish(),
       incoterm:z.string().trim().max(120).nullish(),
-      grossWeightKg:z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).nullish(),
-      netWeightKg:z.string().regex(/^\d{1,7}(?:\.\d{1,3})?$/).nullish(),
+      grossWeightKg:decimalInput(7, 3),
+      netWeightKg:decimalInput(7, 3),
       lines: z.array(z.object({ orderLineId: z.uuid(), quantity: z.number().int().min(1).max(9999) })).min(1).max(100),
     }))
     .mutation(({ ctx, input }) => createShipmentWithLines({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),
