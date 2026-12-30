@@ -5,6 +5,12 @@ import { LOCALES } from "@/i18n/dictionary";
 import { MAILBOX_SIGNATURE_LIMIT, normalizeMailboxSignature } from "@shared/mailboxSignatures";
 import { MailboxSignatureEditor, MailboxSignatureForDraft, readBrowserSignature, resolveSignatureForDraft, signatureCopy } from "./MailboxSignature";
 import { signedBody, signatureKey } from "./mailbox-compose";
+import { mailCopy } from "./mailCopy";
+
+test("keeps Ukrainian reply and forward actions distinct", () => {
+  expect(mailCopy.uk.reply).toBe("Відповісти");
+  expect(mailCopy.uk.forward).toBe("Переслати");
+});
 
 // Recette AC #180 : signature en texte brut, deux identités fictives
 // distinctes (Info et Contact), aucun réseau, aucune base ni transport.
