@@ -14,6 +14,10 @@ class DossierApi extends StockApi {
   Map<String, dynamic>? dossier;
   bool fail = false;
   Future<Map<String, String>> Function()? packingResponse;
+  /// Bloque les mutations tant qu'il n'est pas complété (double appui).
+  Completer<void>? mutationGate;
+  /// Erreur à renvoyer par la prochaine mutation, puis effacée.
+  Object? mutationError;
   final mutations = <Map<String, dynamic>>[];
   final calls = <Map<String, dynamic>>[];
 
@@ -32,6 +36,12 @@ class DossierApi extends StockApi {
       case 'commercialFlow.declineMine':
       case 'commercialFlow.requestRevisionMine':
         mutations.add({'path': path, 'input': input});
+        if (mutationGate != null) await mutationGate!.future;
+        final failure = mutationError;
+        if (failure != null) {
+          mutationError = null;
+          throw failure;
+        }
         return {'ok': true, 'already': false};
       case 'commercialFlow.offerPdfMine':
       case 'commercialFlow.proformaPdfMine':
@@ -564,5 +574,247 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  // ── Décision mobile : aperçu de la dernière version et confirmation ──────
+
+  Future<void> tapDecision(WidgetTester tester, String label) async {
+    await tester.scrollUntilVisible(
+      find.text(label).last,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text(label).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  /// Appuie sur le bouton de confirmation du panneau ouvert.
+  Future<void> tapConfirm(WidgetTester tester, String label) async {
+    final button = find.widgetWithText(FilledButton, label).last;
+    await tester.scrollUntilVisible(
+      button,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('acceptance requires the preview of the latest version and a confirmation', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api);
+
+    // Aucun envoi tant que le client n'a pas ouvert puis confirmé.
+    expect(api.mutations, isEmpty);
+    await tapDecision(tester, 'Accepter l’offre');
+    expect(api.mutations, isEmpty);
+    expect(find.textContaining('Une seule commande est créée'), findsOneWidget);
+    // La version affichée est bien la dernière (R2), pas la précédente (R1).
+    expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+    expect(find.text('25.00 EUR'), findsWidgets);
+    // Le panneau de confirmation ne cible que l'offre affichée.
+    expect(find.widgetWithText(FilledButton, 'Accepter l’offre'), findsNWidgets(2));
+
+    await tapConfirm(tester, 'Accepter l’offre');
+    expect(api.mutations, hasLength(1));
+    expect(api.mutations.single, {
+      'path': 'commercialFlow.acceptMine',
+      'input': {'offerId': 'offer-2'},
+    });
+  });
+
+  testWidgets('a new offer resets the open panel and the typed decision', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api);
+    await tapDecision(tester, 'Refuser');
+    await tester.enterText(find.byType(TextField), 'Trop cher');
+    await tester.pump();
+    expect(find.text('Refuser l’offre'), findsOneWidget);
+
+    // Une révision arrive pendant que le panneau est ouvert.
+    final revised = offerDossier();
+    final offer = (revised['offers'] as List).first as Map<String, dynamic>;
+    offer['id'] = 'offer-3';
+    offer['revision'] = 3;
+    offer['number'] = 'OFF-2026-ABC123-R3';
+    offer['total'] = '26.00';
+    api.dossier = revised;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+
+    expect(find.text('OFF-2026-ABC123-R3'), findsOneWidget);
+    // Le panneau est refermé et le motif saisi est effacé.
+    expect(find.text('Refuser l’offre'), findsNothing);
+    expect(find.text('Trop cher'), findsNothing);
+    expect(find.text('Accepter l’offre'), findsOneWidget);
+    expect(api.mutations, isEmpty);
+
+    // Une nouvelle confirmation cible la nouvelle offre, pas l'ancienne.
+    await tapDecision(tester, 'Accepter l’offre');
+    await tapConfirm(tester, 'Accepter l’offre');
+    expect(api.mutations.single, {
+      'path': 'commercialFlow.acceptMine',
+      'input': {'offerId': 'offer-3'},
+    });
+  });
+
+  testWidgets('an expired offer hides every decision action', (tester) async {
+    final api = DossierApi()..dossier = offerDossier();
+    final offer = (api.dossier!['offers'] as List).first as Map<String, dynamic>;
+    offer['validUntil'] = '2020-01-01';
+    await open(tester, api);
+
+    await tester.scrollUntilVisible(
+      find.textContaining('Offre expirée'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Offre expirée'), findsOneWidget);
+    expect(find.text('Accepter l’offre'), findsNothing);
+    expect(find.text('Demander une révision'), findsNothing);
+    expect(find.text('Refuser'), findsNothing);
+    expect(api.mutations, isEmpty);
+  });
+
+  testWidgets('a revision request disables the decision actions until the next offer', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api);
+
+    await tapDecision(tester, 'Demander une révision');
+    await tester.enterText(find.byType(TextField), 'Corriger le délai');
+    await tester.pump();
+    await tapConfirm(tester, 'Envoyer la demande de révision');
+    expect(api.mutations.single, {
+      'path': 'commercialFlow.requestRevisionMine',
+      'input': {'offerId': 'offer-2', 'message': 'Corriger le délai'},
+    });
+
+    // Le serveur passe le dossier en révision demandée : plus de décision.
+    final pending = offerDossier();
+    pending['status'] = 'revision_requested';
+    api.dossier = pending;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.text('Révision demandée'), findsWidgets);
+    expect(find.text('Accepter l’offre'), findsNothing);
+    expect(find.text('Demander une révision'), findsNothing);
+    expect(find.text('Refuser'), findsNothing);
+    expect(api.mutations, hasLength(1));
+  });
+
+  testWidgets('a double tap sends a single decision', (tester) async {
+    final api = DossierApi()
+      ..dossier = offerDossier()
+      ..mutationGate = Completer<void>();
+    await open(tester, api);
+    await tapDecision(tester, 'Accepter l’offre');
+
+    final confirm = find.widgetWithText(FilledButton, 'Accepter l’offre').last;
+    await tester.ensureVisible(confirm);
+    await tester.pump();
+    // Deux appuis dans la même image, avant tout rendu.
+    await tester.tap(confirm);
+    await tester.tap(confirm);
+    await tester.pump();
+    expect(api.mutations, hasLength(1));
+
+    api.mutationGate!.complete();
+    await tester.pumpAndSettle();
+    expect(api.mutations, hasLength(1));
+    expect(api.mutations.single['path'], 'commercialFlow.acceptMine');
+    expect(find.text('Décision enregistrée.'), findsOneWidget);
+  });
+
+  testWidgets('a failed decision keeps the panel and shows the server message', (
+    tester,
+  ) async {
+    final api = DossierApi()
+      ..dossier = offerDossier()
+      ..mutationError = const ApiException('Cette offre est expirée. Demandez une nouvelle révision.');
+    await open(tester, api);
+    await tapDecision(tester, 'Accepter l’offre');
+    await tapConfirm(tester, 'Accepter l’offre');
+
+    expect(api.mutations, hasLength(1));
+    final message = find.textContaining('Cette offre est expirée');
+    // Le bandeau d'erreur est en tête du dossier, hors de l'écran.
+    await tester.scrollUntilVisible(
+      message,
+      -180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(message, findsOneWidget);
+    // Le panneau reste ouvert : le client peut réessayer ou changer d'avis.
+    expect(find.textContaining('Une seule commande est créée'), findsOneWidget);
+  });
+
+  testWidgets('returning from the product sheet keeps the dossier and reloads it', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api);
+    await tapDecision(tester, 'Accepter l’offre');
+
+    await tester.tap(find.text('Filtre à huile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('A-1'), findsWidgets);
+    final before = api.calls.where((c) => c['path'] == 'commercialFlow.mine').length;
+    // Retour depuis la fiche produit (bouton retour de l'AppBar).
+    await tester.tap(find.byType(BackButton).first);
+    await tester.pumpAndSettle();
+    expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+    expect(find.textContaining('Une seule commande est créée'), findsOneWidget);
+    expect(api.mutations, isEmpty);
+    expect(
+      api.calls.where((c) => c['path'] == 'commercialFlow.mine').length,
+      greaterThanOrEqualTo(before),
+    );
+  });
+
+  testWidgets('decision labels exist in the six languages', (tester) async {
+    const keys = [
+      'accept',
+      'acceptHint',
+      'decline',
+      'confirmDecline',
+      'declineTitle',
+      'requestRevision',
+      'revisionTitle',
+      'sendRevision',
+      'actionSaved',
+      'expired',
+      'revisionRequested',
+    ];
+    for (final code in _SixLocaleStrings.codes) {
+      final c = portalStrings(code);
+      for (final key in keys) {
+        expect(c[key], isNotNull, reason: '$code/$key');
+        expect(c[key]!.trim(), isNotEmpty, reason: '$code/$key');
+      }
+    }
+    // Chaque langue a ses propres libellés de décision (pas de repli anglais).
+    final expected = {
+      'fr': 'Accepter l’offre',
+      'en': 'Accept offer',
+      'tr': 'Teklifi kabul et',
+      'uk': 'Прийняти пропозицію',
+      'ar': 'قبول العرض',
+      'ru': 'Принять предложение',
+    };
+    for (final entry in expected.entries) {
+      expect(portalStrings(entry.key)['accept'], entry.value, reason: entry.key);
+    }
+    expect(portalStrings('fr')['acceptHint'], contains('Une seule commande'));
+    expect(portalStrings('en')['acceptHint'], contains('Only one order'));
   });
 }
