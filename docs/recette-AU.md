@@ -113,7 +113,24 @@ production), transport `2.00`, taxe `1.00`.
 5. Le scénario ne couvre pas la décision par ligne (`declineOfferForCustomer`)
    ni les chemins `procurement` : hors périmètre de #158.
 
-## 6. Blocages
+## 6. CI
+
+Le scénario tourne dans `.github/workflows/ci.yml`, job `build-and-test`, pas
+« AU three-line quote on disposable PostgreSQL 17 » (commit `07f30734`) :
+
+- service `postgres:17-alpine` du runner, publié sur `127.0.0.1:55432`, données
+  sur le tmpfs du runner (abandonnées avec la machine) ;
+- `CREATE DATABASE semel_docs_test TEMPLATE semel_qa`, puis
+  `node --import tsx scripts/migrate-catalogue-safely.mjs` sur cette base ;
+- `vitest run --no-file-parallelism server/services/quote-three-lines-au.test.ts`
+  avec `SEMEL_AU_TEST=1`, `VDS_MAIL_ENABLED=false`, `DB_DRIVER=tcp` et un
+  `JWT_SECRET` de CI qui ne signe aucune session réelle.
+
+Le pas n'utilise aucun secret, aucune base partagée et rien de la production.
+Les identifiants du service sont fictifs et locaux au runner (voir le fichier
+ligne 64 et suivantes).
+
+## 7. Blocages
 
 Aucun blocage pour brancher le test à la CI : sans `SEMEL_AU_TEST=1` il est
 vert sans PostgreSQL ; avec le drapeau, il faut un PostgreSQL 17 local et la
