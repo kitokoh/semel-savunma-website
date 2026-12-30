@@ -6,12 +6,12 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { ProductQuickView } from "@/components/ProductQuickView";
 
 const copy = {
-  fr: { title: "Notifications", empty: "Aucune notification pour le moment.", retry: "Réessayer", unread: "non lues", read: "Marquer comme lue", loading: "Chargement des notifications", error: "Impossible de charger les notifications.", readError: "Impossible de marquer cette notification comme lue.", dossier: "Dossier", openDossier: "Ouvrir le dossier" },
-  en: { title: "Notifications", empty: "No notifications yet.", retry: "Retry", unread: "unread", read: "Mark as read", loading: "Loading notifications", error: "Notifications could not be loaded.", readError: "This notification could not be marked as read.", dossier: "Dossier", openDossier: "Open dossier" },
-  tr: { title: "Bildirimler", empty: "Henüz bildirim yok.", retry: "Yeniden dene", unread: "okunmamış", read: "Okundu olarak işaretle", loading: "Bildirimler yükleniyor", error: "Bildirimler yüklenemedi.", readError: "Bu bildirim okundu olarak işaretlenemedi.", dossier: "Dosya", openDossier: "Dosyayı aç" },
-  ar: { title: "الإشعارات", empty: "لا توجد إشعارات حاليًا.", retry: "إعادة المحاولة", unread: "غير مقروءة", read: "وضع علامة مقروء", loading: "جارٍ تحميل الإشعارات", error: "تعذر تحميل الإشعارات.", readError: "تعذر وضع علامة مقروء على هذا الإشعار.", dossier: "الملف", openDossier: "فتح الملف" },
-  ru: { title: "Уведомления", empty: "Уведомлений пока нет.", retry: "Повторить", unread: "непрочитанных", read: "Отметить как прочитанное", loading: "Загрузка уведомлений", error: "Не удалось загрузить уведомления.", readError: "Не удалось отметить уведомление прочитанным.", dossier: "Дело", openDossier: "Открыть дело" },
-  uk: { title: "Сповіщення", empty: "Поки що сповіщень немає.", retry: "Повторити", unread: "непрочитаних", read: "Позначити як прочитане", loading: "Завантаження сповіщень", error: "Не вдалося завантажити сповіщення.", readError: "Не вдалося позначити сповіщення прочитаним.", dossier: "Справа", openDossier: "Відкрити справу" },
+  fr: { title: "Notifications", empty: "Aucune notification pour le moment.", retry: "Réessayer", unread: "non lues", unreadOne: "non lue", read: "Marquer comme lue", loading: "Chargement des notifications", error: "Impossible de charger les notifications.", readError: "Impossible de marquer cette notification comme lue.", dossier: "Dossier", openDossier: "Ouvrir le dossier" },
+  en: { title: "Notifications", empty: "No notifications yet.", retry: "Retry", unread: "unread", unreadOne: "unread", read: "Mark as read", loading: "Loading notifications", error: "Notifications could not be loaded.", readError: "This notification could not be marked as read.", dossier: "Dossier", openDossier: "Open dossier" },
+  tr: { title: "Bildirimler", empty: "Henüz bildirim yok.", retry: "Yeniden dene", unread: "okunmamış", unreadOne: "okunmamış", read: "Okundu olarak işaretle", loading: "Bildirimler yükleniyor", error: "Bildirimler yüklenemedi.", readError: "Bu bildirim okundu olarak işaretlenemedi.", dossier: "Dosya", openDossier: "Dosyayı aç" },
+  ar: { title: "الإشعارات", empty: "لا توجد إشعارات حاليًا.", retry: "إعادة المحاولة", unread: "غير مقروءة", unreadOne: "غير مقروءة", read: "وضع علامة مقروء", loading: "جارٍ تحميل الإشعارات", error: "تعذر تحميل الإشعارات.", readError: "تعذر وضع علامة مقروء على هذا الإشعار.", dossier: "الملف", openDossier: "فتح الملف" },
+  ru: { title: "Уведомления", empty: "Уведомлений пока нет.", retry: "Повторить", unread: "непрочитанных", unreadOne: "непрочитанное", read: "Отметить как прочитанное", loading: "Загрузка уведомлений", error: "Не удалось загрузить уведомления.", readError: "Не удалось отметить уведомление прочитанным.", dossier: "Дело", openDossier: "Открыть дело" },
+  uk: { title: "Сповіщення", empty: "Поки що сповіщень немає.", retry: "Повторити", unread: "непрочитаних", unreadOne: "непрочитане", read: "Позначити як прочитане", loading: "Завантаження сповіщень", error: "Не вдалося завантажити сповіщення.", readError: "Не вдалося позначити сповіщення прочитаним.", dossier: "Справа", openDossier: "Відкрити справу" },
 } as const;
 
 /** Forme d'une ligne de la boîte de réception (`clientPush.inbox`). */
@@ -25,6 +25,11 @@ type InboxRow = {
   dossierId: string | null;
   dossierReference: string | null;
 };
+
+/** Accord du libellé « non lue(s) » : singulier pour 1, pluriel au-delà. */
+function unreadLabel(count: number, labels: { unread: string; unreadOne: string }) {
+  return count === 1 ? labels.unreadOne : labels.unread;
+}
 
 function stamp(value: Date | string | null | undefined) {
   if (!value) return null;
@@ -92,7 +97,7 @@ export function ClientNotificationBell() {
     <>
       <details ref={details} className="group relative">
         <summary
-          aria-label={`${labels.title}${unread ? ` · ${unread} ${labels.unread}` : ""}`}
+          aria-label={`${labels.title}${unread ? ` · ${unread} ${unreadLabel(unread, labels)}` : ""}`}
           aria-haspopup="true"
           aria-controls={panelId}
           title={labels.title}
@@ -104,7 +109,7 @@ export function ClientNotificationBell() {
         <section id={panelId} dir={locale === "ar" ? "rtl" : undefined} className="absolute end-0 top-full z-40 mt-2 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-hairline bg-white text-ink shadow-xl">
           <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
             <h2 className="font-display text-base font-semibold">{labels.title}</h2>
-            <span className="text-xs text-muted-foreground">{unread} {labels.unread}</span>
+            <span className="text-xs text-muted-foreground">{unread} {unreadLabel(unread, labels)}</span>
           </header>
           {inbox.isLoading ? (
             <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">{labels.loading}</p>
