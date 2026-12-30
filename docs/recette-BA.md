@@ -37,30 +37,31 @@ de production. Toutes les données de recette sont fictives
    service relit l'état et renvoie `REVOKED`, `EXPIRED` ou `ALREADY_DECIDED`
    au lieu d'un `ALREADY_DECIDED` générique.
 
-## 3. Contrainte en base : cas reproductible, sans migration
+## 3. Contrainte en base : ce que la migration 0137 a changé
 
-L'index unique partiel `distributor_proposals_zone_exclusive_uq` porte sur
-`(zone_code) WHERE exclusive AND state = 'accepted'`. Deux limites en
-découlent, non corrigées ici (aucune migration dans cette mission) :
+L'index unique partiel de 0136 portait sur `(zone_code) WHERE exclusive AND
+state = 'accepted'`. La migration `0137_distributor_zone_normalized.sql`
+(`idx` 140, `when` 1815401080000) le remplace par
+`distributor_proposals_zone_exclusive_norm_uq` sur
+`(upper(btrim(zone_code))) WHERE exclusive AND state = 'accepted'`, et ajoute la
+contrainte `distributor_proposals_zone_code_canonical_ck`
+(`zone_code = upper(btrim(zone_code))`). Le service accepte les deux noms
+d'index dans `isUniqueViolation`, pour qu'une base en cours de déploiement ne
+perde jamais le refus `ZONE_ALREADY_RESERVED`.
 
-### 3.1 Zone écrite hors service (casse ou espaces)
-
-Reproductible en SQL :
+### 3.1 Zone écrite hors service (casse ou espaces) — désormais refusée
 
 ```sql
--- client A : TR-KONYA, client B : tr-konya
+-- écriture directe en minuscules : la contrainte CHECK refuse l'écriture
 UPDATE distributor_proposals SET zone_code = 'tr-konya' WHERE id = '<proposition B>';
--- Les deux lignes sont acceptées : l'index ne voit pas la même chaîne.
-SELECT zone_code, state FROM distributor_proposals
- WHERE exclusive AND state = 'accepted' AND upper(btrim(zone_code)) = 'TR-KONYA';
--- → 2 lignes
+-- → ERROR: nouvelle ligne de la relation « distributor_proposals » viole la
+--   contrainte de vérification « distributor_proposals_zone_code_canonical_ck »
 ```
 
-Le service normalise désormais, mais une écriture directe (import, script,
-migration) peut encore produire deux exclusivités actives. Contrainte
-souhaitable, à porter par une migration dédiée :
-`CREATE UNIQUE INDEX ... ON distributor_proposals (upper(btrim(zone_code))) WHERE exclusive AND state = 'accepted';`
-et un `CHECK (zone_code = upper(btrim(zone_code)))`.
+Le service normalise à l'émission et à l'acceptation, et la base refuse
+désormais une valeur non canonique. Le doublon d'exclusivité écrit directement
+en base sur la même zone normalisée échoue aussi sur l'index (vérifié dans le
+test d'intégration, section « Migration 0137 »).
 
 ### 3.2 Exclusivité échue toujours comptée par l'index
 
@@ -80,15 +81,29 @@ contrainte en base ne peut pas exprimer une échéance calculée dans un index
 partiel ; la solution durable est de libérer la zone dans la même transaction
 que l'acceptation (fait ici) et de garder le traitement périodique comme filet.
 
+### 3.3 Reprise des données par 0137
+
+La migration met d'abord `zone_code` en forme canonique
+(`UPDATE ... SET zone_code = upper(btrim(zone_code))` pour les seules lignes
+non canoniques), puis crée l'index et la contrainte. Un garde `DO` interrompt
+la migration avant toute écriture si deux exclusivités actives partagent une
+même zone normalisée : la transaction Drizzle annule alors tout, et la
+migration est rejouable après dédoublonnage manuel. Le retour arrière est
+décrit dans l'en-tête `-- DATA-SAFETY-REVIEWED:` du fichier.
+
 ## 4. Tests et résultats
 
 ```bash
 node node_modules/vitest/vitest.mjs run server/distributor-program.test.ts
-# → 1 fichier, 1 test passé (~208 s, conteneur postgres:17-alpine jetable)
+# → 1 fichier, 1 test passé (~45 s, conteneur postgres:17-alpine jetable)
 node node_modules/vitest/vitest.mjs run shared/distributor-program.test.ts server/distributor-router.test.ts
 # → 2 fichiers, 30 tests passés (24 modèle pur + 6 routeur)
 node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
 # → aucune erreur
+node scripts/check-migrations.mjs
+# → Journal Drizzle cohérent : 140 migrations SQL référencées exactement une fois.
+node --test scripts/migration-order.test.mjs scripts/rollback-compat.test.mjs
+# → 14 passés
 ```
 
 Le test d'intégration démarre son propre conteneur (`--tmpfs`, port local
@@ -100,9 +115,14 @@ Docker est absent.
 
 - La recette de concurrence reste un `Promise.all` sur deux appels de service
   dans un seul processus ; elle ne remplace pas un test de charge multi-processus.
-- Le test d'intégration dépend de Docker et dure environ 3 minutes.
-- Aucune migration n'a été ajoutée : les deux constats du §3 restent des
-  recommandations à porter par le lot d'intégration.
+- Le test d'intégration dépend de Docker et dure environ 45 secondes.
+- Le garde de 0137 ne dédoublonne pas : il refuse d'appliquer la migration tant
+  que deux exclusivités actives partagent une zone normalisée. Le dédoublonnage
+  reste une décision d'exploitation (sauvegarde, choix du titulaire, révocation
+  de l'autre ligne) documentée dans l'en-tête du fichier.
+- L'échéance calculée (§3.2) ne peut toujours pas être exprimée par un index
+  partiel : la libération reste portée par le service et le traitement
+  périodique.
 - La vérification « aucune remise sur le catalogue » reste une vérification de
   code (le service n'écrit ni `products` ni `commercial_offers`) : aucun tarif
   n'est modifié par une acceptation.

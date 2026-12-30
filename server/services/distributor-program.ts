@@ -364,8 +364,9 @@ export async function expireDistributorTerms(now: string, scope: { customerId?: 
  * Libère les exclusivités acceptées dont la durée est écoulée pour une zone
  * donnée, avant de concourir pour l'index unique.
  *
- * L'index unique partiel `distributor_proposals_zone_exclusive_uq` ne connaît
- * que `exclusive AND state = 'accepted'` : sans cette transition, une
+ * L'index unique partiel `distributor_proposals_zone_exclusive_norm_uq`
+ * (0137, sur `upper(btrim(zone_code))`) ne connaît que `exclusive AND
+ * state = 'accepted'` : sans cette transition, une
  * exclusivité échue resterait « accepted » et bloquerait indéfiniment toute
  * nouvelle exclusivité sur la même zone (ZONE_ALREADY_RESERVED alors que
  * `isReservationActive` dit l'inverse). Le motif est posé en même temps que
@@ -504,7 +505,10 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
       return { ok: false as const, error: "ALREADY_DECIDED" as const };
     }
   } catch (error) {
-    if (isUniqueViolation(error, "distributor_proposals_zone_exclusive_uq")) {
+    // 0137 remplace l'index brut par l'index normalisé : on accepte les deux
+    // noms pour qu'une base en cours de déploiement ne perde jamais le refus.
+    if (isUniqueViolation(error, "distributor_proposals_zone_exclusive_norm_uq")
+      || isUniqueViolation(error, "distributor_proposals_zone_exclusive_uq")) {
       return { ok: false as const, error: "ZONE_ALREADY_RESERVED" as const };
     }
     throw error;

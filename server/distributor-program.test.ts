@@ -637,6 +637,36 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
       const acceptedBoundaries = await service.distributorAccountBoundaries(customerB);
       expect(acceptedBoundaries.isAdmin).toBe(false);
       expect(acceptedBoundaries.hasStockAccess).toBe(false);
+
+      // ── Migration 0137 : la base refuse elle-même une zone non canonique
+      //    et un doublon d'exclusivité écrit dans une autre graphie.
+      const [{ indexdef }] = (await pool.query(
+        `select indexdef from pg_indexes
+          where tablename = 'distributor_proposals'
+            and indexname = 'distributor_proposals_zone_exclusive_norm_uq'`,
+      )).rows;
+      expect(indexdef).toContain("upper(btrim(");
+      const [{ count: legacyIndex }] = (await pool.query(
+        `select count(*)::int as count from pg_indexes
+          where tablename = 'distributor_proposals'
+            and indexname = 'distributor_proposals_zone_exclusive_uq'`,
+      )).rows;
+      expect(legacyIndex).toBe(0);
+      await expect(pool.query(
+        `update distributor_proposals set zone_code = 'tr-bursa' where id = $1`,
+        [lower.proposal.id],
+      )).rejects.toThrow(/distributor_proposals_zone_code_canonical_ck/);
+      // Écriture directe d'une exclusivité concurrente sur la même zone
+      // normalisée : l'index refuse, même si le service est contourné.
+      const rivalRaw = randomUUID();
+      await expect(pool.query(
+        `insert into distributor_proposals
+           (id, customer_id, customer_email, zone_code, zone_label, exclusive,
+            terms_version, duration_days, commitment, state, valid_until)
+         values ($1, $2, 'client-b@example.invalid', ' TR-BURSA ', 'Bursa', true,
+                 '2027.07', 365, 'test', 'accepted', now())`,
+        [rivalRaw, customerB],
+      )).rejects.toThrow(/distributor_proposals_zone_code_canonical_ck/);
     } finally {
       try { await pool.end(); } finally {
         try { docker("rm", "--force", id); } catch { /* conteneur déjà supprimé */ }
