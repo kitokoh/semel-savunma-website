@@ -89,9 +89,13 @@ Résultat : **12 tests réussis** (durée ≈ 2 min).
 - **Simulation uniquement** : aucune installation Android réelle, aucun contrôle
   de signature, aucune mise à niveau avec données hors ligne, aucun téléphone
   ou tablette testé. Ces points restent à faire lors de la recette sur appareil.
-- Le serveur (`server/client-apk.ts`) n'a pas été modifié ni exercé ici ; le
-  comportement de la sonde réelle (session, achat client, fichier absent) est
-  couvert par `server/client-apk.test.ts`, non relancé dans cette passe.
+- Le serveur (`server/client-apk.ts`) n'a pas été modifié. Ses réponses sont
+  exercées par `server/client-apk.test.ts` (Hono en mémoire, session et achat
+  simulés, `MOBILE_CLIENT_APK_PATH` pointé sur `package.json` comme fichier
+  fictif, jamais un APK) : 401 pour une session expirée, 403 pour un compte
+  refusé (admin, client sans commande, rôle autre que `user`), 404 pour un
+  paquet absent ou un chemin qui n'est pas un fichier, 200 avec type APK et
+  `Content-Length` exact pour un paquet valide (HEAD sans corps).
 - `e2e/node_modules` n'était pas installé (dépendances partagées, non
   réinstallées) ; la recette a utilisé un lien de jonction local vers le cache
   npx Playwright 1.66.1 déjà présent, non versionné (dossier ignoré par Git).
