@@ -1282,6 +1282,7 @@ export const ukStrings = {
   "cf.lineDecision": "Рішення за позицією",
   "cf.promisedQty": "Обіцяна кількість",
   "cf.preview": "Попередній перегляд",
+  "cf.subtotal": "Проміжний підсумок",
   "gs.eyebrow": "Глобальний пошук",
   "gs.title": "Пошук продукту",
   "gs.trigger": "Пошук продукту",
