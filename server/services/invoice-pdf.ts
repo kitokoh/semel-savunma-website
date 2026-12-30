@@ -401,7 +401,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     });
     y += h;
     if(pack.dimensions){
-      const rows=wrap(dimensionLabel[locale]+"  ·  "+pack.dimensions,width-16,9);
+      const rows=wrap(dimensionLabel[locale]+(locale === "ar" ? "  " : "  ·  ")+pack.dimensions,width-16,9);
       ensure(rows.length*13+9);
       rows.forEach(row=>{txt(row,left+6,y+8,9,true,navy);y+=13;});
       y+=8;
@@ -419,14 +419,18 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     const lines = values.map((v, i) =>
       v.split("\n").flatMap(value => wrap(value, cols[i] - 14, fontSize, head || i === 0)));
     const n = Math.max(1, ...lines.map((v) => v.length));
+    // Keep the same font size. Recover the excess space around long line items.
+    const compact = !head && data.lines.length >= 12;
+    const inset = compact ? 6 : 12;
+    const leading = compact ? 10 : 11;
     let pos = 0;
     while (pos < n) {
-      if (y + 24 > bottom || (!head && y + 12 + 11 * (n - pos) > bottom && n - pos < 42 && y > 165)) {
+      if (y + inset + leading > bottom || (!head && y + inset + leading * (n - pos) > bottom && n - pos < 42 && y > 165)) {
         start();
         if (!head) cells(headers, true, 0);
       }
-      const count = Math.min(n - pos, Math.floor((bottom - y - 12) / 11));
-      const h = 12 + count * 11;
+      const count = Math.min(n - pos, Math.floor((bottom - y - inset) / leading));
+      const h = inset + count * leading;
       if (head || row % 2 === 1) rect(left, y, width, h, head ? navy : "#F3F6FA");
       let x = left;
       lines.forEach((column, i) => {
@@ -437,7 +441,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
             txt(
               v,
               x + (numeric ? cols[i] - 8 : 8),
-              y + 14 + j * 11,
+              y + (compact ? 10.5 : 14) + j * leading,
               fontSize,
               head || i === 0,
               head ? white : i === 0 ? blue : ink,
@@ -585,12 +589,23 @@ export function buildInvoicePdf(data: InvoiceData): Buffer {
       if (b.t === "rect") doc.setFillColor(b.color).rect(b.x, b.y, b.w, b.h, "F");
       else if (b.t === "logo") doc.addImage(logo, "PNG", left, 45, 56, 35.7, "semel");
       else if (b.t === "mark") drawMark(doc, b.image, b.x, b.y, b.w, b.h);
-      else
+      else {
         doc
           .setFont("Semel", b.bold ? "bold" : "normal")
           .setTextColor(b.color)
-          .setFontSize(b.size)
-          .text(b.text, b.x, b.y, { align: b.align });
+          .setFontSize(b.size);
+        // A bidi conversion of the complete string can swap dimensions and
+        // date components. Give numeric values their own LTR text run.
+        const pair = b.text.match(/^([\p{Script=Arabic} .:·]+?)\s+([0-9][^\p{Script=Arabic}]*)$/u);
+        if (pair) {
+          const [, caption, value] = pair;
+          const gap = doc.getTextWidth(" ");
+          const valueWidth = doc.getTextWidth(value);
+          const x = b.align === "right" ? b.x - doc.getTextWidth(caption) - gap - valueWidth : b.x;
+          doc.text(value, x, b.y);
+          doc.text(caption, x + valueWidth + gap, b.y);
+        } else doc.text(b.text, b.x, b.y, { align: b.align });
+      }
     }
   });
   return Buffer.from(doc.output("arraybuffer"));

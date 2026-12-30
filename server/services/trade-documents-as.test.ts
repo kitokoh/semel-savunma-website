@@ -214,18 +214,15 @@ const estimatedWidth = (b: Extract<Block, { t: "text" }>) => b.text.length * b.s
 
 // ── 1. Pagination, pays, devise, totaux ─────────────────────────────────────
 describe("#200 AS · commande fictive sur trois pages", () => {
-  it("la proforma paginée : trois pages de lignes et la quatrième porte le total et le signataire", () => {
+  it("la proforma contient ses 27 lignes, les totaux et la signature en trois pages", () => {
     const pages = buildInvoicePages(proforma);
-    // Écart documenté (§5.1 de docs/recette-AS-200.md) : avec 27 lignes, le
-    // moteur produit 4 pages ; le total et le bloc signataire tombent seuls
-    // sur la page 4. Les pieds de page se numérotent sur le total réel.
-    expect(pages).toHaveLength(4);
+    expect(pages).toHaveLength(3);
+    expect(textOf([pages[2]])).toContain(lines.at(-1)!.productCode);
     const footers = pages.map((p) => textBlocks(p).filter((b) => b.y === 783).map((b) => b.text));
     expect(footers).toEqual([
-      [seller.legalName, "1 / 4"],
-      [seller.legalName, "2 / 4"],
-      [seller.legalName, "3 / 4"],
-      [seller.legalName, "4 / 4"],
+      [seller.legalName, "1 / 3"],
+      [seller.legalName, "2 / 3"],
+      [seller.legalName, "3 / 3"],
     ]);
     // La pagination est incluse dans le texte du PDF.
     expect(validPdf(buildInvoicePdf(proforma).toString("base64"))).toBe(true);
@@ -233,7 +230,7 @@ describe("#200 AS · commande fictive sur trois pages", () => {
 
   it("la facture commerciale suit la même pagination, avec son propre numéro", () => {
     const pages = buildInvoicePages(commercialInvoice);
-    expect(pages).toHaveLength(4);
+    expect(pages).toHaveLength(3);
     expect(textOf(pages)).toContain(commercialReference);
     expect(textOf(pages)).toContain("FACTURE COMMERCIALE");
     // Les titres restent distincts entre proforma et facture.
@@ -241,9 +238,9 @@ describe("#200 AS · commande fictive sur trois pages", () => {
     expect(textOf(buildInvoicePages(proforma))).not.toContain("FACTURE COMMERCIALE");
   });
 
-  it("la liste de colisage fait trois pages et reste sans prix ni devise", () => {
+  it("la liste de colisage fait deux pages et reste sans prix ni devise", () => {
     const pages = buildPackingListPages(packingData);
-    expect(pages).toHaveLength(3);
+    expect(pages).toHaveLength(2);
     const text = textOf(pages);
     expect(text).toContain("LISTE DE COLISAGE");
     expect(text).toContain("PL-AS-2026-0001");
@@ -255,35 +252,32 @@ describe("#200 AS · commande fictive sur trois pages", () => {
     expect(text).not.toMatch(/Prix unitaire|Sous-total|Devise/);
   });
 
-  it("les totaux, les panneaux pays/banque et le signataire tombent sur la page 4 (constat)", () => {
-    // Défaut de pagination §5.1 : le tableau occupe les pages 1 à 3 et le
-    // moteur ne peut plus placer les totaux sur la page 3. Ils s'affichent
-    // seuls sur la page 4, avec les panneaux et le signataire.
+  it("les totaux, les panneaux pays/banque et le signataire accompagnent les dernières lignes en page 3", () => {
     const pages = buildInvoicePages(proforma);
     const totalQty = lines.reduce((n, l) => n + l.quantity, 0);
     const onPage = (n: number) => textBlocks(pages[n]).map((b) => b.text);
-    for (const n of [0, 1, 2]) {
+    for (const n of [0, 1]) {
       expect(onPage(n)).not.toContain(`Total des articles   ${totalQty}`);
       expect(onPage(n)).not.toContain("Devise   EUR");
       // « Sous-total » est aussi l'en-tête d'une colonne du tableau : ici il
       // n'apparaît pas comme libellé de montant (aucune ligne à y=146).
       expect(textBlocks(pages[n]).some((b) => b.text === "Sous-total" && b.y === 146)).toBe(false);
     }
-    expect(onPage(3)).toContain(`Total des articles   ${totalQty}`);
-    expect(onPage(3)).toContain("Devise   EUR");
-    expect(onPage(3)).toContain("Sous-total");
-    expect(onPage(3)).toContain("Transport");
-    expect(onPage(3)).toContain("Taxe");
-    expect(onPage(3)).toContain("Total");
-    expect(onPage(3)).toContain(`${totals.total} EUR`);
-    // Panneaux pays et banque : page 4 uniquement.
-    for (const n of [0, 1, 2]) {
+    expect(onPage(2)).toContain(`Total des articles   ${totalQty}`);
+    expect(onPage(2)).toContain("Devise   EUR");
+    expect(onPage(2)).toContain("Sous-total");
+    expect(onPage(2)).toContain("Transport");
+    expect(onPage(2)).toContain("Taxe");
+    expect(onPage(2)).toContain("Total");
+    expect(onPage(2)).toContain(`${totals.total} EUR`);
+    // Panneaux pays et banque : page 3 uniquement.
+    for (const n of [0, 1]) {
       expect(onPage(n)).not.toContain("Pays d’origine · Türkiye");
       expect(onPage(n)).not.toContain("Bénéficiaire");
     }
-    expect(onPage(3)).toContain("Pays d’origine · Türkiye");
-    expect(onPage(3)).toContain("Pays de destination · Algérie");
-    expect(onPage(3)).toContain("Signataire habilité");
+    expect(onPage(2)).toContain("Pays d’origine · Türkiye");
+    expect(onPage(2)).toContain("Pays de destination · Algérie");
+    expect(onPage(2)).toContain("Signataire habilité");
   });
 
   it("imprime le pays vendeur, le pays acheteur et l'origine sans doublon d'adresse", () => {
@@ -313,7 +307,7 @@ describe("#200 AS · commande fictive sur trois pages", () => {
 describe("#200 AS · cachet désactivé", () => {
   it("cachet coupé : la signature reste, le cachet et la mention « Signataire habilité » aussi", () => {
     const pages = buildInvoicePages(proformaNoStamp);
-    expect(pages).toHaveLength(4);
+    expect(pages).toHaveLength(3);
     const marks = marksOf(pages);
     expect(marks).toHaveLength(1);
     // Le signataire est bien nommé, mais aucune image de cachet n'est posée.
