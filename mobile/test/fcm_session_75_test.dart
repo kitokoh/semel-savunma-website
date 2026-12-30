@@ -7,10 +7,8 @@
 // la mesure sur deux appareils autorisés (réception réelle, premier plan,
 // arrière-plan, après fermeture, délai).
 //
-// Limite connue de la suite : sous `flutter test`, `Platform.isAndroid` est
-// faux, donc `PushNotifications.bind` sort dès sa première ligne et aucun cas
-// ci-dessous ne peut parcourir l'inscription réelle ni la réception. Ils
-// constatent cet état et verrouillent le retrait côté serveur (`unbind`).
+// Sur le poste de test, bindAndroidForTest emprunte le parcours Android
+// après la garde de plateforme. Le transport et l'API sont simulés.
 import 'dart:async';
 import 'dart:io';
 
@@ -63,6 +61,8 @@ class _FakeMessaging
   int registerCalls = 0;
   int unregisterCalls = 0;
   int permissionCalls = 0;
+  bool emitOnRegister = true;
+  RemoteMessage? initial;
 
   @override
   FirebaseMessagingPlatform delegateFor({required FirebaseApp app}) => this;
@@ -105,7 +105,7 @@ class _FakeMessaging
     String? serviceWorkerScriptPath,
   }) async {
     registerCalls++;
-    _registered.add(_fid);
+    if (emitOnRegister) _registered.add(_fid);
   }
 
   @override
@@ -121,7 +121,7 @@ class _FakeMessaging
   Stream<String> get onUnregistered => _unregistered.stream;
 
   @override
-  Future<RemoteMessage?> getInitialMessage() async => null;
+  Future<RemoteMessage?> getInitialMessage() async => initial;
 
   @override
   void registerBackgroundMessageHandler(BackgroundMessageHandler handler) {}
@@ -181,6 +181,8 @@ void main() {
     fcm
       ..status = AuthorizationStatus.authorized
       ..registerCalls = 0
+      ..emitOnRegister = true
+      ..initial = null
       ..unregisterCalls = 0
       ..permissionCalls = 0;
     PushNotifications.latestMessage.value = null;
@@ -207,31 +209,33 @@ void main() {
   test('permission refusée : aucun jeton ni FID mémorisé', () async {
     final api = _FakeApi('compte-1');
     fcm.status = AuthorizationStatus.denied;
-    await PushNotifications.bind(api);
+    await PushNotifications.bindAndroidForTest(api);
     await settle();
+    expect(fcm.permissionCalls, 1);
     expect(fcm.registerCalls, 0);
     expect(_registers(api), isEmpty);
     expect(api.preferences['push_fid'], isNull);
   });
 
-  test('la suite s’exécute en audience stock', () {
-    expect(appAudience, 'stock');
-  });
-
-  test('un FID mémorisé n’est pas réinscrit tant que bind n’a pas abouti',
+  test('un FID mémorisé est réinscrit quand Firebase ne le réémet pas',
       () async {
     final api = _FakeApi('compte-1');
+    fcm.emitOnRegister = false;
     api.preferences['push_fid'] = _fid;
-    await PushNotifications.bind(api);
+    await PushNotifications.bindAndroidForTest(api);
     await settle();
-    expect(_registers(api), isEmpty);
+    expect(fcm.registerCalls, 1);
+    expect(_registers(api).single['input'], {'token': _fid, 'app': appAudience});
     expect(api.preferences['push_fid'], _fid);
+    await PushNotifications.unbind(api);
   });
 
   test('unbind vide le message courant avant tout autre compte', () async {
     final api = _FakeApi('compte-1');
-    await PushNotifications.bind(api);
+    fcm.initial = const RemoteMessage(messageId: 'message-1');
+    await PushNotifications.bindAndroidForTest(api);
     await settle();
+    expect(PushNotifications.latestMessage.value?.messageId, 'message-1');
     await PushNotifications.unbind(api);
     await settle();
     expect(PushNotifications.latestMessage.value, isNull);
@@ -239,25 +243,30 @@ void main() {
 
   test('changement de compte : le second compte n’acquitte rien', () async {
     final premier = _FakeApi('compte-1');
-    await PushNotifications.bind(premier);
+    await PushNotifications.bindAndroidForTest(premier);
     await settle();
+    expect(_registers(premier), hasLength(1));
     await PushNotifications.unbind(premier);
     final second = _FakeApi('compte-2');
-    await PushNotifications.bind(second);
+    await PushNotifications.bindAndroidForTest(second);
     await settle();
+    expect(_registers(second), hasLength(1));
+    expect(_unregisters(premier), hasLength(1));
+    expect(_registers(premier), hasLength(1));
     expect(_acks(second), isEmpty);
     expect(PushNotifications.latestMessage.value, isNull);
+    await PushNotifications.unbind(second);
   });
 
   test('unbind après une inscription retire le FID côté serveur', () async {
     final api = _FakeApi('compte-1');
-    // Sans Android, bind ne peut pas inscrire l'appareil ; le retrait reste
-    // sans effet côté serveur et n'émet aucun acquittement.
-    await PushNotifications.bind(api);
+    await PushNotifications.bindAndroidForTest(api);
     await settle();
+    expect(_registers(api), hasLength(1));
     await PushNotifications.unbind(api);
     await settle();
-    expect(_unregisters(api), isEmpty);
+    expect(_unregisters(api).single['input'], {'token': _fid});
+    expect(fcm.unregisterCalls, 0);
     expect(_acks(api), isEmpty);
   });
 }
