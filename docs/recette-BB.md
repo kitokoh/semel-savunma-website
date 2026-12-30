@@ -67,12 +67,14 @@ aucun volume ne survit, aucune configuration réelle n'est touchée.
 | 19 | `run()` retour version précédente puis réapplication | **conforme** : octets identiques au premier passage |
 | 20 | `run()` release active (`/opt/semel/current` pointe dessus) | **conforme** : `refusing an active release file`, fichier intact |
 | 21 | `run()` dossier marqueur 0777, marqueur 0644, socket absent, release 0666 | **conforme** : quatre refus distincts, aucun fichier modifié |
+| 22 | `policy_ok()` dans le bac Linux, `PyYAML` 6.0.4 embarqué (copie du paquet `yaml` pur Python sur le poste, montée en lecture seule dans `/py`, `PYTHONPATH=/py`) | **conforme** : la suite complète passe aussi dans le conteneur (`Ran 18 tests … OK`) |
 
-Dans ce bac, `policy_ok()` n'a pas pu être exercé : le module `yaml` n'est pas
-installé dans l'image `python:3.12-alpine` et le réseau était coupé. La
-politique reste couverte par les tests 11 et 12 sur le poste Windows, qui
-fournit `PyYAML`. Le chemin `/opt/semel/...` et les sockets du bac sont créés
-dans le conteneur jetable, jamais sur le poste.
+`policy_ok()` n'a pas été exercé dans la première relance du bac (module `yaml`
+absent de l'image et réseau coupé). Il l'a été ensuite avec une copie du paquet
+`yaml` pur Python du poste montée en lecture seule dans le conteneur, sans
+réseau ni installation : les 18 tests passent dans le bac Linux. Le chemin
+`/opt/semel/...` et les sockets du bac sont créés dans le conteneur jetable,
+jamais sur le poste.
 
 ## 3. Limites de la recette
 
@@ -103,8 +105,9 @@ dans le conteneur jetable, jamais sur le poste.
    constante du script ; la recette la remplace par le hachage de la source
    fictive de test. Le hachage de la source réellement approuvée en production
    reste à confirmer côté VDS.
-8. **`policy_ok()` non exercé dans le bac Linux** : `PyYAML` absent de
-   l'image et réseau coupé ; il ne l'a été que sur Windows (§2).
+8. **`policy_ok()` dans le bac Linux** : exercé avec une copie locale du paquet
+   `yaml` pur Python montée en lecture seule (pas d'installation, pas de
+   réseau) ; `PyYAML` 6.0.4 côté poste Windows.
 
 ## 4. Blocages
 
