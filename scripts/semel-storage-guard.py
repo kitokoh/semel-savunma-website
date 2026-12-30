@@ -7,7 +7,10 @@ verified fallbacks can be considered, after mount and container-reference checks
 import base64
 import datetime as dt
 import fcntl
+import hashlib
 import json
+import stat
+import tarfile
 import os
 from pathlib import Path
 import re
@@ -80,6 +83,62 @@ def free_mib():
     return int(value)
 
 
+def release_usage():
+    """Account for immutable trees separately from other files. No path leaves the host."""
+    folder = ROOT / "releases"
+    if not folder.is_dir() or folder.is_symlink():
+        return []
+    totals = dict(active=0, recent=0, old=0, other=0)
+    active = (ROOT / "current").resolve(strict=True)
+    now = time.time()
+    for line in command("du", "-axm", "--max-depth=1", "--", str(folder)).splitlines():
+        size, sep, path = line.partition("\t")
+        require(sep and size.isdecimal())
+        path = Path(path)
+        if path == folder:
+            continue
+        require(path.parent == folder)
+        group = "other"
+        if SHA.fullmatch(path.name) and not path.is_symlink() and path.is_dir():
+            group = "active" if path == active else (
+                "old" if now - path.stat().st_mtime >= 86400 else "recent")
+        totals[group] += int(size)
+    return [f"src_{key}={value}MiB" for key, value in totals.items()]
+
+
+def image_profile():
+    """Count shapes and age, never decide deletion from shape or age alone."""
+    ids = set(docker("image", "ls", "-q", "--no-trunc", "--filter", "dangling=true").splitlines())
+    require(len(ids) <= 200 and all(IMAGE.fullmatch(i) for i in ids))
+    if not ids:
+        return ["dangling=0"]
+    images = json.loads(docker("image", "inspect", *sorted(ids)))
+    require(len(images) == len(ids) and {i["Id"] for i in images} == ids)
+    now = time.time()
+    counts = dict(runtime=0, builder=0, other=0, older24h=0, older72h=0,
+                  stamped=0, compose=0, digests=0)
+    for item in images:
+        cfg = item.get("Config") or {}
+        env = dict(pair.split("=", 1) for pair in cfg.get("Env") or [] if "=" in pair)
+        labels = cfg.get("Labels") or {}
+        counts["stamped"] += bool(SHA.fullmatch(env.get("VITE_COMMIT_SHA", "")))
+        counts["compose"] += labels.get("com.docker.compose.project") == "semel"
+        counts["digests"] += bool(item.get("RepoDigests"))
+        kind = "other"
+        if cfg.get("WorkingDir") == "/app" and cfg.get("Entrypoint") == ["docker-entrypoint.sh"]:
+            if cfg.get("Cmd") == ["node", "dist/index.js"] and cfg.get("User") == "node":
+                kind = "runtime"
+            elif cfg.get("Cmd") == ["node"] and env.get("PNPM_HOME") == "/pnpm":
+                kind = "builder"
+        counts[kind] += 1
+        created = dt.datetime.fromisoformat(item["Created"].replace("Z", "+00:00"))
+        require(created.tzinfo)
+        age = now - created.timestamp()
+        counts["older24h"] += age >= 86400
+        counts["older72h"] += age >= 259200
+    return [f"untagged_{k}={v}" for k, v in counts.items()]
+
+
 def storage_audit():
     """Read-only summary for the approved SEMEL mount and Docker categories."""
     free = free_mib()
@@ -111,6 +170,9 @@ def storage_audit():
     details = ["CAPACITY_AUDIT", f"free={free}MiB"]
     details.extend(f"{key}={usage[key]}MiB" for key in ("root", "releases", "downloads", "images", "db", "backups", "logs", "mail", "vmail") if key in usage)
     details.extend(f"docker_{key}={value}" for key, value in sorted(docker_usage.items()))
+    if (ROOT / "releases").is_dir():
+        details.extend(release_usage())
+        details.extend(image_profile())
     return " ".join(details)
 
 
@@ -307,15 +369,150 @@ def recover_old_releases(active, approved):
         raise RuntimeError(f"capacity-release-{stage}") from None
 
 
-def main(mode, history, receipts=None):
+def digest_file(stream):
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def tree_digest(entries):
+    require(len(entries) == len({entry[0] for entry in entries}))
+    return hashlib.sha256(json.dumps(sorted(entries), separators=(",", ":")).encode()).hexdigest()
+
+
+def archive_digest(sha):
+    """On the runner, hash exactly the export used by CI. Never extract or run it."""
+    require(SHA.fullmatch(sha))
+    entries = []
+    with subprocess.Popen(["git", "archive", "--format=tar", sha], stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL) as proc:
+        try:
+            with tarfile.open(fileobj=proc.stdout, mode="r|") as archive:
+                for entry in archive:
+                    if entry.isdir():
+                        entries.append((entry.name, "dir"))
+                    elif entry.isfile():
+                        with archive.extractfile(entry) as stream:
+                            entries.append((entry.name, digest_file(stream)))
+                    else:
+                        return None
+            proc.stdout.read()
+        finally:
+            proc.stdout.close()
+        require(proc.wait() == 0)
+    return tree_digest(entries)
+
+
+def source_payload(payload, names):
+    history = payload["history"]
+    protected_history(history, history[0][0])
+    require(0 < len(names) <= 100 and all(SHA.fullmatch(s) for s in names))
+    require(len(set(names)) == len(names))
+    protected = set(payload["excluded"]) | {r for r, _ in history[:3]}
+    # Only reachable versions of this repository, never arbitrary VDS objects.
+    known = set(command("git", "rev-list", "HEAD").splitlines())
+    sources = {}
+    for sha in sorted(set(names).intersection(known) - protected):
+        digest = archive_digest(sha)
+        if digest:
+            sources[sha] = digest
+    return dict(history=history, exports={}, sources=sources, excluded=payload["excluded"])
+
+
+def matches_archive(path, expected):
+    """Extra files, unreadable entries, links and changed bytes all veto removal."""
+    entries = []
+    def fail(error):
+        raise error
+    try:
+        for directory, dirs, files in os.walk(path, onerror=fail, followlinks=False):
+            for name in dirs + files:
+                child = Path(directory) / name
+                rel = child.relative_to(path).as_posix()
+                info = child.lstat()
+                if stat.S_ISDIR(info.st_mode):
+                    entries.append((rel, "dir"))
+                elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                    with os.fdopen(os.open(child, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+                        if not os.path.samestat(info, os.fstat(stream.fileno())):
+                            return False
+                        entries.append((rel, digest_file(stream)))
+                else:
+                    return False
+        return tree_digest(entries) == expected
+    except OSError:
+        return False
+
+
+def source_references():
+    references = release_references()
+    ids = docker("ps", "-aq", "--no-trunc").splitlines()
+    require(ids and all(re.fullmatch("[0-9a-f]{64}", item) for item in ids))
+    rows = docker("inspect", "-f", "{{json .Mounts}}", *ids).splitlines()
+    require(len(rows) == len(ids))
+    for row in rows:
+        for mount in json.loads(row) or []:
+            if mount["Type"] == "bind":
+                references.add(str(Path(mount["Source"]).resolve(strict=False)))
+    for link in ROOT.iterdir():
+        if link.is_symlink():
+            references.add(str(link.resolve(strict=False)))
+    return references
+
+
+def exact_sources(mode, history, sources, excluded):
+    active = history[0][0]
+    protected_history(history, active)
+    require((ROOT / "releases").resolve(strict=True) == ROOT / "releases")
+    require(len(sources) <= 100 and all(SHA.fullmatch(k) and re.fullmatch("[a-f0-9]{64}", v)
+                                      for k, v in sources.items()))
+    protected = {r for r, _ in history[:3]} | set(excluded)
+    require(not protected.intersection(sources))
+    verify_site(active)
+    def candidates(refs, mounts, sha):
+        require(not os.path.lexists(ROOT / "current.next"))
+        path = safe_old_release(sha, refs, mounts, time.time())
+        if not path or time.time() - path.stat().st_ctime < 86400:
+            return None
+        if any(Path(ref) in path.parents for ref in refs):
+            return None
+        if matches_archive(path, sources[sha]):
+            return path
+        return None
+    refs, mounts = source_references(), mount_paths(ROOT)
+    matches = []
+    for sha in sources:
+        path = candidates(refs, mounts, sha)
+        if path:
+            matches.append((path.stat().st_mtime, sha, path))
+    removed = 0
+    if mode == "source-cleanup":
+        for _, sha, path in sorted(matches)[:RELEASE_LIMIT]:
+            if free_mib() >= GOAL:
+                break
+            verify_site(active)
+            require(path == candidates(source_references(), mount_paths(ROOT), sha))
+            shutil.rmtree(path)
+            removed += 1
+            verify_site(active)
+    return (f"CAPACITY_AUDIT free={free_mib()}MiB compared={len(sources)} "
+            f"exact={len(matches)} removed={removed}")
+
+
+def main(mode, history, receipts=None, sources=None, excluded=None):
     stage = "input"
     try:
-        require(mode in {"audit", "check", "recover"})
+        require(mode in {"audit", "check", "recover", "source-preview", "source-cleanup"})
         require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
                     for key, (rev, role) in (receipts or {}).items()))
         stage = "lock"
         with (ROOT / ".storage-guard.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if mode in {"source-preview", "source-cleanup"}:
+                stage = "exact_sources"
+                require(isinstance(sources, dict) and isinstance(excluded, list))
+                return exact_sources(mode, history, sources, excluded)
             if mode == "audit":
                 stage = "read_only_audit"
                 return storage_audit()
@@ -382,9 +579,18 @@ def main(mode, history, receipts=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "fingerprints":
+        try:
+            with open(sys.argv[2], encoding="utf8") as file:
+                result = source_payload(json.load(file), sys.stdin.read(4200).splitlines())
+            print(json.dumps(result, separators=(",", ":")))
+        except Exception:
+            sys.exit("Source verification unavailable")
+        sys.exit(0)
     try:
         payload = json.loads(base64.b64decode(sys.argv[2], validate=True))
-        print(main(sys.argv[1], payload["history"], payload["exports"]))
+        print(main(sys.argv[1], payload["history"], payload["exports"],
+                   payload.get("sources"), payload.get("excluded")))
     except Exception as error:
         message = str(error)
         if re.fullmatch(r"capacity-(?:stage|release)-[a-z_]+", message):
