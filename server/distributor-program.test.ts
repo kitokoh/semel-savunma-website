@@ -67,30 +67,38 @@ function prepareMigrations() {
 }
 
 async function startDatabase() {
-  const id = docker(
-    "run", "--rm", "--detach", "--name", NAME,
-    "--tmpfs", "/var/lib/postgresql/data:rw,size=384m",
-    "--publish", "127.0.0.1::5432",
-    "--env", "POSTGRES_PASSWORD",
-    "--env", "POSTGRES_DB=semel_qa",
-    "postgres:17-alpine",
-  );
-  const address = docker("port", id, "5432/tcp");
-  const port = Number(address.split(":")[1]);
-  const pool = new pg.Pool({
-    host: "127.0.0.1", port, ssl: false, database: "semel_qa",
-    user: "postgres", password: PASSWORD, max: 4, connectionTimeoutMillis: 3000,
-  });
-  for (let attempt = 1; ; attempt++) {
-    try {
-      docker("exec", id, "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=semel_qa");
-      break;
-    } catch {
-      if (attempt >= 60) throw new Error("PostgreSQL 17 n'a pas démarré à temps.");
-      await delay(500);
+  let pool: pg.Pool | undefined;
+  try {
+    const id = docker(
+      "run", "--rm", "--detach", "--name", NAME,
+      "--tmpfs", "/var/lib/postgresql/data:rw,size=384m",
+      "--publish", "127.0.0.1::5432",
+      "--env", "POSTGRES_PASSWORD",
+      "--env", "POSTGRES_DB=semel_qa",
+      "postgres:17-alpine",
+    );
+    const address = docker("port", id, "5432/tcp");
+    const port = Number(address.split(":")[1]);
+    pool = new pg.Pool({
+      host: "127.0.0.1", port, ssl: false, database: "semel_qa",
+      user: "postgres", password: PASSWORD, max: 4, connectionTimeoutMillis: 3000,
+    });
+    for (let attempt = 1; ; attempt++) {
+      try {
+        docker("exec", id, "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=semel_qa");
+        break;
+      } catch {
+        if (attempt >= 60) throw new Error("PostgreSQL 17 n'a pas démarré à temps.");
+        await delay(500);
+      }
     }
+    return { id, port, pool };
+  } catch (error) {
+    // Also covers a timeout before docker run returns its identifier.
+    try { docker("rm", "--force", NAME); } catch { /* already gone */ }
+    await pool?.end();
+    throw error;
   }
-  return { id, port, pool };
 }
 
 async function applyMigrations(pool: pg.Pool) {
@@ -147,6 +155,10 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
         threshold: 3, periodDays: 365, actorId: admin, now,
       });
       expect(settings.ok).toBe(true);
+      await service.saveDistributorSettings({ threshold: 3, periodDays: 365, benefitsApproved: true, actorId: admin, now });
+      await service.saveDistributorSettings({ threshold: 3, periodDays: 365, benefitsApproved: true, actorId: admin, now: relativeDate(1) });
+      const approval = await pool.query("select approved_rule_at from distributor_program_settings where id=1");
+      expect(approval.rows[0].approved_rule_at.toISOString()).toBe(now);
       if (settings.ok) expect(settings.settings.threshold).toBe(3);
 
       const terms = {
@@ -295,6 +307,30 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
       expect(history.map((row) => row.action)).toContain("issued");
       expect(history.map((row) => row.action)).toContain("accepted");
 
+      // An expired zone must be reusable, keeping a single expiration event.
+      const prior = await service.issueDistributorProposal({
+        customerEmail: "client-a@example.invalid", terms, validUntil: validity, issuedBy: admin,
+      });
+      if (!prior.ok || !prior.proposal) throw new Error("Missing prior proposal");
+      const agreement = {
+        acceptedVersion: terms.version, acceptedZoneCode: terms.zone.code, acceptedDurationDays: 365,
+      };
+      expect((await service.acceptDistributorProposal({
+        ...agreement, proposalId: prior.proposal.id, actorId: customerA, now,
+      })).ok).toBe(true);
+      await pool.query("UPDATE distributor_proposals SET decided_at=$1 WHERE id=$2", [relativeDate(-365), prior.proposal.id]);
+      const next = await service.issueDistributorProposal({
+        customerEmail: "client-b@example.invalid", terms, validUntil: validity, issuedBy: admin,
+      });
+      if (!next.ok || !next.proposal) throw new Error("Missing next proposal");
+      expect((await service.acceptDistributorProposal({
+        ...agreement, proposalId: next.proposal.id, actorId: customerB, now,
+      })).ok).toBe(true);
+      const notified = PUSH.sendPushToUser.mock.calls.length;
+      await service.expireDistributorTerms(now);
+      expect(PUSH.sendPushToUser).toHaveBeenCalledTimes(notified);
+      expect((await service.listProposalHistory(prior.proposal.id)).filter(x => x.action === "expired")).toHaveLength(1);
+
       // ── Preuve : une demande de devis non validée ne donne aucun point ──
       const dossier = await flow.createCustomerDossier({
         customerId: customerA,
@@ -414,11 +450,12 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
       expect(afterPurchase.isAdmin).toBe(false);
       expect(afterPurchase.hasStockAccess).toBe(false);
     } finally {
-      await pool.end();
-      try { docker("rm", "--force", id); } catch { /* conteneur déjà supprimé */ }
+      try { await pool.end(); } finally {
+        try { docker("rm", "--force", id); } catch { /* conteneur déjà supprimé */ }
+      }
       if (previous.url === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous.url;
       if (previous.driver === undefined) delete process.env.DB_DRIVER; else process.env.DB_DRIVER = previous.driver;
       if (previous.mail === undefined) delete process.env.VDS_MAIL_ENABLED; else process.env.VDS_MAIL_ENABLED = previous.mail;
     }
-  }, 300_000);
+  }, 540_000);
 });

@@ -105,13 +105,13 @@ base isolée, 66,8 s).
 
 1. Le parcours de livraison exige une sortie de stock réelle
    (`allocateStockForLine` → `apply_inventory_operation`) : la base jetable
-   reçoit un solde `inventory_balances` de 10 unités pour le produit de QA
+   reçoit un solde `inventory_balances` de 3 unités pour le produit de QA
    (`QA-165-P1`). Sans cela : `STOCK_INSUFFICIENT`.
 2. `markShipmentDelivered` horodate la livraison avec l'horloge réelle de la
    base, alors que l'évaluation utilisait `now = 2026-12-29T12:00:00.000Z`
    (antérieur aux livraisons) : les points tombaient hors période et
    `deliveredCount` valait 0. L'évaluation finale utilise désormais
-   `new Date(Date.now() + 1000).toISOString()` ; les assertions sur l'état
+   `new Date().toISOString()` ; les assertions sur l'état
    (`3`, `remaining = 0`, `eligible = true`) sont inchangées.
 
 ## 6. Migration 0136
@@ -130,5 +130,11 @@ un seul événement d’acceptation doit être enregistré.
 - Le test d'intégration dépend de Docker (sauté sinon) et dure ~1 à 2 minutes.
 - `valid_until` est comparé en UTC ; les fuseaux d'affichage restent à la
   charge de l'interface.
-- Aucun parcours UI n'est couvert par ce lot : seuls le modèle pur et le
-  service base le sont.
+- Les écrans sont intégrés au profil client et à la liste des utilisateurs.
+  Leur rendu en conditions réelles reste à valider séparément.
+- Les appels client et admin sont contrôlés par les six tests de
+  `server/distributor-router.test.ts`. Le compte est dérivé de la session.
+  La date de début du droit correspond au consentement et la fin est exclue.
+  La vérification automatique est effectuée toutes les 15 minutes en production,
+  ainsi qu’avant une acceptation concurrente pour la même zone. Les notifications
+  de test sont simulées. Une remise proposée ne modifie aucun tarif catalogue.

@@ -14,7 +14,7 @@
 
 import { and, asc, eq, sql } from "drizzle-orm";
 import { isUniqueViolation } from "../_core/db-errors";
-import { db } from "../_core/db";
+import { atomic, db } from "../_core/db";
 import {
   auditLog,
   commercialDossiers,
@@ -50,6 +50,7 @@ export type DistributorProgramSettings = typeof distributorProgramSettings.$infe
 export type DistributorProposalRow = typeof distributorProposals.$inferSelect;
 
 export type ProposalIssueInput = {
+  requireEligibility?: boolean;
   customerEmail: string;
   terms: ProposalTerms;
   validUntil: string;
@@ -90,7 +91,7 @@ function proposalFromRow(row: DistributorProposalRow): Proposal {
     terms: {
       version: row.termsVersion,
       zone: { code: row.zoneCode, label: row.zoneLabel, exclusive: row.exclusive },
-      startsAt: row.issuedAt.toISOString(),
+      startsAt: (row.decidedAt ?? row.issuedAt).toISOString(),
       durationDays: row.durationDays,
       commitment: row.commitment,
       benefits: (row.benefits ?? []) as Benefit[],
@@ -98,23 +99,34 @@ function proposalFromRow(row: DistributorProposalRow): Proposal {
   };
 }
 
+const partnerTitles = {
+  en: {issued:"Distributor invitation", accepted:"Distributor agreement accepted", declined:"Distributor invitation declined", expired:"Distributor terms expired", revoked:"Distributor agreement revoked"},
+  tr: {issued:"Distribütörlük daveti", accepted:"Distribütörlük onaylandı", declined:"Distribütörlük daveti reddedildi", expired:"Distribütörlük süresi doldu", revoked:"Distribütörlük iptal edildi"},
+  fr: {issued:"Invitation au programme distributeur", accepted:"Partenariat accepté", declined:"Invitation refusée", expired:"Conditions de partenariat expirées", revoked:"Partenariat révoqué"},
+  uk: {issued:"Запрошення дистриб’ютора", accepted:"Угоду прийнято", declined:"Запрошення відхилено", expired:"Строк дії умов минув", revoked:"Угоду відкликано"},
+  ru: {issued:"Приглашение дистрибьютора", accepted:"Соглашение принято", declined:"Приглашение отклонено", expired:"Срок действия условий истёк", revoked:"Соглашение отозвано"},
+  ar: {issued:"دعوة للانضمام إلى برنامج الموزعين", accepted:"تم قبول الاتفاقية", declined:"تم رفض الدعوة", expired:"انتهت صلاحية الشروط", revoked:"تم إلغاء الاتفاقية"},
+};
+
 async function notifyBothSides(input: {
   customerId: string;
   proposalId: string;
-  title: string;
+  action: keyof typeof partnerTitles.en;
   body: string;
   kind: string;
 }) {
-  // Notification des deux parties, sans e-mail réel : push interne si des
-  // appareils sont enregistrés, sinon l'événement reste dans l'historique.
+  const [account] = await db.select({ locale: users.locale }).from(users)
+    .where(eq(users.id, input.customerId)).limit(1);
+  const language = account?.locale as keyof typeof partnerTitles;
+  const titles = Object.hasOwn(partnerTitles, language) ? partnerTitles[language] : partnerTitles.en;
   const [customerPush, adminPush] = await Promise.all([
     sendPushToUser(input.customerId, {
-      title: input.title,
+      title: titles[input.action],
       body: input.body,
       data: { kind: input.kind, proposalId: input.proposalId },
     }).catch(() => ({ sent: 0, failed: 0 })),
     sendPushToAdmins({
-      title: input.title,
+      title: partnerTitles.en[input.action],
       body: input.body,
       data: { kind: input.kind, proposalId: input.proposalId },
     }).catch(() => ({ sent: 0, failed: 0 })),
@@ -167,7 +179,9 @@ export async function saveDistributorSettings(input: {
       threshold: settings.threshold,
       periodDays: settings.periodDays,
       benefitsApproved: settings.benefitsApproved,
-      approvedRuleAt: settings.benefitsApproved ? new Date(now) : null,
+      approvedRuleAt: settings.benefitsApproved
+        ? sql`coalesce(${distributorProgramSettings.approvedRuleAt}, ${now}::timestamptz)`
+        : null,
       updatedBy: input.actorId,
       updatedAt: new Date(now),
     },
@@ -248,9 +262,12 @@ async function appendEvent(input: {
 export async function issueDistributorProposal(input: ProposalIssueInput) {
   const now = new Date().toISOString();
   const settings = await readDistributorSettings();
-  const [customer] = await db.select({ id: users.id, email: users.email })
+  const [customer] = await db.select({ id: users.id, email: users.email, role: users.role })
     .from(users).where(eq(users.email, input.customerEmail.trim().toLowerCase())).limit(1);
-  if (!customer) return { ok: false as const, error: "CUSTOMER_NOT_FOUND" as const };
+  if (!customer || customer.role !== "user") return { ok: false as const, error: "CUSTOMER_NOT_FOUND" as const };
+  if (input.requireEligibility && !(await distributorProgress({customerId: customer.id, now})).eligible) {
+    return { ok: false as const, error: "NOT_ELIGIBLE" as const };
+  }
 
   const [settingsRow] = await db.select({ approvedRuleAt: distributorProgramSettings.approvedRuleAt })
     .from(distributorProgramSettings).where(eq(distributorProgramSettings.id, 1)).limit(1);
@@ -264,7 +281,8 @@ export async function issueDistributorProposal(input: ProposalIssueInput) {
   if (!validation.ok) return validation;
 
   const id = crypto.randomUUID();
-  const [row] = await db.insert(distributorProposals).values({
+  const [[row]] = await atomic((d) => [
+    d.insert(distributorProposals).values({
     id,
     customerId: customer.id,
     customerEmail: customer.email,
@@ -279,36 +297,53 @@ export async function issueDistributorProposal(input: ProposalIssueInput) {
     issuedAt: new Date(now),
     issuedBy: input.issuedBy,
     validUntil: new Date(input.validUntil),
-  }).returning();
-  await appendEvent({
-    proposalId: id,
-    actorId: input.issuedBy,
-    event: {
-      proposalId: id,
-      action: "issued",
-      at: now,
-      actorId: input.issuedBy,
-      actorRole: "admin",
-      version: input.terms.version,
-      detail: input.terms.zone.code,
-    },
-  });
-  await writeAudit({
-    actorId: input.issuedBy,
-    actorEmail: input.issuedByEmail ?? null,
-    action: "distributor_proposal.issued",
-    entity: "distributor_proposal",
-    entityId: id,
-    after: { version: input.terms.version, zone: input.terms.zone.code, exclusive: input.terms.zone.exclusive },
-  });
+    }).returning(),
+    d.insert(distributorProposalEvents).values({
+      proposalId: id, actorId: input.issuedBy, action: "issued",
+      actorRole: "admin", termsVersion: input.terms.version,
+      detail: input.terms.zone.code, createdAt: new Date(now),
+    }),
+    d.insert(auditLog).values({
+      actorId: input.issuedBy, actorEmail: input.issuedByEmail ?? null,
+      action: "distributor_proposal.issued", entity: "distributor_proposal", entityId: id,
+      after: { version: input.terms.version, zone: input.terms.zone.code, exclusive: input.terms.zone.exclusive },
+    }),
+  ] as const);
   const notification = await notifyBothSides({
     customerId: customer.id,
     proposalId: id,
-    title: "Proposition partenaire distributeur",
-    body: `${input.terms.zone.label} · version ${input.terms.version}`,
+    action: "issued",
+    body: `${input.terms.zone.label} · ${input.terms.version}`,
     kind: "distributor_proposal",
   });
   return { ok: true as const, proposal: row ? proposalFromRow(row) : null, notification };
+}
+
+// Release expired reservations before competing for the unique index.
+// The transition and its event are one statement, even under simultaneous requests.
+export async function expireDistributorTerms(now: string, scope: { customerId?: string; zone?: string } = {}) {
+  const result = await db.execute(sql`
+    WITH elapsed AS (
+      UPDATE distributor_proposals SET state='expired', updated_at=${now}::timestamptz
+       WHERE (${scope.customerId ?? null}::uuid IS NULL OR customer_id=${scope.customerId ?? null}::uuid)
+         AND (${scope.zone ?? null}::text IS NULL OR zone_code=${scope.zone ?? null}::text)
+         AND ((state='accepted' AND decided_at + duration_days * interval '24 hours' <= ${now}::timestamptz)
+           OR (state='proposed' AND valid_until <= ${now}::timestamptz))
+      RETURNING id, terms_version, customer_id, zone_label
+    ), events AS (
+      INSERT INTO distributor_proposal_events (proposal_id,action,actor_role,terms_version,created_at)
+      SELECT id,'expired','system',terms_version,${now}::timestamptz FROM elapsed
+      RETURNING proposal_id
+    )
+    SELECT elapsed.* FROM elapsed JOIN events ON events.proposal_id=elapsed.id
+  `);
+  // Only the writer which actually made the transition can send the notice.
+  for (const row of result.rows) {
+    await notifyBothSides({
+      customerId: String(row.customer_id), proposalId: String(row.id), action: "expired",
+      body: String(row.zone_label) + " · " + String(row.terms_version), kind: "distributor_proposal",
+    }).catch(() => console.warn("distributor.expiry.notification unavailable"));
+  }
 }
 
 export async function listDistributorProposalsForCustomer(customerId: string) {
@@ -355,6 +390,7 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
     return { ok: false as const, error: decision.error };
   }
 
+  await expireDistributorTerms(input.now, { zone: row.zoneCode });
   const existingRows = await db.select().from(distributorProposals)
     .where(and(eq(distributorProposals.zoneCode, row.zoneCode), eq(distributorProposals.state, "accepted")));
   const reservation = reserveTerritory({
@@ -369,7 +405,7 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
       durationDays: other.terms.durationDays,
       exclusive: other.terms.zone.exclusive,
     })),
-    proposal: { id: row.id, startsAt: row.issuedAt.toISOString(), durationDays: row.durationDays },
+    proposal: { id: row.id, startsAt: (row.decidedAt ?? row.issuedAt).toISOString(), durationDays: row.durationDays },
   });
   if (!reservation.ok) return { ok: false as const, error: reservation.error };
 
@@ -412,8 +448,8 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
   const notification = await notifyBothSides({
     customerId: row.customerId,
     proposalId: row.id,
-    title: "Proposition partenaire acceptée",
-    body: `${row.zoneLabel} · version ${row.termsVersion}`,
+    action: "accepted",
+    body: `${row.zoneLabel} · ${row.termsVersion}`,
     kind: "distributor_proposal",
   });
   const [fresh] = await db.select().from(distributorProposals)
@@ -453,8 +489,8 @@ export async function declineDistributorProposal(input: ProposalDecisionInput & 
   await notifyBothSides({
     customerId: row.customerId,
     proposalId: row.id,
-    title: "Proposition partenaire refusée",
-    body: `${row.zoneLabel} · version ${row.termsVersion}`,
+    action: "declined",
+    body: `${row.zoneLabel} · ${row.termsVersion}`,
     kind: "distributor_proposal",
   });
   return { ok: true as const, proposal: proposalFromRow(updated) };
@@ -473,7 +509,7 @@ export async function expireDistributorProposal(input: { proposalId: string; now
   }).where(and(
     eq(distributorProposals.id, row.id),
     eq(distributorProposals.state, "proposed"),
-    sql`${distributorProposals.validUntil} < ${new Date(input.now)}`,
+    sql`${distributorProposals.validUntil} <= ${new Date(input.now)}`,
   )).returning();
   if (!updated) return { ok: false as const, error: "NOT_EXPIRED" as const };
   await appendEvent({ proposalId: row.id, event: decision.event, actorId: null });
@@ -487,8 +523,8 @@ export async function expireDistributorProposal(input: { proposalId: string; now
   await notifyBothSides({
     customerId: row.customerId,
     proposalId: row.id,
-    title: "Proposition partenaire expirée",
-    body: `${row.zoneLabel} · version ${row.termsVersion}`,
+    action: "expired",
+    body: `${row.zoneLabel} · ${row.termsVersion}`,
     kind: "distributor_proposal",
   });
   return { ok: true as const, proposal: proposalFromRow(updated) };
@@ -536,8 +572,8 @@ export async function revokeDistributorProposal(input: {
   await notifyBothSides({
     customerId: row.customerId,
     proposalId: row.id,
-    title: "Proposition partenaire révoquée",
-    body: `${row.zoneLabel} · version ${row.termsVersion}`,
+    action: "revoked",
+    body: `${row.zoneLabel} · ${row.termsVersion}`,
     kind: "distributor_proposal",
   });
   return { ok: true as const, proposal: proposalFromRow(updated) };

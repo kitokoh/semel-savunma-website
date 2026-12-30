@@ -6,10 +6,10 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, recover, audit]
+        options: [check, recover, audit, source-preview, source-cleanup]
         default: check
         required: true
-        description: "check = mesure seule; recover = récupération bornée; audit = inventaire sans modification"
+        description: "check et audit = mesures. source-preview = simulation. source-cleanup = copies Git vérifiées uniquement. recover = récupération Docker classique."
 
 permissions:
   contents: read
@@ -28,10 +28,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate recovery limits
         run: python3 -B scripts/test_storage_guard.py
       - name: Prepare successful releases from this repository
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'recover'
+        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["recover","source-preview","source-cleanup"]'), inputs.mode)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          [[ "$MODE" == check || "$MODE" == audit || ("$MODE" == recover && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]
+          [[ "$MODE" == check || "$MODE" == audit || ("$MODE" =~ ^(recover|source-preview|source-cleanup)$ && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
           key="$(mktemp)"
           hosts="$(mktemp)"
@@ -88,14 +89,22 @@ jobs:
           unset VPS_SSH_PRIVATE_KEY VPS_KNOWN_HOSTS
           # Read-only check/audit do not depend on delivery logs; only
           # destructive recover needs verified fallback and image evidence.
-          if [[ "$MODE" == recover ]]; then
+          if [[ "$MODE" == source-preview || "$MODE" == source-cleanup ]]; then
+            timeout 30s ssh -T -F /dev/null -i "$key" -p "$VPS_SSH_PORT" \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+              -o IdentitiesOnly=yes -o ConnectTimeout=20 -o "UserKnownHostsFile=$hosts" \
+              "$VPS_USER@$VPS_HOST" \
+              'find -P /opt/semel/releases -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex ".*/[0-9a-f]{40}" -printf "%f\n"' |
+              python3 -I scripts/semel-storage-guard.py fingerprints "$RUNNER_TEMP/semel-history" > "$RUNNER_TEMP/semel-copies"
+            history="$(base64 -w0 < "$RUNNER_TEMP/semel-copies")"
+          elif [[ "$MODE" == recover ]]; then
             test -s "$RUNNER_TEMP/semel-history"
             history="$(base64 -w0 < "$RUNNER_TEMP/semel-history")"
           else
             history="$(printf '%s' '{"history":[],"exports":{}}' | base64 -w0)"
           fi
           [[ "$history" =~ ^[A-Za-z0-9+/=]+$ ]]
-          result="$(timeout 240s ssh -T -F /dev/null -i "$key" -p "$VPS_SSH_PORT" \
+          result="$(timeout 540s ssh -T -F /dev/null -i "$key" -p "$VPS_SSH_PORT" \
             -o BatchMode=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
             -o IdentitiesOnly=yes -o ConnectTimeout=20 -o "UserKnownHostsFile=$hosts" \
             "$VPS_USER@$VPS_HOST" "python3 -I - '$MODE' '$history'" \

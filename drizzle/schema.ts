@@ -1799,6 +1799,8 @@ export const distributorProposals = pgTable(
     index("distributor_proposals_customer_idx").on(t.customerId),
     index("distributor_proposals_zone_idx").on(t.zoneCode),
     index("distributor_proposals_state_idx").on(t.state),
+    uniqueIndex("distributor_proposals_zone_exclusive_uq").on(t.zoneCode)
+      .where(sql`${t.exclusive} AND ${t.state} = 'accepted'`),
   ],
 );
 
