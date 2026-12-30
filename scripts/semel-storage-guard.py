@@ -298,7 +298,7 @@ def release_references():
     return {item for item in paths if item.startswith(str(ROOT / "releases") + "/")}
 
 
-def safe_old_release(sha, references, mounts, now):
+def safe_old_release(sha, references, mounts, now, *, archive_hash=None):
     if not SHA.fullmatch(sha):
         return None
     path = ROOT / "releases" / sha
@@ -312,7 +312,14 @@ def safe_old_release(sha, references, mounts, now):
             return None
         if any(ref == str(path) or ref.startswith(str(path) + "/") for ref in references):
             return None
-        if not (path / "docker-compose.production.yml").is_file() or not (path / "scripts" / "rollout.sh").is_file():
+        if not (path / "docker-compose.production.yml").is_file():
+            return None
+        # The first deliveries used git archive over SSH before rollout.sh.
+        # Never admit those to the generic recovery path: only a full tree
+        # verified against the historical Git export can be considered.
+        if not (path / "scripts" / "rollout.sh").is_file() and (
+                archive_hash is None or not all((path / name).is_file() for name in
+                                              ("Dockerfile", "package.json", "pnpm-lock.yaml"))):
             return None
         if any((path / name).exists() for name in {"db", "backups", "logs", "mail", "vmail", "downloads"}):
             return None
@@ -326,6 +333,8 @@ def safe_old_release(sha, references, mounts, now):
                 if name.startswith(".env") and not name.endswith(".example"):
                     return None
         if not shutil.rmtree.avoids_symlink_attacks:
+            return None
+        if archive_hash is not None and not matches_archive(path, archive_hash):
             return None
         return path
     except OSError:
@@ -472,14 +481,13 @@ def exact_sources(mode, history, sources, excluded):
     verify_site(active)
     def candidates(refs, mounts, sha):
         require(not os.path.lexists(ROOT / "current.next"))
-        path = safe_old_release(sha, refs, mounts, time.time())
+        root = ROOT / "releases" / sha
+        if any(Path(ref) in root.parents for ref in refs):
+            return None
+        path = safe_old_release(sha, refs, mounts, time.time(), archive_hash=sources[sha])
         if not path or time.time() - path.stat().st_ctime < 86400:
             return None
-        if any(Path(ref) in path.parents for ref in refs):
-            return None
-        if matches_archive(path, sources[sha]):
-            return path
-        return None
+        return path
     refs, mounts = source_references(), mount_paths(ROOT)
     matches = []
     for sha in sources:

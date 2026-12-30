@@ -25,6 +25,29 @@ ident = "sha256:" + "a" * 64
 
 
 class StorageGuard(unittest.TestCase):
+    def test_old_layout_requires_full_export_and_all_existing_safeguards(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "releases" / rev
+            release.mkdir(parents=True)
+            names = ["docker-compose.production.yml", "package.json", "Dockerfile", "pnpm-lock.yaml"]
+            for name in names:
+                (release / name).write_bytes(b"x")
+            digest = guard.tree_digest([(n, hashlib.sha256(b"x").hexdigest()) for n in names])
+            now = guard.time.time() + 2 * 86400
+            with patch.object(guard, "ROOT", root):
+                def candidate(**kw):
+                    return guard.safe_old_release(rev, set(), set(), now, **kw)
+                self.assertIsNone(candidate())
+                self.assertIsNone(candidate(archive_hash="0" * 64))
+                self.assertEqual(candidate(archive_hash=digest), release)
+                self.assertIsNone(guard.safe_old_release(rev, {str(release)}, set(), now, archive_hash=digest))
+                (release / "Dockerfile").write_bytes(b"local")
+                self.assertIsNone(candidate(archive_hash=digest))
+                (release / "Dockerfile").write_bytes(b"x")
+                (release / ".env").write_bytes(b"local")
+                self.assertIsNone(candidate(archive_hash=digest))
+
     def test_exact_source_archive_skips_modified_files_and_links(self):
         raw = io.BytesIO()
         with tarfile.open(fileobj=raw, mode="w") as tar:
