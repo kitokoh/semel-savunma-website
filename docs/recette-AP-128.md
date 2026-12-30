@@ -5,7 +5,9 @@ Environnement : local, **données fictives uniquement**, aucun compte réel, auc
 secret, aucune action de production, aucun envoi réel.
 
 Preuve : `server/role-boundaries-ap.test.ts` (32 cas, appelant `appRouter` par
-profil, base simulée comme dans `server/routers.test.ts`).
+profil, base simulée comme dans `server/routers.test.ts`) et
+`client/src/pages/admin/admin-role-menu.test.tsx` (6 cas : menu, coquille et
+porte d'administration par rôle).
 Repères du lot D conservés : `docs/recette-128.md`,
 `docs/qa-128-role-boundaries.md`.
 
@@ -150,7 +152,28 @@ Limite connue, non corrigée dans ce lot : la déconnexion efface le cookie mais
 ne révoque pas le jeton côté serveur. Un jeton copié avant la déconnexion reste
 valide jusqu'à son expiration (30 jours). Voir `docs/recette-128.md` § 4.
 
-## 9. Ce qui n'est pas vérifié ici
+## 9. Écrans d'administration et menu par rôle
+
+Preuve : `client/src/pages/admin/admin-role-menu.test.tsx`. Les écrans sont
+rendus sans navigateur (`renderToStaticMarkup`) avec les faux profils
+`user` (client et rôles magasin) et `admin` ; aucun compte réel, aucune donnée
+de production.
+
+| Situation | Ce que l'écran fait | Ce que le test vérifie |
+| --- | --- | --- |
+| Compte `user` (client, `viewer`, `operator`, `manager`) sur `/admin` | La porte `AdminSessionGate` rend l'écran « réservé aux administrateurs » | `denied` affiché, contenu réservé absent, pas de redirection vers `/giris` |
+| Compte `admin` sur `/admin` | La porte laisse passer | contenu réservé affiché, `denied` absent |
+| Coquille `AdminShell` pour un `user` | Pas de menu : ni `<nav>`, ni entrée `/admin/*`, ni tiroir mobile, ni cloche Mailbox/TED | aucun de ces éléments dans le HTML, `adminInterfaceLabels.labels` interrogé avec `enabled: false` |
+| Coquille `AdminShell` pour un `admin` | Menu complet, libellés d'interface chargés | `<nav>` présent, `enabled: true`, bandeau de lecture seule absent |
+| Coquille `AdminShell` pour un `user` avec la mention de lecture seule | Bandeau `role="note" data-admin-readonly="true"` | libellés `adm.readOnly` et `adm.readOnlyHint` dans les six langues |
+| Écran `NotAdmin` | Message localisé, sans menu ni bandeau | `adm.notAdmin`, `adm.needAdmin` dans les six langues |
+| Session absente | Redirection vers `/giris` | `data-redirect="/giris"` |
+| Vérification de session en échec | Écran d'erreur avec « Réessayer » | contenu réservé absent, pas de redirection |
+
+Le bandeau de lecture seule est un message d'interface : il n'ajoute aucun
+droit. Toute écriture reste refusée par la procédure tRPC (§ 7).
+
+## 10. Ce qui n'est pas vérifié ici
 
 - **Contrôle d'identité du titulaire en production** : réservé au chef de
   projet. Aucune tentative sur le vrai site, aucune recherche d'identifiants,
@@ -160,12 +183,13 @@ valide jusqu'à son expiration (30 jours). Voir `docs/recette-128.md` § 4.
 - **Paquet APK** : `server/client-apk.test.ts` couvre la garde
   session + achat ; ce lot ne l'a pas rejoué (fichier distinct, aucune
   modification). La limite 403 administrateur y est déjà établie.
-- **Interface** : aucun test automatisé ne couvre le menu ou les écrans ; la
-  matrice repose sur les procédures tRPC. Recette visuelle manuelle à faire.
+- **Interface** : le menu, la coquille et la porte d'administration sont
+  couverts par `admin-role-menu.test.tsx` (§ 9), rendus sans navigateur. La
+  recette visuelle (contraste, responsive, focus) reste manuelle.
 - **Base réelle** : toutes les lectures (`users`, `inventory_access`, tarifs,
   documents) sont simulées ; aucun serveur, aucun secret.
 
-## 10. Commandes et résultats
+## 11. Commandes et résultats
 
 Depuis la racine du dépôt :
 
@@ -173,6 +197,9 @@ Depuis la racine du dépôt :
 node node_modules/vitest/vitest.mjs run server/role-boundaries-ap.test.ts
 node node_modules/vitest/vitest.mjs run server/droits-roles.test.ts
 node node_modules/vitest/vitest.mjs run server/routers.test.ts
+node node_modules/vitest/vitest.mjs run client/src/pages/admin/admin-role-menu.test.tsx
+node node_modules/vitest/vitest.mjs run client/src/pages/admin/admin-shell-controls.test.tsx
+node node_modules/vitest/vitest.mjs run client/src/pages/admin/AdminSessionGate.test.tsx
 node node_modules/typescript/bin/tsc --noEmit
 ```
 
@@ -181,13 +208,19 @@ Résultats du lot AP (branche `qa/30-ap-acces-roles`) :
 - `server/role-boundaries-ap.test.ts` : **32 tests verts**.
 - `server/droits-roles.test.ts` : 20 tests verts.
 - `server/routers.test.ts` : 73 tests verts.
+- `client/src/pages/admin/admin-role-menu.test.tsx` : **6 tests verts**.
+- `client/src/pages/admin/admin-shell-controls.test.tsx` : 15 tests verts.
+- `client/src/pages/admin/AdminSessionGate.test.tsx` : 4 tests verts.
+- `client/src/pages/admin/AdminAccountSecurity.test.tsx`,
+  `AdminInboundRequests.test.tsx` : verts (9 tests).
 - `tsc --noEmit` : aucune erreur.
 
-## 11. Limites et blocages
+## 12. Limites et blocages
 
 - Aucun blocage de test.
 - Constat laissé à un lot serveur : la révocation de session absente (§ 8) et
   l'absence de rôle `viewer` dans la navigation d'administration (tous les
   rôles magasin voient la même interface ; seule l'API restreint).
-- Aucune modification du serveur dans ce lot : les fichiers touchés sont le
-  présent dossier et le fichier de test.
+- Aucune modification du serveur dans ce lot : le présent dossier, le fichier
+  de test serveur, le test d'interface et la coquille d'administration avec
+  son bandeau de lecture seule (libellés ajoutés dans les six langues).

@@ -558,6 +558,8 @@ export const ukStrings = {
   "adm.statsError": "Не вдалося завантажити статистику.",
   "adm.quoteVsOrder": "Запити та замовлення",
   "adm.navMain": "Операції",
+  "adm.readOnly": "Перегляд лише для читання",
+  "adm.readOnlyHint": "Ваш обліковий запис не має прав адміністратора: ці посилання лише для ознайомлення, запис відхиляється сервером.",
   "adm.navProspecting": "Пошук можливостей",
   "adm.navCatalog": "Каталог",
   "adm.navContent": "Вміст сайту",
