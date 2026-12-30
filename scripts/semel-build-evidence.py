@@ -102,7 +102,7 @@ def collect(runs, fetch=read_log):
         # Bound total log requests. Never skip over an unverified manual
         # activation to select an older fallback or cleanup candidate.
         body = ""
-        if attempts < 15:
+        if attempts < 60:
             attempts += 1
             try:
                 body = fetch(run)
@@ -134,5 +134,75 @@ def collect(runs, fetch=read_log):
     return {"history": history, "exports": {i: record for i, record in result.items() if record is not None}}
 
 
+DEPLOY = "Déployer sur le VDS Verinox"
+
+
+def api(path):
+    # Newer CLI versions reject ANSI sequences even when stdout is a pipe.
+    # Only capture job logs in memory. Never print the raw terminal content.
+    flags = []
+    if path.endswith("/logs") and "--allow-escape-sequences" in subprocess.check_output(
+            ["gh", "api", "--help"], encoding="utf8", errors="replace", timeout=5):
+        flags.append("--allow-escape-sequences")
+    return subprocess.check_output(
+        ["gh", "api", *flags, "repos/" + os.environ["GITHUB_REPOSITORY"] + "/actions/" + path],
+        timeout=25, stderr=subprocess.DEVNULL, encoding="utf8", errors="replace",
+    )
+
+
+def production_jobs(runs, get=api):
+    """Only use the successful VDS job, with a matching revision and activation.
+
+    A masked historical record is never a candidate or a fallback. Exclude all
+    attempts for that SHA, including earlier unmasked deliveries. The server
+    must still match the newest verified SHA and retain two proven fallbacks.
+    """
+    verified, logs, excluded = [], {}, set()
+    candidates = [r for r in runs if r[0] in ("release", "workflow_dispatch")
+                  and isinstance(r[2], str) and re.fullmatch(r"v\d{4}\.\d\d\.\d\d-[1-9]\d*", r[2])]
+    # A release and separate build-only runs often precede the one real
+    # activation. Count enough jobs to cover older exports still on disk.
+    for event, sha, tag, run, _, _status in sorted(candidates, key=lambda r: (r[4], r[3]), reverse=True)[:72]:
+        if not re.fullmatch("[0-9a-f]{40}", sha) or type(run) is not int or run <= 0:
+            raise ValueError("Invalid run")
+        payload = json.loads(get(f"runs/{run}/jobs?filter=latest&per_page=100"))
+        if payload["total_count"] != len(payload["jobs"]):
+            raise ValueError("Incomplete job history")
+        jobs = [j for j in payload["jobs"] if j["name"] == DEPLOY]
+        if not jobs:
+            continue
+        if len(jobs) != 1:
+            raise ValueError("Ambiguous deployment job")
+        job = jobs[0]
+        if job["conclusion"] != "success":
+            continue
+        ident = job["id"]
+        if (job["status"] != "completed" or job["run_id"] != run or job["head_sha"] != sha
+                or type(ident) is not int or ident <= 0 or not job["completed_at"]):
+            raise ValueError("Mismatched deployment job")
+        # Job logs have timestamps but no job/step prefixes. Keep all raw
+        # output in memory and reuse the existing strict receipt validation.
+        raw = get(f"jobs/{ident}/logs")
+        body = "\n".join(DEPLOY + "\tstep\t" + line for line in raw.splitlines())
+        lines = deployment_lines(body)
+        if not lines:
+            raise ValueError("Empty delivery job log")
+        if any("***" in line for line in lines if line.startswith((
+                "SEMEL_ACTIVATED=", "SEMEL_ACTIVATED_B64=", "Active release: ", "ACTIVE_RELEASE_B64="))):
+            excluded.add(sha)
+            continue
+        if event == "workflow_dispatch":
+            manual_delivery(lines, sha)
+        elif not has_active_release(lines, sha):
+            continue
+        logs[ident] = body
+        verified.append([event, sha, tag, ident, job["completed_at"], "success"])
+    result = collect([r for r in verified if r[1] not in excluded], logs.__getitem__)
+    print(f"Verified deliveries: {len(result['history'])}, protected masked revisions: {len(excluded)}",
+          file=sys.stderr)
+    return result
+
+
 if __name__ == "__main__":
-    json.dump(collect([json.loads(line) for line in sys.stdin if line.strip()]), sys.stdout)
+    source = [json.loads(line) for line in sys.stdin if line.strip()]
+    json.dump(production_jobs(source) if sys.argv[1:] == ["--production-jobs"] else collect(source), sys.stdout)

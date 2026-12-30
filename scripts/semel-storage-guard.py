@@ -364,16 +364,16 @@ def main(mode, history, receipts=None):
             if free >= GOAL:
                 return "CAPACITY_READY"
             eligible = bool(plan(active, approved, receipts))
-            if free >= 5120:
-                return f"CAPACITY_LOW_{free}MIB"
             if eligible:
-                return f"CAPACITY_BLOCKED_ELIGIBLE_{free}MIB"
+                status = "LOW" if free >= 5120 else "BLOCKED"
+                return f"CAPACITY_{status}_ELIGIBLE_{free}MIB"
             # Nothing can be reclaimed: say why, in aggregate and without any
             # path, image ID or row data, so the next step is a measurement and
             # not a guess (#94).
             counts = image_inventory(active, approved, receipts)
             detail = " ".join(f"{key}={value}" for key, value in counts.items())
-            return f"CAPACITY_BLOCKED_{free}MIB {detail}"
+            status = "LOW" if free >= 5120 else "BLOCKED"
+            return f"CAPACITY_{status}_{free}MIB {detail}"
     except Exception as error:
         message = str(error)
         if re.fullmatch(r"capacity-release-[a-z_]+", message):

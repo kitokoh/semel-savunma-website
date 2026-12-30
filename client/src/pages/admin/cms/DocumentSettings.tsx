@@ -2,7 +2,7 @@ import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { SigningImages } from "@/components/SigningImages";
-import { companyFields, documentCopy, requestCopy, type Signer, type TradeProfile } from "@shared/documentCopy";
+import { companyFields, documentCopy, requestCopy, tradeDocTypes, docTypeCopy, perTypeCopy, perTypeAutoCopy, type Signer, type TradeProfile } from "@shared/documentCopy";
 
 export function DocumentSettings() {
   const { locale, t } = useI18n();
@@ -84,6 +84,41 @@ export function DocumentSettings() {
                 {k === "request" ? requestCopy[locale] : l[k]}
               </label>
             ))}
+          </div>
+          <p className="text-sm font-semibold">{perTypeCopy[locale]}</p>
+          <div className="grid gap-2">
+            {tradeDocTypes.map((type) => {
+              const override = me.byType?.[type];
+              const effective = override ?? me.defaults;
+              return (
+                <div key={type} className="flex flex-wrap items-center gap-4 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                  <span className="min-w-44 text-sm font-medium">{docTypeCopy[type][locale]}</span>
+                  {(["signature", "stamp", "request"] as const).map((k) => (
+                    <label key={k} className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={effective[k]}
+                        onChange={(e) => setLocal({ ...me, byType: { ...me.byType, [type]: { ...effective, [k]: e.target.checked } } })}
+                      />
+                      {k === "request" ? requestCopy[locale] : l[k]}
+                    </label>
+                  ))}
+                  {override && (
+                    <button
+                      type="button"
+                      className="text-xs text-slate-500 underline"
+                      onClick={() => {
+                        const next = { ...me.byType };
+                        delete next[type];
+                        setLocal({ ...me, byType: next });
+                      }}
+                    >
+                      {perTypeAutoCopy[locale]}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <div className="flex items-center gap-3">
             <button className="btn btn--primary btn--sm" disabled={busy || save.isPending}>

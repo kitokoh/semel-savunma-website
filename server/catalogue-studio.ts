@@ -143,19 +143,21 @@ export const catalogueStudio=router({
       return withKey(ctx.user.id,(key,model)=>prepareCataloguePhoto(input,key,model));
     }),
   publish:adminProcedure.input(photoRequest).mutation(({input,ctx})=>publishStudioPhoto(input,ctx.user)),
-  labels:adminProcedure.query(async()=> (await db.execute<{id:string;code:string;nsn:string;title:string;template:z.infer<typeof template>;lot:string|null;serial:string|null;location:string|null;barcode:string|null;qr:string|null;marginMm:number|null}>(
-    sql`select id,code,nsn,title,template,lot,serial,location,barcode,qr,margin_mm as "marginMm" from catalogue_labels order by created_at desc limit 100`)).rows),
+  labels:adminProcedure.query(async()=> (await db.execute<{id:string;code:string;nsn:string;title:string;template:z.infer<typeof template>;lot:string|null;serial:string|null;location:string|null;barcode:string|null;qr:string|null;marginMm:number|null;widthMm:number|null;heightMm:number|null}>(
+    sql`select id,code,nsn,title,template,lot,serial,location,barcode,qr,margin_mm as "marginMm",width_mm as "widthMm",height_mm as "heightMm" from catalogue_labels order by created_at desc limit 100`)).rows),
   saveLabel:adminProcedure.input(z.object({
     id:z.uuid(),nsn:z.union([nsn,z.literal("")]),template,
     // Champs optionnels : uniquement fournis par l'admin, jamais déduits.
     lot:z.string().trim().max(60).optional(),serial:z.string().trim().max(60).optional(),
     location:z.string().trim().max(60).optional(),barcode:z.string().trim().max(90).optional(),
     qr:z.string().trim().max(300).optional(),marginMm:z.number().int().min(0).max(10).optional(),
-  })).mutation(async({input,ctx})=>{
+    // Dimensions personnalisées (#149) : bornées, les deux ensemble ou aucune.
+    widthMm:z.number().int().min(20).max(300).optional(),heightMm:z.number().int().min(20).max(300).optional(),
+  }).refine(v=>(v.widthMm==null)===(v.heightMm==null),{message:"Largeur et hauteur doivent être fournies ensemble."})).mutation(async({input,ctx})=>{
     const [row]=await db.select(productFields).from(products).where(eq(products.id,input.id));
     if(!row?.active||labelNSN(row.nsn)!==input.nsn)fail();
-    await db.execute(sql`insert into catalogue_labels (product_id,code,nsn,title,template,lot,serial,location,barcode,qr,margin_mm,created_by)
-      values (${row.id},${row.code},${input.nsn},${row.nameTr},${input.template},${input.lot||null},${input.serial||null},${input.location||null},${input.barcode||null},${input.qr||null},${input.marginMm??null},${ctx.user.id})`);
+    await db.execute(sql`insert into catalogue_labels (product_id,code,nsn,title,template,lot,serial,location,barcode,qr,margin_mm,width_mm,height_mm,created_by)
+      values (${row.id},${row.code},${input.nsn},${row.nameTr},${input.template},${input.lot||null},${input.serial||null},${input.location||null},${input.barcode||null},${input.qr||null},${input.marginMm??null},${input.widthMm??null},${input.heightMm??null},${ctx.user.id})`);
     return true;
   }),
   // Only a layout can be suggested. The model cannot change IDs or publish.

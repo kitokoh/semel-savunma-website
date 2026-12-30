@@ -19,7 +19,7 @@ jobs:
   capacity:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 14
     concurrency:
       group: semel-production
       queue: max
@@ -36,14 +36,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu -o pipefail
-          # Keep legacy deliveries and explicit, successful tag activations.
-          # A successful dry run on a tag is not a deployment.
+          # A cancelled independent build (e.g. no macOS runner) does not tell
+          # us whether the VDS changed. Verify the production job itself.
           for event in release workflow_dispatch; do
-            gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=$event&status=success&per_page=100" \
+            gh api "/repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=$event&status=completed&per_page=100" \
               --jq '.workflow_runs[] | [.event, .head_sha, .head_branch, .id, .updated_at, .conclusion]' > "$RUNNER_TEMP/semel-$event.jsonl"
           done
           cat "$RUNNER_TEMP/semel-release.jsonl" "$RUNNER_TEMP/semel-workflow_dispatch.jsonl" |
-            python3 -I scripts/semel-build-evidence.py > "$RUNNER_TEMP/semel-history"
+            python3 -I scripts/semel-build-evidence.py --production-jobs > "$RUNNER_TEMP/semel-history"
       - name: Recover old Docker builder cache only
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'recover'
         env:

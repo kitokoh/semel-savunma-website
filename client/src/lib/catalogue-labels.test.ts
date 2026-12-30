@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { code128Bars, labelSvg, layouts } from "./catalogue-labels";
+import { code128Bars, labelSvg, layouts, printPage, resolveSize } from "./catalogue-labels";
 
 const base = { nsn: "2520-01-061-5766", code: "SEM-001", title: "Filtre à huile", template: "semel" as const };
 
@@ -13,6 +13,16 @@ describe("labelSvg", () => {
 
   it("refuse un NSN mal formé", () => {
     expect(() => labelSvg({ ...base, nsn: "123" }, "/logo.png")).toThrow("NSN");
+  });
+
+  it("utilise des dimensions personnalisées bornées (#149)", () => {
+    expect(labelSvg({ ...base, sizeMm: { width: 100, height: 50 } }, "/logo.png")).toContain('width="100mm"');
+    expect(labelSvg({ ...base, sizeMm: { width: 100, height: 50 } }, "/logo.png")).toContain('height="50mm"');
+    // Hors bornes : ramenées dans la plage 20–300 mm.
+    expect(labelSvg({ ...base, sizeMm: { width: 5, height: 999 } }, "/logo.png")).toContain('width="20mm"');
+    expect(labelSvg({ ...base, sizeMm: { width: 5, height: 999 } }, "/logo.png")).toContain('height="300mm"');
+    // Taille incomplète : gabarit du modèle conservé.
+    expect(labelSvg({ ...base, sizeMm: { width: NaN, height: 50 } }, "/logo.png")).toContain(`width="${layouts.semel.width}mm"`);
   });
 
   it("n'affiche aucun champ optionnel s'ils sont absents", () => {
@@ -49,5 +59,49 @@ describe("code128Bars", () => {
   });
   it("retourne vide pour un code vide", () => {
     expect(code128Bars("")).toBe("");
+  });
+});
+
+describe("printPage", () => {
+  const svg = labelSvg(base, "/logo.png");
+
+  it("imprime une seule étiquette à la taille exacte du modèle, sans marge", () => {
+    const page = printPage(svg, base, layouts.semel.width, layouts.semel.height);
+    expect(page).toContain("@page{size:70mm 30mm;margin:0}");
+    expect(page).toContain("print-color-adjust:exact");
+    expect(page).toContain(svg);
+    expect(page.match(/<svg/g)).toHaveLength(1);
+  });
+
+  it("donne un titre de document retrouvable dans la file d'impression", () => {
+    expect(printPage(svg, base, 70, 30)).toContain("<title>SEMEL 2520-01-061-5766 · semel</title>");
+    const compact = { ...base, nsn: "", code: "SEM-001", template: "compact" as const };
+    expect(printPage(svg, compact, 45, 20)).toContain("<title>SEMEL SEM-001 · compact</title>");
+    expect(printPage(svg, compact, 45, 20)).toContain("@page{size:45mm 20mm;margin:0}");
+  });
+
+  it("n'ajoute aucun en-tête ni pied de page au document imprimé", () => {
+    const page = printPage(svg, base, 70, 30);
+    expect(page).not.toContain("<header");
+    expect(page).not.toContain("<footer");
+    expect(page).not.toContain("SEMEL · 70");
+  });
+});
+
+describe("resolveSize", () => {
+  it("garde le gabarit du modèle quand aucune taille personnalisée n'est fournie", () => {
+    expect(resolveSize(base)).toEqual(layouts.semel);
+    expect(resolveSize({ ...base, template: "compact" })).toEqual(layouts.compact);
+  });
+
+  it("borne la taille personnalisée entre 20 et 300 mm et l'arrondit", () => {
+    expect(resolveSize({ ...base, sizeMm: { width: 100.4, height: 50.6 } })).toEqual({ width: 100, height: 51 });
+    expect(resolveSize({ ...base, sizeMm: { width: 5, height: 999 } })).toEqual({ width: 20, height: 300 });
+    expect(resolveSize({ ...base, sizeMm: { width: 20, height: 300 } })).toEqual({ width: 20, height: 300 });
+  });
+
+  it("ignore une taille incomplète ou non numérique", () => {
+    expect(resolveSize({ ...base, sizeMm: { width: NaN, height: 50 } })).toEqual(layouts.semel);
+    expect(resolveSize({ ...base, sizeMm: { width: Infinity, height: 50 } })).toEqual(layouts.semel);
   });
 });

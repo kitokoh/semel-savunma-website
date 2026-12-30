@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 
 const copy = {
   fr: {
+    subject: "Objet personnalisé (facultatif)",
+    introText: "Introduction pour cet envoi uniquement",
+    manual: "Les champs vides suivent la langue de chaque destinataire. Le bulletin programmé utilise toujours le texte automatique.",
     title: "Bulletin de stock opt-in",
     intro: "Préparez, prévisualisez et envoyez ou programmez le bulletin de disponibilité. Aucun prix n'est inclus.",
     scope: "Périmètre",
@@ -42,8 +45,14 @@ const copy = {
     error: "Cette action n'a pas abouti.",
     noRecipientsError: "Aucun destinataire consentant : envoi refusé.",
     testTo: "Adresse de test",
+    statusActive: "actif",
+    statusExcluded: "exclu",
+    statusUnsubscribed: "désabonné",
   },
   en: {
+    subject: "Custom subject (optional)",
+    introText: "Introduction for this send only",
+    manual: "Leave fields empty for each recipient’s language. Scheduled bulletins always use the automatic text.",
     title: "Opt-in stock bulletin",
     intro: "Prepare, preview and send or schedule the availability bulletin. No prices are included.",
     scope: "Scope",
@@ -81,8 +90,56 @@ const copy = {
     error: "This action did not complete.",
     noRecipientsError: "No opted-in recipient: send refused.",
     testTo: "Test address",
+    statusActive: "active",
+    statusExcluded: "excluded",
+    statusUnsubscribed: "unsubscribed",
   },
-} as const satisfies Record<"fr" | "en", Record<string, string>>;
+  uk: {
+    subject: "Власна тема листа (необов’язково)",
+    introText: "Вступ лише для цієї розсилки",
+    manual: "Залиште поля порожніми, щоб використати мову кожного одержувача. Для запланованих розсилок текст завжди формується автоматично.",
+    title: "Бюлетень наявності (opt-in)",
+    intro: "Підготуйте, перегляньте та надішліть або заплануйте бюлетень наявності. Ціни не включаються.",
+    scope: "Обсяг",
+    categories: "Категорії (через кому)",
+    references: "Референси / NSN (через кому)",
+    showQuantities: "Показувати кількість",
+    preview: "Попередній перегляд",
+    exportXlsx: "Завантажити XLSX",
+    sendTest: "Надіслати тест",
+    send: "Надіслати підписникам",
+    schedule: "Запланувати",
+    frequency: "Частота",
+    weekly: "Щотижня",
+    monthly: "Щомісяця",
+    weekday: "День (0 = понеділок … 6 = неділя)",
+    dayOfMonth: "День місяця (1-28)",
+    hourUtc: "Година (UTC)",
+    enabled: "Увімкнути розклад",
+    recipients: "підписників із згодою",
+    noRecipients: "Немає підписників із згодою.",
+    optIn: "Додати згоду",
+    email: "Ел. пошта",
+    locale: "Мова",
+    consentSource: "Джерело згоди",
+    saveOptIn: "Зберегти згоду",
+    unsubscribe: "Відписати",
+    history: "Історія",
+    noHistory: "Відправлень ще немає.",
+    generatedAt: "Знімок від",
+    rows: "рядків",
+    sent: "надіслано",
+    failed: "помилок",
+    cancel: "Скасувати",
+    readOnly: "Надсилати або планувати може лише суперадміністратор.",
+    error: "Дію не виконано.",
+    noRecipientsError: "Немає підписників із згодою: відправлення відхилено.",
+    testTo: "Тестова адреса",
+    statusActive: "активний",
+    statusExcluded: "виключений",
+    statusUnsubscribed: "відписаний",
+  },
+} as const satisfies Record<"fr" | "en" | "uk", Record<string, string>>;
 
 const panel = "rounded-lg border border-paper/15 bg-steel p-4 text-paper sm:p-6";
 const inputClass = "input mt-1 w-full";
@@ -95,9 +152,11 @@ function splitList(value: string): string[] {
 
 export default function StockBulletinPanel() {
   const { locale } = useI18n();
-  const c = copy[locale === "en" ? "en" : "fr"];
+  const c = copy[locale === "uk" ? "uk" : locale === "en" ? "en" : "fr"];
   const utils = trpc.useUtils();
-  const overview = trpc.stockBulletin.overview.useQuery();
+  const overview = trpc.stockBulletin.overview.useQuery(undefined, {
+    refetchInterval: query => query.state.data?.runs.some(run => run.status === "sending") ? 3000 : false,
+  });
   const canManage = overview.data?.canManage === true;
 
   const [categories, setCategories] = useState("");
@@ -113,11 +172,36 @@ export default function StockBulletinPanel() {
   const [optInLocale, setOptInLocale] = useState<Locale>("fr");
   const [consentSource, setConsentSource] = useState("admin");
   const [feedback, setFeedback] = useState("");
+  const [subject, setSubject] = useState("");
+  const [intro, setIntro] = useState("");
+  const edits = { subject: subject.trim() || undefined, body: intro.trim() || undefined };
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (initialized.current || !overview.data) return;
+    initialized.current = true;
+    const saved = overview.data.schedule;
+    if (!saved) return;
+    setCategories(saved.scope.categories.join(", "));
+    setReferences(saved.scope.references.join(", "));
+    setShowQuantities(saved.scope.showQuantities);
+    setEnabled(saved.enabled);
+    setFrequency(saved.schedule.frequency);
+    setWeekday(saved.schedule.weekday ?? 0);
+    setDayOfMonth(saved.schedule.dayOfMonth ?? 1);
+    setHourUtc(saved.schedule.hourUtc);
+  }, [overview.data]);
 
   const scope = { categories: splitList(categories), references: splitList(references), showQuantities };
-  const preview = trpc.stockBulletin.preview.useQuery({ scope, locale: locale === "en" ? "en" : "fr" });
+  const preview = trpc.stockBulletin.preview.useQuery({ scope, locale }, {
+    enabled: !!overview.data, refetchOnWindowFocus: false, retry: false,
+  });
   const exportXlsx = trpc.stockBulletin.exportXlsx.useMutation();
   const send = trpc.stockBulletin.send.useMutation();
+  useEffect(() => {
+    if (!send.isPending || send.variables?.testTo) return;
+    const timer = window.setInterval(() => void utils.stockBulletin.overview.invalidate(), 2500);
+    return () => window.clearInterval(timer);
+  }, [send.isPending, send.variables?.testTo, utils]);
   const saveSchedule = trpc.stockBulletin.saveSchedule.useMutation();
   const saveOptIn = trpc.stockBulletin.saveOptIn.useMutation();
   const unsubscribe = trpc.stockBulletin.unsubscribe.useMutation();
@@ -125,7 +209,7 @@ export default function StockBulletinPanel() {
   const refresh = () => void utils.stockBulletin.overview.invalidate();
 
   function downloadXlsx() {
-    exportXlsx.mutate({ scope, locale: locale === "en" ? "en" : "fr" }, {
+    exportXlsx.mutate({ scope, locale }, {
       onSuccess: (data) => {
         const binary = atob(data.base64);
         const bytes = new Uint8Array(binary.length);
@@ -151,7 +235,7 @@ export default function StockBulletinPanel() {
     </p>}
     {!canManage && <p className="mb-3 text-sm text-paper/70">{c.readOnly}</p>}
 
-    <fieldset className="mb-4 space-y-3">
+    <fieldset className="mb-4 space-y-3" disabled={!overview.data || send.isPending}>
       <legend className="text-sm font-semibold">{c.scope}</legend>
       <label className="block text-sm">{c.categories}
         <input className={inputClass} value={categories} onChange={(e) => setCategories(e.target.value)} /></label>
@@ -163,27 +247,38 @@ export default function StockBulletinPanel() {
     </fieldset>
 
     <div className="mb-4 flex flex-wrap gap-2">
-      <button type="button" className={quiet} disabled={preview.isFetching}>{c.preview}</button>
+      <button type="button" className={quiet} disabled={preview.isFetching || !overview.data || send.isPending} onClick={() => void preview.refetch()}>{c.preview}</button>
       <button type="button" className={quiet} disabled={exportXlsx.isPending} onClick={downloadXlsx}>{c.exportXlsx}</button>
     </div>
 
+    {canManage && <fieldset disabled={send.isPending} className="mb-4 space-y-2">
+      <label className="block text-sm">{c.subject}
+        <input className={inputClass} maxLength={300} value={subject} dir="auto" placeholder={preview.data?.draft.subject} onChange={e => setSubject(e.target.value)} />
+      </label>
+      <label className="block text-sm">{c.introText}
+        <textarea className={inputClass} rows={3} maxLength={3000} value={intro} dir="auto" onChange={e => setIntro(e.target.value)} />
+      </label>
+      <p className="text-xs text-paper/75">{c.manual}</p>
+    </fieldset>}
+    {(preview.isError || overview.isError) && <p role="alert">{c.error}</p>}
     {preview.data && <div className="mb-4 rounded-md border border-paper/15 p-4" dir="auto">
       <p className="text-xs text-paper/65">{c.generatedAt} {preview.data.snapshot.generatedAt} · {preview.data.snapshot.rows.length} {c.rows}</p>
-      <p className="mt-2 text-sm"><strong>{preview.data.draft.subject}</strong></p>
+      <p className="mt-2 text-sm"><strong>{edits.subject || preview.data.draft.subject}</strong></p>
+      {edits.body && <p className="mt-2 whitespace-pre-wrap text-sm" dir="auto">{edits.body}</p>}
       <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-paper/80">{preview.data.draft.body}</pre>
     </div>}
 
     <div className="mb-4 flex flex-wrap items-end gap-2">
       <label className="block text-sm">{c.testTo}
         <input type="email" className={inputClass} value={testTo} onChange={(e) => setTestTo(e.target.value)} /></label>
-      <button type="button" className={quiet} disabled={!canManage || !testTo || send.isPending}
-        onClick={() => send.mutate({ scope, locale: locale === "en" ? "en" : "fr", testTo }, {
+      <button type="button" className={quiet} disabled={!canManage || !testTo || !preview.data?.snapshot.rows.length || send.isPending}
+        onClick={() => send.mutate({ scope, locale, testTo, ...edits }, {
           onSuccess: () => setFeedback(c.sent + " 1"),
           onError: () => setFeedback(c.error),
         })}>{c.sendTest}</button>
-      <button type="button" className={button} disabled={!canManage || send.isPending}
-        onClick={() => send.mutate({ scope, locale: locale === "en" ? "en" : "fr" }, {
-          onSuccess: (data) => { setFeedback(`${data.sent} ${c.sent} · ${data.failed} ${c.failed}`); refresh(); },
+      <button type="button" className={button} disabled={!canManage || !overview.data?.recipients || send.isPending || !preview.data?.snapshot.rows.length || preview.isFetching || preview.isError}
+        onClick={() => send.mutate({ scope, locale, ...edits, sendId: preview.data?.sendId }, {
+          onSuccess: (data) => { setFeedback(`${data.sent} ${c.sent} · ${data.failed} ${c.failed}`); refresh(); void preview.refetch(); },
           onError: (error) => setFeedback(error.message === "BULLETIN_NO_RECIPIENTS" ? c.noRecipientsError : c.error),
         })}>{c.send}</button>
     </div>
@@ -230,7 +325,7 @@ export default function StockBulletinPanel() {
         })}>{c.saveOptIn}</button>
       <ul className="space-y-1 text-sm">
         {overview.data?.optIns.map((row) => <li key={row.email} className="flex flex-wrap items-center justify-between gap-2">
-          <span>{row.email} · {row.locale} · {row.unsubscribedAt ? "unsubscribed" : row.excluded ? "excluded" : "active"}</span>
+          <span>{row.email} · {row.locale} · {row.unsubscribedAt ? c.statusUnsubscribed : row.excluded ? c.statusExcluded : c.statusActive}</span>
           {!row.unsubscribedAt && <button type="button" className={quiet} disabled={unsubscribe.isPending}
             onClick={() => unsubscribe.mutate({ email: row.email }, { onSuccess: refresh, onError: () => setFeedback(c.error) })}>{c.unsubscribe}</button>}
         </li>)}
@@ -244,7 +339,10 @@ export default function StockBulletinPanel() {
       {overview.data?.runs.map((run) => <li key={run.id} className="rounded-md border border-paper/15 p-3">
         <p><strong>{run.subject}</strong> · {run.status} · {run.sent} {c.sent} · {run.failed} {c.failed}</p>
         <p className="text-xs text-paper/65">{run.generatedAt} · {run.trigger}</p>
-        {run.status === "sent" && canManage && <button type="button" className={quiet} disabled={cancelRun.isPending}
+        <details className="mt-2"><summary className="cursor-pointer">{c.preview} · {run.audience} {c.recipients}</summary>
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap text-xs" dir="auto">{run.body}</pre>
+        </details>
+        {run.status === "sending" && canManage && <button type="button" className={quiet} disabled={cancelRun.isPending}
           onClick={() => cancelRun.mutate({ id: run.id }, { onSuccess: refresh, onError: () => setFeedback(c.error) })}>{c.cancel}</button>}
       </li>)}
       {overview.data?.runs.length === 0 && <li className="text-paper/70">{c.noHistory}</li>}

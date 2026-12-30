@@ -8,6 +8,8 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
 import { ClientNotificationBell } from "@/components/ClientNotificationBell";
+import { cookieConsentCopy, openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
+import { Cookie } from "lucide-react";
 import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 import { safeGoogleReviewUrl } from "@shared/public-settings";
 
@@ -17,6 +19,7 @@ export function AccountNav() {
   const items = [
     { href: "/hesabim", key: "acc.overview" as const },
     { href: "/hesabim/dossiers", key: "acc.dossiers" as const },
+    { href: "/hesabim/siparisler", key: "acc.orders" as const },
     { href: "/hesabim/havale-bildirim", key: "acc.transfer" as const },
     { href: "/hesabim/profil", key: "acc.profile" as const },
     { href: "/hesabim/favoriler", key: "acc.favorites" as const },
@@ -60,7 +63,8 @@ export function AccountNav() {
 }
 
 export function AccountShell({ children, showActivity = false }: { children: React.ReactNode; showActivity?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useProfileCookiePreferences(true);
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
@@ -77,6 +81,15 @@ export function AccountShell({ children, showActivity = false }: { children: Rea
         <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
           <Brand />
           <div className="flex items-center gap-2">
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="btn btn--ghost btn--sm text-ink"
+                aria-label={t("nav.admin")}
+              >
+                {t("nav.admin")}
+              </Link>
+            )}
             <ClientNotificationBell />
             <button type="button" onClick={onLogout} className="btn btn--ghost btn--sm text-ink">
               {t("nav.logout")}
@@ -98,6 +111,13 @@ export function AccountShell({ children, showActivity = false }: { children: Rea
 
         <AccountNav />
         <div className="pt-6">{showActivity && <Activity />}{children}</div>
+        <footer className="mt-7 flex justify-end border-t border-hairline pt-2">
+          <button type="button" onClick={event => openCookiePreferences(event.currentTarget)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink/80 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <Cookie className="size-4 shrink-0" aria-hidden="true" />
+            {cookieConsentCopy(locale).reopen}
+          </button>
+        </footer>
       </div>
       {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>

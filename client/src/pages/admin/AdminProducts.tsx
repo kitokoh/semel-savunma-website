@@ -13,6 +13,7 @@ import { StudioButtons } from "./CatalogueStudio";
 import { downloadBase64File } from "@/lib/downloadXlsx";
 import { familyVisualKey } from "../../../../shared/catalogue-visuals";
 import type { ImageAuditStatus, SeoIssue } from "../../../../shared/catalogue-audit";
+import { canActivateProduct, catalogueCompleteness } from "../../../../shared/product-translations";
 
 type Draft = {
   code: string;
@@ -124,7 +125,7 @@ const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "E
 export default function AdminProducts() {
   const { t, locale } = useI18n();
   // La recherche globale de l'accueil admin ouvre cette page avec `?q=<code>`.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(() => (params.get("q") ?? "").trim());
   const [productCode, setProductCode] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
@@ -245,6 +246,11 @@ export default function AdminProducts() {
       active: draft.active,
     };
     if(!editing || busy)return;
+    const activating = payload.active && (editing === "new" || rows.find(p => p.id === editing)?.active === false);
+    if (activating && !canActivateProduct(payload)) {
+      setMsg({ ok: false, text: t("adm.incomplete") });
+      return;
+    }
     setSaving(true);setMsg(null);
     try{
       const row=editing==="new"?await create.mutateAsync(payload):await update.mutateAsync({id:editing,patch:payload});
@@ -256,6 +262,14 @@ export default function AdminProducts() {
   }
 
   function toggleActive(id: string, active: boolean) {
+    if (active) {
+      const p = rows.find((r) => r.id === id);
+      if (!p || !canActivateProduct(p)) {
+        if (p) startEdit(p.id);
+        setMsg({ ok: false, text: t("adm.incomplete") });
+        return;
+      }
+    }
     update.mutate({ id, patch: { active } },{onSuccess:()=>{list.refetch();stats.refetch()}});
   }
 
@@ -356,6 +370,23 @@ export default function AdminProducts() {
             <span className="ms-1 rounded-full bg-brand-soft/20 px-1.5 font-mono text-[0.625rem] text-brand-soft">{advancedFilterCount}</span>
           )}
         </button>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch(""); setStatus("all"); setImageStatus("all");
+              setMissing(""); setCategorySlug(""); setMissingField("name"); setPage(1);
+              if (params.has("q")) {
+                const next = new URLSearchParams(params);
+                next.delete("q");
+                setParams(next, { replace: true });
+              }
+            }}
+            className="btn btn--ghost btn--sm text-paper/70"
+          >
+            {t("cat.clearFilters")}
+          </button>
+        )}
         <span className="font-mono text-[0.6875rem] text-paper/40">{total} {t("adm.results")}</span>
       </div>
       {showFilters && (
@@ -663,6 +694,11 @@ export default function AdminProducts() {
                     <span className={cn("font-mono text-[0.625rem] uppercase", p.active ? "text-emerald-300" : "text-paper/35")}>
                       {p.active ? t("adm.active") : t("adm.inactive")}
                     </span>
+                    {!catalogueCompleteness(p).ok && (
+                      <span className="ms-2 rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[0.5625rem] text-amber-200">
+                        {t("adm.incomplete")}
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap text-end">
                     <button

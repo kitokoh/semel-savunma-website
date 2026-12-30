@@ -6,7 +6,14 @@ export const layouts = {
 export type LabelLayout=keyof typeof layouts;
 /** Champs optionnels : jamais inventés, affichés seulement s'ils sont fournis. */
 export type LabelOptional={lot?:string;serial?:string;location?:string;barcode?:string;qr?:string};
-export type LabelData={nsn:string;code:string;title:string;template:LabelLayout;optional?:LabelOptional;marginMm?:number};
+export type LabelData={nsn:string;code:string;title:string;template:LabelLayout;optional?:LabelOptional;marginMm?:number;sizeMm?:{width:number;height:number}};
+/** Dimensions effectives : taille personnalisée bornée (20–300 mm) sinon gabarit du modèle. */
+export function resolveSize(item:LabelData):{width:number;height:number}{
+  const preset=layouts[item.template];
+  const s=item.sizeMm;
+  if(!s||!Number.isFinite(s.width)||!Number.isFinite(s.height))return preset;
+  return {width:Math.min(300,Math.max(20,Math.round(s.width))),height:Math.min(300,Math.max(20,Math.round(s.height)))};
+}
 const xml=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;");
 
 // Code 128B minimal (jeu ASCII imprimable). Retourne des barres en unités de module.
@@ -30,7 +37,7 @@ export function code128Bars(value:string):string {
 // Fixed geometry in millimetres. Only verified catalogue data can fill the text.
 export function labelSvg(item:LabelData, logo:string) {
   if(item.nsn&&!/^\d{4}-\d{2}-\d{3}-\d{4}$/.test(item.nsn))throw new Error("NSN");
-  const {width,height}=layouts[item.template];
+  const {width,height}=resolveSize(item);
   const margin=Math.max(0,Math.min(item.marginMm??0,Math.min(width,height)/4));
   const identity=item.nsn?"NSN "+item.nsn:item.code;
   const technical=item.template==="technical";
@@ -59,6 +66,18 @@ export function labelSvg(item:LabelData, logo:string) {
   ${qr}
   </svg>`;
 }
+/**
+ * Document imprimé : une seule étiquette, à la taille exacte du modèle, sans
+ * marge ni en-tête/pied de page. Le titre du document reprend le NSN vérifié
+ * (ou le code) et le modèle, pour retrouver la bonne étiquette dans la file
+ * d'impression.
+ */
+export function printPage(svg:string,item:LabelData,width:number,height:number){
+  const title=`SEMEL ${item.nsn||item.code} · ${item.template}`;
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${xml(title)}</title>
+    <style>@page{size:${width}mm ${height}mm;margin:0}html,body{margin:0;padding:0}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}svg{display:block}</style><body>${svg}</body></html>`;
+}
+
 export async function outputLabel(item:LabelData,print:boolean){
   const response=await fetch("/images/logo-semel-mark.png");
   if(!response.ok)throw new Error("logo");
@@ -76,7 +95,8 @@ export async function outputLabel(item:LabelData,print:boolean){
   }
   const frame=document.createElement("iframe");
   frame.style.cssText="position:fixed;left:-10000px;top:0;border:0";
-  const {width,height}=layouts[item.template];
+  const {width,height}=resolveSize(item);
+  const page=printPage(svg,item,width,height);
   frame.onload=async()=>{
     const doc=frame.contentDocument;
     if(!doc||!frame.contentWindow)return;
@@ -84,8 +104,7 @@ export async function outputLabel(item:LabelData,print:boolean){
     frame.contentWindow.onafterprint=()=>frame.remove();
     frame.contentWindow.print();
   };
-  frame.srcdoc=`<!doctype html><html><meta charset="utf-8"><title>SEMEL ${item.nsn}</title>
-    <style>@page{size:${width}mm ${height}mm;margin:0}body{margin:0;print-color-adjust:exact}svg{display:block}</style><body>${svg}</body></html>`;
+  frame.srcdoc=page;
   document.body.appendChild(frame);
   setTimeout(()=>frame.remove(),120000);
 }

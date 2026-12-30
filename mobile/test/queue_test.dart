@@ -301,4 +301,51 @@ void main() {
     await api.discardRejected('two');
     expect((await api.pendingOperations()).length, 2);
   });
+
+  test(
+    'deux reconnexions successives : aucun mouvement en attente, solde inchangé',
+    () async {
+      // Une entrée et une sortie saisies hors ligne, puis deux reconnexions
+      // d'affilée (comme un retour de réseau qui clignote). Le mock ne garde
+      // que l'identifiant d'opération : la quantité du solde est contrôlée par
+      // le serveur sur cet identifiant (un seul mouvement par opération).
+      final api = TestApi()..identifyOperator('a');
+      await api.recordMovement({'operationId': 'entree'});
+      await api.recordMovement({'operationId': 'sortie'});
+      expect((await api.pendingOperations()).length, 2);
+
+      api.offline = false;
+      expect(await api.syncOperations(), 0);
+      expect(api.sent, ['entree', 'sortie']);
+
+      // Seconde reconnexion : rien ne doit repartir.
+      expect(await api.syncOperations(), 0);
+      expect(api.sent, ['entree', 'sortie']);
+      expect(await api.pendingOperations(), isEmpty);
+      // Chaque identifiant d'opération n'est appliqué qu'une fois côté serveur.
+      expect(api.applied, {'entree', 'sortie'});
+    },
+  );
+
+  test(
+    'après un redémarrage, la seconde reconnexion ne renvoie rien',
+    () async {
+      final api = TestApi()..identifyOperator('a');
+      await api.recordMovement({'operationId': 'entree'});
+      await api.recordMovement({'operationId': 'sortie'});
+
+      // Redémarrage de l'application, réseau revenu.
+      final restored = TestApi()
+        ..offline = false
+        ..identifyOperator('a');
+      expect(await restored.syncOperations(), 0);
+      expect(restored.sent, ['entree', 'sortie']);
+      expect(await restored.pendingOperations(), isEmpty);
+
+      // Deuxième reconnexion sans nouveau mouvement.
+      expect(await restored.syncOperations(), 0);
+      expect(restored.sent, ['entree', 'sortie']);
+      expect(restored.applied, {'entree', 'sortie'});
+    },
+  );
 }

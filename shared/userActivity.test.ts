@@ -13,6 +13,16 @@ describe("user activity helpers", () => {
     expect(normalizeActivityIp(undefined)).toBeNull();
   });
 
+  it("accepts valid IPv6 literals and rejects malformed ones or zone identifiers", () => {
+    expect(normalizeActivityIp("2001:db8::1")).toBe("2001:db8::1");
+    expect(normalizeActivityIp("2001:0db8:0000:0000:0000:0000:0000:0001")).toBe("2001:0db8:0000:0000:0000:0000:0000:0001");
+    expect(normalizeActivityIp("fe80::1%eth0")).toBeNull();
+    expect(normalizeActivityIp("2001:db8:::1")).toBeNull();
+    expect(normalizeActivityIp("1:2:3")).toBeNull();
+    expect(normalizeActivityIp("2001:db8::zzzz")).toBeNull();
+    expect(normalizeActivityIp("[2001:db8::1")).toBeNull();
+  });
+
   it("defines a bounded retention and only known auth events", () => {
     expect(USER_ACTIVITY_RETENTION_DAYS).toBe(90);
     expect(userActivityEventFromAction("auth.login")).toBe("login");

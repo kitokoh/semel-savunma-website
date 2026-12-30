@@ -1,4 +1,4 @@
-import { bulletinDraft, bulletinSlotKey, type BulletinLocale } from "@shared/stock-bulletin";
+import { bulletinDraft, bulletinSlotKey } from "@shared/stock-bulletin";
 import {
   buildBulletinSnapshot,
   listBulletinRecipients,
@@ -6,7 +6,8 @@ import {
   readBulletinSchedule,
   recordBulletinRun,
 } from "../stock-bulletin-storage";
-import { bulletinOrigin, sendBulletinTo } from "./stock-bulletin-send";
+import { deliverBulletin } from "./stock-bulletin-delivery";
+import { bulletinOrigin } from "./stock-bulletin-send";
 
 let working = false;
 
@@ -36,6 +37,10 @@ export async function runStockBulletinWorker(now = new Date()): Promise<{ ran: b
     }
 
     const snapshot = await buildBulletinSnapshot(current.scope, bulletinOrigin(), "fr", now);
+    if (!snapshot.rows.length) {
+      await markBulletinScheduleRun({ id: current.id, slotKey, now, error: "BULLETIN_EMPTY" });
+      return { ran: false };
+    }
     const draft = bulletinDraft("fr", snapshot, current.scope);
     const run = await recordBulletinRun({
       slotKey,
@@ -46,7 +51,7 @@ export async function runStockBulletinWorker(now = new Date()): Promise<{ ran: b
       sent: 0,
       failed: 0,
       trigger: "scheduled",
-      status: "sent",
+      status: "sending",
     });
     if (!run) {
       // Un autre processus a déjà pris ce créneau : ne pas renvoyer.
@@ -54,20 +59,9 @@ export async function runStockBulletinWorker(now = new Date()): Promise<{ ran: b
       return { ran: false };
     }
 
-    let sent = 0;
-    let failed = 0;
-    for (const recipient of recipients) {
-      const outcome = await sendBulletinTo({
-        to: recipient.email,
-        locale: recipient.locale as BulletinLocale,
-        snapshot,
-        scope: current.scope,
-        subject: draft.subject,
-        body: draft.body,
-      });
-      if (outcome.sent) sent++;
-      else failed++;
-    }
+    const { sent, failed } = await deliverBulletin({
+      runId: run.id, recipients, snapshot, scope: current.scope, locale: "fr",
+    });
     await markBulletinScheduleRun({
       id: current.id,
       slotKey,

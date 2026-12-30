@@ -602,13 +602,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   color: Color(0xFF9CCBF4),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'SEMEL SAVUNMA  ·  ${clientBuild ? s['clientPortal'].toUpperCase() : s['navStock'].toUpperCase()}',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .82),
-                                    fontSize: 10,
-                                    letterSpacing: 1.05,
-                                    fontWeight: FontWeight.w700,
+                                Expanded(
+                                  child: Text(
+                                    'SEMEL SAVUNMA  ·  ${clientBuild ? s['clientPortal'].toUpperCase() : s['navStock'].toUpperCase()}',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: .82),
+                                      fontSize: 10,
+                                      letterSpacing: 1.05,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -4182,6 +4184,7 @@ class _ClientHomeState extends State<ClientHome> {
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> quotes = [];
   List<Map<String, dynamic>> commercialDossiers = [];
+  int _loadVersion = 0;
   int unreadNotifications = 0;
   bool loading = true;
   String? error;
@@ -4202,6 +4205,7 @@ class _ClientHomeState extends State<ClientHome> {
   }
 
   Future<void> load() async {
+    final version = ++_loadVersion;
     setState(() {
       loading = true;
       error = null;
@@ -4222,7 +4226,7 @@ class _ClientHomeState extends State<ClientHome> {
             .call('clientPush.inbox')
             .catchError((Object _) => <dynamic>[]),
       ]);
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       List<Map<String, dynamic>> rows(dynamic raw) => (raw as List? ?? const [])
           .whereType<Map>()
           .map((v) => Map<String, dynamic>.from(v))
@@ -4236,8 +4240,10 @@ class _ClientHomeState extends State<ClientHome> {
             .length;
         loading = false;
       });
+      final target = PushNotifications.dossierTap.consume(commercialDossiers);
+      if (target != null) unawaited(_openDossier(target));
     } catch (e) {
-      if (mounted)
+      if (mounted && version == _loadVersion)
         setState(() {
           loading = false;
           error = e.toString();
@@ -4528,15 +4534,24 @@ class _ClientHomeState extends State<ClientHome> {
     final pendingDossiers = commercialDossiers.where(clientOfferAwaitingDecision).toList();
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Image.asset('assets/brand/mark.png', width: 34, height: 34),
-            const SizedBox(width: 10),
-            Text(
-              s['clientPortal'],
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-            ),
-          ],
+        titleSpacing: 8,
+        title: LayoutBuilder(
+          builder: (context, width) => Row(
+            children: [
+              if (width.maxWidth >= 160) ...[
+                Image.asset('assets/brand/mark.png', width: 34, height: 34),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Text(
+                  s['clientPortal'],
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           ActivityButton(api: widget.api),

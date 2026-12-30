@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "./_core/db";
 import { inventoryBalances, products, stockBulletinOptIns, stockBulletinRuns, stockBulletinSchedules } from "../drizzle/schema";
 import {
@@ -47,7 +47,7 @@ const iso = (value: Date | null | undefined) => (value ? value.toISOString() : n
 
 /** Liste des consentements (admin). */
 export async function listBulletinOptIns(): Promise<BulletinOptIn[]> {
-  const rows = await db.select().from(stockBulletinOptIns).orderBy(desc(stockBulletinOptIns.createdAt)).limit(2000);
+  const rows = await db.select().from(stockBulletinOptIns).orderBy(desc(stockBulletinOptIns.createdAt));
   return rows.map((row) =>
     bulletinOptIn.parse({
       email: row.email,
@@ -68,36 +68,22 @@ export async function saveBulletinOptIn(input: {
   excluded: boolean;
 }): Promise<BulletinOptIn> {
   const email = input.email.trim().toLowerCase();
-  const now = new Date();
-  const [row] = await db
-    .insert(stockBulletinOptIns)
-    .values({
-      email,
-      locale: input.locale,
-      consentAt: now,
-      consentSource: input.consentSource,
-      excluded: input.excluded,
-    })
-    .onConflictDoUpdate({
-      // Drizzle's index target type omits SQL expressions; the migration uses
-      // the same lower(email) unique index and this expression must stay intact.
-      target: sql`lower(${stockBulletinOptIns.email})` as unknown as typeof stockBulletinOptIns.email,
-      set: {
-        locale: input.locale,
-        consentSource: input.consentSource,
-        excluded: input.excluded,
-        unsubscribedAt: null,
-        updatedAt: now,
-      },
-    })
-    .returning();
+  // Migration 0121 defines an expression index, not a column constraint.
+  // Use one parameterized statement so concurrent confirmations remain atomic.
+  const result = await db.execute(sql`
+    INSERT INTO stock_bulletin_opt_ins (email, locale, consent_at, consent_source, excluded)
+    VALUES (${email}, ${input.locale}, now(), ${input.consentSource}, ${input.excluded})
+    ON CONFLICT (lower(email)) DO UPDATE SET
+      locale = EXCLUDED.locale, consent_at = EXCLUDED.consent_at,
+      consent_source = EXCLUDED.consent_source, excluded = EXCLUDED.excluded,
+      unsubscribed_at = NULL, updated_at = now()
+    RETURNING email, locale, consent_at, consent_source, excluded
+  `);
+  const row = result.rows[0];
   return bulletinOptIn.parse({
-    email: row.email,
-    locale: row.locale,
-    consentAt: row.consentAt.toISOString(),
-    consentSource: row.consentSource,
-    unsubscribedAt: iso(row.unsubscribedAt),
-    excluded: row.excluded,
+    email: row.email, locale: row.locale, consentSource: row.consent_source,
+    consentAt: new Date(String(row.consent_at)).toISOString(),
+    unsubscribedAt: null, excluded: row.excluded,
   });
 }
 
@@ -117,7 +103,7 @@ export async function listBulletinRecipients(): Promise<BulletinOptIn[]> {
     .select()
     .from(stockBulletinOptIns)
     .where(and(eq(stockBulletinOptIns.excluded, false), isNull(stockBulletinOptIns.unsubscribedAt)))
-    .limit(5000);
+    .orderBy(stockBulletinOptIns.id);
   return filterBulletinRecipients(
     rows.map((row) =>
       bulletinOptIn.parse({
@@ -141,10 +127,11 @@ export async function buildBulletinSnapshot(
 ): Promise<BulletinSnapshot> {
   const conditions = [eq(products.active, true)];
   if (scope.categories.length) {
-    conditions.push(sql`${products.category} = ANY(${scope.categories})`);
+    conditions.push(inArray(products.category, scope.categories));
   }
   if (scope.references.length) {
-    conditions.push(sql`(${products.code} = ANY(${scope.references}) OR ${products.nsn} = ANY(${scope.references}))`);
+    conditions.push(or(inArray(products.code, scope.references), inArray(products.nsn, scope.references),
+      inArray(products.partNumber, scope.references), inArray(products.stockCode, scope.references))!);
   }
   const rows = await db
     .select({
@@ -153,17 +140,21 @@ export async function buildBulletinSnapshot(
       nameFr: products.nameFr,
       nameEn: products.nameEn,
       nameTr: products.nameTr,
+      nameRu: products.nameRu,
+      nameUk: products.nameUk,
+      nameAr: products.nameAr,
       quantity: sql<number>`coalesce(sum(${inventoryBalances.quantity}), 0)::int`,
     })
     .from(products)
     .leftJoin(inventoryBalances, eq(inventoryBalances.productId, products.id))
     .where(and(...conditions))
-    .groupBy(products.id, products.code, products.nsn, products.nameFr, products.nameEn, products.nameTr)
+    .groupBy(products.id, products.code, products.nsn, products.nameFr, products.nameEn, products.nameTr, products.nameRu, products.nameUk, products.nameAr)
     .orderBy(products.code)
-    .limit(5000);
+    .limit(10001);
 
-  const nameFor = (row: { nameFr: string; nameEn: string | null; nameTr: string }) =>
-    locale === "en" ? row.nameEn || row.nameFr : locale === "tr" ? row.nameTr || row.nameFr : row.nameFr;
+  const nameFor = (row: (typeof rows)[number]) => ({
+    fr: row.nameFr, en: row.nameEn, tr: row.nameTr, ar: row.nameAr, ru: row.nameRu, uk: row.nameUk,
+  }[locale] || row.nameEn || row.nameFr);
 
   return bulletinSnapshot.parse({
     generatedAt: now.toISOString(),
@@ -266,7 +257,7 @@ export async function recordBulletinRun(input: {
   sent: number;
   failed: number;
   trigger: "scheduled" | "manual" | "test";
-  status: "sent" | "partial" | "failed" | "cancelled";
+  status: "sending" | "sent" | "partial" | "failed" | "cancelled";
   error?: string | null;
   actorId?: string | null;
 }): Promise<BulletinRunRow | null> {
@@ -305,12 +296,36 @@ export async function recordBulletinRun(input: {
   };
 }
 
-/** Annule un envoi planifié (marque l'historique et désactive la planification). */
+/** Check the current run and subscription immediately before each handoff. */
+export async function bulletinDeliveryState(id: string, email: string) {
+  const [row] = await db.select({
+    status: stockBulletinRuns.status,
+    eligible: stockBulletinOptIns.id,
+  }).from(stockBulletinRuns).leftJoin(stockBulletinOptIns, and(
+    eq(stockBulletinOptIns.email, email.trim().toLowerCase()),
+    eq(stockBulletinOptIns.excluded, false),
+    isNull(stockBulletinOptIns.unsubscribedAt),
+  )).where(eq(stockBulletinRuns.id, id)).limit(1);
+  if (row?.status !== "sending") return "stopped" as const;
+  return row.eligible ? "allowed" as const : "withdrawn" as const;
+}
+
+export async function finishBulletinRun(
+  id: string, sent: number, failed: number, stop: "cancelled" | "interrupted" | null,
+) {
+  const status = stop === "cancelled" || (!stop && !sent && !failed) ? "cancelled"
+    : failed || stop ? (sent ? "partial" : "failed") : "sent";
+  await db.update(stockBulletinRuns).set({
+    sent, failed,
+    status: sql`case when ${stockBulletinRuns.cancelledAt} is not null then 'cancelled' else ${status} end`,
+    error: stop === "interrupted" ? "BULLETIN_INTERRUPTED" : failed ? "BULLETIN_DELIVERY_FAILED" : null,
+  }).where(and(eq(stockBulletinRuns.id, id), inArray(stockBulletinRuns.status, ["sending", "cancelled"])));
+}
+
 export async function cancelBulletinRun(id: string): Promise<boolean> {
-  const result = await db
-    .update(stockBulletinRuns)
+  const result = await db.update(stockBulletinRuns)
     .set({ status: "cancelled", cancelledAt: new Date() })
-    .where(and(eq(stockBulletinRuns.id, id), eq(stockBulletinRuns.status, "sent")))
+    .where(and(eq(stockBulletinRuns.id, id), eq(stockBulletinRuns.status, "sending")))
     .returning({ id: stockBulletinRuns.id });
   return result.length === 1;
 }

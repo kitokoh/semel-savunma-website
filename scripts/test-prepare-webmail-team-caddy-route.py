@@ -27,6 +27,20 @@ class Assembly(unittest.TestCase):
         self.assertEqual(out.count(b'DENY'), 1)
         self.assertEqual(out.count(b'SAMEORIGIN'), 1)
 
+    def test_browser_aliases_and_private_gateway(self):
+        deployed = (Path(__file__).resolve().parents[1] / "Caddyfile.production").read_bytes().replace(b"\r\n", b"\n")
+        self.assertIn(b"mail.semelsavunma.com, mail.semelsavunma.com.tr {", deployed)
+        self.assertIn(b"method GET HEAD\n    path /", deployed)
+        self.assertIn(b"redir @open_mail https://semelsavunma.com/tr/admin/mailbox 302\n", deployed)
+        self.assertEqual(deployed.count(p.FALLBACK), 1)
+        out = p.assemble(deployed, SOURCE, p.TOKEN)
+        self.assertNotIn(p.FALLBACK, out)
+        self.assertIn(p.START, out)
+        self.assertEqual(p.assemble(out, SOURCE, p.TOKEN), out)
+        for bad in (deployed + p.FALLBACK, deployed.replace(p.FALLBACK, p.FALLBACK.replace(b"import", b"#import")), out + p.FALLBACK):
+            with self.assertRaises(ValueError):
+                p.assemble(bad, SOURCE, p.TOKEN)
+
     def test_idempotency(self):
         out = p.assemble(BASE, SOURCE, p.TOKEN)
         unrelated = b"\nother.example { respond 404 }\n"

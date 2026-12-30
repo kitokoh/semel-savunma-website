@@ -116,6 +116,7 @@ vi.mock("@/_core/trpc", () => ({
         }),
       },
       create: { useMutation: mock.emptyMutation },
+      update: { useMutation: mock.emptyMutation },
       exportXlsx: { useMutation: mock.emptyMutation },
     },
   },

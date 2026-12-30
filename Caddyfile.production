@@ -48,8 +48,26 @@ www.semelsavunma.com.tr, semelsavunma.com.tr {
   }
 }
 
-mail.semelsavunma.com.tr {
+# Browser aliases only. Do not forward credentials, paths or query strings.
+(semel_mail_entry) {
+  header {
+    Cache-Control "no-store"
+    Referrer-Policy "no-referrer"
+  }
+  @open_mail {
+    method GET HEAD
+    path /
+  }
+  redir @open_mail https://semelsavunma.com/tr/admin/mailbox 302
   respond 404
+}
+
+mail.semelsavunma.com, mail.semelsavunma.com.tr {
+  import semel_mail_entry
+}
+
+webmail.semelsavunma.com.tr {
+  import semel_mail_entry
 }
 
 193.111.76.178 {

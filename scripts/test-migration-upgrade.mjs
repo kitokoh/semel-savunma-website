@@ -334,7 +334,7 @@ try {
   const runCatalogueTool = (script, ...flags) => execFileSync(process.execPath,
     ["--import", import.meta.resolve("tsx"), resolve(script), ...flags], {
       // The application loads .env from cwd. Keep it in the empty QA workspace.
-      cwd: folder, stdio: "pipe", timeout: 60000,
+      cwd: folder, stdio: "pipe", timeout: process.platform === "win32" ? 180_000 : 60_000,
       env: { ...process.env, NODE_ENV: "test", DB_DRIVER: "tcp", VDS_MAIL_ENABLED: "false",
         DATABASE_URL: `postgres://postgres:${password}@${address}/semel_qa?options=-csearch_path%3Ddescription_qa%2Cpublic` },
     });
@@ -395,14 +395,20 @@ try {
   await pool.end();
   pool = new pg.Pool({ ...settings, database: "postgres" });
   await pool.query("CREATE DATABASE semel_docs_test TEMPLATE semel_qa");
-  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts"], {
-    stdio:"inherit", timeout:90000,
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts", "server/stock-bulletin-storage.test.ts"], {
+    stdio:"inherit", timeout:process.platform === "win32" ? 240_000 : 90_000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
   });
-  for (const fixture of ["scripts/test-catalogue-search.mjs", "scripts/test-quote-queue.mjs"]) {
+  await pool.query("CREATE DATABASE semel_162_test TEMPLATE semel_qa");
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/partial-shipping-162.test.ts"], {
+    stdio:"inherit", timeout:180_000,
+    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_PARTIAL_162:"1",
+      JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_162_test` },
+  });
+  for (const fixture of ["scripts/test-catalogue-search.mjs", "scripts/test-quote-queue.mjs", "scripts/test-inventory-replay.mjs"]) {
     execFileSync(process.execPath, ["--import", "tsx", fixture], {
-      stdio:"inherit", timeout:60000,
+      stdio:"inherit", timeout:process.platform === "win32" ? 180_000 : 60_000,
       env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false",
         DATABASE_URL:`postgres://postgres:${password}@${address}/semel_qa` },
     });
