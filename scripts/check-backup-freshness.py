@@ -73,6 +73,15 @@ def read_candidates(snapshots, dataset, now, staging_root=STAGING):
             raise ValueError("duplicate snapshot tag")
         if not isinstance(row.get("id"), str) or not ID.fullmatch(row["id"]):
             raise ValueError("snapshot ID invalid")
+        # Older restic versions omit the summary. Explicitly empty or
+        # malformed totals must never qualify a snapshot for retention.
+        if "summary" in row:
+            summary = row["summary"]
+            if not isinstance(summary, dict):
+                raise ValueError("invalid snapshot summary")
+            for key in ("total_files_processed", "total_bytes_processed"):
+                if key in summary and (type(summary[key]) is not int or summary[key] <= 0):
+                    raise ValueError("empty or invalid snapshot")
         observed = dt.datetime.fromisoformat(row["time"].replace("Z", "+00:00"))
         if (observed.tzinfo is None or since > now or observed > now
                 or not since <= observed <= since + dt.timedelta(hours=2)):

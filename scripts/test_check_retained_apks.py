@@ -109,6 +109,14 @@ class RetainedApkTests(unittest.TestCase):
 
     # --- Lien cassé ------------------------------------------------------
 
+    @unittest.skipIf(os.name == "nt", "Backslash is a separator on Windows")
+    def test_linux_backslash_is_not_a_release_directory(self):
+        self.require_links()
+        self.pair()
+        self.link("", "releases" + chr(92) + FIRST + ".apk")
+        with self.assertRaises(ValueError):
+            checker.retained_commit(self.root)
+
     def test_broken_link_target_is_refused(self):
         self.require_links()
         self.pair()
@@ -210,8 +218,6 @@ class LinklessEnvironmentTests(unittest.TestCase):
                     apk.writestr("AndroidManifest.xml", "fixture")
                     apk.writestr("classes.dex", "fixture")
                 (root / f"latest{suffix}.apk").write_bytes(b"regular file")
-            if symlinks_allowed(root):
-                self.skipTest("ce banc vise un hote sans privilege de lien symbolique")
             with self.assertRaises((OSError, ValueError)):
                 checker.retained_commit(root)
 

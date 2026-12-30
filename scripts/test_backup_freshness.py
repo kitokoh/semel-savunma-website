@@ -98,6 +98,36 @@ class Freshness(unittest.TestCase):
                     self.assertEqual(json.loads(emit.call_args.args[0])["state"], "unavailable")
                     self.assertNotIn("private", str(emit.call_args))
 
+    def test_snapshot_summary_rejects_empty_or_invalid_totals(self):
+        for key in ("total_files_processed", "total_bytes_processed"):
+            for bad in (0, None, False, -1, "private-name"):
+                with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
+                    database = {**row(NEW, "database"), "summary": {key: bad}}
+                    freshness.summarize([database], [row(NEW, "media")], NOW)
+        # Deduplication may add zero *new* bytes to a valid backup.
+        archive = {**row(NEW, "media"), "summary": {
+            "data_added": 0, "total_files_processed": 1, "total_bytes_processed": 512,
+        }}
+        self.assertEqual(freshness.summarize([row(NEW, "database")], [archive], NOW)["state"], "fresh")
+
+    def test_private_cli_partial_then_recovery(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as private:
+            args = ["check", "--database-repo", private + "/database", "--media-repo", private + "/media"]
+            for db, media, expected_state, code in (
+                ([], [], "missing", 2),
+                ([OLD], [OLD], "stale", 2),
+                ([RECENT, NEW], [RECENT], "partial", 2),
+                ([RECENT, NEW], [RECENT, NEW], "fresh", 0),
+            ):
+                report = freshness.summarize([row(t, "database") for t in db], [row(t, "media") for t in media], NOW)
+                with patch.object(freshness.sys, "argv", args), patch.object(
+                        freshness, "inspect", return_value=report), patch("builtins.print") as emit:
+                    self.assertEqual(freshness.main(), code)
+                    self.assertEqual(json.loads(emit.call_args.args[0])["state"], expected_state)
+                    self.assertNotIn(private, emit.call_args.args[0])
+                    self.assertNotIn("aBc12345", emit.call_args.args[0])
+
     def test_wrong_host_ignored(self):
         other = {**row(NEW, "media"), "hostname": "other"}
         self.assertEqual(freshness.summarize([row(NEW, "database")], [other], NOW)["state"], "missing")

@@ -18,7 +18,7 @@ def read_link(path: Path) -> str:
     target = os.readlink(path)
     if not isinstance(target, str) or not target:
         raise ValueError("APK link has no readable target")
-    return target.replace("\\", "/")
+    return target.replace("\\", "/") if os.name == "nt" else target
 
 
 def require_inside(root: Path, path: Path) -> Path:
@@ -32,7 +32,9 @@ def retained_commit(root: Path) -> str:
     releases = root / "releases"
     if root.is_symlink() or not root.is_dir() or releases.is_symlink() or not releases.is_dir():
         raise ValueError("invalid APK release directory")
-    require_inside(root, root)
+    is_junction = getattr(os.path, "isjunction", lambda _: False)
+    if is_junction(root) or is_junction(releases):
+        raise ValueError("invalid APK junction")
     require_inside(root, releases)
     links = {name: read_link(root / name) for name in LINKS}
     match = PAIR.fullmatch(links["latest.apk"])
