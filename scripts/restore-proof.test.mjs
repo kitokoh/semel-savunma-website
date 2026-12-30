@@ -32,7 +32,7 @@ function encrypt(plain, archive, key) {
 
 // Build a fake pg-bin directory whose binaries record calls and answer the
 // queries the script makes. No real PostgreSQL is used.
-function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample = "512", photos = "2", missingTable = "" } = {}) {
+function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample = "512", photos = "2", mails = "2", missingTable = "" } = {}) {
   const bin = join(root, "pgbin");
   mkdirSync(bin, { recursive: true });
   const log = join(root, "pg.log");
@@ -53,6 +53,8 @@ function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample =
   *"sum(octet_length"*) echo "${bytes}";;
   *"octet_length(decode(data_base64,'base64')) FROM public.media_blobs ORDER BY media_id"*) echo "${sample}";;
   *"private_jpeg IS NOT NULL"*) echo "${photos}";;
+  *"count(*) FROM public.quote_mail_queue WHERE completed_at IS NULL"*) echo "1";;
+  *"count(*) FROM public.quote_mail_queue"*) echo "${mails}";;
   *) echo t;;
 esac\n`);
   return { bin, log };
@@ -77,6 +79,14 @@ function prepare(t, opts = {}) {
   return { root, pg, key, archive };
 }
 
+test("refuse une archive principale absente", t => {
+  const { root, pg, key } = prepare(t);
+  const missing = join(root, "absent.dump.enc");
+  const result = run(root, [missing, key, pg.bin]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Archive absente/);
+});
+
 test("refuse une archive dont l'empreinte SHA-256 ne correspond pas", t => {
   const { root, pg, key, archive } = prepare(t);
   writeFileSync(archive + ".sha256", "0".repeat(64) + "  postgresql.dump.enc\n");
@@ -95,12 +105,9 @@ test("refuse une archive sans empreinte", t => {
 
 test("refuse un déchiffrement avec une mauvaise clé", t => {
   const { root, pg, key, archive } = prepare(t);
-  // Replace openssl with a stub that fails, simulating a wrong key.
-  const bin = join(root, "stub");
-  mkdirSync(bin, { recursive: true });
-  writeFileSync(join(bin, "openssl"), "#!/usr/bin/env bash\nexit 1\n");
-  chmodSync(join(bin, "openssl"), 0o755);
-  const result = run(root, [archive, key, pg.bin], { PATH: `${bin}:${process.env.PATH}` });
+  const wrongKey = join(root, "wrong-key");
+  writeFileSync(wrongKey, "not the right key\n");
+  const result = run(root, [archive, wrongKey, pg.bin]);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Déchiffrement impossible/);
 });
@@ -140,6 +147,7 @@ test("réussit sur une restauration complète et imprime la preuve", t => {
   assert.match(result.stdout, /registre de migrations restauré \(62 entrées\)/);
   assert.match(result.stdout, /médiathèque restaurée \(3 objets, 1024 octets\)/);
   assert.match(result.stdout, /échantillon de pièce jointe lisible \(512 octets\)/);
+  assert.match(result.stdout, /file des devis restaurée \(2 tâches, 1 en attente\)/);
   const log = readFileSync(pg.log, "utf8");
   assert.match(log, /pg_restore --exit-on-error --no-owner --no-privileges --dbname=proof/);
   assert.match(log, /pg_ctl .* stop/);

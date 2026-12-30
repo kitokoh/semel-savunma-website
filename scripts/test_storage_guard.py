@@ -125,6 +125,28 @@ class StorageGuard(unittest.TestCase):
         with self.assertRaises(ValueError):
             evidence.production_jobs(runs[:4], data.__getitem__)
 
+    def test_old_proven_targets_survive_build_only_runs(self):
+        runs = []
+        def get(path):
+            kind, value, _ = path.split("/")
+            index = int(value) - 1
+            if index < 26:
+                self.assertEqual(kind, "runs")
+                return json.dumps(dict(total_count=0, jobs=[]))
+            _, sha, _, run, finished, _ = runs[index]
+            if kind == "jobs":
+                return (f"{finished} SEMEL_ACTIVATED={sha}\n{finished} Active release: /opt/semel/releases/{sha}")
+            job = dict(name=evidence.DEPLOY, id=run, head_sha=sha, run_id=run,
+                       status="completed", conclusion="success", completed_at=finished)
+            return json.dumps(dict(total_count=1, jobs=[job]))
+
+        for i in range(46):
+            date = f"2026-12-29T15:{59-i:02d}:00Z"
+            runs.append(["workflow_dispatch", f"{i+1:040x}", f"v2026.12.29-{46-i}", i+1, date, "success"])
+        result = evidence.production_jobs(runs, get)
+        self.assertEqual(result["history"], [r[1:3] for r in runs[26:]])
+        self.assertEqual(guard.protected_history(result["history"], runs[26][1]), dict(r[1:3] for r in runs[29:]))
+
     def test_release_event_without_activation_is_not_production_history(self):
         run = ["release", active, history[0][1], 1, "2026-12-21T14:00:00Z", "success"]
         with self.assertRaisesRegex(ValueError, "Insufficient verified delivery history"):

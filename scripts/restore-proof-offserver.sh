@@ -23,6 +23,7 @@ usage() {
 if [[ "${1:-}" == --help ]]; then usage; exit 0; fi
 if [[ "$#" -lt 3 || "$#" -gt 4 ]]; then usage >&2; exit 2; fi
 
+[[ -f "$1" && -s "$1" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
 db_archive="$(realpath -e -- "$1")"
 key_file="$(realpath -e -- "$2")"
 pg_bin="$(realpath -e -- "$3")"
@@ -110,7 +111,7 @@ if [[ -n "${EXPECTED_MIGRATIONS:-}" ]]; then
 fi
 echo "PASS: registre de migrations restauré ($migrations entrées)."
 
-for table in users products media_blobs production_backup_control production_backup_activity production_release_control production_release_decisions; do
+for table in users products media_blobs production_backup_control production_backup_activity production_release_control production_release_decisions quote_mail_queue; do
   present="$(sql "SELECT to_regclass('public.$table') IS NOT NULL;")"
   [[ "$present" == t ]] || { echo "Table attendue absente après restauration : $table" >&2; exit 1; }
 done
@@ -134,6 +135,12 @@ if [[ "$(sql "SELECT to_regclass('public.order_documents') IS NOT NULL;")" == t 
   photos="$(sql 'SELECT count(*) FROM public.order_documents WHERE private_jpeg IS NOT NULL;')"
   echo "PASS: photos d'expédition privées restaurées ($photos pièces)."
 fi
+
+mails="$(sql 'SELECT count(*) FROM public.quote_mail_queue;')"
+pending="$(sql 'SELECT count(*) FROM public.quote_mail_queue WHERE completed_at IS NULL;')"
+[[ "$mails" =~ ^[0-9]+$ && "$pending" =~ ^[0-9]+$ && "$pending" -le "$mails" ]] ||
+  { echo "File des devis incohérente." >&2; exit 1; }
+echo "PASS: file des devis restaurée ($mails tâches, $pending en attente)."
 
 if [[ -n "$media_archive" ]]; then
   echo "PREUVE_RESTAURATION_OK"

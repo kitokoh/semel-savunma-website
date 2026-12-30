@@ -19,6 +19,7 @@ SOURCE_SHA = "c11d7b9d59dbed0a2de67149681e11e9867ccfb1f25bd7b760ea28b816fb6582"
 TOKEN = b"SEMEL_WEBMAIL_TEAM_ROUTE_V1\n"
 START = b"\n# SEMEL approved webmail team routes begin\n"
 END = b"# SEMEL approved webmail team routes end\n"
+FALLBACK = b"\nwebmail.semelsavunma.com.tr {\n  import semel_mail_entry\n}\n"
 
 
 def assemble(base: bytes, source: bytes, token: bytes) -> bytes:
@@ -33,6 +34,10 @@ def assemble(base: bytes, source: bytes, token: bytes) -> bytes:
         raise ValueError("webmail route frame guard invalid")
     fixed = auth_prefix + separator + web_block.replace(old, b'X-Frame-Options "SAMEORIGIN"', 1)
     block = START + fixed + END
+    # Replace only our exact fallback when the approved two-factor gateway
+    # is installed. An unknown or duplicate route still blocks activation.
+    if base.count(FALLBACK) == 1 and START not in base and END not in base:
+        base = base.replace(FALLBACK, b"\n", 1)
     count = base.count(block)
     unrelated = base.replace(block, b"") if count == 1 else base
     if count > 1 or NAME.encode() in unrelated.lower() or START.strip() in unrelated or END.strip() in unrelated:
