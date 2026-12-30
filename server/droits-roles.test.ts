@@ -108,7 +108,7 @@ vi.mock("./db", () => ({
 const anonymous = { c: {} as never, db: {} as never, user: null };
 const clientUser = { c: {} as never, db: {} as never, user: { id: "user-1", email: "client@example.test", role: "user" } as never };
 const adminUser = { c: {} as never, db: {} as never, user: { id: "admin-1", email: "admin@example.test", role: "admin" } as never };
-const superAdminUser = { c: {} as never, db: {} as never, user: { id: "root-1", email: "root@example.test", role: "admin" } as never };
+const superAdminUser = { c: {} as never, db: {} as never, user: { id: "11111111-1111-4111-8111-111111111111", email: "root@example.test", role: "admin" } as never };
 
 const movement = {
   operationId: "11111111-1111-4111-8111-111111111111",
@@ -204,7 +204,7 @@ describe("matrice des droits — administration", () => {
   });
 
   it("seul le super-administrateur change un rôle", async () => {
-    process.env.SUPER_ADMIN_ID = "root-1";
+    process.env.SUPER_ADMIN_ID = "11111111-1111-4111-8111-111111111111";
     try {
       await expect(
         makeCaller(adminUser).admin.setUserRole({ id: "22222222-2222-4222-8222-222222222222", role: "admin" }),
@@ -224,20 +224,24 @@ describe("matrice des droits — administration", () => {
   });
 
   it("le super-administrateur ne peut pas être rétrogradé, ni le dernier admin", async () => {
-    process.env.SUPER_ADMIN_ID = "root-1";
+    process.env.SUPER_ADMIN_ID = "11111111-1111-4111-8111-111111111111";
     try {
-      // Constat de recette : la garde « dernier administrateur » (compteur à 1)
-      // passe avant la garde « super-administrateur » ; la réponse est donc
-      // BAD_REQUEST et non FORBIDDEN. Dans les deux cas rien n'est écrit.
-      await expect(
-        makeCaller(superAdminUser).admin.setUserRole({ id: "root-1", role: "user" }),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      // La validation du format précède les deux règles métier.
+      const caller = makeCaller(superAdminUser);
+      await expect(caller.admin.setUserRole({ id: "root-1", role: "user" }))
+        .rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(dbMocks.countAdmins).not.toHaveBeenCalled();
+      await expect(caller.admin.setUserRole({
+        id: "11111111-1111-4111-8111-111111111111", role: "user",
+      })).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(dbMocks.countAdmins).not.toHaveBeenCalled();
       await expect(
         makeCaller(superAdminUser).admin.setUserRole({
           id: "22222222-2222-4222-8222-222222222222",
           role: "user",
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect(dbMocks.countAdmins).toHaveBeenCalledTimes(1);
       expect(dbMocks.setUserRole).not.toHaveBeenCalled();
     } finally {
       delete process.env.SUPER_ADMIN_ID;
