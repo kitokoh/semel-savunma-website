@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/catalog.dart';
+import 'package:semel_stock/client_dossiers.dart';
 import 'package:semel_stock/client_inbox.dart';
 import 'package:semel_stock/dossier_notification.dart';
 import 'package:semel_stock/stock_api.dart';
@@ -213,41 +214,53 @@ int _unreadIcons(WidgetTester tester) => tester
 const _copy = {
   'fr': {
     'title': 'Notifications',
-    'empty': 'Aucune annonce',
+    'empty': 'Aucune notification pour le moment.',
     'refresh': 'Actualiser',
-    'unavailable': 'Service indisponible',
+    'unavailable': 'Impossible de charger les notifications.',
+    'retry': 'Réessayer',
     'notSynced': 'Lecture non synchronisée',
     'preferences': 'Préférences',
+    'read': 'Marquer comme lue',
+    'unread': 'non lues',
     'consent':
         'J’accepte de recevoir les offres commerciales et nouveautés SEMEL. Je peux retirer ce consentement à tout moment.',
   },
   'en': {
     'title': 'Notifications',
-    'empty': 'No announcements',
+    'empty': 'No notifications yet.',
     'refresh': 'Refresh',
-    'unavailable': 'Service unavailable',
+    'unavailable': 'Notifications could not be loaded.',
+    'retry': 'Retry',
     'notSynced': 'Read status not synced',
     'preferences': 'Preferences',
+    'read': 'Mark as read',
+    'unread': 'unread',
     'consent':
         'I agree to receive SEMEL commercial offers and news. I can withdraw this consent at any time.',
   },
   'tr': {
     'title': 'Bildirimler',
-    'empty': 'Duyuru yok',
+    'empty': 'Henüz bildirim yok.',
     'refresh': 'Yenile',
-    'unavailable': 'Hizmet kullanılamıyor',
+    'unavailable': 'Bildirimler yüklenemedi.',
+    'retry': 'Yeniden dene',
     'notSynced': 'Okundu bilgisi eşitlenemedi',
     'preferences': 'Tercihler',
+    'read': 'Okundu olarak işaretle',
+    'unread': 'okunmamış',
     'consent':
         'SEMEL ticari teklif ve yeniliklerini almayı kabul ediyorum. Bu onayı istediğim zaman geri çekebilirim.',
   },
   'uk': {
     'title': 'Сповіщення',
-    'empty': 'Немає оголошень',
+    'empty': 'Поки що сповіщень немає.',
     'refresh': 'Оновити',
-    'unavailable': 'Сервіс недоступний',
+    'unavailable': 'Не вдалося завантажити сповіщення.',
+    'retry': 'Повторити',
     'notSynced': 'Статус читання не синхронізовано',
     'preferences': 'Налаштування',
+    'read': 'Позначити як прочитане',
+    'unread': 'непрочитаних',
     'consent':
         'Я погоджуюся отримувати комерційні пропозиції та новини SEMEL. Згоду можна відкликати будь-коли.',
   },
@@ -369,7 +382,7 @@ void main() {
     await _pumpInbox(tester, apiB, key: const ValueKey('compte-b'));
     expect(find.text('Nouvelle offre R2'), findsNothing);
     expect(find.text('DOS-2026-AAAAAA'), findsNothing);
-    expect(find.text('Aucune annonce'), findsOneWidget);
+    expect(find.text('Aucune notification pour le moment.'), findsOneWidget);
     expect(_unreadIcons(tester), 0);
     expect(apiB.reads, isEmpty);
   });
@@ -499,11 +512,10 @@ void main() {
     expect(tap.consume(mine), isNull);
   });
 
-  testWidgets('libellés web du lot X : attendus et comparés au mobile',
+  testWidgets('libellés web du lot X : mêmes textes sur le mobile',
       (tester) async {
     // Textes lus dans client/src/components/ClientNotificationBell.tsx
-    // (constante `copy`) au commit 1e369054. Le test échoue si le web change
-    // sans que la recette docs/recette-X-161.md soit mise à jour.
+    // (constante `copy`) au commit 92631725, puis alignés sur le mobile.
     const web = {
       'fr': ['Notifications', 'Aucune notification pour le moment.', 'non lues', 'Marquer comme lue'],
       'en': ['Notifications', 'No notifications yet.', 'unread', 'Mark as read'],
@@ -512,28 +524,125 @@ void main() {
     };
     for (final entry in web.entries) {
       final locale = entry.key;
+      final api = NotificationApi(_inboxA(), [
+        _dossier(id: 'd1', reference: 'DOS-2026-AAAAAA'),
+      ]);
+      await _pumpInbox(tester, api, locale: locale, key: ValueKey('web-$locale'));
+      // Titre de l'AppBar et compteur non lu identiques au web.
+      expect(find.text(entry.value[0]), findsWidgets, reason: locale);
+      expect(find.text('3 ${entry.value[2]}'), findsOneWidget, reason: locale);
+      // Action « Marquer comme lue » distincte de l'ouverture.
+      expect(find.byTooltip(entry.value[3]), findsNWidgets(3), reason: locale);
+
+      // Boîte vide : même texte que le web.
       await _pumpInbox(
         tester,
         NotificationApi([], []),
         locale: locale,
-        key: ValueKey('web-$locale'),
+        key: ValueKey('web-vide-$locale'),
       );
-      // Titre de l'AppBar mobile identique au titre web.
-      expect(find.text(entry.value[0]), findsWidgets, reason: locale);
+      expect(find.text(entry.value[1]), findsOneWidget, reason: locale);
     }
-    // Écarts connus, constatés par lecture statique :
-    //  - état vide : « Aucune annonce » (mobile) vs « Aucune notification pour le moment. » (web) ;
-    //  - compteur : nombre d'icônes non lues (mobile) vs « N non lues » (web) ;
-    //  - le mobile n'a pas de bouton « Marquer comme lue » séparé.
-    final mobileEmpty = {
-      'fr': 'Aucune annonce',
-      'en': 'No announcements',
-      'tr': 'Duyuru yok',
-      'uk': 'Немає оголошень',
-    };
-    for (final entry in mobileEmpty.entries) {
-      expect(entry.value == web[entry.key]![1], isFalse, reason: entry.key);
-    }
+  });
+
+  testWidgets('le compteur est plafonné à 99+ au-delà de 99 non lues',
+      (tester) async {
+    final rows = [
+      for (var i = 0; i < 120; i++)
+        {
+          'id': 'announcement-$i',
+          'kind': 'announcement',
+          'title': 'Annonce $i',
+          'body': 'Texte fictif.',
+          'createdAt': '2026-12-27T10:00:00Z',
+          'openedAt': null,
+          'productCode': null,
+          'dossierId': null,
+          'dossierReference': null,
+        },
+    ];
+    await _pumpInbox(tester, NotificationApi(rows, []));
+    expect(find.text('99+'), findsOneWidget);
+    expect(find.text('120 non lues'), findsOneWidget);
+    expect(find.text('99'), findsNothing);
+  });
+
+  testWidgets('marquer comme lu sans ouvrir : aucun dossier ni fiche produit',
+      (tester) async {
+    final api = NotificationApi(_inboxA(), [
+      _dossier(id: 'd1', reference: 'DOS-2026-AAAAAA'),
+    ]);
+    await _pumpInbox(tester, api);
+    expect(_unreadIcons(tester), 3);
+    expect(find.text('3 non lues'), findsOneWidget);
+
+    // Bouton « Marquer comme lue » de la notification produit.
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Nouvelle gamme'),
+          matching: find.byType(Card),
+        ),
+        matching: find.byTooltip('Marquer comme lue'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(api.reads, [
+      {'id': 'announcement-1', 'event': 'read'},
+    ]);
+    // Rien n'est ouvert : la boîte reste au premier plan.
+    expect(find.byType(ProductPage), findsNothing);
+    expect(find.byType(ClientDossierScreen), findsNothing);
+    expect(find.text('Nouvelle gamme'), findsOneWidget);
+    expect(_unreadIcons(tester), 2);
+    expect(find.text('2 non lues'), findsOneWidget);
+  });
+
+  testWidgets('double appui : un seul acquittement et une seule ouverture',
+      (tester) async {
+    final api = NotificationApi(_inboxA(), [
+      _dossier(id: 'd1', reference: 'DOS-2026-AAAAAA'),
+    ]);
+    await _pumpInbox(tester, api);
+    final target = find.text('Nouvelle offre R2');
+    await tester.tap(target);
+    await tester.tap(target, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(api.reads, [
+      {'id': _offerKey, 'event': 'read'},
+    ]);
+    expect(find.byType(ClientDossierScreen), findsOneWidget);
+    expect(find.text('OFF-FICTIF-d1-R2'), findsOneWidget);
+  });
+
+  testWidgets('échec d’acquittement : la ligne reste non lue et peut être relue',
+      (tester) async {
+    final api = _ThrowingAckApi(_inboxA());
+    await _pumpInbox(tester, api);
+    await tester.tap(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Nouvelle gamme'),
+          matching: find.byType(Card),
+        ),
+        matching: find.byTooltip('Marquer comme lue'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Lecture non synchronisée'), findsOneWidget);
+    expect(_unreadIcons(tester), 3);
+    expect(find.text('3 non lues'), findsOneWidget);
+    // L'action reste disponible pour réessayer.
+    final button = tester.widget<IconButton>(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('Nouvelle gamme'),
+          matching: find.byType(Card),
+        ),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(button.onPressed, isNotNull);
   });
 
   for (final locale in ['fr', 'en', 'tr', 'uk']) {
@@ -576,7 +685,7 @@ void main() {
       final api = _FailingInboxApi();
       await _pumpInbox(tester, api, locale: locale, key: ValueKey('err-$locale'));
       final copy = _copy[locale]!;
-      expect(find.text('${copy['unavailable']} · ${copy['refresh']}'), findsOneWidget);
+      expect(find.text('${copy['unavailable']} · ${copy['retry']}'), findsOneWidget);
     }
   });
 }
@@ -590,6 +699,20 @@ class _RefusingAckApi extends NotificationApi {
     if (path == 'clientPush.acknowledge') {
       reads.add(input);
       return false;
+    }
+    return super.call(path, input: input, mutation: mutation);
+  }
+}
+
+/// Lève une erreur à l'acquittement : coupure réseau ou serveur en panne.
+class _ThrowingAckApi extends NotificationApi {
+  _ThrowingAckApi(List<Map<String, dynamic>> rows) : super(rows, []);
+
+  @override
+  Future<dynamic> call(String path, {Object? input, bool mutation = false}) async {
+    if (path == 'clientPush.acknowledge') {
+      reads.add(input);
+      throw const ApiException('hors ligne');
     }
     return super.call(path, input: input, mutation: mutation);
   }
