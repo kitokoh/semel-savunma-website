@@ -1,0 +1,84 @@
+# Recette BB · #191 — Préparation de la route webmail d'équipe (fichiers temporaires seuls)
+
+Lot BB · P1 « Webmail après mise à jour ». Branche locale `qa/30-bb-mail-web`,
+base `cfa5231e`, dossier `D:\Codex-Semel\30-bb-mail-web`. Aucun secret, aucune
+donnée réelle, aucun accès à la production, aucun envoi, aucun push, aucune
+fusion, aucun déploiement, aucune configuration réelle modifiée. Les dépendances
+partagées n'ont pas été réinstallées.
+
+## 1. Périmètre
+
+Deux fichiers sont concernés :
+
+- `scripts/prepare-webmail-team-caddy-route.py` — outil réel de préparation du
+  `Caddyfile.production` d'une release non encore active (lecture seule sur
+  tout ce qui n'est pas le fichier cible de la release) ;
+- `scripts/test-prepare-webmail-team-caddy-route.py` — recette.
+
+La recette n'exerce que la fonction pure `assemble(base, source, token)`, la
+fonction `policy_ok(document)` et la validation d'arguments de `run()`. Tout se
+passe en mémoire ou dans un dossier temporaire (`tempfile.TemporaryDirectory`) ;
+le fichier `Caddyfile.production` du dépôt n'est lu qu'en fixture, jamais écrit.
+Le seul chemin réel cité par le code (`/opt/semel/releases/...`) est hors de ce
+poste ; aucune lecture n'y est tentée.
+
+## 2. Ce qui a été vérifié
+
+| # | Scénario | Attendu | Constat |
+|---|---|---|---|
+| 1 | Deux hôtes mail `.com` et `.com.tr` | Le bloc `mail.semelsavunma.com, mail.semelsavunma.com.tr` reste identique, la redirection `@open_mail` et `respond 404` restent | **conforme** : bloc conservé octet pour octet dans le fichier préparé |
+| 2 | Routes du site | Blocs `semelsavunma.com, www.semelsavunma.com`, `www.semelsavunma.com.tr, semelsavunma.com.tr`, `(semel_mail_entry)`, `(mailbox_upload_limit)`, `(order_file_access)`, `193.111.76.178` inchangés | **conforme** : tous présents, le bloc `193.111.76.178` reste en tête de sa queue de fichier |
+| 3 | Absence de route webmail existante | Le bloc délimité `SEMEL approved webmail team routes begin/end` est ajouté une seule fois, à la fin | **conforme** : un seul bloc, aucun bloc de secours résiduel |
+| 4 | Présence de la route de secours (`FALLBACK`) | La route `import semel_mail_entry` est remplacée par le bloc approuvé (garde-cadre `SAMEORIGIN` sur `webmail`, `DENY` sur `auth`) | **conforme** : `FALLBACK` absent, `SAMEORIGIN` présent une fois, `DENY` une fois |
+| 5 | Exécution répétée | Deux passages successifs donnent le même fichier | **conforme** : égalité octet pour octet, un seul marqueur de début |
+| 6 | Retour à la version précédente | Restaurer les octets d'origine puis réappliquer redonne exactement l'état préparé | **conforme** |
+| 7 | Aucun fichier temporaire ne subsiste | Le dossier temporaire ne contient que `Caddyfile.production` après le remplacement atomique | **conforme** |
+| 8 | Base vide ou sans hôte webmail | Le bloc est ajouté sans toucher au reste | **conforme** |
+| 9 | Cas invalides | `ValueError` sur source altérée, jeton invalide, hôte sans route, route de secours doublée ou commentée, bloc déjà présent avec secours, bloc dupliqué, garde-cadre altéré, marqueur de fin seul, hôte en majuscules | **conforme** : 10 cas rejetés |
+| 10 | Arguments de `run()` | `ValueError` sans argument, avec argument non-release, avec plusieurs arguments, avec un fichier hors motif `Caddyfile.production` | **conforme** |
+| 11 | Politique d'authentification (`policy_ok`) | Accepte la politique exacte (deux facteurs, socket privé, cookie `semel_webmail_gate`) | **conforme** |
+| 12 | Politique dégradée ou dupliquée | Rejet de `one_factor`, `default_policy: bypass`, autre groupe, TOTP désactivé, écoute TCP, cookie renommé, clé YAML dupliquée, règle supplémentaire, document vide ou non YAML | **conforme** |
+
+Commande de recette :
+
+```
+python -B scripts/test-prepare-webmail-team-caddy-route.py
+```
+
+Résultat : **17 tests, OK** (les 6 tests d'origine + 11 tests de la recette BB).
+
+## 3. Limites de la recette
+
+1. **Poste Windows** : `os.geteuid` et `os.O_NOFOLLOW` n'existent
+   pas sous Windows ; `read_owned()` et la branche « marqueur présent » de
+   `run()` ne peuvent donc pas être exercées ici. Elles ne sont couvertes que
+   par la revue du code. La recette s'arrête avant toute lecture réelle.
+2. **Chemin de release** : sur Windows, `Path("/opt/semel/...")` réécrit les
+   séparateurs en `\`, le motif de `run()` ne correspond plus et la fonction
+   lève `ValueError` avant le contrôle du marqueur. Ce comportement est
+   verrouillé par le test 10 ; il n'est pas représentatif d'un hôte Linux.
+3. **Pas de validation syntaxique Caddy** : l'outil ne fait qu'une
+   transformation de texte. Aucun binaire `caddy` n'est installé sur ce poste
+   (`command -v caddy` vide) ; la validité syntaxique du fichier produit n'est
+   donc pas prouvée, seulement sa structure (blocs, marqueurs, garde-cadre).
+4. **Pas de vérification réseau ni de production** : aucun socket, aucun
+   `systemctl`, aucun volume Docker, aucune requête HTTP ; les prérequis
+   (`semel-webmail-team`, `semel-webmail-https-beta-03`, sockets privés,
+   `/opt/semel/current`) ne sont pas observés ici.
+5. **Écriture atomique simulée** : la recette reproduit le motif
+   `mkstemp` + `os.replace` de `run()` dans un dossier temporaire, mais ne
+   teste pas les échecs disque (Espace insuffisant, `fsync`, permissions).
+6. **Hôte `webmail.semelsavunma.com` (sans `.tr`)** : il n'est ni géré ni
+   modifié par l'outil, qui ne connaît que `webmail.semelsavunma.com.tr` et
+   `auth.webmail.semelsavunma.com.tr`. Le fichier de production ne contient
+   pas ce bloc ; la recette ne le crée pas.
+7. **Le seul marqueur réel n'est pas lisible ici** : `SOURCE_SHA` est une
+   constante du script ; la recette la remplace par le hachage de la source
+   fictive de test. Le hachage de la source réellement approuvée en production
+   reste à confirmer côté VDS.
+
+## 4. Blocages
+
+Aucun blocage pour la mission demandée (tests en fichiers temporaires, commit
+local). Les vérifications qui exigent un hôte Linux, les services webmail ou la
+production restent hors de ce lot et hors de ce poste.
