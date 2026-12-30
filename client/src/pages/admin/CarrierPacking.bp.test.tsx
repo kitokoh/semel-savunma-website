@@ -124,9 +124,9 @@ describe("CarrierPacking — unités et colis incomplet", () => {
   });
 });
 
-describe("CarrierPacking — décimales avec virgule et valeurs non finies", () => {
-  it("refuse un poids non fini, négatif ou écrit avec une virgule", async () => {
-    for (const weight of ["Infinity", "NaN", "-1", "1,5", ""]) {
+describe("CarrierPacking — décimales locales et valeurs non finies", () => {
+  it("refuse un poids non fini, négatif, vide ou ambigu", async () => {
+    for (const weight of ["Infinity", "NaN", "-1", "1,5.0", "", "1 000,5"]) {
       await expect(caller().createShipmentWithLines({
         orderId, packages: 1, grossWeightKg: weight,
         lines: [{ orderLineId: lineId, quantity: 1 }],
@@ -143,6 +143,17 @@ describe("CarrierPacking — décimales avec virgule et valeurs non finies", () 
     })).resolves.toMatchObject({ ok: true });
     expect(mocks.createShipmentWithLines).toHaveBeenCalledWith(expect.objectContaining({
       grossWeightKg: "1.500", netWeightKg: "1.200", actorId: admin.id, actorEmail: admin.email,
+    }));
+  });
+
+  it("normalise la virgule décimale avant la validation métier", async () => {
+    mocks.createShipmentWithLines.mockResolvedValueOnce({ ok: true, shipment: { id: shipmentId }, sent: true });
+    await expect(caller().createShipmentWithLines({
+      orderId, packages: 1, grossWeightKg: "1,500", netWeightKg: "1,200",
+      lines: [{ orderLineId: lineId, quantity: 1 }],
+    })).resolves.toMatchObject({ ok: true });
+    expect(mocks.createShipmentWithLines).toHaveBeenCalledWith(expect.objectContaining({
+      grossWeightKg: "1.500", netWeightKg: "1.200",
     }));
   });
 

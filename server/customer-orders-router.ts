@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { decimalInput } from "./decimal-input";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_core/trpc";
 import {
@@ -115,8 +116,8 @@ export const customerOrdersRouter = router({
       trackingNumber: z.string().max(120).nullish(),
       incoterm: z.string().max(40).nullish(),
       packages: z.number().int().min(1).max(9999).default(1),
-      grossWeightKg: z.string().trim().regex(/^\d{1,9}(?:\.\d{1,2})?$/).nullish(),
-      netWeightKg: z.string().trim().regex(/^\d{1,9}(?:\.\d{1,2})?$/).nullish(),
+      grossWeightKg: decimalInput(9, 2),
+      netWeightKg: decimalInput(9, 2),
       notes: z.string().max(1500).nullish(),
     }))
     .mutation(({ ctx, input }) => savePackingList({ ...input, actorId: ctx.user.id, actorEmail: ctx.user.email })),

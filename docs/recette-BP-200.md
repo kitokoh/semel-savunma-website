@@ -1,7 +1,8 @@
 # Recette BP · Colis remis au transporteur · #200 · P1
 
 Dossier `D:\Codex-Semel\30-bp-colis-transport` · branche locale
-`qa/30-bp-colis-transport` · base `ca8f254a`.
+`qa/30-bp-colis-transport` · base `ca8f254a`. Revu et intégré dans la branche
+commune `review/recette-vxyz-20261230` après correction de la virgule décimale.
 
 Vérification des écarts laissés par le lot AS (#200) : unités, décimales avec
 virgule, colis incomplet, poids brut inférieur au net, valeurs non finies et
@@ -14,7 +15,7 @@ Aucun envoi réel, aucun secret, aucune base, aucun push.
 
 | Fichier | Rôle |
 | --- | --- |
-| `client/src/pages/admin/CarrierPacking.bp.test.tsx` | 11 contrôles : panneau fermé, six langues, unités, décimales, colis incomplet, brut < net, valeurs non finies, retour après erreur |
+| `client/src/pages/admin/CarrierPacking.bp.test.tsx` | 12 contrôles : panneau fermé, six langues, unités, virgule décimale, colis incomplet, brut < net, valeurs non finies, retour après erreur |
 | `docs/recette-BP-200.md` | cette fiche |
 
 Fichiers lus (non modifiés) : `client/src/pages/admin/CarrierPacking.tsx`,
@@ -42,10 +43,11 @@ quantités et le cumul par ligne.
 
 ### 2.3 Décimales avec virgule
 
-Le contrat d'entrée du routeur n'accepte que le point (`^\d{1,7}(?:\.\d{1,3})?$`)
-pour `grossWeightKg` et `netWeightKg` : `1,5` est refusé, `1.500` est accepté
-et transmis tel quel. La saisie virgule du formulaire n'est pas convertie
-côté client (voir §4.1).
+La validation partagée accepte un point ou une virgule décimale simple. Une
+saisie `1,500` est normalisée en `1.500` avant l'appel métier. Les séparateurs
+de milliers ambigus (`1 000,5`, `1,5.0`), les valeurs négatives et non finies
+sont refusés. Le même contrat est utilisé pour les poids du flux commercial
+et des commandes client.
 
 ### 2.4 Poids brut inférieur au net
 
@@ -71,7 +73,7 @@ au composant.
 
 ```text
 node ./node_modules/vitest/vitest.mjs run client/src/pages/admin/CarrierPacking.bp.test.tsx
-→ 1 fichier, 11 tests réussis
+→ 1 fichier, 12 tests réussis
 
 node ./node_modules/vitest/vitest.mjs run client/src/pages/admin/AdminCommercialFlow.test.tsx
 → 1 fichier, 4 tests réussis
@@ -86,11 +88,9 @@ PostgreSQL jetable (`SEMEL_TRADE_TEST=1`, base `semel_docs_test`) : il n'a pas
 
 ## 4. Limites et blocages
 
-1. **Saisie avec virgule non convertie côté client.** Le formulaire
-   d'expédition (`AdminCommercialFlow.tsx`) transmet `shipment.gross` et
-   `shipment.net` tels quels ; une saisie `1,500` part telle quelle et est
-   refusée par le routeur (`BAD_REQUEST`) sans message spécifique. Le lot ne
-   modifie pas ce fichier : l'écart est constaté, non corrigé.
+1. Les champs peuvent rester en texte libre : la normalisation a lieu côté
+   serveur avant la validation métier, pour que l'API applique la même règle
+   à tous ses clients.
 2. **Pas de rendu DOM.** `jsdom` n'est pas une dépendance du dépôt (voir
    `vitest.config.ts`) : le composant est rendu par `renderToStaticMarkup`, ce
    qui ne permet pas de cliquer le panneau pour observer les états `sending`,
