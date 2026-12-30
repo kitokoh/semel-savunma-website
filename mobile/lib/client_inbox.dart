@@ -313,7 +313,9 @@ class _ClientInboxState extends State<ClientInbox> {
     if (value is! String) return '';
     final parsed = DateTime.tryParse(value);
     if (parsed == null) return value;
-    return parsed.toLocal().toString().split('.').first;
+    final local = parsed.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} ${two(local.hour)}:${two(local.minute)}';
   }
 
   @override

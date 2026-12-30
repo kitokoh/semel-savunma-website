@@ -3221,11 +3221,14 @@ String _date(dynamic v) {
   if (v == null) return '';
   try {
     final d = DateTime.parse(v.toString()).toLocal();
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
   } catch (_) {
     return '';
   }
 }
+
+String _statusLabel(AppStrings strings, dynamic status) =>
+    strings[status?.toString() ?? ''];
 
 String _roleLabel(String role) => switch (role) {
   'manager' => 'Responsable',
@@ -3805,7 +3808,7 @@ class _ClientHomeState extends State<ClientHome> {
                     ),
                   ),
                   Text(
-                    '${s['orderStatus']}: ${s[detail['status']?.toString() ?? '']}',
+                    '${s['orderStatus']}: ${_statusLabel(s, detail['status'])}',
                     style: const TextStyle(color: _muted),
                   ),
                   const Divider(height: 28),
@@ -4317,7 +4320,7 @@ class _ClientHomeState extends State<ClientHome> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
-                    '${s['orderStatus']}: ${s[order['status']?.toString() ?? '']} · ${_date(order['createdAt'])}',
+                    '${s['orderStatus']}: ${_statusLabel(s, order['status'])} · ${_date(order['createdAt'])}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                 ),

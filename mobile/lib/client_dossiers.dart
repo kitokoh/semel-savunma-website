@@ -600,7 +600,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${c['validity']} ${offer['validUntil'] ?? '—'}',
+                      '${c['validity']} ${_fmtDate(offer['validUntil'])}',
                       style: const TextStyle(fontSize: 12, color: _muted),
                     ),
                   ],
@@ -1241,7 +1241,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                           title: Text('${offer['number']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
                             '${c['offer_${offer['status']}'] ?? offer['status']} · ${offer['total'] ?? '—'} ${offer['currency'] ?? ''}'
-                            '${offer['validUntil'] != null ? '\n${c['validity']} ${offer['validUntil']}' : ''}',
+                            '${offer['validUntil'] != null ? '\n${c['validity']} ${_fmtDate(offer['validUntil'])}' : ''}',
                           ),
                           trailing: offer['hasPdf'] == true
                               ? IconButton(

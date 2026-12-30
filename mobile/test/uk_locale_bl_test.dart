@@ -329,9 +329,9 @@ void main() {
     await narrow(tester);
     final api = _BlApi();
     await openStock(tester, api);
-    // Dernière opération (accueil) : date courte jj/mm issue de _date.
+    // Dernière opération (accueil) : date locale jj/mm/aaaa issue de _date.
     expect(find.textContaining('BL-MVT-01'), findsOneWidget);
-    expect(find.text('10/12'), findsWidgets);
+    expect(find.text('10/12/2026'), findsWidgets);
     expect(find.textContaining('12 шт.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, skip: clientBuild);
@@ -419,7 +419,7 @@ void main() {
     await openClient(tester, api);
     expect(api.ordersCalls, greaterThan(0));
     expect(find.textContaining('BL-CMD-01'), findsOneWidget);
-    expect(find.textContaining('10/12'), findsWidgets);
+    expect(find.textContaining('10/12/2026'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
