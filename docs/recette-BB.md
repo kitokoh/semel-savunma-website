@@ -68,6 +68,11 @@ aucun volume ne survit, aucune configuration réelle n'est touchée.
 | 20 | `run()` release active (`/opt/semel/current` pointe dessus) | **conforme** : `refusing an active release file`, fichier intact |
 | 21 | `run()` dossier marqueur 0777, marqueur 0644, socket absent, release 0666 | **conforme** : quatre refus distincts, aucun fichier modifié |
 | 22 | `policy_ok()` dans le bac Linux, `PyYAML` 6.0.4 embarqué (copie du paquet `yaml` pur Python sur le poste, montée en lecture seule dans `/py`, `PYTHONPATH=/py`) | **conforme** : la suite complète passe aussi dans le conteneur (`Ran 18 tests … OK`) |
+| 23 | Syntaxe Caddy (`caddy:2.11.9-alpine`, `caddy validate --adapter caddyfile`, réseau coupé) sur trois fichiers préparés par `assemble` : route de secours remplacée, route absente, version précédente | **conforme** : `Valid configuration`, code 0 pour les trois ; `caddy adapt` donne `auth.webmail.semelsavunma.com.tr` en `DENY`, `webmail.semelsavunma.com.tr` en `SAMEORIGIN`, et le couple `mail.semelsavunma.com, mail.semelsavunma.com.tr` inchangé |
+
+Avertissement de formatage (`caddy fmt`) présent dès le Caddyfile de
+production d'origine (indentation par espaces) : il ne vient pas de la
+préparation et n'empêche pas la validation.
 
 `policy_ok()` n'a pas été exercé dans la première relance du bac (module `yaml`
 absent de l'image et réseau coupé). Il l'a été ensuite avec une copie du paquet
@@ -85,11 +90,12 @@ jamais sur le poste.
    séparateurs en `\`, le motif de `run()` ne correspond plus et la fonction
    lève `ValueError` avant le contrôle du marqueur. Ce comportement est
    verrouillé par le test 10 ; il n'est pas représentatif d'un hôte Linux.
-3. **Pas de validation syntaxique Caddy** : l'outil ne fait qu'une
-   transformation de texte. Aucun binaire `caddy` n'est installé sur ce poste
-   (`command -v caddy` vide) ; la validité syntaxique du fichier produit n'est
-   donc pas prouvée, seulement sa structure (blocs, marqueurs, garde-cadre,
-   accolades équilibrées).
+3. **Validation syntaxique Caddy** : faite dans le bac Linux avec l'image
+   `caddy:2.11.9-alpine` (`caddy validate` / `caddy adapt`, réseau coupé) sur
+   trois fichiers fictifs préparés par `assemble` (§2.1, ligne 23). Le poste
+   Windows n'a pas de binaire `caddy` installé ; la validation n'y est pas
+   rejouable hors conteneur. `caddy fmt` signale l'indentation par espaces,
+   comme sur le Caddyfile d'origine.
 4. **Pas de vérification réseau ni de production** : aucun `systemctl` réel,
    aucune requête HTTP ; les services `semel-webmail-team` et
    `semel-webmail-https-beta-03` ne sont pas observés. Les sockets du bac Linux
