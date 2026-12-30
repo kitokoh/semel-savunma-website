@@ -22,6 +22,31 @@ ident = "sha256:" + "a" * 64
 
 
 class StorageGuard(unittest.TestCase):
+    def test_image_profile_only_exposes_counts(self):
+        self.image["Config"]["Env"].append("SECRET=never-print-this")
+        with patch.object(guard, "docker", side_effect=[ident, json.dumps([self.image])]) as docker:
+            result = " ".join(guard.image_profile())
+            self.assertIn("untagged_builder=1", result)
+            self.assertIn("untagged_stamped=1", result)
+            self.assertNotIn("never-print-this", result)
+            self.assertNotIn(ident, result)
+            self.assertNotIn(rev, result)
+            self.assertEqual([c.args[1] for c in docker.call_args_list], ["ls", "inspect"])
+        with patch.object(guard, "docker", return_value="unexpected"):
+            with self.assertRaises(RuntimeError):
+                guard.image_profile()
+
+    def test_source_usage_counts_active_and_other_without_names(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            target = root / "releases" / active
+            target.mkdir(parents=True)
+            (root / "current").symlink_to(target, target_is_directory=True)
+            rows = f"120\t{target}\n70\t{target.parent / 'unlisted'}\n191\t{target.parent}"
+            with patch.object(guard, "ROOT", root), patch.object(guard, "command", return_value=rows):
+                self.assertEqual(guard.release_usage(), ["src_active=120MiB", "src_recent=0MiB",
+                                                        "src_old=0MiB", "src_other=70MiB"])
+
     def setUp(self):
         self.image = {
             "Id": ident, "RepoTags": [], "RepoDigests": [],
