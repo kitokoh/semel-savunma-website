@@ -9,8 +9,8 @@
  * Fonctions pures : aucune I/O, testables directement.
  */
 
-export const qualificationValues = ["client", "in_progress", "prospect", "do_not_contact"] as const;
-export type Qualification = (typeof qualificationValues)[number];
+import { parseQualification, type Qualification } from "../../shared/prospect-qualification";
+export { parseQualification, qualificationValues, type Qualification } from "../../shared/prospect-qualification";
 
 export const replyOutcomes = ["interested", "not_interested", "converted"] as const;
 export type ReplyOutcome = (typeof replyOutcomes)[number];
@@ -48,18 +48,6 @@ export type QualificationResult = {
   /** Une relance est pertinente (contact déjà joint, sans réponse, délai écoulé). */
   followUpDue: boolean;
 };
-
-/** Normalise une qualification libre (Excel) vers une valeur connue. */
-export function parseQualification(raw: string | null | undefined): Qualification | null {
-  if (!raw) return null;
-  const value = raw.trim().toLowerCase();
-  if (!value) return null;
-  if (/^(client|client existant|existing client|customer|müşteri|عميل|клиент|клієнт)$/.test(value)) return "client";
-  if (/^(en cours|in progress|in_progress|conversion|devis|quote|teklif|قيد|в процессе|в роботі)$/.test(value)) return "in_progress";
-  if (/^(prospect|prospekt|potentiel|lead|aday|محتمل|потенциальный|потенційний)$/.test(value)) return "prospect";
-  if (/^(ne pas contacter|do not contact|do_not_contact|stop|désinscrit|unsubscribed|opt.?out|çıkma|إلغاء|отписаться|відписатися)$/.test(value)) return "do_not_contact";
-  return null;
-}
 
 function daysBetween(a: Date, b: Date): number {
   return (b.getTime() - a.getTime()) / 86_400_000;

@@ -19,10 +19,9 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import jpeg from "jpeg-js";
 import { PDFDocument } from "pdf-lib";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { db, schema } from "../_core/db";
-import { COMPANY } from "../../client/src/content/legal";
-import { documentCopy, docTypeCopy } from "@shared/documentCopy";
+import { docTypeCopy } from "@shared/documentCopy";
 import { buildInvoicePdf, buildInvoicePages, acceptedCopy, invoiceFilename, type Block, type InvoiceData } from "./invoice-pdf";
 import { buildPackingListPages } from "./packing-list";
 import { documentProfile, normalizeMarks, readOwnSigner, saveOwnSigner, selectMarks } from "./trade-profile";
@@ -88,12 +87,12 @@ const seller = {
   notes: "",
 };
 
-const lines: InvoiceData["lines"] = [
+const lines = [
   { productCode: "FICT-001", productName: "Pompe fictive", quantity: 4, unitPrice: "122.71", lineTotal: "490.84" },
   { productCode: "FICT-002", productName: "Filtre fictif", quantity: 2, unitPrice: "50.00", lineTotal: "100.00" },
-];
+] satisfies InvoiceData["lines"];
 
-const proforma: InvoiceData = {
+const proforma = {
   company: seller,
   reference: "PF-2026-0001",
   date: "2026-12-29",
@@ -110,12 +109,12 @@ const proforma: InvoiceData = {
   taxAmount: "0.00",
   totalAmount: "615.84",
   status: "PROFORMA",
-};
+} satisfies InvoiceData;
 
 const commercialInvoice: InvoiceData = { ...proforma, reference: "FAC-2026-0001", status: "INVOICE" };
 
 const packingData = {
-  ...seller,
+  company: seller,
   number: "PL-2026-0001",
   date: "2026-12-30",
   orderReference: "CMD-2026-0001",
@@ -144,11 +143,6 @@ const textOf = (pages: Block[][]) =>
 
 const marksOf = (pages: Block[][]) =>
   pages.flat().filter((b): b is Extract<Block, { t: "mark" }> => b.t === "mark");
-
-const set = (profile: typeof signerA | typeof signerB, marks: { signature?: string; stamp?: string }) => ({
-  ...profile,
-  ...marks,
-});
 
 describe("#200 · deux signataires, signature et cachet", () => {
   it("chaque signataire n'appose que ses propres marques, jamais celles de l'autre", () => {
@@ -516,10 +510,12 @@ it.skipIf(process.env.SEMEL_TRADE_V !== "1")(
     // Les marques sont chiffrées au repos dans integration_settings.
     const rows = await db
       .select({ provider: schema.integrationSettings.provider, secret: schema.integrationSettings.secretCiphertext })
-      .from(schema.integrationSettings);
-    const ownRows = rows.filter((r) => r.provider.startsWith("trade.signer."));
-    expect(ownRows.length).toBeGreaterThanOrEqual(2);
-    for (const row of ownRows) {
+      .from(schema.integrationSettings)
+      .where(inArray(schema.integrationSettings.provider, [
+        'trade.signer.' + userA.id, 'trade.signer.' + userB.id,
+      ]));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
       expect(row.secret).toBeTruthy();
       expect(row.secret!).not.toContain("data:image/jpeg");
     }

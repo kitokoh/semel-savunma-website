@@ -116,3 +116,10 @@ bloquant) et l'écart 5 (casse du rapport CSV).
   pas présent, d'où l'échec préexistant de
   `client/src/pages/admin/prospection-import-template.test.ts`.
 - Aucun accès base, aucun secret, aucun déploiement, aucun push.
+
+## Complément de la revue d’intégration
+
+Le serveur et l’aperçu partagent maintenant la même interprétation de MÜŞTERİ
+et ÇIKMA. Une casse ambiguë dans deux adresses turques entraîne une suspension
+du contact pour vérification. La normalisation des intitulés de colonnes ne
+réécrit pas le destinataire en ASCII. Aucune campagne n’est lancée par le test.

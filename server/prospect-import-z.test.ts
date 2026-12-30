@@ -62,7 +62,7 @@ function csvFile(text: string, name = "fixture-fictive.csv"): File {
 }
 
 function xlsxFrom(headers: string[], rows: string[][], sheetName = "Contacts"): File {
-  return new File([buildTableXlsx({ sheetName, headers, rows })], "fixture-fictive.xlsx", { type: XLSX_MIME });
+  return new File([Uint8Array.from(buildTableXlsx({ sheetName, headers, rows }))], "fixture-fictive.xlsx", { type: XLSX_MIME });
 }
 
 /** Fichier en lecture seule : le code testé ne peut que le lire, jamais l'écrire. */
@@ -201,9 +201,9 @@ describe("lot Z — accents turcs (i/İ/ı, ç, ş, ğ, ö, ü)", () => {
   test("les qualifications turques sont reconnues sans égard à la casse, y compris « MÜŞTERİ »", () => {
     // foldLower ramène İ/I à i avant la comparaison : « MÜŞTERİ » vaut client,
     // « ÇIKMA » vaut do_not_contact, « Prospekt »/« PROSPEKT » valent prospect.
-    // parseQualification (serveur) garde son motif sans drapeau /i sur le İ :
-    // « MÜŞTERİ » y reste null (constat, hors périmètre du client).
-    expect(parseQualification("MÜŞTERİ")).toBeNull();
+    expect(parseQualification("MÜŞTERİ")).toBe("client");
+    expect(parseQualification("ÇIKMA")).toBe("do_not_contact");
+    expect(qualifyContact({email:"a@example.invalid", declared:"ÇIKMA"}).blocked).toBe(true);
     expect(parseQualification("müşteri")).toBe("client");
     expect(parseQualification("Prospekt")).toBe("prospect");
     const mapping = { email: "email", owner: "", interest: "", qualification: "qualification" };
@@ -214,17 +214,18 @@ describe("lot Z — accents turcs (i/İ/ı, ç, ş, ğ, ö, ü)", () => {
     }
   });
 
-  test("« İBRAHİM@… » et « ibrahim@… » sont la même adresse (doublon, pas deux contacts)", () => {
+  test("« İBRAHİM@… » et « ibrahim@… » sont à vérifier avant tout contact", () => {
     const mapping = { email: "email", owner: "", interest: "", qualification: "qualification" };
     const result = validateRows([
       { email: "İBRAHİM@EXAMPLE.INVALID", qualification: "prospect" },
       { email: "ibrahim@example.invalid", qualification: "prospect" },
     ], mapping);
     expect(result.contacts).toHaveLength(1);
-    expect(result.contacts[0]?.email).toBe("ibrahim@example.invalid");
+    expect(result.contacts[0]?.email).toBe("İBRAHİM@EXAMPLE.INVALID".toLowerCase());
+    expect(result.contacts[0]?.qualification).toBe("do_not_contact");
     expect(result.duplicates).toBe(1);
     expect(result.invalid).toBe(0);
-    expect(result.issues[0]).toMatchObject({ line: 3, reason: "duplicate" });
+    expect(result.issues[0]).toMatchObject({ line: 3, reason: "conflicting_qualification" });
   });
 
   test("un accent turc dans un e-mail invalide est neutralisé dans le rapport CSV", () => {
@@ -265,7 +266,7 @@ describe("lot Z — doublons, colonnes manquantes, formules, consentement absent
 
   test("une colonne manquante est signalée ligne par ligne et n'invente aucun contact", () => {
     const mapping = { email: "email", owner: "owner_name", interest: "interest", qualification: "qualification" };
-    const rows = [
+    const rows: Record<string, string>[] = [
       { email: "a@example.invalid" }, // owner/interest/qualification absents
       { email: "", owner_name: "Sans adresse" },
       { email: "pas-un-email", owner_name: "Format" },

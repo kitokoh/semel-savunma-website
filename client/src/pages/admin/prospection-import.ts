@@ -1,3 +1,4 @@
+import { parseQualification } from "../../../../shared/prospect-qualification";
 import Papa from "papaparse";
 
 export type ImportRow = { email: string; ownerName: string | null; interest: string | null; qualification: string | null };
@@ -44,7 +45,7 @@ export async function parseSpreadsheet(file: File): Promise<ParsedSheet> {
 
 /** Devine la colonne e-mail, propriétaire et domaine d'intérêt à partir des en-têtes. */
 export function guessColumns(headers: string[]): { email: string; owner: string; interest: string; qualification: string } {
-  const find = (pattern: RegExp) => headers.find((header) => pattern.test(header)) ?? "";
+  const find = (pattern: RegExp) => headers.find((header) => pattern.test(foldLower(header))) ?? "";
   return {
     email: find(/mail|courriel|e-?mail|e-?posta|eposta/i),
     owner: find(/propri|owner|nom|name|contact|soci[eé]t|company|entreprise|destinataire|sahip|sahib|ad soyad|ki[sş]i|yetkili|firma|[sş]irket/i),
@@ -58,28 +59,7 @@ export function mapRows(
   rows: Record<string, string>[],
   mapping: { email: string; owner: string; interest: string; qualification?: string },
 ): { contacts: ImportRow[]; invalid: number; duplicates: number } {
-  const seen = new Set<string>();
-  const contacts: ImportRow[] = [];
-  let invalid = 0;
-  let duplicates = 0;
-  for (const row of rows) {
-    const email = foldLower((row[mapping.email] ?? "").trim());
-    if (!EMAIL_RE.test(email) || email.length > 254) { invalid += 1; continue; }
-    if (seen.has(email)) {
-      const previous = contacts.find(c=>c.email===email);
-      const value = mapping.qualification ? row[mapping.qualification]?.trim() : "";
-      if (previous && value && previous.qualification !== value) previous.qualification = "do_not_contact";
-      duplicates += 1;
-      continue;
-    }
-    seen.add(email);
-    contacts.push({
-      email,
-      ownerName: (row[mapping.owner] ?? "").trim().slice(0, 160) || null,
-      interest: (row[mapping.interest] ?? "").trim().slice(0, 200) || null,
-      qualification: mapping.qualification ? knownQualification(row[mapping.qualification]) : null,
-    });
-  }
+  const { contacts, invalid, duplicates } = validateRows(rows, mapping);
   return { contacts, invalid, duplicates };
 }
 
@@ -97,27 +77,6 @@ export type ImportValidation = {
   duplicates: number;
 };
 
-const KNOWN_QUALIFICATIONS = new Set(["client", "in_progress", "prospect", "do_not_contact"]);
-
-/** Orthographes équivalentes d'une qualification connue (tr/de), ramenées à la valeur canonique. */
-const QUALIFICATION_ALIASES: Record<string, string> = {
-  "müşteri": "client",
-  "musteri": "client",
-  "çıkma": "do_not_contact",
-  "çikma": "do_not_contact",
-  "cikma": "do_not_contact",
-  "aday": "prospect",
-  "prospekt": "prospect",
-  "teklif": "in_progress",
-};
-
-/** Qualification connue, insensible à la casse (turc compris) ; null sinon. */
-function knownQualification(raw: string | null | undefined): ImportRow["qualification"] {
-  const value = foldLower((raw ?? "").trim());
-  const canonical = QUALIFICATION_ALIASES[value] ?? value;
-  return KNOWN_QUALIFICATIONS.has(canonical) ? canonical : null;
-}
-
 /** Valide chaque ligne et renvoie les contacts retenus + les lignes écartées avec leur motif. */
 export function validateRows(
   rows: Record<string, string>[],
@@ -130,23 +89,26 @@ export function validateRows(
   let duplicates = 0;
   rows.forEach((row, index) => {
     const line = index + 2;
-    const email = foldLower((row[mapping.email] ?? "").trim());
+    const email = (row[mapping.email] ?? "").trim().toLowerCase();
+    // Match Turkish header variants, but never turn a distinct mailbox into
+    // another recipient. An ambiguous pair must be reconciled by a human.
+    const key = foldLower(email);
     if (!EMAIL_RE.test(email) || email.length > 254) {
       invalid += 1;
       issues.push({ line, email, reason: "invalid_email" });
       return;
     }
     const rawQualification = mapping.qualification ? (row[mapping.qualification] ?? "").trim().slice(0, 80) : "";
-    const qualification = rawQualification ? knownQualification(rawQualification) ?? rawQualification : null;
-    if (qualification && !KNOWN_QUALIFICATIONS.has(qualification)) {
+    const qualification = parseQualification(rawQualification);
+    if (rawQualification && !qualification) {
       invalid += 1;
       issues.push({ line, email, reason: "invalid_email" });
       return;
     }
-    const previous = seen.get(email);
+    const previous = seen.get(key);
     if (previous) {
       duplicates += 1;
-      if (qualification && previous.qualification !== qualification) {
+      if (previous.email !== email || (qualification && previous.qualification !== qualification)) {
         previous.qualification = "do_not_contact";
         issues.push({ line, email, reason: "conflicting_qualification" });
       } else {
@@ -160,7 +122,7 @@ export function validateRows(
       interest: (row[mapping.interest] ?? "").trim().slice(0, 200) || null,
       qualification,
     };
-    seen.set(email, contact);
+    seen.set(key, contact);
     contacts.push(contact);
   });
   return { contacts, issues, invalid, duplicates };
