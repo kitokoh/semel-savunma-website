@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/useAuth";
 import { trpc } from "@/_core/trpc";
@@ -71,6 +71,8 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
   const { locale, setLocale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listboxId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -78,7 +80,10 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     }
     document.addEventListener("mousedown", onDoc);
     document.addEventListener("keydown", onKey);
@@ -91,10 +96,22 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          setOpen(true);
+          window.requestAnimationFrame(() => {
+            const options = ref.current?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+            if (!options?.length) return;
+            (event.key === "ArrowDown" ? options[0] : options[options.length - 1])?.focus();
+          });
+        }}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={listboxId}
         aria-label={t("lang.label")}
         className={cn(
           "flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.1em] transition-colors",
@@ -112,21 +129,32 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
 
       {open && (
         <ul
+          id={listboxId}
           role="listbox"
+          aria-label={t("lang.label")}
           className="absolute end-0 z-50 mt-1.5 min-w-[9.5rem] border border-hairline bg-white py-1 shadow-lg"
         >
-          {LOCALES.map((l: Locale) => (
-            <li key={l}>
+          {LOCALES.map((l: Locale, index) => (
+            <li key={l} role="none">
               <button
                 type="button"
                 role="option"
                 aria-selected={l === locale}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
+                  event.preventDefault();
+                  const options = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+                  if (!options.length) return;
+                  const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
+                    : (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+                  options[next]?.focus();
+                }}
                 onClick={() => {
                   setLocale(l);
                   setOpen(false);
                 }}
                 className={cn(
-                  "flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm transition-colors hover:bg-paper-2",
+                  "flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-sm transition-colors hover:bg-paper-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
                   l === locale ? "text-brand font-medium" : "text-ink",
                 )}
               >

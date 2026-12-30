@@ -53,3 +53,13 @@ it("shows loading, error and empty states", () => {
   model.rows = [];
   expect(renderToStaticMarkup(<ClientNotificationBell />)).toContain("Aucune notification pour le moment.");
 });
+
+it("connects the notification button to its panel for assistive technology", () => {
+  model.locale = "fr";
+  model.rows = [];
+  const html = renderToStaticMarkup(<ClientNotificationBell />);
+  const panel = html.match(/aria-controls="([^"]+)"/)?.[1];
+  expect(panel).toBeTruthy();
+  expect(html).toContain('aria-haspopup="true"');
+  expect(html).toContain(`id="${panel}"`);
+});
