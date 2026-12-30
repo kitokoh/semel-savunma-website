@@ -88,7 +88,27 @@ Résidu laissé dans la base locale de développement : une ligne fictive dans
 2026-12-30). Elle est immuable pendant 30 jours (trigger 0125) et sera purgée par
 `expire_login_security_events()` à l'échéance ; aucune suppression n'a été forcée.
 
-## 6. Limites et blocages
+## 6. Rejeu sur une base de test dédiée (`az_181_test`)
+
+Pour ne pas toucher la base de développement partagée, une base dédiée
+`az_181_test` a été créée sur le même serveur local (`127.0.0.1:5433`), son
+schéma monté par les **139 migrations** du dépôt (`readMigrationFiles` +
+`client.query`), puis la suite #181 y a été rejouée par `server/_core/db` réel.
+
+| Vérification réelle (base dédiée) | Résultat |
+| --- | --- |
+| Schéma | 139 migrations appliquées, 0 échec ; 79 tables ; `audit_log` avec ses 9 colonnes ; `login_security_events` et `expire_login_security_events()` présentes |
+| Curseur sur trois événements à la même seconde | page 1 `…3333`, `…2222` ; curseur `…2222` ; page 2 `…1111` ; `nextCursor: null` |
+| Ancre d'un autre compte | page vide |
+| Rétention 90 jours | l'entrée `auth` du 2026-01-01 reste invisible à la lecture |
+| Purge `recordUserActivity` | l'entrée `auth` expirée est supprimée ; l'entrée `auth` récente et l'entrée `product` ancienne restent |
+| Journal de sécurité | écriture (`password`, `Chrome`, `trustedIp: null`), lecture super-admin, refus des autres rôles |
+| Expiration migrée 0125 | l'événement inséré à `now() - 31 jours` est supprimé par le trigger, l'événement récent reste ; la suppression directe d'un événement récent est refusée (`Security events are immutable during retention`) |
+
+La base `az_181_test` a été supprimée après le rejeu (`dropdb`) ; la base de
+développement partagée n'a pas été modifiée par ce second passage.
+
+## 7. Limites et blocages
 
 - **Preuves par doubles pour l'essentiel**, complétées par le rejeu réel ci-dessus : pas de
   proxy réel, pas de journal de production. Les preuves par double portent sur le SQL rendu
