@@ -111,3 +111,11 @@ dans le conteneur jetable, jamais sur le poste.
 Aucun blocage pour la mission demandée (tests en fichiers temporaires, commit
 local). Les vérifications qui exigent un hôte Linux, les services webmail ou la
 production restent hors de ce lot et hors de ce poste.
+
+## Contrôle complémentaire de l’intégration
+
+Les 18 tests du script `scripts/test-prepare-webmail-team-caddy-route.py`
+passent sur Linux avec Python 3.12 et PyYAML 6.0.3, y compris le contrôle
+de la politique exacte. Les fichiers source et Caddyfile.production sont
+montés en lecture seule. Sous Windows, 17 tests passent et le contrôle
+d’identité Unix est ignoré. Aucune route de production n’a été modifiée.

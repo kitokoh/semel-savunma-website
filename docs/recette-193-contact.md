@@ -30,13 +30,22 @@ npx playwright install chromium
 npm test
 ```
 
-Le port local 5193 doit être libre. La configuration démarre son propre serveur
-de prévisualisation. Le navigateur bloque les services externes et intercepte
-les lectures ainsi que les soumissions du formulaire.
+Le port par défaut est 5193. La variable SEMEL_E2E_PORT permet de choisir
+un autre port libre. Le serveur de prévisualisation reste sur la boucle locale.
+Le navigateur intercepte les soumissions et bloque les services externes.
 
-## Pour terminer la recette
+## Reprise après incident vérifiée le 30 décembre
 
-Valider la persistance sur PostgreSQL isolé et simuler une coupure sur un
-serveur SMTP de test local. Vérifier la reprise avec un seul accusé dans la boîte
-factice, la notification administrateur et l’absence d’envoi lorsque le visiteur
-décoche la case de confirmation. Conserver uniquement des preuves anonymisées.
+Avec Docker actif, exécuter `node scripts/test-migration-upgrade.mjs` depuis
+la racine. Cette recette crée une base PostgreSQL 17 jetable. Le scénario
+`scripts/test-quote-queue.mjs` vérifie la persistance, les soumissions
+concurrentes, la reprise après annulation de transaction et la désactivation
+de l’accusé de réception. Il lance aussi `scripts/test-contact-receipt-smtp.mjs`,
+qui utilise curl et une boîte SMTP factice sur la boucle locale.
+
+Le serveur a refusé le premier courriel avec le code 451. Deux reprises
+simultanées ont abouti à un seul accusé accepté. Le test vérifie le destinataire
+fictif, le texte français, la référence de la demande et l’absence de reprise
+du message privé. La notification de l’administrateur est contrôlée séparément
+dans `server/services/contact-queue.test.ts` avec un transport simulé.
+Ces essais ne mesurent pas la délivrabilité des boîtes de production.
