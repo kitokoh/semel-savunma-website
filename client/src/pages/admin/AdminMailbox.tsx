@@ -3,7 +3,7 @@ import { useAuth } from "@/_core/useAuth";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { localAvailability, localReply } from "./browserMailAI";
-import { applyMailTemplate, forwardAttachmentState, forwardBlockReason, forwardCopy, forwardedMessage, forwardSubject, mailboxUi, signedBody, type MailboxForwardCopy } from "./mailbox-compose";
+import { applyMailTemplate, forwardAttachmentState, forwardBlockReason, forwardCopy, forwardedMessage, forwardSubject, mailboxUi, signedBody, type ForwardableAttachment, type MailboxForwardCopy } from "./mailbox-compose";
 import { communicationModels, getCommunicationTemplate } from "@shared/admin-communication";
 import { MailboxSignatureEditor, MailboxSignatureForDraft, signatureCopy, useMailboxSignature } from "./MailboxSignature";
 import { cloudDraftCopy, cloudProviders, isCloudProvider, optionalDraftProviderCopy, type CloudProvider, type MailDraftEngine } from "./cloud-mail-draft-copy";
@@ -27,7 +27,11 @@ const primary = "btn btn--sm btn--primary disabled:opacity-40";
 const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-3 sm:p-4";
 type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
-type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[]; sourceId?:string; forwarded?:string[]; unavailable?:string[] };
+// Instantane du message d'origine au moment du transfert : le lecteur peut
+// etre referme avant que la lecture des pieces jointes ne revienne, et le
+// transfert ne doit pas dependre d'un etat de lecture qui a disparu.
+type ForwardSource = { attachments: ForwardableAttachment[]; limited: boolean };
+type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[]; sourceId?:string; forwarded?:string[]; forwardSource?:ForwardSource };
 
 const actionStripCopy = {
   fr: { label: "Actions rapides", draft: "Brouillon en cours", sends: "Envois & erreurs", reminders: "Rappels", reviews: "Invitations aux avis", newsletter: "Newsletter" },
@@ -171,14 +175,14 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   // silence, et rien ne part sans que l'utilisateur l'ait vue. Tant que le
   // message n'est pas relu, on ne conclut pas qu'il n'y a rien a joindre.
   const forwardState = draft?.sourceId
-    ? read.data
-      ? forwardAttachmentState(read.data.attachments ?? [], !!read.data.attachmentsLimited)
+    ? draft.forwardSource
+      ? forwardAttachmentState(draft.forwardSource.attachments, draft.forwardSource.limited)
       : { carried: [], unavailable: [], limited: false, pending: true }
     : { carried: [], unavailable: [], limited: false, pending: false };
   const forwardNotice = draft?.sourceId && !forwardState.pending ? forwardBlockReason(forwardState, forwardCopy[locale]) : "";
   const forwardBlocked = !!draft?.sourceId && forwardState.unavailable.length > 0;
   const forwardFiles = draft ? draft.files.filter(file => !draft.forwarded?.includes(file.name)) : [];
-  const forwardUnchecked = draft?.sourceId ? !read.data : false;
+  const forwardUnchecked = !!draft?.sourceId && !draft.forwardSource;
   function resetSuggestion() {
     setDraftLanguage(undefined);
     setNotes(""); setExternalConsent(false); browserAI.reset(); serverAI.reset(); externalAI.reset();
@@ -230,6 +234,9 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
       messageId:reply?read.data?.messageId:undefined,
       withSignature:!!signature.current.text,signatureText:signature.current.text,files:[],
       sourceId:forward && selected ? selected.id : undefined,
+      forwardSource:forward && read.data
+        ? { attachments: read.data.attachments ?? [], limited: !!read.data.attachmentsLimited }
+        : undefined,
       forwarded:[],
     });
   }
