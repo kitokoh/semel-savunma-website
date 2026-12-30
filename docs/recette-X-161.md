@@ -43,7 +43,7 @@ flutter test --flavor client --dart-define=EXPECTED_APP=client \
   test/client_inbox_test.dart test/dossier_notification_test.dart
 ```
 
-Résultat : **3 fichiers, 25 tests, 25 passés** (18 nouveaux + 4 + 4 existants).
+Résultat : **3 fichiers, 26 tests, 26 passés** (18 nouveaux + 4 `client_inbox_test.dart` + 4 `dossier_notification_test.dart`).
 
 Couvert par les nouveaux tests :
 
