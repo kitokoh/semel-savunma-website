@@ -120,3 +120,19 @@ livrés et une décision du responsable.
   cause unique du défaut Gmail.
 - Aucune donnée client, aucun secret, aucun message réel, aucune modification
   de production. Le transport reste au développeur K (#83).
+
+## 6. Contrôle complémentaire du 30 décembre 2026
+
+- Version active vérifiée : v2026.12.29-1, 132/132 migrations. Le routage
+  des raccourcis HTTPS ajouté ultérieurement dans main n'est pas déployé
+  sur cette version.
+- `mail.semelsavunma.com.tr` répond HTTP 404 ; `mail.semelsavunma.com`
+  et `webmail.semelsavunma.com.tr` échouent à la négociation HTTPS.
+- `webmail.semelsavunma.com` répond HTTP 200 avec une page de connexion
+  Roundcube. Le DNS le dirige vers un hébergement distinct du VDS des
+  boîtes .com.tr. Cette page ne prouve pas que les identifiants des boîtes
+  VDS y sont utilisables ; ne pas les confier à cet hébergement sans
+  validation de la liaison et de son autorisation.
+- La page intégrée `/fr/admin/mailbox` répond HTTP 200 sans preuve
+  d'authentification. Aucun mot de passe, connexion à une boîte, envoi
+  ni changement DNS/VDS n'a été effectué.
