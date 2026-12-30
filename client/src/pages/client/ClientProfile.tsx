@@ -1,4 +1,5 @@
 import { PushPreference } from "../PushCenter";
+import { DistributorProfile } from "@/components/DistributorPanel";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -82,6 +83,7 @@ export default function ClientProfile() {
           </button>
         </form>
 
+        <DistributorProfile />
         <PushPreference />
         <SelfPasswordForm key={user.id} />
       </div>

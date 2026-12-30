@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import AdminUserActivity from "./AdminUserActivity";
+import { DistributorAdmin } from "@/components/DistributorPanel";
 import { cn } from "@/lib/utils";
 
 /**
@@ -63,6 +64,7 @@ export default function AdminUsers() {
 
   return (
     <AdminShell>
+      <DistributorAdmin />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           {users.isSuccess && (

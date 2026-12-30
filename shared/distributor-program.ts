@@ -256,8 +256,7 @@ export type ProposalValidation =
         | "VALIDITY_REQUIRED"
         | "COMMITMENT_REQUIRED"
         | "BENEFIT_NOT_APPROVED"
-        | "DISCOUNT_NOT_APPROVED"
-        | "EXCLUSIVITY_REQUIRES_ZONE_AND_DURATION";
+        | "DISCOUNT_NOT_APPROVED";
     };
 
 /**
@@ -279,11 +278,8 @@ export function validateProposalTerms(input: {
     return { ok: false, error: "DURATION_OUT_OF_RANGE" };
   }
   if (!terms.commitment.trim()) return { ok: false, error: "COMMITMENT_REQUIRED" };
-  if (!input.validUntil || Date.parse(input.validUntil) <= Date.parse(input.issuedAt)) {
+  if (!Number.isFinite(Date.parse(input.validUntil)) || Date.parse(input.validUntil) <= Date.parse(input.issuedAt)) {
     return { ok: false, error: "VALIDITY_REQUIRED" };
-  }
-  if (terms.zone.exclusive && (!terms.zone.code.trim() || terms.durationDays < 1)) {
-    return { ok: false, error: "EXCLUSIVITY_REQUIRES_ZONE_AND_DURATION" };
   }
   if (terms.benefits.some((benefit) => benefit.kind === "offer_discount")) {
     if (!input.settings.benefitsApproved) return { ok: false, error: "BENEFIT_NOT_APPROVED" };
@@ -325,7 +321,7 @@ export function acceptProposal(input: AcceptanceInput): AcceptanceResult {
     if (proposal.state === "revoked") return { ok: false, error: "REVOKED" };
     return { ok: false, error: "ALREADY_DECIDED" };
   }
-  if (Date.parse(input.now) > Date.parse(proposal.validUntil)) {
+  if (Date.parse(input.now) >= Date.parse(proposal.validUntil)) {
     return { ok: false, error: "EXPIRED" };
   }
   if (
@@ -364,7 +360,7 @@ export function declineProposal(input: DeclineInput):
   if (proposal.state === "expired") return { ok: false, error: "EXPIRED" };
   if (proposal.state === "revoked") return { ok: false, error: "REVOKED" };
   if (proposal.state !== "proposed") return { ok: false, error: "ALREADY_DECIDED" };
-  if (Date.parse(input.now) > Date.parse(proposal.validUntil)) {
+  if (Date.parse(input.now) >= Date.parse(proposal.validUntil)) {
     return { ok: false, error: "EXPIRED" };
   }
   return {
@@ -394,7 +390,7 @@ export function expireProposal(input: { proposal: Proposal; now: string }):
   | { ok: false; error: "NOT_PROPOSED" | "NOT_EXPIRED" } {
   const { proposal } = input;
   if (proposal.state !== "proposed") return { ok: false, error: "NOT_PROPOSED" };
-  if (Date.parse(input.now) <= Date.parse(proposal.validUntil)) return { ok: false, error: "NOT_EXPIRED" };
+  if (Date.parse(input.now) < Date.parse(proposal.validUntil)) return { ok: false, error: "NOT_EXPIRED" };
   return {
     ok: true,
     proposal: { ...proposal, state: "expired" },
@@ -464,7 +460,7 @@ export function isReservationActive(reservation: TerritoryReservation, now: stri
   const start = Date.parse(reservation.startsAt);
   const end = start + reservation.durationDays * 86_400_000;
   const nowMs = Date.parse(now);
-  return nowMs >= start && nowMs <= end;
+  return nowMs >= start && nowMs < end;
 }
 
 export type TerritoryDecision =
