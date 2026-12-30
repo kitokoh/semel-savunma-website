@@ -11,6 +11,7 @@ const COPY = {
     selfOnly: "Vous voyez uniquement vos propres événements. Le super-administrateur voit tous les comptes.",
     user: "Utilisateur", allUsers: "Tous les utilisateurs",
     event: "Événement", allEvents: "Tous les événements",
+    from: "Du", through: "Au", invalidPeriod: "Date de début postérieure à la date de fin.", previous: "Précédent", next: "Suivant",
     date: "Date", email: "E-mail", ip: "Adresse IP",
     loading: "Chargement du journal…", error: "Impossible de charger le journal.", retry: "Réessayer",
     empty: "Aucun événement enregistré.",
@@ -26,6 +27,7 @@ const COPY = {
     selfOnly: "You see only your own events. The super administrator sees all accounts.",
     user: "User", allUsers: "All users",
     event: "Event", allEvents: "All events",
+    from: "From", through: "Through", invalidPeriod: "Start date is later than end date.", previous: "Previous", next: "Next",
     date: "Date", email: "Email", ip: "IP address",
     loading: "Loading the log…", error: "Could not load the log.", retry: "Retry",
     empty: "No events recorded.",
@@ -41,6 +43,7 @@ const COPY = {
     selfOnly: "Yalnızca kendi olaylarınızı görürsünüz. Süper yönetici tüm hesapları görür.",
     user: "Kullanıcı", allUsers: "Tüm kullanıcılar",
     event: "Olay", allEvents: "Tüm olaylar",
+    from: "Başlangıç", through: "Bitiş", invalidPeriod: "Başlangıç tarihi bitiş tarihinden sonra.", previous: "Önceki", next: "Sonraki",
     date: "Tarih", email: "E-posta", ip: "IP adresi",
     loading: "Günlük yükleniyor…", error: "Günlük yüklenemedi.", retry: "Yeniden dene",
     empty: "Kayıtlı olay yok.",
@@ -56,6 +59,7 @@ const COPY = {
     selfOnly: "ترى أحداثك فقط. يرى المدير الأعلى جميع الحسابات.",
     user: "المستخدم", allUsers: "جميع المستخدمين",
     event: "الحدث", allEvents: "جميع الأحداث",
+    from: "من", through: "إلى", invalidPeriod: "تاريخ البدء بعد تاريخ الانتهاء.", previous: "السابق", next: "التالي",
     date: "التاريخ", email: "البريد الإلكتروني", ip: "عنوان IP",
     loading: "جارٍ تحميل السجل…", error: "تعذّر تحميل السجل.", retry: "إعادة المحاولة",
     empty: "لا أحداث مسجلة.",
@@ -71,6 +75,7 @@ const COPY = {
     selfOnly: "Вы видите только свои события. Суперадминистратор видит все учётные записи.",
     user: "Пользователь", allUsers: "Все пользователи",
     event: "Событие", allEvents: "Все события",
+    from: "С", through: "По", invalidPeriod: "Дата начала позже даты окончания.", previous: "Назад", next: "Далее",
     date: "Дата", email: "Эл. почта", ip: "IP-адрес",
     loading: "Загрузка журнала…", error: "Не удалось загрузить журнал.", retry: "Повторить",
     empty: "Событий не записано.",
@@ -86,6 +91,7 @@ const COPY = {
     selfOnly: "Ви бачите лише власні події. Суперадміністратор бачить усі облікові записи.",
     user: "Користувач", allUsers: "Усі користувачі",
     event: "Подія", allEvents: "Усі події",
+    from: "З", through: "До", invalidPeriod: "Дата початку пізніша за дату закінчення.", previous: "Назад", next: "Далі",
     date: "Дата", email: "Ел. пошта", ip: "IP-адреса",
     loading: "Завантаження журналу…", error: "Не вдалося завантажити журнал.", retry: "Повторити",
     empty: "Подій не записано.",
@@ -96,15 +102,35 @@ const COPY = {
   },
 } as const;
 
+// Native date inputs use the viewer's local calendar; the upper bound is
+// exclusive at the start of the following day (also across DST transitions).
+export function dateBoundary(value: string, nextDay = false): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const date = new Date(`${value}T00:00:00`);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  if (nextDay) date.setDate(date.getDate() + 1);
+  return date.toISOString();
+}
+
 export default function AdminUserActivity({ users }: { users: { id: string; email: string }[] }) {
   const { locale } = useI18n();
   const c = COPY[locale];
   const [event, setEvent] = useState<"" | UserActivityEvent>("");
   const [userId, setUserId] = useState("");
+  const [from, setFrom] = useState("");
+  const [through, setThrough] = useState("");
+  const [cursors, setCursors] = useState<string[]>([]);
+  const fromBoundary = dateBoundary(from);
+  const beforeBoundary = dateBoundary(through, true);
+  const invalidPeriod = Boolean((from && !fromBoundary) || (through && !beforeBoundary) || (from && through && from > through));
   const query = trpc.userActivity.journal.useQuery({
     ...(userId ? { userId } : {}),
     ...(event ? { event } : {}),
-  });
+    ...(fromBoundary ? { from: fromBoundary } : {}),
+    ...(beforeBoundary ? { before: beforeBoundary } : {}),
+    ...(cursors.length ? { afterId: cursors.at(-1) } : {}),
+    limit: 50,
+  }, { enabled: !invalidPeriod });
   const data = query.data;
   const canSeeAll = data?.scope === "all";
   const retentionDays = data?.retentionDays ?? 90;
@@ -120,7 +146,7 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
         {canSeeAll && (
           <select
             value={userId}
-            onChange={(e) => setUserId(e.target.value)}
+            onChange={(e) => { setUserId(e.target.value); setCursors([]); }}
             aria-label={c.user}
             className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
           >
@@ -132,7 +158,7 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
         )}
         <select
           value={event}
-          onChange={(e) => setEvent(e.target.value as "" | UserActivityEvent)}
+          onChange={(e) => { setEvent(e.target.value as "" | UserActivityEvent); setCursors([]); }}
           aria-label={c.event}
           className="input max-w-xs border-paper/25 bg-ink/50 text-paper"
         >
@@ -141,10 +167,19 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
             <option key={value} value={value}>{c.events[value]}</option>
           ))}
         </select>
+        <label className="flex flex-col gap-1 text-xs text-paper/65">
+          {c.from}
+          <input type="date" value={from} onChange={e => { setFrom(e.target.value); setCursors([]); }} className="input border-paper/25 bg-ink/50 text-paper" />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-paper/65">
+          {c.through}
+          <input type="date" value={through} onChange={e => { setThrough(e.target.value); setCursors([]); }} className="input border-paper/25 bg-ink/50 text-paper" />
+        </label>
       </div>
 
-      {query.isLoading && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
-      {query.isError && (
+      {invalidPeriod && <p role="alert" className="mt-3 text-sm text-red-200">{c.invalidPeriod}</p>}
+      {!invalidPeriod && query.isLoading && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
+      {!invalidPeriod && query.isError && (
         <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
           <span>{c.error}</span>
           <button type="button" onClick={() => void query.refetch()} className="btn btn--ghost btn--sm text-paper">
@@ -152,8 +187,8 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
           </button>
         </div>
       )}
-      {data && data.rows.length === 0 && <p className="mt-3 text-sm text-paper/60">{c.empty}</p>}
-      {data && data.rows.length > 0 && (
+      {!invalidPeriod && data && data.rows.length === 0 && <p className="mt-3 text-sm text-paper/60">{c.empty}</p>}
+      {!invalidPeriod && data && data.rows.length > 0 && (
         <div className="mt-3 overflow-x-auto border border-paper/15 bg-steel">
           <table className="dtable text-paper">
             <thead>
@@ -181,6 +216,12 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {!invalidPeriod && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!cursors.length || query.isFetching} onClick={() => setCursors(old => old.slice(0, -1))} className="btn btn--ghost btn--sm text-paper">{c.previous}</button>
+          <button type="button" disabled={!data?.nextCursor || query.isFetching} onClick={() => { const next = data?.nextCursor; if (next) setCursors(old => [...old, next]); }} className="btn btn--ghost btn--sm text-paper">{c.next}</button>
         </div>
       )}
     </section>

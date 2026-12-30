@@ -11,7 +11,7 @@ import {
 } from "../shared/catalogue-audit";
 import { containsPattern, prefixPattern, searchTerms } from "../shared/catalogue-search";
 import { purchaseStatuses } from "../shared/mobile";
-import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
+import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_EVENTS, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
@@ -2037,11 +2037,24 @@ export async function listUserActivity(input: {
   userId?: string;
   event?: UserActivityEvent;
   limit?: number;
+  from?: string;
+  before?: string;
+  afterId?: string;
 } = {}) {
   const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
   const filters = [eq(auditLog.entity, AUTH_ACTIVITY_ENTITY), gte(auditLog.createdAt, cutoff)];
   if (input.userId) filters.push(eq(auditLog.actorId, input.userId));
   if (input.event) filters.push(eq(auditLog.action, USER_ACTIVITY_ACTION_PREFIX + input.event));
+  else filters.push(inArray(auditLog.action, USER_ACTIVITY_EVENTS.map(event => USER_ACTIVITY_ACTION_PREFIX + event)));
+  if (input.from) filters.push(gte(auditLog.createdAt, new Date(input.from)));
+  if (input.before) filters.push(lt(auditLog.createdAt, new Date(input.before)));
+  // Resolve the cursor inside the same filtered scope. Use PostgreSQL's full
+  // timestamp precision and a unique ID tie-breaker; no offset or client IP data.
+  if (input.afterId) {
+    const cursor = db.select({ createdAt: auditLog.createdAt, id: auditLog.id })
+      .from(auditLog).where(and(...filters, eq(auditLog.id, input.afterId))).limit(1);
+    filters.push(sql`(${auditLog.createdAt}, ${auditLog.id}) < ${cursor}`);
+  }
   const rows = await db.select({
     id: auditLog.id,
     createdAt: auditLog.createdAt,
@@ -2050,7 +2063,7 @@ export async function listUserActivity(input: {
     action: auditLog.action,
     after: auditLog.after,
   }).from(auditLog).where(and(...filters))
-    .orderBy(desc(auditLog.createdAt)).limit(Math.min(input.limit ?? 100, 200));
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id)).limit(Math.min(input.limit ?? 100, 201));
   return rows.flatMap((row) => {
     const event = userActivityEventFromAction(row.action);
     if (!event) return [];
