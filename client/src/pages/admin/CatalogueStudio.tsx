@@ -25,6 +25,21 @@ const field="block w-full rounded-md border border-white/20 bg-slate-950 px-3 py
 const api=trpc.catalogueStudio;
 type Mode="photo"|"label";
 
+// Messages d'échec de l'atelier photo, dans les trois langues de travail.
+const failCopy={
+ fr:{permission:"Action refusée : votre compte n’a pas les droits pour cette opération. Aucune photo n’a été publiée.",provider:"Le fournisseur d’images est momentanément indisponible. La photo d’origine est conservée : réessayez plus tard."},
+ tr:{permission:"İşlem reddedildi: hesabınızın bu işlem için yetkisi yok. Hiçbir fotoğraf yayımlanmadı.",provider:"Görsel sağlayıcısı geçici olarak kullanılamıyor. Orijinal fotoğraf korunuyor: daha sonra tekrar deneyin."},
+ en:{permission:"Action refused: your account is not allowed to do this. No photo was published.",provider:"The image provider is temporarily unavailable. The original photo is kept: try again later."},
+} as const;
+const providerError=(e:unknown)=>{
+ const error=e as {data?:{code?:string;httpStatus?:number};message?:string}|null|undefined;
+ return error?.data?.code==="BAD_GATEWAY"||error?.data?.httpStatus===502||error?.message==="CATALOGUE_PREVIEW_UNAVAILABLE";
+};
+const deniedError=(e:unknown)=>{
+ const error=e as {data?:{code?:string;httpStatus?:number}|null;message?:string}|null|undefined;
+ return error?.data?.code==="FORBIDDEN"||error?.data?.code==="UNAUTHORIZED"||error?.data?.httpStatus===401||error?.data?.httpStatus===403;
+};
+
 export function StudioButtons(){
  const {locale}=useI18n(), m=messages[locale];
  const [mode,open]=useState<Mode|null>(null);
@@ -56,6 +71,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  const archive=api.labels.useQuery(undefined,{enabled:!isPhoto,retry:false});
  const save=api.saveLabel.useMutation(),style=api.layout.useMutation();
  const preview=api.prepare.useMutation({gcTime:0,retry:false}),publish=api.publish.useMutation({gcTime:0,retry:false});
+ const copy=failCopy[locale as keyof typeof failCopy]??failCopy.fr;
  const utils=trpc.useUtils();
  const [selected,setSelected]=useState<string[]>([]);
  const [draft,setDraft]=useState([fresh(),fresh()]);
@@ -69,7 +85,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  const groups=valid?info.data:byText&&term===ref1.trim()&&search.data?[{nsn:term,matches:search.data}]:undefined;
  const choices=groups?.map((g,i)=>g.matches.length===1&&g.matches[0].available?g.matches[0]:g.matches.find(r=>r.id===selected[i]&&r.available));
  const picked=choices?.[0];
- const ready=groups?.every((g,i)=>g.matches.length?!!choices?.[i]:!!draft[i].nameTr.trim()&&!!draft[i].nameFr.trim()&&!!draft[i].nameAr.trim());
+ const ready=!!groups?.length&&groups.every((g,i)=>g.matches.length?!!choices?.[i]:!!draft[i].nameTr.trim()&&!!draft[i].nameFr.trim()&&!!draft[i].nameAr.trim());
  function invalidate(clearNames=true){
    setApproved(false);setEdited("");setDone([]);setError("");setSuccess("");setLabel(null);
    if(clearNames){setSelected([]);setDraft([fresh(),fresh()])}
@@ -77,7 +93,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  async function run(task:()=>Promise<void>){
    if(busy)return;
    setError("");setSuccess("");setBusy(true);
-   try{await task()}catch{setError(m[24])}finally{setBusy(false)}
+   try{await task()}catch(e){setError(providerError(e)?copy.provider:deniedError(e)?copy.permission:m[24])}finally{setBusy(false)}
  }
  async function configure(remove:boolean){
    try{
@@ -102,7 +118,7 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
    preview.reset();
  }
  async function apply(){
-   if(!groups||!ready||!approved||!edited)return;
+   if(!groups?.length||!ready||!approved||!edited)return;
    const result=await publish.mutateAsync({approved:true,image:edited,items:groups.map((g,i)=>{
      const match=choices?.[i];
      return {...draft[i],nsn:g.nsn,id:match?.id??null};
@@ -160,11 +176,11 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
    </details>}
    {isPhoto&&ref1&&!valid&&<p className="text-amber-200">{m[25]}</p>}
    {((valid&&info.isFetching)||(byText&&search.isFetching))&&<p>{m[32]}…</p>}
-   {((valid&&info.error)||(byText&&search.error))&&<p role="alert">{m[24]}</p>}
+   {((valid&&info.error)||(byText&&search.error))&&<p role="alert">{deniedError((valid?info.error:search.error))?copy.permission:m[24]}</p>}
    {groups?.map((g,i)=><div key={g.nsn} className="rounded-lg border border-white/15 bg-black/10 p-3">
      <div className="flex flex-wrap items-center justify-between gap-2">
        <strong dir="ltr" className="font-mono text-sky-200">{g.nsn}</strong>
-       <span>{g.matches.length?(choices?.[i]?isPhoto?m[13]:"✓":m[34]):isPhoto?m[12]:m[35]}</span>
+       <span>{g.matches.length?(choices?.[i]?isPhoto?m[13]:"✓":isPhoto?(g.matches.length>1?m[23]:m[34]):m[34]):isPhoto?m[12]:m[35]}</span>
      </div>
      {g.matches.length>0?<div className="mt-2 flex flex-wrap items-center gap-3">
         {choices?.[i]?.imageKey&&<MagnifiedPhoto src={choices[i]?.imageKey??""} className="size-14 rounded bg-white object-contain" alt=""/>}
@@ -258,6 +274,6 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
     </details>}
    </div>
   </fieldset>
-  {(busy||error||success)&&<div role="status" className="sticky bottom-0 border-t border-white/15 bg-slate-900 p-4 text-center text-sky-100">{busy?"•••":error||success}</div>}
+  {(busy||error||success)&&<div role={error?"alert":"status"} className="sticky bottom-0 border-t border-white/15 bg-slate-900 p-4 text-center text-sky-100">{busy?"•••":error||success}</div>}
  </dialog>
 }
