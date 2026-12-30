@@ -185,6 +185,7 @@ administrateur », ou tester la cible super-administrateur en premier.
 Depuis la racine du dépôt (aucun chemin propre à une machine) :
 
 ```bash
+node node_modules/vitest/vitest.mjs run server/session-revocation-128.test.ts
 node node_modules/vitest/vitest.mjs run server/droits-roles.test.ts
 node node_modules/vitest/vitest.mjs run server/routers.test.ts
 node node_modules/typescript/bin/tsc --noEmit
@@ -192,6 +193,10 @@ node node_modules/typescript/bin/tsc --noEmit
 
 Résultats au 2026-12-29 : `server/droits-roles.test.ts` 20 tests verts,
 `server/routers.test.ts` 73 tests verts, `tsc --noEmit` sans erreur.
+
+Lot D (`server/session-revocation-128.test.ts`, commit `33a225c1`) : 10 tests
+verts, `tsc --noEmit` sans erreur. Décompte vérifié sur les trois fichiers
+ensemble : 105 tests verts (10 + 20 + 73), 3 fichiers, aucun échec.
 
 ## 8. Blocages
 
