@@ -16,7 +16,13 @@ describe("trusted login activity IP", () => {
 vi.mock("./_core/auth", () => {
   class AuthError extends Error {}
   return {
-    authProvider: () => ({ login: vi.fn(), logout: vi.fn(), getSession: vi.fn() }),
+    // `auth.login` enregistre l'événement d'activité avec l'identité renvoyée
+    // par le fournisseur : ce compte fictif est le seul compte utilisé ici.
+    authProvider: () => ({
+      login: vi.fn(async () => ({ id: "admin-1", email: "fixture@example.invalid", role: "admin" })),
+      logout: vi.fn(),
+      getSession: vi.fn(),
+    }),
     registerLocalUser: vi.fn(),
     AuthError,
     EmailTakenError: class EmailTakenError extends AuthError {},
@@ -170,6 +176,58 @@ it("restricts catalogue labels, photos and settings to authorized roles", async 
     await expect(studio.prepare({image:"A".repeat(80),codes:["2520010615766"],labels:false,mode:"ai"})).rejects.toMatchObject({code});
   }
   await expect(makeCaller(admin).catalogueStudio.configure({model:"gpt-image-2",remove:true})).rejects.toMatchObject({ code: "FORBIDDEN" });
+});
+
+// AZ #181 — l'en-tête x-forwarded-for est fourni par le client : il ne doit
+// être retenu que si le pair socket est exactement le proxy configuré, et
+// l'écriture du journal ne doit jamais conserver une adresse forgée.
+describe("activity journal IP", () => {
+  it("ignores a forged forwarded header: loopback, unset peer, spoofed peer or unusable configured value", () => {
+    const cases = [
+      ["192.0.2.2", "198.51.100.7", "192.0.2.2", "198.51.100.7"],
+      ["192.0.2.2", "not-an-ip", "192.0.2.2", null],
+      ["192.0.2.2", "198.51.100.7, 203.0.113.8", "192.0.2.2", null],
+      ["192.0.2.2", undefined, "192.0.2.2", null],
+      ["127.0.0.1", "198.51.100.7", "127.0.0.1", null],
+      ["::1", "198.51.100.7", "::1", null],
+      [undefined, "198.51.100.7", "192.0.2.2", null],
+      ["192.0.2.2", "198.51.100.7", "192.0.2.99", null],
+      ["192.0.2.2", "198.51.100.7", "192.0.2.0/24", null],
+      ["192.0.2.2", "198.51.100.7", "proxy.fixture.invalid", null],
+      ["192.0.2.2", "198.51.100.7", "", null],
+    ] as const;
+    for (const [peer, forwarded, configured, expected] of cases) {
+      expect(trustedActivityIp(peer, forwarded, configured)).toBe(expected);
+    }
+    // IPv6 littéral accepté seulement derrière le pair exact, jamais avec une zone.
+    expect(trustedActivityIp("2001:db8::2", "2001:db8::1", "2001:db8::2")).toBe("2001:db8::1");
+    expect(trustedActivityIp("2001:db8::2", "2001:db8::1%eth0", "2001:db8::2")).toBeNull();
+  });
+
+  it("writes a null address when the login comes from another peer, and the forwarded one from the configured proxy", async () => {
+    const db = await import("./db");
+    const previous = process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER;
+    process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER = "192.0.2.2";
+    const request = (peer: string) => ({
+      env: { incoming: { socket: { remoteAddress: peer, remoteFamily: "IPv4" } } },
+      req: { header: (name: string) => (name === "x-forwarded-for" ? "198.51.100.7" : undefined) },
+    });
+    try {
+      await makeCaller({ c: request("203.0.113.8") as never, db: {} as never, user: null })
+        .auth.login({ email: "fixture@example.invalid", password: "fixture-password" });
+      expect(db.recordUserActivity).toHaveBeenLastCalledWith({
+        event: "login", userId: "admin-1", email: "fixture@example.invalid", ip: null,
+      });
+      await makeCaller({ c: request("192.0.2.2") as never, db: {} as never, user: null })
+        .auth.login({ email: "fixture@example.invalid", password: "fixture-password" });
+      expect(db.recordUserActivity).toHaveBeenLastCalledWith({
+        event: "login", userId: "admin-1", email: "fixture@example.invalid", ip: "198.51.100.7",
+      });
+    } finally {
+      if (previous === undefined) delete process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER;
+      else process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER = previous;
+    }
+  });
 });
 
 it("reads public version metadata only for authenticated administrators", async () => {
