@@ -247,7 +247,12 @@ bool clientOfferAwaitingDecision(Map<String, dynamic> dossier) {
 String _fmtDate(dynamic value) {
   if (value == null) return '—';
   try {
-    final date = DateTime.parse(value.toString()).toLocal();
+    final text = value.toString();
+    // Les champs API date-only sont calendaires ; appliquer le fuseau local
+    // pourrait les décaler d’un jour. Les horodatages restent localisés.
+    final date = text.contains('T')
+        ? DateTime.parse(text).toLocal()
+        : DateTime.parse(text);
     return '${_two(date.day)}/${_two(date.month)}/${date.year}';
   } catch (_) {
     return value.toString();
@@ -941,8 +946,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               Text('${c['delivered']} : ${line['deliveredQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
               if (!cancelled)
                 Text('${c['awaitingDelivery']} : ${quantity > received ? quantity - received : 0}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['targetDate']} : ${line['targetDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['actualDate']} : ${line['actualDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text('${c['targetDate']} : ${line['targetDate'] != null ? _fmtDate(line['targetDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text('${c['actualDate']} : ${line['actualDate'] != null ? _fmtDate(line['actualDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
             ],
           ),
           const SizedBox(height: 6),
@@ -973,7 +978,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${change['previousDate'] ?? '—'} → ${change['newDate'] ?? '—'}',
+                  '${change['previousDate'] != null ? _fmtDate(change['previousDate']) : '—'} → '
+                  '${change['newDate'] != null ? _fmtDate(change['newDate']) : '—'}',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
                 ),
                 if (change['customerMessage'] != null &&

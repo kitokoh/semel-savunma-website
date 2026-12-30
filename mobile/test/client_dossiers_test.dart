@@ -274,7 +274,8 @@ void main() {
 
     expect(find.text('DOS-2026-ABC123'), findsWidgets);
     expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
-    expect(find.textContaining('2099-12-31'), findsOneWidget);
+    expect(find.textContaining('31/12/2099'), findsOneWidget);
+    expect(find.textContaining('2099-12-31'), findsNothing);
     expect(find.textContaining('25.00 EUR'), findsWidgets);
     expect(find.text('Accepter l’offre'), findsOneWidget);
     expect(find.text('Demander une révision'), findsOneWidget);
@@ -365,7 +366,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Délai fournisseur ajusté.'), 180, scrollable: find.byType(Scrollable).first);
     expect(find.text('Contrôle qualité'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.text('2026-12-01 → 2026-12-20'),
+      find.text('01/12/2026 → 20/12/2026'),
       180,
       scrollable: find.byType(Scrollable).first,
     );
@@ -627,6 +628,19 @@ void main() {
       'path': 'commercialFlow.acceptMine',
       'input': {'offerId': 'offer-2'},
     });
+  });
+
+  testWidgets('date-only offer validity remains on its calendar day', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    final offer = (api.dossier!['offers'] as List).first as Map<String, dynamic>;
+    offer['validUntil'] = '2027-01-15';
+    await open(tester, api);
+
+    expect(find.textContaining('15/01/2027'), findsWidgets);
+    expect(find.textContaining('2027-01-15'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a new offer resets the open panel and the typed decision', (
