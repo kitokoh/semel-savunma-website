@@ -45,14 +45,40 @@ Commande de recette :
 python -B scripts/test-prepare-webmail-team-caddy-route.py
 ```
 
-Résultat : **17 tests, OK** (les 6 tests d'origine + 11 tests de la recette BB).
+Résultat : **18 tests, OK** (les 6 tests d'origine + 12 tests de la recette BB ;
+`test_lecture_fichier_proprietaire_si_posix` est ignoré sur Windows, exécuté sur
+Linux).
+
+## 2.1 Bac Linux simulé (conteneur `python:3.12-alpine`, réseau coupé)
+
+Pour couvrir `read_owned()` et `run()`, la recette a été relancée dans un
+conteneur Linux éphémère sans réseau (`docker run --rm --network none`), avec
+les fichiers du dépôt montés en lecture seule. Le conteneur est jeté à la fin,
+aucun volume ne survit, aucune configuration réelle n'est touchée.
+
+| # | Scénario (bac Linux) | Constat |
+|---|---|---|
+| 13 | `read_owned()` fichier root, mode exact 0644 | **conforme** : contenu lu, taille bornée respectée |
+| 14 | `read_owned()` mauvais mode, taille dépassée, lien symbolique, fichier d'un autre uid | **conforme** : `unsafe file identity` / `unexpected resolved file` |
+| 15 | `run()` marqueur absent | **conforme** : `Webmail preservation not opted in; release left unchanged.` |
+| 16 | `run()` chemin release valide (Linux) | **conforme** : le motif correspond, la fonction s'arrête au contrôle du marqueur |
+| 17 | `run()` prérequis complets (marqueur, source, sockets Unix, release non active) | **conforme** : bloc approuvé écrit, `FALLBACK` retiré, base conservée |
+| 18 | `run()` exécution répétée | **conforme** : `Previously approved SEMEL webmail routes present in release; unchanged.` |
+| 19 | `run()` retour version précédente puis réapplication | **conforme** : octets identiques au premier passage |
+| 20 | `run()` release active (`/opt/semel/current` pointe dessus) | **conforme** : `refusing an active release file`, fichier intact |
+| 21 | `run()` dossier marqueur 0777, marqueur 0644, socket absent, release 0666 | **conforme** : quatre refus distincts, aucun fichier modifié |
+
+Dans ce bac, `policy_ok()` n'a pas pu être exercé : le module `yaml` n'est pas
+installé dans l'image `python:3.12-alpine` et le réseau était coupé. La
+politique reste couverte par les tests 11 et 12 sur le poste Windows, qui
+fournit `PyYAML`. Le chemin `/opt/semel/...` et les sockets du bac sont créés
+dans le conteneur jetable, jamais sur le poste.
 
 ## 3. Limites de la recette
 
-1. **Poste Windows** : `os.geteuid` et `os.O_NOFOLLOW` n'existent
-   pas sous Windows ; `read_owned()` et la branche « marqueur présent » de
-   `run()` ne peuvent donc pas être exercées ici. Elles ne sont couvertes que
-   par la revue du code. La recette s'arrête avant toute lecture réelle.
+1. **Poste Windows** : `os.geteuid` et `os.O_NOFOLLOW` n'existent pas sous
+   Windows ; `read_owned()` et la branche « marqueur présent » de `run()` y sont
+   ignorées et n'ont été exercées que dans le bac Linux du §2.1.
 2. **Chemin de release** : sur Windows, `Path("/opt/semel/...")` réécrit les
    séparateurs en `\`, le motif de `run()` ne correspond plus et la fonction
    lève `ValueError` avant le contrôle du marqueur. Ce comportement est
@@ -60,11 +86,12 @@ Résultat : **17 tests, OK** (les 6 tests d'origine + 11 tests de la recette BB)
 3. **Pas de validation syntaxique Caddy** : l'outil ne fait qu'une
    transformation de texte. Aucun binaire `caddy` n'est installé sur ce poste
    (`command -v caddy` vide) ; la validité syntaxique du fichier produit n'est
-   donc pas prouvée, seulement sa structure (blocs, marqueurs, garde-cadre).
-4. **Pas de vérification réseau ni de production** : aucun socket, aucun
-   `systemctl`, aucun volume Docker, aucune requête HTTP ; les prérequis
-   (`semel-webmail-team`, `semel-webmail-https-beta-03`, sockets privés,
-   `/opt/semel/current`) ne sont pas observés ici.
+   donc pas prouvée, seulement sa structure (blocs, marqueurs, garde-cadre,
+   accolades équilibrées).
+4. **Pas de vérification réseau ni de production** : aucun `systemctl` réel,
+   aucune requête HTTP ; les services `semel-webmail-team` et
+   `semel-webmail-https-beta-03` ne sont pas observés. Les sockets du bac Linux
+   sont des sockets Unix fictifs créés dans le conteneur jetable.
 5. **Écriture atomique simulée** : la recette reproduit le motif
    `mkstemp` + `os.replace` de `run()` dans un dossier temporaire, mais ne
    teste pas les échecs disque (Espace insuffisant, `fsync`, permissions).
@@ -76,6 +103,8 @@ Résultat : **17 tests, OK** (les 6 tests d'origine + 11 tests de la recette BB)
    constante du script ; la recette la remplace par le hachage de la source
    fictive de test. Le hachage de la source réellement approuvée en production
    reste à confirmer côté VDS.
+8. **`policy_ok()` non exercé dans le bac Linux** : `PyYAML` absent de
+   l'image et réseau coupé ; il ne l'a été que sur Windows (§2).
 
 ## 4. Blocages
 
