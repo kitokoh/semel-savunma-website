@@ -541,14 +541,10 @@ describe("#189 · variantes d'écriture du NSN", () => {
     );
   });
 
-  it("un NSN stocké avec des espaces ne se retrouve qu'avec sa forme littérale", async () => {
-    // LIMITE CONSTATÉE (non corrigée, hors périmètre « recherche seulement » :
-    // il faudrait écrire dans la table) : searchTerms ne fabrique que la forme
-    // par tirets, jamais la forme par espaces. La saisie littérale passe ;
-    // la forme à tirets ne rejoint pas « 3020 01 022 8276 ».
+  it("retrouve aussi les références stockées avec des espaces", async () => {
     expect(await codesFor("3020 01 022 8276")).toContain("AB-3020-0001");
-    expect(await codesFor("3020-01-022-8276")).not.toContain("AB-3020-0001");
-    expect(await codesFor("3020010228276")).not.toContain("AB-3020-0001");
+    expect(await codesFor("3020-01-022-8276")).toContain("AB-3020-0001");
+    expect(await codesFor("3020010228276")).toContain("AB-3020-0001");
   });
 
   it("une saisie de moins de 4 chiffres ne fabrique pas de forme groupée", async () => {
@@ -630,14 +626,19 @@ describe("#189 · ouverture de la fiche exacte", () => {
     expect(parNsn?.product.code).toBe("AB-2530-0001");
   });
 
-  it("le détail par NSN à tirets ne résout pas un NSN stocké sans tirets (limite constatée)", async () => {
-    // getProductByCode compare le code à la lettre : une fiche dont le NSN est
-    // stocké « 2530014127788 » n'est pas retrouvée par « 2530-01-412-7788 ».
-    // La recherche, elle, la retrouve : la fiche ouverte depuis le résultat
-    // passe par le code stock, pas par cette saisie.
-    // Constat documenté dans docs/recette-AB-189.md, non corrigé ici.
-    expect(await codesFor("2530-01-412-7788")).toContain("AB-2530-0001");
-    expect(await caller().products.detail({ code: "2530-01-412-7788" })).toBeNull();
+  it.each([
+    ["2530-01-412-7788", "AB-2530-0001"],
+    ["2530 01 412 7788", "AB-2530-0001"],
+    ["3020010228276", "AB-3020-0001"],
+    ["3020-01-022-8276", "AB-3020-0001"],
+  ])("recherche et détail concordent pour %s", async (code, expected) => {
+    expect(await codesFor(code)).toContain(expected);
+    expect((await caller().products.detail({ code }))?.product.code).toBe(expected);
+  });
+
+  it("un NSN reformatté ambigu ou incomplet ne choisit pas une variante", async () => {
+    expect(await caller().products.detail({ code: "5945007687083" })).toBeNull();
+    expect(await caller().products.detail({ code: "302001022" })).toBeNull();
   });
 
   it("le détail par code stock ouvre la fiche attendue", async () => {

@@ -40,7 +40,7 @@ Données fictives du test (aucune valeur réelle) :
 | `5945 00 768 7083`, `5945007687083`, `5945-007687083`, `5945--00--768--7083` | les deux fiches actives | **vérifié** |
 | `2530-01-412-7788` et `2530014127788` (fiche stockée sans tirets) | `AB-2530-0001` | **vérifié** |
 | `5945 00 768 7083` (saisie avec espaces vers fiche à tirets) | les deux fiches actives | **vérifié** |
-| `3020-01-022-8276` ou `3020010228276` (fiche dont le NSN est stocké **avec des espaces**) | — | **limite constatée** : seule la saisie littérale `3020 01 022 8276` trouve la fiche. `searchTerms` ne fabrique que la forme par tirets, jamais la forme par espaces. |
+| `3020-01-022-8276` ou `3020010228276` (NSN enregistré avec des espaces) | `AB-3020-0001` | **corrigé en revue et testé en mémoire** |
 | `594` (moins de 4 chiffres) | pas d'élargissement : `searchTerms("594")` = `["594"]` | **vérifié** |
 
 ### 2.2 Référence partielle et casse
@@ -74,7 +74,8 @@ Données fictives du test (aucune valeur réelle) :
 | NSN exact tel que stocké `2530014127788` | `AB-2530-0001` | **vérifié** |
 | NSN à tirets `5945-00-768-7083` (collision) | une seule fiche active, jamais la désactivée | **vérifié** |
 | code stock d'une fiche désactivée `STK-0005` | `null` | **vérifié** |
-| NSN à tirets `2530-01-412-7788` d'une fiche stockée **sans tirets** | `null` | **limite constatée** : `getProductByCode` compare à la lettre. La recherche, elle, retrouve la fiche ; l'ouverture depuis un résultat passe par le code stock. |
+| NSN à tirets `2530-01-412-7788` enregistré sans tirets | `AB-2530-0001` | **corrigé en revue et testé en mémoire** |
+| NSN sans correspondance littérale et plusieurs variantes actives | aucune ouverture automatique | **vérifié en mémoire** |
 
 ### 2.6 Produits masqués et prix privés
 
@@ -108,21 +109,15 @@ Conséquence : **aucune modification de code applicatif**. Le périmètre
    n'est pas exercé ici ; il l'est par les tests existants
    (`server/_core/db.test.ts` ouvrant une vraie base) que cette recette ne
    relance pas (Docker interdit sur ce poste).
-2. **NSN stocké avec des espaces** : une saisie groupée par tirets ou en
-   chiffres seuls ne retrouve pas une fiche dont le NSN est stocké
-   « 3020 01 022 8276 ». Corriger demanderait soit d'écrire dans la table
-   (hors périmètre), soit d'ajouter une forme par espaces dans
-   `searchTerms` (fonction partagée, hors « recherche seulement »).
-3. **Détail par NSN à tirets d'une fiche stockée sans tirets** :
-   `getProductByCode` ne normalise pas le NSN ; `products.detail` renvoie
-   `null` pour `2530-01-412-7788` alors que la recherche retrouve la fiche.
-   Non corrigé (hors périmètre « recherche seulement »).
-4. **Composant d'interface** : `GlobalProductSearch` et son test existant
+2. Le scénario PostgreSQL de `scripts/test-catalogue-search.mjs` inclut
+   désormais les variantes avec espaces, l'exclusion des inactifs et le cas
+   ambigu. Son exécution sur base jetable reste à confirmer.
+3. **Composant d'interface** : `GlobalProductSearch` et son test existant
    (`client/src/components/GlobalProductSearch.test.tsx`) sont exécutés et
    verts, mais la recette ne fait pas de rendu navigateur réel (pas de
    clic, pas de saisie réelle) : la vérification d'interface est statique
    (rendu serveur) et non un parcours cliqué.
-5. **Recherche `products.search`** (résultats actifs, sans pagination) :
+4. **Recherche `products.search`** (résultats actifs, sans pagination) :
    couverte par le même `catalogueMatch` que la recherche globale ; elle
    n'est pas testée séparément ici.
 
@@ -133,8 +128,9 @@ node node_modules/vitest/vitest.mjs run server/search-nsn.test.ts \
   shared/catalogue-search.test.ts client/src/components/GlobalProductSearch.test.tsx
 ```
 
-Résultat : **3 fichiers, 42 tests, 42 réussis** (28 pour `search-nsn.test.ts`,
-5 pour `catalogue-search.test.ts`, 9 pour `GlobalProductSearch.test.tsx`).
+La revue du 30 décembre a validé **46 tests** dans ces trois fichiers
+(32 pour `search-nsn.test.ts`, 4 pour `catalogue-search.test.ts` et
+10 pour `GlobalProductSearch.test.tsx`).
 
 Vitest est lancé via `node node_modules/vitest/vitest.mjs` car `npx vitest`
 ne résout pas le binaire dans cette copie partielle (dépendances partagées en

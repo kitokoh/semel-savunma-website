@@ -563,6 +563,16 @@ export async function getProductByCode(code: string) {
     .limit(1);
   if (row) return attachPublicPrice(detailPhotos(describeProduct(row)));
 
+  // Ne jamais sélectionner une variante au hasard pour un NSN reformatté.
+  // La résolution littérale ci-dessus conserve la priorité des codes existants.
+  if (/^(?:\d{13}|\d{4}[-\s]+\d{2}[-\s]+\d{3}[-\s]+\d{4})$/.test(code.trim())) {
+    const candidates = await db.select().from(products)
+      .where(and(eq(products.active, true), or(...searchTerms(code).map(value => eq(products.nsn, value)))))
+      .limit(2);
+    if (candidates.length !== 1) return null;
+    return attachPublicPrice(detailPhotos(describeProduct(candidates[0])));
+  }
+
   // Adresses d'origine : le site publiait `/urun/<nom-du-produit>-nsn-<NSN>`
   // (ex. `muhafaza-ve-vana-grubu-nsn-1015-00-566-3825`). On extrait le NSN du
   // slug pour que ces 2 700+ liens historiques continuent de résoudre.
