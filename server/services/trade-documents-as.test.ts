@@ -6,9 +6,10 @@
 // des aplats JPEG générés localement : AUCUN cachet réel n'est utilisé.
 //
 // Contrôles :
-//  1. proforma et facture commerciale : pagination (constatée : 4 pages avec
-//     27 lignes, voir §5.1), pays vendeur et acheteur, devise, totaux
-//     (sous-total + transport + taxe = total) ;
+//  1. proforma et facture commerciale : pagination (4 pages avec 27 lignes ;
+//     depuis le lot AX les totaux suivent la dernière ligne en page 3 et la
+//     page 4 porte les panneaux et le signataire), pays vendeur et acheteur,
+//     devise, totaux (sous-total + transport + taxe = total) ;
 //  2. liste de colisage : pagination, pays, aucun prix ni devise ;
 //  3. cachet désactivé : aucun bloc marque, aucune mention « Signataire
 //     habilité », PDF plus léger que la version signée ;
@@ -214,11 +215,12 @@ const estimatedWidth = (b: Extract<Block, { t: "text" }>) => b.text.length * b.s
 
 // ── 1. Pagination, pays, devise, totaux ─────────────────────────────────────
 describe("#200 AS · commande fictive sur trois pages", () => {
-  it("la proforma paginée : trois pages de lignes et la quatrième porte le total et le signataire", () => {
+  it("la proforma paginée : trois pages de lignes et la quatrième porte les panneaux et le signataire", () => {
     const pages = buildInvoicePages(proforma);
-    // Écart documenté (§5.1 de docs/recette-AS-200.md) : avec 27 lignes, le
-    // moteur produit 4 pages ; le total et le bloc signataire tombent seuls
-    // sur la page 4. Les pieds de page se numérotent sur le total réel.
+    // Lot AX : les 27 lignes tiennent sur les pages 1 à 3 et les totaux
+    // suivent la dernière ligne sur la page 3 ; la page 4 ne porte plus que
+    // les panneaux pays/banque et le signataire. Les pieds de page se
+    // numérotent sur le total réel.
     expect(pages).toHaveLength(4);
     const footers = pages.map((p) => textBlocks(p).filter((b) => b.y === 783).map((b) => b.text));
     expect(footers).toEqual([
@@ -255,27 +257,27 @@ describe("#200 AS · commande fictive sur trois pages", () => {
     expect(text).not.toMatch(/Prix unitaire|Sous-total|Devise/);
   });
 
-  it("les totaux, les panneaux pays/banque et le signataire tombent sur la page 4 (constat)", () => {
-    // Défaut de pagination §5.1 : le tableau occupe les pages 1 à 3 et le
-    // moteur ne peut plus placer les totaux sur la page 3. Ils s'affichent
-    // seuls sur la page 4, avec les panneaux et le signataire.
+  it("les totaux tombent sur la page 3, les panneaux pays/banque et le signataire sur la page 4 (lot AX)", () => {
+    // Lot AX : le tableau tient désormais en trois pages (7, 11 puis 9 lignes
+    // avec les désignations sur deux lignes) et les totaux suivent la 27e
+    // ligne sur la page 3. Les panneaux et le signataire restent en page 4.
     const pages = buildInvoicePages(proforma);
     const totalQty = lines.reduce((n, l) => n + l.quantity, 0);
     const onPage = (n: number) => textBlocks(pages[n]).map((b) => b.text);
-    for (const n of [0, 1, 2]) {
+    for (const n of [0, 1]) {
       expect(onPage(n)).not.toContain(`Total des articles   ${totalQty}`);
       expect(onPage(n)).not.toContain("Devise   EUR");
       // « Sous-total » est aussi l'en-tête d'une colonne du tableau : ici il
       // n'apparaît pas comme libellé de montant (aucune ligne à y=146).
       expect(textBlocks(pages[n]).some((b) => b.text === "Sous-total" && b.y === 146)).toBe(false);
     }
-    expect(onPage(3)).toContain(`Total des articles   ${totalQty}`);
-    expect(onPage(3)).toContain("Devise   EUR");
-    expect(onPage(3)).toContain("Sous-total");
-    expect(onPage(3)).toContain("Transport");
-    expect(onPage(3)).toContain("Taxe");
-    expect(onPage(3)).toContain("Total");
-    expect(onPage(3)).toContain(`${totals.total} EUR`);
+    expect(onPage(2)).toContain(`Total des articles   ${totalQty}`);
+    expect(onPage(2)).toContain("Devise   EUR");
+    expect(onPage(2)).toContain("Sous-total");
+    expect(onPage(2)).toContain("Transport");
+    expect(onPage(2)).toContain("Taxe");
+    expect(onPage(2)).toContain("Total");
+    expect(onPage(2)).toContain(`${totals.total} EUR`);
     // Panneaux pays et banque : page 4 uniquement.
     for (const n of [0, 1, 2]) {
       expect(onPage(n)).not.toContain("Pays d’origine · Türkiye");

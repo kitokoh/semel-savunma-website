@@ -359,25 +359,61 @@ describe("#200 AX · proforma, facture commerciale et colisage en TR, EN, FR, AR
     expect(text).not.toContain("Pays d’origine · Türkiye");
   });
 
-  it("constat de pagination : 27 lignes → 4 pages pour proforma et facture, 3 pour le colisage", () => {
-    // Mesuré sur ce jeu fictif (27 lignes, désignations sur deux lignes).
-    expect(buildInvoicePages(proforma)).toHaveLength(4);
-    expect(buildInvoicePages(commercialInvoice)).toHaveLength(4);
-    expect(buildPackingListPages(packingData)).toHaveLength(3);
-    // Le colisage place ses 27 lignes en DEUX pages de tableau (13 puis 14) ;
-    // la page 3 ne porte que le panneau pays/adresse, sans aucune ligne.
-    // Corps mesuré hors pied de page (y >= 760).
+  it("pagination après correction : totaux et signataire sur la page 3, page 4 sans aucune ligne", () => {
+    // 27 lignes, désignations sur deux lignes : 7 puis 11 puis 9 lignes.
+    const pro = buildInvoicePages(proforma);
+    const inv = buildInvoicePages(commercialInvoice);
+    expect(pro).toHaveLength(4);
+    expect(inv).toHaveLength(4);
+    const codesOn = (pages: Block[][], i: number) =>
+      textBlocks(pages[i]).filter((b) => b.text.startsWith("AX-FIC-")).map((b) => b.text);
+    for (const pages of [pro, inv]) {
+      expect(codesOn(pages, 0)).toHaveLength(7);
+      expect(codesOn(pages, 1)).toHaveLength(11);
+      expect(codesOn(pages, 2)).toHaveLength(9);
+      expect([...codesOn(pages, 0), ...codesOn(pages, 1), ...codesOn(pages, 2)]).toEqual(
+        lines.map((l) => l.productCode),
+      );
+      // La 27e ligne et les totaux sont sur la page 3.
+      expect(codesOn(pages, 2).at(-1)).toBe(lines[26].productCode);
+      const p3 = textBlocks(pages[2]).map((b) => b.text);
+      expect(p3).toContain("Total des articles   111");
+      expect(p3).toContain("Devise   EUR");
+      expect(p3).toContain("Sous-total");
+      expect(p3).toContain("Total");
+      expect(p3).toContain(`${pages === pro ? totals.total : commercialInvoice.totalAmount} EUR`);
+      // Aucune ligne, aucun total sur la page 4 : panneaux + signataire seuls.
+      expect(codesOn(pages, 3)).toHaveLength(0);
+      const p4 = textBlocks(pages[3]).map((b) => b.text);
+      expect(p4).not.toContain("Total des articles   111");
+      expect(p4).not.toContain("Devise   EUR");
+    }
+    // Le colisage : 27 lignes en deux pages (12 puis 15), page 3 sans ligne.
     const packPages = buildPackingListPages(packingData);
-    const codesOn = (i: number) =>
-      textBlocks(packPages[i]).filter((b) => b.text.startsWith("AX-FIC-")).map((b) => b.text);
-    // Répartition constatée sur ce jeu fictif : 12 puis 15 lignes.
-    expect(codesOn(0)).toHaveLength(12);
-    expect(codesOn(1)).toHaveLength(15);
-    expect([...codesOn(0), ...codesOn(1)]).toEqual(lines.map((l) => l.productCode));
-    expect(codesOn(1).at(-1)).toBe(lines[26].productCode);
-    expect(codesOn(2)).toEqual([]);
+    expect(packPages).toHaveLength(3);
+    expect(codesOn(packPages, 0)).toHaveLength(12);
+    expect(codesOn(packPages, 1)).toHaveLength(15);
+    expect([...codesOn(packPages, 0), ...codesOn(packPages, 1)]).toEqual(lines.map((l) => l.productCode));
+    expect(codesOn(packPages, 1).at(-1)).toBe(lines[26].productCode);
+    expect(codesOn(packPages, 2)).toEqual([]);
     const body = textBlocks(packPages[2]).filter((b) => b.y < 760);
     expect(Math.max(...body.map((b) => b.y))).toBeLessThan(400);
+  });
+
+  it("page de continuation : en-tête réduit (bandeau, titre, numéro), sans ligne de dates", () => {
+    const pages = buildInvoicePages(proforma);
+    for (const i of [1, 2, 3]) {
+      const texts = textBlocks(pages[i]).map((b) => b.text);
+      expect(texts).toContain("SEMEL");
+      expect(texts).toContain("FACTURE PROFORMA");
+      expect(texts).toContain(reference);
+      // La ligne de dates n'est imprimée que sur la première page.
+      expect(texts.some((t) => t.startsWith("Date   "))).toBe(false);
+      expect(texts.some((t) => t.startsWith("Commande   "))).toBe(false);
+    }
+    const first = textBlocks(pages[0]).map((b) => b.text);
+    expect(first.some((t) => t.startsWith("Date   "))).toBe(true);
+    expect(first.some((t) => t.startsWith("Commande   "))).toBe(true);
   });
 
   it("la facture commerciale porte sa taxe, la proforma non : totaux recalculés en centimes", () => {

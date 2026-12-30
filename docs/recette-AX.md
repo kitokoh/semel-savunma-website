@@ -18,7 +18,15 @@ aucun envoi, aucun accès base ni production, aucun PDF dans Git.
 | `server/services/trade-render-ax.test.ts` | 26 contrôles (rendu réel + texte relu du PDF), aperçus écrits hors dépôt |
 | `docs/recette-AX.md` | cette fiche |
 
-Aucun service, aucun schéma, aucun fichier partagé n'est modifié.
+**Suivi (2e commit du lot)** : la pagination a été corrigée dans
+`server/services/invoice-pdf.ts` (en-tête réduit sur les pages de continuation,
+tableau qui ne coupe plus une ligne, `reserve()` qui évite d'empiler une page
+vide). Constats §5.2 et §5.3 ci-dessous **levés** : les totaux suivent la 27e
+ligne sur la page 3, la page 4 ne porte plus que les panneaux et le signataire.
+Voir §8.
+
+Aucun service, aucun schéma, aucun fichier partagé n'est modifié (hors la
+correction de pagination du §8).
 Fichiers lus (non modifiés) : `server/services/invoice-pdf.ts`,
 `server/services/packing-list.ts`, `server/services/trade-profile.ts`,
 `server/services/commercial-flow.ts`, `shared/documentCopy.ts`,
@@ -55,9 +63,14 @@ et deux variantes sans cachet / sans marque).
 
 | Document | Pages (27 lignes) | Lignes par page | Dernière page |
 | --- | --- | --- | --- |
-| Proforma `PF-AX-2026-0001` | **4** | 7 / 10 / 10 | totaux + panneaux + signataire A |
-| Facture commerciale `FAC-AX-2026-0001` | **4** | 7 / 10 / 10 | totaux + panneaux + signataire B |
+| Proforma `PF-AX-2026-0001` | **4** | 7 / 11 / 9 | totaux + panneaux + signataire A |
+| Facture commerciale `FAC-AX-2026-0001` | **4** | 7 / 11 / 9 | totaux + panneaux + signataire B |
 | Liste de colisage `PL-AX-2026-0001` | **3** | 12 / 15 / — | panneau pays/adresse, **aucune ligne** |
+
+Après correction (§8) : la 27e ligne et les totaux sont sur la **page 3** de la
+proforma et de la facture ; la page 4 ne porte plus que les panneaux
+pays/banque et le bloc signataire. Le colisage garde 12 puis 15 lignes et une
+page 3 sans ligne (panneau pays/adresse seul, corps jusqu'à y≈213).
 
 - **En-tête répété sur chaque page** : bandeau SEMEL, titre et numéro
   réimprimés en haut de chaque page (proforma et facture : 4 pages ; colisage :
@@ -123,8 +136,8 @@ et deux variantes sans cachet / sans marque).
 
 | Commande | Fichiers | Tests |
 | --- | --- | --- |
-| `node node_modules/vitest/vitest.mjs run server/services/trade-render-ax.test.ts` | 1 | **26 passés** |
-| + `trade-documents-as`, `trade-documents-v`, `invoice-pdf`, `invoice-pdf-pays`, `trade-documents`, `quote-pdf-81`, `document-validity` | 8 | **107 passés, 3 sautés** |
+| `node node_modules/vitest/vitest.mjs run server/services/trade-render-ax.test.ts` | 1 | **27 passés** |
+| + `trade-documents-as`, `trade-documents-v`, `invoice-pdf`, `invoice-pdf-pays`, `trade-documents`, `quote-pdf-81`, `document-validity`, `order-pdf-import`, `commercial-flow` | 10 | **137 passés, 3 sautés** |
 | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` | — | **0 erreur** |
 
 Les 3 tests sautés sont les scénarios PostgreSQL conditionnés par
@@ -146,14 +159,16 @@ aucune réinstallation.
    ligne n'est pas dans le bon ordre de lecture. Constaté par test
    (`#200 AX · constat arabe`), aucune correction ici.
 2. **Pagination : totaux et signataire rejetés sur une page 4 peu remplie** —
-   proforma et facture : pages 1 à 3 = lignes seules, page 4 = totaux,
-   panneaux pays/banque et bloc signataire (hauteur utile ≈ 390–410 pt sur
-   842). Avec 27 lignes le moteur produit **4 pages** ; la page 4 est à moitié
-   vide. Même constat que le lot AS (§5.1 de `docs/recette-AS-200.md`).
-3. **Colisage : page 3 sans aucune ligne** — les 27 lignes tiennent en deux
-   pages (12 puis 15) et la page 3 ne porte que le panneau pays + l'adresse du
-   vendeur (corps jusqu'à y≈232). La page est presque blanche ; le document
-   « trois pages » n'est donc pas non plus tenu pour le colisage.
+   *(levé au §8)* proforma et facture : pages 1 à 3 = lignes seules, page 4 =
+   totaux, panneaux pays/banque et bloc signataire. Avec 27 lignes le moteur
+   produit **4 pages** ; la page 4 est à moitié vide. Même constat que le lot
+   AS (§5.1 de `docs/recette-AS-200.md`). Corrigé : totaux en page 3, page 4 =
+   panneaux + signataire.
+3. **Colisage : page 3 sans aucune ligne** — *(inchangé)* les 27 lignes
+   tiennent en deux pages (12 puis 15) et la page 3 ne porte que le panneau
+   pays + l'adresse du vendeur (corps jusqu'à y≈213). La page est presque
+   blanche ; le document « trois pages » n'est pas tenu pour le colisage
+   (aucune ligne ne peut être ajoutée sans déborder la page 2).
 4. **En-tête répété sur chaque page** — le bandeau SEMEL, le titre et le numéro
    occupent ≈ 110 pt en haut de chaque page (choix du moteur) et contribuent au
    report des totaux en page 4.
@@ -205,3 +220,39 @@ node node_modules/vitest/vitest.mjs run \
   server/services/document-validity.test.ts
 node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
 ```
+
+## 8. Correction de pagination (2e commit du lot)
+
+Modifié : `server/services/invoice-pdf.ts` (moteur partagé par les trois
+documents), `server/services/trade-documents-as.test.ts` (constats de
+pagination du lot AS mis à jour) et `server/services/trade-render-ax.test.ts`
+(27 contrôles).
+
+Trois changements dans `buildInvoicePages` :
+
+1. **Page de continuation** (`start()`, `continuation = pages.length > 0`) :
+   bandeau SEMEL, logo, titre et numéro restent imprimés sur chaque page, mais
+   la ligne de dates (date, commande, validité) n'est imprimée que sur la
+   première page ; `y` repart de 108 au lieu de 127 sur les pages suivantes.
+2. **Tableau** (`cells`) : une ligne ne se coupe plus en deux pages — la place
+   requise est la hauteur entière de la ligne (`n` blocs) et non un seul bloc ;
+   `count` est borné à au moins 1. Sans cela la boucle tournait à vide après un
+   saut de page et empilait des pages sans en-tête (page 2 vide constatée
+   pendant la correction).
+3. **`reserve(h)`** (remplace `ensure` pour le tableau, les paragraphes et le
+   signataire) : jamais de saut de page pour un bloc isolé en haut d'une page
+   neuve ; sur une page neuve la hauteur est ramenée à la place réelle et `y`
+   avance d'autant (pas d'empilement de pages).
+
+Effet mesuré sur le jeu fictif AX (27 lignes) : proforma et facture **7 / 11 /
+9** lignes, totaux (total des articles, devise, sous-total, transport, taxe,
+total) sur la **page 3** sous la 27e ligne, page 4 = panneaux pays/banque +
+signataire. Les pieds de page restent `n / 4`. Colisage inchangé (12 / 15,
+page 3 sans ligne). Le test AS « les totaux tombent sur la page 4 » a été
+réécrit pour constater la nouvelle pagination ; les autres contrôles AS, V et
+pays restent verts.
+
+Limites de la correction : les panneaux pays/banque et le signataire restent
+sur la page 4 (ils ne tiennent pas sous les totaux de la page 3) ; la page 4
+reste donc à moitié vide (corps jusqu'à y≈265) et le colisage garde sa page 3
+sans ligne. L'arabe (direction, dates à l'envers) n'est pas corrigé ici.

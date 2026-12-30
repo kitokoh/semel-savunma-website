@@ -313,6 +313,10 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     return doc.splitTextToSize(value.replace(/\s+/g, " ").trim(), max - 3);
   };
   function start() {
+    // Page de continuation : bandeau, logo et titre réduits (le titre et le
+    // numéro restent imprimés sur chaque page, mais sans la ligne de dates),
+    // pour laisser la place aux totaux et au signataire sur la dernière page.
+    const continuation = pages.length > 0;
     page = [];
     pages.push(page);
     rect(left, 27, width, 2, navy);
@@ -324,15 +328,28 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     txt(title, right, 59, 17, true, navy, "right");
     txt(data.reference, right, 77, 10, true, blue, "right");
     rect(left, 92, width, 1, "#D8E2EF");
-    txt(label("date") + "   " + dateLabel(data.date), left, 110, 8.5, true, muted);
-    if (data.orderReference) txt(t.order + "   " + data.orderReference, 211, 110, 8.3, true, muted);
-    if (data.validUntil && !pack)
-      txt(t.validity + "   " + dateLabel(data.validUntil), right, 110, 8.3, true, blue, "right");
-    y = 127;
+    if (!continuation) {
+      txt(label("date") + "   " + dateLabel(data.date), left, 110, 8.5, true, muted);
+      if (data.orderReference) txt(t.order + "   " + data.orderReference, 211, 110, 8.3, true, muted);
+      if (data.validUntil && !pack)
+        txt(t.validity + "   " + dateLabel(data.validUntil), right, 110, 8.3, true, blue, "right");
+      y = 127;
+    } else y = 108;
   }
   start();
   function ensure(h: number) {
     if (y + h > bottom) start();
+  }
+  /** Réserve un bloc : jamais de saut de page pour un seul bloc isolé en haut
+   * d'une page neuve (une ligne de paragraphe, le tableau ou le signataire ne
+   * doivent pas s'isoler seuls). Sur une page neuve, la hauteur est ramenée à
+   * la place réelle et `y` avance d'autant, pour ne pas empiler les pages. */
+  function reserve(h: number) {
+    const fresh = pages.length > 0 && page.length <= 4; // page de continuation vide
+    if (y + h > bottom && !fresh) start();
+    const room = fresh ? Math.min(h, bottom - y) : h;
+    if (fresh) y += h - room;
+    return room;
   }
   function panels(a: string, b: string, one: (string | null | undefined)[], two: (string | null | undefined)[]) {
     const lines = (values: typeof one) =>
@@ -421,11 +438,16 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
     const n = Math.max(1, ...lines.map((v) => v.length));
     let pos = 0;
     while (pos < n) {
-      if (y + 24 > bottom || (!head && y + 12 + 11 * (n - pos) > bottom && n - pos < 42 && y > 165)) {
+      // Une ligne ne se coupe pas en deux pages : la place requise est la
+      // hauteur entière de la ligne (n blocs), pas seulement un bloc. Sans
+      // cela la boucle tournait à vide après un saut de page (count = 0) et
+      // empilait des pages sans en-tête.
+      const fits = Math.floor((bottom - y - 12) / 11) >= n;
+      if (y + 24 > bottom || (!head && !fits)) {
         start();
         if (!head) cells(headers, true, 0);
       }
-      const count = Math.min(n - pos, Math.floor((bottom - y - 12) / 11));
+      const count = Math.max(1, Math.min(n - pos, Math.floor((bottom - y - 12) / 11)));
       const h = 12 + count * 11;
       if (head || row % 2 === 1) rect(left, y, width, h, head ? navy : "#F3F6FA");
       let x = left;
@@ -450,7 +472,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
       pos += count;
     }
   }
-  ensure(62);
+  reserve(62);
   cells(headers, true, 0);
   data.lines.forEach((line, i) => {
     const desc =
@@ -493,7 +515,7 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
   y += 37;
   function paragraph(title: string, note: string) {
     const rows = note.split(/\r?\n/).flatMap((v) => wrap(v, width - 26, 9));
-    ensure(42);
+    reserve(42);
     if (title) {
       txt(title, left + 8, y, 8, true, blue);
       y += 15;
@@ -535,9 +557,12 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
   if (!pack && c?.notes) paragraph(copy.notes, c.notes);
   if (data.signatory) {
     const s = data.signatory;
-    const rows = [...wrap(s.name, 226, 10, true), ...wrap(s.position, 226, 9, false)];
+    // La marque de signature commence à x=281 : le texte du signataire est
+    // replié sur la largeur libre (273 - 3), comme les panneaux, pour ne
+    // jamais passer sous l'image.
+    const rows = [...wrap(s.name, 273, 10, true), ...wrap(s.position, 273, 9, false)];
     const h = Math.max(90, 42 + rows.length * 13);
-    ensure(h);
+    reserve(h);
     rect(left, y, width, 1, "#B5C9DE");
     txt(copy.authorized, left + 8, y + 18, 8, true, blue);
     rows.forEach((v, i) => txt(v, left + 8, y + 36 + i * 13, i ? 9 : 10, !i, navy));
