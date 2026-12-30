@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
@@ -111,7 +111,7 @@ type Dossier = {
   lines: Line[];
   docs: DocChip[];
   orderOfferHref?: string;
-  acceptOfferId?: string;
+  reviewOffer?: boolean;
   detailHref?: string;
 };
 
@@ -159,25 +159,6 @@ export default function ClientDossiers() {
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
   const [productCode, setProductCode] = useState<string | null>(null);
-  // Garde synchrone : un second clic part avant que `isPending` ne soit rendu.
-  const acceptLock = useRef<string | null>(null);
-  const acceptOffer = trpc.commercialFlow.acceptMine.useMutation({
-    onSuccess: () => {
-      acceptLock.current = null;
-      void utils.commercialFlow.mine.invalidate();
-      void utils.customerOrders.mine.invalidate();
-    },
-    onError: () => {
-      acceptLock.current = null;
-    },
-  });
-  const acceptingId = acceptOffer.isPending ? acceptOffer.variables?.offerId ?? null : null;
-  function acceptOnce(offerId: string) {
-    if (acceptLock.current) return;
-    acceptLock.current = offerId;
-    acceptOffer.mutate({ offerId });
-  }
-
   const orders = trpc.orders.mine.useQuery();
   const requests = trpc.quotes.mineByEmail.useQuery(
     { email: user?.email ?? "" },
@@ -357,7 +338,7 @@ export default function ClientDossiers() {
       status: row.order?.status ?? latestOffer?.status ?? row.status,
       kind: row.order ? "order" : latestOffer ? "offer" : "request",
       kindKey: row.order ? "cli.kindOrder" : latestOffer ? "cli.kindOffer" : "cli.kindRequest",
-      acceptOfferId: !row.order && latestOffer?.status === "published" ? latestOffer.id : undefined,
+      reviewOffer: !row.order && row.status !== "revision_requested" && latestOffer?.status === "published",
       detailHref: `/hesabim/dossiers/${row.id}${contextQuery}`,
       lines: row.lines.map((line) => {
         const product = findProduct(line.productCode);
@@ -470,7 +451,7 @@ export default function ClientDossiers() {
                     <p className="eyebrow">{t(dossier.kindKey)}</p>
                     <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{dossier.reference}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      <time dateTime={new Date(dossier.createdAt).toISOString()}>
+                      <time dateTime={Number.isFinite(new Date(dossier.createdAt).getTime()) ? new Date(dossier.createdAt).toISOString() : undefined}>
                         {new Date(dossier.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                       </time>
                       {" · "}{dossier.lines.length} {t("acc.items")} · {totalQty} {t("acc.qty")}
@@ -546,24 +527,13 @@ export default function ClientDossiers() {
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {dossier.acceptOfferId && (
-                      <button
-                        type="button"
-                        disabled={acceptOffer.isPending}
-                        aria-busy={acceptingId === dossier.acceptOfferId}
-                        onClick={() => acceptOnce(dossier.acceptOfferId!)}
-                        className="btn btn--primary btn--sm"
-                      >
-                        {acceptingId === dossier.acceptOfferId ? t("acc.submitting") : t("cf.accept")} <span className="arw">→</span>
-                      </button>
-                    )}
                     {dossier.orderOfferHref && (
                       <Link href={dossier.orderOfferHref} className="btn btn--primary btn--sm">
                         {t("cli.orderOffer")} <span className="arw">→</span>
                       </Link>
                     )}
                     {dossier.detailHref && (
-                      <Link href={dossier.detailHref} className="btn btn--ghost btn--sm text-ink">
+                      <Link href={dossier.detailHref} className={dossier.reviewOffer ? "btn btn--primary btn--sm" : "btn btn--ghost btn--sm text-ink"}>
                         {t("acc.detail")} <span className="arw">→</span>
                       </Link>
                     )}
@@ -574,11 +544,6 @@ export default function ClientDossiers() {
                     )}
                   </div>
                 </footer>
-                {acceptOffer.isError && dossier.acceptOfferId && acceptOffer.variables?.offerId === dossier.acceptOfferId && (
-                  <p role="alert" className="border-t border-destructive/20 bg-destructive/5 px-4 py-2 text-sm text-destructive sm:px-5">
-                    {acceptOffer.error?.message || t("adm.error")}
-                  </p>
-                )}
               </article>
             );
           })}

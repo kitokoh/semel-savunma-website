@@ -35,7 +35,7 @@ export function summarizeImport(validation: ImportValidation): ImportSummaryView
 
 /** Résumé final : le compte serveur fait foi pour importés et bloqués. */
 export function mergeImportResult(server: { imported: number; duplicates: number; blocked: number }, validation: ImportValidation): ImportResultView {
-  return { imported: server.imported, duplicates: server.duplicates, blocked: server.blocked, invalid: validation.invalid };
+  return { imported: server.imported, duplicates: validation.duplicates + server.duplicates, blocked: server.blocked, invalid: validation.invalid };
 }
 
 /** Code d'erreur de lecture renvoyé par `parseSpreadsheet`, traduit en clé de message. */

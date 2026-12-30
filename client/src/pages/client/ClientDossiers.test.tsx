@@ -13,10 +13,6 @@ const model = vi.hoisted(() => ({
   products: [] as Record<string, unknown>[],
   loading: false,
   error: false,
-  acceptPending: false,
-  acceptError: null as { message?: string } | null,
-  acceptVariables: undefined as { offerId: string } | undefined,
-  mutate: vi.fn(),
 }));
 
 vi.mock("@/_core/trpc", () => ({
@@ -26,12 +22,6 @@ vi.mock("@/_core/trpc", () => ({
     customerOrders: { mine: { useQuery: () => ({ data: model.customerOrders, isLoading: model.loading, isError: model.error, isSuccess: !model.error, refetch: vi.fn() }) } },
     commercialFlow: {
       mine: { useQuery: () => ({ data: model.commercialDossiers, isLoading: model.loading, isError: model.error, isSuccess: !model.error, refetch: vi.fn() }) },
-      acceptMine: {
-        useMutation: () => ({
-          mutate: model.mutate, isPending: model.acceptPending, isError: Boolean(model.acceptError),
-          error: model.acceptError, variables: model.acceptVariables,
-        }),
-      },
     },
     products: { byCodes: { useQuery: () => ({ data: model.products, isLoading: false, isError: false }) } },
     useUtils: () => ({
@@ -96,10 +86,6 @@ function fill() {
   model.commercialDossiers = [];
   model.loading = false;
   model.error = false;
-  model.acceptPending = false;
-  model.acceptError = null;
-  model.acceptVariables = undefined;
-  model.mutate.mockClear();
 }
 
 it.each(LOCALES)("shows demandes, offres, proformas and commandes in one readable file list in %s", (locale) => {
@@ -141,12 +127,12 @@ it("hides the order action for an expired offer and keeps its trace", () => {
   expect(html).toContain(DICTIONARIES.fr["cli.expired"]);
 });
 
-it("offers acceptance of a published unified offer from the authenticated portal", () => {
+it("routes published offers to the detail page for explicit confirmation", () => {
   model.locale = "fr";
   fill();
   model.commercialDossiers = [commercialDossier];
   const html = renderToStaticMarkup(<ClientDossiers />);
-  expect(html).toContain(DICTIONARIES.fr["cf.accept"]);
+  expect(html).not.toContain(DICTIONARIES.fr["cf.accept"]);
   expect(html).toContain("DOS-2026-ABC123");
   expect(html).toContain("25.00 EUR");
   expect(html).toContain('href="/hesabim/dossiers/d1"');
@@ -191,27 +177,13 @@ it("shows the loading state, the retryable error and the empty list", () => {
   expect(empty).toContain(DICTIONARIES.fr["cli.dossierAll"] + " · 0");
 });
 
-it("announces a pending acceptance and scopes the error to the offer concerned", () => {
+it("never accepts an offer or carries a mark from the list, even for a revised dossier", () => {
   model.locale = "fr";
   fill();
-  model.commercialDossiers = [commercialDossier];
-  model.acceptPending = true;
-  model.acceptVariables = { offerId: "offer-1" };
-  const pending = renderToStaticMarkup(<ClientDossiers />);
-  // `isPending` seul ne dit pas quelle offre est en vol : sans identifiant
-  // mémorisé, le bouton restait sur « Accepter l'offre ».
-  expect(pending).toContain('disabled="" aria-busy="true"');
-  expect(pending).toContain(DICTIONARIES.fr["acc.submitting"]);
-
-  model.acceptPending = false;
-  model.acceptError = { message: "Offre introuvable." };
-  const failed = renderToStaticMarkup(<ClientDossiers />);
-  expect(failed).toContain("Offre introuvable.");
-  expect(failed).toContain('role="alert"');
-
-  model.acceptVariables = { offerId: "other-offer" };
-  const other = renderToStaticMarkup(<ClientDossiers />);
-  expect(other).not.toContain("Offre introuvable.");
+  model.commercialDossiers = [{ ...commercialDossier, status: "revision_requested" }];
+  const html = renderToStaticMarkup(<ClientDossiers />);
+  expect(html).not.toContain(DICTIONARIES.fr["cf.accept"]);
+  expect(html).toContain('href="/hesabim/dossiers/d1"');
 });
 
 it("keeps product codes and references readable in Arabic and narrow screens", () => {

@@ -203,7 +203,7 @@ describe("#183 — aperçu, annulation, résumé et rapport", () => {
     const partial = validateRows(selectRows(rows, [0, 1, 4, 5]).rows, mapping);
     expect(summarizeImport(partial)).toEqual({ rows: 2, invalid: 1, duplicates: 1, qualified: 1 });
     // Le compte serveur fait foi pour importés et bloqués.
-    expect(mergeImportResult({ imported: 1, duplicates: 2, blocked: 1 }, partial)).toEqual({ imported: 1, duplicates: 2, blocked: 1, invalid: 1 });
+    expect(mergeImportResult({ imported: 1, duplicates: 2, blocked: 1 }, partial)).toEqual({ imported: 1, duplicates: 3, blocked: 1, invalid: 1 });
   });
 
   test("le rapport téléchargeable est un CSV RFC 4180 complet, neutralisé, à nom horodaté", () => {

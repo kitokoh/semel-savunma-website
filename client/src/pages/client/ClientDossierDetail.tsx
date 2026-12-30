@@ -214,7 +214,8 @@ export default function ClientDossierDetail() {
   const params = useParams<{ id: string }>();
   const utils = trpc.useUtils();
   const [productCode, setProductCode] = useState<string | null>(null);
-  const [decision, setDecision] = useState<"accept" | "decline" | "revision" | null>(null);
+  const [reviewId, setReviewId] = useState<string | undefined>(undefined);
+  const [openPanel, setDecision] = useState<"accept" | "decline" | "revision" | null>(null);
   const [reason, setReason] = useState("");
   const [revisionMessage, setRevisionMessage] = useState("");
   const [actionSaved, setActionSaved] = useState(false);
@@ -267,6 +268,7 @@ export default function ClientDossierDetail() {
   /** Ouvre/ferme un panneau de décision et donne le focus à son premier champ. */
   function toggleDecision(next: "accept" | "decline" | "revision") {
     const open = decision !== next;
+    setReviewId(open ? latest?.id : undefined);
     setDecision(open ? next : null);
     if (!open) return;
     const id = next === "decline" ? "dossier-decline-reason" : next === "revision" ? "dossier-revision-message" : "dossier-accept-confirm";
@@ -284,6 +286,17 @@ export default function ClientDossierDetail() {
   const dossier = rows.find((row) => row.id === params.id);
   const offers = dossier?.offers ?? [];
   const latest = offers[0];
+  // Le rafraîchissement peut remplacer l'offre pendant la relecture du client.
+  // Ne jamais appliquer un consentement ou une signature à la révision suivante.
+  const decision = latest && reviewId === latest.id ? openPanel : null;
+  useEffect(() => {
+    setDecision(null);
+    setReviewId(undefined);
+    setMarks(undefined);
+    setReason("");
+    setRevisionMessage("");
+    setActionError(null);
+  }, [latest?.id]);
   const older = offers.slice(1);
   const order = dossier?.order ?? null;
   const codes = [...new Set([
