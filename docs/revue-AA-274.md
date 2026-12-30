@@ -284,3 +284,28 @@ Aucun défaut **bloquant (P0)** n'a été trouvé dans le delta relu. Les points
 - **Aucun autre fichier suivi n'a été modifié** : `git status` après les tests montre uniquement ce rapport (les deux fichiers ré-extraits depuis l'index de `1ae16474` sont inchangés par rapport à la révision et n'apparaissent pas).
 - **Commit local** : voir le hash rapporté dans la réponse finale (commit limité à `docs/revue-AA-274.md`), branche `qa/30-aa-revue-274`, sans fusion ni déploiement.
 - **Tests et résultats** : voir le tableau du § 0 (125 assertions Node ciblées passées, 1 test Python OK, 6/6 Dart passés deux fois).
+
+---
+
+## 8. Rejeu demandé — état au 30 décembre 2026
+
+Rejeu du lot AA demandé après le commit `8be7bc10` du rapport. Contrôles effectués **sans réseau, sans fusion, sans nouveau test** :
+
+| Contrôle | Résultat |
+|---|---|
+| `git rev-parse HEAD` sur `qa/30-aa-revue-274` | `8be7bc10` (rapport AA), parent `1ae16474` |
+| `git ls-remote origin refs/pull/274/head` | `1ae16474b77b8155e94ca09461b991b36c9f1121` — **identique** à la tête déjà relue |
+| `git ls-remote origin refs/pull/274/merge` | `e287815e1c572e74e162ac096a8ca7411b0b0e27` (commit de fusion synthétique GitHub de la PR 274, pas un contenu nouveau) |
+| `git ls-remote origin refs/heads/qa/30-aa-revue-274` | `1ae16474b77b8155e94ca09461b991b36c9f1121` — **aucun nouveau commit** sur la branche de revue |
+| `origin/main` | `2e3e1258` (PR #275) ; `1ae16474` **n'est pas** ancêtre de `origin/main` (`git merge-base --is-ancestor` échoue) — la PR 274 n'est pas fusionnée |
+| `git status --short` | propre ; aucun fichier modifié depuis le commit du rapport |
+| Autres refs | aucune ref ne porte la PR 274 au-delà de `1ae16474` (`git ls-remote origin` filtré sur `274`) |
+
+**Conclusion du rejeu : il n'y a pas de nouveau delta à relire.** Le delta `1e369054..1ae16474` reste l'objet de cette revue ; les verdicts des § 1 à § 4 et les réserves du § 6 sont inchangés. Le prochain delta sera identifiable quand `refs/pull/274/head` (ou `qa/30-aa-revue-274`) passera à un hash autre que `1ae16474` ; commandes de contrôle :
+
+~~~sh
+git ls-remote origin refs/pull/274/head
+git log --oneline 1ae16474..<nouveau-hash> | cat
+~~~
+
+Aucun test n'a été relancé lors de ce rejeu (aucun fichier n'a changé ; les résultats du § 0 restent ceux de la tête `1ae16474`).
