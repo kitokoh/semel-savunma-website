@@ -1,5 +1,8 @@
 import base64
 import importlib.util
+import hashlib
+import io
+import tarfile
 import json
 import subprocess
 import os
@@ -22,6 +25,79 @@ ident = "sha256:" + "a" * 64
 
 
 class StorageGuard(unittest.TestCase):
+    def test_exact_source_archive_skips_modified_files_and_links(self):
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode="w") as tar:
+            folder = tarfile.TarInfo("scripts/")
+            folder.type = tarfile.DIRTYPE
+            tar.addfile(folder)
+            item = tarfile.TarInfo("scripts/rollout.sh")
+            item.size = 4
+            tar.addfile(item, io.BytesIO(b"code"))
+        with patch.object(guard.subprocess, "Popen") as popen:
+            proc = popen.return_value.__enter__.return_value
+            proc.stdout = io.BytesIO(raw.getvalue())
+            proc.wait.return_value = 0
+            digest = guard.archive_digest(rev)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "scripts").mkdir()
+            file = path / "scripts/rollout.sh"
+            file.write_bytes(b"code")
+            self.assertTrue(guard.matches_archive(path, digest))
+            file.write_bytes(b"edit")
+            self.assertFalse(guard.matches_archive(path, digest))
+            file.write_bytes(b"code")
+            extra = path / "local"
+            extra.write_bytes(b"")
+            self.assertFalse(guard.matches_archive(path, digest))
+            extra.unlink()
+            extra.symlink_to(file)
+            self.assertFalse(guard.matches_archive(path, digest))
+
+    def test_sources_exclude_fallbacks_masked_and_unknown_revisions(self):
+        source = dict(history=history, excluded=[history[3][0]])
+        with patch.object(guard, "command", return_value="\n".join(s for s, _ in history)), \
+             patch.object(guard, "archive_digest", return_value="a"*64) as archive:
+            result = guard.source_payload(source, [s for s, _ in history[:4]] + [rev, "f"*40])
+            archive.assert_called_once_with(rev)
+            self.assertEqual(result["sources"], {rev: "a"*64})
+            with self.assertRaises(RuntimeError):
+                guard.source_payload(source, ["--all"])
+
+    def test_source_cleanup_revalidates_and_stops_at_threshold(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            release = root / "releases" / rev
+            (release / "scripts").mkdir(parents=True)
+            (release / "scripts/rollout.sh").write_bytes(b"x")
+            (release / "docker-compose.production.yml").write_bytes(b"x")
+            sha = hashlib.sha256(b"x").hexdigest()
+            sources = {rev: guard.tree_digest([("scripts", "dir"), ("scripts/rollout.sh", sha),
+                                               ("docker-compose.production.yml", sha)])}
+            with patch.object(guard, "ROOT", root), patch.object(guard, "verify_site"), \
+                 patch.object(guard, "free_mib", return_value=5000) as space, \
+                 patch.object(guard, "source_references", return_value=set()) as refs, \
+                 patch.object(guard, "mount_paths", return_value=set()), \
+                 patch.object(guard.time, "time", return_value=release.stat().st_ctime + 172800):
+                def run(mode="source-cleanup"):
+                    return guard.main(mode, history, {}, sources, [])
+                self.assertIn("exact=1 removed=0", run("source-preview"))
+                self.assertTrue(release.is_dir())
+                space.return_value = 8192
+                self.assertIn("removed=0", run())
+                space.return_value = 5000
+                refs.return_value = {str(root / "releases")}
+                self.assertIn("exact=0", run())
+                refs.side_effect = [set(), {str(release / "scripts")}]
+                with self.assertRaises(RuntimeError):
+                    run()
+                self.assertTrue(release.is_dir())
+                refs.side_effect = None
+                refs.return_value = set()
+                self.assertIn("removed=1", run())
+                self.assertFalse(release.exists())
+
     def test_image_profile_only_exposes_counts(self):
         self.image["Config"]["Env"].append("SECRET=never-print-this")
         with patch.object(guard, "docker", side_effect=[ident, json.dumps([self.image])]) as docker:
@@ -204,12 +280,12 @@ class StorageGuard(unittest.TestCase):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/vds-storage.yml").read_text()
         self.assertIn(
             "- name: Prepare successful releases from this repository\n"
-            "        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'recover'\n",
+            "        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('[\"recover\",\"source-preview\",\"source-cleanup\"]'), inputs.mode)\n",
             workflow,
         )
         # Execute the workflow's actual payload construction. In read-only
         # mode the runner does not need a history file or release logs.
-        shell = workflow.split('          if [[ "$MODE" == recover ]]; then\n', 1)[1]
+        shell = workflow.split('          elif [[ "$MODE" == recover ]]; then\n', 1)[1]
         shell = 'if [[ "$MODE" == recover ]]; then\n' + shell.split('          fi\n', 1)[0] + 'fi\n'
         shell = 'set -eu\n' + shell + 'printf "%s" "$history"'
         with tempfile.TemporaryDirectory() as temp:

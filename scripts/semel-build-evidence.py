@@ -198,6 +198,7 @@ def production_jobs(runs, get=api):
         logs[ident] = body
         verified.append([event, sha, tag, ident, job["completed_at"], "success"])
     result = collect([r for r in verified if r[1] not in excluded], logs.__getitem__)
+    result["excluded"] = sorted(excluded)
     print(f"Verified deliveries: {len(result['history'])}, protected masked revisions: {len(excluded)}",
           file=sys.stderr)
     return result
