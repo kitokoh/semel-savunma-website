@@ -41,7 +41,7 @@ import { buildInvoicePdf, invoiceFilename } from "./invoice-pdf";
 import { dispatchDocument } from "./document-mail";
 import { buildPackingListPdf, packingListFilename } from "./packing-list";
 import { localReady, submitLocal } from "./vds-mail";
-import { writeAudit, findUserIdByEmail, applyInventoryOperation } from "../db";
+import { writeAudit, findUserIdByEmail } from "../db";
 import { readStoredSettings } from "../cms";
 import { sendPushToAdmins, sendPushToUser, orderStepPushContent } from "./fcm";
 import { priceCents, pricingError } from "./commercial-pricing";
@@ -458,7 +458,9 @@ export async function getDossier(id: string) {
       ...offer,
       lines: offerLines.filter((line) => line.offerId === offer.id),
     })),
-    order: order ? { ...order, lines: orderLines.map(l=>({...l,packedQuantity:packed.get(l.id)??0})),
+    order: order ? { ...order, status: order.status === "shipped" && orderLines.some(line => line.deliveredQuantity > 0)
+      ? computeOrderStatus(orderLines) : order.status,
+      lines: orderLines.map(l=>({...l,packedQuantity:packed.get(l.id)??0})),
       shipments:shipments.map(s=>({...s,hasPackingList:archives.has(s.id)})),proformas,events,dateChanges } : null,
   };
 }
@@ -547,10 +549,13 @@ export async function listDossiersForEmail(email: string) {
     order: (() => {
       const order = orders.find((candidate) => candidate.dossierId === row.id);
       if (!order) return null;
+      const lines = orderLines.filter(line => line.orderId === order.id);
       return {
-        id: order.id, reference: order.reference, status: order.status, currency: order.currency,
+        id: order.id, reference: order.reference, currency: order.currency,
+        status: order.status === "shipped" && lines.some(line => line.deliveredQuantity > 0)
+          ? computeOrderStatus(lines) : order.status,
         total: order.total, createdAt: order.createdAt,
-        lines: orderLines.filter((line) => line.orderId === order.id).map((line) => ({
+        lines: lines.map((line) => ({
           id: line.id, productCode: line.productCode, productName: line.productName,
           quantity: line.quantity, unitPrice: line.unitPrice, fulfillmentPath: line.fulfillmentPath,
           status: line.status, shippedQuantity: line.shippedQuantity,
@@ -804,7 +809,7 @@ export async function publishOffer(input: {
       sql`not exists (select 1 from commercial_offers other where other.dossier_id=${dossier.id}::uuid
         and (other.revision>${offer.revision} or other.status='accepted'))`,
     )).returning({id:commercialOffers.id}),
-    d.update(commercialOffers).set({ status: "superseded", updatedAt: now })
+    d.update(commercialOffers).set({ status: "superseded", tokenHash: null, tokenExpiresAt: null, updatedAt: now })
       .where(and(winner, eq(commercialOffers.dossierId, dossier.id),
         ne(commercialOffers.id, offer.id), eq(commercialOffers.status, "published"))),
     d.update(commercialDossiers).set({ status: "offer_published", updatedAt: now })
@@ -848,7 +853,7 @@ export async function getOfferByToken(token: string) {
   const expectedHash = hashToken(token);
   const [offer] = await db.select().from(commercialOffers)
     .where(eq(commercialOffers.tokenHash, expectedHash)).limit(1);
-  if (!offer || offer.tokenHash !== expectedHash || offer.status === "draft") return null;
+  if (!offer || offer.tokenHash !== expectedHash || offer.status === "draft" || offer.status === "superseded") return null;
   if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() <= Date.now()) return null;
   const [dossier] = await db.select().from(commercialDossiers)
     .where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
@@ -1321,15 +1326,7 @@ export async function updateOrderLine(input: {
 export async function refreshOrderStatus(orderId: string) {
   const lines = await db.select().from(commercialOrderLines).where(eq(commercialOrderLines.orderId, orderId));
   if (!lines.length) return null;
-  const allDelivered = lines.every((line) => line.deliveredQuantity >= line.quantity);
-  const anyShipped = lines.some((line) => line.shippedQuantity > 0);
-  const allShipped = lines.every((line) => line.shippedQuantity >= line.quantity);
-  const anyProgress = lines.some((line) => line.status !== "pending");
-  const status = allDelivered ? "delivered"
-    : allShipped ? "shipped"
-      : anyShipped ? "partially_shipped"
-        : anyProgress ? "in_progress"
-          : "confirmed";
+  const status = computeOrderStatus(lines);
   const [order] = await db.update(commercialOrders).set({ status, updatedAt: new Date() })
     .where(and(eq(commercialOrders.id, orderId),ne(commercialOrders.status,"cancelled"))).returning();
   return order ?? null;
@@ -1337,8 +1334,8 @@ export async function refreshOrderStatus(orderId: string) {
 
 /**
  * Sortie de stock d'une ligne : passe par la fonction SQL existante
- * `apply_inventory_operation` (mouvement `issue`), avec un identifiant
- * d'opération déterministe pour qu'un rejeu ne débite jamais deux fois.
+ * `apply_inventory_operation` et le compteur de ligne partagent la même transaction.
+ * Le verrou de commande puis celui de ligne sérialisent deux sorties concurrentes.
  */
 export async function allocateStockForLine(input: {
   lineId: string;
@@ -1355,7 +1352,8 @@ export async function allocateStockForLine(input: {
   const [order] = await db.select().from(commercialOrders).where(eq(commercialOrders.id, line.orderId)).limit(1);
   if (!order) return { ok: false as const, error: "Commande introuvable." };
   const remaining = line.quantity - line.shippedQuantity;
-  if (input.quantity < 1 || input.quantity > remaining) {
+  if (order.status === "cancelled" || order.status === "delivered") return { ok: false as const, error: "Commande clôturée." };
+  if (!Number.isSafeInteger(input.quantity) || input.quantity < 1 || input.quantity > remaining) {
     return { ok: false as const, error: `Quantité à sortir invalide (reste ${remaining}).` };
   }
   const [product] = await db.select({ id: products.id }).from(products)
@@ -1363,23 +1361,29 @@ export async function allocateStockForLine(input: {
   if (!product) return { ok: false as const, error: "Référence produit introuvable dans le catalogue." };
 
   const operationId = randomUUID();
-  const result = await applyInventoryOperation({
-    operationId,
-    productId: product.id,
-    action: "issue",
-    quantity: input.quantity,
-    reference: order.reference,
-    note: input.note ?? `Sortie stock ligne ${line.productCode} (${order.reference})`,
-  }, input.actorId);
-  if (result && typeof result === "object" && "error" in result) {
-    return { ok: false as const, error: `Mouvement de stock refusé : ${String((result as { error: unknown }).error)}` };
-  }
+  const payload = JSON.stringify({
+    operationId, productId: product.id, action: "issue", quantity: input.quantity,
+    reference: order.reference, note: input.note ?? `Sortie stock ligne ${line.productCode} (${order.reference})`,
+  });
   const shipped = line.shippedQuantity + input.quantity;
-  const [updated] = await db.update(commercialOrderLines).set({
-    shippedQuantity: shipped,
-    status: shipped >= line.quantity ? "shipped" : "allocated",
-    updatedAt: new Date(),
-  }).where(eq(commercialOrderLines.id, line.id)).returning();
+  const current = and(
+    eq(commercialOrderLines.id, line.id), eq(commercialOrderLines.orderId, order.id),
+    eq(commercialOrderLines.fulfillmentPath, "stock"), eq(commercialOrderLines.productCode, line.productCode),
+    eq(commercialOrderLines.quantity, line.quantity), eq(commercialOrderLines.shippedQuantity, line.shippedQuantity),
+    sql`exists (select 1 from commercial_orders where id=${order.id}::uuid and status not in ('cancelled','delivered'))`,
+  );
+  const [, , [movement], [updated]] = await atomic(d => [
+    d.select({id:commercialOrders.id}).from(commercialOrders).where(eq(commercialOrders.id, order.id)).for("update"),
+    d.select({id:commercialOrderLines.id}).from(commercialOrderLines).where(eq(commercialOrderLines.id, line.id)).for("update"),
+    d.select({result:sql<Record<string,unknown>>`apply_inventory_operation(${payload}::jsonb, ${input.actorId}::uuid)`})
+      .from(commercialOrderLines).where(current),
+    d.update(commercialOrderLines).set({
+      shippedQuantity: shipped, status: shipped >= line.quantity ? "shipped" : "allocated", updatedAt: new Date(),
+    }).where(and(current, sql`exists(select 1 from inventory_movements where client_operation_id=${operationId}::uuid)`)).returning(),
+  ]);
+  const result = movement?.result;
+  if (result?.error) return {ok:false as const,error:`Mouvement de stock refusé : ${String(result.error)}`};
+  if (!updated || !result) return {ok:false as const,error:"Stock ou commande modifié. Actualisez la fiche."};
   await db.insert(commercialOrderEvents).values({
     orderId: order.id, lineId: line.id, type: "line_status", status: updated.status,
     note: `Sortie de stock de ${input.quantity} (${line.productCode}).`,
@@ -1422,24 +1426,30 @@ export async function markShipmentDelivered(input: {
 }) {
   const [shipment] = await db.select().from(commercialShipments).where(eq(commercialShipments.id, input.shipmentId)).limit(1);
   if (!shipment) return { ok: false as const, error: "Expédition introuvable." };
-  if (shipment.status === "delivered") return { ok: true as const, already: true, shipment };
+  if (shipment.status === "cancelled") return { ok: false as const, error: "Expédition annulée." };
   const now = input.deliveredAt ? new Date(input.deliveredAt) : new Date();
   const delivered = sql`(select coalesce(sum(l.quantity),0)::int from commercial_shipment_lines l
     join commercial_shipments s on s.id=l.shipment_id
     where l.order_line_id=commercial_order_lines.id and s.status='delivered')`;
-  const [,[updated]] = await atomic(d=>[
-    d.select({id:commercialOrders.id}).from(commercialOrders).where(eq(commercialOrders.id,shipment.orderId)).for("update"),
+  const activeOrder=sql`exists (select 1 from commercial_orders where id=${shipment.orderId}::uuid and status <> 'cancelled')`;
+  const canDeliver=sql`exists (select 1 from commercial_shipments where id=${shipment.id}::uuid and status not in ('cancelled','delivered'))`;
+  const [[lockedOrder],[lockedShipment],[updated]] = await atomic(d=>[
+    d.select({status:commercialOrders.status}).from(commercialOrders).where(eq(commercialOrders.id,shipment.orderId)).for("update"),
+    d.select().from(commercialShipments).where(eq(commercialShipments.id,shipment.id)).for("update"),
     d.update(commercialShipments).set({status:"delivered",deliveredAt:now,
       proofReference: input.proofReference ?? shipment.proofReference, updatedAt:now,
-    }).where(and(eq(commercialShipments.id,shipment.id),ne(commercialShipments.status,"delivered"))).returning(),
+    }).where(and(eq(commercialShipments.id,shipment.id),activeOrder,canDeliver)).returning(),
     d.update(commercialOrderLines).set({
       deliveredQuantity:sql`greatest(delivered_quantity,${delivered})`,
       status:sql`case when ${delivered}>=quantity then 'delivered' else status end`,updatedAt:now,
-    }).where(and(eq(commercialOrderLines.orderId,shipment.orderId),
+    }).where(and(eq(commercialOrderLines.orderId,shipment.orderId),activeOrder,
+      sql`exists (select 1 from commercial_shipments where id=${shipment.id}::uuid and status='delivered' and delivered_at=${now.toISOString()}::timestamptz)`,
       inArray(commercialOrderLines.id,d.select({id:commercialShipmentLines.orderLineId}).from(commercialShipmentLines)
         .where(eq(commercialShipmentLines.shipmentId,shipment.id))))),
   ]);
-  if (!updated) return {ok:true as const,already:true,shipment};
+  if (!lockedOrder || lockedOrder.status === "cancelled") return {ok:false as const,error:"Commande annulée."};
+  if (!lockedShipment || lockedShipment.status === "cancelled") return {ok:false as const,error:"Expédition annulée."};
+  if (!updated) return {ok:true as const,already:true,shipment:lockedShipment};
   await refreshOrderStatus(shipment.orderId);
   await deliverShipmentDocument(shipment.id);
   await db.insert(commercialOrderEvents).values({
@@ -1699,6 +1709,7 @@ export function computeOrderStatus(lines: Array<{ quantity: number; shippedQuant
   const anyShipped = lines.some((line) => line.shippedQuantity > 0);
   const anyProgress = lines.some((line) => line.status !== "pending");
   return allDelivered ? "delivered"
+    : allShipped && lines.some(line => line.deliveredQuantity > 0) ? "partially_delivered"
     : allShipped ? "shipped"
       : anyShipped ? "partially_shipped"
         : anyProgress ? "in_progress"

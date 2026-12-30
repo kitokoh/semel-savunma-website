@@ -42,6 +42,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'En attente', 'line_allocated': 'Stock alloué', 'line_in_production': 'En fabrication',
     'line_qc': 'Contrôle qualité', 'line_ready': 'Prêt', 'line_shipped': 'Expédié', 'line_delivered': 'Livré',
     'line_backorder': 'Reliquat en attente', 'order_confirmed': 'Confirmée', 'order_in_progress': 'En cours',
+    'order_partially_delivered': 'Partiellement livrée', 'awaitingDelivery': 'Reste à recevoir',
     'order_partially_shipped': 'Partiellement expédiée', 'order_shipped': 'Expédiée', 'order_delivered': 'Livrée',
     'order_cancelled': 'Annulée', 'ship_prepared': 'Préparé', 'ship_in_transit': 'En transit',
     'ship_delivered': 'Livré', 'ship_exception': 'Incident de transport',
@@ -73,6 +74,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Pending', 'line_allocated': 'Stock allocated', 'line_in_production': 'In production',
     'line_qc': 'Quality control', 'line_ready': 'Ready', 'line_shipped': 'Shipped', 'line_delivered': 'Delivered',
     'line_backorder': 'Backorder', 'order_confirmed': 'Confirmed', 'order_in_progress': 'In progress',
+    'order_partially_delivered': 'Partially delivered', 'awaitingDelivery': 'Still to receive',
     'order_partially_shipped': 'Partially shipped', 'order_shipped': 'Shipped', 'order_delivered': 'Delivered',
     'order_cancelled': 'Cancelled', 'ship_prepared': 'Prepared', 'ship_in_transit': 'In transit',
     'ship_delivered': 'Delivered', 'ship_exception': 'Transport exception',
@@ -104,6 +106,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Bekliyor', 'line_allocated': 'Stok ayrıldı', 'line_in_production': 'Üretimde',
     'line_qc': 'Kalite kontrol', 'line_ready': 'Hazır', 'line_shipped': 'Sevk edildi', 'line_delivered': 'Teslim edildi',
     'line_backorder': 'Beklemede (reliquat)', 'order_confirmed': 'Onaylandı', 'order_in_progress': 'Hazırlanıyor',
+    'order_partially_delivered': 'Kısmen teslim edildi', 'awaitingDelivery': 'Teslim alınacak',
     'order_partially_shipped': 'Kısmi sevk', 'order_shipped': 'Sevk edildi', 'order_delivered': 'Teslim edildi',
     'order_cancelled': 'İptal', 'ship_prepared': 'Hazırlandı', 'ship_in_transit': 'Yolda',
     'ship_delivered': 'Teslim edildi', 'ship_exception': 'Taşıma sorunu',
@@ -135,6 +138,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Очікує', 'line_allocated': 'Склад виділено', 'line_in_production': 'У виробництві',
     'line_qc': 'Контроль якості', 'line_ready': 'Готово', 'line_shipped': 'Відправлено', 'line_delivered': 'Доставлено',
     'line_backorder': 'Очікуваний залишок', 'order_confirmed': 'Підтверджено', 'order_in_progress': 'У роботі',
+    'order_partially_delivered': 'Частково доставлено', 'awaitingDelivery': 'Залишилося отримати',
     'order_partially_shipped': 'Частково відправлено', 'order_shipped': 'Відправлено', 'order_delivered': 'Доставлено',
     'order_cancelled': 'Скасовано', 'ship_prepared': 'Підготовлено', 'ship_in_transit': 'У дорозі',
     'ship_delivered': 'Доставлено', 'ship_exception': 'Проблема транспортування',
@@ -166,6 +170,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'قيد الانتظار', 'line_allocated': 'تم تخصيص المخزون', 'line_in_production': 'قيد التصنيع',
     'line_qc': 'مراقبة الجودة', 'line_ready': 'جاهز', 'line_shipped': 'تم الشحن', 'line_delivered': 'تم التسليم',
     'line_backorder': 'كمية متبقية قيد الانتظار', 'order_confirmed': 'مؤكد', 'order_in_progress': 'قيد التنفيذ',
+    'order_partially_delivered': 'تم التسليم جزئيًا', 'awaitingDelivery': 'المتبقي للاستلام',
     'order_partially_shipped': 'مشحون جزئيًا', 'order_shipped': 'تم الشحن', 'order_delivered': 'تم التسليم',
     'order_cancelled': 'ملغى', 'ship_prepared': 'تم التحضير', 'ship_in_transit': 'قيد النقل',
     'ship_delivered': 'تم التسليم', 'ship_exception': 'مشكلة في النقل',
@@ -197,6 +202,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'line_pending': 'Ожидает', 'line_allocated': 'Склад выделен', 'line_in_production': 'В производстве',
     'line_qc': 'Контроль качества', 'line_ready': 'Готово', 'line_shipped': 'Отгружено', 'line_delivered': 'Доставлено',
     'line_backorder': 'Ожидаемый остаток', 'order_confirmed': 'Подтверждён', 'order_in_progress': 'В работе',
+    'order_partially_delivered': 'Частично доставлено', 'awaitingDelivery': 'Осталось получить',
     'order_partially_shipped': 'Частично отгружен', 'order_shipped': 'Отгружен', 'order_delivered': 'Доставлен',
     'order_cancelled': 'Отменён', 'ship_prepared': 'Подготовлено', 'ship_in_transit': 'В пути',
     'ship_delivered': 'Доставлено', 'ship_exception': 'Проблема транспортировки',
@@ -741,7 +747,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
             ],
           ),
         ),
-        for (final line in lines) _orderLineCard(line, dates, c, currency),
+        for (final line in lines)
+          _orderLineCard(line, dates, c, currency, order['status'] == 'cancelled'),
         if (globalDates.isNotEmpty) _dateHistoryCard(globalDates, c),
         if (proformas.isNotEmpty)
           _box(
@@ -825,7 +832,10 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     List<Map<String, dynamic>> dates,
     Map<String, String> c,
     String currency,
+    bool cancelled,
   ) {
+    final quantity = int.tryParse('${line['quantity']}') ?? 0;
+    final received = int.tryParse('${line['deliveredQuantity']}') ?? 0;
     final status = line['status']?.toString() ?? 'pending';
     final path = line['fulfillmentPath']?.toString();
     final steps = _lineSteps(path);
@@ -882,6 +892,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
             children: [
               Text('${c['shipped']} : ${line['shippedQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
               Text('${c['delivered']} : ${line['deliveredQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
+              if (!cancelled)
+                Text('${c['awaitingDelivery']} : ${quantity > received ? quantity - received : 0}', style: const TextStyle(fontSize: 12, color: _muted)),
               Text('${c['targetDate']} : ${line['targetDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
               Text('${c['actualDate']} : ${line['actualDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
             ],

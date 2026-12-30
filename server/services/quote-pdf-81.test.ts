@@ -560,6 +560,10 @@ describe("#81 — liens par jeton : refus des jetons invalides, expirés ou d'un
     expect(found?.dossier.customerEmail).toBe(clientA.email);
     expect(found?.dossier.customerEmail).not.toBe(clientB.email);
 
+    // Les anciens jetons peuvent encore exister dans les bases antérieures.
+    mocks.state.lookup = { offer: [{ ...alpha.offer, status: "superseded" }], dossier: [alpha.dossier], offerLine: alpha.lines };
+    await expect(getOfferByToken(tokenA)).resolves.toBeNull();
+
     // Le jeton d'Alpha ne donne pas accès au dossier de Bravo.
     mocks.state.lookup = { offer: [alpha.offer], dossier: [bravo.dossier], offerLine: alpha.lines };
     await expect(getOfferByToken(tokenA)).resolves.toBeNull();

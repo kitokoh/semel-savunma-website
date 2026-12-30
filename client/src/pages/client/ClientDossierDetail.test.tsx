@@ -157,6 +157,17 @@ it.each(LOCALES)("shows successive offers, validity and decision actions in %s",
   expect(html).not.toContain("marge interne");
 });
 
+it("shows outstanding units after partial delivery and hides them on cancellation", () => {
+  const value = {...orderDossier,order:{...orderDossier.order,status:"partially_delivered",
+    lines:[{...orderDossier.order.lines[0],shippedQuantity:4,deliveredQuantity:2}]}};
+  model.dossiers=[value];
+  const html=renderToStaticMarkup(<ClientDossierDetail/>);
+  expect(html).toContain("partially_delivered");
+  expect(html).toContain('Reste à recevoir</dt><dd class="font-mono">2</dd>');
+  model.dossiers=[{...value,order:{...value.order,status:"cancelled"}}];
+  expect(renderToStaticMarkup(<ClientDossierDetail/>)).not.toContain("Reste à recevoir");
+});
+
 it("renders execution progress, date history, shipment and proforma for an accepted order", () => {
   model.dossiers = [orderDossier];
   const html = renderToStaticMarkup(<ClientDossierDetail />);

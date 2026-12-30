@@ -217,14 +217,18 @@ describeDb("recette AO #162 — deux dates, deux colis, livraison partielle, rep
     ).toBe(OLD_DATE);
 
     // Sortie de stock des 4 unités : mouvement `issue` tracé, solde 10 → 6.
-    const issued = await allocateStockForLine({
+    const issueOnce = () => allocateStockForLine({
       lineId: stockLine.id,
       quantity: 4,
       actorId,
       actorEmail,
       note: "Sortie de stock ligne " + codeStock,
     });
-    expect(issued.ok).toBe(true);
+    const issues = await Promise.all([issueOnce(), issueOnce()]);
+    expect(issues.filter(i => i.ok)).toHaveLength(1);
+    const movements = () => db.select().from(schema.inventoryMovements)
+      .where(eq(schema.inventoryMovements.productId,stockProduct[0].id));
+    expect((await movements()).filter(m=>m.action==="issue")).toHaveLength(1);
     const balances = await db
       .select()
       .from(schema.inventoryBalances)
@@ -292,18 +296,22 @@ describeDb("recette AO #162 — deux dates, deux colis, livraison partielle, rep
 
     // ── Incident du transport : colis 1 livré, colis 2 perdu puis retrouvé ──
     // Livraison partielle : seul le colis 1 est remis, avec preuve.
-    const deliveredFirst = await markShipmentDelivered({
-      shipmentId: first.shipment.id,
-      actorId,
-      proofReference: "POD-AO-1",
-    });
-    expect(deliveredFirst).toMatchObject({ ok: true, already: false });
+    const receive = () => markShipmentDelivered({shipmentId:first.shipment.id, actorId, proofReference:"POD-AO-1"});
+    await db.update(schema.commercialOrders).set({status:"cancelled"}).where(eq(schema.commercialOrders.id,orderId));
+    const beforeCancel = await getDossier(dossier.id);
+    expect(await receive()).toMatchObject({ok:false,error:"Commande annulée."});
+    const refused = await getDossier(dossier.id);
+    expect(refused!.order!.lines).toEqual(beforeCancel!.order!.lines);
+    expect(refused!.order!.events).toEqual(beforeCancel!.order!.events);
+    expect(refused!.order!.shipments).toEqual(beforeCancel!.order!.shipments);
+    await db.update(schema.commercialOrders).set({status:"shipped"}).where(eq(schema.commercialOrders.id,orderId));
+    const receipts = await Promise.all([receive(),receive()]);
+    expect(receipts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ok:true,already:true}),expect.objectContaining({ok:true,already:false}),
+    ]));
     const partial = await getDossier(dossier.id);
-    // Écart constaté (défaut de statut global, voir docs/recette-AO-162.md) :
-    // toutes les quantités sont expédiées, donc `refreshOrderStatus` renvoie
-    // `shipped` alors que la ligne fabrication n'est pas livrée. La livraison
-    // reste partielle : une seule des deux lignes est livrée.
-    expect(partial!.order!.status).toBe("shipped");
+    expect(partial!.order!.events.filter(e=>e.type==="shipment" && e.status==="delivered")).toHaveLength(1);
+    expect(partial!.order!.status).toBe("partially_delivered");
     expect(partial!.order!.lines.find((line) => line.id === stockLine.id))
       .toMatchObject({ shippedQuantity: 4, deliveredQuantity: 4 });
     expect(partial!.order!.lines.find((line) => line.id === prodLine.id))
@@ -317,8 +325,7 @@ describeDb("recette AO #162 — deux dates, deux colis, livraison partielle, rep
       .returning();
     expect(incident.status).toBe("exception");
     // La commande n'est pas close par l'incident : le reliquat reste ouvert.
-    // (Statut global `shipped`, voir l'écart documenté plus haut.)
-    expect((await getDossier(dossier.id))!.order!.status).toBe("shipped");
+    expect((await getDossier(dossier.id))!.order!.status).toBe("partially_delivered");
 
     // Reprise : le colis 2 est marqué livré après enquête (preuve).
     const resumed = await markShipmentDelivered({
@@ -330,6 +337,10 @@ describeDb("recette AO #162 — deux dates, deux colis, livraison partielle, rep
     // Rejeu de la reprise : aucun doublon, aucune seconde livraison.
     expect(await markShipmentDelivered({ shipmentId: second.shipment.id, actorId }))
       .toMatchObject({ ok: true, already: true });
+    expect((await movements()).filter(m => m.action === "issue")).toHaveLength(1);
+    const remaining = await db.select().from(schema.inventoryBalances)
+      .where(eq(schema.inventoryBalances.productId,stockProduct[0].id));
+    expect(remaining.reduce((sum,row)=>sum+row.quantity,0)).toBe(6);
     const final = await getDossier(dossier.id);
     expect(final!.order!.status).toBe("delivered");
     expect(final!.order!.lines.map((line) => [line.shippedQuantity, line.deliveredQuantity])).toEqual([

@@ -636,6 +636,7 @@ export default function AdminCommercialFlow() {
                             </select>
                             {line.fulfillmentPath === "stock" && line.shippedQuantity < line.quantity && (
                               <button type="button" className="btn btn--ghost btn--sm"
+                                disabled={allocateStock.isPending || dossier.order?.status === "cancelled"}
                                 onClick={() => allocateStock.mutate({ lineId: line.id, quantity: line.quantity - line.shippedQuantity })}>
                                 {t("cf.allocateStock")}
                               </button>
@@ -789,6 +790,7 @@ export default function AdminCommercialFlow() {
                           </>}
                           {s.status !== "delivered" && (
                             <button type="button" className="btn btn--ghost btn--sm"
+                              disabled={markDelivered.isPending || dossier.order?.status === "cancelled" || s.status === "cancelled"}
                               onClick={() => markDelivered.mutate({ shipmentId: s.id, proofReference: shipment.proofReference || null })}>
                               {t("cf.markDelivered")}
                             </button>

@@ -455,6 +455,25 @@ void main() {
     }
   });
 
+  testWidgets('counts outstanding units independently of dispatched units', (tester) async {
+    final data = orderDossier();
+    data['order']['status'] = 'partially_delivered';
+    data['order']['lines'][0]['shippedQuantity'] = 4;
+    data['order']['lines'][0]['deliveredQuantity'] = 2;
+    await open(tester, DossierApi()..dossier = data);
+    expect(find.textContaining('Partiellement livrée'), findsWidgets);
+    final outstanding = find.textContaining('Reste à recevoir : 2');
+    await tester.scrollUntilVisible(outstanding, 160, scrollable: find.byType(Scrollable).first);
+    expect(outstanding, findsOneWidget);
+  });
+
+  testWidgets('does not promise units on cancelled orders', (tester) async {
+    final data = orderDossier();
+    data['order']['status'] = 'cancelled';
+    await open(tester, DossierApi()..dossier = data);
+    expect(find.textContaining('Reste à recevoir'), findsNothing);
+  });
+
   testWidgets('keeps partial parcels separate and allows retry after a failed download', (tester) async {
     final data = orderDossier(packingList: true);
     final shipments = data['order']['shipments'] as List;

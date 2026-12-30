@@ -194,6 +194,7 @@ const LINE_STATUS_KEYS: Record<string, string> = {
 };
 const ORDER_STATUS_KEYS: Record<string, string> = {
   confirmed: "cf.orderConfirmed", in_progress: "cf.orderInProgress",
+  partially_delivered: "st.partially_delivered", cancelled: "st.cancelled",
   partially_shipped: "cf.orderPartial", shipped: "cf.orderShipped", delivered: "cf.orderDelivered",
 };
 
@@ -686,6 +687,7 @@ export default function ClientDossierDetail() {
                         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
                           <div><dt className="text-muted-foreground">{t("cf.shipped")}</dt><dd className="font-mono">{line.shippedQuantity}/{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.delivered")}</dt><dd className="font-mono">{line.deliveredQuantity}/{line.quantity}</dd></div>
+                          {order.status !== "cancelled" && <div><dt className="text-muted-foreground">{t("cf.awaitingDelivery")}</dt><dd className="font-mono">{Math.max(0,line.quantity-line.deliveredQuantity)}</dd></div>}
                           <div><dt className="text-muted-foreground">{t("cf.targetDate")}</dt><dd className="font-mono" dir="ltr">{line.targetDate ?? "—"}</dd></div>
                           <div><dt className="text-muted-foreground">{L.actualDate}</dt><dd className="font-mono" dir="ltr">{line.actualDate ?? "—"}</dd></div>
                         </dl>
