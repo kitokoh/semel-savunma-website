@@ -18,7 +18,7 @@ Aucun push, aucun déploiement, aucun envoi réel, aucune donnée de production.
 
 | Fichier | Rôle |
 | --- | --- |
-| `drizzle/migrations/0134_distributor_program.sql` | Tables additives, index unique partiel d'exclusivité, contraintes d'état |
+| `drizzle/migrations/0136_distributor_program.sql` | Tables additives, index unique partiel d'exclusivité, contraintes d'état |
 | `drizzle/schema.ts` | Déclarations Drizzle des 3 tables (diff non commité) |
 | `drizzle/migrations/meta/_journal.json` | Entrée 0134 (diff non commité) |
 | `shared/distributor-program.ts` | Modèle métier pur (règles, sans base ni horloge) |
@@ -99,7 +99,8 @@ node node_modules/vitest/vitest.mjs run shared/distributor-program.test.ts serve
 ```
 
 Résultat final : **2 fichiers, 25 tests, 25 passés** (24 unitaires + 1 recette
-base isolée, 66,8 s).
+base isolée ; rejoué après la fusion sur `origin/main` et la renumérotation en
+0136 : 24 + 1 passés).
 
 ### Corrections apportées pour obtenir ce résultat
 
@@ -114,16 +115,19 @@ base isolée, 66,8 s).
    `new Date(Date.now() + 1000).toISOString()` ; les assertions sur l'état
    (`3`, `remaining = 0`, `eligible = true`) sont inchangées.
 
-## 6. Migration 0134 en conflit — renumérotation
+## 6. Migration renumérotée 0136 (après fusion sur `origin/main`)
 
-- Le journal porte `idx: 137`, `tag: 0134_distributor_program`, fichier
-  `drizzle/migrations/0134_distributor_program.sql`.
+- Le journal porte `idx: 139`, `tag: 0136_distributor_program`, fichier
+  `drizzle/migrations/0136_distributor_program.sql`, `when: 1815401070000`.
+- La fusion sur `origin/main` a révélé que 0134 (`0134_product_price_min_qty`)
+  et 0135 (`0135_label_custom_size`) y étaient déjà consommées : le lot P a été
+  renommé en 0136 (contenu inchangé, sha256 `c45739e6…4a8bf`, 3 893 octets).
 - La migration est **strictement additive** (`CREATE TABLE IF NOT EXISTS`,
   `CREATE INDEX IF NOT EXISTS`, un `INSERT … ON CONFLICT DO NOTHING`) : aucune
   table, colonne ou ligne existante n'est modifiée.
-- **Aucun numéro n'a été réattribué par ce lot** : la renumérotation appartient
-  au responsable intégration, qui doit aligner le tag du fichier, l'entrée du
-  journal (`idx` et `tag`) et, le cas échéant, les snapshots Drizzle.
+- `checkMigrationOrder` renvoie `[]` sur le journal fusionné ; le détail de la
+  collision et le piège `drizzle.__drizzle_migrations` sont dans
+  `docs/integration-renumerotation-0134.md`.
 - Point de vigilance : l'index unique partiel est la seule garantie
   d'exclusivité au niveau base ; il doit survivre intact à la renumérotation.
 

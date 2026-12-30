@@ -127,17 +127,22 @@ aussi la nouvelle numérotation).
 
 ## 8. Empreinte de référence (contrôle d'intégrité du contenu)
 
-- `0134_distributor_program.sql` tel que commité en `a907af25` :
+- `0136_distributor_program.sql` après renommage (commit de fusion `d33facfa`) :
   **3 893 octets**, fins de ligne LF, sha256
-  `c45739e644681f39860462ee8788b8a1b63545d1bf2f96204ba2625f4784a8bf`.
-- Après renommage, le contenu doit rester identique à l'octet près : toute
-  différence signalerait une édition involontaire.
+  `c45739e644681f39860462ee8788b8a1b63545d1bf2f96204ba2625f4784a8bf` —
+  identique à l'octet près à `0134_distributor_program.sql` de `a907af25`.
+- Toute différence signalerait une édition involontaire.
 
-## 9. État du lot
+## 9. État du lot — renumérotation effectuée
 
-- Commit local unique `a907af25` sur `qa/165-partner-territories` ; aucun push.
-- Fichiers du lot : `docs/recette-165.md`, `drizzle/migrations/0134_distributor_program.sql`,
-  `drizzle/migrations/meta/_journal.json`, `drizzle/schema.ts`,
-  `server/distributor-program.test.ts`, `server/services/distributor-program.ts`,
-  `shared/distributor-program.test.ts`, `shared/distributor-program.ts`.
-- Aucun fichier hors lot touché. Aucune donnée de production lue ni modifiée.
+- Fusion de `origin/main` dans `qa/165-partner-territories` : commit `d33facfa`
+  (seul conflit : `drizzle/migrations/meta/_journal.json`, résolu en gardant
+  0134 et 0135 de `main` puis 0136 du lot P).
+- Renommage effectué : `drizzle/migrations/0136_distributor_program.sql`.
+- Journal : `idx` 139, `when` 1815401070000, `tag` `0136_distributor_program` ;
+  `checkMigrationOrder` renvoie `[]`, aucun `idx` en double.
+- Recette rejouée après fusion : `shared/distributor-program.test.ts`
+  24 passés, `server/distributor-program.test.ts` 1 passé.
+- Commits locaux : `a907af25` (lot P), `653ba3ac` (présente note),
+  `d33facfa` (fusion + renumérotation). Aucun push.
+- Aucune donnée de production lue ni modifiée.
