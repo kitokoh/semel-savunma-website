@@ -6,7 +6,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 
-type Line = { productCode: string; productName: string; quantity: number; unitPrice: string; fulfillmentPath: "stock" | "production" | "procurement"; promisedQuantity?: number | null; targetDate?: string | null };
+type Line = OfferLine;
 type DossierLine = { productCode: string; productName: string; quantity: number; fulfillmentPath: "stock" | "production" | "procurement" };
 
 const offerGuidance = {
@@ -17,6 +17,127 @@ const offerGuidance = {
   ru: ["Укажите цену и количество для каждой позиции.", "Сохраните изменения перед утверждением.", "Продолжить черновик", "Подготовить предложение"],
   uk: ["Вкажіть ціну та кількість для кожної позиції.", "Збережіть зміни перед затвердженням.", "Продовжити чернетку", "Підготувати пропозицію"],
 } as const;
+
+// #160 — une ligne sans tarif (vide ou 0,00) n'est jamais facturée en silence :
+// elle est signalée avec sa référence, comptée, et bloque validation et envoi.
+export const priceWarnings = {
+  fr: {
+    title: "Tarif manquant sur une ligne",
+    missing: (count: number) => `${count} ligne(s) sans tarif : le sous-total est provisoire.`,
+    row: "Tarif manquant",
+    subtotal: "Sous-total provisoire",
+    total: "Total complet (provisoire)",
+    blocked: "Tarif manquant : renseignez un prix supérieur à zéro sur chaque ligne pour valider ou envoyer.",
+    saved: "Brouillon enregistré. Les lignes sans tarif restent signalées.",
+    zeroCharges: (count: number) => `${count} frais ou taxe à zéro : conservé tel quel.`,
+  },
+  tr: {
+    title: "Satırda tarife eksik",
+    missing: (count: number) => `${count} satırda tarife yok: ara toplam geçicidir.`,
+    row: "Tarife eksik",
+    subtotal: "Geçici ara toplam",
+    total: "Tam toplam (geçici)",
+    blocked: "Tarife eksik: onaylamak veya göndermek için her satıra sıfırdan büyük bir fiyat girin.",
+    saved: "Taslak kaydedildi. Tarifesi olmayan satırlar işaretli kalır.",
+    zeroCharges: (count: number) => `${count} nakliye veya vergi sıfır: olduğu gibi korunur.`,
+  },
+  en: {
+    title: "Missing price on a line",
+    missing: (count: number) => `${count} line(s) without a price: the subtotal is provisional.`,
+    row: "Missing price",
+    subtotal: "Provisional subtotal",
+    total: "Full total (provisional)",
+    blocked: "Missing price: enter a price above zero on every line to validate or send.",
+    saved: "Draft saved. Lines without a price stay flagged.",
+    zeroCharges: (count: number) => `${count} shipping or tax amount at zero: kept as entered.`,
+  },
+  ar: {
+    title: "سعر ناقص في أحد البنود",
+    missing: (count: number) => `${count} بندًا بلا سعر: المجموع الفرعي مؤقت.`,
+    row: "سعر ناقص",
+    subtotal: "المجموع الفرعي المؤقت",
+    total: "المجموع الكامل (مؤقت)",
+    blocked: "سعر ناقص: أدخل سعرًا أكبر من الصفر لكل بند للاعتماد أو الإرسال.",
+    saved: "تم حفظ المسودة. تبقى البنود بلا سعر مُعلَّمة.",
+    zeroCharges: (count: number) => `${count} من رسوم الشحن أو الضريبة صفر: يُحفظ كما هو.`,
+  },
+  ru: {
+    title: "В строке отсутствует цена",
+    missing: (count: number) => `${count} строка(и) без цены: промежуточный итог условный.`,
+    row: "Цена отсутствует",
+    subtotal: "Промежуточный итог (условно)",
+    total: "Полный итог (условно)",
+    blocked: "Цена отсутствует: укажите цену больше нуля в каждой строке, чтобы утвердить или отправить.",
+    saved: "Черновик сохранён. Строки без цены остаются отмеченными.",
+    zeroCharges: (count: number) => `${count} доставка или налог равны нулю: сохранены как есть.`,
+  },
+  uk: {
+    title: "У рядку відсутня ціна",
+    missing: (count: number) => `${count} рядок(ів) без ціни: проміжний підсумок умовний.`,
+    row: "Ціна відсутня",
+    subtotal: "Проміжний підсумок (умовно)",
+    total: "Повний підсумок (умовно)",
+    blocked: "Ціна відсутня: вкажіть ціну більшу за нуль у кожному рядку, щоб затвердити або надіслати.",
+    saved: "Чернетку збережено. Рядки без ціни залишаються позначеними.",
+    zeroCharges: (count: number) => `${count} доставка або податок дорівнюють нулю: збережено як є.`,
+  },
+} as const;
+
+// Le montant est normalisé comme le fait le serveur : virgule ou point, au
+// plus deux décimales. Zéro (« 0 », « 0.00 ») n'est pas un tarif exploitable.
+function linePriceState(raw: string): "ok" | "missing" | "zero" | "invalid" {
+  const value = raw.trim().replace(",", ".");
+  if (!value) return "missing";
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(value)) return "invalid";
+  return Number(value) > 0 ? "ok" : "zero";
+}
+
+function centsOf(raw: string): bigint {
+  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(raw.trim().replace(",", "."));
+  if (!match) return 0n;
+  return BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0"));
+}
+
+function formatCents(cents: bigint): string {
+  return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
+}
+
+/** Sous-total des lignes tarifées et total provisoire, frais et taxes compris. */
+function provisionalTotals(lines: Array<{ unitPrice: string; quantity: number }>, shipping: string, tax: string) {
+  const subtotal = lines.reduce((sum, line) =>
+    sum + centsOf(line.unitPrice) * BigInt(Math.max(1, Math.trunc(line.quantity))), 0n);
+  const charges = (shipping.trim() ? centsOf(shipping) : 0n) + (tax.trim() ? centsOf(tax) : 0n);
+  return { subtotal: formatCents(subtotal), total: formatCents(subtotal + charges) };
+}
+
+type OfferLine = { productCode: string; productName: string; quantity: number; unitPrice: string; fulfillmentPath: "stock" | "production" | "procurement"; promisedQuantity?: number | null; targetDate?: string | null };
+
+/** Lignes d'un brouillon enregistré qui restent sans tarif exploitable. */
+export function draftPriceGaps<T extends { unitPrice: string }>(lines: T[]): T[] {
+  return lines.filter((line) => linePriceState(line.unitPrice) !== "ok");
+}
+
+/**
+ * #160 — état de l'atelier de devis pour un jeu de lignes et de frais donné.
+ * Le sous-total ne compte que les lignes tarifées ; le total reste provisoire
+ * dès qu'une ligne manque de tarif. Un frais ou une taxe à zéro est conservé
+ * tel quel et ne bloque rien.
+ */
+export function offerPriceState(lines: Array<{ unitPrice: string; quantity: number }>, shipping = "", tax = "") {
+  const prices = lines.map((line) => linePriceState(line.unitPrice));
+  const chargesOk = [shipping, tax].every((value) => !value.trim() || /^\d{1,12}(?:[.,]\d{1,2})?$/.test(value.trim()));
+  return {
+    prices,
+    missing: prices.filter((state) => state === "missing" || state === "zero").length,
+    invalid: prices.filter((state) => state === "invalid").length,
+    priced: prices.length > 0 && prices.every((state) => state === "ok"),
+    chargesOk,
+    zeroCharges: [shipping, tax].filter((value) => value.trim() && centsOf(value) === 0n).length,
+    complete: prices.length > 0 && prices.every((state) => state === "ok") && chargesOk,
+    ...provisionalTotals(lines, shipping, tax),
+  };
+}
+
 const emptyOffer = { validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" };
 const PATHS = ["stock", "production", "procurement"] as const;
 const LINE_STATUSES = ["pending", "allocated", "in_production", "qc", "ready", "shipped", "delivered", "backorder"] as const;
@@ -66,12 +187,17 @@ export default function AdminCommercialFlow() {
   const [offerMeta, setOfferMeta] = useState(emptyOffer);
   const [dirty, setDirty] = useState(false);
   const [incomplete, saveFirst, resume, prepare] = offerGuidance[locale];
+  const warning = priceWarnings[locale];
   const pricedLines = offerLines.map(l => ({...l,unitPrice:l.unitPrice.trim().replace(",", ".")}));
-  const complete = pricedLines.length > 0 &&
-    [offerMeta.shippingAmount, offerMeta.taxAmount].every(v=>!v.trim() || /^\d{1,12}(?:[.,]\d{1,2})?$/.test(v.trim())) &&
+  // #160 — zéro n'est pas un tarif : une ligne à 0,00 reste à compléter.
+  const priceState = offerPriceState(offerLines, offerMeta.shippingAmount, offerMeta.taxAmount);
+  const { prices: linePrice, missing: missingPriceLines, invalid: invalidPriceLines,
+    chargesOk, zeroCharges, subtotal: subtotalProvisional, total: totalProvisional } = priceState;
+  const complete = priceState.complete &&
     pricedLines.every(l =>
     l.productCode.trim() && l.productName.trim() && Number.isInteger(l.quantity) && l.quantity >= 1 &&
-    l.quantity <= 9999 && /^\d{1,12}(?:\.\d{1,2})?$/.test(l.unitPrice));
+    l.quantity <= 9999);
+  const totals = { subtotal: subtotalProvisional, total: totalProvisional };
   const [dateEdit, setDateEdit] = useState<{ lineId: string; newDate: string; reasonInternal: string; customerMessage: string } | null>(null);
   const emptyShipment={ carrier:"",trackingNumber:"",proofReference:"",packages:"1",incoterm:"",gross:"",net:"",dimensions:"" };
   const [shipment, setShipment] = useState(emptyShipment);
@@ -109,7 +235,7 @@ export default function AdminCommercialFlow() {
   });
   const saveDraft = trpc.commercialFlow.saveOfferDraft.useMutation({
     onSuccess: (r) => {
-      setFeedback({ ok: r.ok, text: r.ok ? t("cf.saved") : r.error });
+      setFeedback({ ok: r.ok, text: r.ok ? (missingPriceLines ? warning.saved : t("cf.saved")) : r.error });
       if (r.ok) { setDirty(false); void detail.refetch(); }
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
@@ -175,6 +301,9 @@ export default function AdminCommercialFlow() {
   const latestOffer = dossier?.offers?.[0];
 
   const draft = latestOffer?.status === "draft" ? latestOffer : null;
+  // Un brouillon déjà enregistré peut porter des lignes à zéro : on le signale
+  // même hors édition, et il ne se valide ni ne s'envoie tant qu'elles restent.
+  const draftPriceGap = draft ? draftPriceGaps(draft.lines) : [];
   const busyOffer = saveDraft.isPending || publish.isPending || validateOffer.isPending || resend.isPending;
   function openDossier(id:string) {
     setOpenId(id); setOfferLines([]); setOfferMeta(emptyOffer); setPreview(null); setDirty(false);
@@ -373,19 +502,25 @@ export default function AdminCommercialFlow() {
                   <fieldset className="min-w-0" disabled={busyOffer} hidden={!offerLines.length}
                     onChange={()=>{setDirty(true);setPreview(null);}}>
                   <div className="space-y-2">
-                    {offerLines.map((line, index) => (
-                      <div key={index} className="grid gap-2 sm:grid-cols-4">
+                    {offerLines.map((line, index) => {
+                      const gap = linePrice[index] === "missing" || linePrice[index] === "zero";
+                      return (
+                      <div key={index} className={`grid gap-2 sm:grid-cols-4${gap ? " rounded-md border border-destructive/40 bg-destructive/5 p-2" : ""}`}>
                         <input className="input" placeholder={t("cf.code")} value={line.productCode} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, productCode: e.target.value } : l))} />
                         <input className="input" placeholder={t("cf.name")} value={line.productName} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, productName: e.target.value } : l))} />
                         <input className="input" type="number" min={1} placeholder={t("cf.qty")} value={line.quantity} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, quantity: Number(e.target.value) || 1 } : l))} />
-                        <input className="input" placeholder={t("cf.unitPrice")} value={line.unitPrice} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, unitPrice: e.target.value } : l))} />
+                        <input className="input" placeholder={t("cf.unitPrice")} aria-invalid={gap || undefined} value={line.unitPrice} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, unitPrice: e.target.value } : l))} />
                         <select className="input" value={line.fulfillmentPath} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, fulfillmentPath: e.target.value as Line["fulfillmentPath"] } : l))}>
                           {PATHS.map((p) => <option key={p} value={p}>{t(p === "stock" ? "cf.pathStock" : p === "production" ? "cf.pathProduction" : "cf.pathProcurement")}</option>)}
                         </select>
                         <input className="input" type="number" min={0} placeholder={t("cf.promisedQty")} value={line.promisedQuantity ?? ""} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, promisedQuantity: e.target.value === "" ? null : Number(e.target.value) } : l))} />
                         <input className="input" type="date" value={line.targetDate ?? ""} onChange={(e) => setOfferLines(offerLines.map((l, i) => i === index ? { ...l, targetDate: e.target.value || null } : l))} />
+                        {gap && <p className="text-xs font-medium text-destructive sm:col-span-4">
+                          <bdi className="font-mono" dir="ltr">{line.productCode.trim() || `#${index + 1}`}</bdi> · {warning.row}
+                        </p>}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     <input className="input" type="date" value={offerMeta.validUntil} onChange={(e) => setOfferMeta({ ...offerMeta, validUntil: e.target.value })} />
@@ -397,6 +532,29 @@ export default function AdminCommercialFlow() {
                   </fieldset>
                   {!!offerLines.length && (!complete || dirty) && (
                     <p role="status" className="mt-2 text-xs text-muted-foreground">{!complete ? incomplete : saveFirst}</p>
+                  )}
+                  {missingPriceLines > 0 && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-destructive">
+                      {warning.title} · {warning.missing(missingPriceLines)}
+                    </p>
+                  )}
+                  {!!offerLines.length && (
+                    <dl className="mt-2 grid gap-1 rounded-md border border-hairline bg-paper-2 p-2 text-xs sm:grid-cols-2">
+                      <div className="flex justify-between gap-2 sm:flex-col">
+                        <dt className="text-muted-foreground">{missingPriceLines > 0 ? warning.subtotal : t("cf.subtotal")}</dt>
+                        <dd className="font-mono font-semibold text-ink">{totals.subtotal} {dossier.currency}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2 sm:flex-col">
+                        <dt className="text-muted-foreground">{missingPriceLines > 0 ? warning.total : t("cf.total")}</dt>
+                        <dd className="font-mono font-semibold text-ink">{totals.total} {dossier.currency}</dd>
+                      </div>
+                      {zeroCharges > 0 && (
+                        <p className="text-muted-foreground sm:col-span-2">{warning.zeroCharges(zeroCharges)}</p>
+                      )}
+                    </dl>
+                  )}
+                  {missingPriceLines > 0 && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-destructive">{warning.blocked}</p>
                   )}
                   {preview && (
                     <div className="mt-2 rounded-md border border-hairline bg-paper-2 p-2 text-xs">
@@ -412,7 +570,9 @@ export default function AdminCommercialFlow() {
                     <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || !complete} onClick={() => void runPreview()}>
                       {t("cf.preview")}
                     </button>
-                    <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || !complete || !dirty}
+                    <button type="button" className="btn btn--ghost btn--sm"
+                      disabled={busyOffer || dirty || !offerLines.length || invalidPriceLines > 0 || !chargesOk
+                        || pricedLines.some(l => !l.productCode.trim() || !l.productName.trim() || !Number.isInteger(l.quantity) || l.quantity < 1 || l.quantity > 9999)}
                       onClick={() => saveDraft.mutate({
                         dossierId: dossier.id,
                         lines: pricedLines,
@@ -425,7 +585,7 @@ export default function AdminCommercialFlow() {
                       {t("cf.saveDraft")}
                     </button>
                     {latestOffer?.status === "draft" && !latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || dirty || detail.isFetching}
+                      <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || dirty || detail.isFetching || !complete || draftPriceGap.length > 0}
                         onClick={() => validateOffer.mutate({ offerId: latestOffer.id })}>
                         {t("cf.validate")}
                       </button>
@@ -437,12 +597,24 @@ export default function AdminCommercialFlow() {
                     )}
                     {latestOffer?.status==="draft"&&signingOptions(true,"quotation")}
                     {latestOffer?.status === "draft" && latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--primary btn--sm" disabled={busyOffer || dirty || detail.isFetching || !marksFor("quotation")}
+                      <button type="button" className="btn btn--primary btn--sm" disabled={busyOffer || dirty || detail.isFetching || !marksFor("quotation") || !complete || draftPriceGap.length > 0}
                         onClick={() => publish.mutate({ marks:marksFor("quotation"),offerId: latestOffer.id })}>
                         {t("cf.publish")}
                       </button>
                     )}
                   </div>
+                  {draftPriceGap.length > 0 && (
+                    <div role="alert" className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+                      <p className="font-semibold">{warning.title} · {warning.missing(draftPriceGap.length)}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {draftPriceGap.map((line) => (
+                          <li key={line.id}>
+                            <bdi className="font-mono" dir="ltr">{line.productCode}</bdi> · {warning.row}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
 
