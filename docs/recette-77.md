@@ -1,84 +1,17 @@
-# Recette issue #77 — preuve de restauration hors serveur
+# Restauration isolée d’une sauvegarde SEMEL (#77)
 
-## Cadre
+## Reproduire le contrôle
 
-- Depot : `D:\Codex-Semel\qa-77-restore-fixture`
-- Branche : `qa/77-restore-fixture` (suit `origin/qa/77-restore-fixture`)
-- Commit local : voir le rapport final de ce lot (`Refs #77`)
-- Aucun acces au VDS, a Backblaze B2, aux cles reelles ni aux donnees client.
-- Donnees uniquement fictives et chiffrees en local.
+Depuis un environnement Linux jetable avec PostgreSQL 17 et OpenSSL, lancer le scénario de `.github/workflows/restore-proof.yml`. Il monte les scripts dans `/scripts` et exécute `restore-proof-fixture.sh` sous un utilisateur sans privilèges. Les deux archives chiffrées, la clé et les données sont générées pour le test. Les messages restent dans la base.
 
-## Objectif
+Le script `restore-proof-offserver.sh` vérifie les empreintes, déchiffre les archives, restaure les tables et les médias puis relit les enregistrements. Il utilise le champ réel `completed_at` pour compter les tâches de devis inachevées. Une tâche terminée ne démontre pas la livraison d’un courriel.
 
-Prouver qu'une sauvegarde fictive chiffree peut etre verifiee et restauree
-sur une machine isolee, sans toucher a la production. Verifier aussi que
-les cas d'echec bloquent la validation.
+## Contrôle exécuté sur PostgreSQL 17 isolé
 
-## Fichiers modifies
+Le scénario local a restauré une entrée de migration, un média de trois octets, une photo privée d’expédition et deux tâches de devis, dont une en attente. Il a terminé par `PREUVE_RESTAURATION_OK`.
 
-- `scripts/restore-proof-fixture.sh` : ajout d'une file de courriels de test.
-- `scripts/restore-proof-offserver.sh` : verification de `quote_mail_queue`.
-- `scripts/restore-proof.test.mjs` : test de fichier absent, test de mauvaise cle portable.
-- `docs/recette-77.md` : ce document.
+Les tests `node --test scripts/restore-proof.test.mjs` utilisent des commandes PostgreSQL simulées pour reproduire les échecs d’archive, d’empreinte, de clé et de données. Voir aussi `python3 -B scripts/test_backup_freshness.py` pour les alertes de fraîcheur.
 
-## Commandes executees
+## Limite
 
-```bash
-node --test scripts/restore-proof.test.mjs
-python3 -B scripts/test_backup_freshness.py
-bash -n scripts/restore-proof-fixture.sh
-bash -n scripts/restore-proof-offserver.sh
-```
-
-## Resultats
-
-- `node --test scripts/restore-proof.test.mjs` : 9 tests passes, 0 echec.
-- `python3 -B scripts/test_backup_freshness.py` : 16 tests passes, 0 echec.
-- Verification syntaxique des scripts : OK.
-
-Cas couverts par les tests isoles :
-
-- fichier principal absent : blocage avec `Archive absente ou vide.` ;
-- empreinte SHA-256 absente ou differente : blocage ;
-- mauvaise cle de dechiffrement : blocage avec `Dechiffrement impossible` ;
-- archive principale contenant les octets de la mediatheque : blocage ;
-- nombre de migrations different de l'attendu : blocage ;
-- table cle absente apres restauration : blocage ;
-- mediatheque vide avec archive medias fournie : blocage ;
-- sauvegarde ancienne : `check-backup-freshness.py` renvoie `stale` et code retour 2 ;
-- restauration complete : `PREUVE_RESTAURATION_OK`, migrations, tables, mediatheque, echantillon et courriels de test.
-
-## Preuves anonymisees
-
-Sortie reussie attendue du script de restauration :
-
-```text
-PASS: registre de migrations restaure (62 entrees).
-PASS: tables cles presentes.
-PASS: mediatheque restauree (3 objets, 1024 octets).
-PASS: echantillon de piece jointe lisible (512 octets).
-PASS: photos d'expedition privees restaurees (2 pieces).
-PASS: courriels de test restaures (2 messages, 1 envoyes).
-PREUVE_RESTAURATION_OK
-```
-
-Le journal d'activite reel (`maintenance.log`, `last-run.log`) et les secrets ne sont pas publies. Aucun destinataire reel n'est utilise : les messages de test utilisent `@example.invalid`.
-
-## Alertes sans destinataire reel
-
-Les alertes sont des statuts et libelles GitHub (resume d'etape, codes retour,
-`SCHEDULE_OFF`, `BACKUP_PREREQUISITES_UNCONFIRMED`). Aucun courriel n'est
-envoye par ces tests. Le controle de fraicheur renvoie `missing`, `partial`,
-`stale` ou `unavailable` sans identifiant client.
-
-## Blocages et limites
-
-- Le script reel hors serveur n'a pas ete execute sur ce poste Windows : il
-  necessite Linux, PostgreSQL 17, Restic et une archive chiffree reelle.
-- Le chef de projet doit executer `restore-proof-offserver.sh` sur une machine
-  isolee avec une archive fictive ou reelle autorisee.
-- Aucune activation de sauvegarde, aucun transfert distant et aucun acces
-  production n'a ete fait.
-- La preuve complete Restic de bout en bout reste a faire selon la procedure
-  de `docs/production-backups.md`.
-```
+L’exercice avec les archives synthétiques ne valide ni la récupération d’une sauvegarde réelle depuis B2, ni la restauration des boîtes de courrier. Suivre la procédure privée de [sauvegarde](production-backups.md) pour cet exercice.

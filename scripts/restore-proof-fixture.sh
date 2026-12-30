@@ -14,8 +14,8 @@ CREATE TABLE media_blobs (media_id uuid PRIMARY KEY, data_base64 text NOT NULL);
 INSERT INTO media_blobs VALUES (gen_random_uuid(), 'AQID');
 CREATE TABLE order_documents (private_jpeg bytea);
 INSERT INTO order_documents VALUES (decode('ffd8ffd9','hex'));
-CREATE TABLE quote_mail_queue (id integer, email text, email_sent boolean);
-INSERT INTO quote_mail_queue VALUES (1,'test1@example.invalid',true),(2,'test2@example.invalid',false);
+CREATE TABLE quote_mail_queue (quote_id uuid PRIMARY KEY, completed_at timestamptz, result text);
+INSERT INTO quote_mail_queue VALUES (gen_random_uuid(),now(),'received'),(gen_random_uuid(),null,null);
 SQL
 for table in users products production_backup_control production_backup_activity production_release_control production_release_decisions; do
   "$bin/psql" -X -v ON_ERROR_STOP=1 -c "CREATE TABLE $table (id integer)"
@@ -31,3 +31,4 @@ done
 EXPECTED_MIGRATIONS=1 bash /scripts/restore-proof-offserver.sh database.dump.enc key "$bin" media.dump.enc | tee proof.log
 grep -Fxq PREUVE_RESTAURATION_OK proof.log
 grep -Fq '1 objets, 3 octets' proof.log
+grep -Fq '2 tâches, 1 en attente' proof.log

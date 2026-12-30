@@ -102,7 +102,7 @@ def collect(runs, fetch=read_log):
         # Bound total log requests. Never skip over an unverified manual
         # activation to select an older fallback or cleanup candidate.
         body = ""
-        if attempts < 15:
+        if attempts < 60:
             attempts += 1
             try:
                 body = fetch(run)
@@ -160,7 +160,9 @@ def production_jobs(runs, get=api):
     verified, logs, excluded = [], {}, set()
     candidates = [r for r in runs if r[0] in ("release", "workflow_dispatch")
                   and isinstance(r[2], str) and re.fullmatch(r"v\d{4}\.\d\d\.\d\d-[1-9]\d*", r[2])]
-    for event, sha, tag, run, _, _status in sorted(candidates, key=lambda r: (r[4], r[3]), reverse=True)[:24]:
+    # A release and separate build-only runs often precede the one real
+    # activation. Count enough jobs to cover older exports still on disk.
+    for event, sha, tag, run, _, _status in sorted(candidates, key=lambda r: (r[4], r[3]), reverse=True)[:72]:
         if not re.fullmatch("[0-9a-f]{40}", sha) or type(run) is not int or run <= 0:
             raise ValueError("Invalid run")
         payload = json.loads(get(f"runs/{run}/jobs?filter=latest&per_page=100"))

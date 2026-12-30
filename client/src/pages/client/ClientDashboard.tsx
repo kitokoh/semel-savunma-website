@@ -8,6 +8,8 @@ import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
 import { ClientNotificationBell } from "@/components/ClientNotificationBell";
+import { cookieConsentCopy, openCookiePreferences, useProfileCookiePreferences } from "@/components/CookieConsent";
+import { Cookie } from "lucide-react";
 import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 import { safeGoogleReviewUrl } from "@shared/public-settings";
 
@@ -61,7 +63,8 @@ export function AccountNav() {
 }
 
 export function AccountShell({ children, showActivity = false }: { children: React.ReactNode; showActivity?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  useProfileCookiePreferences(true);
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
@@ -108,6 +111,13 @@ export function AccountShell({ children, showActivity = false }: { children: Rea
 
         <AccountNav />
         <div className="pt-6">{showActivity && <Activity />}{children}</div>
+        <footer className="mt-7 flex justify-end border-t border-hairline pt-2">
+          <button type="button" onClick={event => openCookiePreferences(event.currentTarget)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink/80 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <Cookie className="size-4 shrink-0" aria-hidden="true" />
+            {cookieConsentCopy(locale).reopen}
+          </button>
+        </footer>
       </div>
       {user?.id && <GoogleReviewPrompt userId={user.id} />}
     </main>

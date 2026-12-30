@@ -92,6 +92,15 @@ for (const width of [360, 1440]) for (const locale of LOCALES) {
         await expect(client).toBeFocused();
       }
       await check(state);
+      if (state === "ready") {
+        const preferences = page.locator("main footer button");
+        await expect(preferences).toBeVisible();
+        expect(await preferences.evaluate(button => getComputedStyle(button).position)).not.toBe("fixed");
+        await preferences.click();
+        await expect(page.locator('input[type="checkbox"]').first()).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(preferences).toBeFocused();
+      }
     }
 
     role = "admin";

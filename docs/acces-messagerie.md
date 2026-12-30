@@ -2,7 +2,11 @@
 
 ## Accès à la messagerie : l’interface d’administration
 
-Dans un navigateur, ouvrez la messagerie de l’administration à l’adresse `/admin/mailbox`. Le serveur `mail.semelsavunma.com.tr` est réservé aux logiciels de courrier.
+Dans un navigateur, ouvrez la messagerie de l’administration avec un compte habilité. Les raccourcis HTTPS `mail.semelsavunma.com` et `mail.semelsavunma.com.tr` ouvrent la page turque. Pour une autre langue, utilisez le sélecteur de langue ou les liens directs ci-dessous.
+
+Sur `webmail.semelsavunma.com.tr`, la passerelle d’équipe à double authentification est prioritaire lorsqu’elle est installée et vérifiée. Sinon, la racine ouvre la messagerie de l’administration. Le sous-domaine `webmail.semelsavunma.com` relève d’un autre hébergement.
+
+Sur téléphone, le serveur IMAP reste `mail.semelsavunma.com.tr` sur le port 993 avec TLS. Un raccourci web ne configure ni le compte IMAP ni le serveur d’envoi.
 
 - [https://semelsavunma.com/fr/admin/mailbox](https://semelsavunma.com/fr/admin/mailbox) (français)
 - [https://semelsavunma.com/tr/admin/mailbox](https://semelsavunma.com/tr/admin/mailbox) (turc)

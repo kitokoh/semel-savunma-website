@@ -402,6 +402,9 @@ describe("#81 — devis : PDF, notification et commande sans donnée privée", (
     mocks.state.offers.push(offer);
     mocks.state.offerLines.push(...offerLines);
 
+    await expect(ensureOrderForAcceptedOffer(offer as never, dossier as never)).rejects.toThrow(/acceptée/);
+    expect(mocks.state.orders).toHaveLength(0);
+    offer.status = "accepted";
     const first = await ensureOrderForAcceptedOffer(offer as never, dossier as never);
     expect(first).toBeTruthy();
     const second = await ensureOrderForAcceptedOffer(offer as never, dossier as never);

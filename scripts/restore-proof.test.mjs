@@ -53,7 +53,7 @@ function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample =
   *"sum(octet_length"*) echo "${bytes}";;
   *"octet_length(decode(data_base64,'base64')) FROM public.media_blobs ORDER BY media_id"*) echo "${sample}";;
   *"private_jpeg IS NOT NULL"*) echo "${photos}";;
-  *"count(*) FROM public.quote_mail_queue WHERE email_sent"*) echo "1";;
+  *"count(*) FROM public.quote_mail_queue WHERE completed_at IS NULL"*) echo "1";;
   *"count(*) FROM public.quote_mail_queue"*) echo "${mails}";;
   *) echo t;;
 esac\n`);
@@ -147,7 +147,7 @@ test("réussit sur une restauration complète et imprime la preuve", t => {
   assert.match(result.stdout, /registre de migrations restauré \(62 entrées\)/);
   assert.match(result.stdout, /médiathèque restaurée \(3 objets, 1024 octets\)/);
   assert.match(result.stdout, /échantillon de pièce jointe lisible \(512 octets\)/);
-  assert.match(result.stdout, /courriels de test restaurés \(2 messages, 1 envoyés\)/);
+  assert.match(result.stdout, /file des devis restaurée \(2 tâches, 1 en attente\)/);
   const log = readFileSync(pg.log, "utf8");
   assert.match(log, /pg_restore --exit-on-error --no-owner --no-privileges --dbname=proof/);
   assert.match(log, /pg_ctl .* stop/);

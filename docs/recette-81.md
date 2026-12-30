@@ -52,5 +52,7 @@ Résultat : **1 fichier / 8 tests PASS**.
 
 ## Verdict Lot O
 
+La revue croisée des deux suites (`server/quote-confidentiality.test.ts` et `server/quote-confidentiality-services.test.ts`) couvre 18 tests. Une offre publiée sans acceptation ne crée aucune commande. Le passage au statut accepté est vérifié séparément. Les services de messagerie et le rendu des documents sont simulés dans ces suites.
+
 - **PASS (automatisé, périmètre unitaire/service)** pour confidentialité du message quote, blocage incomplet, séparation devises, isolation destinataires, bornes délai.
 - **À compléter en recette intégrée** (DB jetable + SMTP simulé + rendu PDF) pour la preuve bout-en-bout demandée par le ticket (deux clients/rôles en parcours complet admin, périodes tarifaires réelles, mail/PDF reçus).

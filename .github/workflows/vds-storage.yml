@@ -19,7 +19,7 @@ jobs:
   capacity:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 14
     concurrency:
       group: semel-production
       queue: max
