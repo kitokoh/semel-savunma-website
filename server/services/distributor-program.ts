@@ -340,7 +340,7 @@ export async function expireDistributorTerms(now: string, scope: { customerId?: 
     WITH elapsed AS (
       UPDATE distributor_proposals SET state='expired', updated_at=${now}::timestamptz
        WHERE (${scope.customerId ?? null}::uuid IS NULL OR customer_id=${scope.customerId ?? null}::uuid)
-         AND (${zoneCode}::text IS NULL OR zone_code=${zoneCode}::text)
+         AND (${zoneCode}::text IS NULL OR upper(btrim(zone_code))=${zoneCode}::text)
          AND ((state='accepted' AND decided_at + duration_days * interval '24 hours' <= ${now}::timestamptz)
            OR (state='proposed' AND valid_until <= ${now}::timestamptz))
       RETURNING id, terms_version, customer_id, zone_label
@@ -358,37 +358,6 @@ export async function expireDistributorTerms(now: string, scope: { customerId?: 
       body: String(row.zone_label) + " · " + String(row.terms_version), kind: "distributor_proposal",
     }).catch(() => console.warn("distributor.expiry.notification unavailable"));
   }
-}
-
-/**
- * Libère les exclusivités acceptées dont la durée est écoulée pour une zone
- * donnée, avant de concourir pour l'index unique.
- *
- * L'index unique partiel `distributor_proposals_zone_exclusive_uq` ne connaît
- * que `exclusive AND state = 'accepted'` : sans cette transition, une
- * exclusivité échue resterait « accepted » et bloquerait indéfiniment toute
- * nouvelle exclusivité sur la même zone (ZONE_ALREADY_RESERVED alors que
- * `isReservationActive` dit l'inverse). Le motif est posé en même temps que
- * l'état, pour que l'expiration soit lisible dans l'historique admin.
- * La transition et son événement forment une seule écriture : deux requêtes
- * concurrentes ne produisent qu'un événement.
- */
-async function releaseExpiredExclusivity(zoneCode: string, now: string) {
-  await db.execute(sql`
-    WITH elapsed AS (
-      UPDATE distributor_proposals
-         SET state='expired', revoked_reason='expired', updated_at=${now}::timestamptz
-       WHERE zone_code=${zoneCode}::text AND exclusive AND state='accepted'
-         AND decided_at IS NOT NULL
-         AND decided_at + duration_days * interval '24 hours' <= ${now}::timestamptz
-      RETURNING id, terms_version, customer_id, zone_label
-    ), events AS (
-      INSERT INTO distributor_proposal_events (proposal_id,action,actor_role,terms_version,created_at)
-      SELECT id,'expired','system',terms_version,${now}::timestamptz FROM elapsed
-      RETURNING proposal_id
-    )
-    SELECT elapsed.* FROM elapsed JOIN events ON events.proposal_id=elapsed.id
-  `);
 }
 
 export async function listDistributorProposalsForCustomer(customerId: string) {
@@ -451,9 +420,9 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
   // Libère d'abord toute exclusivité échue sur cette zone : l'index unique
   // partiel ignore la durée, une exclusivité échue encore « accepted » ferait
   // échouer indéfiniment l'acceptation suivante.
-  await releaseExpiredExclusivity(zoneCode, input.now);
+  await expireDistributorTerms(input.now, { zone: zoneCode });
   const existingRows = await db.select().from(distributorProposals)
-    .where(and(eq(distributorProposals.zoneCode, zoneCode), eq(distributorProposals.state, "accepted")));
+    .where(and(sql`upper(btrim(${distributorProposals.zoneCode}))=${zoneCode}`, eq(distributorProposals.state, "accepted")));
   const reservation = reserveTerritory({
     zoneCode,
     exclusive: row.exclusive,
@@ -478,7 +447,7 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
     // une acceptation partie d'un instantané plus ancien.
     const result = await db.execute(sql`
       WITH changed AS (
-        UPDATE distributor_proposals SET state = 'accepted',
+        UPDATE distributor_proposals SET state = 'accepted', zone_code=${zoneCode},
           decided_at = ${input.now}::timestamptz, decided_by = ${input.actorId}::uuid,
           updated_at = ${input.now}::timestamptz
         WHERE id = ${row.id}::uuid AND customer_id = ${input.actorId}::uuid

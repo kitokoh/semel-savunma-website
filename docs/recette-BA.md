@@ -5,6 +5,8 @@ Aucun push, aucune fusion, aucun déploiement, aucun envoi réel, aucune donnée
 de production. Toutes les données de recette sont fictives
 (`admin@example.invalid`, `client-a@example.invalid`, `client-b@example.invalid`).
 
+La revue commune réutilise désormais la transition d’expiration existante, y compris ses notifications et son historique. Les anciennes zones sont comparées sans espaces aux extrémités et sans distinction de casse. À l’acceptation, le code normalisé est enregistré dans la même écriture que la décision. Les contournements par écriture SQL directe restent hors du périmètre de l’application.
+
 ## 1. Périmètre vérifié
 
 | Point | Où | Résultat |
