@@ -33,6 +33,8 @@ VDS, dans `/var/vmail/semel`, avec deux boîtes : `info` et `contact`.
 
 ## 2. Ce que le test reproductible vérifie
 
+Utiliser Python 3.12 ou une version plus récente pour cette recette. Vérifier la présence de `tarfile.data_filter` avant le test. Conserver le filtre d’extraction même si une ancienne installation Python ne le prend pas en charge. Sur Windows, le contrôle des droits POSIX doit être repris sous Linux.
+
 Fichier : `scripts/test_mail_restore_ar.py` (bibliothèque standard et
 lecteur réel `scripts/mail_bridge.py`, aucune dépendance installée).
 
