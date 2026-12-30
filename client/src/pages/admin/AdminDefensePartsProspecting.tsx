@@ -6,7 +6,9 @@ import type { Locale } from "@/i18n/dictionary";
 import { AdminShell } from "./AdminDashboard";
 import {
   DEFENSE_PARTS_HINTS, DEFENSE_PARTS_REVIEW_STATES, DEFENSE_PARTS_SOURCES,
-  checkDefenseNsn, readDefensePartsProgress, setDefensePartsProgress,
+  checkDefenseNsn, defensePartsAccountKey, defensePartsDateLabel, defensePartsDecisionLabel,
+  defensePartsSourceLabel, defensePartsStateLabel,
+  readDefensePartsProgress, setDefensePartsProgress,
   readDefenseDecisions, appendDefenseDecision,
   type DefensePartsProgress, type DefensePartsReviewState, type DefenseDecisionEntry,
 } from "./defense-parts-prospecting";
@@ -18,7 +20,6 @@ const COPY = {
     local: "Le suivi concerne les sources, pas leurs membres. Il reste dans ce navigateur, pour ce compte. Aucun contact n’est importé et aucun message n’est envoyé.",
     officialDatabase: "Base de données officielle", officialAgency: "Agence officielle",
     open: "Ouvrir la source", filter: "État du suivi", all: "Toutes les sources", status: "Suivi",
-    pending: "À consulter", reviewed: "Consultée", followUp: "À revoir", closed: "Classée sans suite",
     empty: "Aucune source dans cet état.", storageError: "Le suivi local est indisponible. La modification n’a pas été enregistrée.",
     nsnTitle: "Qualification NSN", nsnHelp: "Saisissez un NSN pour vérifier son format. Aucun NSN n’est enregistré, aucun contact n’est collecté.",
     nsnLabel: "Numéro de stock (NSN)", nsnCheck: "Vérifier", nsnValid: "Format NSN valide", nsnInvalid: "Format NSN invalide (attendu : NNNN-NN-NNN-NNNN).",
@@ -30,7 +31,6 @@ const COPY = {
     decisionSource: "Source", decisionValidate: "Valider", decisionReject: "Rejeter", decisionHold: "Mettre en attente",
     decisionSaved: "Décision enregistrée.", decisionInvalid: "Saisissez un NSN valide avant de décider.",
     decisionHistory: "Historique des décisions", decisionEmpty: "Aucune décision enregistrée pour le moment.",
-    d_validated: "Validée", d_rejected: "Rejetée", d_on_hold: "En attente",
     decisionNote: "Une validation humaine ne publie rien automatiquement : toute publication produit reste confirmée par un humain.",
   },
   en: {
@@ -39,7 +39,6 @@ const COPY = {
     local: "Tracking applies to sources, not their members. It stays in this browser for this account. No contacts are imported and no messages are sent.",
     officialDatabase: "Official database", officialAgency: "Official agency",
     open: "Open source", filter: "Review status", all: "All sources", status: "Tracking",
-    pending: "To review", reviewed: "Reviewed", followUp: "Revisit", closed: "Closed without follow-up",
     empty: "No sources in this state.", storageError: "Local tracking is unavailable. The change was not saved.",
     nsnTitle: "NSN qualification", nsnHelp: "Enter an NSN to check its format. No NSN is stored and no contact is collected.",
     nsnLabel: "Stock number (NSN)", nsnCheck: "Check", nsnValid: "Valid NSN format", nsnInvalid: "Invalid NSN format (expected NNNN-NN-NNN-NNNN).",
@@ -51,7 +50,6 @@ const COPY = {
     decisionSource: "Source", decisionValidate: "Validate", decisionReject: "Reject", decisionHold: "Put on hold",
     decisionSaved: "Decision saved.", decisionInvalid: "Enter a valid NSN before deciding.",
     decisionHistory: "Decision history", decisionEmpty: "No decision recorded yet.",
-    d_validated: "Validated", d_rejected: "Rejected", d_on_hold: "On hold",
     decisionNote: "A human validation publishes nothing automatically: any product publication is still confirmed by a human.",
   },
   tr: {
@@ -60,7 +58,6 @@ const COPY = {
     local: "Takip, üyelere değil kaynaklara aittir. Bu hesap için yalnızca bu tarayıcıda tutulur. Kişi bilgileri aktarılmaz ve mesaj gönderilmez.",
     officialDatabase: "Resmî veri tabanı", officialAgency: "Resmî kurum",
     open: "Kaynağı aç", filter: "İnceleme durumu", all: "Tüm kaynaklar", status: "Takip",
-    pending: "İncelenecek", reviewed: "İncelendi", followUp: "Tekrar incelenecek", closed: "Takip kapatıldı",
     empty: "Bu durumda kaynak yok.", storageError: "Yerel takip kullanılamıyor. Değişiklik kaydedilmedi.",
     nsnTitle: "NSN doğrulaması", nsnHelp: "Biçimini denetlemek için bir NSN girin. Hiçbir NSN kaydedilmez, kişi bilgisi toplanmaz.",
     nsnLabel: "Stok numarası (NSN)", nsnCheck: "Denetle", nsnValid: "Geçerli NSN biçimi", nsnInvalid: "Geçersiz NSN biçimi (beklenen: NNNN-NN-NNN-NNNN).",
@@ -72,7 +69,6 @@ const COPY = {
     decisionSource: "Kaynak", decisionValidate: "Onayla", decisionReject: "Reddet", decisionHold: "Beklemeye al",
     decisionSaved: "Karar kaydedildi.", decisionInvalid: "Karar vermeden önce geçerli bir NSN girin.",
     decisionHistory: "Karar geçmişi", decisionEmpty: "Henüz kayıtlı karar yok.",
-    d_validated: "Onaylandı", d_rejected: "Reddedildi", d_on_hold: "Beklemede",
     decisionNote: "İnsan onayı hiçbir şeyi otomatik yayımlamaz: her ürün yayını yine bir insan tarafından onaylanır.",
   },
   ar: {
@@ -81,7 +77,6 @@ const COPY = {
     local: "تتم متابعة المصادر لا أعضائها. تبقى البيانات في هذا المتصفح لهذا الحساب. لا تُستورد جهات اتصال ولا تُرسل رسائل.",
     officialDatabase: "قاعدة بيانات رسمية", officialAgency: "جهة رسمية",
     open: "فتح المصدر", filter: "حالة المراجعة", all: "جميع المصادر", status: "المتابعة",
-    pending: "بانتظار المراجعة", reviewed: "تمت المراجعة", followUp: "إعادة المراجعة", closed: "مغلق دون متابعة",
     empty: "لا توجد مصادر بهذه الحالة.", storageError: "المتابعة المحلية غير متاحة. لم يُحفظ التغيير.",
     nsnTitle: "التحقق من NSN", nsnHelp: "أدخل رقم NSN للتحقق من صيغته. لا يُحفظ أي NSN ولا تُجمع أي جهة اتصال.",
     nsnLabel: "رقم المخزون (NSN)", nsnCheck: "تحقق", nsnValid: "صيغة NSN صحيحة", nsnInvalid: "صيغة NSN غير صحيحة (المتوقع: NNNN-NN-NNN-NNNN).",
@@ -93,7 +88,6 @@ const COPY = {
     decisionSource: "المصدر", decisionValidate: "موافقة", decisionReject: "رفض", decisionHold: "وضع في الانتظار",
     decisionSaved: "تم حفظ القرار.", decisionInvalid: "أدخل رقم NSN صالحًا قبل اتخاذ القرار.",
     decisionHistory: "سجل القرارات", decisionEmpty: "لا توجد قرارات مسجلة بعد.",
-    d_validated: "موافق عليه", d_rejected: "مرفوض", d_on_hold: "في الانتظار",
     decisionNote: "الموافقة البشرية لا تنشر شيئًا تلقائيًا: كل نشر لمنتج يبقى مؤكدًا من إنسان.",
   },
   ru: {
@@ -102,7 +96,6 @@ const COPY = {
     local: "Отслеживаются источники, а не их участники. Данные хранятся в этом браузере для этой учётной записи. Контакты не импортируются, сообщения не отправляются.",
     officialDatabase: "Официальная база данных", officialAgency: "Официальное агентство",
     open: "Открыть источник", filter: "Статус проверки", all: "Все источники", status: "Отслеживание",
-    pending: "К проверке", reviewed: "Проверено", followUp: "Проверить повторно", closed: "Закрыто без дальнейших действий",
     empty: "Нет источников с таким статусом.", storageError: "Локальное отслеживание недоступно. Изменение не сохранено.",
     nsnTitle: "Проверка NSN", nsnHelp: "Введите NSN для проверки формата. Номер не сохраняется, контакты не собираются.",
     nsnLabel: "Складской номер (NSN)", nsnCheck: "Проверить", nsnValid: "Формат NSN верный", nsnInvalid: "Неверный формат NSN (ожидается NNNN-NN-NNN-NNNN).",
@@ -114,7 +107,6 @@ const COPY = {
     decisionSource: "Источник", decisionValidate: "Утвердить", decisionReject: "Отклонить", decisionHold: "Отложить",
     decisionSaved: "Решение сохранено.", decisionInvalid: "Введите корректный NSN перед решением.",
     decisionHistory: "История решений", decisionEmpty: "Решений пока нет.",
-    d_validated: "Утверждено", d_rejected: "Отклонено", d_on_hold: "Отложено",
     decisionNote: "Решение человека ничего не публикует автоматически: любая публикация товара подтверждается человеком.",
   },
   uk: {
@@ -123,7 +115,6 @@ const COPY = {
     local: "Відстежуються джерела, а не їхні учасники. Дані залишаються в цьому браузері для цього облікового запису. Контакти не імпортуються, повідомлення не надсилаються.",
     officialDatabase: "Офіційна база даних", officialAgency: "Офіційна агенція",
     open: "Відкрити джерело", filter: "Стан перевірки", all: "Усі джерела", status: "Відстеження",
-    pending: "Очікує перевірки", reviewed: "Перевірено", followUp: "Перевірити ще раз", closed: "Закрито без подальших дій",
     empty: "Немає джерел із таким станом.", storageError: "Локальне відстеження недоступне. Зміну не збережено.",
     nsnTitle: "Перевірка NSN", nsnHelp: "Введіть NSN для перевірки формату. Номер не зберігається, контакти не збираються.",
     nsnLabel: "Складський номер (NSN)", nsnCheck: "Перевірити", nsnValid: "Формат NSN правильний", nsnInvalid: "Неправильний формат NSN (очікується NNNN-NN-NNN-NNNN).",
@@ -135,12 +126,11 @@ const COPY = {
     decisionSource: "Джерело", decisionValidate: "Затвердити", decisionReject: "Відхилити", decisionHold: "Відкласти",
     decisionSaved: "Рішення збережено.", decisionInvalid: "Введіть коректний NSN перед рішенням.",
     decisionHistory: "Історія рішень", decisionEmpty: "Рішень ще немає.",
-    d_validated: "Затверджено", d_rejected: "Відхилено", d_on_hold: "Відкладено",
     decisionNote: "Рішення людини нічого не публікує автоматично: будь-яка публікація товару підтверджується людиною.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
-function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
+export function DefensePartsSourceBoard({ accountId }: { accountId: string | null }) {
   const { locale } = useI18n();
   const copy = COPY[locale];
   const [progress, setProgress] = useState<DefensePartsProgress>({});
@@ -152,18 +142,32 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
   const [decisionSource, setDecisionSource] = useState<string>(DEFENSE_PARTS_SOURCES[0].id);
   const [decisionNsn, setDecisionNsn] = useState("");
   const [decisionMessage, setDecisionMessage] = useState<"saved" | "invalid" | null>(null);
+  const accountKey = defensePartsAccountKey(accountId);
 
   useEffect(() => {
+    // Tout est relu pour le compte courant : aucune valeur du compte
+    // précédent ne reste à l’écran après une déconnexion ou un changement.
+    setFailed(false);
+    setFilter("all");
+    setNsn("");
+    setChecked(null);
+    setDecisionNsn("");
+    setDecisionMessage(null);
+    setDecisionSource(DEFENSE_PARTS_SOURCES[0].id);
     try {
-      setProgress(readDefensePartsProgress(window.localStorage, accountId));
-      setDecisions(readDefenseDecisions(window.localStorage, accountId));
+      setProgress(readDefensePartsProgress(window.localStorage, accountKey));
+      setDecisions(readDefenseDecisions(window.localStorage, accountKey));
     }
-    catch { setFailed(true); }
+    catch {
+      setProgress({});
+      setDecisions([]);
+      setFailed(true);
+    }
   }, [accountId]);
 
   function decide(decision: string) {
     try {
-      const next = appendDefenseDecision(window.localStorage, accountId, { nsn: decisionNsn, sourceId: decisionSource, decision });
+      const next = appendDefenseDecision(window.localStorage, accountKey, { nsn: decisionNsn, sourceId: decisionSource, decision });
       if (!next) { setDecisionMessage("invalid"); return; }
       setDecisions(next);
       setDecisionMessage("saved");
@@ -173,11 +177,13 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
 
   function update(source: string, state: string) {
     try {
-      const next = setDefensePartsProgress(window.localStorage, accountId, source, state);
+      const next = setDefensePartsProgress(window.localStorage, accountKey, source, state);
       if (next) { setProgress(next); setFailed(false); }
     } catch { setFailed(true); }
   }
 
+  // « Toutes » montre toujours les sources ; un état vide ne peut venir que
+  // d’un filtre précis (ou d’une liste vide).
   const shown = DEFENSE_PARTS_SOURCES.filter(({ id }) => filter === "all" || filter === (progress[id] ?? "pending"));
   const reviewedCount = DEFENSE_PARTS_SOURCES.filter(({ id }) => Boolean(progress[id])).length;
   const pendingCount = DEFENSE_PARTS_SOURCES.length - reviewedCount;
@@ -185,7 +191,7 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
 
   return (
     <section aria-labelledby="defense-parts-research-title" className="mx-auto max-w-4xl space-y-5">
-      <h2 id="defense-parts-research-title" className="text-2xl font-semibold text-paper">{copy.title}</h2>
+      <h2 id="defense-parts-research-title" className="min-w-0 break-words text-2xl font-semibold text-paper">{copy.title}</h2>
       <p className="max-w-3xl text-sm leading-relaxed text-paper/85">{copy.intro}</p>
       <p className="text-sm text-paper/75">{copy.local}</p>
       <section aria-labelledby="defense-parts-dashboard-title" className="space-y-2 rounded-xl border border-paper/20 bg-steel p-4">
@@ -204,44 +210,53 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
             setFilter(value as DefensePartsReviewState | "all");
         }}>
           <option value="all">{copy.all}</option>
-          {DEFENSE_PARTS_REVIEW_STATES.map((state) => <option key={state} value={state}>{copy[state]}</option>)}
+          {DEFENSE_PARTS_REVIEW_STATES.map((state) => <option key={state} value={state}>{defensePartsStateLabel(state, locale)}</option>)}
         </select>
       </label>
       {failed && <p role="alert" className="text-sm text-paper">{copy.storageError}</p>}
-      {!shown.length ? <p role="status" className="text-sm text-paper">{copy.empty}</p> : (
+      {shown.length ? (
         <ul className="grid gap-3 sm:grid-cols-2">
           {shown.map((source) => (
             <li key={source.id} className="min-w-0 space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
               <div>
-                <h3 className="font-semibold text-paper">{source.label}</h3>
+                <h3 className="min-w-0 break-words font-semibold text-paper">{defensePartsSourceLabel(source.id, locale)}</h3>
                 <p className="text-sm text-paper/75">{copy[source.kind]}</p>
               </div>
-              <a href={source.href} target="_blank" rel="noopener noreferrer" aria-label={copy.open + " : " + source.label}
-                className="inline-flex min-h-10 items-center gap-2 text-sm text-brand-soft underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft">
+              <a href={source.href} target="_blank" rel="noopener noreferrer" aria-label={copy.open + " : " + defensePartsSourceLabel(source.id, locale)}
+                className="inline-flex min-h-10 max-w-full items-center gap-2 break-words text-sm text-brand-soft underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft">
                 {copy.open}<ExternalLink aria-hidden="true" className="size-4" />
               </a>
               <label className="flex flex-wrap items-center gap-2 text-sm text-paper">
-                {copy.status}<select className={control} aria-label={copy.status + " : " + source.label}
+                {copy.status}<select className={control} aria-label={copy.status + " : " + defensePartsSourceLabel(source.id, locale)}
                   value={progress[source.id] ?? "pending"} onChange={(event) => update(source.id, event.currentTarget.value)}>
-                  {DEFENSE_PARTS_REVIEW_STATES.map((state) => <option key={state} value={state}>{copy[state]}</option>)}
+                  {DEFENSE_PARTS_REVIEW_STATES.map((state) => <option key={state} value={state}>{defensePartsStateLabel(state, locale)}</option>)}
                 </select>
               </label>
             </li>
           ))}
         </ul>
+      ) : (
+        <p role="status" className="text-sm text-paper">{copy.empty}</p>
       )}
       <section aria-labelledby="defense-parts-nsn-title" className="space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
         <h3 id="defense-parts-nsn-title" className="font-semibold text-paper">{copy.nsnTitle}</h3>
         <p className="text-sm leading-relaxed text-paper/85">{copy.nsnHelp}</p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm text-paper">{copy.nsnLabel}
-            <input type="text" inputMode="numeric" dir="ltr" value={nsn} onChange={(event) => { setNsn(event.currentTarget.value); setChecked(null); }}
+            <input type="text" inputMode="numeric" dir="ltr" value={nsn}
+              aria-invalid={checked === "invalid" || undefined}
+              aria-describedby={checked ? "defense-parts-nsn-feedback" : undefined}
+              onChange={(event) => { setNsn(event.currentTarget.value); setChecked(null); }}
               className="input mt-1 w-64 max-w-full border-paper/20 bg-ink text-paper" />
           </label>
           <button type="button" className="btn btn--ghost btn--sm text-paper" onClick={() => setChecked(checkDefenseNsn(nsn).state)}>{copy.nsnCheck}</button>
         </div>
-        {checked && <p role="status" className="text-sm font-semibold text-paper">{checked === "valid" ? copy.nsnValid : copy.nsnInvalid}</p>}
-        <p className="text-sm text-paper/75" dir="ltr">{copy.hints} : {DEFENSE_PARTS_HINTS}</p>
+        {checked && (
+          <p id="defense-parts-nsn-feedback" role="status" className="text-sm font-semibold text-paper">
+            {checked === "valid" ? copy.nsnValid : copy.nsnInvalid}
+          </p>
+        )}
+        <p className="break-words text-sm text-paper/75" dir="auto">{copy.hints} : <bdi dir="ltr">{DEFENSE_PARTS_HINTS}</bdi></p>
       </section>
       <section aria-labelledby="defense-parts-decision-title" className="space-y-3 rounded-xl border border-paper/20 bg-steel p-4">
         <h3 id="defense-parts-decision-title" className="font-semibold text-paper">{copy.decisionTitle}</h3>
@@ -249,11 +264,13 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm text-paper">{copy.decisionSource}
             <select className={control} value={decisionSource} onChange={(event) => setDecisionSource(event.currentTarget.value)}>
-              {DEFENSE_PARTS_SOURCES.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
+              {DEFENSE_PARTS_SOURCES.map((source) => <option key={source.id} value={source.id}>{defensePartsSourceLabel(source.id, locale)}</option>)}
             </select>
           </label>
           <label className="text-sm text-paper">{copy.nsnLabel}
             <input type="text" inputMode="numeric" dir="ltr" value={decisionNsn}
+              aria-invalid={decisionMessage === "invalid" || undefined}
+              aria-describedby={decisionMessage === "invalid" ? "defense-parts-decision-feedback" : undefined}
               onChange={(event) => { setDecisionNsn(event.currentTarget.value); setDecisionMessage(null); }}
               className="input mt-1 w-64 max-w-full border-paper/20 bg-ink text-paper" />
           </label>
@@ -263,7 +280,10 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
           <button type="button" className="btn btn--ghost btn--sm text-paper" onClick={() => decide("rejected")}>{copy.decisionReject}</button>
           <button type="button" className="btn btn--ghost btn--sm text-paper" onClick={() => decide("on_hold")}>{copy.decisionHold}</button>
         </div>
-        {decisionMessage && <p role="status" className="text-sm font-semibold text-paper">{decisionMessage === "saved" ? copy.decisionSaved : copy.decisionInvalid}</p>}
+        {decisionMessage === "saved" && <p role="status" className="text-sm font-semibold text-paper">{copy.decisionSaved}</p>}
+        {decisionMessage === "invalid" && (
+          <p id="defense-parts-decision-feedback" role="alert" className="text-sm font-semibold text-paper">{copy.decisionInvalid}</p>
+        )}
         <p className="text-xs text-paper/70">{copy.decisionNote}</p>
         <h4 className="text-sm font-semibold text-paper">{copy.decisionHistory}</h4>
         {!decisions.length ? <p role="status" className="text-sm text-paper/75">{copy.decisionEmpty}</p> : (
@@ -271,9 +291,9 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
             {decisions.slice(0, 20).map((entry, index) => (
               <li key={entry.at + "-" + index} className="flex flex-wrap gap-2 border-t border-paper/10 py-1">
                 <span dir="ltr" className="font-medium">{entry.nsn}</span>
-                <span className="text-paper/60">{DEFENSE_PARTS_SOURCES.find((s) => s.id === entry.sourceId)?.label ?? entry.sourceId}</span>
-                <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs">{copy[("d_" + entry.decision) as keyof typeof copy]}</span>
-                <span className="text-xs text-paper/50">{new Date(entry.at).toLocaleString()}</span>
+                <span className="text-paper/60">{defensePartsSourceLabel(entry.sourceId, locale)}</span>
+                <span className="rounded-full border border-paper/20 px-2 py-0.5 text-xs">{defensePartsDecisionLabel(entry.decision, locale)}</span>
+                <time className="text-xs text-paper/50" dateTime={entry.at}>{defensePartsDateLabel(entry.at, locale)}</time>
               </li>
             ))}
           </ul>
@@ -285,5 +305,6 @@ function DefensePartsSourceBoard({ accountId }: { accountId: string }) {
 
 export default function AdminDefensePartsProspecting() {
   const { user } = useAuth();
-  return <AdminShell><DefensePartsSourceBoard accountId={user?.id ?? "anonymous"} /></AdminShell>;
+  const accountId = user?.id ?? null;
+  return <AdminShell><DefensePartsSourceBoard key={accountId ?? "signed-out"} accountId={accountId} /></AdminShell>;
 }
