@@ -53,7 +53,20 @@ alors que l'entrée est bien indexée dans git). Le test du lot Z lit le modèle
 par `git show HEAD:…` et construit son XLSX en mémoire : il ne dépend pas de ces
 fichiers matérialisés.
 
-## 3. Écarts constatés (constats, aucun correctif apporté)
+## 3. Écarts constatés — corrigés le 2026-10-14 (2e temps)
+
+Les écarts 1 à 3 ci-dessous ont été corrigés dans `client/src/pages/admin/prospection-import.ts`
+(commit « fix(prospection): … ») : motifs turcs dans `guessColumns`, `foldLower`
+(İ/I → i, point combinant retiré) pour les adresses, et qualifications
+reconnues sans égard à la casse via `knownQualification` + `QUALIFICATION_ALIASES`
+(müşteri, çıkma/çikma/cikma, aday, prospekt, teklif). Les tests du lot Z
+vérifient désormais ces comportements corrigés (28 tests).
+
+Restent ouverts : l'écart 2 côté serveur (`parseQualification` garde son motif
+sans drapeau /i : « MÜŞTERİ » y reste null), l'écart 4 (consentement absent non
+bloquant) et l'écart 5 (casse du rapport CSV).
+
+### Constats initiaux (avant correction)
 
 1. **En-têtes turcs non devinés.** `guessColumns` ne teste que des motifs
    français/anglais (`mail|courriel`, `propri|owner|nom|…`, `domaine|interest|…`,
