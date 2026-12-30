@@ -247,7 +247,12 @@ bool clientOfferAwaitingDecision(Map<String, dynamic> dossier) {
 String _fmtDate(dynamic value) {
   if (value == null) return '—';
   try {
-    final date = DateTime.parse(value.toString()).toLocal();
+    // Date seule (`2027-01-15`) : pas de conversion de fuseau. Avec une heure,
+    // la conversion en heure locale reste appliquée.
+    final text = value.toString();
+    final date = text.contains('T')
+        ? DateTime.parse(text).toLocal()
+        : DateTime.parse(text);
     return '${_two(date.day)}/${_two(date.month)}/${date.year}';
   } catch (_) {
     return value.toString();
@@ -553,7 +558,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${c['validity']} ${offer['validUntil'] ?? '—'}',
+                      '${c['validity']} ${offer['validUntil'] != null ? _fmtDate(offer['validUntil']) : '—'}',
                       style: const TextStyle(fontSize: 12, color: _muted),
                     ),
                   ],
@@ -894,8 +899,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               Text('${c['delivered']} : ${line['deliveredQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
               if (!cancelled)
                 Text('${c['awaitingDelivery']} : ${quantity > received ? quantity - received : 0}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['targetDate']} : ${line['targetDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['actualDate']} : ${line['actualDate'] ?? '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text('${c['targetDate']} : ${line['targetDate'] != null ? _fmtDate(line['targetDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text('${c['actualDate']} : ${line['actualDate'] != null ? _fmtDate(line['actualDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
             ],
           ),
           const SizedBox(height: 6),
@@ -926,7 +931,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${change['previousDate'] ?? '—'} → ${change['newDate'] ?? '—'}',
+                  '${change['previousDate'] != null ? _fmtDate(change['previousDate']) : '—'} → '
+                  '${change['newDate'] != null ? _fmtDate(change['newDate']) : '—'}',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _ink),
                 ),
                 if (change['customerMessage'] != null &&
@@ -1194,7 +1200,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                           title: Text('${offer['number']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Text(
                             '${c['offer_${offer['status']}'] ?? offer['status']} · ${offer['total'] ?? '—'} ${offer['currency'] ?? ''}'
-                            '${offer['validUntil'] != null ? '\n${c['validity']} ${offer['validUntil']}' : ''}',
+                            '${offer['validUntil'] != null ? '\n${c['validity']} ${_fmtDate(offer['validUntil'])}' : ''}',
                           ),
                           trailing: offer['hasPdf'] == true
                               ? IconButton(

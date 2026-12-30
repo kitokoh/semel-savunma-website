@@ -10,6 +10,16 @@ import 'app_strings.dart';
 
 const activityChannel = MethodChannel('semel/activity');
 
+/// Date d'une ligne d'activité, au format de l'application (`jj/mm/aaaa hh:mm`).
+/// Le format ISO brut (`2026-12-10 12:00:00`) n'est pas lisible pour l'utilisateur.
+String _activityDate(dynamic value) {
+  final raw = value?.toString() ?? '';
+  final d = DateTime.tryParse(raw)?.toLocal();
+  if (d == null) return raw;
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
+}
+
 int activityStamp(List rows) => rows.isEmpty
     ? 0
     : DateTime.parse(rows.first['at'] as String).millisecondsSinceEpoch;
@@ -239,7 +249,7 @@ class _ActivityButtonState extends State<ActivityButton> {
                     ListTile(
                       title: Text(words[kinds.indexOf(r['kind'] as String)]),
                       subtitle: Text(
-                        "${r['ref'] ?? ''}  ${DateTime.parse(r['at'] as String).toLocal().toString().split('.').first}",
+                        "${r['ref'] ?? ''}  ${_activityDate(r['at'])}",
                       ),
                     ),
               ],

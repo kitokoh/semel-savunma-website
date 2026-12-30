@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/client/order_flow.dart';
+import 'package:semel_stock/client_dossiers.dart';
 import 'package:semel_stock/main.dart';
 import 'package:semel_stock/stock_api.dart';
 
@@ -185,7 +186,36 @@ class _BlApi extends StockApi {
           ],
         };
       case 'commercialFlow.mine':
-        return <dynamic>[];
+        return [
+          {
+            'id': 'd-bl-1',
+            'reference': 'BL-DOS-01',
+            'createdAt': '2026-12-10T09:00:00Z',
+            'offers': [
+              {
+                'id': 'of-bl-1',
+                'number': 'BL-OFF-01',
+                'revision': 1,
+                'status': 'published',
+                'validUntil': '2027-01-15',
+                'currency': 'EUR',
+                'subtotal': '25.00',
+                'shippingAmount': '0.00',
+                'taxAmount': '0.00',
+                'total': '25.00',
+                'lines': [
+                  {
+                    'productCode': 'BL-PRD-01',
+                    'productName': 'Фільтр (BL)',
+                    'quantity': 3,
+                    'unitPrice': '8.33',
+                    'lineTotal': '25.00',
+                  },
+                ],
+              },
+            ],
+          },
+        ];
       case 'clientPush.inbox':
         return <dynamic>[];
       case 'quotes.mineByEmail':
@@ -329,9 +359,9 @@ void main() {
     await narrow(tester);
     final api = _BlApi();
     await openStock(tester, api);
-    // Dernière opération (accueil) : date courte jj/mm issue de _date.
+    // Dernière opération (accueil) : date jj/mm/aaaa issue de _date.
     expect(find.textContaining('BL-MVT-01'), findsOneWidget);
-    expect(find.text('10/12'), findsWidgets);
+    expect(find.text('10/12/2026'), findsWidgets);
     expect(find.textContaining('12 шт.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, skip: clientBuild);
@@ -419,7 +449,7 @@ void main() {
     await openClient(tester, api);
     expect(api.ordersCalls, greaterThan(0));
     expect(find.textContaining('BL-CMD-01'), findsOneWidget);
-    expect(find.textContaining('10/12'), findsWidgets);
+    expect(find.textContaining('10/12/2026'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
@@ -433,6 +463,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Відстеження замовлення'), findsWidgets);
     expect(find.textContaining('Відправлено'), findsWidgets);
+    // Détail de commande (main.dart, _openOrder) : le statut n'est plus le
+    // code serveur « shipped » mais son libellé ukrainien.
+    expect(find.textContaining('shipped'), findsNothing);
     expect(find.textContaining('10.12.2026'), findsWidgets);
     expect(find.text('× 3'), findsOneWidget);
     expect(find.text('BL-PRD-01'), findsOneWidget);
@@ -500,6 +533,31 @@ void main() {
     expect(find.text('Підсумок'), findsWidgets);
     expect(find.text('× 3'), findsOneWidget);
     expect(find.text('Підтвердити замовлення'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('BL — Client : la date cible d’une offre est formatée jj/mm/aaaa', (
+    tester,
+  ) async {
+    await narrow(tester);
+    final api = _BlApi();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('uk'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: const [
+          AppStringsDelegate(),
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: ClientDossierScreen(api: api, dossierId: 'd-bl-1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // L'offre fictive est valable jusqu'au 2027-01-15 (date seule).
+    // Le dossier affichait la date ISO brute ; il doit afficher 15/01/2027.
+    expect(find.textContaining('15/01/2027'), findsWidgets);
+    expect(find.textContaining('2027-01-15'), findsNothing);
+    expect(find.textContaining('BL-OFF-01'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

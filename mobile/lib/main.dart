@@ -3702,10 +3702,20 @@ String _date(dynamic v) {
   if (v == null) return '';
   try {
     final d = DateTime.parse(v.toString()).toLocal();
-    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+    return '${d.day.toString().padLeft(2, '0')}/'
+        '${d.month.toString().padLeft(2, '0')}/${d.year}';
   } catch (_) {
     return '';
   }
+}
+
+/// Libellé d'un statut de commande : la clé existe dans les six langues
+/// (`shipped` -> Відправлено en ukrainien). Repli sur le code serveur si la
+/// clé est inconnue.
+String _statusLabel(AppStrings s, dynamic status) {
+  final code = status?.toString() ?? '';
+  if (code.isEmpty) return '';
+  return s[code] ?? code;
 }
 
 String _roleLabel(String role) => switch (role) {
@@ -4286,7 +4296,7 @@ class _ClientHomeState extends State<ClientHome> {
                     ),
                   ),
                   Text(
-                    '${s['orderStatus']}: ${s[detail['status']?.toString() ?? '']}',
+                    '${s['orderStatus']}: ${_statusLabel(s, detail['status'])}',
                     style: const TextStyle(color: _muted),
                   ),
                   const Divider(height: 28),
@@ -4375,13 +4385,13 @@ class _ClientHomeState extends State<ClientHome> {
                         Icons.check_circle_outline,
                         color: _blue,
                       ),
-                      title: Text('${s[event['status']?.toString() ?? '']}'),
+                      title: Text(_statusLabel(s, event['status'])),
                       subtitle: Text(
                         '${event['note'] ?? ''} · ${_date(event['createdAt'])}',
                       ),
                     ),
                   ),
-                  if (events.isEmpty) Text('${s[detail['status']?.toString() ?? '']}'),
+                  if (events.isEmpty) Text(_statusLabel(s, detail['status'])),
                 ],
               ),
             ),
@@ -4798,7 +4808,7 @@ class _ClientHomeState extends State<ClientHome> {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   subtitle: Text(
-                    '${s['orderStatus']}: ${s[order['status']?.toString() ?? '']} · ${_date(order['createdAt'])}',
+                    '${s['orderStatus']}: ${_statusLabel(s, order['status'])} · ${_date(order['createdAt'])}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                 ),

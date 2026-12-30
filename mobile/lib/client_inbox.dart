@@ -311,9 +311,11 @@ class _ClientInboxState extends State<ClientInbox> {
   String _created(Map<String, dynamic> row) {
     final value = row['createdAt'];
     if (value is! String) return '';
-    final parsed = DateTime.tryParse(value);
+    final parsed = DateTime.tryParse(value)?.toLocal();
     if (parsed == null) return value;
-    return parsed.toLocal().toString().split('.').first;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(parsed.day)}/${two(parsed.month)}/${parsed.year} '
+        '${two(parsed.hour)}:${two(parsed.minute)}';
   }
 
   @override
