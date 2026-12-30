@@ -11,16 +11,27 @@ const model = vi.hoisted(() => ({
   customerOrders: [] as Record<string, unknown>[],
   commercialDossiers: [] as Record<string, unknown>[],
   products: [] as Record<string, unknown>[],
+  loading: false,
+  error: false,
+  acceptPending: false,
+  acceptError: null as { message?: string } | null,
+  acceptVariables: undefined as { offerId: string } | undefined,
+  mutate: vi.fn(),
 }));
 
 vi.mock("@/_core/trpc", () => ({
   trpc: {
-    orders: { mine: { useQuery: () => ({ data: model.orders, isLoading: false, isError: false, isSuccess: true }) } },
-    quotes: { mineByEmail: { useQuery: () => ({ data: model.requests, isLoading: false, isError: false, isSuccess: true }) } },
-    customerOrders: { mine: { useQuery: () => ({ data: model.customerOrders, isLoading: false, isError: false, isSuccess: true }) } },
+    orders: { mine: { useQuery: () => ({ data: model.orders, isLoading: model.loading, isError: model.error, isSuccess: !model.error, refetch: vi.fn() }) } },
+    quotes: { mineByEmail: { useQuery: () => ({ data: model.requests, isLoading: model.loading, isError: model.error, isSuccess: !model.error, refetch: vi.fn() }) } },
+    customerOrders: { mine: { useQuery: () => ({ data: model.customerOrders, isLoading: model.loading, isError: model.error, isSuccess: !model.error, refetch: vi.fn() }) } },
     commercialFlow: {
-      mine: { useQuery: () => ({ data: model.commercialDossiers, isLoading: false, isError: false, isSuccess: true }) },
-      acceptMine: { useMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false, error: null }) },
+      mine: { useQuery: () => ({ data: model.commercialDossiers, isLoading: model.loading, isError: model.error, isSuccess: !model.error, refetch: vi.fn() }) },
+      acceptMine: {
+        useMutation: () => ({
+          mutate: model.mutate, isPending: model.acceptPending, isError: Boolean(model.acceptError),
+          error: model.acceptError, variables: model.acceptVariables,
+        }),
+      },
     },
     products: { byCodes: { useQuery: () => ({ data: model.products, isLoading: false, isError: false }) } },
     useUtils: () => ({
@@ -37,8 +48,10 @@ vi.mock("@/i18n/I18nProvider", () => ({
 }));
 vi.mock("./ClientDashboard", () => ({ AccountShell: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/ui-kit", () => ({
-  Spinner: () => null,
-  EmptyState: ({ title }: { title: string }) => <p>{title}</p>,
+  Spinner: ({ label }: { label?: string }) => <p role="status">{label}</p>,
+  EmptyState: ({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) => (
+    <div><p>{title}</p>{hint ? <p>{hint}</p> : null}{action}</div>
+  ),
   StatusPill: ({ status }: { status: string }) => <span>{status}</span>,
 }));
 vi.mock("@/components/ProductQuickView", () => ({ ProductQuickView: () => null }));
@@ -69,11 +82,24 @@ const customerOrders = [{
   documents: [{ id: "cd1", kind: "proforma", number: "PRO-2026-002", amount: "25.00", currency: "EUR", validUntil: "2026-03-10", signedAt: null, acceptedAt: null, hasPdf: true }],
 }];
 
+const commercialDossier = {
+  id: "d1", reference: "DOS-2026-ABC123", status: "offered", currency: "EUR", createdAt: "2026-02-04T10:00:00Z",
+  lines: [{ id: "l1", productCode: "A-1", productName: "Filtre à huile", quantity: 2 }],
+  offers: [{ id: "offer-1", revision: 1, number: "OFF-2026-ABC123-R1", status: "published", currency: "EUR", total: "25.00", lines: [{ productCode: "A-1", unitPrice: "12.50" }] }],
+};
+
 function fill() {
   model.products = products;
   model.orders = orders;
   model.requests = requests;
   model.customerOrders = customerOrders;
+  model.commercialDossiers = [];
+  model.loading = false;
+  model.error = false;
+  model.acceptPending = false;
+  model.acceptError = null;
+  model.acceptVariables = undefined;
+  model.mutate.mockClear();
 }
 
 it.each(LOCALES)("shows demandes, offres, proformas and commandes in one readable file list in %s", (locale) => {
@@ -118,14 +144,83 @@ it("hides the order action for an expired offer and keeps its trace", () => {
 it("offers acceptance of a published unified offer from the authenticated portal", () => {
   model.locale = "fr";
   fill();
-  model.commercialDossiers = [{
-    id: "d1", reference: "DOS-2026-ABC123", status: "offered", currency: "EUR", createdAt: "2026-02-04T10:00:00Z",
-    lines: [{ id: "l1", productCode: "A-1", productName: "Filtre à huile", quantity: 2 }],
-    offers: [{ id: "offer-1", revision: 1, number: "OFF-2026-ABC123-R1", status: "published", currency: "EUR", total: "25.00", lines: [{ productCode: "A-1", unitPrice: "12.50" }] }],
-  }];
+  model.commercialDossiers = [commercialDossier];
   const html = renderToStaticMarkup(<ClientDossiers />);
   expect(html).toContain(DICTIONARIES.fr["cf.accept"]);
   expect(html).toContain("DOS-2026-ABC123");
   expect(html).toContain("25.00 EUR");
   expect(html).toContain('href="/hesabim/dossiers/d1"');
+});
+
+it("hides the accept action once the dossier has an order", () => {
+  model.locale = "fr";
+  fill();
+  model.orders = [];
+  model.requests = [];
+  model.customerOrders = [];
+  model.commercialDossiers = [{ ...commercialDossier, status: "ordered", order: { id: "o9", reference: "CMD-2026-999", status: "confirmed" } }];
+  const html = renderToStaticMarkup(<ClientDossiers />);
+  expect(html).not.toContain(DICTIONARIES.fr["cf.accept"]);
+  expect(html).toContain(DICTIONARIES.fr["cli.kindOrder"]);
+  expect(html).toContain("confirmed");
+  expect(html).toContain('href="/hesabim/dossiers/d1"');
+});
+
+it("shows the loading state, the retryable error and the empty list", () => {
+  model.locale = "fr";
+  fill();
+  model.loading = true;
+  const loading = renderToStaticMarkup(<ClientDossiers />);
+  expect(loading).toContain('aria-busy="true"');
+  expect(loading).toContain(DICTIONARIES.fr["acc.loading"]);
+
+  model.loading = false;
+  model.error = true;
+  const failed = renderToStaticMarkup(<ClientDossiers />);
+  expect(failed).toContain(DICTIONARIES.fr["adm.error"]);
+  expect(failed).toContain(DICTIONARIES.fr["adm.retry"]);
+
+  model.error = false;
+  model.orders = [];
+  model.requests = [];
+  model.customerOrders = [];
+  model.commercialDossiers = [];
+  const empty = renderToStaticMarkup(<ClientDossiers />);
+  expect(empty).toContain(DICTIONARIES.fr["cli.dossierEmpty"]);
+  expect(empty).toContain('href="/urunler"');
+  expect(empty).toContain(DICTIONARIES.fr["cli.dossierAll"] + " · 0");
+});
+
+it("announces a pending acceptance and scopes the error to the offer concerned", () => {
+  model.locale = "fr";
+  fill();
+  model.commercialDossiers = [commercialDossier];
+  model.acceptPending = true;
+  model.acceptVariables = { offerId: "offer-1" };
+  const pending = renderToStaticMarkup(<ClientDossiers />);
+  // `isPending` seul ne dit pas quelle offre est en vol : sans identifiant
+  // mémorisé, le bouton restait sur « Accepter l'offre ».
+  expect(pending).toContain('disabled="" aria-busy="true"');
+  expect(pending).toContain(DICTIONARIES.fr["acc.submitting"]);
+
+  model.acceptPending = false;
+  model.acceptError = { message: "Offre introuvable." };
+  const failed = renderToStaticMarkup(<ClientDossiers />);
+  expect(failed).toContain("Offre introuvable.");
+  expect(failed).toContain('role="alert"');
+
+  model.acceptVariables = { offerId: "other-offer" };
+  const other = renderToStaticMarkup(<ClientDossiers />);
+  expect(other).not.toContain("Offre introuvable.");
+});
+
+it("keeps product codes and references readable in Arabic and narrow screens", () => {
+  model.locale = "ar";
+  fill();
+  model.commercialDossiers = [commercialDossier];
+  const html = renderToStaticMarkup(<ClientDossiers />);
+  expect(html).toContain('dir="ltr">DOS-2026-ABC123</h3>');
+  expect(html).toContain('dir="ltr">A-1</span>');
+  expect(html).toContain(DICTIONARIES.ar["cli.dossierOrders"] + " · 1");
+  expect(html).not.toMatch(/undefined/);
 });
