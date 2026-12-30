@@ -495,6 +495,21 @@ void main() {
     localeCode: fr,
   );
 
+  testWidgets('filtered balances still paginate after a full first page', (tester) async {
+    final server = Fixture79Server();
+    await tester.pumpWidget(app(BalancesScreen(api: server, role: 'operator')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'REF-');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    final more = find.text(s['loadMoreStock']);
+    await tester.scrollUntilVisible(more, 600, scrollable: find.byType(Scrollable).last);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(server.terms.last, 'REF-');
+    expect(server.offsets.last, 50);
+  });
+
   testWidgets(
     'référence après le 200e solde et fiche sans mouvement : photo et emplacement affichés',
     (tester) async {

@@ -6,15 +6,13 @@
 // `listInventoryBalances` dans `server/db.ts`) : `term`, `limit`, `offset`,
 // tri « exact d'abord » puis date de mise à jour décroissante.
 //
-// Correctif #79 : une recherche (terme non vide) renvoie tous ses résultats
-// sur une seule page. L'écran ne demande donc pas de « page suivante » pour
-// un terme, car le serveur ne garantit pas un découpage stable quand le
-// terme est un code exact (le tri « exact d'abord » place la correspondance
-// en tête de page et la pagination couperait les suivantes).
+// The API orders matching stock by exact match, modification date and id.
 import 'package:material_ui/material_ui.dart';
 
 import 'app_strings.dart';
 import 'stock_api.dart';
+
+typedef BalanceActions = List<Widget> Function(BuildContext sheet, Map<String, dynamic> balance);
 
 class StockBalancesScreen extends StatefulWidget {
   const StockBalancesScreen({
@@ -22,6 +20,7 @@ class StockBalancesScreen extends StatefulWidget {
     required this.api,
     required this.role,
     this.initialTerm,
+    this.actions,
     this.onOpenMovement,
     this.onOpenCatalog,
   });
@@ -31,7 +30,8 @@ class StockBalancesScreen extends StatefulWidget {
   final String? initialTerm;
 
   /// Ouvre le formulaire de mouvement (bouton « Ajouter du stock »).
-  final VoidCallback? onOpenMovement;
+  final Future<bool?> Function()? onOpenMovement;
+  final BalanceActions? actions;
 
   /// Ouvre le catalogue (bouton « Parcourir le catalogue »).
   final VoidCallback? onOpenCatalog;
@@ -92,10 +92,7 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
       for (final row in page) {
         if (row['id'] == null || known.add(row['id'])) rows.add(row);
       }
-      // Une recherche se termine avec sa page : pas de « suivant » pour un
-      // terme (le serveur renvoie tout le résultat du filtre).
-      hasMore =
-          term.isEmpty && page.length == pageSize && rows.length > before;
+      hasMore = page.length == pageSize && rows.length > before;
       offset = start + page.length;
       appliedTerm = term;
     } catch (e) {
@@ -177,7 +174,10 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
                           FilledButton.icon(
                             onPressed: widget.role == 'viewer'
                                 ? null
-                                : widget.onOpenMovement,
+                                : widget.onOpenMovement == null ? null : () async {
+                                    final saved = await widget.onOpenMovement!();
+                                    if (saved == true && mounted) await load();
+                                  },
                             icon: const Icon(
                               Icons.playlist_add_check_rounded,
                             ),
@@ -202,7 +202,7 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
                       separatorBuilder: (_, _) => const SizedBox(height: 7),
                       itemBuilder: (_, i) {
                         if (i < rows.length) {
-                          return _balanceTile(context, rows[i], widget.api);
+                          return _balanceTile(context, rows[i], widget.api, widget.actions);
                         }
                         if (paging) {
                           return const Center(
@@ -236,9 +236,10 @@ Widget _balanceTile(
   BuildContext context,
   Map<String, dynamic> b,
   StockApi api,
+  BalanceActions? actions,
 ) => Card(
   child: ListTile(
-    onTap: () => _showBalanceDetails(context, b, api),
+    onTap: () => _showBalanceDetails(context, b, api, actions),
     leading: StockThumbnail(api: api, imageKey: b['imageKey']?.toString()),
     title: Text(
       "${b['code'] ?? ''} · ${_productName(b, Localizations.localeOf(context).languageCode)}",
@@ -302,6 +303,7 @@ void _showBalanceDetails(
   BuildContext context,
   Map<String, dynamic> b,
   StockApi api,
+  BalanceActions? actions,
 ) {
   final s = AppStrings.of(context);
   final locale = Localizations.localeOf(context).languageCode;
@@ -379,6 +381,7 @@ void _showBalanceDetails(
             if (b['alternates'] is List &&
                 (b['alternates'] as List).isNotEmpty)
               _detailLine(s['alternateCodes'], (b['alternates'] as List).join(' · ')),
+            if (actions != null) ...actions(sheetContext, b),
           ],
         ),
       ),

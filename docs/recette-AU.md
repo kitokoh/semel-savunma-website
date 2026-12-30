@@ -113,8 +113,6 @@ production), transport `2.00`, taxe `1.00`.
 5. Le scénario ne couvre pas la décision par ligne (`declineOfferForCustomer`)
    ni les chemins `procurement` : hors périmètre de #158.
 
-## 6. Blocages
+## 6. Intégration dans la recette de migration
 
-Aucun blocage pour brancher le test à la CI : sans `SEMEL_AU_TEST=1` il est
-vert sans PostgreSQL ; avec le drapeau, il faut un PostgreSQL 17 local et la
-base jetable `semel_docs_test` (voir §2).
+La recette utilise PostgreSQL 17 via scripts/test-migration-upgrade.mjs. Le programme crée semel_docs_test à partir de sa base jetable migrée et exécute la recette AU en série avec les documents commerciaux. Il active SEMEL_AU_TEST uniquement pour ce processus et coupe le transport réel. Aucun deuxième service PostgreSQL ni port fixe n’est requis dans le workflow. Le scénario avec base est ignoré dans la suite ordinaire.
