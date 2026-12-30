@@ -158,6 +158,10 @@ export default function ClientDossiers() {
     else url.searchParams.set("type", next);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
+  const [query, setQuery] = useState(() => {
+    if (typeof window === "undefined") return "";
+    return new URLSearchParams(window.location.search).get("q") ?? "";
+  });
   const [productCode, setProductCode] = useState<string | null>(null);
   const orders = trpc.orders.mine.useQuery();
   const requests = trpc.quotes.mineByEmail.useQuery(
@@ -363,7 +367,13 @@ export default function ClientDossiers() {
     offer: dossiers.filter((d) => d.kind === "offer").length,
     order: dossiers.filter((d) => d.kind === "order").length,
   };
-  const visible = filter === "all" ? dossiers : dossiers.filter((d) => d.kind === filter);
+  const normalizedQuery = query.trim().toLowerCase();
+  const visible = dossiers.filter((d) => {
+    if (filter !== "all" && d.kind !== filter) return false;
+    if (!normalizedQuery) return true;
+    const hay = [d.reference, ...d.lines.map((l) => l.code), ...d.lines.map((l) => l.name)].join(" ").toLowerCase();
+    return hay.includes(normalizedQuery);
+  });
 
   const isLoading = orders.isLoading || requests.isLoading || customerOrders.isLoading || commercialDossiers.isLoading;
   const isError = orders.isError || requests.isError || customerOrders.isError || commercialDossiers.isError;
@@ -390,18 +400,33 @@ export default function ClientDossiers() {
         </Link>
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label={t("acc.dossiers")}>
-        {FILTERS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            aria-pressed={filter === item.key}
-            onClick={() => chooseFilter(item.key)}
-            className={`btn btn--sm ${filter === item.key ? "btn--primary" : "btn--ghost text-ink"}`}
-          >
-            {t(item.labelKey)} · {counts[item.key]}
-          </button>
-        ))}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("acc.dossiers")}>
+          {FILTERS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={filter === item.key}
+              onClick={() => chooseFilter(item.key)}
+              className={`btn btn--sm ${filter === item.key ? "btn--primary" : "btn--ghost text-ink"}`}
+            >
+              {t(item.labelKey)} · {counts[item.key]}
+            </button>
+          ))}
+        </div>
+        <label className="block text-xs text-muted-foreground sm:min-w-64">
+          <span className="sr-only">{t("adm.search")}</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("adm.search")}
+            aria-label={t("adm.search")}
+            className="input w-full"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
       </div>
 
       {isLoading && (
@@ -428,7 +453,7 @@ export default function ClientDossiers() {
         </div>
       )}
 
-      {!isLoading && !isError && visible.length === 0 && (
+      {!isLoading && !isError && dossiers.length === 0 && (
         <EmptyState
           title={t("cli.dossierEmpty")}
           hint={t("acc.noOrdersHint")}
@@ -437,6 +462,13 @@ export default function ClientDossiers() {
               {t("acc.browse")} <span className="arw">→</span>
             </Link>
           }
+        />
+      )}
+
+      {!isLoading && !isError && dossiers.length > 0 && visible.length === 0 && (
+        <EmptyState
+          title={t("adm.noResults")}
+          hint={t("adm.search")}
         />
       )}
 
