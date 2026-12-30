@@ -23,6 +23,8 @@ vi.mock("./vds-mail", () => ({
 }));
 
 import {
+  notifySignup,
+  sendTestEmail,
   sendNewOrderNotification,
   sendQuoteNotification,
   sendReturnNotification,
@@ -489,4 +491,11 @@ describe("même garde pour les autres notifications internes (BH-1)", () => {
 
     expect(mocks.submitLocal).not.toHaveBeenCalled();
   });
+});
+
+it("bloque aussi le diagnostic et les inscriptions si la boîte de destination est refusée", async () => {
+  mocks.readStoredSettings.mockResolvedValue({ "email.recipient": "invalid@example.test" });
+  await expect(sendTestEmail()).resolves.toMatchObject({sent:false, reason:"not_configured"});
+  await notifySignup();
+  expect(mocks.submitLocal).not.toHaveBeenCalled();
 });

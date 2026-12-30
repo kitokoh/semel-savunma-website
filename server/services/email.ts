@@ -93,9 +93,14 @@ async function send(payload: {
   }
 }
 
+function missingOfficeRecipient(): EmailOutcome {
+  return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
+}
+
 export async function notifySignup() {
   if (!localReady()) return;
   const settings = await mailPreferences();
+  if (!settings.recipient) return;
   const result = await send({ to: [settings.recipient], subject: "Semel Savunma — Yeni hesap / New account",
     html: "<p>Yeni hesap oluşturuldu. / Nouveau compte créé. / New account created.</p>" });
   if (!result.sent) console.warn("signup.mail", result.reason);
@@ -140,12 +145,7 @@ export type QuoteEmailData = {
 /** Notifies the sales desk that a new quote request arrived. */
 export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOutcome> {
   const settings = await mailPreferences();
-  // Une boîte de bureau refusée par `officeRecipient` laisse un destinataire
-  // vide : on s'arrête ici plutôt que de remettre au transport une enveloppe
-  // sans destinataire (constat BH-1).
-  if (!settings.recipient) {
-    return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
-  }
+  if (!settings.recipient) return missingOfficeRecipient();
   const locale = toEmailLocale(q.locale);
   const rows: [string, string | null | undefined][] = [
     [emailLabel(locale, "fullName"), q.fullName],
@@ -301,12 +301,7 @@ export async function sendNewOrderNotification(input: {
   note?: string | null;
 }): Promise<EmailOutcome> {
   const settings = await mailPreferences();
-  // Même règle que pour la demande de devis (BH-1) : une boîte de bureau
-  // refusée laisse un destinataire vide, la notification s'arrête avant le
-  // transport.
-  if (!settings.recipient) {
-    return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
-  }
+  if (!settings.recipient) return missingOfficeRecipient();
   const locale = toEmailLocale(input.locale);
   const html = wrapHtml(
     locale,
@@ -342,11 +337,7 @@ export type ReturnEmailData = {
 /** Notifies the sales desk that a return / cancellation request arrived. */
 export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailOutcome> {
   const settings = await mailPreferences();
-  // Même règle que pour la demande de devis (BH-1) : un destinataire vide
-  // n'atteint jamais le transport.
-  if (!settings.recipient) {
-    return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
-  }
+  if (!settings.recipient) return missingOfficeRecipient();
   const locale = toEmailLocale(r.locale);
   const kindLabel = returnKindLabel(locale, r.kind);
   const rows: [string, string | null | undefined][] = [
@@ -400,6 +391,7 @@ export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailO
 /** Sends a delivery check only to the admin-configured recipient. */
 export async function sendTestEmail(): Promise<EmailOutcome> {
   const settings = await mailPreferences();
+  if (!settings.recipient) return missingOfficeRecipient();
   return send({
     to: [settings.recipient],
     subject: "Semel Savunma — test de messagerie",
