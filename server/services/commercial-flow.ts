@@ -846,15 +846,17 @@ export async function publishOffer(input: {
 
 export async function getOfferByToken(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const expectedHash = hashToken(token);
   const [offer] = await db.select().from(commercialOffers)
-    .where(eq(commercialOffers.tokenHash, hashToken(token))).limit(1);
-  if (!offer || offer.status === "draft") return null;
-  if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() < Date.now()) return null;
+    .where(eq(commercialOffers.tokenHash, expectedHash)).limit(1);
+  if (!offer || offer.tokenHash !== expectedHash || offer.status === "draft") return null;
+  if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() <= Date.now()) return null;
   const [dossier] = await db.select().from(commercialDossiers)
     .where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
-  if (!dossier) return null;
+  if (!dossier || dossier.id !== offer.dossierId) return null;
   const lines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
+  if (lines.some(line => line.offerId !== offer.id)) return null;
   return { offer, dossier, lines };
 }
 

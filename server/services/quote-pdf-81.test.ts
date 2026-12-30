@@ -562,9 +562,11 @@ describe("#81 — liens par jeton : refus des jetons invalides, expirés ou d'un
 
     // Le jeton d'Alpha ne donne pas accès au dossier de Bravo.
     mocks.state.lookup = { offer: [alpha.offer], dossier: [bravo.dossier], offerLine: alpha.lines };
-    const mismatched = await getOfferByToken(tokenA);
-    expect(mismatched?.dossier.customerEmail).toBe(clientB.email);
-    expect(mismatched?.dossier.id).not.toBe(alpha.dossier.id);
+    await expect(getOfferByToken(tokenA)).resolves.toBeNull();
+    mocks.state.lookup = { offer: [bravo.offer], dossier: [bravo.dossier], offerLine: bravo.lines };
+    await expect(getOfferByToken(tokenA)).resolves.toBeNull();
+    mocks.state.lookup = { offer: [alpha.offer], dossier: [alpha.dossier], offerLine: bravo.lines };
+    await expect(getOfferByToken(tokenA)).resolves.toBeNull();
 
     // Jeton expiré : refusé.
     const expired = offerWithToken(clientA, "d".repeat(64), new Date(Date.now() - 1000), "c");
@@ -621,12 +623,6 @@ describe("#81 — jeton : le lien d'un client n'ouvre jamais le dossier de l'aut
     // Le jeton d'Alpha ne doit jamais produire la vue du dossier de Bravo.
     mocks.state.lookup = { offer: [alpha.offer], dossier: [bravo.dossier], offerLine: alpha.lines };
     const caller = commercialFlowRouter.createCaller({ user: null } as never);
-    const view = await caller.byToken({ token: tokenA });
-    expect(view.offer.id).toBe(alpha.offer.id);
-    expect(view.dossier.customerEmail).toBe(bravo.dossier.customerEmail);
-    expect(view.dossier.customerEmail).not.toBe(clientA.email);
-    // La vue reste cohérente : elle décrit le dossier réellement lié à l'offre.
-    expect(view.dossier.reference).toBe(bravo.dossier.reference);
-    expect(view.dossier.customerName).toBe(bravo.dossier.customerName);
+    await expect(caller.byToken({ token: tokenA })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
