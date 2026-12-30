@@ -123,3 +123,63 @@ Le serveur et l’aperçu partagent maintenant la même interprétation de MÜŞ
 et ÇIKMA. Une casse ambiguë dans deux adresses turques entraîne une suspension
 du contact pour vérification. La normalisation des intitulés de colonnes ne
 réécrit pas le destinataire en ASCII. Aucune campagne n’est lancée par le test.
+
+## 6. Deuxième passe — lot AM (branche `qa/30-am-import-guide`, base `dbfa9194`)
+
+Contrôles **exécutés** (vitest, données fictives en `.invalid`, aucun envoi, aucune
+écriture serveur) :
+
+| Contrôle | Fichier / test | Résultat |
+|---|---|---|
+| CSV et XLSX en français, anglais et turc : mêmes en-têtes, même aperçu, mêmes motifs, même rapport pour les deux formats | `client/src/pages/admin/prospection-import-ui.test.tsx` (§ lecture CSV et XLSX) | conforme |
+| En-têtes turcs reconnus (`E-posta`, `Sahip`, `İlgi Alanı`, `Durum`) | idem | conforme |
+| Doublon regroupé, opt-out contradictoire prioritaire (`conflicting_qualification`), ligne invalide écartée, qualification absente tolérée (`null`) | idem | conforme |
+| Casse turque `İ/I` fusionnée à l'aperçu, `MÜŞTERİ` → `do_not_contact`, `ÇIKMA` → bloqué, `aday` → `prospect` | idem | conforme |
+| CSV `;` + BOM + ligne `sep=` (exports Excel) | idem | conforme |
+| Colonne e-mail absente : correspondance vide, aucun contact inventé, message dédié (`noEmailColumn`) | idem + `AdminProspectionModule.tsx` | conforme |
+| Colonne qualification absente : contacts conservés sans qualification | idem | conforme |
+| Fichier invalide : vide, > 2 Mo, format inconnu, XLSX corrompu, CSV mal formé, en-têtes dupliqués, > 5 000 lignes — un code par refus (`INVALID_FILE_SIZE`, `INVALID_FORMAT`, `INVALID_XLSX`, `INVALID_CSV`, `DUPLICATE_HEADERS`, `IMPORT_LIMIT`) et un message traduit dans les 6 locales | `prospection-import-ui.test.tsx` + `prospection-import-view.ts` (`importErrorKey`) | conforme |
+| Aperçu : décocher une ligne retire ses contacts et conserve les numéros de ligne du fichier (`selectRows` / `lineOf`) ; tout décocher → zéro contact, rien à importer | idem | conforme |
+| Annulation : `cancelImport()` efface aperçu, correspondance et résultat sans mutation ; aucun `importContacts` appelé | `AdminProspectionModule.tsx` (source) + `server/prospect-import-z.test.ts` | conforme (vérifié par lecture de source) |
+| Résumé : lignes cochées, invalides, doublons, qualifiés (`summarizeImport`) ; compteurs serveur `imported`/`duplicates`/`blocked` fusionnés (`mergeImportResult`) | `prospection-import-view.ts` + test | conforme |
+| Rapport téléchargeable : CSV RFC 4180 complet, formules neutralisées (`'`), nom horodaté `prospection-rapport-import-YYYYMMDD-HHmm.csv` | `buildImportReportCsv`, `importReportFileName` + test | conforme |
+| Libellés d'écart traduits (fr, en, tr) | `describeImportIssue` + test | conforme |
+| Une seule mutation (`importContacts.mutate`) dans tout le module, sur le clic « Importer » ; aucun `sendApproved`, `generateDrafts`, `approve` dans l'onglet import | `server/prospect-import-z.test.ts` | conforme |
+| Page rendue sans erreur en SSR (fr, en, tr et autres locales) | `client/src/pages/admin/AdminProspectionModule.test.tsx` | conforme |
+
+Commandes :
+
+```
+./node_modules/.bin/tsc --noEmit                       # propre
+./node_modules/.bin/vitest run \
+  server/prospect-import-z.test.ts \
+  client/src/pages/admin/prospection-import-template.test.ts \
+  client/src/pages/admin/prospection-import-ui.test.tsx \
+  client/src/pages/admin/AdminProspectionModule.test.tsx \
+  server/prospection-safety.test.ts server/prospection.test.ts
+# 6 fichiers, 63 passed | 1 skipped (64)
+```
+
+Contrôles **simulés** (à refaire à la main dans un navigateur) :
+
+- **Largeurs 360 px et 1440 px** : aucun navigateur ni jsdom n'est disponible dans
+  cette copie (environnement vitest `node`, rendu par `renderToStaticMarkup`). Le
+  bloc d'import est écrit pour les deux largeurs — conteneur `max-w-5xl`, grille de
+  correspondance `sm:grid-cols-2 lg:grid-cols-4`, tableau d'aperçu dans un
+  conteneur `overflow-auto` avec `min-w-[36rem]`, boutons en `flex-wrap` — mais
+  **aucune capture réelle** n'a été prise. Les contrôles 360/1440 px restent donc
+  à exécuter à la main.
+- **Interaction réelle** (clic « Importer », case à cocher, sélecteur de fichier,
+  téléchargement du rapport) : vérifiée par la source et par tests purs, pas par
+  un clic en navigateur. Un montage React 19 avec DOM simulé a été tenté puis
+  abandonné (le DOM de la page d'admin dépend de hooks d'authentification et de
+  tRPC non disponibles hors navigateur).
+- **Chemin d'écriture serveur** (`insert into prospect_contacts`) : non exécuté,
+  aucune base de test dans cette copie ; les qualifications serveur
+  (`shared/prospect-qualification.ts`, `server/prospection.ts`) n'ont pas été
+  modifiées.
+
+Limites restantes : `parseQualification` côté serveur garde son motif sans
+drapeau `/i` (`MÜŞTERİ` y reste `null`) — non corrigé ici pour ne pas toucher aux
+qualifications serveur ; la casse d'origine des adresses écartées dans le rapport
+CSV reste en minuscules ; l'absence de consentement n'est pas bloquante.

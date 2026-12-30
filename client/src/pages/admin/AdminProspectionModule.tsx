@@ -3,8 +3,9 @@ import { Check, Globe, Inbox, Mail, Send, Sparkles, Upload, X } from "lucide-rea
 import { useI18n } from "@/i18n/I18nProvider";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "./AdminDashboard";
-import { guessColumns, parseSpreadsheet, validateRows, buildImportReportCsv, type ImportRow, type ParsedSheet } from "./prospection-import";
+import { buildImportReportCsv, guessColumns, importReportFileName, parseSpreadsheet, rowKey, selectRows, validateRows, type ImportRow, type ParsedSheet } from "./prospection-import";
 import { filterContacts, paginate, CONTACT_STATUSES } from "./prospection-list";
+import { describeImportIssue, importErrorKey, mergeImportResult, summarizeImport } from "./prospection-import-view";
 import ProspectionVeilleTab from "./ProspectionVeilleTab";
 
 const COPY = {
@@ -607,6 +608,20 @@ const NEWCOPY = {
     learningRejections: "rejets", learningReplies: "réponses", learningAvg: "longueur moyenne",
     learningNone: "Aucun signal pour le moment : modifiez ou validez des brouillons pour entraîner le style.",
     provider: "Rédigé par", autoApproved: "Validé automatiquement",
+    errSize: "Fichier refusé : taille limite dépassée (2 Mo maximum, fichier vide refusé).",
+    errFormat: "Format non pris en charge : seuls les fichiers .xlsx et .csv sont acceptés.",
+    errXlsx: "Le fichier XLSX n’a pas pu être lu : archive corrompue ou classeur invalide.",
+    errCsv: "Le fichier CSV n’a pas pu être lu : guillemets ou séparateurs invalides.",
+    errLimit: "Limite dépassée : 5 000 lignes et 64 colonnes au maximum.",
+    errDuplicateHeaders: "Deux colonnes portent le même en-tête : renommez-les avant l’import.",
+    errGeneric: "Le fichier n’a pas pu être lu. Vérifiez-le puis réessayez.",
+    noFileRows: "Le fichier ne contient aucune ligne de données : il n’y a que l’en-tête.",
+    noEmailColumn: "Colonne e-mail non choisie : sélectionnez la colonne des adresses avant d’importer.",
+    noRowsSelected: "Aucune ligne sélectionnée : cochez au moins une ligne à importer.",
+    selectAll: "Tout sélectionner", selectNone: "Tout désélectionner",
+    selectedRows: "lignes sélectionnées", cancelImport: "Annuler l’import", cancelled: "Import annulé : aucun contact envoyé.",
+    importSummary: "Résumé de l’import", importedCount: "importés", blockedCount: "bloqués",
+    importHint: "L’import ne porte que sur les lignes cochées ci-dessous.",
   },
   en: {
     autoApprove: "Automatic draft approval", autoApproveHint: "When enabled, drafted emails are approved without human review and sent at the scheduled date.",
@@ -619,6 +634,20 @@ const NEWCOPY = {
     learningRejections: "rejections", learningReplies: "replies", learningAvg: "average length",
     learningNone: "No signals yet: edit or approve drafts to train the style.",
     provider: "Written by", autoApproved: "Auto-approved",
+    errSize: "File refused: size limit exceeded (2 MB maximum, empty file refused).",
+    errFormat: "Unsupported format: only .xlsx and .csv files are accepted.",
+    errXlsx: "The XLSX file could not be read: corrupted archive or invalid workbook.",
+    errCsv: "The CSV file could not be read: invalid quotes or delimiters.",
+    errLimit: "Limit exceeded: 5,000 rows and 64 columns maximum.",
+    errDuplicateHeaders: "Two columns share the same header: rename them before importing.",
+    errGeneric: "The file could not be read. Check it and try again.",
+    noFileRows: "The file contains no data rows: header only.",
+    noEmailColumn: "No email column chosen: select the address column before importing.",
+    noRowsSelected: "No row selected: tick at least one row to import.",
+    selectAll: "Select all rows", selectNone: "Clear selection",
+    selectedRows: "rows selected", cancelImport: "Cancel import", cancelled: "Import cancelled: no contact sent.",
+    importSummary: "Import summary", importedCount: "imported", blockedCount: "blocked",
+    importHint: "Only the rows ticked below are imported.",
   },
   tr: {
     autoApprove: "Taslakları otomatik onayla", autoApproveHint: "Etkinse taslaklar insan incelemesi olmadan onaylanır ve planlanan tarihte gönderilir.",
@@ -631,6 +660,20 @@ const NEWCOPY = {
     learningRejections: "ret", learningReplies: "yanıt", learningAvg: "ortalama uzunluk",
     learningNone: "Henüz sinyal yok: stili eğitmek için taslakları düzenleyin veya onaylayın.",
     provider: "Yazan", autoApproved: "Otomatik onaylandı",
+    errSize: "Dosya okunamadı: boyut sınırı aşıldı (en fazla 2 MB, boş dosya kabul edilmez).",
+    errFormat: "Desteklenmeyen biçim: yalnızca .xlsx veya .csv kabul edilir.",
+    errXlsx: "XLSX dosyası okunamadı: dosya bozuk veya geçerli bir çalışma kitabı değil.",
+    errCsv: "CSV dosyası okunamadı: tırnaklar veya ayırıcılar geçersiz.",
+    errLimit: "Sınır aşıldı: en fazla 5.000 satır ve 64 sütun.",
+    errDuplicateHeaders: "Sütun başlıkları yineleniyor: her başlık bir kez olmalı.",
+    errGeneric: "Dosya okunamadı. Dosyayı kontrol edip tekrar deneyin.",
+    noFileRows: "Dosyada veri satırı yok: yalnızca başlıklar var.",
+    noEmailColumn: "E-posta sütunu seçilmedi: içe aktarma için bir sütun seçin.",
+    noRowsSelected: "Hiçbir satır seçili değil: içe aktarmak için en az bir satır seçin.",
+    selectAll: "Tüm satırları seç", selectNone: "Seçimi temizle",
+    selectedRows: "seçili satır", cancelImport: "İçe aktarmayı iptal et", cancelled: "İçe aktarma iptal edildi: hiçbir kişi gönderilmedi.",
+    importSummary: "İçe aktarma özeti", importedCount: "içe aktarıldı", blockedCount: "engellendi",
+    importHint: "İçe aktarma, aşağıdaki listede onayladığınız satırlarla sınırlıdır.",
   },
   ar: {
     autoApprove: "موافقة تلقائية على المسودات", autoApproveHint: "عند التفعيل تُعتمد المسودات دون مراجعة بشرية وتُرسل في التاريخ المحدد.",
@@ -643,6 +686,20 @@ const NEWCOPY = {
     learningRejections: "رفض", learningReplies: "رد", learningAvg: "متوسط الطول",
     learningNone: "لا توجد إشارات بعد: عدّل المسودات أو وافق عليها لتدريب الأسلوب.",
     provider: "كتبه", autoApproved: "موافقة تلقائية",
+    errSize: "الملف مرفوض: تجاوز الحد الأقصى للحجم (2 ميغابايت كحد أقصى، والملف الفارغ مرفوض).",
+    errFormat: "صيغة غير مدعومة: تُقبل ملفات .xlsx و.csv فقط.",
+    errXlsx: "تعذّرت قراءة ملف XLSX: أرشيف تالف أو مصنف غير صالح.",
+    errCsv: "تعذّرت قراءة ملف CSV: علامات اقتباس أو فواصل غير صالحة.",
+    errLimit: "تم تجاوز الحد: 5000 سطر و64 عمودًا كحد أقصى.",
+    errDuplicateHeaders: "عمودان يحملان العنوان نفسه: أعد تسميتهما قبل الاستيراد.",
+    errGeneric: "تعذّرت قراءة الملف. تحقّق منه ثم أعد المحاولة.",
+    noFileRows: "الملف لا يحتوي على صفوف بيانات: العنوان فقط.",
+    noEmailColumn: "لم يُختر عمود البريد: اختر عمود العناوين قبل الاستيراد.",
+    noRowsSelected: "لم يُحدَّد أي صف: علّم صفًا واحدًا على الأقل للاستيراد.",
+    selectAll: "تحديد كل الصفوف", selectNone: "إلغاء التحديد",
+    selectedRows: "صفوف محددة", cancelImport: "إلغاء الاستيراد", cancelled: "أُلغي الاستيراد: لم يُرسل أي جهة اتصال.",
+    importSummary: "ملخص الاستيراد", importedCount: "مستوردة", blockedCount: "محظورة",
+    importHint: "يقتصر الاستيراد على الصفوف المعلّمة أدناه.",
   },
   ru: {
     autoApprove: "Автоматическое одобрение черновиков", autoApproveHint: "Если включено, черновики одобряются без проверки человеком и отправляются в назначенную дату.",
@@ -655,6 +712,20 @@ const NEWCOPY = {
     learningRejections: "отказов", learningReplies: "ответов", learningAvg: "средняя длина",
     learningNone: "Сигналов пока нет: правьте или одобряйте черновики, чтобы обучить стиль.",
     provider: "Автор", autoApproved: "Одобрено автоматически",
+    errSize: "Файл отклонён: превышен предел размера (не более 2 МБ, пустой файл не принимается).",
+    errFormat: "Неподдерживаемый формат: принимаются только файлы .xlsx и .csv.",
+    errXlsx: "Не удалось прочитать файл XLSX: архив повреждён или книга недействительна.",
+    errCsv: "Не удалось прочитать файл CSV: неверные кавычки или разделители.",
+    errLimit: "Превышен предел: не более 5000 строк и 64 столбцов.",
+    errDuplicateHeaders: "Два столбца имеют одинаковый заголовок: переименуйте их перед импортом.",
+    errGeneric: "Не удалось прочитать файл. Проверьте его и повторите попытку.",
+    noFileRows: "В файле нет строк данных: только заголовок.",
+    noEmailColumn: "Столбец почты не выбран: выберите столбец адресов перед импортом.",
+    noRowsSelected: "Ни одна строка не выбрана: отметьте хотя бы одну строку для импорта.",
+    selectAll: "Выбрать все строки", selectNone: "Снять выбор",
+    selectedRows: "выбранных строк", cancelImport: "Отменить импорт", cancelled: "Импорт отменён: ни один контакт не отправлен.",
+    importSummary: "Итог импорта", importedCount: "импортировано", blockedCount: "заблокировано",
+    importHint: "Импортируются только отмеченные ниже строки.",
   },
   uk: {
     autoApprove: "Автоматичне схвалення чернеток", autoApproveHint: "Якщо увімкнено, чернетки схвалюються без перевірки людиною й надсилаються в призначену дату.",
@@ -667,6 +738,20 @@ const NEWCOPY = {
     learningRejections: "відмов", learningReplies: "відповідей", learningAvg: "середня довжина",
     learningNone: "Сигналів ще немає: редагуйте або схвалюйте чернетки, щоб навчити стиль.",
     provider: "Автор", autoApproved: "Схвалено автоматично",
+    errSize: "Файл відхилено: перевищено ліміт розміру (не більше 2 МБ, порожній файл не приймається).",
+    errFormat: "Непідтримуваний формат: приймаються лише файли .xlsx і .csv.",
+    errXlsx: "Не вдалося прочитати файл XLSX: архів пошкоджено або книга недійсна.",
+    errCsv: "Не вдалося прочитати файл CSV: невірні лапки або роздільники.",
+    errLimit: "Перевищено ліміт: не більше 5000 рядків і 64 стовпців.",
+    errDuplicateHeaders: "Два стовпці мають однаковий заголовок: перейменуйте їх перед імпортом.",
+    errGeneric: "Не вдалося прочитати файл. Перевірте його та спробуйте ще раз.",
+    noFileRows: "У файлі немає рядків даних: лише заголовок.",
+    noEmailColumn: "Стовпець пошти не вибрано: виберіть стовпець адрес перед імпортом.",
+    noRowsSelected: "Жодного рядка не вибрано: позначте хоча б один рядок для імпорту.",
+    selectAll: "Вибрати всі рядки", selectNone: "Зняти вибір",
+    selectedRows: "вибраних рядків", cancelImport: "Скасувати імпорт", cancelled: "Імпорт скасовано: жоден контакт не надіслано.",
+    importSummary: "Підсумок імпорту", importedCount: "імпортовано", blockedCount: "заблоковано",
+    importHint: "Імпортуються лише позначені нижче рядки.",
   },
 } as const;
 
@@ -676,10 +761,39 @@ const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 const inputClass = "min-h-10 w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
 const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-brand-soft/50 bg-brand-soft/15 px-4 text-sm font-medium text-paper transition-colors hover:bg-brand-soft/25 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
 
+/**
+ * État de l'import : feuille lue, correspondance des colonnes, lignes
+ * décochées dans l'aperçu, résultat et résumé. Aucune mutation ici : le hook
+ * se contente de lire et valider, l'écran décide du clic « Importer ».
+ */
+function useImportState() {
+  const [sheet, setSheet] = useState<ParsedSheet | null>(null);
+  const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
+  /** Lignes décochées dans l'aperçu (clés rowKey) ; null = toutes cochées. */
+  const [deselected, setDeselected] = useState<Set<string> | null>(null);
+  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number; blocked: number } | null>(null);
+  const [summary, setSummary] = useState<{ rows: number; qualified: number; duplicates: number; invalid: number } | null>(null);
+  const [cancelled, setCancelled] = useState(false);
+  // Sélection de l'aperçu : seules les lignes cochées partent à l'import.
+  const selection = useMemo(() => {
+    if (!sheet || !deselected) return null;
+    return sheet.rows.map((_row, index) => index).filter((index) => !deselected.has(rowKey(sheet.rows[index]!)));
+  }, [sheet, deselected]);
+  const mapped = useMemo(() => {
+    if (!sheet) return null;
+    const { rows: picked, lineOf } = selectRows(sheet.rows, selection);
+    const result = validateRows(picked, mapping);
+    return { ...result, issues: result.issues.map((issue) => ({ ...issue, line: lineOf(issue.line - 2) })) };
+  }, [sheet, mapping, selection]);
+  return { sheet, setSheet, mapping, setMapping, deselected, setDeselected, selection, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled };
+}
+
 export default function AdminProspectionModule() {
   const { locale } = useI18n();
   const copy = { ...COPY[locale], ...EXTRA[locale], ...NEWCOPY[locale] };
   const utils = trpc.useUtils();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const imp = useImportState();
   const [tab, setTab] = useState<Tab>("import");
   const [campaignId, setCampaignId] = useState<string>("");
   const [name, setName] = useState("");
@@ -689,11 +803,8 @@ export default function AdminProspectionModule() {
   const [stockScope, setStockScope] = useState<"stock" | "out_of_stock">("stock");
   const [stockResult, setStockResult] = useState<{ products: number; found: number; added: number } | null>(null);
   const [language, setLanguage] = useState<(typeof LOCALES)[number]>(locale);
-  const [sheet, setSheet] = useState<ParsedSheet | null>(null);
-  const [mapping, setMapping] = useState({ email: "", owner: "", interest: "", qualification: "" });
   const [scheduleAt, setScheduleAt] = useState("");
   const [scheduleEdits, setScheduleEdits] = useState<Record<string, string>>({});
-  const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number; blocked: number } | null>(null);
   const [query, setQuery] = useState("");
   const [interest, setInterest] = useState("");
   const [discoverResult, setDiscoverResult] = useState<{ found: number; added: number } | null>(null);
@@ -705,7 +816,7 @@ export default function AdminProspectionModule() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [qualificationFilter, setQualificationFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const { sheet, setSheet, mapping, setMapping, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled, deselected, setDeselected } = imp;
 
   const campaigns = trpc.prospection.listCampaigns.useQuery();
   const contacts = trpc.prospection.listContacts.useQuery({ campaignId }, { enabled: !!campaignId });
@@ -714,8 +825,8 @@ export default function AdminProspectionModule() {
     onError: () => setError(copy.errorGeneric),
   });
   const importContacts = trpc.prospection.importContacts.useMutation({
-    onSuccess: (result) => { setImportResult({ ...result, invalid: mapped?.invalid ?? 0 }); void utils.prospection.listContacts.invalidate(); },
-    onError: () => setError(copy.errorGeneric),
+    onSuccess: (result) => { setImportResult(mapped ? mergeImportResult(result, mapped) : { ...result, invalid: 0 }); void utils.prospection.listContacts.invalidate(); },
+    onError: () => { setError(copy.errorGeneric); setSummary(null); },
   });
   const discover = trpc.prospection.discover.useMutation({
     onSuccess: (result) => { setDiscoverResult(result); void utils.prospection.listContacts.invalidate(); },
@@ -768,7 +879,6 @@ export default function AdminProspectionModule() {
   });
 
   const rows = contacts.data ?? [];
-  const mapped = useMemo(() => (sheet ? validateRows(sheet.rows, mapping) : null), [sheet, mapping]);
   const candidates = rows.filter((r) => r.status === "candidate");
   const drafts = rows.filter((r) => r.status === "drafted");
   const approved = rows.filter((r) => r.status === "approved");
@@ -776,24 +886,59 @@ export default function AdminProspectionModule() {
   const filtered = filterContacts(rows, { query: search, status: statusFilter, qualification: qualificationFilter });
   const paged = paginate(filtered, page);
 
+  /** Message d'erreur lisible pour chaque refus de lecture (taille, format, CSV, XLSX, limites). */
+  function fileError(failure: unknown): string {
+    return copy[importErrorKey(failure)];
+  }
+
+  /** Efface l'aperçu et le résultat précédent : « annuler » ne déclenche aucun envoi. */
+  function cancelImport() {
+    setSheet(null);
+    setMapping({ email: "", owner: "", interest: "", qualification: "" });
+    setDeselected(null);
+    setSummary(null);
+    setError(null);
+    setCancelled(true);
+  }
+
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(null);
     setImportResult(null);
+    setCancelled(false);
     try {
       const parsed = await parseSpreadsheet(file);
       setSheet(parsed);
       setMapping(guessColumns(parsed.headers));
-    } catch { setError(copy.errorGeneric); }
+      setDeselected(null);
+      setSummary(null);
+    } catch (failure) {
+      setSheet(null);
+      setDeselected(null);
+      setSummary(null);
+      setError(fileError(failure));
+    }
+  }
+
+  function toggleRow(row: Record<string, string>, checked: boolean) {
+    const key = rowKey(row);
+    setDeselected((current) => {
+      const next = new Set(current ?? []);
+      if (checked) next.delete(key); else next.add(key);
+      return next;
+    });
   }
 
   function submitImport() {
     if (!campaignId || !mapped) return;
+    if (!mapping.email) { setError(copy.noEmailColumn); return; }
+    if (!mapped.contacts.length) { setError(copy.noRowsSelected); return; }
     setError(null);
-    importContacts.mutate({
-      campaignId,
-      rows: mapped.contacts.map((row: ImportRow) => ({ email: row.email, ownerName: row.ownerName, interest: row.interest, qualification: row.qualification })),
-    });
+    setCancelled(false);
+    setSummary(null);
+    const payload = mapped.contacts.map((row: ImportRow) => ({ email: row.email, ownerName: row.ownerName, interest: row.interest, qualification: row.qualification }));
+    importContacts.mutate({ campaignId, rows: payload });
+    setSummary(summarizeImport(mapped));
   }
 
   const tabs: { id: Tab; label: string; icon: typeof Upload }[] = [
@@ -895,23 +1040,25 @@ export default function AdminProspectionModule() {
             })()}
 
             {tab === "import" && (
-              <div className="space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
-                <label className="block space-y-1 text-sm text-paper">
+              <div className="min-w-0 space-y-4 rounded-xl border border-paper/20 bg-steel p-4">
+                <label className="block min-w-0 space-y-1 text-sm text-paper">
                   <span className="font-medium">{copy.dropFile}</span>
-                  <input ref={fileRef} type="file" accept=".xlsx,.csv" className="block w-full text-sm text-paper/80" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
+                  <input ref={fileRef} type="file" accept=".xlsx,.csv" className="block w-full min-w-0 max-w-full text-sm text-paper/80 file:me-3 file:min-h-10 file:rounded-lg file:border file:border-brand-soft/50 file:bg-brand-soft/15 file:px-3 file:text-sm file:text-paper" onChange={(e) => void onFile(e.currentTarget.files?.[0])} />
                 </label>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <a href="/templates/prospection-import-modele.csv" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplate}</a>
                   <a href="/templates/prospection-import-modele.xlsx" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplateXlsx}</a>
-                  <span className="max-w-3xl text-paper/55">{copy.templateHint}</span>
-                  <span className="w-full text-paper/55">{copy.importFormats}</span>
+                  <span className="min-w-0 max-w-3xl break-words text-paper/55">{copy.templateHint}</span>
+                  <span className="w-full min-w-0 break-words text-paper/55">{copy.importFormats}</span>
                 </div>
                 {sheet && (
                   <>
-                    <div className="grid gap-3 sm:grid-cols-3">
+                    {sheet.rows.length === 0 && <p className="text-sm text-paper/75">{copy.noFileRows}</p>}
+                    {!mapping.email && sheet.rows.length > 0 && <p className="text-sm text-amber-200">{copy.noEmailColumn}</p>}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       {(["email", "owner", "interest", "qualification"] as const).map((key) => (
-                        <label key={key} className="space-y-1 text-sm text-paper">
-                          <span>{key === "email" ? copy.colEmail : key === "owner" ? copy.colOwner : key === "interest" ? copy.colInterest : copy.colQualification}</span>
+                        <label key={key} className="min-w-0 space-y-1 text-sm text-paper">
+                          <span className="block break-words">{key === "email" ? copy.colEmail : key === "owner" ? copy.colOwner : key === "interest" ? copy.colInterest : copy.colQualification}</span>
                           <select className={inputClass} value={mapping[key]} onChange={(e) => setMapping((m) => ({ ...m, [key]: e.currentTarget.value }))}>
                             <option value="">—</option>
                             {sheet.headers.map((h) => <option key={h} value={h}>{h}</option>)}
@@ -920,32 +1067,72 @@ export default function AdminProspectionModule() {
                       ))}
                     </div>
                     {mapped && (
-                      <div className="space-y-2 text-sm text-paper/80">
-                        <p>{copy.preview} : {mapped.contacts.length} · {copy.invalidRows} : {mapped.invalid} · {copy.duplicates} : {mapped.duplicates}</p>
+                      <div className="min-w-0 space-y-2 text-sm text-paper/80">
+                        <p className="break-words">{copy.preview} : {mapped.contacts.length} · {copy.invalidRows} : {mapped.invalid} · {copy.duplicates} : {mapped.duplicates}</p>
                         {mapped.issues.length > 0 && (
-                          <div className="space-y-1 rounded-lg border border-amber-400/30 bg-amber-500/5 p-2 text-xs text-paper/80">
+                          <div className="min-w-0 space-y-1 rounded-lg border border-amber-400/30 bg-amber-500/5 p-2 text-xs text-paper/80">
                             <p className="font-medium">{copy.issuesTitle} ({mapped.issues.length})</p>
                             <ul className="max-h-32 space-y-0.5 overflow-auto">
                               {mapped.issues.slice(0, 50).map((issue, index) => (
-                                <li key={issue.line + "-" + index}>
-                                  {issue.line} · {issue.email || "—"} · {issue.reason === "invalid_email" ? copy.issueInvalidEmail : issue.reason === "conflicting_qualification" ? copy.issueConflicting : copy.issueDuplicate}
+                                <li key={issue.line + "-" + index} className="break-words">
+                                  {issue.line} · {issue.email || "—"} · {describeImportIssue(issue, copy)}
                                 </li>
                               ))}
                             </ul>
                             <a href={"data:text/csv;charset=utf-8," + encodeURIComponent(buildImportReportCsv(mapped.issues))}
-                              download="prospection-rapport-import.csv" className="inline-block font-semibold text-brand-soft underline underline-offset-4">{copy.downloadReport}</a>
+                              download={importReportFileName()} className="inline-block break-words font-semibold text-brand-soft underline underline-offset-4">{copy.downloadReport}</a>
                           </div>
                         )}
-                        <div className="max-h-48 overflow-auto rounded-lg border border-paper/15">
-                          <table className="w-full text-start text-xs">
-                            <thead className="bg-white/5 text-paper/70"><tr><th className="p-2 text-start">E-mail</th><th className="p-2 text-start">{copy.owner}</th><th className="p-2 text-start">{copy.interest}</th><th className="p-2 text-start">{copy.qualification}</th></tr></thead>
-                            <tbody>{mapped.contacts.slice(0, 20).map((c) => <tr key={c.email} className="border-t border-paper/10"><td className="p-2">{c.email}</td><td className="p-2">{c.ownerName ?? "—"}</td><td className="p-2">{c.interest ?? "—"}</td><td className="p-2">{c.qualification ?? "—"}</td></tr>)}</tbody>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <button type="button" className={buttonClass + " min-h-8 px-2 py-0"} onClick={() => setDeselected(new Set())}>{copy.selectAll}</button>
+                          <button type="button" className={buttonClass + " min-h-8 px-2 py-0"} disabled={!mapped.contacts.length} onClick={() => setDeselected(new Set(sheet.rows.map(rowKey)))}>{copy.selectNone}</button>
+                          <span className="text-paper/70">{mapped.contacts.length} / {sheet.rows.length} {copy.selectedRows}</span>
+                        </div>
+                        <div className="max-h-56 overflow-auto rounded-lg border border-paper/15">
+                          <table className="w-full min-w-[36rem] text-start text-xs">
+                            <thead className="bg-white/5 text-paper/70">
+                              <tr>
+                                <th className="w-8 p-2 text-start" aria-label={copy.selectedRows} />
+                                <th className="p-2 text-start">E-mail</th>
+                                <th className="p-2 text-start">{copy.owner}</th>
+                                <th className="p-2 text-start">{copy.interest}</th>
+                                <th className="p-2 text-start">{copy.qualification}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {mapped.contacts.slice(0, 20).map((c, index) => (
+                                <tr key={c.email} className="border-t border-paper/10">
+                                  <td className="p-2 align-top">
+                                    <input type="checkbox" checked={!(deselected?.has(rowKey(sheet.rows[mapped.kept[index] ?? 0]!)) ?? false)}
+                                      aria-label={c.email} onChange={(e) => toggleRow(sheet.rows[mapped.kept[index] ?? 0]!, e.currentTarget.checked)} />
+                                  </td>
+                                  <td className="p-2 break-all">{c.email}</td>
+                                  <td className="p-2 break-words">{c.ownerName ?? "—"}</td>
+                                  <td className="p-2 break-words">{c.interest ?? "—"}</td>
+                                  <td className="p-2 break-words">{c.qualification ?? "—"}</td>
+                                </tr>
+                              ))}
+                            </tbody>
                           </table>
                         </div>
                       </div>
                     )}
-                    <button type="button" className={buttonClass} disabled={!mapped?.contacts.length || importContacts.isPending} onClick={submitImport}>{copy.importBtn}</button>
-                    {importResult && <p role="status" className="text-sm text-paper/80">{importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates} · {importResult.invalid} {copy.invalidRows} · {importResult.blocked} {copy.blocked}</p>}
+                    <p className="text-xs text-paper/60">{copy.importHint}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" className={buttonClass} disabled={!mapped?.contacts.length || importContacts.isPending} onClick={submitImport}>{copy.importBtn}</button>
+                      <button type="button" className={buttonClass} disabled={importContacts.isPending} onClick={cancelImport}>{copy.cancelImport}</button>
+                    </div>
+                    {cancelled && <p role="status" className="text-sm text-paper/70">{copy.cancelled}</p>}
+                    {summary && !importResult && (
+                      <p role="status" className="text-sm text-paper/80">
+                        {copy.importSummary} : {summary.rows} {copy.selectedRows} · {summary.qualified} {copy.q_do_not_contact} · {summary.duplicates} {copy.duplicates} · {summary.invalid} {copy.invalidRows}
+                      </p>
+                    )}
+                    {importResult && (
+                      <p role="status" className="text-sm text-paper/80">
+                        {importResult.imported} {copy.imported} · {importResult.duplicates} {copy.duplicates} · {importResult.invalid} {copy.invalidRows} · {importResult.blocked} {copy.blockedCount}
+                      </p>
+                    )}
                   </>
                 )}
               </div>
