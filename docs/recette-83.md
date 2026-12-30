@@ -111,6 +111,82 @@ Le protocole du pont est documenté dans `docs/messagerie-semel.md` (action
 `list` sur `account` + `folder`). Le contrat d'appel de l'application est
 `server/mailbox.ts` l. 74–120 (`local()`).
 
+### Bloc de commandes prêtes à coller — relevés 1 et 5
+
+Les deux relevés qui ne consomment aucun envoi : état du service et du socket,
+puis dossier Envoyés réel. À coller tel quel dans une session shell sur la VDS,
+depuis le répertoire de la version active (celui qui contient
+`docker-compose.production.yml` et `.env`). Lecture seule : aucune commande
+n'écrit, ne redémarre ni n'envoie quoi que ce soit.
+
+```bash
+set -u
+dc() { docker compose --project-name semel --env-file /opt/semel/.env -f docker-compose.production.yml "$@"; }
+
+# --- Relevé 1 : état du service et du socket -------------------------------
+echo '== 1. conteneur =='
+dc ps mailbox
+
+echo '== 1. socket systemd =='
+systemctl is-active semel-mail.socket
+
+echo '== 1. relais SMTP (NOOP, aucun envoi) =='
+curl -q --noproxy '*' --max-time 8 --unix-socket /run/semel-mail/smtp.sock --request NOOP smtp://localhost; echo " rc=$?"
+
+echo '== 1. image mailbox =='
+docker image inspect --format '{{.Id}}' "$(dc images -q mailbox)" 2>&1
+
+echo '== 1. health du pont =='
+dc exec -T app node --input-type=module <<'JS'
+import http from "node:http";
+const req = http.request({socketPath: process.env.SEMEL_MAIL_BRIDGE, method: "HEAD", path: "/health"},
+  res => { console.log("health", res.statusCode); });
+req.on("error", e => { console.log("health erreur", e.message); process.exitCode = 1; });
+req.end();
+JS
+
+# --- Relevé 5 : dossier Envoyés réel (Maildir + volume) ---------------------
+echo '== 5. Maildir dans le conteneur =='
+dc exec -T mailbox sh -c 'for a in info contact; do for d in /mail/$a /mail/$a/.Sent /mail/$a/.Sent/new /mail/$a/.Sent/cur /mail/$a/new /mail/$a/cur; do if [ -d "$d" ]; then printf "%s %s fichiers\n" "$d" "$(ls -1A "$d" 2>/dev/null | wc -l)"; else printf "%s absent\n" "$d"; fi; done; done'
+
+echo '== 5. Maildir sur l hote =='
+for a in info contact; do for d in /var/vmail/semel/$a /var/vmail/semel/$a/.Sent /var/vmail/semel/$a/.Sent/new /var/vmail/semel/$a/.Sent/cur; do if [ -d "$d" ]; then printf '%s %s fichiers\n' "$d" "$(ls -1A "$d" 2>/dev/null | wc -l)"; else printf '%s absent\n' "$d"; fi; done; done
+
+echo '== 5. volume mail_sent =='
+dc exec -T mailbox sh -c 'ls -la /state'
+
+echo '== 5. listes du pont (compteurs seulement) =='
+dc exec -T app node --input-type=module <<'JS'
+import http from "node:http";
+for (const account of ["info", "contact"]) {
+  for (const folder of ["inbox", "sent"]) {
+    const payload = JSON.stringify({account, folder, action:"list"});
+    const req = http.request({socketPath: process.env.SEMEL_MAIL_BRIDGE, method:"POST",
+      headers:{"Content-Length":Buffer.byteLength(payload)}}, res => {
+      let body = "";
+      res.on("data", chunk => body += chunk);
+      res.on("end", () => {
+        if (res.statusCode !== 200) process.exitCode = 1;
+        console.log(account, folder, res.statusCode, res.statusCode === 200 ? JSON.parse(body).data.length : "-");
+      });
+    });
+    req.end(payload);
+  }
+}
+JS
+```
+
+Ce que le bloc ne fait pas : il n'affiche aucun contenu de message, aucune
+adresse client, aucune ligne de journal (relevé 3) et n'écrit rien. Il ne
+télécharge ni pièce jointe ni message. Le relevé 5 se relit à l'identique après
+`dc restart mailbox` (relevé 7).
+
+Note : un dossier `.Sent` Maildir contient des sous-dossiers `new` et `cur`
+(parfois `tmp`) ; `ls` sur `.Sent` seul affiche `absent` sur un simple fichier
+et `0 fichiers` sur un dossier dont les messages sont dans `cur`. C'est
+pourquoi le bloc compte aussi `.Sent/new` et `.Sent/cur`. Aucun nom de message
+n'est affiché, seulement un nombre de fichiers.
+
 ### Relevés VDS à refaire sur place (à exécuter par l'exploitant)
 
 Liste exacte de ce qu'il faut relever sur la VDS pour clore le diagnostic. Rien
