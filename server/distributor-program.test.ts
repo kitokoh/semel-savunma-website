@@ -131,6 +131,16 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
       service = await import("./services/distributor-program");
       flow = await import("./services/commercial-flow");
 
+      expect(flow.pricingError([
+        { productCode: "QA-165-A", unitPrice: "10.00" },
+        { productCode: "QA-165-B", unitPrice: "0.00" },
+        { productCode: "QA-165-C", unitPrice: "25.00" },
+      ])).toContain("QA-165-B");
+      expect(flow.pricingError([
+        { productCode: "QA-165-A", unitPrice: "10.00" },
+        { productCode: "QA-165-B", unitPrice: "25.00" },
+      ])).toBeNull();
+
       const now = new Date().toISOString();
       const relativeDate = (days: number) => new Date(Date.parse(now) + days * 86_400_000).toISOString();
       const validity = relativeDate(22);
@@ -376,13 +386,32 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
             locale: "fr",
             lines: [{ productId, quantity: 1 }],
           });
+          const incomplete = await flow.saveOfferDraft({
+            dossierId: request.id,
+            lines: [{ productCode: "QA-165-P1", productName: "Filtre QA 165", quantity: 1, unitPrice: "0.00" }],
+            validUntil: validity.slice(0,10),
+            actorId: admin,
+          });
+          if (!incomplete.ok) throw new Error(`brouillon incomplet: ${incomplete.error}`);
+          const blockedValidation = await flow.validateOffer({
+            offerId: incomplete.offerId, actorId: admin, actorRole: "admin",
+          });
+          expect(blockedValidation.ok).toBe(false);
+          const blockedPublish = await flow.publishOfferValidated({
+            offerId: incomplete.offerId, actorId: admin, validUntil: validity.slice(0,10),
+          });
+          expect(blockedPublish.ok).toBe(false);
+          if (blockedPublish.ok) throw new Error("Un devis incomplet ne peut pas être publié.");
+          expect(blockedPublish.error).toMatch(/Prix unitaire manquant/);
+          // The same draft remains editable. The completed revision may be
+          // validated and published once every line has a positive unit price.
           const offer = await flow.saveOfferDraft({
             dossierId: request.id,
             lines: [{ productCode: "QA-165-P1", productName: "Filtre QA 165", quantity: 1, unitPrice: "10.00" }],
             validUntil: validity.slice(0,10),
             actorId: admin,
           });
-          if (!offer.ok) throw new Error(`brouillon: ${offer.error}`);
+          if (!offer.ok) throw new Error(`brouillon corrigé: ${offer.error}`);
           const validated = await flow.validateOffer({
             offerId: offer.offerId, actorId: admin, actorRole: "admin",
           });

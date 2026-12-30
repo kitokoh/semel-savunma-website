@@ -44,6 +44,8 @@ import { localReady, submitLocal } from "./vds-mail";
 import { writeAudit, findUserIdByEmail, applyInventoryOperation } from "../db";
 import { readStoredSettings } from "../cms";
 import { sendPushToAdmins, sendPushToUser, orderStepPushContent } from "./fcm";
+import { priceCents, pricingError } from "./commercial-pricing";
+export { priceCents, pricingError } from "./commercial-pricing";
 
 export type CommercialLocale = "tr" | "fr" | "en" | "ar" | "ru" | "uk";
 const LOCALES: CommercialLocale[] = ["tr", "fr", "en", "ar", "ru", "uk"];
@@ -91,11 +93,6 @@ export type DossierInput = {
 
 // ── Utilitaires montants (centimes entiers, jamais de flottant) ──────────────
 
-export function priceCents(value: string): bigint {
-  const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(String(value).trim());
-  if (!match) return 0n;
-  return BigInt(match[1]!) * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0");
-}
 
 export function formatCents(cents: bigint): string {
   return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
@@ -756,7 +753,9 @@ export async function publishOffer(input: {
   if (!dossier) return { ok: false as const, error: "Dossier introuvable." };
   const lines = await db.select().from(commercialOfferLines)
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
-  if (!lines.length) return { ok: false as const, error: "Ajoutez au moins une ligne avant de publier." };
+  // Also protect previously validated drafts and grouped sends.
+  const error = pricingError(lines, dossier.locale);
+  if (error) return { ok: false as const, error };
 
   if (!offer.validatedAt || !offer.validatedBy) {
     return { ok: false as const, error: "Validez le brouillon avant publication." };
@@ -1753,6 +1752,13 @@ export async function validateOffer(input: {
   if (offer.status !== "draft") {
     return { ok: false as const, error: "Seul un brouillon peut être validé avant publication." };
   }
+  const lines = await db.select({
+    productCode: commercialOfferLines.productCode, unitPrice: commercialOfferLines.unitPrice,
+  }).from(commercialOfferLines).where(eq(commercialOfferLines.offerId, offer.id));
+  const [dossier] = await db.select({ locale: commercialDossiers.locale })
+    .from(commercialDossiers).where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
+  const error = pricingError(lines, dossier?.locale);
+  if (error) return { ok: false as const, error };
   if (offer.validatedAt) {
     return { ok: true as const, already: true, offer };
   }

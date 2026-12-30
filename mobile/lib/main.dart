@@ -2052,8 +2052,9 @@ class _MovementScreenState extends State<MovementScreen> {
         _SectionTitle(AppStrings.of(context)['operation']),
         DropdownButtonFormField<String>(
           initialValue: action,
+          isExpanded: true,
           items: _localizedActionLabels(AppStrings.of(context)).entries
-              .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+              .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, maxLines: 1, overflow: TextOverflow.ellipsis)))
               .toList(),
           onChanged: (v) => setState(() {
             action = v ?? action;
@@ -2241,6 +2242,7 @@ class _MovementScreenState extends State<MovementScreen> {
     ];
     return DropdownButtonFormField<String?>(
       key: ValueKey((action, label)),
+      isExpanded: true,
       initialValue: value,
       items: items,
       onChanged: changed,
