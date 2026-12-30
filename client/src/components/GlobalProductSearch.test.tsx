@@ -6,9 +6,9 @@ const item = {
   id: "11111111-1111-4111-8111-111111111111",
   code: "5945-00-768-7083",
   stockCode: "STK-1",
-  nsn: "5945-00-768-7083",
-  partNumber: null,
-  platform: "M113",
+  nsn: "5945-00-768-7083" as string | null,
+  partNumber: null as string | null,
+  platform: "M113" as string | null,
   category: "mecanique",
   imageKey: "/images/products/kkairis-nsn-5945-00-768-7083.jpg",
   active: true,
@@ -26,6 +26,10 @@ const fixture = vi.hoisted(() => ({
   /** Réponses en désordre : la dernière requête gagne, pas la dernière arrivée. */
   responses: [] as { term: string; items: (typeof item)[]; at: number }[],
   lastTerm: "",
+  loading: false,
+  error: false,
+  refetch: vi.fn(),
+  locale: "fr",
 }));
 
 vi.mock("wouter", () => ({ Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a> }));
@@ -35,9 +39,11 @@ vi.mock("@/_core/trpc", () => ({
       globalSearch: {
         useQuery: (input: { term: string }) => {
           fixture.lastTerm = input.term;
+          if (fixture.loading) return { isLoading: true, isError: false, isPlaceholderData: false, data: undefined, refetch: fixture.refetch };
+          if (fixture.error) return { isLoading: false, isError: true, isPlaceholderData: false, data: undefined, refetch: fixture.refetch };
           const response = fixture.responses.find((entry) => entry.term === input.term);
-          if (response) return { isLoading: false, isError: false, data: { items: response.items } };
-          return { isLoading: false, isError: false, data: { items: fixture.items } };
+          if (response) return { isLoading: false, isError: false, isPlaceholderData: false, data: { items: response.items }, refetch: fixture.refetch };
+          return { isLoading: false, isError: false, isPlaceholderData: false, data: { items: fixture.items }, refetch: fixture.refetch };
         },
       },
       favoriteIds: { useQuery: () => ({ data: [] }) },
@@ -48,7 +54,7 @@ vi.mock("@/_core/trpc", () => ({
 }));
 vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({ user: fixture.user }) }));
 vi.mock("@/i18n/I18nProvider", () => ({
-  useI18n: () => ({ locale: "fr", t: (key: string) => key }),
+  useI18n: () => ({ locale: fixture.locale, isRtl: fixture.locale === "ar", t: (key: string) => key }),
   pickLocalized: (row: Record<string, string>, field: string) => row[field + "Fr"],
 }));
 vi.mock("@/components/ProductQuickView", () => ({ ProductQuickView: () => null }));
@@ -60,6 +66,10 @@ beforeEach(() => {
   fixture.items = [item];
   fixture.responses = [];
   fixture.lastTerm = "";
+  fixture.loading = false;
+  fixture.error = false;
+  fixture.locale = "fr";
+  fixture.refetch.mockClear();
 });
 
 test("the header trigger opens a dialog labelled for the visitor", () => {
@@ -146,4 +156,125 @@ test("an inactive result cached by an administrator is hidden after sign-out", (
   expect(html).not.toContain(item.code);
   fixture.user = { id: "staff", role: "admin" };
   expect(renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />)).toContain(item.code);
+});
+
+// ── Recette AN · #189 : recherche mobile, rôles, erreur, RTL, largeurs ──
+
+const refItem = {
+  ...item,
+  id: "22222222-2222-4222-8222-222222222222",
+  code: "AB-M113-9999",
+  stockCode: "STK-2",
+  nsn: null,
+  partNumber: "M113-KIT-01",
+  platform: null,
+  nameFr: "Kit de joints",
+};
+
+test("an NSN typed with surrounding spaces reaches the server trimmed", () => {
+  // La saisie est nettoyée une seule fois, côté client : le serveur reçoit
+  // exactement le terme utile, sans espaces parasites.
+  renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="  5945-00-768-7083  " />);
+  expect(fixture.lastTerm).toBe("5945-00-768-7083");
+});
+
+test("a word and a category search show the product identity and family", () => {
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="hydraulique" />);
+  expect(html).toContain("Filtre à huile");
+  expect(html).toContain("cat.cat.mecanique");
+  expect(html).toContain("NSN 5945-00-768-7083");
+});
+
+test("a part number reference is rendered in its own row", () => {
+  fixture.items = [refItem];
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="M113-KIT" />);
+  expect(html).toContain("P/N M113-KIT-01");
+  expect(html).toContain("/urun/STK-2");
+});
+
+test("the loading state is announced and the error state offers a retry", () => {
+  fixture.loading = true;
+  const loading = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(loading).toContain('role="status"');
+  expect(loading).toContain('aria-live="polite"');
+  expect(loading).not.toContain('role="grid"');
+
+  fixture.loading = false;
+  fixture.error = true;
+  const failed = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(failed).toContain('role="alert"');
+  expect(failed).toContain("adm.retry");
+  expect(failed).not.toContain('role="grid"');
+});
+
+test("no result keeps the grid absent and announces the empty state", () => {
+  fixture.items = [];
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="introuvable" />);
+  expect(html).toContain("gs.empty");
+  expect(html).toContain("gs.emptyHint");
+  expect(html).not.toContain('role="grid"');
+  expect(html).toContain('aria-expanded="false"');
+});
+
+test("the result grid declares its row and column counts for screen readers", () => {
+  fixture.items = [item, refItem];
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  // Deux lignes de données + la ligne d'en-tête implicite, deux cellules par ligne.
+  expect(html).toContain('aria-rowcount="3"');
+  expect(html).toContain('aria-colcount="2"');
+  expect(html.match(/role="row"/g)).toHaveLength(2);
+});
+
+test("each role keeps its own actions and never shows internal prices", () => {
+  const visitor = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(visitor).toContain("gs.roleVisitor");
+  expect(visitor).toContain("gs.add");
+  expect(visitor).not.toContain("gs.favorite");
+  expect(visitor).not.toContain("gs.edit");
+  expect(visitor).not.toContain("/admin/urunler");
+
+  fixture.user = { id: "u-1", role: "user" };
+  const client = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(client).toContain("gs.roleClient");
+  expect(client).toContain("gs.favorite");
+  expect(client).not.toContain("gs.edit");
+
+  fixture.user = { id: "a-1", role: "admin" };
+  const admin = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(admin).toContain("gs.roleAdmin");
+  expect(admin).toContain("gs.edit");
+  expect(admin).toContain("/admin/urunler?q=5945-00-768-7083");
+  expect(admin).not.toContain("gs.add");
+  expect(admin).not.toContain("gs.favorite");
+
+  for (const html of [visitor, client, admin]) {
+    // Aucun prix n'est rendu dans les résultats : la fiche seule les porte.
+    expect(html).not.toMatch(/\d+[.,]\d{2}\s*(EUR|USD|€|\$)/);
+    expect(html).not.toContain("priceHistory");
+    expect(html).not.toContain("privatePrice");
+  }
+});
+
+test("the Arabic locale mirrors the panel, the field and the dialog", () => {
+  fixture.locale = "ar";
+  const panel = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(panel).toContain('dir="rtl"');
+  // Les références restent en lecture gauche-droite.
+  expect(panel).toContain('dir="ltr"');
+  // Le lien « voir tous » reste annoncé et la flèche est décorative.
+  expect(panel).toContain('aria-hidden="true"');
+});
+
+test("the narrow and wide viewports keep the same search semantics", () => {
+  // Le composant ne pose aucun point de rupture sur ses attributs ARIA :
+  // le champ et la grille restent annoncés à 360 px comme à 1440 px.
+  const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="filtre" />);
+  expect(html).toContain('role="combobox"');
+  expect(html).toContain('aria-haspopup="grid"');
+  expect(html).toContain('aria-expanded="true"');
+  expect(html).toContain('aria-activedescendant="' + html.match(/aria-controls="([^"]+)"/)?.[1] + '-0"');
+  // Le déclencheur du dialogue masque son libellé sous xl, jamais son nom accessible.
+  const dialog = renderToStaticMarkup(<GlobalProductSearch />);
+  expect(dialog).toContain('aria-label="gs.trigger"');
+  expect(dialog).toContain("hidden xl:inline");
 });

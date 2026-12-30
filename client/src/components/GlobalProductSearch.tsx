@@ -241,7 +241,7 @@ function SearchResults({
   }
   if (query.isError) {
     return (
-      <div role="alert" className="flex items-center justify-between gap-3 py-4 text-sm text-destructive">
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm text-destructive">
         <span>{t("adm.error")}</span>
         <button type="button" className="underline" onClick={() => void query.refetch()}>
           {t("adm.retry")}
@@ -263,7 +263,7 @@ function SearchResults({
       <p className="mb-1 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground" role="status" aria-live="polite">
         {items.length} {t("gs.results")}
       </p>
-      <ul id={listId} role="grid" aria-label={t("gs.resultsLabel")}>
+      <ul id={listId} role="grid" aria-label={t("gs.resultsLabel")} aria-rowcount={items.length + 1} aria-colcount={2}>
         {items.map((item, index) => (
           <ResultRow
             key={item.id}
@@ -305,7 +305,7 @@ export function GlobalProductSearch({
   /** Terme pré-rempli (lien profond, test). */
   initialTerm?: string;
 }) {
-  const { t } = useI18n();
+  const { t, isRtl } = useI18n();
   const { user } = useAuth();
   const role = roleOf(user);
   const [open, setOpen] = useState(false);
@@ -384,7 +384,13 @@ export function GlobalProductSearch({
   );
 
   const onFieldKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || !count) return;
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape" && variant === "dialog") {
+      event.preventDefault();
+      setOpen(false);
+      return;
+    }
+    if (!count) return;
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       const next = event.key === "ArrowDown" ? (selectedIndex + 1) % count
         : event.key === "ArrowUp" ? (selectedIndex - 1 + count) % count
@@ -402,7 +408,7 @@ export function GlobalProductSearch({
   };
 
   const field = (
-    <div className="relative">
+    <div className="relative" dir={isRtl ? "rtl" : undefined}>
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <input
         id={inputId}
@@ -427,7 +433,7 @@ export function GlobalProductSearch({
 
   if (variant === "panel") {
     return (
-      <section className={cn("rounded-xl border border-hairline bg-white p-4", className)} aria-label={t("gs.title")}>
+      <section className={cn("rounded-xl border border-hairline bg-white p-4", className)} aria-label={t("gs.title")} dir={isRtl ? "rtl" : undefined}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="eyebrow">{t("gs.eyebrow")}</p>
@@ -475,7 +481,7 @@ export function GlobalProductSearch({
       </button>
 
       {dialogVisible && (
-        <div className="fixed inset-0 z-[95] flex items-start justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={t("gs.title")}>
+        <div className="fixed inset-0 z-[95] flex items-start justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={t("gs.title")} dir={isRtl ? "rtl" : undefined}>
           <button type="button" tabIndex={-1} className="absolute inset-0 bg-ink/70" onClick={() => setOpen(false)} aria-label={t("gs.close")} />
           <section ref={dialogRef} className="relative mt-10 max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-hairline bg-white p-4 text-ink shadow-2xl sm:p-6">
             <header className="mb-3 flex items-start justify-between gap-3">
