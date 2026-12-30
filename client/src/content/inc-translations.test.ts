@@ -111,4 +111,79 @@ describe("INC_TRANSLATIONS uk (#132)", () => {
     expect(typeof row.uk).toBe("string");
     expect(Object.keys(row).sort()).toEqual(["en", "raw", "ru", "uk"]);
   });
+
+  it("ne laisse aucun marqueur russe résiduel dans le champ uk", () => {
+    // Marqueurs relevés à la relecture linguistique du lot : faute de frappe
+    // Ггвинт, formes russes (-ого, -ая, -ние, сжатія, жь/щь/ьо), calques.
+    const marqueurs = [
+      "Ггвинт",
+      "Распределительний",
+      "распределительний",
+      "Соединитель",
+      "сжатія",
+      "жьосткое",
+      "Щьотка",
+      "щьоток",
+      "шестерьон",
+      "ьомник",
+      "приьомник",
+      "бистрораз",
+      "Коленчатий",
+      "назначенія",
+      "оборудованія",
+      "управленія",
+      "давленія",
+      "вибросов",
+      "разветвльонний",
+      "внутреннего",
+      "автомобильного",
+      "шестигранной",
+      "ступенчатий",
+      "подобранний",
+      "гвинтовая",
+      "Крышка",
+      "стеклоочиститель",
+      "Защьолка",
+    ];
+    for (const marqueur of marqueurs) {
+      const restes = INC_TRANSLATIONS.filter((r) => r.uk.includes(marqueur));
+      expect(restes, `marqueur russe « ${marqueur} » restant dans uk`).toHaveLength(0);
+    }
+  });
+
+  it("corrige les trois libellés signalés du lot (18257, 60172, 01938)", () => {
+    const ukDe = (code: string) =>
+      INC_TRANSLATIONS.filter((r) => codeOf(r) === code).map((r) => r.uk);
+
+    // 18257 — Ггвинт -> Гвинт, шестигранной -> шестигранною.
+    const visses = ukDe("18257");
+    expect(visses.length).toBeGreaterThanOrEqual(1);
+    for (const uk of visses) {
+      expect(uk).toContain("Гвинт");
+      expect(uk).not.toContain("Ггвинт");
+      expect(uk).not.toContain("шестигранной");
+      expect(uk).toContain("шестигранною");
+    }
+
+    // 60172 — Распределительний (ru) -> Розподільний (uk).
+    const arbre = ukDe("60172");
+    expect(arbre).toHaveLength(1);
+    expect(arbre[0]).toContain("Розподільний вал");
+    expect(arbre[0]).not.toContain("Распределительний");
+
+    // 01938 — Соединитель (ru) -> З'єднувач (uk).
+    const connecteurs = ukDe("01938");
+    expect(connecteurs).toHaveLength(2);
+    for (const uk of connecteurs) {
+      expect(uk).toContain("З'єднувач");
+      expect(uk).not.toContain("Соединитель");
+    }
+  });
+
+  it("laisse intactes les 105 similitudes uk/ru légitimes", () => {
+    // Ces lignes portent le même texte en uk et en ru (formes communes) :
+    // elles ne doivent pas être « corrigées » en masse.
+    const identiques = INC_TRANSLATIONS.filter((r) => r.uk.trim() === r.ru.trim());
+    expect(identiques).toHaveLength(105);
+  });
 });
