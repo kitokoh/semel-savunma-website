@@ -5,12 +5,13 @@ simulé (`SEMEL_MAIL_BRIDGE` pointé sur un socket inexistant, `node:http`
 simulé). Aucun vrai courriel, aucun réglage DNS, aucun compte réel, aucun
 identifiant.
 
-Révision testée : `f83f2b6d` (branche `qa/83-mail-identities`, dossier
+Révision testée : `a5963f29` (branche `qa/83-mail-identities`, dossier
 `D:/Codex-Semel/qa-83-mail-identities`).
-Tests isolés : `server/mail-identites.test.ts` (3 cas, 3 verts) et
-`scripts/test_mail_bridge.py` (38 cas, 38 verts) — le second couvre le pont
-lui-même, simulé sans serveur externe. Les deux suites ont été relancées sur
-cette révision : 3/3 verts et 38/38 verts en 58 s.
+Tests isolés : `server/mail-identites.test.ts` (3 cas, 3 verts),
+`scripts/test_mail_bridge.py` (38 cas, 38 verts) et
+`scripts/test_mail_identity_switch.py` (1 cas, 1 vert) — le deuxième couvre le
+pont lui-même, simulé sans serveur externe. Les trois suites ont été relancées
+sur cette révision : 3/3 verts, 38/38 verts et 1/1 vert.
 
 Le pont, lui, n'est **pas** un serveur externe : c'est `scripts/mail_bridge.py`
 dans ce dépôt, exécuté dans le conteneur `mailbox` et joint par socket Unix.
@@ -43,6 +44,27 @@ courriel) :
 | Transfert | depuis l'autre boîte, vers un tiers, `In-Reply-To` d'origine conservé |
 | Envoyés | chaque boîte ne voit que ses lignes, toutes avec son adresse ; aucun identifiant commun |
 | Archivage | `contactsUpdate status=archived` qualifie le contact, sans retirer aucun message d'une boîte |
+
+## Ce que le test de bascule vérifie (nouveau)
+
+`scripts/test_mail_identity_switch.py`,
+`test_bascule_identite_garde_expediteur_enveloppe_reponse_transfert_envoyes_pieces_apres_reconnexion`,
+sur deux boîtes fictives `contact` (ancienne identité) et `info` (nouvelle) et
+un relais SMTP simulé (`mail_bridge.Relay` remplacé par un mock ; aucun socket
+ouvert, aucun courriel) :
+
+| Étape | Vérifié |
+|---|---|
+| Message reçu | `client-fictif@example.test` écrit à `contact@…` ; `from`, `reply_to` et `message_id` lus sur l'en-tête |
+| Réponse, ancienne boîte | `From: SEMEL Savunma <contact@semelsavunma.com.tr>`, `from_addr` = `contact@…`, `In-Reply-To` = `Message-ID` reçu |
+| Réponse, nouvelle boîte | même fil traité par `info` : `From` et `from_addr` = `info@…`, `In-Reply-To` conservé, aucun `Reply-To` posé par le pont |
+| Transfert | depuis `info` vers un tiers fictif, pièce PDF fictive dans le même message, `from_addr` = `info@…` |
+| Reconnexion | base du pont fermée puis rouverte avant toutes les relectures |
+| Envoyés après reconnexion | `contact` ne voit que sa ligne (`to` = client), `info` les siennes (`to` = client et tiers), aucun identifiant commun |
+| Pièce jointe après reconnexion | retrouvée par `read` et `downloadAttachment` sur la seule boîte émettrice (nom, taille, mime, octets) ; `downloadAttachment` refusé depuis l'autre compte |
+| Boîtes | le message reçu reste dans la seule boîte qui l'a reçu |
+
+Commit du lot : `a5963f29` (branche `qa/83-mail-identities`, aucun push).
 
 ## Ce que le test ne peut pas prouver (et pourquoi)
 
@@ -111,7 +133,8 @@ Ce que le pont fait et ne fait pas (lu dans `scripts/mail_bridge.py`) :
 cd D:/Codex-Semel/qa-83-mail-identities
 node node_modules/vitest/vitest.mjs run server/mail-identites.test.ts
 cd scripts && python -m unittest test_mail_bridge.MailTests.test_two_fictive_mailboxes_keep_their_identity_in_headers_envelope_reply_forward_and_archive
-cd scripts && python -m unittest test_mail_bridge   # 38 cas, ~58 s sur ce poste
+cd scripts && python -m unittest test_mail_bridge   # 38 cas, ~194 s sur ce poste
+cd scripts && python -m unittest test_mail_identity_switch   # 1 cas, ~9 s
 ```
 
 ## Blocages
