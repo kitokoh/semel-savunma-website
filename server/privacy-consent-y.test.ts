@@ -305,7 +305,7 @@ describe("Y #181 — journal d'activité : rôles autorisés et portée par comp
     // Aucune lecture n'a eu lieu pour la tentative sur un autre compte.
     expect(db.select).not.toHaveBeenCalled();
     const own = await ordinary.journal({ event: "login" });
-    expect(own).toEqual({ scope: "self", retentionDays: 90, rows: [] });
+    expect(own).toEqual({ scope: "self", retentionDays: 90, rows: [], nextCursor: null });
     // La requête ne porte jamais l'identifiant d'un autre compte.
     const [ownRestriction] = db.selectWhere.mock.calls.at(-1) as [Parameters<PgDialect["sqlToQuery"]>[0]];
     const ownQuery = new PgDialect().sqlToQuery(ownRestriction);
@@ -318,6 +318,7 @@ describe("Y #181 — journal d'activité : rôles autorisés et portée par comp
     const all = await api.journal();
     expect(all.scope).toBe("all");
     expect(all.retentionDays).toBe(90);
+    expect(all.nextCursor).toBeNull();
     await api.journal({ userId: clientId, event: "loginFailed", limit: 50 });
     const [restriction] = db.selectWhere.mock.calls.at(-1) as [Parameters<PgDialect["sqlToQuery"]>[0]];
     const query = new PgDialect().sqlToQuery(restriction);
