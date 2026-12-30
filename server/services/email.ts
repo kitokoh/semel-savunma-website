@@ -301,6 +301,12 @@ export async function sendNewOrderNotification(input: {
   note?: string | null;
 }): Promise<EmailOutcome> {
   const settings = await mailPreferences();
+  // Même règle que pour la demande de devis (BH-1) : une boîte de bureau
+  // refusée laisse un destinataire vide, la notification s'arrête avant le
+  // transport.
+  if (!settings.recipient) {
+    return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
+  }
   const locale = toEmailLocale(input.locale);
   const html = wrapHtml(
     locale,
@@ -336,6 +342,11 @@ export type ReturnEmailData = {
 /** Notifies the sales desk that a return / cancellation request arrived. */
 export async function sendReturnNotification(r: ReturnEmailData): Promise<EmailOutcome> {
   const settings = await mailPreferences();
+  // Même règle que pour la demande de devis (BH-1) : un destinataire vide
+  // n'atteint jamais le transport.
+  if (!settings.recipient) {
+    return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
+  }
   const locale = toEmailLocale(r.locale);
   const kindLabel = returnKindLabel(locale, r.kind);
   const rows: [string, string | null | undefined][] = [
