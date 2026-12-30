@@ -140,6 +140,12 @@ export type QuoteEmailData = {
 /** Notifies the sales desk that a new quote request arrived. */
 export async function sendQuoteNotification(q: QuoteEmailData): Promise<EmailOutcome> {
   const settings = await mailPreferences();
+  // Une boîte de bureau refusée par `officeRecipient` laisse un destinataire
+  // vide : on s'arrête ici plutôt que de remettre au transport une enveloppe
+  // sans destinataire (constat BH-1).
+  if (!settings.recipient) {
+    return { sent: false, reason: "not_configured", detail: "Aucune boîte interne validée pour la notification." };
+  }
   const locale = toEmailLocale(q.locale);
   const rows: [string, string | null | undefined][] = [
     [emailLabel(locale, "fullName"), q.fullName],
