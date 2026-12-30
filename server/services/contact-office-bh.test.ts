@@ -269,24 +269,23 @@ describe("désactivation du canal (#193)", () => {
 describe("destinataire invalide (#193)", () => {
   /**
    * Un réglage `email.recipient` hors des deux boîtes internes validées est
-   * écarté par `officeRecipient`, qui renvoie alors une chaîne vide. Le
-   * destinataire remis au transport est donc vide : le message n'est adressé à
-   * personne et le transport le refuse. On observe ici le comportement réel
-   * (constat BH-1), sans le corriger : `send` ne vérifie pas le destinataire.
+   * écarté par `officeRecipient`, qui renvoie alors une chaîne vide. Corrigé
+   * (BH-1) : `sendQuoteNotification` refuse ce destinataire vide avant le
+   * transport, qui n'est donc jamais appelé avec une enveloppe sans adresse.
    */
   const rejected = ["attacker@example.test", "pas-une-adresse", "contact@", "@semelsavunma.com.tr"];
 
-  it.each(rejected)("écarte la boîte « %s » : aucun destinataire externe n'est retenu", async (office) => {
+  it.each(rejected)("écarte la boîte « %s » avant le transport", async (office) => {
     mocks.readStoredSettings.mockResolvedValue({ "email.recipient": office });
 
     const outcome = await sendQuoteNotification(quote());
 
-    expect(mocks.submitLocal).toHaveBeenCalledOnce();
-    const [message] = mocks.submitLocal.mock.calls[0] as [{ to: string[] }];
-    // La boîte refusée est remplacée par une adresse vide, jamais par l'entrée.
-    expect(message.to).toEqual([""]);
-    expect(message.to.join("")).not.toContain("attacker@example.test");
-    expect(outcome).toEqual({ sent: true, id: "message-id-fictif-1" });
+    expect(outcome).toEqual({
+      sent: false,
+      reason: "not_configured",
+      detail: "Aucune boîte interne validée pour la notification.",
+    });
+    expect(mocks.submitLocal).not.toHaveBeenCalled();
   });
 
   it.each(["", "   "])(
@@ -303,7 +302,7 @@ describe("destinataire invalide (#193)", () => {
 
   it("n'atteint jamais une boîte externe quand le transport valide l'adresse", async () => {
     // Le transport simulé imite ici `prepareMail` : une liste de destinataires
-    // vide est refusée, donc la remise échoue au lieu de partir à l'aveugle.
+    // vide est refusée. Le correctif doit rendre ce rejet impossible.
     mocks.submitLocal.mockImplementation(async (message: { to: string[] }) => {
       const [address] = message.to;
       if (!address) throw new Error("Destinataire manquant");
@@ -315,9 +314,10 @@ describe("destinataire invalide (#193)", () => {
 
     expect(outcome).toEqual({
       sent: false,
-      reason: "provider_error",
-      detail: "Remise au VDS non confirmée. Vérifier la file avant de réessayer.",
+      reason: "not_configured",
+      detail: "Aucune boîte interne validée pour la notification.",
     });
+    expect(mocks.submitLocal).not.toHaveBeenCalled();
   });
 
   it("remplace l'ancienne boîte d'information par la boîte interne validée", async () => {
@@ -344,10 +344,19 @@ describe("destinataire invalide (#193)", () => {
   it("n'utilise pas l'adresse du demandeur comme destinataire du bureau", async () => {
     mocks.readStoredSettings.mockResolvedValue({ "email.recipient": "attacker@example.test" });
 
-    await sendQuoteNotification(quote({ email: "demandeur@example.test" }));
+    const outcome = await sendQuoteNotification(quote({ email: "demandeur@example.test" }));
 
-    const [message] = mocks.submitLocal.mock.calls[0] as [{ to: string[]; replyTo?: string }];
-    expect(message.to).not.toContain("demandeur@example.test");
+    // Aucun envoi : l'adresse du demandeur n'est jamais promue destinataire.
+    expect(outcome.sent).toBe(false);
+    expect(mocks.submitLocal).not.toHaveBeenCalled();
+  });
+
+  it("garde l'adresse du demandeur en Reply-To seulement, jamais en destinataire", async () => {
+    const outcome = await sendQuoteNotification(quote({ email: "demandeur@example.test" }));
+
+    expect(outcome.sent).toBe(true);
+    const message = sentMessage();
+    expect(message.to).toEqual([OFFICE]);
     expect(message.replyTo).toBe("demandeur@example.test");
   });
 });
