@@ -1786,7 +1786,8 @@ async function attachPublicPrice<T extends { id: string }>(product: T): Promise<
 }
 
 export async function listProductPriceHistory(term?: string, limit = 300) {
-  const search = term?.trim();
+  // Même filtrage littéral pour l'écran des tarifs et son export.
+  const search = term?.trim().replace(/[\\%_]/g, "\\$&");
   const where = search
     ? or(ilike(products.code, `%${search}%`), ilike(products.stockCode, `%${search}%`), ilike(products.nsn, `%${search}%`), ilike(products.partNumber, `%${search}%`), ilike(products.nameFr, `%${search}%`))
     : undefined;

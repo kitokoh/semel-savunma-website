@@ -281,6 +281,7 @@ export const ukStrings = {
   "adm.publishPrice": "Опублікувати",
   "adm.unpublishPrice": "Зробити приватною",
   "adm.priceUpdated": "Ціну оновлено.",
+  "adm.pricePeriodInvalid": "Дата завершення має бути пізнішою за дату початку.",
   "adm.noPrices": "Цін немає",
   "adm.priceSaved": "Ціну збережено",
   "adm.pricePrivateHint": "Задайте ціни за артикулом і періодом дії. Ціна показується на сайті лише після позначки « Видима публічно ».",

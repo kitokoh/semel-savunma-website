@@ -5,10 +5,15 @@ import { downloadBase64File } from "@/lib/downloadXlsx";
 import { AdminShell } from "./AdminDashboard";
 import { ProductQuickView } from "@/components/ProductQuickView";
 
-const today = new Date().toISOString().slice(0, 10);
+// Date commerciale en Türkiye, comme la sélection du prix public et du devis
+// automatique (`Europe/Istanbul`) : entre 00h00 et 03h00 heure locale, l'UTC
+// désigne encore la veille et une période commençant aujourd'hui n'était pas
+// comptée comme active.
+const businessDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
 
 export default function AdminPrices() {
   const { t } = useI18n();
+  const today = businessDay();
   const [term, setTerm] = useState("");
   const [productCode, setProductCode] = useState<string | null>(null);
   // `currency` typée comme l'entrée du routeur : un état `string` obligerait à
@@ -46,7 +51,25 @@ export default function AdminPrices() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setFeedback(null);
-    create.mutate({ ...draft, validUntil: draft.validUntil || null, note: draft.note || null, sampleAmount: draft.sampleAmount.trim() || null, minQty: draft.minQty.trim() ? Number(draft.minQty) : null });
+    // La fin de validité doit rester postérieure au début (même règle que le
+    // routeur). L'attribut `min` du champ ne bloque pas une date saisie au
+    // clavier ni une date de début modifiée après coup.
+    if (draft.validUntil && draft.validUntil < draft.validFrom) {
+      setFeedback({ ok: false, text: t("adm.pricePeriodInvalid") });
+      return;
+    }
+    const minQty = draft.minQty.trim() ? Number(draft.minQty) : null;
+    if (minQty !== null && (!Number.isInteger(minQty) || minQty < 1 || minQty > 1_000_000)) {
+      setFeedback({ ok: false, text: t("adm.priceMinQty") + " · 1 – 1 000 000" });
+      return;
+    }
+    create.mutate({
+      ...draft,
+      validUntil: draft.validUntil || null,
+      note: draft.note || null,
+      sampleAmount: draft.sampleAmount.trim() || null,
+      minQty,
+    });
   }
 
   return <AdminShell>
@@ -62,7 +85,7 @@ export default function AdminPrices() {
       <label className="text-xs text-paper/60">{t("adm.validFrom")}<input required type="date" value={draft.validFrom} onChange={(e) => setDraft({ ...draft, validFrom: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
       <label className="text-xs text-paper/60">{t("adm.validUntil")}<input type="date" min={draft.validFrom} value={draft.validUntil} onChange={(e) => setDraft({ ...draft, validUntil: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
       <label className="text-xs text-paper/60">{t("adm.samplePrice")}<input type="number" min="0.01" step="0.01" value={draft.sampleAmount} onChange={(e) => setDraft({ ...draft, sampleAmount: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
-      <label className="text-xs text-paper/60">{t("adm.priceMinQty")}<input type="number" min="1" step="1" value={draft.minQty} onChange={(e) => setDraft({ ...draft, minQty: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" placeholder="—" /></label>
+      <label className="text-xs text-paper/60">{t("adm.priceMinQty")}<input type="number" min="1" max="1000000" step="1" value={draft.minQty} onChange={(e) => setDraft({ ...draft, minQty: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" placeholder="—" /></label>
       <label className="flex items-start gap-2 text-xs text-paper/60 lg:col-span-2"><input type="checkbox" checked={draft.publicVisible} onChange={(e) => setDraft({ ...draft, publicVisible: e.target.checked })} className="mt-0.5 h-4 w-4 accent-[#b8873c]" /><span><span className="text-paper">{t("adm.pricePublic")}</span><span className="block text-[0.6875rem] text-paper/45">{t("adm.pricePublicHint")}</span></span></label>
       <label className="text-xs text-paper/60 sm:col-span-2 lg:col-span-4">{t("adm.internalNote")}<input maxLength={1000} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
       <div className="flex items-end"><button disabled={create.isPending} className="btn btn--primary w-full">{create.isPending ? t("adm.saving") : t("adm.savePrice")}</button></div>

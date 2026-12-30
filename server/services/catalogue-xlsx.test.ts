@@ -4,6 +4,7 @@ import {
   buildPriceListXlsx,
   buildSeoAuditXlsx,
   INTERNAL_PRICE_LIST_WARNING,
+  neutralizeFormulaCell,
   priceListFilename,
   seoAuditFilename,
 } from "./catalogue-xlsx";
@@ -74,6 +75,37 @@ describe("internal price list xlsx", () => {
     expect(sheet).toContain(">5<");
     expect(sheet).toContain(">10<");
     expect(sheet).not.toContain(">25<");
+  });
+
+  test("a text cell starting with a formula sign is neutralized, never written as a live formula", async () => {
+    const buffer = buildPriceListXlsx([
+      {
+        code: "=CMD|' /C calc'!A0",
+        nsn: "+2530-01-412-7788",
+        name: "@SUM(1+1)",
+        amount: "12.50",
+        currency: "EUR",
+        publicVisible: false,
+        validFrom: "2026-12-01",
+        note: "-1+1",
+      },
+    ]);
+    const sheet = (await readEntries(buffer)).get("xl/worksheets/sheet1.xml")!;
+    // Le signe reste lisible dans la cellule, mais l'apostrophe le désarme :
+    // Excel et LibreOffice lisent alors du texte, pas une formule.
+    expect(sheet).toContain("&apos;=CMD|&apos; /C calc&apos;!A0");
+    expect(sheet).toContain("&apos;+2530-01-412-7788");
+    expect(sheet).toContain("&apos;@SUM(1+1)");
+    expect(sheet).toContain("&apos;-1+1");
+    expect(sheet).not.toMatch(/<f>/);
+  });
+
+  test("a plain value is left untouched by the formula guard", () => {
+    expect(neutralizeFormulaCell("STK-1")).toBe("STK-1");
+    expect(neutralizeFormulaCell("2530-01-412-7788")).toBe("2530-01-412-7788");
+    expect(neutralizeFormulaCell("")).toBe("");
+    expect(neutralizeFormulaCell("Filtre à huile")).toBe("Filtre à huile");
+    expect(neutralizeFormulaCell("  =1+1")).toBe("'  =1+1");
   });
 
   test("minQty 1 and 2 are preserved (not treated as falsy) and default to 1 when absent (#186)", async () => {
