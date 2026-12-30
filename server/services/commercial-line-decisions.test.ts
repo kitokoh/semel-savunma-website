@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Tests #218 : décisions par ligne, refus de toutes les lignes, décisions
@@ -89,7 +90,7 @@ const offer = {
   id: offerId, dossierId, revision: 1, number: "OFF-1", status: "published", currency: "EUR",
   subtotal: "30.00", shippingAmount: "10.00", taxAmount: "6.00", total: "46.00",
   validUntil: "2099-12-31", customerMessage: null, internalNote: null, pdfBase64: null,
-  tokenHash: "h", tokenExpiresAt: null, sentAt: new Date(), sentTo: "buyer@example.org",
+  tokenHash: createHash("sha256").update(token).digest("hex"), tokenExpiresAt: null, sentAt: new Date(), sentTo: "buyer@example.org",
   deliveryStatus: "sent", deliveryDetail: null, messageId: null, validatedBy: null, validatedAt: null,
   validationNote: null, acceptedAt: null, acceptedBy: null, acceptedIp: null, declinedAt: null,
   declinedReason: null, createdBy: null, createdAt: new Date(), updatedAt: new Date(),
