@@ -184,15 +184,23 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
     edit(undefined); setAttachmentError(false); setAttachmentSelectionIssue(undefined); setDraftEngine(undefined); resetSuggestion(); send.reset(); select(undefined); setPane("list"); notify("");
     return true;
   }
-  function compose(reply:boolean, body = "", trigger?: HTMLElement) {
+  function compose(mode:"new"|"reply"|"forward", body = "", trigger?: HTMLElement) {
     if (!leave()) return;
     const subject = selected?.subject || "";
+    const received = read.data?.body ?? "";
+    const reply = mode === "reply";
+    const forward = mode === "forward";
     if (trigger) focusReturn.current = trigger;
     setSignatureOpen(false);
     setPane("composer");
     focusNext.current = "work";
-    edit({to:reply ? read.data?.reply || "" : "",subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject) : "",
-      body,nonce:crypto.randomUUID(),messageId:reply?read.data?.messageId:undefined,
+    edit({
+      to:reply ? read.data?.reply || "" : "",
+      subject:reply ? (/^re:/i.test(subject)?subject:"Re: "+subject)
+        : forward ? (/^fwd:/i.test(subject)?subject:"Fwd: "+subject) : "",
+      body:forward && received ? (body ? body+"\n\n"+received : received) : body,
+      nonce:crypto.randomUUID(),
+      messageId:reply?read.data?.messageId:undefined,
       withSignature:!!signature.current.text,signatureText:signature.current.text,files:[]});
   }
   function update(value:Partial<Draft>) {
@@ -265,7 +273,7 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
         {!remote && owner && <button ref={signatureTrigger} type="button" className={plain} aria-expanded={signatureOpen}
           aria-controls={signatureId} onClick={event=>signatureOpen ? closeSignature() : openSignature(event.currentTarget)}>{signatureCopy[locale][0]}</button>}
         {view !== "composer" && <button type="button" className={primary} disabled={busy || remote || (!draft && !ready)}
-          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose(false, "", event.currentTarget)}>
+          onClick={event=>draft ? resumeDraft(event.currentTarget) : compose("new", "", event.currentTarget)}>
           <PenLine size={15} aria-hidden="true"/>{draft ? nav.resume : c.write}
         </button>}
         <Link className="text-xs text-brand-soft underline" href="/admin/integrations">{t("adm.integrations")}</Link>
@@ -443,11 +451,14 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
         {read.isError && <MailboxIssue text={nav.read} locale={locale}
           pending={read.isFetching} retry={()=>void read.refetch()} />}
         {!read.isError && read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
-          {folder==="inbox" && !remote && <button className={primary} onClick={()=>compose(true)}>{c.reply}</button>}
+          {folder==="inbox" && !remote && <div className="flex flex-wrap gap-2">
+            <button className={primary} onClick={()=>compose("reply")}>{c.reply}</button>
+            <button className={plain} onClick={()=>compose("forward")}>{c.forward}</button>
+          </div>}
           {!remote && <MailboxAttachmentList key={account+"/"+folder+"/"+id} items={read.data.attachments}
             limited={read.data.attachmentsLimited} account={account} folder={folder} id={id} />}
           {!remote && <LocalMailboxContextPanel key={account+"/"+folder+"/"+id+"/"+locale} body={read.data.body}
-            onReply={folder==="inbox" ? body=>compose(true,body) : undefined}/>}</>}
+            onReply={folder==="inbox" ? body=>compose("reply",body) : undefined}/>}</>}
       </article> : <div className={card+" hidden text-sm text-paper/60 lg:block"}>{c.pick}</div>}
     </div>
     </>}
