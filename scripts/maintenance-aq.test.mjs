@@ -148,7 +148,11 @@ const driver = String.raw`
   }
   curl() { echo fixture; }
   jq() { cat >/dev/null; [ "$FAIL" != health ]; }
-  export -f docker python3 curl jq
+  # Reproduce two attempts in the same second on slow and fast machines.
+  date() {
+    if [ "$*" = "-u +%Y%m%dT%H%M%SZ" ]; then echo 20261230T100000Z; else command date "$@"; fi
+  }
+  export -f docker python3 curl jq date
   bash "releases/$RELEASE/activate.sh" "$RELEASE" "$CHANGED" "$TAG" "$PREVIOUS"
 `;
 
@@ -253,6 +257,7 @@ test("double déclenchement : chaque activation rejoue le cycle complet sans per
   // complète et lisible, aucun fichier partiel ne subsiste.
   const backups = readdirSync(join(b.root, "backups")).filter(f => f.endsWith(".sql.gz"));
   assert.equal(backups.length, 2);
+  assert.ok(backups.every(name => name.includes("20261230T100000Z-")));
   for (const name of backups) {
     assert.equal(gunzipSync(readFileSync(join(b.root, "backups", name))).toString(), dump);
   }

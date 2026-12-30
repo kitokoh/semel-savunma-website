@@ -41,7 +41,9 @@ backup="/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).s
   "${compose[@]}" exec -T db sh -lc 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "$tmp"
   # Decompress to EOF, validating both the gzip checksum and non-empty SQL.
   gzip -dc "$tmp" | awk 'NF {found=1} END {exit !found}'
-  ln "$tmp" "$backup"
+  # Two attempts can finish within the same UTC second. Keep both snapshots
+  # without overwriting a verified dump or exposing a partial archive.
+  ln "$tmp" "${backup%.sql.gz}-${tmp##*.}.sql.gz"
 )
 echo "Pre-deployment SQL backup verified."
 "${compose[@]}" --profile tools run -T --rm migrate
