@@ -25,8 +25,8 @@ test("journal requires an administrator and limits a regular administrator to th
   expect(listUserActivity).not.toHaveBeenCalledWith(expect.objectContaining({ userId: owner }));
 
   const own = await ordinary.journal({ event: "login" });
-  expect(own).toEqual({ scope: "self", retentionDays: 90, rows: [] });
-  expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: "login", limit: undefined });
+  expect(own).toEqual({ scope: "self", retentionDays: 90, rows: [], nextCursor: null });
+  expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: "login", limit: 101 });
 });
 
 test("the super administrator sees all accounts and may filter by user", async () => {
@@ -34,7 +34,7 @@ test("the super administrator sees all accounts and may filter by user", async (
   const result = await api.journal({ userId: adminId, event: "loginFailed", limit: 50 });
   expect(result.scope).toBe("all");
   expect(result.retentionDays).toBe(90);
-  expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: "loginFailed", limit: 50 });
+  expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: "loginFailed", limit: 51 });
 });
 
 test("rejects unknown fields so no page path or token can enter the journal query", async () => {
@@ -48,5 +48,27 @@ test("rejects unknown fields so no page path or token can enter the journal quer
 test("super administrator without user filter sees all accounts", async () => {
   const api = caller({ id: owner, role: "admin" });
   await api.journal();
-  expect(listUserActivity).toHaveBeenCalledWith({ userId: undefined, event: undefined, limit: undefined });
+  expect(listUserActivity).toHaveBeenCalledWith({ userId: undefined, event: undefined, limit: 101 });
+});
+
+test("bounds period and cursor while preserving the caller's own scope", async () => {
+  const api = caller({ id: adminId, role: "admin" });
+  const from = "2026-12-01T00:00:00.000Z";
+  const before = "2027-01-01T00:00:00.000Z";
+  await expect(api.journal({ from: before, before: from })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  await expect(api.journal({ from: "bad-date" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  await expect(api.journal({ afterId: "bad-cursor" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  await expect(api.journal({ userId: owner, afterId: owner })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect(listUserActivity).not.toHaveBeenCalled();
+  await api.journal({ from, before, afterId: owner, limit: 2 });
+  expect(listUserActivity).toHaveBeenCalledWith({ userId: adminId, event: undefined, limit: 3, from, before, afterId: owner });
+});
+
+test("returns a bounded page and only a next cursor when another row exists", async () => {
+  const api = caller({ id: owner, role: "admin" });
+  const first = { id: owner, createdAt: "2026-12-29T12:00:00.000Z", userId: owner, email: null, event: "login" as const, ip: null };
+  const second = { ...first, id: adminId };
+  vi.mocked(listUserActivity).mockResolvedValueOnce([first, second]).mockResolvedValueOnce([second]);
+  await expect(api.journal({ limit: 1 })).resolves.toMatchObject({ rows: [first], nextCursor: first.id });
+  await expect(api.journal({ limit: 1, afterId: first.id })).resolves.toMatchObject({ rows: [second], nextCursor: null });
 });

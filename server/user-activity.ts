@@ -9,6 +9,11 @@ const journalInput = z.strictObject({
   userId: z.uuid().optional(),
   event: z.enum(USER_ACTIVITY_EVENTS).optional(),
   limit: z.number().int().min(1).max(200).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  before: z.iso.datetime({ offset: true }).optional(),
+  afterId: z.uuid().optional(),
+}).refine(({ from, before }) => !from || !before || Date.parse(from) < Date.parse(before), {
+  message: "Invalid activity period",
 });
 
 export const userActivityRouter = router({
@@ -23,15 +28,21 @@ export const userActivityRouter = router({
     if (!all && requested && requested !== ctx.user.id) {
       throw new TRPCError({ code: "FORBIDDEN" });
     }
+    const limit = input?.limit ?? 100;
     const rows = await listUserActivity({
       userId: all ? requested : ctx.user.id,
       event: input?.event,
-      limit: input?.limit,
+      limit: limit + 1,
+      ...(input?.from ? { from: input.from } : {}),
+      ...(input?.before ? { before: input.before } : {}),
+      ...(input?.afterId ? { afterId: input.afterId } : {}),
     });
+    const page = rows.slice(0, limit);
     return {
       scope: all ? ("all" as const) : ("self" as const),
       retentionDays: USER_ACTIVITY_RETENTION_DAYS,
-      rows,
+      rows: page,
+      nextCursor: rows.length > limit ? page.at(-1)?.id ?? null : null,
     };
   }),
 });
