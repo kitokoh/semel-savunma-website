@@ -7,19 +7,33 @@
 // reconnecte deux fois. Attendu : 6 en stock et zéro opération en attente.
 //
 // Les soldes, l'API et l'image sont des doubles de test : aucune requête ne
-// sort de la machine et aucune donnée réelle n'est utilisée. Le scan caméra
-// n'est pas rejoué (voir « Scan physique » en fin de fichier).
+// sort de la machine et aucune donnée réelle n'est utilisée.
+//
+// Deux niveaux dans ce fichier :
+// 1. Parcours sur l'application réelle (`StockHome`, `BalancesScreen`) : les
+//    deux premiers tests vérifient le comportement de bout en bout tel qu'il
+//    est livré aujourd'hui.
+// 2. Recette #79 sur les écrans stock dédiés (`StockBalancesScreen`,
+//    `StockScannerScreen`) : 206e référence, NSN saisi avec des espaces,
+//    pièce sans mouvement, image en erreur, plusieurs emplacements, refus
+//    caméra et un code détecté une seule fois. Ces écrans reçoivent une
+//    caméra factice : rien ne s'ouvre sur le matériel.
+//
+// Limites (à rejouer sur un vrai téléphone) : voir la section « Limites et
+// cas qui nécessitent un vrai téléphone » en fin de fichier.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/main.dart';
 import 'package:semel_stock/stock_api.dart';
+import 'package:semel_stock/stock_balances.dart';
+import 'package:semel_stock/stock_scanner.dart';
 
 /// Image PNG d'un pixel, servie par le faux client HTTP local.
 final _pixel = Uint8List.fromList(<int>[
@@ -35,6 +49,18 @@ final _pixel = Uint8List.fromList(<int>[
 ]);
 
 /// Faux client HTTP : répond l'image d'un pixel, refuse tout autre appel.
+/// Variante qui échoue sur une URL précise (image en erreur) et sert les
+/// autres. Aucune requête ne sort de la machine.
+class _FailingImageOverrides extends HttpOverrides {
+  _FailingImageOverrides(this.failingUrl);
+  final String failingUrl;
+  final requested = <String>[];
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      _FakeHttpClient(requested, failingUrl: failingUrl);
+}
+
 class _LocalImageOverrides extends HttpOverrides {
   final requested = <String>[];
 
@@ -44,13 +70,14 @@ class _LocalImageOverrides extends HttpOverrides {
 }
 
 class _FakeHttpClient implements HttpClient {
-  _FakeHttpClient(this.requested);
+  _FakeHttpClient(this.requested, {this.failingUrl});
   final List<String> requested;
+  final String? failingUrl;
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
     requested.add(url.toString());
-    return _FakeHttpRequest();
+    return _FakeHttpRequest(fail: failingUrl != null && url.toString() == failingUrl);
   }
 
   @override
@@ -58,11 +85,17 @@ class _FakeHttpClient implements HttpClient {
 }
 
 class _FakeHttpRequest implements HttpClientRequest {
+  _FakeHttpRequest({this.fail = false});
+  final bool fail;
+
   @override
   HttpHeaders get headers => _FakeHttpHeaders();
 
   @override
-  Future<HttpClientResponse> close() async => _FakeHttpResponse();
+  Future<HttpClientResponse> close() async {
+    if (fail) throw const SocketException('image en erreur (double de test)');
+    return _FakeHttpResponse();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -175,6 +208,10 @@ class StockServer extends StockApi {
         balanceOffsets.add(offset);
         balanceTerms.add(term);
         if (term.isEmpty) return balances.skip(offset).take(limit).toList();
+        // Le serveur compare en ILIKE : espaces multiples = un espace.
+        String norm(Object? v) =>
+            (v ?? '').toString().toLowerCase().replaceAll(RegExp(r'[^0-9a-z]+'), ' ').trim();
+        final wanted = norm(term);
         return balances
             .where(
               (b) => [
@@ -182,7 +219,11 @@ class StockServer extends StockApi {
                 b['barcode'],
                 b['stockCode'],
                 b['nsn'],
-              ].any((v) => v?.toString().toLowerCase() == term),
+                b['lotCode'],
+                b['serialCode'],
+                b['locationCode'],
+                b['locationName'],
+              ].any((v) => norm(v) == wanted),
             )
             .toList();
       case 'inventory.settings':
@@ -194,6 +235,7 @@ class StockServer extends StockApi {
       case 'inventory.locations':
         return [
           {'id': 'loc-a1', 'code': 'A1', 'name': 'Rayon nord'},
+          {'id': 'loc-b2', 'code': 'B2', 'name': 'Réserve sud'},
         ];
       case 'inventory.products':
         // Résolution du code scanné (formulaire de mouvement).
@@ -275,6 +317,146 @@ class _CountingServer extends StockServer {
     return super.record(operation);
   }
 }
+
+/// Faux serveur de la recette #79 : 206 soldes distincts (le 206e est la
+/// référence cherchée), un NSN saisi avec des espaces, une pièce sans
+/// mouvement (aucun lot, aucun numéro de série, quantité 0), plusieurs
+/// emplacements pour la même pièce et une image volontairement introuvable.
+class Fixture79Server extends StockApi {
+  Fixture79Server() : super(baseUrl: 'https://stock.test') {
+    identifyOperator('fixture-79');
+  }
+
+  /// 206 soldes, identifiants `bal-000` … `bal-205` tous distincts.
+  /// La référence cible est le 206e : `REF-206`, NSN avec espaces.
+  static final rows = List<Map<String, dynamic>>.generate(206, (i) {
+    final n = i + 1;
+    final isTarget = n == 206;
+    final isIdle = n == 205;
+    return {
+      'id': 'bal-${i.toString().padLeft(3, '0')}',
+      'productId': isTarget || isIdle ? 'p-206' : 'p-$n',
+      'stockCode': isTarget || isIdle ? 'INT-6204' : null,
+      'code': isTarget
+          ? 'REF-206'
+          : isIdle
+          ? 'REF-205'
+          : 'REF-${n.toString().padLeft(3, '0')}',
+      'nameFr': isTarget
+          ? 'Roulement 6204'
+          : isIdle
+          ? 'Joint plat 6204 sans mouvement'
+          : 'Pièce $n',
+      'barcode': isTarget ? 'BAR-6204' : 'BAR-$n',
+      'nsn': isTarget ? '5305-01-123-4567' : null,
+      'imageKey': isTarget
+          ? '/media/stock/6204.png'
+          : isIdle
+          ? '/media/stock/absente-79.png'
+          : null,
+      'locationCode': isTarget
+          ? 'A1'
+          : isIdle
+          ? 'B2'
+          : 'Z${n % 9}',
+      'locationName': isTarget
+          ? 'Rayon nord'
+          : isIdle
+          ? 'Réserve sud'
+          : 'Rayon ${n % 9}',
+      'lotCode': isTarget || isIdle ? null : 'LOT-$n',
+      'serialCode': null,
+      'quantity': isIdle ? 0 : (isTarget ? 12 : 1),
+      'updatedAt': '2026-01-01T00:00:00Z',
+    };
+  });
+
+  /// Le même produit, sur un second emplacement : la ligne 206 (A1) et la
+  /// ligne 205 (B2) partagent `p-206`, mais seule la 206 porte le NSN.
+  static final multiLocation = <Map<String, dynamic>>[
+    rows[205],
+    rows[204],
+  ];
+
+  /// Termes réellement demandés, dans l'ordre.
+  final terms = <String>[];
+  final offsets = <int>[];
+  final limits = <int>[];
+
+  static String norm(Object? v) =>
+      (v ?? '').toString().toLowerCase().replaceAll(RegExp(r'[^0-9a-z]+'), ' ').trim();
+
+  @override
+  Future<dynamic> call(
+    String path, {
+    Object? input,
+    bool mutation = false,
+  }) async {
+    switch (path) {
+      case 'inventory.summary':
+        return {'quantity': rows.fold<int>(0, (a, r) => a + (r['quantity'] as int)), 'references': 205};
+      case 'inventory.movements':
+        return <dynamic>[];
+      case 'inventory.settings':
+        return {
+          'lotsEnabled': false,
+          'serialsEnabled': false,
+          'locationsEnabled': true,
+        };
+      case 'inventory.locations':
+        return [
+          {'id': 'loc-a1', 'code': 'A1', 'name': 'Rayon nord'},
+          {'id': 'loc-b2', 'code': 'B2', 'name': 'Réserve sud'},
+        ];
+      case 'inventory.balances':
+        final query = input as Map;
+        final term = (query['term'] ?? '').toString();
+        final offset = query['offset'] as int? ?? 0;
+        final limit = query['limit'] as int? ?? 50;
+        terms.add(term);
+        offsets.add(offset);
+        limits.add(limit);
+        if (term.trim().isEmpty) {
+          return rows.skip(offset).take(limit).toList();
+        }
+        // Contrat de `listInventoryBalances` : le filtre est une recherche
+        // partielle (ILIKE %terme%), espaces multiples ramenés à un espace,
+        // et le serveur pagine quand même le résultat.
+        final wanted = norm(term);
+        if (wanted.isEmpty) return <Map<String, dynamic>>[];
+        final hits = rows
+            .where(
+              (r) => [
+                r['code'],
+                r['barcode'],
+                r['stockCode'],
+                r['nsn'],
+                r['lotCode'],
+                r['serialCode'],
+                r['locationCode'],
+                r['locationName'],
+                r['nameFr'],
+              ].any((v) => norm(v).contains(wanted)),
+            )
+            .toList();
+        return hits.skip(offset).take(limit).toList();
+      case 'inventory.products':
+        return [Map<String, dynamic>.from(rows[205])];
+      case 'inventory.record':
+        return {'movementId': '798d566a-c294-4acf-8f0e-9768ab098327'};
+      default:
+        throw StateError(path);
+    }
+  }
+}
+
+/// Double du contrôleur caméra : aucune permission demandée, aucune méthode
+/// native appelée. Le widget `StockScannerScreen` ne s'en sert que pour la
+/// source `camera` fournie par le test.
+class _NoCameraController extends MobileScannerController {
+  _NoCameraController() : super(autoStart: false);
+}
+
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -487,4 +669,359 @@ void main() {
       }, createHttpClient: images.createHttpClient);
     },
   );
+
+  // ---------------------------------------------------------------------
+  // Recette #79 sur l'écran de stock dédié (sans `main.dart`).
+  // ---------------------------------------------------------------------
+
+  testWidgets(
+    'recherche sur un solde : un seul appel, sans bouton suivant',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = Fixture79Server();
+      await tester.pumpWidget(
+        app(StockBalancesScreen(api: server, role: 'operator')),
+      );
+      await tester.pumpAndSettle();
+      final more = find.text(s['loadMoreStock']);
+
+      // « INT-6204 » est partagé par 2 lignes : la page de recherche les
+      // contient toutes, l'écran ne propose pas de page suivante.
+      await tester.enterText(find.byType(TextField), 'INT-6204');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(server.terms.last, 'INT-6204');
+      expect(server.offsets.last, 0);
+      expect(server.limits.last, 50);
+      expect(find.text('REF-206 · Roulement 6204'), findsOneWidget);
+      expect(find.text('REF-205 · Joint plat 6204 sans mouvement'), findsOneWidget);
+      expect(more, findsNothing);
+    },
+  );
+
+  testWidgets(
+    '206 soldes : la 206e référence est atteinte par la pagination puis par la recherche',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = Fixture79Server();
+      await tester.pumpWidget(
+        app(
+          StockBalancesScreen(api: server, role: 'operator'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 206 lignes sur 5 pages de 50 : la dernière page en contient 6.
+      expect(server.offsets, [0]);
+      expect(server.limits.first, 50);
+      final more = find.text(s['loadMoreStock']);
+      for (var page = 0; page < 4; page++) {
+        await tester.scrollUntilVisible(
+          more,
+          600,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.ensureVisible(more);
+        await tester.pumpAndSettle();
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
+      expect(server.offsets, [0, 50, 100, 150, 200]);
+      // La 206e ligne est la dernière : plus de bouton « suivant ».
+      expect(more, findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('REF-206 · Roulement 6204'),
+        600,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('REF-206 · Roulement 6204'), findsOneWidget);
+
+      // Recherche : un seul appel, sans offset, et la ligne cible affichée.
+      await tester.enterText(find.byType(TextField), 'REF-206');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(server.terms.last, 'REF-206');
+      expect(server.offsets.last, 0);
+      expect(find.text('REF-206 · Roulement 6204'), findsOneWidget);
+      expect(more, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'NSN saisi avec des espaces : la fiche et l emplacement sont trouvés',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = Fixture79Server();
+      await tester.pumpWidget(
+        app(StockBalancesScreen(api: server, role: 'operator')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '5305  01 123  4567');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      // Le terme part tel quel au serveur (qui normalise), la fiche s'ouvre.
+      expect(server.terms.last, '5305  01 123  4567');
+      expect(find.text('REF-206 · Roulement 6204'), findsOneWidget);
+      await tester.tap(find.text('REF-206 · Roulement 6204'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.text('5305-01-123-4567')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text('A1 · Rayon nord')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'pièce sans mouvement : ni lot ni série, quantité 0, image en erreur repliée',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = Fixture79Server();
+      const failing = 'https://stock.test/media/stock/absente-79.png';
+      final images = _FailingImageOverrides(failing);
+      await HttpOverrides.runZoned(() async {
+        await tester.pumpWidget(
+          app(StockBalancesScreen(api: server, role: 'operator')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'REF-205');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(find.text('REF-205 · Joint plat 6204 sans mouvement'), findsOneWidget);
+        // La vignette pointe l'image en erreur ; le repli est prévu.
+        final thumb = tester.widget<Image>(
+          find.descendant(
+            of: find.byType(StockThumbnail),
+            matching: find.byType(Image),
+          ),
+        );
+        expect((thumb.image as NetworkImage).url, failing);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('REF-205 · Joint plat 6204 sans mouvement'));
+        await tester.pumpAndSettle();
+        final sheet = find.byType(BottomSheet);
+        expect(sheet, findsOneWidget);
+        expect(
+          find.descendant(of: sheet, matching: find.text('B2 · Réserve sud')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: sheet, matching: find.text('0 ${s['pieces']}')),
+          findsOneWidget,
+        );
+        // Fiche sans mouvement : ni lot ni numéro de série.
+        expect(
+          find.descendant(of: sheet, matching: find.text(s['lotNumber'])),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: sheet, matching: find.text(s['serialNumber'])),
+          findsNothing,
+        );
+        // La photo de la fiche est celle de la ligne en erreur, et le repli
+        // est prévu (errorBuilder), sans exception.
+        final photo = tester.widget<Image>(
+          find.descendant(
+            of: find.byType(StockProductImage),
+            matching: find.byType(Image),
+          ),
+        );
+        expect((photo.image as NetworkImage).url, failing);
+        expect(photo.errorBuilder, isNotNull);
+        expect(tester.takeException(), isNull);
+      }, createHttpClient: images.createHttpClient);
+    },
+  );
+
+  testWidgets(
+    'plusieurs emplacements : la même pièce apparaît sur A1 et B2 avec leur quantité',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final server = Fixture79Server();
+      await tester.pumpWidget(
+        app(StockBalancesScreen(api: server, role: 'operator')),
+      );
+      await tester.pumpAndSettle();
+
+      // La recherche par code stock partagé renvoie les deux lignes du même
+      // produit, chacune sur son emplacement : REF-206 sur A1, REF-205 sur B2.
+      await tester.enterText(find.byType(TextField), 'INT-6204');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('REF-206 · Roulement 6204'), findsOneWidget);
+      expect(
+        find.text('REF-205 · Joint plat 6204 sans mouvement'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('A1 · Rayon nord'), findsWidgets);
+      expect(find.textContaining('B2 · Réserve sud'), findsWidgets);
+
+      // Ouverture de la fiche : l'emplacement affiché est celui de la ligne.
+      await tester.tap(find.text('REF-206 · Roulement 6204'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(
+        find.descendant(of: sheet, matching: find.text('A1 · Rayon nord')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text('B2 · Réserve sud')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'refus caméra : message dédié, aucune exception, la saisie manuelle reste là',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final found = <String>[];
+      final controller = _NoCameraController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: StockScannerScreen(
+              controller: controller,
+              onFound: found.add,
+              simulateError: const MobileScannerException(
+                errorCode: MobileScannerErrorCode.permissionDenied,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Le texte par défaut de l'écran est affiché (FR), pas un code brut.
+      expect(find.text(s['scannerPermissionDenied']), findsOneWidget);
+      expect(find.text(s['scannerPermissionHint']), findsOneWidget);
+      expect(found, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'caméra absente ou erreur générique : message distinct du refus',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final found = <String>[];
+      final controller = _NoCameraController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: StockScannerScreen(
+              controller: controller,
+              onFound: found.add,
+              simulateError: const MobileScannerException(
+                errorCode: MobileScannerErrorCode.unsupported,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(s['scannerUnavailable']), findsOneWidget);
+      expect(find.text(s['scannerPermissionDenied']), findsNothing);
+
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: StockScannerScreen(
+              controller: controller,
+              onFound: found.add,
+              simulateError: const MobileScannerException(
+                errorCode: MobileScannerErrorCode.genericError,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(s['scannerError']), findsOneWidget);
+      expect(found, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'un code détecté n est remonté qu une fois',
+    (tester) async {
+      final controller = _NoCameraController();
+      addTearDown(controller.dispose);
+      final found = <String>[];
+      final detections = <void Function(BarcodeCapture capture)>[];
+
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: StockScannerScreen(
+              controller: controller,
+              onFound: found.add,
+              camera: (context, controller, onDetect) {
+                detections.add(onDetect);
+                return const SizedBox(key: ValueKey('camera'));
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('camera')), findsOneWidget);
+      expect(detections, hasLength(1));
+
+      final capture = BarcodeCapture(
+        barcodes: const [Barcode(rawValue: 'REF-206', format: BarcodeFormat.qrCode)],
+      );
+      detections.single(capture);
+      detections.single(capture);
+      expect(found, ['REF-206']);
+    },
+  );
+
+// ---------------------------------------------------------------------------
+// Limites et cas qui nécessitent un vrai téléphone
+// ---------------------------------------------------------------------------
+//
+// Les tests ci-dessus utilisent des doubles (serveur de stock simulé, caméra
+// factice, image locale d'un pixel). Ils ne prouvent pas les points suivants,
+// qui restent à valider sur un téléphone de test avec une base de test
+// autorisée (voir docs/recette-79.md, « À jouer sur téléphone de test ») :
+//
+// 1. Caméra et permission réelle : ouverture du flux vidéo, demande de la
+//    permission par le système, refus dans les réglages du téléphone (le
+//    message `scannerPermissionDenied` doit s'afficher), caméra occupée par
+//    une autre application, matériel absent. Ici la caméra est remplacée par
+//    un widget factice et l'erreur est injectée (`simulateError`).
+// 2. Lecture optique d'une étiquette physique : QR, DataMatrix, Code 128,
+//    reflets, étiquette abîmée, distance de mise au point. Le test fournit
+//    un code déjà décodé.
+// 3. Coupure réseau réelle (avion, zone blanche) et redémarrage physique de
+//    l'application entre l'enregistrement et la reconnexion ; la file locale
+//    est ici simulée par une erreur du serveur de test.
+// 4. Téléchargement réel de la photo depuis le serveur (ici un PNG d'un pixel
+//    servi localement, et une URL en erreur simulée par un client HTTP de
+//    test).
+// 5. Connexion au serveur réel, comptes opérateur et lecteur, contrôle des
+//    soldes et du journal côté serveur après les deux reconnexions.
+// 6. Défilement tactile, clavier physique, retour haptique et vibration.
 }
