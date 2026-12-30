@@ -264,6 +264,32 @@ const _copy = {
     'consent':
         'Я погоджуюся отримувати комерційні пропозиції та новини SEMEL. Згоду можна відкликати будь-коли.',
   },
+  'ru': {
+    'title': 'Уведомления',
+    'empty': 'Уведомлений пока нет.',
+    'refresh': 'Обновить',
+    'unavailable': 'Не удалось загрузить уведомления.',
+    'retry': 'Повторить',
+    'notSynced': 'Статус прочтения не синхронизирован',
+    'preferences': 'Настройки',
+    'read': 'Отметить как прочитанное',
+    'unread': 'непрочитанных',
+    'consent':
+        'Я согласен получать коммерческие предложения и новости SEMEL. Согласие можно отозвать в любой момент.',
+  },
+  'ar': {
+    'title': 'الإشعارات',
+    'empty': 'لا توجد إشعارات حاليًا.',
+    'refresh': 'تحديث',
+    'unavailable': 'تعذر تحميل الإشعارات.',
+    'retry': 'إعادة المحاولة',
+    'notSynced': 'لم تتم مزامنة حالة القراءة',
+    'preferences': 'الإعدادات',
+    'read': 'وضع علامة مقروء',
+    'unread': 'غير مقروءة',
+    'consent':
+        'أوافق على تلقي العروض التجارية وأخبار SEMEL. يمكنني سحب هذا الموافقة في أي وقت.',
+  },
 };
 
 void main() {
@@ -645,7 +671,7 @@ void main() {
     expect(button.onPressed, isNotNull);
   });
 
-  for (final locale in ['fr', 'en', 'tr', 'uk']) {
+  for (final locale in ['fr', 'en', 'tr', 'ar', 'ru', 'uk']) {
     testWidgets('textes de la boîte de réception en $locale', (tester) async {
       final api = NotificationApi(_inboxA(), [
         _dossier(id: 'd1', reference: 'DOS-2026-AAAAAA'),
@@ -670,7 +696,7 @@ void main() {
 
   testWidgets('lecture non synchronisée : message localisé selon la langue',
       (tester) async {
-    for (final locale in ['fr', 'en', 'tr', 'uk']) {
+    for (final locale in ['fr', 'en', 'tr', 'ar', 'ru', 'uk']) {
       final api = _RefusingAckApi(_inboxA());
       await _pumpInbox(tester, api, locale: locale, key: ValueKey(locale));
       await tester.tap(find.text('Nouvelle gamme'));
@@ -681,7 +707,7 @@ void main() {
 
   testWidgets('erreur de chargement : message localisé et bouton Actualiser',
       (tester) async {
-    for (final locale in ['fr', 'en', 'tr', 'uk']) {
+    for (final locale in ['fr', 'en', 'tr', 'ar', 'ru', 'uk']) {
       final api = _FailingInboxApi();
       await _pumpInbox(tester, api, locale: locale, key: ValueKey('err-$locale'));
       final copy = _copy[locale]!;
