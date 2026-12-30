@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Camera,Printer,ScanLine,Sparkles,Upload,X} from "lucide-react";
 import {trpc} from "@/_core/trpc";
 import {useI18n} from "@/i18n/I18nProvider";
-import {layouts,labelSvg,outputLabel,type LabelLayout,type LabelData} from "@/lib/catalogue-labels";
+import {layouts,labelSvg,outputLabel,labelCodesFit,type LabelLayout,type LabelData} from "@/lib/catalogue-labels";
 
 const messages = {
  fr:["Photo + NSN","Étiquettes","Générer","Prendre une photo","Importer","Deuxième pièce (en bas)","Préparer avec l’IA","Nettoyage local","Avant","Aperçu","Publier","J’ai vérifié les numéros, le marquage et les droits sur cette photo.","Créer une fiche","Ajouter en galerie","Modèles","Imprimer","Enregistrer","Historique","Demander à l’IA","Configurer OpenAI","Effacer la clé","Envoyer la photo à OpenAI pour retouche et suggestion des noms. Des frais API peuvent s’appliquer.","Ajouter le marquage SEMEL","Choisir une fiche","Vérifiez les données et réessayez.","Le NSN doit contenir 13 chiffres.","Nom","Enregistré","Fermer","Nouvelle image","Clé enregistrée","Clé requise pour l’IA","Rechercher","Photo du haut","Risque de doublon ou fiche inactive","Aucune fiche","Générer une petite étiquette pour…","Utiliser l’original"],
@@ -120,6 +120,15 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
     marginMm:opt.marginMm===""?undefined:Number(opt.marginMm),
     sizeMm:opt.widthMm!==""&&opt.heightMm!==""?{width:Number(opt.widthMm),height:Number(opt.heightMm)}:undefined});
  }
+ const codesOk=!label||labelCodesFit(label);
+ const codeHint={
+   fr:"Code illisible à cette taille. Agrandissez l’étiquette ou raccourcissez le code. Le Code 128 exige des caractères ASCII imprimables.",
+   tr:"Kod bu boyutta okunamıyor. Etiketi büyütün veya kodu kısaltın. Code 128 için yalnızca yazdırılabilir ASCII karakterleri kullanın.",
+   en:"Code cannot be printed at this size. Enlarge the label or shorten the code. Code 128 needs printable ASCII.",
+   ru:"Увеличьте этикетку или сократите код. Для Code 128 допустимы только печатные символы ASCII.",
+   uk:"Збільште етикетку або скоротіть код. Для Code 128 дозволено лише друковані символи ASCII.",
+   ar:"كبّر الملصق أو اختصر الرمز. استخدم أحرف ASCII القابلة للطباعة فقط لرمز Code 128.",
+ }[locale];
  return <dialog ref={modal} aria-labelledby="studio-title" onCancel={e=>{e.preventDefault();if(!busy)close()}}
     className="fixed inset-0 m-auto max-h-[93dvh] w-[min(96vw,860px)] max-w-none overflow-y-auto rounded-xl border border-white/15 bg-[#101e33] p-0 text-white shadow-2xl backdrop:bg-slate-950/75">
   <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#101e33] px-5 py-4">
@@ -211,7 +220,8 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
       <button className={btn} disabled={!picked||prompt.trim().length<2||!status.data?.configured}
         onClick={()=>void run(()=>design(true))}><Sparkles size={16}/>{m[18]}</button>
     </div>
-    {label&&<div className="space-y-3">
+    {!codesOk&&<p role="alert" className="rounded-lg bg-amber-100 p-3 text-amber-950">{codeHint}</p>}
+    {label&&codesOk&&<div className="space-y-3">
       <div className="mx-auto max-w-md overflow-hidden rounded-md bg-white [&_svg]:h-auto [&_svg]:w-full"
         dangerouslySetInnerHTML={{__html:labelSvg(label,"/images/logo-semel-mark.png")}}/>
       <div className="flex flex-wrap justify-center gap-2">
