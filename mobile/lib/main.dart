@@ -28,6 +28,7 @@ import 'client_dossiers.dart';
 import 'app_flavor.dart';
 import 'client/auth_screens.dart';
 import 'client/order_flow.dart';
+import 'client/distributor_profile.dart';
 import 'core/catalog_cache.dart';
 import 'core/connectivity_service.dart';
 
@@ -4598,6 +4599,16 @@ class _ClientHomeState extends State<ClientHome> {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'logout') widget.onLogout();
+              if (v == 'distributor') {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DistributorProfileScreen(
+                      api: widget.api,
+                      user: widget.user,
+                    ),
+                  ),
+                );
+              }
               if (v == 'version') {
                 final s = AppStrings.of(context);
                 showAboutDialog(
@@ -4611,6 +4622,10 @@ class _ClientHomeState extends State<ClientHome> {
               }
             },
             itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'distributor',
+                child: Text(distributorMenuLabel(AppStrings.of(context).locale)),
+              ),
               PopupMenuItem(value: 'version', child: Text(s['appVersion'])),
               PopupMenuItem(value: 'logout', child: Text(s['logout'])),
             ],
