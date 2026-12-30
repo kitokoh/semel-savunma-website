@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../_core/db";
-import { buildInvoicePages, type InvoiceData } from "./invoice-pdf";import {
+import { buildInvoicePages, type InvoiceData } from "./invoice-pdf";
+import {
   acceptOfferForCustomer,
   getDossier,
   getOfferPdfForCustomer,
@@ -83,7 +84,7 @@ describe("devis à trois lignes dont une sans prix (#158)", () => {
     expect(pricingError([{ ...lines[0]! }, { productCode: "AU-FIC-02", unitPrice: "8.00" }, { ...lines[2]! }])).toBeNull();
   });
 
-  it("n'imprime aucun prix dans une offre dont une ligne n'a pas de prix", () => {
+  it("n'imprime aucune colonne de prix dans le modèle entièrement non chiffré", () => {
     const unpriced: InvoiceData = {
       reference: "OFF-AU-FICTIF-R1",
       date: "2027-01-04",

@@ -395,9 +395,11 @@ try {
   await pool.end();
   pool = new pg.Pool({ ...settings, database: "postgres" });
   await pool.query("CREATE DATABASE semel_docs_test TEMPLATE semel_qa");
-  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "server/services/trade-documents.test.ts", "server/stock-bulletin-storage.test.ts"], {
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--no-file-parallelism",
+    "server/services/trade-documents.test.ts", "server/stock-bulletin-storage.test.ts",
+    "server/services/quote-three-lines-au.test.ts"], {
     stdio:"inherit", timeout:process.platform === "win32" ? 240_000 : 90_000,
-    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1",
+    env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1", SEMEL_AU_TEST:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
   });
   await pool.query("CREATE DATABASE semel_162_test TEMPLATE semel_qa");

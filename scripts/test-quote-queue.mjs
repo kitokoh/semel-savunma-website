@@ -1,4 +1,4 @@
-// Invoked exclusively for the ephemeral migration-test container, with no SMTP transport.
+// Ephemeral migration-test container. Only the loopback test receiver may be contacted.
 import assert from "node:assert/strict";
 import pg from "pg";
 assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
@@ -261,6 +261,9 @@ try {
   await query("ALTER TABLE quote_mail_queue DROP CONSTRAINT qa_queue_failure");
 }
 assert.ok(await read((await createQuote(rollback, [], true)).id));
+const { testContactReceipt } = await import("./test-contact-receipt-smtp.mjs");
+const smtpContact = await createQuote({ ...input, message: "DO-NOT-RELAY", submissionId: crypto.randomUUID() }, [], true);
+await testContactReceipt({ contact: smtpContact, deliverNextQuote, prepareMail, read, now });
 console.log("Contact OK: race, scoped retries, receipt opt-out, atomic rollback and retry.");
 await client.end();
 console.log("Quote queue OK: concurrent claims, receipt, delay, current prices, currencies, threading, SMTP retry, missing price, manual intervention, six languages.");
