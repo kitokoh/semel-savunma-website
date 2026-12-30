@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, test, vi } from "vitest";
-import AdminUserActivity, { dateBoundary } from "./AdminUserActivity";
+import AdminUserActivity, { dateBoundary, pageMatchesSelection } from "./AdminUserActivity";
 
 const state = vi.hoisted(() => ({
   scope: "all" as "all" | "self",
@@ -68,4 +68,14 @@ test("converts the end day to next local midnight and handles malformed dates", 
   expect(dateBoundary("2026-12-31", true)).toBe(new Date(2027, 0, 1).toISOString());
   expect(dateBoundary("")).toBeUndefined();
   expect(dateBoundary("99999-01-01")).toBeUndefined();
+});
+
+test("pageMatchesSelection drops a page requested for another account, period or cursor", () => {
+  const page = { scope: "all" as const, rows: state.rows };
+  const selection = { key: "u1|login|||", keyOf: (p: { scope: "all" | "self"; rows: unknown[] }) => (p.rows[0] as { userId?: string } | undefined)?.userId === "u1" ? "u1|login|||" : "u2|login|||" };
+  expect(pageMatchesSelection(page, selection)).toBe(true);
+  expect(pageMatchesSelection(undefined, selection)).toBe(false);
+  // Réponse tardive : la page appartient à un autre compte que celui sélectionné.
+  const other = { scope: "all" as const, rows: [{ id: "event-2", userId: "u2" }] };
+  expect(pageMatchesSelection(other, selection)).toBe(false);
 });

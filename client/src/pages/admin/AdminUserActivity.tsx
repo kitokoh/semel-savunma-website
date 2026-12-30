@@ -112,6 +112,21 @@ export function dateBoundary(value: string, nextDay = false): string | undefined
   return date.toISOString();
 }
 
+/**
+ * Le journal n'affiche que la page qui correspond à la sélection à l'écran
+ * (compte, événement, période, curseur). Toute autre page est une réponse
+ * tardive — page d'un compte précédent, ou page antérieure à un changement de
+ * filtre — et reste masquée : on garde l'état de chargement plutôt que de
+ * montrer les données d'un autre compte ou d'une autre période.
+ */
+export function pageMatchesSelection(
+  page: { scope: "all" | "self"; rows: unknown[] } | undefined,
+  selection: { key: string; keyOf: (page: { scope: "all" | "self"; rows: unknown[] }) => string },
+): boolean {
+  if (!page) return false;
+  return selection.keyOf(page) === selection.key;
+}
+
 export default function AdminUserActivity({ users }: { users: { id: string; email: string }[] }) {
   const { locale } = useI18n();
   const c = COPY[locale];
@@ -123,6 +138,9 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
   const fromBoundary = dateBoundary(from);
   const beforeBoundary = dateBoundary(through, true);
   const invalidPeriod = Boolean((from && !fromBoundary) || (through && !beforeBoundary) || (from && through && from > through));
+  // Chaque changement de filtre, de période ou de page crée une sélection
+  // distincte : une réponse arrivée après ce changement ne peut plus s'afficher.
+  const selectionKey = [userId, event, fromBoundary ?? "", beforeBoundary ?? "", cursors.at(-1) ?? ""].join("|");
   const query = trpc.userActivity.journal.useQuery({
     ...(userId ? { userId } : {}),
     ...(event ? { event } : {}),
@@ -131,7 +149,10 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
     ...(cursors.length ? { afterId: cursors.at(-1) } : {}),
     limit: 50,
   }, { enabled: !invalidPeriod });
-  const data = query.data;
+  const raw = query.data as { scope: "all" | "self"; retentionDays: number; rows: unknown[]; nextCursor: string | null } | undefined;
+  const keyOf = () => selectionKey;
+  const data = pageMatchesSelection(raw, { key: selectionKey, keyOf }) ? raw : undefined;
+  const stale = Boolean(raw && !data);
   const canSeeAll = data?.scope === "all";
   const retentionDays = data?.retentionDays ?? 90;
 
@@ -178,7 +199,7 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
       </div>
 
       {invalidPeriod && <p role="alert" className="mt-3 text-sm text-red-200">{c.invalidPeriod}</p>}
-      {!invalidPeriod && query.isLoading && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
+      {!invalidPeriod && (query.isLoading || stale) && <p role="status" className="mt-3 text-sm text-paper/60">{c.loading}</p>}
       {!invalidPeriod && query.isError && (
         <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
           <span>{c.error}</span>
@@ -200,7 +221,7 @@ export default function AdminUserActivity({ users }: { users: { id: string; emai
               </tr>
             </thead>
             <tbody className="[&>tr]:border-paper/10 [&>tr:hover]:bg-ink/40">
-              {data.rows.map((row) => (
+              {(data.rows as { id: string; createdAt: string; email: string | null; event: UserActivityEvent; ip: string | null }[]).map((row) => (
                 <tr key={row.id}>
                   <td className="whitespace-nowrap font-mono text-[0.6875rem] text-paper/50">
                     <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(locale)}</time>
