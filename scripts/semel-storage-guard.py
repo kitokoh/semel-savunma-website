@@ -80,6 +80,62 @@ def free_mib():
     return int(value)
 
 
+def release_usage():
+    """Account for immutable trees separately from other files. No path leaves the host."""
+    folder = ROOT / "releases"
+    if not folder.is_dir() or folder.is_symlink():
+        return []
+    totals = dict(active=0, recent=0, old=0, other=0)
+    active = (ROOT / "current").resolve(strict=True)
+    now = time.time()
+    for line in command("du", "-axm", "--max-depth=1", "--", str(folder)).splitlines():
+        size, sep, path = line.partition("\t")
+        require(sep and size.isdecimal())
+        path = Path(path)
+        if path == folder:
+            continue
+        require(path.parent == folder)
+        group = "other"
+        if SHA.fullmatch(path.name) and not path.is_symlink() and path.is_dir():
+            group = "active" if path == active else (
+                "old" if now - path.stat().st_mtime >= 86400 else "recent")
+        totals[group] += int(size)
+    return [f"src_{key}={value}MiB" for key, value in totals.items()]
+
+
+def image_profile():
+    """Count shapes and age, never decide deletion from shape or age alone."""
+    ids = set(docker("image", "ls", "-q", "--no-trunc", "--filter", "dangling=true").splitlines())
+    require(len(ids) <= 200 and all(IMAGE.fullmatch(i) for i in ids))
+    if not ids:
+        return ["dangling=0"]
+    images = json.loads(docker("image", "inspect", *sorted(ids)))
+    require(len(images) == len(ids) and {i["Id"] for i in images} == ids)
+    now = time.time()
+    counts = dict(runtime=0, builder=0, other=0, older24h=0, older72h=0,
+                  stamped=0, compose=0, digests=0)
+    for item in images:
+        cfg = item.get("Config") or {}
+        env = dict(pair.split("=", 1) for pair in cfg.get("Env") or [] if "=" in pair)
+        labels = cfg.get("Labels") or {}
+        counts["stamped"] += bool(SHA.fullmatch(env.get("VITE_COMMIT_SHA", "")))
+        counts["compose"] += labels.get("com.docker.compose.project") == "semel"
+        counts["digests"] += bool(item.get("RepoDigests"))
+        kind = "other"
+        if cfg.get("WorkingDir") == "/app" and cfg.get("Entrypoint") == ["docker-entrypoint.sh"]:
+            if cfg.get("Cmd") == ["node", "dist/index.js"] and cfg.get("User") == "node":
+                kind = "runtime"
+            elif cfg.get("Cmd") == ["node"] and env.get("PNPM_HOME") == "/pnpm":
+                kind = "builder"
+        counts[kind] += 1
+        created = dt.datetime.fromisoformat(item["Created"].replace("Z", "+00:00"))
+        require(created.tzinfo)
+        age = now - created.timestamp()
+        counts["older24h"] += age >= 86400
+        counts["older72h"] += age >= 259200
+    return [f"untagged_{k}={v}" for k, v in counts.items()]
+
+
 def storage_audit():
     """Read-only summary for the approved SEMEL mount and Docker categories."""
     free = free_mib()
@@ -111,6 +167,9 @@ def storage_audit():
     details = ["CAPACITY_AUDIT", f"free={free}MiB"]
     details.extend(f"{key}={usage[key]}MiB" for key in ("root", "releases", "downloads", "images", "db", "backups", "logs", "mail", "vmail") if key in usage)
     details.extend(f"docker_{key}={value}" for key, value in sorted(docker_usage.items()))
+    if (ROOT / "releases").is_dir():
+        details.extend(release_usage())
+        details.extend(image_profile())
     return " ".join(details)
 
 
