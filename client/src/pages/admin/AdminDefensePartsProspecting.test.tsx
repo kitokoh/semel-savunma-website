@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Locale } from "@/i18n/dictionary";
 import AdminDefensePartsProspecting, { DefensePartsSourceBoard } from "./AdminDefensePartsProspecting";
 import {
-  DEFENSE_PARTS_SOURCES, checkDefenseNsn, decodeDefensePartsProgress,
+  DEFENSE_PARTS_SOURCES, checkDefenseNsn, compareDefenseReferences, decodeDefensePartsProgress,
   defensePartsAccountKey, defensePartsDateLabel, defensePartsDecisionLabel,
   defensePartsHistoryKey, defensePartsSourceLabel, defensePartsStateLabel, defensePartsStorageKey,
   normalizeDefenseNsn, readDefensePartsProgress, setDefensePartsProgress,
@@ -104,7 +104,8 @@ test("la page rend le tableau de bord et les actions de décision distinctes", (
 
 test("chaque source et chaque état sont libellés dans les six langues, noms propres conservés", () => {
   for (const locale of ["fr", "en", "tr", "ar", "ru", "uk"] as const) {
-    expect(defensePartsSourceLabel("sipri", locale)).toBe("SIPRI Arms Transfers Database");
+    expect(defensePartsSourceLabel("sipri", locale)).toContain("SIPRI");
+    if (locale !== "en") expect(defensePartsSourceLabel("sipri", locale)).not.toContain("Transfers Database");
     expect(defensePartsSourceLabel("eda", locale).length).toBeGreaterThan(3);
     expect(defensePartsSourceLabel("nspa", locale).length).toBeGreaterThan(3);
     for (const state of ["pending", "reviewed", "followUp", "closed"] as const) {
@@ -172,4 +173,26 @@ test("sans compte, aucun état du compte précédent n’est rendu", () => {
   const html = renderToStaticMarkup(<DefensePartsSourceBoard accountId={null} />);
   expect(html).toContain("À consulter");
   expect(html).toContain("Aucune décision enregistrée pour le moment.");
+});
+
+test("comparaison indépendante du format, aucun rapprochement approximatif", () => {
+  expect(compareDefenseReferences("0000-00-000-0123", "0000000000123")?.match).toBe(true);
+  expect(compareDefenseReferences("0000-00-000-0123", "0000000000124")?.match).toBe(false);
+  expect(compareDefenseReferences("0000-00-000-0123", "0000000000123A")).toBeNull();
+  expect(compareDefenseReferences("", "0000000000123")).toBeNull();
+});
+
+test("une différence interdit la validation et garde les deux références en attente", () => {
+  const { storage, memory } = memoryStorage();
+  const input = { sourceId: "eda", nsn: "0000000000123", requestedNsn: "0000000000124", decision: "validated" };
+  expect(appendDefenseDecision(storage, "a", input)).toBeNull();
+  expect(appendDefenseDecision(storage, "a", { ...input, requestedNsn: "bad" })).toBeNull();
+  expect(memory.size).toBe(0);
+  appendDefenseDecision(storage, "a", { ...input, decision: "on_hold" });
+  appendDefenseDecision(storage, "a", { ...input, requestedNsn: input.nsn });
+  expect(readDefenseDecisions(storage, "a")).toMatchObject([
+    { decision: "validated", requestedNsn: "0000-00-000-0123", nsn: "0000-00-000-0123" },
+    { decision: "on_hold", requestedNsn: "0000-00-000-0124", nsn: "0000-00-000-0123" },
+  ]);
+  expect(readDefenseDecisions(storage, "b")).toEqual([]);
 });

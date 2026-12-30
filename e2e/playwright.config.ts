@@ -8,7 +8,7 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: ".",
-  testMatch: ["contact-193.spec.ts", "apk-98.spec.ts", "forward-180.spec.ts"],
+  testMatch: ["contact-193.spec.ts", "apk-98.spec.ts", "forward-180.spec.ts", "prospection-184.spec.ts"],
   workers: 2,
   use: { browserName: "chromium", serviceWorkers: "block", baseURL },
   webServer: {

@@ -3,7 +3,7 @@
 // suivis. Aucune ingestion de leurs listes, aucune saisie libre, aucune URL
 // arbitraire : le suivi reste dans ce navigateur, pour ce compte.
 export const DEFENSE_PARTS_SOURCES = [
-  { id: "sipri", label: "SIPRI Arms Transfers Database", href: "https://www.sipri.org/databases/armstransfers", kind: "officialDatabase" },
+  { id: "sipri", label: "SIPRI · Base des transferts d’armes", href: "https://www.sipri.org/databases/armstransfers", kind: "officialDatabase" },
   { id: "eda", label: "Agence européenne de défense (EDA)", href: "https://eda.europa.eu/", kind: "officialAgency" },
   { id: "nspa", label: "NSPA · Otan (achats)", href: "https://www.nspa.nato.int/", kind: "officialAgency" },
 ] as const;
@@ -71,13 +71,22 @@ export function checkDefenseNsn(value: string): DefenseNsnCheck {
 }
 
 /** Groupes NSN/FSC du catalogue : la qualification reste manuelle. */
-export const DEFENSE_PARTS_HINTS = "NSN 2530-01-412-7788 · FSC 2530 (véhicules) · FSC 5945 (relais) · CPV 35000000" as const;
+export const DEFENSE_PARTS_HINTS = "NSN 2530-01-412-7788 · FSC 2530 · FSC 5945 · CPV 35000000" as const;
 
 /** Décision humaine sur une référence : validée, rejetée ou mise en attente. */
 export const DEFENSE_DECISIONS = ["validated", "rejected", "on_hold"] as const;
 export type DefenseDecision = typeof DEFENSE_DECISIONS[number];
 
+/** Compare two manually transcribed references, never compatibility or availability. */
+export function compareDefenseReferences(requested: string, candidate: string) {
+  const target = normalizeDefenseNsn(requested);
+  const found = normalizeDefenseNsn(candidate);
+  if (!target || !found) return null;
+  return { target, found, match: target === found };
+}
+
 export type DefenseDecisionEntry = Readonly<{
+  requestedNsn?: string;
   nsn: string;
   sourceId: DefensePartsSourceId;
   decision: DefenseDecision;
@@ -120,11 +129,15 @@ export function readDefenseDecisions(storage: ReviewStorage, accountId: string |
     if (!item || typeof item !== "object") continue;
     const entry = item as Record<string, unknown>;
     if (typeof entry.nsn !== "string" || !normalizeDefenseNsn(entry.nsn)) continue;
-    if (!knownSource(String(entry.sourceId))) continue;
+    if (typeof entry.sourceId !== "string" || !knownSource(entry.sourceId)) continue;
+    const target = typeof entry.requestedNsn === "string" ? normalizeDefenseNsn(entry.requestedNsn) : null;
+    if (entry.requestedNsn !== undefined && !target) continue;
+    if (target && entry.decision === "validated" && normalizeDefenseNsn(entry.nsn) !== target) continue;
     if (!DEFENSE_DECISIONS.includes(entry.decision as DefenseDecision)) continue;
     if (typeof entry.at !== "string" || Number.isNaN(Date.parse(entry.at))) continue;
     result.push({
-      nsn: normalizeDefenseNsn(entry.nsn)!, sourceId: entry.sourceId as DefensePartsSourceId,
+      nsn: normalizeDefenseNsn(entry.nsn)!, sourceId: entry.sourceId,
+      ...(target ? { requestedNsn: target } : {}),
       decision: entry.decision as DefenseDecision, at: entry.at,
     });
   }
@@ -133,13 +146,17 @@ export function readDefenseDecisions(storage: ReviewStorage, accountId: string |
 
 /** Ajoute une décision humaine à l'historique local (aucune écriture catalogue). */
 export function appendDefenseDecision(
-  storage: ReviewStorage, accountId: string | null | undefined, input: { nsn: string; sourceId: string; decision: string },
+  storage: ReviewStorage, accountId: string | null | undefined, input: { nsn: string; requestedNsn?: string; sourceId: string; decision: string },
   now: Date = new Date(),
 ): DefenseDecisionEntry[] | null {
   const account = defensePartsAccountKey(accountId);
   const nsn = normalizeDefenseNsn(input.nsn);
   if (!account || !nsn || !knownSource(input.sourceId) || !DEFENSE_DECISIONS.includes(input.decision as DefenseDecision)) return null;
+  const target = input.requestedNsn === undefined ? null : normalizeDefenseNsn(input.requestedNsn);
+  if (input.requestedNsn !== undefined && !target) return null;
+  if (target && target !== nsn && input.decision === "validated") return null;
   const entry: DefenseDecisionEntry = {
+    ...(target ? { requestedNsn: target } : {}),
     nsn, sourceId: input.sourceId, decision: input.decision as DefenseDecision, at: now.toISOString(),
   };
   const next = [entry, ...readDefenseDecisions(storage, account)].slice(0, MAX_HISTORY);
@@ -149,17 +166,14 @@ export function appendDefenseDecision(
 
 export type SourceLabelLocale = "fr" | "en" | "tr" | "ar" | "ru" | "uk";
 
-/**
- * Noms propres des bases : seuls les libellés traduisibles changent de langue.
- * « SIPRI Arms Transfers Database » reste tel quel dans les six langues.
- */
+/** Les sigles officiels sont conservés, les descriptions suivent la langue de travail. */
 export const DEFENSE_PARTS_SOURCE_LABELS: Record<SourceLabelLocale, Record<DefensePartsSourceId, string>> = {
-  fr: { sipri: "SIPRI Arms Transfers Database", eda: "Agence européenne de défense (EDA)", nspa: "NSPA · Otan (achats)" },
+  fr: { sipri: "SIPRI · Base des transferts d’armes", eda: "Agence européenne de défense (EDA)", nspa: "NSPA · Otan (achats)" },
   en: { sipri: "SIPRI Arms Transfers Database", eda: "European Defence Agency (EDA)", nspa: "NSPA · NATO (procurement)" },
-  tr: { sipri: "SIPRI Arms Transfers Database", eda: "Avrupa Savunma Ajansı (EDA)", nspa: "NSPA · NATO (satın alma)" },
-  ar: { sipri: "SIPRI Arms Transfers Database", eda: "وكالة الدفاع الأوروبية (EDA)", nspa: "NSPA · حلف الناتو (المشتريات)" },
-  ru: { sipri: "SIPRI Arms Transfers Database", eda: "Европейское оборонное агентство (EDA)", nspa: "NSPA · НАТО (закупки)" },
-  uk: { sipri: "SIPRI Arms Transfers Database", eda: "Європейське оборонне агентство (EDA)", nspa: "NSPA · НАТО (закупівлі)" },
+  tr: { sipri: "SIPRI · Silah transferleri veri tabanı", eda: "Avrupa Savunma Ajansı (EDA)", nspa: "NSPA · NATO (satın alma)" },
+  ar: { sipri: "SIPRI · قاعدة بيانات نقل الأسلحة", eda: "وكالة الدفاع الأوروبية (EDA)", nspa: "NSPA · حلف الناتو (المشتريات)" },
+  ru: { sipri: "SIPRI · База данных о поставках вооружений", eda: "Европейское оборонное агентство (EDA)", nspa: "NSPA · НАТО (закупки)" },
+  uk: { sipri: "SIPRI · База даних про постачання озброєнь", eda: "Європейське оборонне агентство (EDA)", nspa: "NSPA · НАТО (закупівлі)" },
 };
 
 export const DEFENSE_PARTS_REVIEW_LABELS: Record<SourceLabelLocale, Record<DefensePartsReviewState, string>> = {

@@ -266,7 +266,7 @@ export function adminDrawerTabTarget(length: number, position: number, backward:
   return undefined;
 }
 
-export function AdminShell({ children, readOnlyNotice = true }: { children: React.ReactNode; readOnlyNotice?: boolean }) {
+export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = false }: { children: React.ReactNode; readOnlyNotice?: boolean; lightWorkspace?: boolean }) {
   const { t, locale } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
@@ -454,7 +454,9 @@ export function AdminShell({ children, readOnlyNotice = true }: { children: Reac
             <span className="font-semibold">{t("adm.readOnly")}</span>{" — "}{t("adm.readOnlyHint")}
           </p>}
           <section id={pageContentId} ref={pageContent} tabIndex={-1} aria-labelledby={pageHeadingId}
-            className="min-h-[65vh] scroll-mt-24 rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5 lg:rounded-[1.35rem] lg:p-7">
+            className={lightWorkspace
+              ? "min-h-[65vh] scroll-mt-24 text-slate-900 focus-visible:outline-2 focus-visible:outline-brand"
+              : "min-h-[65vh] scroll-mt-24 rounded-2xl border border-slate-700/20 bg-ink p-3 shadow-[0_18px_55px_rgba(15,23,42,.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5 lg:rounded-[1.35rem] lg:p-7"}>
             {children}
           </section>
         </div>
