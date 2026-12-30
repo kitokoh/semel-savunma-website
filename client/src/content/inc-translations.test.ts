@@ -180,10 +180,11 @@ describe("INC_TRANSLATIONS uk (#132)", () => {
     }
   });
 
-  it("laisse intactes les 105 similitudes uk/ru légitimes", () => {
-    // Ces lignes portent le même texte en uk et en ru (formes communes) :
-    // elles ne doivent pas être « corrigées » en masse.
+  it("limite les désignations communes aux deux termes vérifiés", () => {
     const identiques = INC_TRANSLATIONS.filter((r) => r.uk.trim() === r.ru.trim());
-    expect(identiques).toHaveLength(105);
+    expect(identiques.map((r) => r.uk.trim()).sort()).toEqual([
+      "03796 ( Вилка, наконечник тяги )",
+      "20827 ( Комплект прокладок )",
+    ]);
   });
 });
