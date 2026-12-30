@@ -330,6 +330,23 @@ test("pièce jointe vérifiée : elle est reprise, puis l'envoi part avec elle",
   expect(after.find(n => n.type === "form")).toBeDefined();
 });
 
+test("deux fichiers homonymes : le deuxième bouton demande exactement la deuxième pièce", async () => {
+  mock.readState.data = { body: RECEIVED_BODY, reply: "client@exemple.test",
+    messageId: "<client-0007@exemple.test>", attachmentsLimited: false,
+    attachments: [0, 1].map(index => ({ index, name: "agenda.txt", size: 7,
+      mime: "text/plain" as const, sha256: (index ? "b" : "a").repeat(64) })) };
+  click(button(openReader(), "Transférer"));
+  const choices = render().filter(n => n.type === "button" && textOf(n).includes("Joindre au transfert"));
+  expect(choices).toHaveLength(2);
+  click(choices[1]);
+  expect(mock.download).toHaveBeenCalledWith(expect.objectContaining({
+    selected: expect.objectContaining({ index: 1, sha256: "b".repeat(64) }),
+  }));
+  await Promise.resolve();
+  expect(render().filter(n => n.type === "button" && textOf(n).includes("Joindre au transfert"))).toHaveLength(1);
+  expect(mock.drafts).toHaveLength(0);
+});
+
 test("pièce jointe absente : elle est signalée avant confirmation et l'envoi est bloqué", () => {
   mock.readState.data = { body: RECEIVED_BODY, reply: "client@exemple.test", messageId: "<client-0003@exemple.test>",
     attachments: [{ index: 0, name: "agenda.txt", size: 7, mime: "text/plain", sha256: "a".repeat(64) },

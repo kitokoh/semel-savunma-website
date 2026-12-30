@@ -19,7 +19,7 @@ import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { filterMailboxPage, MailboxPageFilter } from "./MailboxPageFilter";
 import { MailboxContacts } from "./MailboxContacts";
 import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
-import { attachmentErrorCode, type AttachmentIssue } from "@shared/mailboxAttachments";
+import { attachmentErrorCode, attachmentIssueForFiles, type AttachmentIssue } from "@shared/mailboxAttachments";
 
 const field = "input w-full border-paper/20 bg-ink text-paper";
 const plain = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
@@ -27,7 +27,7 @@ const primary = "btn btn--sm btn--primary disabled:opacity-40";
 const card = "min-w-0 rounded-xl border border-paper/15 bg-steel p-3 sm:p-4";
 type Account = "info" | "contact" | "resend";
 type Folder = "inbox" | "sent";
-type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[]; sourceId?:string; forwarded?:string[]; unavailable?:string[] };
+type Draft = { to:string; subject:string; body:string; nonce:string; messageId?:string; withSignature:boolean; signatureText:string; files:File[]; sourceId?:string; forwarded?:{index:number; file:File}[] };
 
 const actionStripCopy = {
   fr: { label: "Actions rapides", draft: "Brouillon en cours", sends: "Envois & erreurs", reminders: "Rappels", reviews: "Invitations aux avis", newsletter: "Newsletter" },
@@ -177,7 +177,6 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
     : { carried: [], unavailable: [], limited: false, pending: false };
   const forwardNotice = draft?.sourceId && !forwardState.pending ? forwardBlockReason(forwardState, forwardCopy[locale]) : "";
   const forwardBlocked = !!draft?.sourceId && forwardState.unavailable.length > 0;
-  const forwardFiles = draft ? draft.files.filter(file => !draft.forwarded?.includes(file.name)) : [];
   const forwardUnchecked = draft?.sourceId ? !read.data : false;
   function resetSuggestion() {
     setDraftLanguage(undefined);
@@ -280,10 +279,13 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   }
   // Une piece jointe du message d'origine est reprise avec le transfert
   // seulement si elle a ete lue et verifiee. Les autres sont signalees.
-  async function attachForwarded() {
+  async function attachForwarded(index: number) {
     if (!draft || remote || busy || preparingFiles.current || forwardBlocked || !draft.sourceId) return;
-    const file = forwardState.carried.find(entry => !draft.forwarded?.includes(entry.name));
+    if (draft.forwarded?.some(source => source.index === index)) return;
+    const file = forwardState.carried.find(entry => entry.index === index);
     if (!file || !file.sha256) return;
+    const issue = attachmentIssueForFiles([...draft.files, file]);
+    if (issue) { setAttachmentSelectionIssue(issue); return; }
     const origin = draft.nonce;
     preparingFiles.current = true;
     setAttachmentError(false);
@@ -308,8 +310,9 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
       const picked = new File([bytes], file.name, {type: file.mime as string});
       setAttachmentError(false);
       send.reset();
-      edit({...current, files: [...current.files, picked], forwarded: [...(current.forwarded ?? []), file.name]});
-      draftRef.current = undefined;
+      setAttachmentSelectionIssue(undefined);
+      edit({...current, nonce: crypto.randomUUID(), files: [...current.files, picked],
+        forwarded: [...(current.forwarded ?? []), { index: file.index, file: picked }]});
     } catch { setAttachmentError(true); }
     finally { preparingFiles.current = false; setEncodingFiles(false); }
   }
@@ -506,16 +509,16 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
               <ul className="mt-1 divide-y divide-paper/15">
                 {forwardState.carried.map(file=><li key={file.index} className="flex items-center justify-between gap-2 py-1">
                   <span className="min-w-0 truncate text-sm" dir="ltr">{file.name} · {Math.ceil(file.size/1024)} KiB</span>
-                  {draft.forwarded?.includes(file.name)
+                  {draft.forwarded?.some(source => source.index === file.index)
                     ? <span className="text-xs text-paper/70">{attachmentsText.selected}</span>
                     : <button type="button" className={plain} disabled={busy || forwardBlocked}
-                        onClick={()=>void attachForwarded()}>{u.forwardAttach}</button>}
+                        onClick={()=>void attachForwarded(file.index)}>{u.forwardAttach}</button>}
                 </li>)}
               </ul>
             </section>}
-          <MailboxAttachmentPicker files={forwardFiles} issue={attachmentSelectionIssue}
+          <MailboxAttachmentPicker files={draft.files} issue={attachmentSelectionIssue}
             onIssue={issue=>{setAttachmentSelectionIssue(issue);setAttachmentError(false);send.reset();}}
-            change={files=>{setAttachmentError(false);update({files:[...(draft.forwarded ?? []).map(name=>draft.files.find(f=>f.name===name)).filter((f):f is File=>!!f),...files]});}} />
+            change={files=>{setAttachmentError(false);update({files,forwarded:draft.forwarded?.filter(source => files.includes(source.file))});}} />
         </fieldset>
         {bodyToSend.length > 50000 && <p role="alert" className="text-amber-200">{u.tooLong}</p>}
         {encodingFiles && <p role="status" className="text-sm text-paper/75">{attachmentsText.preparing}</p>}
