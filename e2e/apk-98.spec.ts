@@ -3,7 +3,7 @@ import { expect, test } from "playwright/test";
 import { CONSENT_COOKIE, CONSENT_VERSION } from "../client/src/lib/cookieConsent";
 import { DICTIONARIES, LOCALES } from "../client/src/i18n/dictionary";
 
-const base = "http://127.0.0.1:5193";
+const base = "http://127.0.0.1:" + (process.env.SEMEL_E2E_PORT ?? "5193");
 const apk = "/api/mobile/client/latest.apk";
 const admin = "/api/admin/mobile/";
 const errors = {
