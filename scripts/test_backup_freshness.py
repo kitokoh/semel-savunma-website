@@ -172,6 +172,121 @@ class Freshness(unittest.TestCase):
         self.assertEqual(report["state"], "missing")
         self.assertEqual(len(calls), 4)
 
+    def test_stale_and_missing_exit_codes(self):
+        stale = freshness.summarize([row(OLD, "database"), row(NEW, "database")],
+                                    [row(OLD, "media")], NOW)
+        missing = freshness.summarize([], [], NOW)
+        self.assertEqual(stale["state"], "stale")
+        self.assertEqual(missing["state"], "missing")
+        for report in (stale, missing):
+            with patch.object(freshness, "inspect", return_value=report):
+                with patch.object(freshness.sys, "argv", ["check", "--database-repo", "fixture/database",
+                        "--media-repo", "fixture/media"]):
+                    with patch("builtins.print"):
+                        self.assertEqual(freshness.main(), 2)
+
+    def test_empty_archive_refuses_to_claim_a_pair(self):
+        # Both repositories list no snapshot at all: nothing to restore, not a fresh pair.
+        report = freshness.summarize([], [], NOW)
+        self.assertEqual(report["state"], "missing")
+        self.assertIsNone(report["last_pair_utc"])
+        self.assertIsNone(report["age_seconds"])
+        self.assertEqual(report["paired_utc_days_last_30"], 0)
+        # A snapshot whose path is empty, or points at another dataset, fails closed.
+        for paths in ([""], ["/opt/semel/backup/run.aBc12345/"],
+                      ["/opt/semel/backup/run.aBc12345/database/extra"]):
+            bad = {**row(NEW, "database"), "paths": paths}
+            with self.assertRaises(ValueError):
+                freshness.summarize([bad], [row(NEW, "media")], NOW)
+
+    def test_missing_proof_is_reported_and_never_silently_accepted(self):
+        # An expected pair needs both tag and staging directory.
+        with self.assertRaises(ValueError):
+            freshness.summarize([row(NEW, "database")], [row(NEW, "media")], NOW,
+                                expected_run="run.aBc12345")
+        # A proof that names another run is not the current pair.
+        report = freshness.summarize([row(NEW, "database")], [row(NEW, "media")], NOW,
+                                     expected_tag=NEW, expected_run="run.zBc12345")
+        self.assertFalse(report["expected_pair"])
+        # A proof that names an unknown tag is not the current pair either.
+        report = freshness.summarize([row(NEW, "database")], [row(NEW, "media")], NOW,
+                                     expected_tag=RECENT, expected_run="run.aBc12345")
+        self.assertFalse(report["expected_pair"])
+
+    def test_partial_failure_and_recovery(self):
+        partial = freshness.summarize([row(RECENT, "database"), row(NEW, "database")],
+                                      [row(RECENT, "media")], NOW)
+        self.assertEqual(partial["state"], "partial")
+        self.assertFalse(partial["expected_pair"] is True)
+        recovered = freshness.summarize([row(RECENT, "database"), row(NEW, "database")],
+                                        [row(RECENT, "media"), row(NEW, "media")], NOW,
+                                        expected_tag=NEW, expected_run="run.aBc12345")
+        self.assertEqual(recovered["state"], "fresh")
+        self.assertTrue(recovered["expected_pair"])
+        self.assertFalse(recovered["newer_unpaired"])
+        # A failed attempt that is later completed keeps counting one UTC day.
+        self.assertEqual(recovered["paired_utc_days_last_30"], 2)
+
+    def test_retry_on_the_same_tag_is_refused(self):
+        # A rerun cannot reuse an existing tag or staging directory.
+        for database, media in (
+            ([row(NEW, "database")] * 2, [row(NEW, "media")]),
+            ([row(NEW, "database")], [row(NEW, "media", "zBc12345")]),
+        ):
+            with self.assertRaises(ValueError):
+                freshness.summarize(database, media, NOW)
+
+    def test_cli_exit_codes_follow_state_and_expected_pair(self):
+        cases = (
+            ({"state": "fresh", "expected_pair": None}, (), 0),
+            ({"state": "stale", "expected_pair": None}, (), 2),
+            ({"state": "partial", "expected_pair": None}, (), 2),
+            ({"state": "missing", "expected_pair": None}, (), 2),
+            ({"state": "fresh", "expected_pair": True}, ("--expected-tag", NEW, "--expected-run", "run.aBc12345"), 0),
+            ({"state": "fresh", "expected_pair": False}, ("--expected-tag", NEW, "--expected-run", "run.aBc12345"), 2),
+            ({"state": "stale", "expected_pair": False}, ("--expected-tag", NEW, "--expected-run", "run.aBc12345"), 2),
+            ({"state": "unavailable", "expected_pair": None}, ("--expected-tag", NEW, "--expected-run", "run.aBc12345"), 1),
+        )
+        for report, extra, code in cases:
+            argv = ["check", "--database-repo", "fixture/database", "--media-repo", "fixture/media", *extra]
+            with patch.object(freshness, "inspect", return_value=report):
+                with patch.object(freshness.sys, "argv", argv):
+                    with patch("builtins.print"):
+                        self.assertEqual(freshness.main(), code, (report, extra))
+
+    def test_cli_never_leaks_private_paths_or_secrets(self):
+        secret = "rclone:semel-b2:private-bucket/database RESTIC_PASSWORD=synthetic-secret"
+        for side in (ValueError(secret), OSError(secret), subprocess.CalledProcessError(1, ["restic"], stderr=secret.encode())):
+            with patch.object(freshness, "inspect", side_effect=side):
+                with patch.object(freshness.sys, "argv", ["check", "--database-repo",
+                        "rclone:semel-b2:private-bucket/database",
+                        "--media-repo", "rclone:semel-b2:private-bucket/media"]):
+                    with patch("builtins.print") as emit:
+                        self.assertEqual(freshness.main(), 1)
+                        emitted = str(emit.call_args)
+                        self.assertEqual(json.loads(emit.call_args.args[0])["state"], "unavailable")
+                        for word in ("private-bucket", "synthetic-secret", "/opt/semel", "RESTIC_PASSWORD"):
+                            self.assertNotIn(word, emitted)
+
+    def test_temporary_fixture_directories_stay_fictive(self):
+        # Every fixture lives in a throwaway directory; nothing is read from the real staging root.
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            staging = root / "backup"
+            (staging / "run.aBc12345" / "database").mkdir(parents=True)
+            (staging / "run.aBc12345" / "media").mkdir(parents=True)
+            # Restic reports POSIX-style paths; the staging root stays a throwaway directory.
+            root_posix = staging.as_posix()
+            database = [{**row(NEW, "database"),
+                         "paths": [f"{root_posix}/run.aBc12345/database"]}]
+            media = [{**row(NEW, "media"),
+                      "paths": [f"{root_posix}/run.aBc12345/media"]}]
+            report = freshness.summarize(database, media, NOW, staging_root=root_posix,
+                                         expected_tag=NEW, expected_run="run.aBc12345")
+            self.assertEqual(report["state"], "fresh")
+            self.assertTrue(report["expected_pair"])
+            self.assertNotIn(str(root), json.dumps(report))
 
 if __name__ == "__main__":
     unittest.main()
