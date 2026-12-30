@@ -397,12 +397,14 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
             offerId: incomplete.offerId, actorId: admin, actorRole: "admin",
           });
           expect(blockedValidation.ok).toBe(false);
+          if (blockedValidation.ok) throw new Error("Un devis sans prix ne peut pas être validé.");
+          expect(blockedValidation.error).toMatch(/Prix unitaire manquant/);
           const blockedPublish = await flow.publishOfferValidated({
             offerId: incomplete.offerId, actorId: admin, validUntil: validity.slice(0,10),
           });
           expect(blockedPublish.ok).toBe(false);
           if (blockedPublish.ok) throw new Error("Un devis incomplet ne peut pas être publié.");
-          expect(blockedPublish.error).toMatch(/Prix unitaire manquant/);
+          expect(blockedPublish.error).toMatch(/doit être validée par un rôle habilité/);
           // The same draft remains editable. The completed revision may be
           // validated and published once every line has a positive unit price.
           const offer = await flow.saveOfferDraft({
