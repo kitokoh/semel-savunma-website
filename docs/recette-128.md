@@ -118,6 +118,44 @@ cookie réel de navigateur (`HttpOnly`, `Secure`, `SameSite`), ni sur la VDS.
   est évaluée avant la garde « super-administrateur ». Dans les deux cas aucune
   écriture n'a lieu (`setUserRole` n'est pas appelé), mais le code d'erreur ne
   correspond pas à l'intention du code. À corriger dans un lot serveur.
+
+### Constat `BAD_REQUEST` sur `admin.setUserRole` (détail vérifié)
+
+Source : `server/routers.ts`, procédure `admin.setUserRole` (≈ l. 1607) et
+`server/permissions.ts` (`superAdminProcedure`, `isSuperAdmin`). Preuve :
+`server/droits-roles.test.ts`, test « le super-administrateur ne peut pas être
+rétrogradé, ni le dernier admin », avec `SUPER_ADMIN_ID = "root-1"`.
+
+Ordre réel des contrôles dans la mutation, tel que le code les enchaîne :
+
+1. `superAdminProcedure` (`permissions.ts`) : `isSuperAdmin(ctx.user.id)` —
+   l'appelant doit être le super-administrateur, sinon `FORBIDDEN` ;
+2. `if (isSuperAdmin(input.id)) throw new TRPCError({ code: "FORBIDDEN" })` —
+   la cible super-administrateur, qui devrait répondre `FORBIDDEN` ;
+3. seulement ensuite `countAdmins()` + lecture de la ligne `users` de la cible
+   (`if (target?.role === "admin" && n <= 1)`), qui répond
+   `BAD_REQUEST` avec « Impossible de retirer le dernier administrateur. » ;
+4. `setUserRole`, `writeAudit`, `journalActivity`.
+
+Le contrôle 3 est évalué avant le contrôle 2 : quand la cible est le
+super-administrateur et que `countAdmins() <= 1`, la requête part sur
+`BAD_REQUEST` alors que le code voulait `FORBIDDEN`. Conséquence observée par
+le test : `admin.setUserRole({ id: "root-1", role: "user" })` renvoie
+`BAD_REQUEST`, et `setUserRole` n'est pas appelé (aucune écriture, aucune ligne
+d'audit, aucun événement d'activité). Le même appel sur la cible
+`22222222-2222-4222-8222-222222222222` (compteur à 1) renvoie `BAD_REQUEST`
+lui aussi, ce qui est le comportement voulu pour la garde « dernier
+administrateur ».
+
+Ce que ce constat ne change pas : aucune donnée n'est écrite dans les deux cas
+(`dbMocks.setUserRole` non appelé, vérifié par le test), et un appelant qui
+n'est pas le super-administrateur reste refusé en `FORBIDDEN` par
+`superAdminProcedure` avant tout le reste. Le défaut est donc un code d'erreur
+et un message trompeurs pour un seul cas (cible super-administrateur, dernier
+administrateur), pas une ouverture de droit. Correction à porter dans un lot
+serveur : évaluer `isSuperAdmin(input.id)` avant la garde « dernier
+administrateur », ou tester la cible super-administrateur en premier.
+
 - Les procédures d'appareil vivent sous `auth.registerPushDevice` (routers.ts
   l. 140) et non à la racine du routeur.
 
