@@ -140,8 +140,20 @@ ensuite confirmer.
 - `server/services/fcm-routing.test.ts`, `server/client-push.test.ts`,
   `server/services/fcm-send.test.ts` — relancés verts (24 cas sur les deux
   premiers, le troisième inclus dans la suite FCM).
-- `mobile/test/client_inbox_test.dart` (`flutter test`) — **non exécuté ici** :
-  `flutter` n'est pas disponible dans cette session (même blocage que #79).
+- `mobile/test/fcm_session_75_test.dart` — **nouveau, 7 cas verts** (voir ci-dessous) :
+  couvre le changement de compte au niveau du code Dart de l'application
+  (`PushNotifications.bind` / `unbind`, message courant vidé, aucun acquittement
+  sous le second compte, FID mémorisé non réinscrit tant que `bind` n'a pas
+  abouti).
+- `mobile/test/client_inbox_test.dart` — **exécuté et vert (4 cas)** : la
+  boîte de réception cliente (annonce, consentement, ouverture du dossier ou
+  du produit) reste conforme.
+
+Limite de la suite Dart : sous `flutter test`, `Platform.isAndroid` est faux et
+`PushNotifications.bind` sort dès sa première ligne. Aucun cas de ce fichier ne
+peut donc parcourir l'inscription réelle, la permission ou la réception : ils
+verrouillent le retrait côté serveur et l'absence d'acquittement sous un autre
+compte. La réception réelle reste à mesurer sur les deux appareils autorisés.
 
 ## Commandes exécutées
 
@@ -151,11 +163,24 @@ cd D:/Codex-Semel/qa-75-fcm-devices
 # retirée ensuite (aucun fichier du worktree n'est modifié).
 node node_modules/vitest/vitest.mjs run server/services/fcm-identity.test.ts
 node node_modules/vitest/vitest.mjs run server/services/fcm-routing.test.ts server/client-push.test.ts
+
+# Suite Dart (SDK Flutter 3.50.2 / Dart 3.14.2 du poste), hors ligne :
+# flutter.bat échoue (pwsh absent), le test passe par le snapshot du SDK.
+cd mobile
+"C:/Users/hp/Documents/Codex/tools/flutter/bin/cache/dart-sdk/bin/dart.exe" \
+  --packages="C:/Users/hp/Documents/Codex/tools/flutter/packages/flutter_tools/.dart_tool/package_config.json" \
+  "C:/Users/hp/Documents/Codex/tools/flutter/bin/cache/flutter_tools.snapshot" \
+  test --no-pub test/fcm_session_75_test.dart test/client_inbox_test.dart
 ```
 
 Résultats : `fcm-identity.test.ts` 6/6 verts ; `fcm-routing.test.ts` +
-`client-push.test.ts` 24/24 verts. Aucun serveur, aucun réseau : `outboundFetch`
-et le stockage sont simulés.
+`client-push.test.ts` 24/24 verts ; `fcm_session_75_test.dart` 7/7 verts ;
+`client_inbox_test.dart` 4/4 verts. Aucun serveur, aucun réseau :
+`outboundFetch`, le stockage et Firebase/FCM (doubles de test) sont simulés.
+
+Aucun appareil Android n'a été utilisé dans cette session : la réception et
+l'ouverture au premier plan, en arrière-plan et après fermeture restent **non
+mesurées**, et la livraison réelle n'est pas déclarée validée.
 
 ## Anonymisation
 
