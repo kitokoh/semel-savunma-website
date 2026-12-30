@@ -11,7 +11,7 @@ sans secret, sans compte réel.** Aucun envoi, aucune remise, aucun déploiement
 | Signature en texte brut par boîte (`info`, `contact`) | Implémentée | `client/src/pages/admin/MailboxSignature.tsx`, `shared/mailboxSignatures.ts`, `server/mailbox.ts` (`signatureGet` / `signatureSave`), tests ci-dessous |
 | Image ou logo dans la signature | **Non activée** | La signature est un texte de 1 200 caractères maximum, rendu en texte (`whitespace-pre-wrap`), sans balise. `docs/architecture/mailbox-signatures.md` : les signatures HTML avec logo/images ne sont pas activées tant que la passerelle SMTP VDS ne fait pas un assainissement HTML strict et un envoi `multipart/HTML` vérifié dans les clients cibles. |
 | Réponse (Re:) | Implémentée | `AdminMailbox.tsx` : bouton « Répondre » du lecteur, `compose(true)`, en-têtes `In-Reply-To` / `References` |
-| Transfert | **Non proposé par le composeur** | Aucun bouton ni action de transfert dans `AdminMailbox.tsx`. La règle de signature d'un corps transféré est vérifiée sur le texte, pas par un parcours d'interface. |
+| Transfert | Implémenté (bouton « Transférer » du lecteur, boîte locale) | `AdminMailbox.tsx` : `compose("forward")` reprend le corps reçu, préfixe l'objet `Fwd: `, laisse le destinataire vide et garde la signature de la boîte qui transfère |
 | Signature HTML dangereuse | Refusée comme balise, conservée comme texte | `normalizeMailboxSignature` refuse les caractères de contrôle ; le rendu React échappe les chevrons (`&lt;img …`), le corps envoyé reste `text/plain` (le pont Python n'émet pas de partie HTML) |
 | Texte de secours | Implémenté | « Signature non incluse », « Aucune signature », « Signature du compte », « Signature du navigateur », message d'erreur sur texte invalide |
 
@@ -51,7 +51,7 @@ et les sous-panneaux sont des doubles. Le rendu passe par un harnais minimal
 | Brouillon | L'aperçu du texte envoyé porte la signature de la boîte, jamais celle de l'autre boîte |
 | Réponse depuis Contact | Ouvrir un message reçu sur Contact puis « Répondre » produit un brouillon avec la signature Contact (« Signature incluse »), sans trace d'Info ; décocher « Inclure la signature » retire la signature du texte envoyé sans toucher la préférence globale |
 | Brouillon neuf | « Nouveau message », destinataire, objet, corps puis « Envoyer » : l'envoi reçoit `account:"info"`, le destinataire, l'objet et le corps exact `Bonjour…\n\n-- \n<signature Info>` |
-| Transfert | Règle vérifiée sur le corps transféré : le texte d'origine reste intact, la signature ajoutée est celle de la boîte qui transfère |
+| Transfert depuis Contact | « Transférer » ouvre un brouillon dont l'objet est `Fwd: Catalogue pieces`, le destinataire vide, le corps reçu repris, et la signature de Contact (jamais celle d'Info) |
 
 ### Suites existantes, non modifiées
 
@@ -85,8 +85,10 @@ lancé à la fois.
 
 1. **Image ou logo dans la signature** : non activés. Aucun parcours
    « signature avec image » n'est testé parce que le produit ne le propose pas.
-2. **Transfert** : le composeur n'a pas d'action de transfert. La règle de
-   signature est vérifiée sur le corps transféré, pas par un clic.
+2. **Transfert** : le bouton du lecteur est couvert par les tests, mais il n'est
+   proposé que sur la boîte locale (pas sur la boîte Resend, qui n'a pas de
+   lecture locale). Le message transféré est repris tel quel dans le corps : ni
+   les pièces jointes ni l'en-tête d'origine ne sont recopiés.
 3. **Rendu réel dans un navigateur** : aucun DOM de test ni navigateur n'est
    utilisé. Le harnais remonte les composants réactifs réels, mais ne vérifie
    ni le focus, ni le clavier, ni la lecture d'écran, ni les styles.

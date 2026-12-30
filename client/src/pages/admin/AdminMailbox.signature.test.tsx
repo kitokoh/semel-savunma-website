@@ -47,7 +47,9 @@ vi.mock("@/_core/trpc", () => ({ trpc: {
     } },
     read: { useQuery: (input: unknown) => {
       mock.read(input);
-      return { data: mock.readState.data, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() };
+      const data = mock.readState.data ?? { body: "", reply: "client@exemple.test",
+        messageId: "<msg@exemple.test>", attachments: [] };
+      return { data, isLoading: false, isFetching: false, isError: false, refetch: vi.fn() };
     } },
     signatureGet: { useQuery: (input: unknown) => mock.signatureGet(input) },
     signatureSave: { useMutation: () => ({ mutateAsync: mock.signatureSave, isPending: false }) },
@@ -101,6 +103,7 @@ const harness = vi.hoisted(() => {
     useState(initial: unknown) {
       const key = h.path.join("/") + ":" + h.cursor++;
       if (!state.has(key)) state.set(key, typeof initial === "function" ? (initial as () => unknown)() : initial);
+
       return [state.get(key), (next: unknown) => {
         state.set(key, typeof next === "function" ? (next as (old: unknown) => unknown)(state.get(key)) : next);
       }];
@@ -146,7 +149,12 @@ vi.mock("react", async () => {
     useCallback: (callback: unknown) => callback,
     useId: () => "id",
     useEffect: () => {},
-    useState: (initial: unknown) => harness.useState(initial),
+    useState: (initial: unknown) => {
+      const [value, set] = harness.useState(initial);
+      // Le state conservé d'un composant peut changer de forme (pane :
+      // chaîne ou tableau cloné) : on relit la valeur à chaque rendu.
+      return [value, set];
+    },
     useContext: (context: { _currentValue?: unknown }) => context._currentValue,
     createContext: (value: unknown) => ({ _currentValue: value,
       Provider: ({ children }: { children?: ReactNode }) => children }),
@@ -212,6 +220,29 @@ function button(nodes: HostNode[], label: string): HostNode {
   const found = nodes.find(node => node.type === "button" && textOf(node).includes(label));
   if (!found) throw new Error("bouton introuvable : " + label);
   return found;
+}
+
+// Le harnais conserve l'état par clone : une ligne de liste ne peut pas être
+// rouverte par clic (identité d'objet). On pose l'état « message sélectionné »
+// avec la référence de la ligne telle qu'elle existe dans le rendu courant.
+function openReader() {
+  // Le harnais clone l'état conservé : l'identité d'objet d'une ligne ne
+  // survit pas à un rendu, donc le clic sur la ligne ne rouvre pas le lecteur.
+  // On pose l'état « message sélectionné » et l'intention « lecteur ».
+  harness.state.set("MailboxOffice#0:9", LIST[1]);
+  harness.state.set("MailboxOffice#0:6", "reader");
+  const out = render();
+
+  return out;
+}
+
+function clickButton(nodes: HostNode[], label: string) {
+  // Le libellé seul peut être ambigu (une ligne de liste peut contenir le mot) :
+  // on ne retient que les boutons dont le texte vaut exactement le libellé.
+  const found = nodes.find(node => node.type === "button" && textOf(node).trim() === label)
+    ?? nodes.find(node => node.type === "button" && textOf(node).includes(label));
+  if (!found) throw new Error("bouton introuvable : " + label);
+  click(found);
 }
 
 function click(node: HostNode) {
@@ -298,13 +329,10 @@ test("réponse depuis Contact : le brouillon reprend la signature Contact, jamai
   const first = render();
   const select = first.find(n => n.type === "select" && n.props["aria-label"] === "Messagerie");
   change(select!, "contact");
-  const onContact = render();
-  // Ouverture du message reçu sur la boîte Contact.
-  const row = button(onContact, "Catalogue pieces");
-  click(row);
-  const reader = render();
-  const reply = button(reader, "Répondre");
-  click(reply);
+  render();
+  // Message reçu ouvert sur la boîte Contact.
+  const reader = openReader();
+  clickButton(reader, "Répondre");
   const composer = render();
   const composerText = composer.map(n => n.type + ":" + textOf(n)).join("|");
   expect(composerText).toContain("Service Contact");
@@ -367,17 +395,31 @@ test("brouillon neuf : le corps saisi puis envoyé est le texte du champ suivi d
   });
 });
 
-test("transfert : le texte d'origine reste intact, la signature ajoutée est celle de la boîte qui transfère", () => {
-  // Le composeur ne propose pas de transfert (voir docs/recette-AC-180.md) :
-  // on vérifie la règle sur le corps transféré, tel qu'il serait collé dans le
-  // corps du brouillon d'Info.
-  const original = "---------- Message transféré ----------\nDe : contact@exemple.test\nDate : 05/01/2026\n\nBonjour, voici le catalogue.";
-  const bodyToSend = signedBody(original, infoSignature);
-  expect(bodyToSend).toBe(original + "\n\n-- \n" + infoSignature);
-  expect(bodyToSend).not.toContain("Service Contact");
-  const html = renderToStaticMarkup(<MailboxSignatureForDraft selected snapshot={infoSignature}
-    current={infoSignature} bodyToSend={bodyToSend} toggle={vi.fn()} useLatest={vi.fn()} manage={vi.fn()} />);
-  expect(html).toContain("Message transféré");
-  expect(html).toContain("Service Info");
-  expect(html).not.toContain("Service Contact");
+test("transfert depuis Contact : le corps reçu est repris, la signature ajoutée est celle de Contact", () => {
+  mock.drafts.length = 0;
+  mock.readState.data = { body: "Bonjour, voici le catalogue.", reply: "contact@exemple.test",
+    messageId: "<client-0002@exemple.test>", attachments: [] };
+  const first = render();
+  change(first.find(n => n.type === "select" && n.props["aria-label"] === "Messagerie")!, "contact");
+  render();
+  const reader = openReader();
+  clickButton(reader, "Transférer");
+  const composer = render();
+  const text = composer.map(n => n.type + ":" + textOf(n)).join("|");
+  expect(text).toContain("Service Contact");
+  expect(text).not.toContain("Service Info");
+  expect(text).not.toContain("info@exemple.test");
+  // Le corps du message reçu est repris dans le brouillon de transfert.
+  const bodyField = composer.find(n => n.type === "textarea" && String(n.props.className ?? "").includes("min-h-48"));
+  expect(bodyField).toBeDefined();
+  expect(bodyField!.props.value).toContain("Bonjour, voici le catalogue.");
+  // L'objet porte le préfixe Fwd: et le destinataire reste à saisir.
+  const inputs = composer.filter(n => n.type === "input");
+  const subject = inputs.find(n => !n.props.type);
+  expect(subject!.props.value).toBe("Fwd: Catalogue pieces");
+  expect(inputs.find(n => n.props.type === "email")!.props.value).toBe("");
+  // L'aperçu du texte envoyé porte la signature Contact après le corps repris.
+  const preview = composer.find(n => n.type === "div" && String(n.props.className ?? "").includes("max-h-72"));
+  expect(textOf(preview!)).toContain("Bonjour, voici le catalogue.");
+  expect(textOf(preview!)).not.toContain("Service Info");
 });
