@@ -17,7 +17,7 @@ void main() {
       const offer = {
         'kind': 'order_step',
         'step': 'offer',
-        'orderId': 'second',
+        'dossierId': 'second',
       };
       tap.recordTap(offer, 'message');
       expect(tap.consume(mine), 'second');
@@ -47,6 +47,36 @@ void main() {
     }
     tap.recordTap({'kind': 'order_step', 'orderId': 'first'}, null);
     expect(tap.consume([...mine, mine.first]), isNull);
+  });
+
+  test('a dossier target is never matched against an order id', () {
+    final tap = DossierNotification();
+    // Un événement d'offre porte le dossier ; `delivery` est l'id de la
+    // commande du dossier `second`, pas un dossier.
+    tap.recordTap({'kind': 'order_step', 'dossierId': 'delivery'}, 'm1');
+    expect(tap.consume(mine), isNull);
+    // Et un identifiant de dossier n'est pas cherché dans les commandes.
+    tap.recordTap({'kind': 'order_step', 'dossierId': 'first'}, 'm2');
+    expect(tap.consume(mine), 'first');
+  });
+
+  test('an order target is never matched against a dossier id', () {
+    final tap = DossierNotification();
+    // Facture de la commande `first` : `first` est un id de dossier, pas une
+    // commande. Aucun dossier ne doit s'ouvrir par coïncidence.
+    tap.recordTap({'kind': 'order_invoice', 'orderId': 'first'}, 'm1');
+    expect(tap.consume(mine), isNull);
+    tap.recordTap({'kind': 'order_invoice', 'orderId': 'delivery'}, 'm2');
+    expect(tap.consume(mine), 'second');
+  });
+
+  test('a message carrying both ids prefers the order target', () {
+    final tap = DossierNotification();
+    tap.recordTap(
+      {'kind': 'order_step', 'orderId': 'delivery', 'dossierId': 'first'},
+      'm1',
+    );
+    expect(tap.consume(mine), 'second');
   });
 
   test('logout or an empty session drops a pending cold start tap', () {
