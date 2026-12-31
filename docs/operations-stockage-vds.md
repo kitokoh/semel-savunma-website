@@ -41,14 +41,24 @@ de livraison pour contourner une alerte.
 
 ## Estimer l’espace des APK
 
-Le diagnostic chiffré de capacité en mode `storage_breakdown` lit les
-métadonnées des fichiers. `apk` mesure le répertoire entier. `pairs`
-compte les paires Stock et Client non vides, sans liens ni partage
-d’inode, sur le même disque. `older` et `older_bytes` donnent le
-nombre et l’espace alloué des paires de plus de 72 heures, après
-exclusion de la paire active et des deux autres paires les plus récentes.
-Les liens actifs doivent viser la même révision. Si ces conditions ne
-peuvent pas être vérifiées, `pairs=unknown` remplace les estimations.
+Le diagnostic chiffré de capacité en mode `storage_breakdown` publie un
+rapport scellé au format `storage-v3`, limité aux métadonnées et sans nom
+de fichier ni identifiant de version :
+
+- `free` : espace disponible en octets sur le disque Docker, après
+  vérification que `/var/lib/docker` est un répertoire réel non lié ;
+- `docker_df` : répartition `docker system df` (type d’objet et part
+  récupérable), filtrée et bornée en longueur ;
+- `release_sizes` : les trois plus gros répertoires de version SEMEL,
+  identifiés par leur nom de révision de 40 caractères hexadécimaux ;
+- `mounts` : points de montage sous `/opt/semel`, caractères filtrés.
+
+Un résultat incomplet ou hors bornes fait échouer le rapport plutôt que
+de produire une estimation approximative. Le détail par paire d’APK
+(`pairs`, `older`, `older_bytes`) n’est plus émis par ce format : il
+n’était pas vérifiable sans les liens actifs, et le plan de rétention
+`scripts/plan-semel-retention.py` le recalcule, en lecture seule, à
+partir des preuves et des liens contrôlés.
 
 Le rapport ne contient aucun nom de fichier ni identifiant de version.
 La date d’un fichier ne prouve ni sa signature ni sa disponibilité dans
