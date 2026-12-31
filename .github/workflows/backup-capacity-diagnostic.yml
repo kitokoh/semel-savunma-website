@@ -118,7 +118,7 @@ jobs:
           db="$(docker ps --no-trunc -q --filter 'label=com.docker.compose.project=semel' --filter 'label=com.docker.compose.service=db')"
           [[ "$db" =~ ^[0-9a-f]{64}$ ]]
           [[ "$(docker inspect --format '{{.State.Health.Status}}' "$db")" == healthy ]]
-          # Health mode never transmits SQL errors, provider messages, identifiers or file names.
+          # Health diagnostic never transmits SQL errors, provider messages, identifiers or file names.
           if [[ "${3:?}" == true ]]; then
             flags="$(timeout 12s docker exec -i "$db" sh -ec '
               export PGCONNECT_TIMEOUT=4
@@ -187,6 +187,58 @@ jobs:
 
           print("run=" + classify("last-run.log"))
           print("maintenance=" + classify("maintenance.log"))
+          def probe():
+              # Only test the two existing repository configurations. Never initialize, upload or prune.
+              import subprocess
+              from pathlib import Path
+              root = Path("/opt/semel/backup")
+              kit = (root / "active").resolve(strict=True)
+              if not re.fullmatch(r"/opt/semel/backup/kit\.[A-Za-z0-9]{8}", str(kit)):
+                  return "kit"
+              for f in ("config.sh", "rclone.conf", "restic-password"):
+                  st = (root / f).lstat()
+                  if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077:
+                      return "permissions"
+              config = (root / "config.sh").read_text()
+              bucket, = re.findall(r"^B2_BACKUP_BUCKET=(semel-savunma-archives-[a-f0-9]{6})$", config, re.M)
+              if "B2_CAPS_CONFIRMED=1" not in config.splitlines():
+                  return "caps"
+              env = dict(PATH=str(kit / "bin")+":/usr/bin:/bin", HOME=os.environ["HOME"], LC_ALL="C",
+                         RCLONE_CONFIG=str(root / "rclone.conf"), RESTIC_PASSWORD_FILE=str(root / "restic-password"))
+              if "SEMEL_B2_CONSOLE_ID" in config:
+                  env["SEMEL_B2_CONSOLE_ID"], = re.findall(r"^export SEMEL_B2_CONSOLE_ID=([0-9a-f]{24})$", config, re.M)
+              def run(*args):
+                  return subprocess.run(args, env=env, capture_output=True, timeout=9, stdin=subprocess.DEVNULL)
+              if run("python3", "-I", str(kit / "check-b2-private.py"), bucket).returncode:
+                  return "privacy"
+              for dataset in ("database", "media"):
+                  remote = "semel-b2:" + bucket + "/" + dataset
+                  result = run("restic", "--no-cache", "-r", "rclone:"+remote, "cat", "config")
+                  if not result.returncode:
+                      continue
+                  direct = run("rclone", "cat", remote+"/config", "--count", "1", "--retries", "1",
+                               "--low-level-retries", "1", "--timeout", "5s")
+                  detail = (direct.stderr + b"\n" + result.stderr).lower()
+                  codes = [
+                      ("limit", rb"cap exceeded|cap_exceeded|exceeded.*cap|quota|limit reached|billing|payment required"),
+                      ("auth", rb"unauthorized|auth_token|forbidden|\b40[13]\b"),
+                      ("absent", rb"not found|does not exist|\b404\b"),
+                      ("network", rb"dns|lookup |timeout|reset by peer|handshake|certificate"),
+                      ("unavailable", rb"service unavailable|server error|\b50[0234]\b"),
+                      ("password", rb"wrong password|no key found"),
+                      ("temp", rb"permission denied|no space|read-only file system"),
+                      ("broken", rb"corrupt|invalid character|invalid data|unexpected eof"),
+                      ("transport", rb"unable to start|broken pipe|bad response|protocol error|connection refused"),
+                  ]
+                  why = next((key for key, pattern in codes if re.search(pattern, detail)), "unknown")
+                  return dataset + ("direct" if direct.returncode else "restic") + why
+              return "readable"
+
+          try:
+              status = probe()
+          except Exception:
+              status = "indeterminate"
+          print("probe=" + status)
           PY
             } | seal_report
             [[ "$(release)" == "$active" ]]
