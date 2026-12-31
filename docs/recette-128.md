@@ -127,11 +127,19 @@ après lecture du compteur. Les trois cas doivent laisser les rôles inchangés.
 
 ## 6. Ce qui n'a pas été testé
 
-- Le comportement réel du navigateur (cookie `HttpOnly`, `Secure`, `SameSite`)
-  et la révocation d'un jeton déjà émis : à faire sur la VDS, marqué à part.
-- Les écrans d'administration sur appareil (recette visuelle).
-- Le menu n'est pas couvert par un test automatisé : seule l'autorisation API
-  l'est (voir `docs/qa-128-role-boundaries.md`, « Menu »).
+- Les écrans web ont maintenant été contrôlés en navigateur local sur les sept
+  comptes de recette, en français à 360 et 1440 px : un Super Admin voit les
+  57 lignes et les sept contrôles de rôle actifs, un administrateur ordinaire
+  voit ses 33 lignes sans contrôle actif, et les cinq autres comptes voient le
+  refus d'accès sans table ni sélecteur. Les appels de privilèges donnent 200
+  pour les deux admins et 403 pour les cinq autres. La déconnexion de chacun
+  révoque son accès aux privilèges. Aucun compte distant n'a été utilisé.
+- Les attributs réels du cookie (`HttpOnly`, `Secure`, `SameSite`) restent à
+  observer sur le domaine de recette. La migration 0139 n'est pas encore sur la
+  VDS : sa révocation réelle à distance sera contrôlée après une publication
+  expressément autorisée.
+- Cette vérification est web, pas une recette sur téléphone. Les droits
+  d'inventaire sur Stock et les parcours des appareils restent distincts.
 
 ## 7. Commandes
 
@@ -169,22 +177,34 @@ migration n'a encore été possible.
 
 ## 9. Blocages
 
-Il reste à vérifier après une publication autorisée le comportement de
-révocation sur le serveur distant, les attributs réels des cookies dans le
-navigateur et les différents écrans avec les quatre profils.
+Il reste à vérifier après une publication autorisée la migration et la
+révocation sur le serveur distant ainsi que les attributs réels des cookies.
+La matrice web des sept comptes locaux a réussi ; la recette de Stock sur
+téléphone demeure séparée.
 
 ## 10. Limites de la recette (à lire avant de conclure)
 
 - **Révocation** : le test PostgreSQL isolé valide désormais des jetons réellement
 émis et une révocation persistante. La table `auth_sessions` n'est pas encore
 installée en production, et aucun jeton du VDS n'a été testé après son activation.
-- **Cookies** : le comportement réel du navigateur (`HttpOnly`, `Secure`,
-`SameSite`, expiration) n'est pas observé ; il n'est pas testé ici.
-- **Menu** : aucun test automatisé ne couvre l'interface ; la matrice repose sur
-les procédures tRPC. Une recette visuelle manuelle reste à faire.
+- **Cookies** : la recette locale confirme la révocation après déconnexion,
+  mais les attributs de cookie (`HttpOnly`, `Secure`, `SameSite`, expiration)
+  restent à observer sur l'hôte distant.
+- **Menu** : la page utilisateur a été ouverte dans le navigateur local avec
+  les sept comptes et deux tailles d'écran. La recette API et les contrôles de
+  rôle ne remplacent pas la vérification sur le domaine après migration.
 - **Rôles magasin** : la navigation d'administration ne distingue pas `viewer`,
 `operator` et `manager` ; seule l'API restreint.
-- **Données** : uniquement des données fictives (`*.test`), aucune base réelle,
-aucun compte réel, aucun secret.
+- **Données** : l'intégration PostgreSQL n'utilise que des comptes fictifs
+  (`*.test`). La recette navigateur utilise les comptes locaux du fichier privé ;
+  aucun identifiant ni résultat nominatif n'est ajouté à ce document.
 - **Périmètre** : seules les sessions de l'application ont été corrigées ;
 les essais sur les appareils et le VDS restent à effectuer après publication.
+
+## 11. CI de la révision bf33cf5e
+
+Le workflow GitHub Actions 52989211589 a terminé avec succès : suite web/API,
+validation et répétition de migrations, compilation des APK Android et
+compilation des applications iOS sans signature. Les étapes de signature,
+release et déploiement ont été ignorées. Aucun déploiement n'a été lancé.
+https://github.com/kitokoh/semel-savunma-website/actions/runs/52989211589
