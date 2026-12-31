@@ -20,7 +20,7 @@ export type Vehicle = typeof VEHICLES[number];
 const vehicle = z.enum(VEHICLES.map(v => v.id));
 export const DISPLAY_KEY = "showcase.vehicles";
 export const displaySchema = z.strictObject({
-  mode: z.enum(["classic", "interactive", "both"]),
+  mode: z.enum(["classic", "interactive", "both", "stacked"]),
   featured: vehicle,
   enabled: z.array(vehicle).max(VEHICLES.length).refine(ids => new Set(ids).size === ids.length),
 });

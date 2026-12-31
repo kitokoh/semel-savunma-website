@@ -120,6 +120,12 @@ export default function Home() {
         </div>
       </section>}
 
+      {config.mode === "stacked" && (
+        <div id="vehicle-focus" className="scroll-mt-24 border-b border-hairline">
+          <VehicleExplorer key={heroModel.id} vehicle={heroModel}/>
+        </div>
+      )}
+
       {/* ── POSITIONING ── */}
       <section className="border-b border-hairline bg-paper-2 py-16 md:py-24">
         <div className="wrap">

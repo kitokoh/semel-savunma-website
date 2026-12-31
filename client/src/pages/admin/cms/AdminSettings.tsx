@@ -42,12 +42,12 @@ const GROUP_LABELS: Record<string, string> = {
 
 
 const viewText = {
-  fr:["Véhicules interactifs","Accueil classique","Vue éclatée","Les deux au choix","Véhicule à la une","Activer aussi sur les pages et catégories sélectionnées","Enregistrer la présentation","Présentation enregistrée","Enregistrement impossible. Réessayez.","Aperçu interactif"],
-  en:["Interactive vehicles","Classic home","Exploded view","Let visitors switch","Featured vehicle","Also enable on selected pages and categories","Save display","Display saved","Could not save. Try again.","Interactive preview"],
-  tr:["Etkileşimli araçlar","Klasik ana sayfa","Patlatılmış görünüm","Ziyaretçi seçsin","Öne çıkan araç","Seçilen sayfa ve kategorilerde de etkinleştir","Görünümü kaydet","Görünüm kaydedildi","Kaydedilemedi. Tekrar deneyin.","Etkileşimli önizleme"],
-  ru:["Интерактивная техника","Обычная главная","Разнесённый вид","Оба варианта","Главная модель","Включить для выбранных страниц и категорий","Сохранить вид","Вид сохранён","Ошибка. Повторите попытку.","Предпросмотр"],
-  uk:["Інтерактивна техніка","Звичайна головна","Рознесений вигляд","Обидва варіанти","Головна модель","Увімкнути для вибраних сторінок і категорій","Зберегти вигляд","Вигляд збережено","Помилка. Спробуйте ще раз.","Попередній перегляд"],
-  ar:["المركبات التفاعلية","الرئيسية التقليدية","عرض تفكيكي","يختار الزائر","المركبة الرئيسية","التفعيل أيضًا على الصفحات والفئات المحددة","حفظ العرض","تم حفظ العرض","تعذر الحفظ. أعد المحاولة.","معاينة تفاعلية"],
+  fr:["Véhicules interactifs","Accueil classique","Vue éclatée","Les deux au choix","Véhicule à la une","Activer aussi sur les pages et catégories sélectionnées","Enregistrer la présentation","Présentation enregistrée","Enregistrement impossible. Réessayez.","Aperçu interactif","Les deux à la suite"],
+  en:["Interactive vehicles","Classic home","Exploded view","Let visitors switch","Featured vehicle","Also enable on selected pages and categories","Save display","Display saved","Could not save. Try again.","Interactive preview","Show both in sequence"],
+  tr:["Etkileşimli araçlar","Klasik ana sayfa","Patlatılmış görünüm","Ziyaretçi seçsin","Öne çıkan araç","Seçilen sayfa ve kategorilerde de etkinleştir","Görünümü kaydet","Görünüm kaydedildi","Kaydedilemedi. Tekrar deneyin.","Etkileşimli önizleme","İkisini alt alta göster"],
+  ru:["Интерактивная техника","Обычная главная","Разнесённый вид","Оба варианта","Главная модель","Включить для выбранных страниц и категорий","Сохранить вид","Вид сохранён","Ошибка. Повторите попытку.","Предпросмотр","Оба друг под другом"],
+  uk:["Інтерактивна техніка","Звичайна головна","Рознесений вигляд","Обидва варіанти","Головна модель","Увімкнути для вибраних сторінок і категорій","Зберегти вигляд","Вигляд збережено","Помилка. Спробуйте ще раз.","Попередній перегляд","Обидва один під одним"],
+  ar:["المركبات التفاعلية","الرئيسية التقليدية","عرض تفكيكي","يختار الزائر","المركبة الرئيسية","التفعيل أيضًا على الصفحات والفئات المحددة","حفظ العرض","تم حفظ العرض","تعذر الحفظ. أعد المحاولة.","معاينة تفاعلية","العرضان بالتتابع"],
 };
 
 function VehicleOptions({raw}:{raw?:string}) {
@@ -64,17 +64,19 @@ function VehicleOptions({raw}:{raw?:string}) {
   if(!permissions.data?.superAdmin) return null;
   const options = draft ?? parseDisplay(raw);
   const l = viewText[locale] ?? viewText.en;
+  const modes = ["classic","interactive","both","stacked"] as const;
+  const modeLabel = (mode: Display["mode"]) => mode === "stacked" ? l[10] : l[1+modes.indexOf(mode)];
   const vehicle = VEHICLES.find(v=>v.id===options.featured) ?? VEHICLES[0];
   const change = (patch:Partial<Display>) => { save.reset();setDraft({...options,...patch}); };
   return <details id="vehicle-options" className="mb-5 rounded-lg border border-white/15 bg-white/[0.03] text-paper">
-    <summary className="cursor-pointer px-4 py-4 font-medium">{l[0]} <span className="ms-2 text-xs text-cyan-200">{l[1+["classic","interactive","both"].indexOf(options.mode)]}</span></summary>
+    <summary className="cursor-pointer px-4 py-4 font-medium">{l[0]} <span className="ms-2 text-xs text-cyan-200">{modeLabel(options.mode)}</span></summary>
     <div className="grid gap-5 px-4 pb-5 lg:grid-cols-2">
       <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
         <div className="flex flex-wrap gap-2">
-          {(["classic","interactive","both"] as const).map((mode,i)=><button key={mode} type="button"
+          {modes.map(mode=><button key={mode} type="button"
             data-mode={mode} aria-pressed={mode===options.mode}
             onClick={()=>change({mode})}
-            className="rounded border border-white/20 px-3 py-2 text-sm aria-pressed:border-cyan-200 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950">{l[1+i]}</button>)}
+            className="rounded border border-white/20 px-3 py-2 text-sm aria-pressed:border-cyan-200 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950">{modeLabel(mode)}</button>)}
         </div>
         <label className="block text-sm">{l[4]}
           <select value={vehicle.id} onChange={e=>change({featured:e.currentTarget.value as Vehicle["id"]})}
