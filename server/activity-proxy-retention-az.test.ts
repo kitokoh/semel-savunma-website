@@ -7,7 +7,7 @@
  */
 import { afterEach, expect, test, vi } from "vitest";
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { normalizeActivityIp } from "../shared/userActivity";
+import { normalizeActivityIp, normalizeActivityUserAgent } from "../shared/userActivity";
 
 const query = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ rows: [] as unknown[] })));
 vi.mock("./_core/db", async () => {
@@ -71,6 +71,13 @@ test("a malformed forwarded value never yields an address", () => {
   expect(normalizeActivityIp(`${CLIENT}, ${OTHER}`)).toBe(CLIENT);
 });
 
+test("browser metadata is bounded, single-line, and empty input is omitted", () => {
+  expect(normalizeActivityUserAgent("Mozilla/5.0 (test)\nInjected: value\u0000"))
+    .toBe("Mozilla/5.0 (test) Injected: value");
+  expect(normalizeActivityUserAgent("x".repeat(400))).toHaveLength(256);
+  expect(normalizeActivityUserAgent("  \n\t  ")).toBeNull();
+});
+
 test("the security journal accepts a single direct forwarded address only", () => {
   // Le journal de sécurité est plus strict encore : pas de liste, pas de zone.
   expect(trustedClientIp(PROXY, CLIENT, PROXY)).toBe(CLIENT);
@@ -87,7 +94,7 @@ test("the IP written in the journal comes from the trusted proxy, never from a c
     getConnInfoMock.mockReturnValue({ remote: { address: peer } } as never);
     const api = appRouter.createCaller({
       user: null,
-      c: { req: { header: (name: string) => (name === "x-forwarded-for" ? CLIENT : undefined) } },
+      c: { req: { header: (name: string) => name === "x-forwarded-for" ? CLIENT : name === "user-agent" ? "FixtureBrowser/1.0" : undefined } },
     } as never);
     return api.auth.login({ email: "fixture@example.invalid", password: "not-a-real-password" });
   };
@@ -96,6 +103,8 @@ test("the IP written in the journal comes from the trusted proxy, never from a c
   await expect(login(PROXY)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   const trusted = statements().find(s => s.sql.includes('insert into "audit_log"'));
   expect(trusted?.args).toContain(CLIENT);
+  expect(trusted?.args).toContain("FixtureBrowser/1.0");
+  expect(trusted?.args).toContain("password");
 
   // Pair = adresse quelconque : l'en-tête du client est ignoré, l'IP reste nulle.
   query.mockClear();
@@ -110,7 +119,7 @@ test("the failed login journal never stores the password or the free-form error"
   vi.stubEnv("SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER", "");
   getConnInfoMock.mockReturnValue({ remote: { address: OTHER } } as never);
   const { appRouter } = await import("./routers");
-  const api = appRouter.createCaller({ user: null, c: { req: { header: () => undefined } } } as never);
+  const api = appRouter.createCaller({ user: null, c: { req: { header: (name: string) => name === "user-agent" ? "SafeBrowser/2" : undefined } } } as never);
   await expect(api.auth.login({ email: "Fixture@Example.Invalid", password: "mot-de-passe-fictif-123" }))
     .rejects.toMatchObject({ code: "UNAUTHORIZED" });
   const insert = statements().find(s => s.sql.includes('insert into "audit_log"'));
@@ -118,6 +127,8 @@ test("the failed login journal never stores the password or the free-form error"
   expect(insert?.args).toContain("fixture@example.invalid");
   expect(insert?.args).not.toContain("mot-de-passe-fictif-123");
   expect(insert?.args).not.toContain("Invalid email or password");
+  expect(insert?.args).toContain("SafeBrowser/2");
+  expect(insert?.args).toContain("password");
 });
 
 test("retention: an old entry is purged on write and never listed, the boundary is exactly 90 days", async () => {

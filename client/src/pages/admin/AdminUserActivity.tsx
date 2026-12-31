@@ -8,13 +8,14 @@ import { USER_ACTIVITY_EVENTS, type UserActivityEvent } from "@shared/userActivi
 const COPY = {
   fr: {
     title: "Journal de connexion et d’activité",
-    intro: "Date, adresse IP et événement de compte.",
+    intro: "Date, IP, navigateur déclaré et méthode de connexion. Aucun mot de passe ni jeton n’est conservé.",
     retention: "Conservé {days} jours, puis supprimé automatiquement.",
     selfOnly: "Vous voyez uniquement vos propres événements. Le super-administrateur voit tous les comptes.",
     user: "Utilisateur", allUsers: "Tous les utilisateurs",
     event: "Événement", allEvents: "Tous les événements",
     from: "Du", through: "Au", invalidPeriod: "Date de début postérieure à la date de fin.", previous: "Précédent", next: "Suivant",
-    date: "Date", email: "E-mail", ip: "Adresse IP",
+    date: "Date", email: "E-mail", ip: "Adresse IP", userAgent: "Navigateur / appareil", method: "Méthode",
+    methods: { password: "Mot de passe", session_cookie: "Session", password_reset_token: "Réinitialisation" },
     loading: "Chargement du journal…", error: "Impossible de charger le journal.", retry: "Réessayer",
     empty: "Aucun événement enregistré.",
     events: {
@@ -24,13 +25,14 @@ const COPY = {
   },
   en: {
     title: "Login and activity log",
-    intro: "Date, IP address and account event.",
+    intro: "Date, IP, reported browser and sign-in method. Passwords and tokens are never stored.",
     retention: "Kept for {days} days, then deleted automatically.",
     selfOnly: "You see only your own events. The super administrator sees all accounts.",
     user: "User", allUsers: "All users",
     event: "Event", allEvents: "All events",
     from: "From", through: "Through", invalidPeriod: "Start date is later than end date.", previous: "Previous", next: "Next",
-    date: "Date", email: "Email", ip: "IP address",
+    date: "Date", email: "Email", ip: "IP address", userAgent: "Browser / device", method: "Method",
+    methods: { password: "Password", session_cookie: "Session", password_reset_token: "Reset token" },
     loading: "Loading the log…", error: "Could not load the log.", retry: "Retry",
     empty: "No events recorded.",
     events: {
@@ -40,13 +42,14 @@ const COPY = {
   },
   tr: {
     title: "Giriş ve etkinlik günlüğü",
-    intro: "Tarih, IP adresi ve hesap olayı.",
+    intro: "Tarih, IP, bildirilen tarayıcı ve giriş yöntemi. Parolalar ve belirteçler saklanmaz.",
     retention: "{days} gün saklanır, sonra otomatik olarak silinir.",
     selfOnly: "Yalnızca kendi olaylarınızı görürsünüz. Süper yönetici tüm hesapları görür.",
     user: "Kullanıcı", allUsers: "Tüm kullanıcılar",
     event: "Olay", allEvents: "Tüm olaylar",
     from: "Başlangıç", through: "Bitiş", invalidPeriod: "Başlangıç tarihi bitiş tarihinden sonra.", previous: "Önceki", next: "Sonraki",
-    date: "Tarih", email: "E-posta", ip: "IP adresi",
+    date: "Tarih", email: "E-posta", ip: "IP adresi", userAgent: "Tarayıcı / cihaz", method: "Yöntem",
+    methods: { password: "Parola", session_cookie: "Oturum", password_reset_token: "Sıfırlama belirteci" },
     loading: "Günlük yükleniyor…", error: "Günlük yüklenemedi.", retry: "Yeniden dene",
     empty: "Kayıtlı olay yok.",
     events: {
@@ -56,13 +59,14 @@ const COPY = {
   },
   ar: {
     title: "سجل الدخول والنشاط",
-    intro: "التاريخ وعنوان IP وحدث الحساب.",
+    intro: "التاريخ وعنوان IP والمتصفح المُعلن وطريقة الدخول. لا تُحفظ كلمات المرور أو الرموز.",
     retention: "يُحفظ {days} يومًا ثم يُحذف تلقائيًا.",
     selfOnly: "ترى أحداثك فقط. يرى المدير الأعلى جميع الحسابات.",
     user: "المستخدم", allUsers: "جميع المستخدمين",
     event: "الحدث", allEvents: "جميع الأحداث",
     from: "من", through: "إلى", invalidPeriod: "تاريخ البدء بعد تاريخ الانتهاء.", previous: "السابق", next: "التالي",
-    date: "التاريخ", email: "البريد الإلكتروني", ip: "عنوان IP",
+    date: "التاريخ", email: "البريد الإلكتروني", ip: "عنوان IP", userAgent: "المتصفح / الجهاز", method: "الطريقة",
+    methods: { password: "كلمة المرور", session_cookie: "الجلسة", password_reset_token: "رمز إعادة التعيين" },
     loading: "جارٍ تحميل السجل…", error: "تعذّر تحميل السجل.", retry: "إعادة المحاولة",
     empty: "لا أحداث مسجلة.",
     events: {
@@ -72,13 +76,14 @@ const COPY = {
   },
   ru: {
     title: "Журнал входов и активности",
-    intro: "Дата, IP-адрес и событие учётной записи.",
+    intro: "Дата, IP, указанный браузер и способ входа. Пароли и токены не сохраняются.",
     retention: "Хранится {days} дней, затем удаляется автоматически.",
     selfOnly: "Вы видите только свои события. Суперадминистратор видит все учётные записи.",
     user: "Пользователь", allUsers: "Все пользователи",
     event: "Событие", allEvents: "Все события",
     from: "С", through: "По", invalidPeriod: "Дата начала позже даты окончания.", previous: "Назад", next: "Далее",
-    date: "Дата", email: "Эл. почта", ip: "IP-адрес",
+    date: "Дата", email: "Эл. почта", ip: "IP-адрес", userAgent: "Браузер / устройство", method: "Способ",
+    methods: { password: "Пароль", session_cookie: "Сеанс", password_reset_token: "Токен сброса" },
     loading: "Загрузка журнала…", error: "Не удалось загрузить журнал.", retry: "Повторить",
     empty: "Событий не записано.",
     events: {
@@ -88,13 +93,14 @@ const COPY = {
   },
   uk: {
     title: "Журнал входів і активності",
-    intro: "Дата, IP-адреса та подія облікового запису.",
+    intro: "Дата, IP, зазначений браузер і спосіб входу. Паролі й токени не зберігаються.",
     retention: "Зберігається {days} днів, потім видаляється автоматично.",
     selfOnly: "Ви бачите лише власні події. Суперадміністратор бачить усі облікові записи.",
     user: "Користувач", allUsers: "Усі користувачі",
     event: "Подія", allEvents: "Усі події",
     from: "З", through: "До", invalidPeriod: "Дата початку пізніша за дату закінчення.", previous: "Назад", next: "Далі",
-    date: "Дата", email: "Ел. пошта", ip: "IP-адреса",
+    date: "Дата", email: "Ел. пошта", ip: "IP-адреса", userAgent: "Браузер / пристрій", method: "Спосіб",
+    methods: { password: "Пароль", session_cookie: "Сеанс", password_reset_token: "Токен скидання" },
     loading: "Завантаження журналу…", error: "Не вдалося завантажити журнал.", retry: "Повторити",
     empty: "Подій не записано.",
     events: {
@@ -222,6 +228,8 @@ function ActivityJournal({ viewerId, users }: { viewerId: string; users: { id: s
                 <th>{c.email}</th>
                 <th>{c.event}</th>
                 <th>{c.ip}</th>
+                <th>{c.userAgent}</th>
+                <th>{c.method}</th>
               </tr>
             </thead>
             <tbody className="[&>tr]:border-paper/10 [&>tr:hover]:bg-ink/40">
@@ -237,6 +245,8 @@ function ActivityJournal({ viewerId, users }: { viewerId: string; users: { id: s
                     </span>
                   </td>
                   <td className="whitespace-nowrap font-mono text-[0.75rem] text-paper/70" dir="ltr">{row.ip ?? "—"}</td>
+                  <td className="max-w-64 truncate text-xs text-paper/70" dir="ltr" title={row.userAgent ?? undefined}>{row.userAgent ?? "—"}</td>
+                  <td className="whitespace-nowrap text-xs text-paper/70">{row.method ? c.methods[row.method] : "—"}</td>
                 </tr>
               ))}
             </tbody>

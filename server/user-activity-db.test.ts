@@ -64,7 +64,9 @@ test("pages events sharing one timestamp by id, never by date alone", async () =
     "22222222-2222-4222-8222-222222222222",
     "33333333-3333-4333-8333-333333333333",
   ];
-  fixture.rows = ids.map(id => [id, sameInstant, userId, "fixture@example.invalid", "auth.login", { ip: "198.51.100.7" }]);
+  fixture.rows = ids.map(id => [id, sameInstant, userId, "fixture@example.invalid", "auth.login", {
+    ip: "198.51.100.7", userAgent: "FixtureBrowser/1.0", method: "password",
+  }]);
   const rows = await listUserActivity({ userId, afterId: ids[1], limit: 3 });
   // Les lignes rendues gardent leur identifiant propre : deux événements de
   // même date ne sont ni confondus ni fusionnés par le curseur.
@@ -120,11 +122,15 @@ test("clamps the requested page to 201 rows at most", async () => {
 test("maps rows to explicit events only and drops anything else", async () => {
   const at = new Date("2026-12-29T12:00:00.000Z");
   fixture.rows = [
-    ["11111111-1111-4111-8111-111111111111", at, userId, "fixture@example.invalid", "auth.login", { ip: "198.51.100.7" }],
+    ["11111111-1111-4111-8111-111111111111", at, userId, "fixture@example.invalid", "auth.login", {
+      ip: "198.51.100.7", userAgent: "FixtureBrowser/1.0", method: "password",
+    }],
     ["22222222-2222-4222-8222-222222222222", at, userId, "fixture@example.invalid", "auth.logout", null],
     ["33333333-3333-4333-8333-333333333333", at, userId, "fixture@example.invalid", "auth.unknown", null],
     ["44444444-4444-4444-8444-444444444444", at, userId, "fixture@example.invalid", "product.update", null],
-    ["55555555-5555-4555-8555-555555555555", at, userId, "fixture@example.invalid", "auth.login", { ip: 42 }],
+    ["55555555-5555-4555-8555-555555555555", at, userId, "fixture@example.invalid", "auth.login", {
+      ip: 42, userAgent: "\nInjected\u0000Agent", method: "unknown",
+    }],
     ["66666666-6666-4666-8666-666666666666", at, null, null, "auth.loginFailed", "not-an-object"],
   ];
   const rows = await listUserActivity({ limit: 10 });
@@ -137,7 +143,10 @@ test("maps rows to explicit events only and drops anything else", async () => {
     email: "fixture@example.invalid",
     event: "login",
     ip: "198.51.100.7",
+    userAgent: "FixtureBrowser/1.0",
+    method: "password",
   });
+  expect(rows[2]).toMatchObject({ userAgent: "Injected Agent", method: null });
   // Aucune colonne libre n'est projetée : ni entity_id, ni before, ni contenu.
   const sql = statements()[0].sql;
   expect(sql).toContain('select "id", "created_at", "actor_id", "actor_email", "action", "after" from "audit_log"');
@@ -152,7 +161,7 @@ test("keeps only the last 90 days and only the auth entity in the purge", async 
   expect(insert.sql).toContain('insert into "audit_log"');
   expect(insert.params).toEqual([
     userId, "fixture@example.invalid", "auth.login", "auth",
-    JSON.stringify({ ip: "198.51.100.7" }),
+    JSON.stringify({ ip: "198.51.100.7", userAgent: null, method: null }),
   ]);
   // La purge ne touche que l'entité `auth` et les entrées antérieures au seuil :
   // deux conditions, jointes par « and », aucune autre condition.

@@ -69,10 +69,14 @@ describe.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("activity journal on Postg
     expect(ids).toContain(retained);
     expect(ids).not.toContain(expired);
     expect(ids).not.toContain(unrelated);
-    await api.recordUserActivity({ event: "login", userId, ip: "192.0.2.11" });
+    await api.recordUserActivity({
+      event: "login", userId, ip: "192.0.2.11", userAgent: "FixtureBrowser/1.0", method: "password",
+    });
     const { rows } = await client.query("SELECT id FROM pg_temp.audit_log WHERE id = ANY($1::uuid[])", [[expired, retained, unrelated]]);
     expect(rows.map(r => r.id).sort()).toEqual([retained, unrelated].sort());
     const latest = await api.listUserActivity({ userId, limit: 1 });
-    expect(latest[0]).toMatchObject({ userId, event: "login", ip: "192.0.2.11" });
+    expect(latest[0]).toMatchObject({
+      userId, event: "login", ip: "192.0.2.11", userAgent: "FixtureBrowser/1.0", method: "password",
+    });
   });
 });

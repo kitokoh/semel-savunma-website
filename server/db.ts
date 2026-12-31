@@ -11,7 +11,7 @@ import {
 } from "../shared/catalogue-audit";
 import { containsPattern, prefixPattern, searchTerms } from "../shared/catalogue-search";
 import { purchaseStatuses } from "../shared/mobile";
-import { USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_EVENTS, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent } from "../shared/userActivity";
+import { normalizeActivityUserAgent, USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_EVENTS, USER_ACTIVITY_METHODS, USER_ACTIVITY_RETENTION_DAYS, userActivityEventFromAction, type UserActivityEvent, type UserActivityMethod } from "../shared/userActivity";
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
@@ -2025,7 +2025,8 @@ const AUTH_ACTIVITY_ENTITY = "auth";
 
 /**
  * Stores one explicit authentication or account event (login, logout, password
- * change, role change). No page navigation, user-agent or message content is
+ * change, role change). The bounded browser hint and known auth method are
+ * limited to the security event; no page navigation or message content is
  * collected. Entries older than the retention window are removed on write.
  */
 export async function recordUserActivity(input: {
@@ -2033,13 +2034,19 @@ export async function recordUserActivity(input: {
   userId?: string | null;
   email?: string | null;
   ip?: string | null;
+  userAgent?: string | null;
+  method?: UserActivityMethod | null;
 }) {
   await db.insert(auditLog).values({
     actorId: input.userId ?? null,
     actorEmail: input.email ?? null,
     action: USER_ACTIVITY_ACTION_PREFIX + input.event,
     entity: AUTH_ACTIVITY_ENTITY,
-    after: { ip: input.ip ?? null },
+    after: {
+      ip: input.ip ?? null,
+      userAgent: normalizeActivityUserAgent(input.userAgent),
+      method: input.method ?? null,
+    },
   });
   const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
   await db.delete(auditLog).where(and(
@@ -2055,7 +2062,17 @@ export async function listUserActivity(input: {
   from?: string;
   before?: string;
   afterId?: string;
-} = {}) {
+} = {}): Promise<Array<{
+  id: string;
+  createdAt: string;
+  userId: string | null;
+  email: string | null;
+  event: UserActivityEvent;
+  ip: string | null;
+  /** Optional to keep older typed consumers and cached fixtures compatible. */
+  userAgent?: string | null;
+  method?: UserActivityMethod | null;
+}>> {
   const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
   const filters = [eq(auditLog.entity, AUTH_ACTIVITY_ENTITY), gte(auditLog.createdAt, cutoff)];
   if (input.userId) filters.push(eq(auditLog.actorId, input.userId));
@@ -2082,7 +2099,9 @@ export async function listUserActivity(input: {
   return rows.flatMap((row) => {
     const event = userActivityEventFromAction(row.action);
     if (!event) return [];
-    const stored = row.after && typeof row.after === "object" ? row.after as { ip?: unknown } : undefined;
+    const stored = row.after && typeof row.after === "object" ? row.after as { ip?: unknown; userAgent?: unknown; method?: unknown } : undefined;
+    const method = typeof stored?.method === "string" && USER_ACTIVITY_METHODS.includes(stored.method as UserActivityMethod)
+      ? stored.method as UserActivityMethod : null;
     return [{
       id: row.id,
       createdAt: row.createdAt.toISOString(),
@@ -2090,6 +2109,8 @@ export async function listUserActivity(input: {
       email: row.email,
       event,
       ip: typeof stored?.ip === "string" ? stored.ip : null,
+      userAgent: typeof stored?.userAgent === "string" ? normalizeActivityUserAgent(stored.userAgent) : null,
+      method,
     }];
   });
 }

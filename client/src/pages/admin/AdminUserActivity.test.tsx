@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
     email: "admin@example.org",
     event: "loginFailed",
     ip: "203.0.113.9",
+    userAgent: "FixtureBrowser/1.0",
+    method: "password",
   }],
 }));
 
@@ -45,7 +47,7 @@ vi.mock("@/_core/trpc", () => ({
 
 beforeEach(() => { Object.assign(state, {previousPage:false,viewer:"admin-a",role:"admin",unavailable:false,checking:false,error:false,pending:false,fresh:true,lastViewer:""}); state.scope = "all"; state.nextCursor = null; });
 
-test("shows date, IP address, event and the retention period", () => {
+test("shows date, IP address, browser, authentication method, event and retention period", () => {
   const html = renderToStaticMarkup(<AdminUserActivity users={[{ id: "u1", email: "admin@example.org" }]} />);
   expect(html).toContain("Journal de connexion et d’activité");
   expect(html).toContain("90 jours");
@@ -55,6 +57,8 @@ test("shows date, IP address, event and the retention period", () => {
   expect(html).toContain("admin@example.org");
   expect(html).toContain("Échec de connexion");
   expect(html).toContain("203.0.113.9");
+  expect(html).toContain("FixtureBrowser/1.0");
+  expect(html).toContain("Mot de passe");
   expect(html).toContain("Tous les utilisateurs");
 });
 

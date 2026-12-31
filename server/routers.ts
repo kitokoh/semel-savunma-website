@@ -28,7 +28,7 @@ import { buildPriceListXlsx, buildSeoAuditXlsx, priceListFilename, seoAuditFilen
 import { userActivityRouter } from "./user-activity";
 import { storefrontActivityRouter } from "./storefront-activity";
 import { prospectCrmRouter } from "./prospect-crm";
-import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
+import { normalizeActivityIp, normalizeActivityUserAgent, type UserActivityEvent, type UserActivityMethod } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
@@ -123,11 +123,21 @@ function activityIp(ctx: { c?: { req?: { header?: (name: string) => string | und
   }
 }
 
+function activityUserAgent(ctx: { c?: { req?: { header?: (name: string) => string | undefined } } }): string | null {
+  try {
+    return normalizeActivityUserAgent(ctx.c?.req?.header?.("user-agent"));
+  } catch {
+    return null;
+  }
+}
+
 async function journalActivity(entry: {
   event: UserActivityEvent;
   userId?: string | null;
   email?: string | null;
   ip?: string | null;
+  userAgent?: string | null;
+  method?: UserActivityMethod | null;
 }) {
   try {
     await q.recordUserActivity(entry);
@@ -199,7 +209,7 @@ const authRouter = router({
       const hash = await bcryptHash(input.next, 10);
       await q.setUserPasswordHash(ctx.user.id, hash);
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "password.change", entity: "user", entityId: ctx.user.id });
-      await journalActivity({ event: "passwordChanged", userId: ctx.user.id, email: ctx.user.email, ip: activityIp(ctx) });
+      await journalActivity({ event: "passwordChanged", userId: ctx.user.id, email: ctx.user.email, ip: activityIp(ctx), userAgent: activityUserAgent(ctx), method: "session_cookie" });
       return { ok: true };
     }),
 
@@ -231,7 +241,7 @@ const authRouter = router({
       const hash = await bcryptHash(input.password, 10);
       await q.setUserPasswordHash(row.userId, hash);
       await q.consumePasswordReset(row.id);
-      await journalActivity({ event: "passwordReset", userId: row.userId, ip: activityIp(ctx) });
+      await journalActivity({ event: "passwordReset", userId: row.userId, ip: activityIp(ctx), userAgent: activityUserAgent(ctx), method: "password_reset_token" });
       return { ok: true };
     }),
 
@@ -249,7 +259,7 @@ const authRouter = router({
       try {
         const user = await registerLocalUser(input.email, input.password, input.name, input.locale);
         await authProvider().login(ctx.c, input.email, input.password);
-        await journalActivity({ event: "login", userId: user.id, email: user.email, ip: activityIp(ctx) });
+        await journalActivity({ event: "login", userId: user.id, email: user.email, ip: activityIp(ctx), userAgent: activityUserAgent(ctx), method: "password" });
         void notifySignup().catch(() => console.warn("signup.mail unavailable"));
         return user;
       } catch (e: unknown) {
@@ -265,11 +275,11 @@ const authRouter = router({
       try {
         const user = await authProvider().login(ctx.c, input.email, input.password);
         await recordPasswordLogin(user.id, ctx.c);
-        await journalActivity({ event: "login", userId: user.id, email: user.email, ip });
+        await journalActivity({ event: "login", userId: user.id, email: user.email, ip, userAgent: activityUserAgent(ctx), method: "password" });
         return user;
       } catch (e) {
         if (e instanceof AuthError) {
-          await journalActivity({ event: "loginFailed", email: input.email.trim().toLowerCase(), ip });
+          await journalActivity({ event: "loginFailed", email: input.email.trim().toLowerCase(), ip, userAgent: activityUserAgent(ctx), method: "password" });
           throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
         }
         throw e;
@@ -318,7 +328,7 @@ const authRouter = router({
   logout: publicProcedure.mutation(async ({ ctx }) => {
     const user = ctx.user;
     await authProvider().logout(ctx.c);
-    if (user) await journalActivity({ event: "logout", userId: user.id, email: user.email, ip: activityIp(ctx) });
+    if (user) await journalActivity({ event: "logout", userId: user.id, email: user.email, ip: activityIp(ctx), userAgent: activityUserAgent(ctx), method: "session_cookie" });
     return { ok: true };
   }),
 });
@@ -1652,7 +1662,10 @@ const adminRouter = router({
       const row = await q.setUserRole(input.id, input.role);
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Utilisateur introuvable." });
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "user.role", entity: "user", entityId: input.id, after: { role: input.role } });
-      await journalActivity({ event: "roleChanged", userId: row.id, email: (row as { email?: string | null }).email ?? null, ip: activityIp(ctx) });
+      // The connection metadata belongs to the administrator who performed the
+      // change, not to the account whose role was changed. The regular audit
+      // record above retains the target entity id.
+      await journalActivity({ event: "roleChanged", userId: ctx.user.id, email: ctx.user.email, ip: activityIp(ctx), userAgent: activityUserAgent(ctx), method: "session_cookie" });
       return row;
     }),
 
