@@ -294,7 +294,7 @@ const DESCRIPTION_TEMPLATE: Record<CatLocale, { type: string; platform: string; 
     footer: "Semel Savunma — Конья. Технические характеристики и совместимость подтверждаются по запросу.",
   },
   uk: {
-    type: "Родина",
+    type: "Група виробів",
     platform: "Платформа",
     ref: "Позначення",
     footer: "Semel Savunma — Конья. Технічні характеристики й сумісність підтверджуються на запит.",

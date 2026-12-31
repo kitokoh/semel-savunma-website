@@ -36,6 +36,7 @@ vi.mock("wouter", () => ({ Link: ({ children, href }: { children: React.ReactNod
 vi.mock("@/_core/trpc", () => ({
   trpc: {
     products: {
+      categories: { useQuery: () => ({ data: [{ nameTr: "Diğer Ürünler", nameAr: "منتجات أخرى", nameFr: "Autres produits", nameUk: "Інші вироби" }] }) },
       globalSearch: {
         useQuery: (input: { term: string }) => {
           fixture.lastTerm = input.term;
@@ -55,7 +56,8 @@ vi.mock("@/_core/trpc", () => ({
 vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({ user: fixture.user }) }));
 vi.mock("@/i18n/I18nProvider", () => ({
   useI18n: () => ({ locale: fixture.locale, isRtl: fixture.locale === "ar", t: (key: string) => key }),
-  pickLocalized: (row: Record<string, string>, field: string) => row[field + "Fr"],
+  pickLocalized: (row: Record<string, string>, field: string) =>
+    row[field + fixture.locale[0].toUpperCase() + fixture.locale.slice(1)] ?? row[field + "Fr"],
 }));
 vi.mock("@/components/ProductQuickView", () => ({ ProductQuickView: () => null }));
 vi.mock("@/components/ProductVisual", () => ({ ProductVisual: () => <span data-visual /> }));
@@ -70,6 +72,18 @@ beforeEach(() => {
   fixture.error = false;
   fixture.locale = "fr";
   fixture.refetch.mockClear();
+});
+
+test("search localizes a stored platform and preserves unmatched model identifiers", () => {
+  fixture.items = [{...item, platform: "Diğer Ürünler"}];
+  for (const [locale, label] of [["fr", "Autres produits"], ["ar", "منتجات أخرى"], ["uk", "Інші вироби"]] as const) {
+    fixture.locale = locale;
+    const html = renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="piece" />);
+    expect(html).toContain(label);
+    expect(html).not.toContain("Diğer Ürünler");
+  }
+  fixture.items = [{...item, platform: "M113 A2"}];
+  expect(renderToStaticMarkup(<GlobalProductSearch variant="panel" initialTerm="piece" />)).toContain("M113 A2");
 });
 
 test("the header trigger opens a dialog labelled for the visitor", () => {

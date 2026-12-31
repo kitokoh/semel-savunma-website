@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { isReferenceOnly } from "./catalogue-terminologie";
+import { buildDescription, isReferenceOnly } from "./catalogue-terminologie";
+
+it("uses a product group label for Ukrainian catalogue descriptions", () => {
+  const description = buildDescription({
+    name: "Реле", family: "Електроніка", platform: "", reference: "P/N 10922694",
+  }, "uk");
+  expect(description).toContain("Група виробів : Електроніка");
+  expect(description).not.toContain("Родина");
+});
 
 const row = { nsn: "5945-00-079-8667", part_number: "10922694, A15379" };
 

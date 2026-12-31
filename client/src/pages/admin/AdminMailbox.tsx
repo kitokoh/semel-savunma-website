@@ -329,7 +329,7 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
     {contacts ? <MailboxContacts /> : <>
     <div className={toolbar+" mb-3 flex-wrap items-center gap-2 rounded-lg border border-paper/15 bg-steel p-2.5 text-sm"}>
       <select className={field+" min-w-0 max-w-full py-1.5 sm:w-auto"} aria-label={t("adm.mailbox")} value={account}
-        onChange={e=>{if(leave()){setSignatureOpen(false);choose(e.target.value as Account);changeScope()}}}>
+        onChange={e=>{if(leave()){setSignatureOpen(false);choose(e.target.value as Account);setFolder("inbox");changeScope()}}}>
         <option value="info">info@semelsavunma.com.tr</option>
         <option value="contact">contact@semelsavunma.com.tr</option>
         {status.data?.configured && <option value="resend">Resend</option>}

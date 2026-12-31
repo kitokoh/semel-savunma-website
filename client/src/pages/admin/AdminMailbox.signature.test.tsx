@@ -393,6 +393,13 @@ test("brouillon neuf : le corps saisi puis envoyé est le texte du champ suivi d
     expect(mock.drafts[0].body).toBe(signedBody("Bonjour, voici notre devis.", infoSignature));
     expect(mock.drafts[0].body).not.toContain("Service Contact");
     expect(mock.drafts[0].body).toContain("\n\n-- \n" + infoSignature);
+    // Après envoi on reste dans les envoyés, mais une nouvelle boîte s'ouvre sur les reçus.
+    const afterSend = render();
+    expect(mock.listCalls.at(-1)).toMatchObject({ account: "info", folder: "sent" });
+    const mailbox = afterSend.find(n => n.type === "select" && n.props["aria-label"] === "Messagerie");
+    change(mailbox!, "contact");
+    render();
+    expect(mock.listCalls.at(-1)).toMatchObject({ account: "contact", folder: "inbox" });
   });
 });
 

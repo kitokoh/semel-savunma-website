@@ -195,9 +195,23 @@ function useProductResults(value: string, debounced: string, enabled: boolean, r
     { term: debounced.trim(), limit: 20 },
     { enabled: ready, staleTime: 15_000 },
   );
+  const { locale } = useI18n();
+  const categories = trpc.products.categories.useQuery(undefined, { enabled: ready, staleTime: 60_000 });
+  const platforms = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const category of categories.data ?? []) {
+      const label = pickLocalized(category, "name", locale);
+      for (const original of [category.nameTr, category.nameEn, category.nameFr, category.nameAr, category.nameUk, category.nameRu]) {
+        if (original && label && !labels.has(original)) labels.set(original, label);
+      }
+    }
+    return labels;
+  }, [categories.data, locale]);
   const items: SearchItem[] = !ready || query.isLoading || query.isError || query.isPlaceholderData
     ? []
-    : (query.data?.items ?? []).filter(item => role === "admin" || item.active !== false);
+    : (query.data?.items ?? [])
+      .filter(item => role === "admin" || item.active !== false)
+      .map(item => item.platform && platforms.has(item.platform) ? { ...item, platform: platforms.get(item.platform)! } : item);
   return { items, isLoading: pending || query.isLoading, isError: query.isError, refetch: query.refetch };
 }
 

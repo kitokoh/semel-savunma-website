@@ -95,7 +95,7 @@ export function ClientNotificationBell() {
 
   return (
     <>
-      <details ref={details} className="group relative">
+      <details ref={details} className="group">
         <summary
           aria-label={`${labels.title}${unread ? ` · ${unread} ${unreadLabel(unread, labels)}` : ""}`}
           aria-haspopup="true"
@@ -106,7 +106,7 @@ export function ClientNotificationBell() {
           <Bell className="h-4 w-4" aria-hidden="true" />
           {unread > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
         </summary>
-        <section id={panelId} dir={locale === "ar" ? "rtl" : undefined} className="absolute end-0 top-full z-40 mt-2 w-[min(23rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-hairline bg-white text-ink shadow-xl">
+        <section id={panelId} dir={locale === "ar" ? "rtl" : undefined} className="absolute end-0 top-full z-40 mt-2 w-[min(23rem,calc(100vw-1.5rem))] max-w-full overflow-hidden rounded-xl border border-hairline bg-white text-ink shadow-xl">
           <header className="flex items-center justify-between border-b border-hairline px-4 py-3">
             <h2 className="font-display text-base font-semibold">{labels.title}</h2>
             <span className="text-xs text-muted-foreground">{unread} {unreadLabel(unread, labels)}</span>

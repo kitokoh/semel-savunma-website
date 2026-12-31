@@ -78,7 +78,8 @@ export function AccountShell({ children, showActivity = false }: { children: Rea
   return (
     <main className="min-h-[60vh] bg-paper-2 py-10 md:py-14">
       <div className="wrap">
-        <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
+        {/* Anchor the notification panel to the full header, including when buttons wrap. */}
+        <div className="relative mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-4">
           <Brand />
           <div className="flex items-center gap-2">
             {user?.role === "admin" && (
