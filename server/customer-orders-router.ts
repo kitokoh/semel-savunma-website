@@ -3,7 +3,7 @@ import { decimalInput } from "./decimal-input";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, publicProcedure, adminProcedure } from "./_core/trpc";
 import {
-  acceptOffer, createCustomerOrder, getCustomerOrder, getDocumentByToken, getOrderDocumentPdf,
+  acceptOffer, createCustomerOrder, getCustomerOrder, getDocumentByTokenDetailed, getOrderDocumentPdf,
   getCustomerOrderPdfForEmail, listCustomerOrders, listCustomerOrdersForEmail,
   markDocumentSentManually, recordOfferAcceptance, sendInvoice, sendOffer, sendProforma,
   signProforma, updateCustomerOrderLines,
@@ -148,9 +148,12 @@ export const customerOrdersRouter = router({
     }),
 
   // ── Public par jeton (lien envoyé au client) ─────────────────────────────
+  // Une offre remplacée, expirée ou jamais envoyée ne livre plus de données.
+  // Seul un jeton réellement valide ouvre la lecture ; l'historique privé
+  // (list/get admin, espace client connecté) reste inchangé.
   byToken: publicProcedure.input(z.object({ token: z.string().min(20).max(128) })).query(async ({ input }) => {
-    const found = await getDocumentByToken(input.token);
-    if (!found) throw new TRPCError({ code: "NOT_FOUND", message: "Lien invalide ou expiré." });
+    const found = await getDocumentByTokenDetailed(input.token);
+    if (!found.ok) throw new TRPCError({ code: "NOT_FOUND", message: "Lien invalide ou expiré." });
     return {
       kind: found.doc.kind,
       number: found.doc.number,
@@ -159,6 +162,7 @@ export const customerOrdersRouter = router({
       validUntil: found.doc.validUntil,
       acceptedAt: found.doc.acceptedAt,
       signedAt: found.doc.signedAt,
+      documentId: found.doc.id,
       order: {
         reference: found.order.reference,
         customerName: found.order.customerName,

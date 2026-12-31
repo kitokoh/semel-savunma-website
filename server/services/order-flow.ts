@@ -170,19 +170,108 @@ export async function getCustomerOrder(id: string) {
   if (!order) return null;
   const docs = await db.select().from(customerOrderDocuments)
     .where(eq(customerOrderDocuments.orderId, id))
-    .orderBy(desc(customerOrderDocuments.createdAt));
+    .orderBy(desc(customerOrderDocuments.createdAt), desc(customerOrderDocuments.id));
   return { ...order, documents: docs };
 }
 
-export async function getDocumentByToken(token: string) {
-  if (!/^[a-f0-9]{64}$/.test(token)) return null;
-  const [doc] = await db.select().from(customerOrderDocuments)
+// ── Lecture publique par jeton (lien envoyé au client) ───────────────────────
+// Le jeton ne donne accès qu'à un document réellement envoyé, à la dernière
+// révision de son type et encore valide. Le parcours commercial versionné a sa
+// propre protection (getOfferByToken) ; ici on ferme l'accès du parcours
+// historique sans toucher à l'historique privé (listCustomerOrders,
+// getCustomerOrder, documents archivés).
+
+export type PublicTokenProblem =
+  | "malformed" | "unknown" | "link_expired" | "not_sent" | "superseded" | "expired";
+
+export type DocumentTokenResult =
+  | { ok: true; doc: typeof customerOrderDocuments.$inferSelect; order: typeof customerOrders.$inferSelect }
+  | { ok: false; reason: PublicTokenProblem };
+
+/**
+ * Lecture publique d'un document par jeton. `unknown`/`malformed` = lien
+ * invalide ; `link_expired` = lien révoqué ou périmé ; `not_sent` = document
+ * jamais remis au client ; `superseded` = révision remplacée ; `expired` =
+ * date de validité dépassée. Aucune donnée n'est renvoyée dans ces cas.
+ */
+export async function getDocumentByTokenDetailed(token: string): Promise<DocumentTokenResult> {
+  if (!/^[a-f0-9]{64}$/.test(token)) return { ok: false, reason: "malformed" };
+  // One snapshot for the link, the order lines and the winning revision.
+  const [row] = await db.select({
+    doc: customerOrderDocuments,
+    order: customerOrders,
+    latest: sql<boolean>`not exists (
+      select 1 from customer_order_documents newer
+      where newer.order_id = ${customerOrderDocuments.orderId} and newer.kind = ${customerOrderDocuments.kind}
+        and (newer.created_at, newer.id) > (${customerOrderDocuments.createdAt}, ${customerOrderDocuments.id})
+    )`,
+  }).from(customerOrderDocuments)
+    .innerJoin(customerOrders, eq(customerOrders.id, customerOrderDocuments.orderId))
     .where(eq(customerOrderDocuments.tokenHash, hashToken(token))).limit(1);
-  if (!doc) return null;
-  if (doc.tokenExpiresAt && doc.tokenExpiresAt.getTime() < Date.now()) return null;
-  const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, doc.orderId)).limit(1);
-  if (!order) return null;
-  return { doc, order };
+  if (!row) return { ok: false, reason: "unknown" };
+  const { doc, order } = row;
+  // An operator can have reopened the order while its old link is being revoked.
+  if (order.status === "received") return { ok: false, reason: "superseded" };
+  if (doc.tokenExpiresAt && doc.tokenExpiresAt.getTime() <= Date.now()) return { ok: false, reason: "link_expired" };
+  if (!doc.sentAt || doc.deliveryStatus !== "sent") return { ok: false, reason: "not_sent" };
+  if (!row.latest) return { ok: false, reason: "superseded" };
+  if (isPastDocumentValidity(doc.validUntil)) return { ok: false, reason: "expired" };
+  return { ok: true, doc, order };
+}
+
+/** Version courte : `null` dès que la lecture publique est refusée. */
+export async function getDocumentByToken(token: string) {
+  const result = await getDocumentByTokenDetailed(token);
+  return result.ok ? { doc: result.doc, order: result.order } : null;
+}
+
+/** Revoke every earlier public token of the same document kind. */
+async function revokePreviousTokens(orderId: string, kind: OrderDocKind, keepId: string) {
+  await db.update(customerOrderDocuments)
+    .set({ tokenHash: null, tokenExpiresAt: new Date() })
+    .where(and(
+      eq(customerOrderDocuments.orderId, orderId),
+      eq(customerOrderDocuments.kind, kind),
+      sql`(${customerOrderDocuments.createdAt}, ${customerOrderDocuments.id}) <
+        (select created_at, id from customer_order_documents where id = ${keepId}::uuid)`,
+    ));
+}
+
+// A public decision and an admin recording of the same agreement compete for
+// the same rows. Keep the status and the signer together, also on HTTP Postgres.
+async function decideDocument(input: {
+  kind: "offer" | "proforma"; orderId: string; documentId: string; name: string; ip?: string | null;
+} & ({ via: "link"; token: string } | { via: "operator"; kind: "offer" })) {
+  const offer = input.kind === "offer";
+  const link = input.via === "link"
+    ? sql`and d.token_hash = ${hashToken(input.token)}
+          and (d.token_expires_at is null or d.token_expires_at > statement_timestamp())`
+    : sql``;
+  const stamp = offer
+    ? sql`accepted_at = now(), accepted_by = ${input.name}, accepted_ip = ${input.ip ?? null}`
+    : sql`signed_at = now(), signed_name = ${input.name}, signed_ip = ${input.ip ?? null}`;
+  const result = await db.execute(sql`
+    with eligible as (
+      select d.id from customer_orders o join customer_order_documents d on d.order_id = o.id
+      where o.id = ${input.orderId}::uuid and d.id = ${input.documentId}::uuid
+        and d.kind = ${input.kind} and o.status = ${offer ? "offer_sent" : "proforma_sent"}
+        and d.sent_at is not null and d.delivery_status = 'sent' ${link}
+        and ${offer ? sql`d.accepted_at is null` : sql`d.signed_at is null`}
+        and (d.valid_until is null or d.valid_until >= (now() at time zone 'Europe/Istanbul')::date)
+        and not exists (
+          select 1 from customer_order_documents newer
+          where newer.order_id = d.order_id and newer.kind = d.kind
+            and (newer.created_at, newer.id) > (d.created_at, d.id)
+        )
+      for update of o, d
+    ), decided as (
+      update customer_order_documents set ${stamp}
+      where id in (select id from eligible) returning order_id
+    )
+    update customer_orders set status = ${offer ? "accepted" : "proforma_signed"}, updated_at = now()
+    where id in (select order_id from decided) returning id
+  `);
+  return result.rows.length === 1;
 }
 
 // ── 1. Réception de la commande ──────────────────────────────────────────────
@@ -239,7 +328,7 @@ export async function updateCustomerOrderLines(input: {
     .returning({ id: customerOrders.id });
   if (!updated) return { ok: false as const, error: "Le dossier a changé entre-temps. Rechargez-le avant de modifier les lignes." };
   await db.update(customerOrderDocuments)
-    .set({ tokenExpiresAt: now })
+    .set({ tokenHash: null, tokenExpiresAt: now })
     .where(and(eq(customerOrderDocuments.orderId, input.orderId), eq(customerOrderDocuments.kind, "offer"), isNull(customerOrderDocuments.acceptedAt)));
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.lines_updated",
     entity: "customer_order", entityId: input.orderId,
@@ -345,6 +434,7 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
     pdfBase64: pdf,
   }).returning();
 
+  await revokePreviousTokens(order.id, "offer", doc.id);
   if (mail.sent) {
     await db.update(customerOrders).set({ status: "offer_sent", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
   }
@@ -360,26 +450,18 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
 export async function acceptOffer(input: { token: string; name: string; ip?: string | null }) {
   const found = await getDocumentByToken(input.token);
   if (!found || found.doc.kind !== "offer") return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
-  if (found.doc.deliveryStatus !== "sent" || !found.doc.sentAt) return { ok: false as const, error: "Cette offre n’a pas été envoyée au client." };
-  const [latestOffer] = await db.select({ id: customerOrderDocuments.id }).from(customerOrderDocuments)
-    .where(and(eq(customerOrderDocuments.orderId, found.order.id), eq(customerOrderDocuments.kind, "offer")))
-    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
-  if (latestOffer?.id !== found.doc.id) return { ok: false as const, error: "Cette version de l’offre a été remplacée. Utilisez la dernière offre reçue." };
-  if (found.doc.acceptedAt) return { ok: true as const, already: true, order: found.order, doc: found.doc };
-  if (found.order.status !== "offer_sent") return { ok: false as const, error: "Cette offre n’est plus en attente d’acceptation." };
-
+  if (found.doc.acceptedAt) return { ok: true as const, already: true };
   const now = new Date();
   const copy = orderCopy(found.order.locale);
-  if (isPastDocumentValidity(found.doc.validUntil)) return { ok: false as const, error: copy.expiredDocument };
-  const [moved] = await db.update(customerOrders).set({ status: "accepted", updatedAt: now })
-    .where(and(eq(customerOrders.id, found.order.id), eq(customerOrders.status, "offer_sent")))
-    .returning({ id: customerOrders.id });
-  if (!moved) return { ok: false as const, error: "Le statut de cette commande a changé. Rechargez le dossier." };
-  const [accepted] = await db.update(customerOrderDocuments)
-    .set({ acceptedAt: now, acceptedBy: input.name, acceptedIp: input.ip ?? null })
-    .where(and(eq(customerOrderDocuments.id, found.doc.id), isNull(customerOrderDocuments.acceptedAt)))
-    .returning({ id: customerOrderDocuments.id });
-  if (!accepted) return { ok: false as const, error: "Cette offre a déjà reçu une décision. Rechargez le dossier." };
+  const changed = await decideDocument({
+    via: "link", kind: "offer", orderId: found.order.id, documentId: found.doc.id,
+    token: input.token, name: input.name, ip: input.ip,
+  });
+  if (!changed) {
+    const current = await getDocumentByToken(input.token);
+    if (current?.doc.id === found.doc.id && current.doc.acceptedAt) return { ok: true as const, already: true };
+    return { ok: false as const, error: "Le document a changé ou a expiré. Rechargez la page." };
+  }
 
   const prefs = await mailPreferences();
   const teamMail = await sendMail({
@@ -390,7 +472,7 @@ export async function acceptOffer(input: { token: string; name: string; ip?: str
   await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "accepted", locale: "fr", orderId: found.order.id, customerName: found.order.customerName }));
   await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.accepted",
     entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
-  return { ok: true as const, already: false, order: found.order, doc: found.doc, teamNotified: teamMail.sent, teamDetail: teamMail.detail };
+  return { ok: true as const, already: false };
 }
 
 /** Records an acceptance communicated outside the portal; the audit actor remains the admin. */
@@ -402,21 +484,16 @@ export async function recordOfferAcceptance(input: {
   if (order.status !== "offer_sent") return { ok: false as const, error: "Seule une offre envoyée et en attente peut être acceptée." };
   const [offer] = await db.select().from(customerOrderDocuments)
     .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "offer")))
-    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
+    .orderBy(desc(customerOrderDocuments.createdAt), desc(customerOrderDocuments.id)).limit(1);
   if (!offer || offer.deliveryStatus !== "sent" || !offer.sentAt) {
     return { ok: false as const, error: "Aucune offre envoyée n’est disponible pour cette commande." };
   }
   if (isPastDocumentValidity(offer.validUntil)) return { ok: false as const, error: orderCopy(order.locale).expiredDocument };
   const now = new Date();
-  const [moved] = await db.update(customerOrders).set({ status: "accepted", updatedAt: now })
-    .where(and(eq(customerOrders.id, order.id), eq(customerOrders.status, "offer_sent")))
-    .returning({ id: customerOrders.id });
-  if (!moved) return { ok: false as const, error: "Le statut a changé entre-temps. Rechargez le dossier avant de continuer." };
-  const [accepted] = await db.update(customerOrderDocuments)
-    .set({ acceptedAt: now, acceptedBy: input.customerName.trim() })
-    .where(and(eq(customerOrderDocuments.id, offer.id), isNull(customerOrderDocuments.acceptedAt)))
-    .returning({ id: customerOrderDocuments.id });
-  if (!accepted) return { ok: false as const, error: "Cette offre a déjà reçu une décision. Rechargez le dossier pour voir son statut." };
+  const changed = await decideDocument({
+    via: "operator", kind: "offer", orderId: order.id, documentId: offer.id, name: input.customerName.trim(),
+  });
+  if (!changed) return { ok: false as const, error: "Le dossier a changé. Rechargez-le avant de continuer." };
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.acceptance_recorded_by_admin",
     entity: "customer_order", entityId: order.id,
     after: { offerDocumentId: offer.id, customerName: input.customerName.trim(), evidence: input.evidence.trim(), method: "admin_recorded_external_customer_acceptance", acceptedAt: now.toISOString() } });
@@ -436,7 +513,7 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
 
   const [offer] = await db.select().from(customerOrderDocuments)
     .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "offer")))
-    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
+    .orderBy(desc(customerOrderDocuments.createdAt), desc(customerOrderDocuments.id)).limit(1);
   if (!offer?.acceptedAt) return { ok: false as const, error: "Aucune offre acceptée n’est enregistrée pour cette commande." };
   const amount = offer.amount ?? orderTotal(order.items);
   if (input.amount && priceCents(input.amount) !== priceCents(amount)) {
@@ -463,6 +540,7 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
     pdfBase64: pdf,
   }).returning();
 
+  await revokePreviousTokens(order.id, "proforma", doc.id);
   if (mail.sent) {
     await db.update(customerOrders).set({ status: "proforma_sent", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
   }
@@ -478,16 +556,18 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
 export async function signProforma(input: { token: string; name: string; ip?: string | null }) {
   const found = await getDocumentByToken(input.token);
   if (!found || found.doc.kind !== "proforma") return { ok: false as const, error: "Lien de proforma invalide ou expiré." };
-  if (found.doc.deliveryStatus !== "sent" || !found.doc.sentAt) return { ok: false as const, error: "Cette proforma n’a pas été envoyée au client." };
-  if (found.order.status !== "proforma_sent" && found.order.status !== "proforma_signed") return { ok: false as const, error: "La commande n’est pas en attente d’acceptation de proforma." };
-  if (found.doc.signedAt) return { ok: true as const, already: true, order: found.order, doc: found.doc };
-
+  if (found.doc.signedAt) return { ok: true as const, already: true };
   const now = new Date();
   const copy = orderCopy(found.order.locale);
-  if (isPastDocumentValidity(found.doc.validUntil)) return { ok: false as const, error: copy.expiredDocument };
-  await db.update(customerOrderDocuments).set({ signedAt: now, signedName: input.name, signedIp: input.ip ?? null })
-    .where(eq(customerOrderDocuments.id, found.doc.id));
-  await db.update(customerOrders).set({ status: "proforma_signed", updatedAt: now }).where(eq(customerOrders.id, found.order.id));
+  const changed = await decideDocument({
+    via: "link", kind: "proforma", orderId: found.order.id, documentId: found.doc.id,
+    token: input.token, name: input.name, ip: input.ip,
+  });
+  if (!changed) {
+    const current = await getDocumentByToken(input.token);
+    if (current?.doc.id === found.doc.id && current.doc.signedAt) return { ok: true as const, already: true };
+    return { ok: false as const, error: "Le document a changé ou a expiré. Rechargez la page." };
+  }
 
   const prefs = await mailPreferences();
   const teamMail = await sendMail({
@@ -498,7 +578,7 @@ export async function signProforma(input: { token: string; name: string; ip?: st
   await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "proforma_signed", locale: "fr", orderId: found.order.id, customerName: found.order.customerName }));
   await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.proforma_signed",
     entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
-  return { ok: true as const, already: false, order: found.order, doc: found.doc, teamNotified: teamMail.sent, teamDetail: teamMail.detail };
+  return { ok: true as const, already: false };
 }
 
 // ── 6. Émission de la facture via e-Fatura GİB ───────────────────────────────
@@ -513,7 +593,7 @@ export async function sendInvoice(input: { orderId: string; actorId: string; act
 
   const [proforma] = await db.select().from(customerOrderDocuments)
     .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "proforma")))
-    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
+    .orderBy(desc(customerOrderDocuments.createdAt), desc(customerOrderDocuments.id)).limit(1);
   const amount = proforma?.amount ?? orderTotal(order.items);
   const number = docNumber("invoice", order.reference);
 
@@ -624,7 +704,7 @@ export async function listCustomerOrdersForEmail(email: string) {
     hasPdf: sql<boolean>`${customerOrderDocuments.pdfBase64} IS NOT NULL`,
   }).from(customerOrderDocuments)
     .where(inArray(customerOrderDocuments.orderId, rows.map((row) => row.id)))
-    .orderBy(desc(customerOrderDocuments.createdAt));
+    .orderBy(desc(customerOrderDocuments.createdAt), desc(customerOrderDocuments.id));
   const byOrder = new Map<string, typeof docs>();
   for (const doc of docs) {
     const list = byOrder.get(doc.orderId) ?? [];
