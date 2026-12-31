@@ -208,7 +208,7 @@ function Parts({ vehicle, family }: {vehicle: Vehicle; family?: Family}) {
   </div>;
 }
 
-export function VehicleExplorer({vehicle,hero=false,onClose}:{vehicle:Vehicle;hero?:boolean;onClose?:()=>void}) {
+export function VehicleExplorer({vehicle,hero=false,onClose,switchRef}:{vehicle:Vehicle;hero?:boolean;onClose?:()=>void;switchRef?:React.Ref<HTMLButtonElement>}) {
   const {t} = useI18n();
   const {labels,config} = useVehicleDisplay();
   const immersive = hero && config.renderer==="studio";
@@ -221,7 +221,7 @@ export function VehicleExplorer({vehicle,hero=false,onClose}:{vehicle:Vehicle;he
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-xs uppercase tracking-[0.14em] text-cyan-200">{labels[0]}</span>
-            {onClose&&<button type="button" className="px-2 py-2 text-xs text-slate-200 hover:text-white hover:underline" onClick={onClose}>{hero?labels[5]:labels[7]} ×</button>}
+            {onClose&&<button ref={switchRef} type="button" className="px-2 py-2 text-xs text-slate-200 hover:text-white hover:underline" onClick={onClose}>{hero?labels[5]:labels[7]} ×</button>}
           </div>
           <Title dir="ltr" className={immersive?"mt-3 font-display text-[clamp(2.8rem,6vw,6.75rem)] leading-[0.98] font-semibold tracking-tighter text-white":"mt-2 font-display text-4xl leading-none font-semibold tracking-tight text-white md:text-5xl xl:text-6xl"}>{vehicle.name}</Title>
           <p className="mt-3 text-sm text-slate-300">{labels[2]}</p>

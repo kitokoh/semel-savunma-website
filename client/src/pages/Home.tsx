@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
@@ -25,6 +25,17 @@ export default function Home() {
   const [platform, setPlatform] = useState<string | null>(null);
   const { config, enabled, labels, featured: heroModel } = useVehicleDisplay();
   const [showDiagram, setShowDiagram] = useState(false);
+  const heroSwitch = useRef<HTMLButtonElement>(null);
+  const switching = useRef(false);
+  function switchHero(open: boolean) {
+    switching.current = true;
+    setShowDiagram(open);
+  }
+  useEffect(() => {
+    if (!switching.current) return;
+    switching.current = false;
+    heroSwitch.current?.focus({ preventScroll: true });
+  }, [showDiagram]);
   const model = VEHICLES.find(v => v.name === platform);
   const interactive = enabled.find(v => v.name === platform);
   const products = trpc.products.paged.useQuery({
@@ -54,7 +65,7 @@ export default function Home() {
     <main>
       {/* ── HERO ── */}
       {config.mode === "interactive" || (config.mode === "both" && showDiagram) ?
-        <VehicleExplorer key={heroModel.id} hero vehicle={heroModel} onClose={config.mode==="both"?()=>setShowDiagram(false):undefined}/> :
+        <VehicleExplorer key={heroModel.id} hero vehicle={heroModel} switchRef={heroSwitch} onClose={config.mode==="both"?()=>switchHero(false):undefined}/> :
       <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
         <div className="absolute inset-0" aria-hidden="true">
           <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
@@ -77,7 +88,7 @@ export default function Home() {
             </h1>
             <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
             <div className="hero-rise hero-rise--four mt-8 flex flex-col flex-wrap gap-3 sm:flex-row md:mt-10">
-              {config.mode === "both" && <button type="button" data-open-hero onClick={()=>setShowDiagram(true)}
+              {config.mode === "both" && <button type="button" data-open-hero ref={heroSwitch} onClick={()=>switchHero(true)}
                 className="btn btn--primary">{labels[0]} · {heroModel.name} +</button>}
               <Link href="/urunler" className="btn btn--primary">
                 {t("hero.cta1")} <span className="arw">→</span>
