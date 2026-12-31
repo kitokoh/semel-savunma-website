@@ -1817,7 +1817,16 @@ export async function validateOffer(input: {
     sql`${commercialOffers.validatedAt} is null`,
     sql`date_trunc('milliseconds', ${commercialOffers.updatedAt})=${offer.updatedAt.toISOString()}::timestamptz`,
   )).returning();
-  if (!updated) return { ok: false as const, error: "L'offre a changé entre-temps." };
+  if (!updated) {
+    // The other validator can win after both reads. Acknowledge the same
+    // approved draft only. Never overwrite a newer draft or emit a second audit.
+    const [winner] = await db.select().from(commercialOffers)
+      .where(eq(commercialOffers.id, offer.id)).limit(1);
+    if (winner?.status === "draft" && winner.validatedAt && winner.revision === offer.revision) {
+      return {ok:true as const, already:true as const, offer:winner};
+    }
+    return { ok: false as const, error: "L'offre a changé entre-temps." };
+  }
   await writeAudit({
     actorId: input.actorId, actorEmail: input.actorEmail, action: "commercial_offer.validated",
     entity: "commercial_offer", entityId: offer.id, after: { note: input.note ?? null },
