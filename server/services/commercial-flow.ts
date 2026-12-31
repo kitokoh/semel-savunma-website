@@ -459,8 +459,8 @@ export async function getDossier(id: string) {
       ...offer,
       lines: offerLines.filter((line) => line.offerId === offer.id),
     })),
-    order: order ? { ...order, status: order.status === "shipped" && orderLines.some(line => line.deliveredQuantity > 0)
-      ? computeOrderStatus(orderLines) : order.status,
+    order: order ? { ...order, status: ["shipped","partially_shipped","partially_delivered"].includes(order.status) && orderLines.length > 0
+      ? computeOrderStatus(orderLines.map(line => ({ ...line, packed: packed.get(line.id) ?? 0 }))) : order.status,
       lines: orderLines.map(l=>({...l,packedQuantity:packed.get(l.id)??0})),
       shipments:shipments.map(s=>({...s,hasPackingList:archives.has(s.id)})),proformas,events,dateChanges } : null,
   };
@@ -497,6 +497,11 @@ export async function listDossiersForEmail(email: string) {
   const shipmentLines = shipmentIds.length
     ? await db.select().from(commercialShipmentLines).where(inArray(commercialShipmentLines.shipmentId, shipmentIds))
     : [];
+  const dispatched = new Set(shipments.filter(s => s.status !== "cancelled").map(s => s.id));
+  const packed = new Map<string,number>();
+  for (const line of shipmentLines) {
+    if (dispatched.has(line.shipmentId)) packed.set(line.orderLineId, (packed.get(line.orderLineId) ?? 0) + line.quantity);
+  }
   const events = orderIds.length
     ? await db.select().from(commercialOrderEvents).where(inArray(commercialOrderEvents.orderId, orderIds))
       .orderBy(desc(commercialOrderEvents.createdAt)).limit(500)
@@ -550,10 +555,15 @@ export async function listDossiersForEmail(email: string) {
     order: (() => {
       const order = orders.find((candidate) => candidate.dossierId === row.id);
       if (!order) return null;
-      const lines = orderLines.filter(line => line.orderId === order.id);
+      const lines = orderLines.filter(line => line.orderId === order.id).map(line => {
+        const shippedQuantity = Math.min(line.shippedQuantity, packed.get(line.id) ?? 0);
+        const status = line.status === "shipped" && shippedQuantity < line.quantity
+          ? (line.fulfillmentPath === "stock" ? "allocated" : "ready") : line.status;
+        return { ...line, status, shippedQuantity };
+      });
       return {
         id: order.id, reference: order.reference, currency: order.currency,
-        status: order.status === "shipped" && lines.some(line => line.deliveredQuantity > 0)
+        status: ["shipped","partially_shipped","partially_delivered"].includes(order.status) && lines.length > 0
           ? computeOrderStatus(lines) : order.status,
         total: order.total, createdAt: order.createdAt,
         lines: lines.map((line) => ({
@@ -1327,14 +1337,28 @@ export async function updateOrderLine(input: {
   return { ok: true as const, line: updated };
 }
 
-/** Recalcule le statut global à partir des lignes, sans jamais bloquer les lignes terminées. */
+/**
+ * Recalcule le statut global à partir des lignes, sans jamais bloquer les
+ * lignes terminées. #162 — la mise à jour est conditionnée au statut lu :
+ * si une autre transaction a changé le statut entre la lecture et l'écriture,
+ * le calcul est rejoué, si bien que deux réceptions ou deux colis simultanés ne
+ * peuvent plus laisser un statut calculé sur un état périmé. L'expédition
+ * réelle vient des colis actifs (`packedByLine`), jamais de la sortie de réserve.
+ */
 export async function refreshOrderStatus(orderId: string) {
-  const lines = await db.select().from(commercialOrderLines).where(eq(commercialOrderLines.orderId, orderId));
-  if (!lines.length) return null;
-  const status = computeOrderStatus(lines);
-  const [order] = await db.update(commercialOrders).set({ status, updatedAt: new Date() })
-    .where(and(eq(commercialOrders.id, orderId),ne(commercialOrders.status,"cancelled"))).returning();
-  return order ?? null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const [current] = await db.select({ status: commercialOrders.status }).from(commercialOrders)
+      .where(eq(commercialOrders.id, orderId));
+    if (!current || current.status === "cancelled") return null;
+    const lines = await db.select().from(commercialOrderLines).where(eq(commercialOrderLines.orderId, orderId));
+    if (!lines.length) return null;
+    const packed = await packedByLine(orderId);
+    const status = computeOrderStatus(lines.map((line) => ({ ...line, packed: packed.get(line.id) ?? 0 })));
+    const [order] = await db.update(commercialOrders).set({ status, updatedAt: new Date() })
+      .where(and(eq(commercialOrders.id, orderId), eq(commercialOrders.status, current.status))).returning();
+    if (order) return order;
+  }
+  return null;
 }
 
 /**
@@ -1706,12 +1730,20 @@ export async function listAfterSales(orderId: string) {
 
 // ── Fonctions pures (testables sans base) ────────────────────────────────────
 
-/** Statut global déduit des lignes : jamais bloqué par une ligne terminée. */
-export function computeOrderStatus(lines: Array<{ quantity: number; shippedQuantity: number; deliveredQuantity: number; status: string }>) {
+/**
+ * Statut global déduit des lignes : jamais bloqué par une ligne terminée.
+ * Sur une ligne stock, `shippedQuantity` compte la sortie de réserve (#162) ;
+ * l'expédition réelle est la quantité remise au transporteur (`packed`, issue
+ * des colis). Sans colis, une sortie de stock seule ne déclare jamais la
+ * commande expédiée.
+ */
+export function computeOrderStatus(lines: Array<{ quantity: number; shippedQuantity: number; deliveredQuantity: number; status: string; packed?: number }>) {
   if (!lines.length) return "confirmed";
+  const shipped = (line: { shippedQuantity: number; packed?: number }) =>
+    Math.min(line.shippedQuantity, line.packed ?? line.shippedQuantity);
   const allDelivered = lines.every((line) => line.deliveredQuantity >= line.quantity);
-  const allShipped = lines.every((line) => line.shippedQuantity >= line.quantity);
-  const anyShipped = lines.some((line) => line.shippedQuantity > 0);
+  const allShipped = lines.every((line) => shipped(line) >= line.quantity);
+  const anyShipped = lines.some((line) => shipped(line) > 0);
   const anyProgress = lines.some((line) => line.status !== "pending");
   return allDelivered ? "delivered"
     : allShipped && lines.some(line => line.deliveredQuantity > 0) ? "partially_delivered"
@@ -2013,7 +2045,9 @@ async function packedByLine(orderId:string) {
   const rows=await db.select({id:commercialShipmentLines.orderLineId,quantity:sql<number>`sum(${commercialShipmentLines.quantity})::int`})
     .from(commercialShipmentLines)
     .innerJoin(commercialOrderLines,eq(commercialOrderLines.id,commercialShipmentLines.orderLineId))
-    .where(eq(commercialOrderLines.orderId,orderId)).groupBy(commercialShipmentLines.orderLineId);
+    .innerJoin(commercialShipments,eq(commercialShipments.id,commercialShipmentLines.shipmentId))
+    .where(and(eq(commercialOrderLines.orderId,orderId),eq(commercialShipments.orderId,orderId),
+      ne(commercialShipments.status,"cancelled"))).groupBy(commercialShipmentLines.orderLineId);
   return new Map(rows.map(row=>[row.id,Number(row.quantity)]));
 }
 

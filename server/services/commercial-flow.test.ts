@@ -67,6 +67,34 @@ describe("parcours commercial — statut global et transitions", () => {
     ])).toBe("delivered");
   });
 
+  it("une sortie de stock sans colis ne déclare pas la commande expédiée (#162)", () => {
+    // Cinq pièces sorties de réserve, aucun colis : la fiche reste en cours.
+    expect(computeOrderStatus([
+      { quantity: 5, shippedQuantity: 5, deliveredQuantity: 0, status: "allocated", packed: 0 },
+    ])).toBe("in_progress");
+    // Premier colis de trois : partiellement expédiée.
+    expect(computeOrderStatus([
+      { quantity: 5, shippedQuantity: 5, deliveredQuantity: 0, status: "allocated", packed: 3 },
+    ])).toBe("partially_shipped");
+    // Second colis de deux : expédiée, reliquat zéro.
+    expect(computeOrderStatus([
+      { quantity: 5, shippedQuantity: 5, deliveredQuantity: 0, status: "shipped", packed: 5 },
+    ])).toBe("shipped");
+  });
+
+  it("une ligne livrée et une ligne partiellement expédiée restent partielles", () => {
+    expect(computeOrderStatus([
+      { quantity: 2, shippedQuantity: 2, deliveredQuantity: 2, status: "delivered", packed: 2 },
+      { quantity: 5, shippedQuantity: 5, deliveredQuantity: 0, status: "allocated", packed: 3 },
+    ])).toBe("partially_shipped");
+  });
+
+  it("un colis annulé ne compte pas dans les unités remises au transporteur", () => {
+    expect(computeOrderStatus([
+      { quantity: 5, shippedQuantity: 5, deliveredQuantity: 0, status: "allocated", packed: 0 },
+    ])).toBe("in_progress");
+  });
+
   it("une ligne en fabrication ne saute pas le contrôle qualité", () => {
     expect(isLineTransitionAllowed("production", "in_production", "qc")).toBe(true);
     expect(isLineTransitionAllowed("production", "in_production", "shipped")).toBe(false);

@@ -19,6 +19,7 @@ import {
   createDossier,
   createShipmentWithLines,
   getDossier,
+  listDossiersForEmail,
   markShipmentDelivered,
   publishOfferValidated,
   saveOfferDraft,
@@ -228,6 +229,13 @@ describeDb("recette #162 — commande mixte, deux expéditions", () => {
       note: "Sortie de stock ligne " + codeStock,
     });
     expect(issued.ok).toBe(true);
+    async function checkCustomerShipment(qty: number, status: string) {
+      const mine = (await listDossiersForEmail(customerEmail)).find(item => item.id === dossier.id);
+      expect(mine?.order?.status).toBe(status);
+      expect(mine?.order?.lines.find(item => item.id === stockLine.id))
+        .toMatchObject({ shippedQuantity: qty, status: qty < 5 ? "allocated" : "shipped" });
+    }
+    await checkCustomerShipment(0, "in_progress");
     const movements = await db
       .select()
       .from(schema.inventoryMovements)
@@ -255,6 +263,7 @@ describeDb("recette #162 — commande mixte, deux expéditions", () => {
     });
     if (!first.ok) throw new Error(first.error);
     expect(first.shipment.status).toBe("in_transit");
+    await checkCustomerShipment(3, "partially_shipped");
 
     // ── 4. Deux validations simultanées du même colis : une seule passe ──────
     const race = await Promise.all([
@@ -289,6 +298,7 @@ describeDb("recette #162 — commande mixte, deux expéditions", () => {
     expect(refusal(retry)).toBe("Vérifiez les lignes disponibles, les quantités et les colis déjà expédiés.");
 
     // ── 6. Reliquat par ligne ───────────────────────────────────────────────
+    await checkCustomerShipment(5, "partially_shipped");
     const afterStock = await getDossier(dossier.id);
     const stockAfter = afterStock!.order!.lines.find((line) => line.id === stockLine.id)!;
     const prodAfter = afterStock!.order!.lines.find((line) => line.id === prodLine.id)!;
