@@ -179,6 +179,13 @@ function safeProofReference(value: string | null | undefined) {
   return null;
 }
 
+/** Échéance dépassée : la ligne n'est pas encore entièrement livrée. */
+function isLineOverdue(line: { quantity: number; deliveredQuantity: number; targetDate?: string | null }, cancelled: boolean, today: string) {
+  if (cancelled || !line.targetDate) return false;
+  if (line.deliveredQuantity >= line.quantity) return false;
+  return line.targetDate.slice(0, 10) < today;
+}
+
 function lineSteps(path: string) {
   return path === "stock"
     ? ["pending", "allocated", "shipped", "delivered"]
@@ -645,6 +652,7 @@ export default function ClientDossierDetail() {
                     const steps = lineSteps(line.fulfillmentPath);
                     const currentIndex = steps.indexOf(line.status);
                     const changes = order.dateChanges.filter((change) => change.lineId === line.id);
+                    const overdue = isLineOverdue(line, order.status === "cancelled", today);
                     const found = product(line.productCode);
                     const name = productName(line.productCode, line.productName);
                     return (
@@ -688,7 +696,13 @@ export default function ClientDossierDetail() {
                           <div><dt className="text-muted-foreground">{t("cf.shipped")}</dt><dd className="font-mono">{line.shippedQuantity}/{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.delivered")}</dt><dd className="font-mono">{line.deliveredQuantity}/{line.quantity}</dd></div>
                           {order.status !== "cancelled" && <div><dt className="text-muted-foreground">{t("cf.awaitingDelivery")}</dt><dd className="font-mono">{Math.max(0,line.quantity-line.deliveredQuantity)}</dd></div>}
-                          <div><dt className="text-muted-foreground">{t("cf.targetDate")}</dt><dd className="font-mono" dir="ltr">{line.targetDate ?? "—"}</dd></div>
+                          <div>
+                            <dt className="text-muted-foreground">{t("cf.targetDate")}</dt>
+                            <dd className="font-mono" dir="ltr">
+                              {line.targetDate ?? "—"}
+                              {overdue && <span className="ms-1 font-sans font-semibold text-destructive">· {t("cf.overdue")}</span>}
+                            </dd>
+                          </div>
                           <div><dt className="text-muted-foreground">{L.actualDate}</dt><dd className="font-mono" dir="ltr">{line.actualDate ?? "—"}</dd></div>
                         </dl>
 
