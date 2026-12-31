@@ -838,8 +838,10 @@ export async function publishOffer(input: {
     entity: "commercial_offer", entityId: offer.id,
     after: { revision: offer.revision, number: offer.number, sent: mail.sent, detail: mail.detail },
   });
+  // Le parcours commercial est identifié par le dossier (`dossierId`) ; le
+  // mobile ne cherche jamais un dossier dans la table des commandes (#75/#141).
   await notifyCustomer(dossier.customerEmail, orderStepPushContent({
-    reference: dossier.reference, step: "offer", locale: dossier.locale, orderId: dossier.id,
+    reference: dossier.reference, step: "offer", locale: dossier.locale, dossierId: dossier.id,
   }));
   return {
     ok: mail.sent, sent: mail.sent, detail: mail.detail, offerId: offer.id,
@@ -1050,7 +1052,7 @@ async function acceptOfferRecord(
       filename:"accepted-"+offer.number.replace(/[^A-Za-z0-9-]/g,"")+".pdf"});
   }
   await sendPushToAdmins(orderStepPushContent({
-    reference: dossier.reference, step: "accepted", locale: "fr", orderId: dossier.id, customerName: dossier.customerName,
+    reference: dossier.reference, step: "accepted", locale: "fr", dossierId: dossier.id, customerName: dossier.customerName,
   }));
   await writeAudit({
     actorId: input.actorId ?? null, actorEmail: dossier.customerEmail, action: "commercial_offer.accepted",

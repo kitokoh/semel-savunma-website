@@ -189,7 +189,7 @@ export function orderPushContent(input: { reference: string; status?: string; lo
 /** Notification d'étape du parcours de commande (offre, proforma, acceptation…). */
 export function orderStepPushContent(input: {
   reference: string; step: "offer" | "accepted" | "proforma" | "proforma_signed";
-  locale?: string | null; orderId?: string; customerName?: string | null;
+  locale?: string | null; orderId?: string; dossierId?: string; customerName?: string | null;
 }) {
   const locale = toEmailLocale(input.locale);
   const copy = {
@@ -237,7 +237,11 @@ export function orderStepPushContent(input: {
   return {
     title: entry.title,
     body,
-    data: { kind: "order_step", step: input.step, reference: input.reference, ...(input.orderId ? { orderId: input.orderId } : {}) },
+    data: {
+      kind: "order_step", step: input.step, reference: input.reference,
+      ...(input.orderId ? { orderId: input.orderId } : {}),
+      ...(input.dossierId ? { dossierId: input.dossierId } : {}),
+    },
   };
 }
 
