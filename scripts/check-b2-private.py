@@ -153,6 +153,24 @@ def check(name, config, call=request, *, console_id=None):
         if rules.get("eventNotificationRules") != []:
             raise Refused("outbound_events")
 
+    return storage.get("s3ApiUrl")
+
+
+def write_transport(config, endpoint, path):
+    """Use B2's regional S3 interface for Restic, keeping native version accounting."""
+    match = re.fullmatch(r"https://s3\.([a-z0-9-]+)\.backblazeb2\.com", endpoint or "")
+    if not match or config.has_section("semel-recovery"):
+        raise Refused("storage_endpoint")
+    native = config["semel-b2"]
+    config["semel-recovery"] = {
+        "type": "s3", "provider": "Other", "endpoint": endpoint, "region": match[1],
+        "access_key_id": native["account"], "secret_access_key": native["key"],
+        "force_path_style": "true", "no_check_bucket": "true",
+    }
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        config.write(out)
+
 
 def main():
     try:
@@ -161,7 +179,11 @@ def main():
         config = configparser.ConfigParser(interpolation=None)
         with open(os.environ["RCLONE_CONFIG"], encoding="utf-8") as stream:
             config.read_file(stream)
-        check(sys.argv[1], config, console_id=os.environ.get("SEMEL_B2_CONSOLE_ID"))
+        endpoint = check(sys.argv[1], config, console_id=os.environ.get("SEMEL_B2_CONSOLE_ID"))
+        if len(sys.argv) == 4 and sys.argv[2] == "--restic-config":
+            write_transport(config, endpoint, sys.argv[3])
+        elif len(sys.argv) != 2:
+            raise Refused("arguments")
     except Refused as why:
         print("STEP refused_" + str(why))
         return 1

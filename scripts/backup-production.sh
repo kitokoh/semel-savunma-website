@@ -93,7 +93,13 @@ flock -n 9 || { reason=run_failed; echo "Une sauvegarde est déjà en cours." >&
 # All provider messages are private on the VDS, not in a public Actions log.
 work="$(mktemp -d /opt/semel/backup/run.XXXXXXXX)"
 exec 2>"$work/private.log"
-python3 -I "$private_check" "$B2_BACKUP_BUCKET"
+if [[ -L /opt/semel/backup/active ]]; then
+  python3 -I "$private_check" "$B2_BACKUP_BUCKET" --restic-config "$work/transport.conf"
+  export RCLONE_CONFIG="$work/transport.conf"
+  providers[0]="semel-recovery:$B2_BACKUP_BUCKET"
+else
+  python3 -I "$private_check" "$B2_BACKUP_BUCKET"
+fi
 datasets=(database media)
 for provider in "${providers[@]}"; do
   for dataset in "${datasets[@]}"; do

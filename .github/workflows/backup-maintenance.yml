@@ -5,7 +5,7 @@ on:
       operation:
         description: Opération sans déploiement du site, depuis main
         type: choice
-        options: [prepare, refresh-scripts, refresh-and-connect, connect, first-backup, verify-restore]
+        options: [prepare, refresh-verified, refresh-scripts, refresh-and-connect, connect, first-backup, verify-restore]
         required: true
       revision:
         description: SHA complet de main vérifié pour cette intervention
@@ -75,7 +75,7 @@ jobs:
           set +x
           umask 077
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
-          [[ "$TASK" == verify-restore || "$SCHEDULE_ON" != true ]]
+          [[ "$TASK" == verify-restore || "$TASK" == refresh-verified || "$SCHEDULE_ON" != true ]]
           [[ -n "$VPS_SSH_PRIVATE_KEY" && -n "$VPS_KNOWN_HOSTS" ]]
           tmp="$(mktemp -d)"
           trap 'rm -rf -- "$tmp"' EXIT
@@ -87,9 +87,11 @@ jobs:
             -o UserKnownHostsFile="$tmp/known" -o ClearAllForwardings=yes -o ConnectTimeout=20
             -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$VPS_USER@$VPS_HOST")
           case "$TASK" in
-            prepare|refresh-scripts|refresh-and-connect)
+            prepare|refresh-verified|refresh-scripts|refresh-and-connect)
               # Stream only the audited kit into a new, private directory.
-              "${remote[@]}" 'set -eu; umask 077
+              verify=0
+              if [[ "$TASK" == refresh-verified ]]; then verify=1; fi
+              "${remote[@]}" "verify=$verify;" 'set -eu; umask 077
                 root=/opt/semel/backup
                 test ! -L "$root"
                 mkdir -p "$root"
@@ -109,8 +111,15 @@ jobs:
                 test -x "$stage/backup-maintain.sh"
                 test -x "$stage/bin/restic"
                 test -x "$stage/bin/rclone"
+                if test "$verify" = 1; then
+                  export PATH="$root/$stage/bin:/usr/local/bin:/usr/bin:/bin"
+                  export RCLONE_CONFIG="$root/rclone.conf" RESTIC_PASSWORD_FILE="$root/restic-password"
+                  unset RESTIC_PASSWORD RESTIC_PASSWORD_COMMAND RESTIC_REPOSITORY RESTIC_REPOSITORY_FILE
+                  bash "$root/$stage/backup-verify.sh" </dev/null 3>&1 >>maintenance.log 2>&1
+                fi
                 ln -s "$stage" "$stage.link"
                 mv -Tf "$stage.link" active' < "$RUNNER_TEMP/kit.tar.gz"
+              if [[ "$TASK" == refresh-verified ]]; then echo "OK restore_verified"; exit 0; fi
               if [[ "$TASK" == refresh-and-connect ]]; then TASK=connect; else TASK=prepare; fi
               ;;
           esac

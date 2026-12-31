@@ -13,10 +13,6 @@ step inspect_pair
 [[ -f last-pair && ! -L last-pair && -O last-pair ]]
 read -r tag path < last-pair
 [[ "$tag" =~ ^semel-[0-9]{8}T[0-9]{6}Z$ && "$path" =~ ^run\.[A-Za-z0-9]{8}$ ]]
-python3 -I active/check-b2-private.py "$B2_BACKUP_BUCKET"
-repo="rclone:semel-b2:$B2_BACKUP_BUCKET"
-python3 -I active/check-backup-freshness.py --database-repo "$repo/database" \
-  --media-repo "$repo/media" --expected-tag "$tag" --expected-run "$path"
 [[ "$(df -B1 --output=avail . | tail -1)" -gt 2147483648 ]]
 work="$(mktemp -d "$base/proof.XXXXXXXX")"
 cid=
@@ -32,6 +28,13 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 143' HUP INT TERM
+kit="$(dirname "$(realpath -e "${BASH_SOURCE[0]}")")"
+[[ "$kit" =~ ^/opt/semel/backup/kit\.[a-zA-Z0-9]{8}$ && -O "$kit" ]]
+python3 -I "$kit/check-b2-private.py" "$B2_BACKUP_BUCKET" --restic-config "$work/transport.conf"
+export RCLONE_CONFIG="$work/transport.conf"
+repo="rclone:semel-recovery:$B2_BACKUP_BUCKET"
+python3 -I "$kit/check-backup-freshness.py" --database-repo "$repo/database" \
+  --media-repo "$repo/media" --expected-tag "$tag" --expected-run "$path"
 step restore_archives
 for kind in database media; do
   id="$(restic --no-cache -r "$repo/$kind" snapshots --json --host semel-production --tag "$tag" |

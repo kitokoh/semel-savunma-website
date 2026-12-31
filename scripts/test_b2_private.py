@@ -145,6 +145,29 @@ class PrivateBucket(unittest.TestCase):
         self.assertRaises(ValueError, self.verify)
         self.assertEqual(self.calls, ["b2_authorize_account"])
 
+    def test_restic_transport_is_scoped_and_exclusive(self):
+        import configparser, tempfile, os
+        cfg = configparser.ConfigParser(interpolation=None)
+        cfg.read_dict(self.config)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "transport.conf"
+            for bad in [None, "https://s3.us-west-004.backblazeb2.com.invalid", "http://s3.us-west-004.backblazeb2.com"]:
+                self.assertRaises(b2.Refused, b2.write_transport, cfg, bad, path)
+                self.assertFalse(path.exists())
+            endpoint = "https://s3.us-west-004.backblazeb2.com"
+            b2.write_transport(cfg, endpoint, path)
+            if os.name == "posix":
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            copy = configparser.ConfigParser(interpolation=None)
+            copy.read(path)
+            self.assertEqual(dict(copy["semel-b2"]), self.config["semel-b2"])
+            self.assertEqual(copy["semel-recovery"]["region"], "us-west-004")
+            self.assertEqual(copy["semel-recovery"]["no_check_bucket"], "true")
+            self.assertEqual(copy["semel-recovery"]["endpoint"], endpoint)
+            self.assertRaises(b2.Refused, b2.write_transport, cfg, endpoint, path)
+            cfg.remove_section("semel-recovery")
+            self.assertRaises(FileExistsError, b2.write_transport, cfg, endpoint, path)
+
     def test_custom_endpoint(self):
         self.config["semel-b2"]["endpoint"] = "https://example.org"
         self.assertRaises(ValueError, self.verify)
