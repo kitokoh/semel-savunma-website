@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
+import { DISPLAY_KEY, parseDisplay, VEHICLES, type Display, type Vehicle } from "@shared/vehicle-display";
+import { Assembly } from "@/components/VehicleExplorer";
 import { DocumentSettings } from "./DocumentSettings";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "../AdminDashboard";
@@ -37,6 +39,69 @@ const GROUP_LABELS: Record<string, string> = {
   reviews: "Avis clients",
   commercial: "Parcours commercial",
 };
+
+
+const viewText = {
+  fr:["Véhicules interactifs","Accueil classique","Vue éclatée","Les deux au choix","Véhicule à la une","Activer aussi sur les pages et catégories sélectionnées","Enregistrer la présentation","Présentation enregistrée","Enregistrement impossible. Réessayez.","Aperçu interactif"],
+  en:["Interactive vehicles","Classic home","Exploded view","Let visitors switch","Featured vehicle","Also enable on selected pages and categories","Save display","Display saved","Could not save. Try again.","Interactive preview"],
+  tr:["Etkileşimli araçlar","Klasik ana sayfa","Patlatılmış görünüm","Ziyaretçi seçsin","Öne çıkan araç","Seçilen sayfa ve kategorilerde de etkinleştir","Görünümü kaydet","Görünüm kaydedildi","Kaydedilemedi. Tekrar deneyin.","Etkileşimli önizleme"],
+  ru:["Интерактивная техника","Обычная главная","Разнесённый вид","Оба варианта","Главная модель","Включить для выбранных страниц и категорий","Сохранить вид","Вид сохранён","Ошибка. Повторите попытку.","Предпросмотр"],
+  uk:["Інтерактивна техніка","Звичайна головна","Рознесений вигляд","Обидва варіанти","Головна модель","Увімкнути для вибраних сторінок і категорій","Зберегти вигляд","Вигляд збережено","Помилка. Спробуйте ще раз.","Попередній перегляд"],
+  ar:["المركبات التفاعلية","الرئيسية التقليدية","عرض تفكيكي","يختار الزائر","المركبة الرئيسية","التفعيل أيضًا على الصفحات والفئات المحددة","حفظ العرض","تم حفظ العرض","تعذر الحفظ. أعد المحاولة.","معاينة تفاعلية"],
+};
+
+function VehicleOptions({raw}:{raw?:string}) {
+  const {locale} = useI18n();
+  const permissions = trpc.admin.privileges.useQuery();
+  const utils = trpc.useUtils();
+  const [draft, setDraft] = useState<Display>();
+  const save = trpc.cms.saveVehicleDisplay.useMutation({
+    onSuccess:async()=>{
+      await Promise.all([utils.cms.publicSettings.invalidate(),utils.cms.adminSettings.invalidate()]);
+      setDraft(undefined);
+    }
+  });
+  if(!permissions.data?.superAdmin) return null;
+  const options = draft ?? parseDisplay(raw);
+  const l = viewText[locale] ?? viewText.en;
+  const vehicle = VEHICLES.find(v=>v.id===options.featured) ?? VEHICLES[0];
+  const change = (patch:Partial<Display>) => { save.reset();setDraft({...options,...patch}); };
+  return <details id="vehicle-options" className="mb-5 rounded-lg border border-white/15 bg-white/[0.03] text-paper">
+    <summary className="cursor-pointer px-4 py-4 font-medium">{l[0]} <span className="ms-2 text-xs text-cyan-200">{l[1+["classic","interactive","both"].indexOf(options.mode)]}</span></summary>
+    <div className="grid gap-5 px-4 pb-5 lg:grid-cols-2">
+      <fieldset disabled={save.isPending} className="min-w-0 space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {(["classic","interactive","both"] as const).map((mode,i)=><button key={mode} type="button"
+            data-mode={mode} aria-pressed={mode===options.mode}
+            onClick={()=>change({mode})}
+            className="rounded border border-white/20 px-3 py-2 text-sm aria-pressed:border-cyan-200 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950">{l[1+i]}</button>)}
+        </div>
+        <label className="block text-sm">{l[4]}
+          <select value={vehicle.id} onChange={e=>change({featured:e.currentTarget.value as Vehicle["id"]})}
+            className="mt-1 block w-full rounded border border-white/25 bg-slate-900 px-3 py-2 text-white">
+            {VEHICLES.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        </label>
+        <fieldset>
+          <legend className="mb-2 text-sm text-slate-300">{l[5]}</legend>
+          <div className="grid gap-1 sm:grid-cols-2">
+            {VEHICLES.map(v=><label className="flex items-center gap-2 py-1 text-sm" key={v.id}>
+              <input type="checkbox" value={v.id} checked={options.enabled.includes(v.id)}
+                onChange={e=>change({enabled:e.target.checked?[...options.enabled,v.id]:options.enabled.filter(id=>id!==v.id)})}/>
+              <bdi>{v.name}</bdi></label>)}
+          </div>
+        </fieldset>
+        <button type="button" data-save-vehicles disabled={!draft||save.isPending}
+          onClick={()=>save.mutate(options)} className="rounded bg-cyan-200 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50">{l[6]}</button>
+        <p role="status" className={save.isError?"text-red-200":"text-emerald-200"}>{save.isError?l[8]:save.isSuccess?l[7]:""}</p>
+      </fieldset>
+      <div className="min-w-0">
+        <p className="mb-2 text-sm text-slate-300">{l[9]} · {vehicle.name}</p>
+        <Assembly key={vehicle.id} vehicle={vehicle}/>
+      </div>
+    </div>
+  </details>;
+}
 
 export default function AdminSettings() {
   const { t } = useI18n();
@@ -78,7 +143,7 @@ export default function AdminSettings() {
     onError: (e) => setMsg({ ok: false, text: e.message || "Impossible d'envoyer l'e-mail de test." }),
   });
 
-  const rows = (list.data ?? []) as SettingRow[];
+  const rows = ((list.data ?? []) as SettingRow[]).filter(row => row.key !== DISPLAY_KEY);
 
   // Initialise le brouillon quand les données arrivent.
   useEffect(() => {
@@ -212,6 +277,7 @@ export default function AdminSettings() {
         </p>
       )}
 
+      {list.isSuccess && <VehicleOptions raw={list.data?.find(row=>row.key===DISPLAY_KEY)?.value}/>}
       {list.isLoading && <Spinner label={t("adm.loading")} />}
 
       {list.isError && (

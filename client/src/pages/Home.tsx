@@ -3,6 +3,8 @@ import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "@/components/ui-kit";
+import { VehicleExplorer, useVehicleDisplay } from "@/components/VehicleExplorer";
+import { VEHICLES } from "@shared/vehicle-display";
 import { ProductVisual } from "@/components/ProductVisual";
 import { cn } from "@/lib/utils";
 
@@ -22,12 +24,15 @@ export default function Home() {
   // une plateforme filtre les références mises en avant, au lieu de le renvoyer
   // vers le catalogue entier. Le catalogue reste la destination complète.
   const [platform, setPlatform] = useState<string | null>(null);
+  const { config, enabled, labels, featured: heroModel } = useVehicleDisplay();
+  const [showDiagram, setShowDiagram] = useState(false);
+  const model = VEHICLES.find(v => v.name === platform);
+  const interactive = enabled.find(v => v.name === platform);
   const featured = useMemo(() => {
     const all = products.data ?? [];
     if (!platform) return all.slice(0, 3);
-    const match = all.filter((p) => p.platform === platform);
-    return (match.length > 0 ? match : all).slice(0, 3);
-  }, [products.data, platform]);
+    return all.filter(p => model ? p.categorySlugs?.includes(model.slug) : p.platform === platform).slice(0, 3);
+  }, [products.data, platform, model]);
   // Le catalogue porte le nom de plateforme en turc ; les rameaux le portent
   // dans les cinq langues. On rapproche les deux pour afficher le nom traduit.
   const categories = trpc.products.categories.useQuery();
@@ -50,6 +55,8 @@ export default function Home() {
   return (
     <main>
       {/* ── HERO ── */}
+      {config.mode === "interactive" || (config.mode === "both" && showDiagram) ?
+        <VehicleExplorer key={heroModel.id} hero vehicle={heroModel} onClose={config.mode==="both"?()=>setShowDiagram(false):undefined}/> :
       <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
         <div className="absolute inset-0" aria-hidden="true">
           <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
@@ -72,6 +79,8 @@ export default function Home() {
             </h1>
             <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
             <div className="hero-rise hero-rise--four mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
+              {config.mode === "both" && <button type="button" data-open-hero onClick={()=>setShowDiagram(true)}
+                className="btn btn--primary">{labels[0]} · {heroModel.name} +</button>}
               <Link href="/urunler" className="btn btn--primary">
                 {t("hero.cta1")} <span className="arw">→</span>
               </Link>
@@ -111,7 +120,7 @@ export default function Home() {
             ))}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ── POSITIONING ── */}
       <section className="border-b border-hairline bg-paper-2 py-16 md:py-24">
@@ -253,6 +262,10 @@ export default function Home() {
                   type="button"
                   onClick={() => {
                     setPlatform(platform === p.name ? null : p.name);
+                    if (platform !== p.name && enabled.some(v=>v.name===p.name)) {
+                      requestAnimationFrame(()=>document.getElementById("vehicle-explorer")?.scrollIntoView({block:"start"}));
+                      return;
+                    }
                     window.dispatchEvent(new CustomEvent("semel:platform-transition", { detail: { platform: p.name, image: p.img } }));
                     // Le résultat du filtre est plus bas dans la page : on y va.
                     document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -277,6 +290,7 @@ export default function Home() {
                     <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
                   </div>
                   <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">
+                    {enabled.some(v=>v.name===p.name) && <span className="me-1 rounded bg-ink/85 px-2 py-1 text-xs text-cyan-200">{labels[0]}</span>}
                     {platform === p.name ? "✓" : "↗"}
                   </span>
                 </button>
@@ -284,6 +298,9 @@ export default function Home() {
             ))}
           </div>
 
+          {interactive && <div id="vehicle-explorer" className="mt-4 scroll-mt-24">
+            <VehicleExplorer key={interactive.id} vehicle={interactive} onClose={()=>setPlatform(null)}/>
+          </div>}
           <Reveal>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-paper/45">
@@ -299,7 +316,7 @@ export default function Home() {
                 </button>
               )}
               <Link
-                href={platform ? `/urunler?q=${encodeURIComponent(platform)}` : "/urunler"}
+                href={model ? "/urunler?kategori=" + model.slug : "/urunler"}
                 className="ms-auto font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-brand hover:text-brand-soft"
               >
                 {t("feat.cta")} <span className="arw">→</span>

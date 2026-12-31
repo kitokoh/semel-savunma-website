@@ -1,3 +1,4 @@
+import { Assembly, useVehicleDisplay } from "@/components/VehicleExplorer";
 import { Link } from "wouter";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
@@ -105,6 +106,7 @@ const VALUES: { title: Tri; body: Tri }[] = [
 ];
 
 export default function Corporate() {
+  const interactive = useVehicleDisplay().enabled.find(v=>v.id==="m113");
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
   const legalName = read("company.legal", COMPANY.legalName);
@@ -184,7 +186,7 @@ export default function Corporate() {
           <Reveal>
             <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
               <figure className="group relative overflow-hidden">
-                <img
+                {interactive ? <Assembly vehicle={interactive}/> : <img
                   src="/images/hero-m113.jpg"
                   alt="M113 armoured personnel carrier — Semel Savunma spare parts platform"
                   width={1600}
@@ -192,7 +194,7 @@ export default function Corporate() {
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   loading="lazy"
                   decoding="async"
-                />
+                />}
                 <figcaption className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
                   <span>{t("pos.caption")}</span>
                   <span>{t("pos.captionTag")}</span>

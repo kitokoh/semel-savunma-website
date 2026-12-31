@@ -248,3 +248,31 @@ describe("cms router — écriture réservée à l'admin", () => {
     ] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });
+
+describe("vehicle showcase", () => {
+  const config = { mode: "both" as const, featured: "leo" as const, enabled: ["m60" as const] };
+  it("exposes just validated fields and restores the classic hero for broken data", async () => {
+    const row = { key: "showcase.vehicles", group: "showcase", value: JSON.stringify(config), label: "View", kind: "text" };
+    for (const value of [row.value, "bad json", '{"mode":"interactive"}', JSON.stringify({...config, private:42})]) {
+      mocks.listSettings.mockResolvedValueOnce([{...row,value},{...row,key:"private"}]);
+      expect(await makeCaller().cms.publicSettings()).toEqual({
+        [row.key]: value === row.value ? value : JSON.stringify({mode:"classic",featured:"m60",enabled:[]}),
+      });
+    }
+  });
+  it("reserves audited changes to the super admin and refuses invalid models and raw edits", async () => {
+    const caller = makeCaller({user:ADMIN});
+    try {
+      vi.stubEnv("SUPER_ADMIN_ID","another");
+      await expect(caller.cms.saveVehicleDisplay(config)).rejects.toMatchObject({code:"FORBIDDEN"});
+      await expect(makeCaller().cms.saveVehicleDisplay(config)).rejects.toMatchObject({code:"UNAUTHORIZED"});
+      vi.stubEnv("SUPER_ADMIN_ID",ADMIN.id);
+      await expect(caller.cms.saveVehicleDisplay({...config,enabled:["leo","leo"]})).rejects.toMatchObject({code:"BAD_REQUEST"});
+      await expect(caller.cms.saveVehicleDisplay({...config,featured:"unsafe" as never})).rejects.toMatchObject({code:"BAD_REQUEST"});
+      await expect(caller.cms.saveSettings({items:[{key:"showcase.vehicles",value:"{}"}]})).rejects.toMatchObject({code:"BAD_REQUEST"});
+      await caller.cms.saveVehicleDisplay(config);
+      expect(saveSettings).toHaveBeenCalledWith([{key:"showcase.vehicles",value:JSON.stringify(config),group:"showcase",kind:"text"}],
+        {id:ADMIN.id,email:ADMIN.email});
+    } finally { vi.unstubAllEnvs(); }
+  });
+});

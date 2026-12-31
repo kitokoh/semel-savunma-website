@@ -1,3 +1,4 @@
+import { DISPLAY_KEY, displaySchema, parseDisplay } from "../shared/vehicle-display";
 import {superAdminProcedure} from "./permissions";
 // ── AGENT-OWNED: tRPC surface du CMS ─────────────────────────────────────────
 // Lecture publique (le site a besoin du contenu pour s'afficher) et écriture
@@ -135,7 +136,8 @@ export const cmsRouter = router({
     // Les codes de vérification SEO, délais commerciaux et paramètres mail
     // restent privés, même si un nouveau réglage est ajouté dans un autre groupe.
     return Object.fromEntries(
-      rows.filter((r) => PUBLIC_SETTING_GROUPS.has(r.group)).map((r) => [
+      rows.filter((r) => PUBLIC_SETTING_GROUPS.has(r.group) || r.key === DISPLAY_KEY).map((r) =>
+        r.key === DISPLAY_KEY ? [r.key, JSON.stringify(parseDisplay(r.value))] : [
         r.key, r.key === "contact.email" ? publicContactEmail(r.value) : r.value,
       ]),
     );
@@ -243,8 +245,13 @@ export const cmsRouter = router({
 
   sendTestEmail: adminProcedure.mutation(() => sendTestEmail()),
 
+  saveVehicleDisplay: superAdminProcedure.input(displaySchema)
+    .mutation(({ ctx, input }) => cms.saveSettings([{
+      key: DISPLAY_KEY, value: JSON.stringify(input), group: "showcase", kind: "text",
+    }], actor(ctx))),
+
   saveSettings: superAdminProcedure
-    .input(z.object({ items: z.array(settingInput).min(1).max(200) }))
+    .input(z.object({ items: z.array(settingInput.refine(item => item.key !== DISPLAY_KEY)).min(1).max(200) }))
     .mutation(({ ctx, input }) => cms.saveSettings(input.items, actor(ctx))),
 
   savePublicSearchSettings: adminProcedure

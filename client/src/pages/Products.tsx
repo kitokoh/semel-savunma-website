@@ -6,6 +6,7 @@ import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { EmptyState, ErrorNote, PageHero, Reveal, Spinner } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { ProductVisual } from "@/components/ProductVisual";
+import { CategoryExplorer } from "@/components/VehicleExplorer";
 import { SelectionButton } from "@/components/SelectionButton";
 
 const DEFAULT_PAGE_SIZE = 24;
@@ -150,6 +151,7 @@ export default function Products() {
         sub={t("cat.sub")}
         image="/images/components.jpg"
       />
+      <CategoryExplorer slug={slug}/>
 
       <section className="py-10 md:py-14">
         <div className="wrap">
