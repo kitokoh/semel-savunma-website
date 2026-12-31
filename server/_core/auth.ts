@@ -1,12 +1,13 @@
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { SignJWT, jwtVerify } from "jose";
+import { randomUUID } from "node:crypto";
 import { compare, hash as bcryptHash } from "bcryptjs";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull, lt } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { db } from "./db";
 import { isUniqueViolation } from "./db-errors";
-import { users } from "../../drizzle/schema";
+import { authSessions, users } from "../../drizzle/schema";
 import { env } from "./env";
 import { sessionCookieName, type UserRole } from "../../shared/constants";
 import type { SessionUser } from "../../shared/types";
@@ -46,7 +47,17 @@ class LocalAuthProvider implements AuthProvider {
     try {
       const { payload } = await jwtVerify(token, secretKey);
       const userId = payload.sub;
-      if (!userId) return null;
+      if (!userId || !payload.jti) return null;
+      const [session] = await db.select({ id: authSessions.id })
+        .from(authSessions)
+        .where(and(
+          eq(authSessions.id, payload.jti),
+          eq(authSessions.userId, userId),
+          isNull(authSessions.revokedAt),
+          gt(authSessions.expiresAt, new Date()),
+        ))
+        .limit(1);
+      if (!session) return null;
       const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
       return row ? toSessionUser(row) : null;
     } catch {
@@ -65,17 +76,44 @@ class LocalAuthProvider implements AuthProvider {
   }
 
   async logout(c: Context): Promise<void> {
+    const token = getCookie(c, COOKIE);
+    let userId: string | undefined;
+    let sessionId: string | undefined;
+    if (token) {
+      try {
+        const { payload } = await jwtVerify(token, secretKey);
+        userId = payload.sub;
+        sessionId = payload.jti;
+      } catch {
+        // Invalid or expired credentials are still cleared below.
+      }
+    }
+    if (userId && sessionId) {
+      await db.update(authSessions)
+        .set({ revokedAt: new Date() })
+        .where(and(
+          eq(authSessions.id, sessionId),
+          eq(authSessions.userId, userId),
+          isNull(authSessions.revokedAt),
+        ));
+    }
     for (const opt of sessionCookieClearOptions()) {
       deleteCookie(c, COOKIE, opt);
     }
   }
 
   async #setSession(c: Context, userId: string): Promise<void> {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1_000);
+    const sessionId = randomUUID();
+    await db.delete(authSessions).where(lt(authSessions.expiresAt, now));
+    await db.insert(authSessions).values({ id: sessionId, userId, expiresAt });
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: "HS256" })
       .setSubject(userId)
+      .setJti(sessionId)
       .setIssuedAt()
-      .setExpirationTime("30d")
+      .setExpirationTime(Math.floor(expiresAt.getTime() / 1_000))
       .sign(secretKey);
     setCookie(c, COOKIE, token, sessionCookieOptions(env.isProd || requestIsSecure(c)));
   }

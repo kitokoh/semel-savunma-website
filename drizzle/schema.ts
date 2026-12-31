@@ -60,6 +60,19 @@ export const productionReleaseDecisions = pgTable("production_release_decisions"
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 }, (table) => [index("production_release_decisions_created_idx").on(table.createdAt.desc())]);
 
+// Session identifiers contain no credential material. The corresponding JWT
+// remains short lived and is accepted only while this row is active.
+export const authSessions = pgTable("auth_sessions", {
+  id: uuid("id").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, (table) => [
+  index("auth_sessions_user_idx").on(table.userId, table.createdAt.desc()),
+  index("auth_sessions_expiry_idx").on(table.expiresAt),
+]);
+
 export const productionBackupActivity = pgTable("production_backup_activity", {
   id: uuid("id").primaryKey().defaultRandom(),
   status: text("status").$type<"running" | "success" | "failed" | "skipped" | "enabled" | "disabled">().notNull(),

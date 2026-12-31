@@ -988,6 +988,13 @@
       "when": 1815401090000,
       "tag": "0138_distributor_zone_normalized",
       "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1815401100000,
+      "tag": "0139_revocable_auth_sessions",
+      "breakpoints": true
     }
   ]
 }

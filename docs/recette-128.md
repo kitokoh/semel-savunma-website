@@ -146,17 +146,38 @@ node node_modules/typescript/bin/tsc --noEmit
 Résultats au 2026-12-29 : `server/droits-roles.test.ts` 20 tests verts,
 `server/routers.test.ts` 73 tests verts, `tsc --noEmit` sans erreur.
 
-## 8. Blocages
+## 8. Avancement du correctif — 31 décembre 2026
 
-Aucun blocage de test. Deux constats à arbitrer : la révocation de session
-absente (§ 4) et l'absence de rôle « viewer » dans la navigation d'administration
-(tous les rôles magasin voient la même interface, seule l'API restreint).
+La migration additive `0139_revocable_auth_sessions` ajoute un registre de
+sessions. Chaque connexion reçoit un identifiant aléatoire conservé en base.
+La déconnexion révoque cette session précise et conserve les autres appareils
+connectés au même compte. Les sessions expirées sont retirées lors d'une
+nouvelle connexion. Les anciennes données et colonnes du compte ne sont pas
+modifiées.
 
-## 9. Limites de la recette (à lire avant de conclure)
+`server/auth-session-postgres.test.ts` vérifie le vrai fournisseur de session
+avec PostgreSQL jetable : deux connexions pour un même compte, déconnexion de
+l'une, refus de son jeton ensuite, maintien de l'autre session et ligne de
+révocation persistée. `scripts/test-migration-upgrade.mjs` exécute ce scénario
+après la migration sur le clone isolé. La suite d'intégration et les nouveaux
+contrôles d'autorisation sont verts.
 
-- **Révocation** : elle n'est vérifiée que sur deux sessions fictives, à l'échelon
-du routeur (`getSession` simulé, § 4). Rien ne prouve la révocation d'un jeton
-réellement émis : le serveur n'a ni table de sessions ni liste de révocation.
+La première mise en production de cette migration invalidera les cookies créés
+avant elle, qui ne possèdent pas d'identifiant de session. Chaque utilisateur
+devra se connecter de nouveau. Aucun test de révocation sur le VDS après cette
+migration n'a encore été possible.
+
+## 9. Blocages
+
+Il reste à vérifier après une publication autorisée le comportement de
+révocation sur le serveur distant, les attributs réels des cookies dans le
+navigateur et les différents écrans avec les quatre profils.
+
+## 10. Limites de la recette (à lire avant de conclure)
+
+- **Révocation** : le test PostgreSQL isolé valide désormais des jetons réellement
+émis et une révocation persistante. La table `auth_sessions` n'est pas encore
+installée en production, et aucun jeton du VDS n'a été testé après son activation.
 - **Cookies** : le comportement réel du navigateur (`HttpOnly`, `Secure`,
 `SameSite`, expiration) n'est pas observé ; il n'est pas testé ici.
 - **Menu** : aucun test automatisé ne couvre l'interface ; la matrice repose sur
@@ -165,5 +186,5 @@ les procédures tRPC. Une recette visuelle manuelle reste à faire.
 `operator` et `manager` ; seule l'API restreint.
 - **Données** : uniquement des données fictives (`*.test`), aucune base réelle,
 aucun compte réel, aucun secret.
-- **Périmètre** : lot D seul ; aucune correction du serveur (constats § 4 et
-§ 5 bis laissés à un lot serveur).
+- **Périmètre** : seules les sessions de l'application ont été corrigées ;
+les essais sur les appareils et le VDS restent à effectuer après publication.
