@@ -1,5 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -38,14 +37,16 @@ it("preserves an opt-out on duplicate rows",async()=>{
 });
 it.runIf(process.env.SEMEL_PROSPECT_FIXTURE==="1")("prevents double delivery and respects schedules, customers and suppression",async()=>{
  const url=new URL(process.env.DATABASE_URL!);
- if(!["localhost","127.0.0.1"].includes(url.hostname)) throw Error("Local fixture only");
+ if (url.hostname!=="127.0.0.1" || url.pathname!=="/semel_docs_test" || url.search ||
+    process.env.NODE_ENV!=="test" || process.env.VDS_MAIL_ENABLED!=="false") throw Error("Disposable fixture only");
  const client=new Client({connectionString:url.href});
  await client.connect();
  try{
   await client.query("BEGIN; SET LOCAL search_path=pg_temp,pg_catalog; CREATE TEMP TABLE users(email text); CREATE TEMP TABLE quote_requests(email text,status text);");
-  for(const file of ["0080_prospection_module","0081_prospection_schedule_qualification"]){
-    await client.query(readFileSync("drizzle/migrations/"+file+".sql","utf8").replaceAll("CREATE TABLE IF NOT EXISTS","CREATE TEMP TABLE"));
-  }
+  // Use the current schema, including the daily limit and learning fields, without copying any rows.
+  await client.query(`CREATE TEMP TABLE prospect_campaigns (LIKE public.prospect_campaigns INCLUDING ALL);
+    CREATE TEMP TABLE prospect_contacts (LIKE public.prospect_contacts INCLUDING ALL);
+    CREATE TEMP TABLE prospect_suppressions (LIKE public.prospect_suppressions INCLUDING ALL);`);
   fixture.db=drizzle(client);
   const id=randomUUID();
   await client.query("INSERT INTO prospect_campaigns(id,name) VALUES ($1,'mock')",[id]);
