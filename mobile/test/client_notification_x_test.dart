@@ -479,26 +479,28 @@ void main() {
     }
   });
 
-  test('un identifiant de commande peut coïncider avec un id de dossier', () {
-    // Constat : `consume()` accepte `row['id'] == target` sans distinguer
-    // l'origine de la cible. Une facture portant l'identifiant de commande
-    // égal à l'id d'un autre dossier ouvre donc ce dossier. Limite documentée
-    // dans docs/recette-X-161.md ; le serveur ne garantit pas l'unicité
-    // inter-tables des UUID.
+  test('un identifiant de commande ne s’ouvre jamais comme un dossier', () {
+    // Une facture porte l'identifiant de commande : il n'est cherché que dans
+    // `row['order']['id']`, jamais dans `row['id']`. Le dossier `d2` porte la
+    // commande `d1` (même UUID fictif que le dossier `d1`) : seule la commande
+    // correspond, le dossier `d1` n'est jamais ouvert par coïncidence.
     const mine = <Map<String, dynamic>>[
       {'id': 'd1'},
       {'id': 'd2', 'order': {'id': 'd1'}},
     ];
     final tap = DossierNotification();
     tap.recordTap({'kind': 'order_invoice', 'orderId': 'd1'}, 'message-x');
-    expect(tap.consume(mine), isNull, reason: 'deux lignes correspondent');
+    expect(tap.consume(mine), 'd2', reason: 'seule la commande correspond');
     tap.recordTap({'kind': 'order_invoice', 'orderId': 'd1'}, 'message-y');
+    // Même cible portée par une seule commande : elle résout vers `d3`, et
+    // jamais vers le dossier `d1` qui porte le même identifiant.
     expect(
       tap.consume([
         {'id': 'd1'},
         {'id': 'd3', 'order': {'id': 'd1'}},
       ]),
-      isNull,
+      'd3',
+      reason: 'jamais le dossier d1 par coïncidence',
     );
   });
 

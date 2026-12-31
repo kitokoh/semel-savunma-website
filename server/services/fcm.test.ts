@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { orderPhotoPushContent, orderPushContent, quotationReadyPushContent, supportReplyContent } from "./fcm";
+import { orderPhotoPushContent, orderPushContent, orderStepPushContent, quotationReadyPushContent, supportReplyContent } from "./fcm";
 
 describe("instant push content", () => {
+  it("keeps commercial dossier targets separate from order targets", () => {
+    const offer = { reference: "QA-01", step: "offer", locale: "fr" } as const;
+    const common = { kind: "order_step", step: offer.step, reference: offer.reference };
+    expect(orderStepPushContent({ ...offer, dossierId: "shared-id" }).data)
+      .toEqual({ ...common, dossierId: "shared-id" });
+    expect(orderStepPushContent({ ...offer, orderId: "shared-id" }).data)
+      .toEqual({ ...common, orderId: "shared-id" });
+    expect(orderStepPushContent(offer).data).toEqual(common);
+  });
   it("sends a generic notice and only the opaque order line identifier", () => {
     expect(supportReplyContent("line-id","fr")).toEqual({
       title:"Semel",

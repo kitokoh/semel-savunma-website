@@ -189,8 +189,8 @@ export function orderPushContent(input: { reference: string; status?: string; lo
 /** Notification d'étape du parcours de commande (offre, proforma, acceptation…). */
 export function orderStepPushContent(input: {
   reference: string; step: "offer" | "accepted" | "proforma" | "proforma_signed";
-  locale?: string | null; orderId?: string; customerName?: string | null;
-}) {
+  locale?: string | null; customerName?: string | null;
+} & ({ dossierId: string; orderId?: never } | { orderId?: string; dossierId?: never })) {
   const locale = toEmailLocale(input.locale);
   const copy = {
     fr: {
@@ -234,11 +234,10 @@ export function orderStepPushContent(input: {
   const body = entry.body
     .replace("{ref}", input.reference)
     .replace("{customer}", input.customerName || "Le client");
-  return {
-    title: entry.title,
-    body,
-    data: { kind: "order_step", step: input.step, reference: input.reference, ...(input.orderId ? { orderId: input.orderId } : {}) },
-  };
+  const data: Record<string, string> = { kind: "order_step", step: input.step, reference: input.reference };
+  if (input.dossierId) data.dossierId = input.dossierId;
+  else if (input.orderId) data.orderId = input.orderId;
+  return { title: entry.title, body, data };
 }
 
 /** Notification de facture : message complet (numéro, montant, ETTN, date). */
