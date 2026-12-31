@@ -1,16 +1,32 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
 
 const socket = "/run/semel-mail/smtp.sock";
 export const automatic = "no-reply@semelsavunma.com.tr";
 export const commercial = "contact@semelsavunma.com.tr";
 
+// Test mail goes only to a capture service on the same computer. Never fall
+// back to the test service if a VDS transport is configured but unavailable.
+function smtpTarget(): string[] | null {
+  if (process.env.VDS_MAIL_ENABLED === "true") {
+    try {
+      return statSync(socket).isSocket() ? ["--unix-socket", socket, "--url", "smtp://localhost"] : null;
+    } catch { return null; }
+  }
+  const env = process.env;
+  if ((env.NODE_ENV !== "development" && env.NODE_ENV !== "test") ||
+      env.LOCAL_SMTP_ENABLED !== "true" || env.SMTP_HOST !== "127.0.0.1" ||
+      env.SMTP_USER || env.SMTP_PASS || env.SMTP_SECURE === "true" || env.SMTP_STARTTLS === "true") return null;
+  const port = env.SMTP_PORT ?? "";
+  if (!/^\d{4,5}$/.test(port) || Number(port) < 1024 || Number(port) > 65535) return null;
+  return ["--url", "smtp://127.0.0.1:" + port];
+}
+
 export function localReady() {
-  try {
-    return process.env.VDS_MAIL_ENABLED === "true" && statSync(socket).isSocket();
-  } catch { return false; }
+  return smtpTarget() !== null;
 }
 
 type Message = {
@@ -56,13 +72,17 @@ export function prepareMail(m: Message) {
 }
 
 export async function submitLocal(m: Message) {
-  if (!localReady()) throw new Error("VDS indisponible");
+  const target = smtpTarget();
+  if (!target) throw new Error("VDS indisponible");
   const mail = prepareMail(m);
   await new Promise<void>((resolve, reject) => {
-    const child = spawn("/usr/bin/curl", ["-q", "--silent", "--noproxy", "*",
-      "--max-time", "15", "--unix-socket", socket, "--url", "smtp://localhost",
+    const curl = process.platform === "win32"
+      ? join(process.env.SystemRoot || "C:\\Windows", "System32", "curl.exe")
+      : "/usr/bin/curl";
+    const child = spawn(curl, ["-q", "--silent", "--noproxy", "*",
+      "--max-time", "15", ...target,
       "--mail-from", mail.from, "--mail-rcpt", mail.to, "--upload-file", "-"],
-      { stdio: ["pipe", "ignore", "ignore"], env: {} });
+      { stdio: ["pipe", "ignore", "ignore"], windowsHide: true, env: {} });
     child.once("error", reject);
     child.stdin.once("error", reject);
     child.once("close", code => code === 0 ? resolve() : reject(new Error("SMTP")));
