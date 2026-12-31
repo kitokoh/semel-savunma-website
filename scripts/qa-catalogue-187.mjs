@@ -324,6 +324,36 @@ export function taskBatches(rows) {
   return batches;
 }
 
+// Compare what the public list and product page actually select. Keep this
+// separate from taskBatches, which intentionally measures the raw database.
+export function visiblePhotoAudit(rows, { displayPhoto, detailPhotos, imageExists, mediaExists }) {
+  const summary = { visible: 0, fallback: 0, missingWithNsn: 0, missingWithoutNsn: 0, broken: 0, disagreement: 0 };
+  const missing = [];
+  for (const row of rows) {
+    const input = { nsn: row.nsn || null, imageKey: row.image_key || null };
+    const key = displayPhoto(input).imageKey?.trim() || "";
+    const detail = detailPhotos(input).imageKey?.trim() || "";
+    if (detail !== key) summary.disagreement++;
+    const media = mediaIdOf(key);
+    if (key && (media ? mediaExists(media) : imageExists(key))) {
+      summary.visible++;
+      if (key !== row.image_key) summary.fallback++;
+      continue;
+    }
+    if (key) summary.broken++;
+    if (isBlank(row.nsn)) summary.missingWithoutNsn++;
+    else summary.missingWithNsn++;
+    missing.push({ ...row, reason: key ? "introuvable" : (row.image_key ? "écarté" : "absent") });
+  }
+  return { summary, missing };
+}
+
+export function visiblePhotoCsv(rows) {
+  const fields = ["code", "nsn", "name_fr", "part_number", "category", "platform", "reason"];
+  return [fields.map(csvCell).join(";"), ...rows.map(row =>
+    fields.map(key => csvCell(row[key])).join(";"))].join("\r\n") + "\r\n";
+}
+
 export function renderCsv(audit) {
   const header = [
     "code", "nom_fr", "nsn", "part_number", "famille", "plateforme", "image_key",
@@ -417,9 +447,10 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i];
     if (key === "--help" || key === "-h") {
-      console.log("Usage: node --env-file=.env scripts/qa-catalogue-187.mjs [--images client/public] [--out docs/qualite-catalogue] [--date YYYY-MM-DD] [--lots]");
+      console.log("Usage: node --env-file=.env scripts/qa-catalogue-187.mjs [--images client/public] [--out dossier] [--date YYYY-MM-DD] [--lots | --vitrine]. Pour --vitrine, choisir un nouveau dossier privé avec chemin absolu hors dépôt.");
       process.exit(0);
     }
+    if (key === "--vitrine") { args.vitrine = true; continue; }
     if (key === "--lots") {
       args.lots = true;
       continue;
@@ -433,6 +464,7 @@ function parseArgs(argv) {
     throw new Error(`Option inconnue : ${key}`);
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(args.date)) throw new Error("--date doit être AAAA-MM-JJ");
+  if (args.lots && args.vitrine) throw new Error("Choisir --lots ou --vitrine");
   return args;
 }
 
@@ -472,10 +504,33 @@ async function main() {
   }
 
   const imageRoot = fs.realpathSync(path.resolve(args.images, "images"));
-  const audit = auditCatalogue(products, {
+  const checks = {
     imageExists: (key) => filePresent(imageRoot, key),
     mediaExists: (id) => mediaIds.has(String(id).toLowerCase()),
-  });
+  };
+  const audit = auditCatalogue(products, checks);
+  if (args.vitrine) {
+    // The real resolver indexes client/public from the current working directory.
+    if (process.env.NODE_ENV === "production" || imageRoot !== fs.realpathSync("client/public/images")
+        || !path.isAbsolute(args.out) || inside(process.cwd(), args.out)
+        || path.resolve(args.out) === process.cwd()) throw new Error("Use a private absolute output path outside the repository");
+    const { tsImport } = await import("tsx/esm/api");
+    const resolver = await tsImport("../server/catalogue-photos.ts", import.meta.url);
+    const { summary, missing } = visiblePhotoAudit(audit.rows, { ...checks, ...resolver });
+    fs.mkdirSync(args.out, { recursive: true, mode: 0o700 });
+    const actualOut = fs.realpathSync(args.out);
+    if (inside(process.cwd(), actualOut) || actualOut === process.cwd()) throw new Error("Private output required");
+    for (const [group, rows] of [
+      ["nsn", missing.filter(row => !isBlank(row.nsn))],
+      ["identification", missing.filter(row => isBlank(row.nsn))],
+    ]) {
+      fs.writeFileSync(path.join(actualOut, `vitrine-187-${args.date}-${group}.csv`),
+        "\uFEFF" + visiblePhotoCsv(rows), { encoding: "utf8", mode: 0o600, flag: "wx" });
+    }
+    console.log("Vitrine", JSON.stringify(summary));
+    if (summary.broken || summary.disagreement) process.exitCode = 1;
+    return;
+  }
   fs.mkdirSync(args.out, { recursive: true });
   const csvFile = path.posix.join(args.out.replace(/\\/g, "/"), `catalogue-187-${args.date}.csv`);
   const reportFile = path.posix.join(args.out.replace(/\\/g, "/"), `bilan-187-${args.date}.md`);

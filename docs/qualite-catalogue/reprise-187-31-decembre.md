@@ -19,6 +19,19 @@ Les [six chemins signalés le 25 décembre](../catalogue-images-restaurees-25dec
 
 Après restauration, les six requêtes HTTP locales ont rendu les octets attendus. L’inventaire sur la même base donne zéro chemin cassé et 410 fichiers à préfixe reconnu. Les 3 945 champs vides restent à examiner. Plusieurs photos historiques comportent des marques de fournisseurs. La vérification des chemins ne valide ni l’identité physique des pièces ni les droits de diffusion.
 
+## Les fiches sans visuel sur la vitrine
+
+Pour tenir compte des photos choisies automatiquement, exécuter cette commande depuis la racine du projet sur une base locale. Choisir un nouveau dossier privé à chaque exécution.
+
+```powershell
+$sortie = Join-Path $env:LOCALAPPDATA ("Semel/controle-" + (Get-Date -Format yyyyMMdd-HHmmss))
+node --env-file=.env scripts/qa-catalogue-187.mjs --vitrine --out $sortie
+```
+
+Le contrôle du 31 décembre couvre les 5 496 fiches actives en local. La liste et la fiche détaillée choisissent le même visuel dans tous les cas. On compte 3 962 fiches avec image, dont 2 411 avec une image sélectionnée automatiquement. Les deux fichiers de sortie couvrent les 358 fiches sans visuel qui ont déjà un NSN et les 1 176 qui demandent encore une identification. Aucun changement en base.
+
+Le résultat contrôle le choix de l’image et l’existence de sa source locale. Une divergence entre la liste et la fiche détaillée ou un fichier cassé entraîne un code de sortie non nul. La validation visuelle, les droits sur les photos et les données de production restent à vérifier séparément.
+
 ## Ce qui est réutilisable
 
 - **A · 9c87910a** — Les 40 premières fiches ont été examinées. Sur les lignes 21 à 40, trois classes d’approvisionnement posent question, une fiche reprend des références d’une autre pièce et deux photographies candidates exigent encore une vérification de variante et de provenance. Ne pas reprendre un dessin de famille comme photo exacte.

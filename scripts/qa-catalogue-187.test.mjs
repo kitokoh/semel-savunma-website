@@ -8,7 +8,31 @@ import {
   renderCsv,
   renderReport,
   taskBatches,
+  visiblePhotoAudit,
+  visiblePhotoCsv,
 } from "./qa-catalogue-187.mjs";
+
+test("les visuels de remplacement sont comptés sans masquer les liens cassés, bloqués ou divergents", () => {
+  const media = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const records = [
+    { code: "fallback", nsn: "1", image_key: "" },
+    { code: "private", nsn: "", image_key: "/media/" + media },
+    { code: "+broken", nsn: "2", image_key: "/images/missing.jpg" },
+    { code: "excluded", nsn: "3", image_key: "/images/old.jpg" },
+    { code: "none", nsn: "", image_key: "" },
+  ];
+  const resolve = item => ({ imageKey: item.nsn === "1" ? "/images/recovered.jpg" : item.nsn === "3" ? null : item.imageKey });
+  const result = visiblePhotoAudit(records, {
+    displayPhoto: resolve, detailPhotos: item => item.nsn === "2" ? { imageKey: null } : resolve(item),
+    imageExists: path => path === "/images/recovered.jpg", mediaExists: id => id === media,
+  });
+  assert.deepEqual(result.summary, {
+    visible: 2, fallback: 1, missingWithNsn: 2, missingWithoutNsn: 1, broken: 1, disagreement: 1,
+  });
+  assert.deepEqual(result.missing.map(x => x.reason), ["introuvable", "écarté", "absent"]);
+  assert.match(visiblePhotoCsv(result.missing), /"'\+broken"/);
+  assert.equal(records[0].image_key, "");
+});
 
 test("limite le bilan local à PostgreSQL en boucle locale", () => {
   assert.equal(localDatabaseUrl("postgresql://127.0.0.1:5432/catalogue"), "postgresql://127.0.0.1:5432/catalogue");
