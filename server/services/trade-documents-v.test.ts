@@ -482,15 +482,30 @@ it.skipIf(process.env.SEMEL_TRADE_V !== "1")(
         { email: `qa-v-b-${key}@exemple.invalid`, role: "admin" },
       ])
       .returning();
-    await saveOwnSigner(userA.id, signerA);
-    await saveOwnSigner(userB.id, signerB);
+    // Les quatre marques distinctes détectent aussi une inversion signature/cachet.
+    const stampA = markImage(225);
+    const stampB = markImage(45);
+    await saveOwnSigner(userA.id, { ...signerA, stamp: stampA });
+    await saveOwnSigner(userB.id, { ...signerB, stamp: stampB });
     // Isolement : le profil lu pour un compte ne contient que ses marques.
     const a = await readOwnSigner(userA.id);
     const b = await readOwnSigner(userB.id);
-    expect(a.signature).toBe(markA);
-    expect(a.stamp).toBe(markA);
-    expect(b.signature).toBe(markB);
-    expect(b.stamp).toBe(markB);
+    // Le stockage réencode les JPEG. Comparer les pixels des aplats sans
+    // utiliser normalizeMarks pour calculer les attentes du test.
+    function expectMark(value: string | undefined, shade: number) {
+      expect(value).toMatch(/^data:image\/jpeg;base64,/);
+      const { width, height, data } = jpeg.decode(Buffer.from(value!.split(",")[1], "base64"));
+      expect([width, height]).toEqual([12, 8]);
+      for (let i = 0; i < data.length; i += 4) {
+        for (let channel = 0; channel < 3; channel++) {
+          expect(Math.abs(data[i + channel] - shade)).toBeLessThanOrEqual(3);
+        }
+      }
+    }
+    expectMark(a.signature, 180);
+    expectMark(a.stamp, 225);
+    expectMark(b.signature, 90);
+    expectMark(b.stamp, 45);
     expect(a.byType?.invoice).toBeUndefined();
     expect(b.byType?.packing).toBeUndefined();
     // Un compte sans profil enregistré ne reçoit aucun marqueur.
@@ -500,13 +515,20 @@ it.skipIf(process.env.SEMEL_TRADE_V !== "1")(
     // documentProfile : profil société global (super admin) + marques du seul
     // compte émetteur, selon le type.
     const profileA = await documentProfile(userA.id, undefined, "proforma");
-    expect(profileA.signatory?.signature).toBe(markA);
+    expect(profileA.signatory?.signature).toBe(a.signature);
     expect(profileA.signatory?.stamp).toBeUndefined();
     const profileB = await documentProfile(userB.id, undefined, "proforma");
     expect(profileB.signatory).toBeUndefined();
     // Aucune fuite entre comptes : le profil B ne contient pas les images de A.
-    expect(JSON.stringify(profileB)).not.toContain(markA);
-    expect(JSON.stringify(profileA)).not.toContain(markB);
+    const invoiceB = await documentProfile(userB.id, undefined, "invoice");
+    expect(invoiceB.signatory?.signature).toBe(b.signature);
+    expect(invoiceB.signatory?.stamp).toBe(b.stamp);
+    for (const image of [markA, stampA, a.signature, a.stamp]) {
+      expect(JSON.stringify([profileB, invoiceB])).not.toContain(image!);
+    }
+    for (const image of [markB, stampB, b.signature, b.stamp]) {
+      expect(JSON.stringify(profileA)).not.toContain(image!);
+    }
     // Les marques sont chiffrées au repos dans integration_settings.
     const rows = await db
       .select({ provider: schema.integrationSettings.provider, secret: schema.integrationSettings.secretCiphertext })
