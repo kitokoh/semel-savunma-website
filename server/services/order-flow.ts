@@ -174,15 +174,47 @@ export async function getCustomerOrder(id: string) {
   return { ...order, documents: docs };
 }
 
-export async function getDocumentByToken(token: string) {
-  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+// ── Lecture publique par jeton (lien envoyé au client) ───────────────────────
+// Le jeton ne donne accès qu'à un document réellement envoyé, à la dernière
+// révision de son type et encore valide. Le parcours commercial versionné a sa
+// propre protection (getOfferByToken) ; ici on ferme l'accès du parcours
+// historique sans toucher à l'historique privé (listCustomerOrders,
+// getCustomerOrder, documents archivés).
+
+export type PublicTokenProblem =
+  | "malformed" | "unknown" | "link_expired" | "not_sent" | "superseded" | "expired";
+
+export type DocumentTokenResult =
+  | { ok: true; doc: typeof customerOrderDocuments.$inferSelect; order: typeof customerOrders.$inferSelect }
+  | { ok: false; reason: PublicTokenProblem };
+
+/**
+ * Lecture publique d'un document par jeton. `unknown`/`malformed` = lien
+ * invalide ; `link_expired` = lien révoqué ou périmé ; `not_sent` = document
+ * jamais remis au client ; `superseded` = révision remplacée ; `expired` =
+ * date de validité dépassée. Aucune donnée n'est renvoyée dans ces cas.
+ */
+export async function getDocumentByTokenDetailed(token: string): Promise<DocumentTokenResult> {
+  if (!/^[a-f0-9]{64}$/.test(token)) return { ok: false, reason: "malformed" };
   const [doc] = await db.select().from(customerOrderDocuments)
     .where(eq(customerOrderDocuments.tokenHash, hashToken(token))).limit(1);
-  if (!doc) return null;
-  if (doc.tokenExpiresAt && doc.tokenExpiresAt.getTime() < Date.now()) return null;
+  if (!doc) return { ok: false, reason: "unknown" };
+  if (doc.tokenExpiresAt && doc.tokenExpiresAt.getTime() < Date.now()) return { ok: false, reason: "link_expired" };
   const [order] = await db.select().from(customerOrders).where(eq(customerOrders.id, doc.orderId)).limit(1);
-  if (!order) return null;
-  return { doc, order };
+  if (!order) return { ok: false, reason: "unknown" };
+  if (!doc.sentAt || doc.deliveryStatus !== "sent") return { ok: false, reason: "not_sent" };
+  const [latest] = await db.select({ id: customerOrderDocuments.id }).from(customerOrderDocuments)
+    .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, doc.kind)))
+    .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
+  if (latest?.id !== doc.id) return { ok: false, reason: "superseded" };
+  if (isPastDocumentValidity(doc.validUntil)) return { ok: false, reason: "expired" };
+  return { ok: true, doc, order };
+}
+
+/** Version courte : `null` dès que la lecture publique est refusée. */
+export async function getDocumentByToken(token: string) {
+  const result = await getDocumentByTokenDetailed(token);
+  return result.ok ? { doc: result.doc, order: result.order } : null;
 }
 
 // ── 1. Réception de la commande ──────────────────────────────────────────────
@@ -361,6 +393,9 @@ export async function acceptOffer(input: { token: string; name: string; ip?: str
   const found = await getDocumentByToken(input.token);
   if (!found || found.doc.kind !== "offer") return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
   if (found.doc.deliveryStatus !== "sent" || !found.doc.sentAt) return { ok: false as const, error: "Cette offre n’a pas été envoyée au client." };
+  if (found.doc.tokenExpiresAt && found.doc.tokenExpiresAt.getTime() < Date.now()) {
+    return { ok: false as const, error: "Lien d'offre invalide ou expiré." };
+  }
   const [latestOffer] = await db.select({ id: customerOrderDocuments.id }).from(customerOrderDocuments)
     .where(and(eq(customerOrderDocuments.orderId, found.order.id), eq(customerOrderDocuments.kind, "offer")))
     .orderBy(desc(customerOrderDocuments.createdAt)).limit(1);
@@ -371,8 +406,16 @@ export async function acceptOffer(input: { token: string; name: string; ip?: str
   const now = new Date();
   const copy = orderCopy(found.order.locale);
   if (isPastDocumentValidity(found.doc.validUntil)) return { ok: false as const, error: copy.expiredDocument };
+  // Le jeton et le numéro de document lus sont réaffirmés dans chaque garde :
+  // une acceptation tardive sur une révision remplacée ne déplace ni le
+  // statut de la commande ni la décision de la révision courante.
+  const mine = sql`exists (select 1 from customer_order_documents mine where mine.id = ${found.doc.id}::uuid
+    and mine.token_hash = ${hashToken(input.token)}
+    and (mine.token_expires_at is null or mine.token_expires_at > now())
+    and not exists (select 1 from customer_order_documents other where other.order_id = mine.order_id
+      and other.kind = mine.kind and other.created_at > mine.created_at))`;
   const [moved] = await db.update(customerOrders).set({ status: "accepted", updatedAt: now })
-    .where(and(eq(customerOrders.id, found.order.id), eq(customerOrders.status, "offer_sent")))
+    .where(and(eq(customerOrders.id, found.order.id), eq(customerOrders.status, "offer_sent"), mine))
     .returning({ id: customerOrders.id });
   if (!moved) return { ok: false as const, error: "Le statut de cette commande a changé. Rechargez le dossier." };
   const [accepted] = await db.update(customerOrderDocuments)
@@ -485,8 +528,10 @@ export async function signProforma(input: { token: string; name: string; ip?: st
   const now = new Date();
   const copy = orderCopy(found.order.locale);
   if (isPastDocumentValidity(found.doc.validUntil)) return { ok: false as const, error: copy.expiredDocument };
-  await db.update(customerOrderDocuments).set({ signedAt: now, signedName: input.name, signedIp: input.ip ?? null })
-    .where(eq(customerOrderDocuments.id, found.doc.id));
+  const [signed] = await db.update(customerOrderDocuments).set({ signedAt: now, signedName: input.name, signedIp: input.ip ?? null })
+    .where(and(eq(customerOrderDocuments.id, found.doc.id), isNull(customerOrderDocuments.signedAt)))
+    .returning({ id: customerOrderDocuments.id });
+  if (!signed) return { ok: true as const, already: true, order: found.order, doc: found.doc };
   await db.update(customerOrders).set({ status: "proforma_signed", updatedAt: now }).where(eq(customerOrders.id, found.order.id));
 
   const prefs = await mailPreferences();
