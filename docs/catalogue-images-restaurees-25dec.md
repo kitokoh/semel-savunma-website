@@ -1,5 +1,7 @@
 # Restauration des fichiers image du catalogue — 25 décembre 2026
 
+> Mise à jour du 31 décembre 2026. Les [six chemins ont été rétablis et contrôlés en local](qualite-catalogue/reprise-187-31-decembre.md). Les chiffres ci-dessous décrivent l’audit initial.
+
 Audit local de chaque chemin `/images/products/...` référencé par les migrations
 Drizzle.
 
