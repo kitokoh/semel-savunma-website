@@ -170,8 +170,19 @@ jobs:
                   ("export", rb"pg_dump:|snapshot identifier|external_media"),
                   ("preflight", rb"setup|inspect_pair"),
               ]
-              matches = [(m.start(), label) for label, pat in rules for m in re.finditer(pat, tail)]
-              label = max(matches)[1] if matches else ("unknown" if tail else "empty")
+              # Restic adds a generic "unable to open config" AFTER the underlying cause.
+              # Prefer the provider's refusal, and keep all values on a fixed allowlist.
+              rules[:0] = [
+                  ("download", rb"download.{0,32}(cap|limit)|cap.{0,18}download|download_cap_exceeded"),
+                  ("classb", rb"class.?b.{0,20}(cap|limit)|transaction_cap_exceeded_b"),
+                  ("classc", rb"class.?c.{0,20}(cap|limit)|transaction_cap_exceeded_c"),
+                  ("api", rb"api endpoint|service unavailable|bad gateway|internal server error|\b50[0234]\b"),
+                  ("expired", rb"expired_auth_token|expired token"),
+                  ("rclone", rb"failed to create file system|didn.t find section|rclone.*executable file not found"),
+                  ("notfound", rb"file not found|object not found|no such file|no matching key|\b404\b"),
+                  ("dns", rb"lookup .*:|name resolution|no such host"),
+              ]
+              label = next((label for label, pat in rules if re.search(pat, tail)), "unknown" if tail else "empty")
               return label + "|" + str(max(0, int(time.time() - meta.st_mtime)))
 
           print("run=" + classify("last-run.log"))

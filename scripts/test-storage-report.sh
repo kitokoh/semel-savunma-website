@@ -51,6 +51,9 @@ test -s "$tmp/classify.py"
   printf 'private text\nSTEP refused_configuration_or_network\n' > maintenance.log
   report="$(python3 -I classify.py)"
   [[ "$report" =~ ^run=transactions\|[0-9]+$'\n'maintenance=network\|[0-9]+$ ]]
+  printf 'download cap exceeded\nunable to open config\n' > last-run.log
+  report="$(python3 -I classify.py)"
+  [[ "$report" =~ ^run=download\|[0-9]+ ]]
   mv last-run.log confidential
   ln -s confidential last-run.log
   report="$(python3 -I classify.py)"
