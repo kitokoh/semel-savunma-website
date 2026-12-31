@@ -115,7 +115,7 @@ jobs:
                   export PATH="$root/$stage/bin:/usr/local/bin:/usr/bin:/bin"
                   export RCLONE_CONFIG="$root/rclone.conf" RESTIC_PASSWORD_FILE="$root/restic-password"
                   unset RESTIC_PASSWORD RESTIC_PASSWORD_COMMAND RESTIC_REPOSITORY RESTIC_REPOSITORY_FILE
-                  bash "$root/$stage/backup-verify.sh" </dev/null 3>&1 >>maintenance.log 2>&1
+                  bash "$root/$stage/backup-verify.sh" --historical-transport </dev/null 3>&1 >>maintenance.log 2>&1
                 fi
                 ln -s "$stage" "$stage.link"
                 mv -Tf "$stage.link" active' < "$RUNNER_TEMP/kit.tar.gz"

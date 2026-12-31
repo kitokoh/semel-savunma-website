@@ -78,11 +78,26 @@ restore --section=pre-data < "$work/postgresql.dump"
 restore --section=data < "$work/postgresql.dump"
 restore --section=data < "$work/media-blobs.dump"
 restore --section=post-data < "$work/postgresql.dump"
+step validate_migrations
+restored="$(q 'SELECT count(*) FROM drizzle.__drizzle_migrations;')"
+[[ "$restored" =~ ^[1-9][0-9]*$ && "$restored" -le "$expected" ]]
+if [[ "$restored" != "$expected" ]]; then
+  # Only the staged transport proof may predate upgrades. Current proofs require parity.
+  [[ "${1:-}" == --historical-transport ]]
+  step historical_prefix
+fi
+history="SELECT created_at,hash FROM drizzle.__drizzle_migrations ORDER BY id LIMIT $restored"
+actual_hash="$(q "$history" | sha256sum)"
+live_hash="$(docker exec "$source_id" sh -ec 'PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=5000" psql -XqAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' sh "$history" | sha256sum)"
+[[ "$actual_hash" == "$live_hash" ]]
 step validate_content
-[[ "$(q 'SELECT count(*) FROM drizzle.__drizzle_migrations;')" == "$expected" ]]
 [[ "$(q "SELECT EXISTS(SELECT FROM public.products) AND EXISTS(SELECT FROM public.users)
   AND NOT EXISTS(SELECT FROM public.files) AND EXISTS(SELECT FROM public.production_backup_control)
   AND EXISTS(SELECT FROM public.production_backup_activity)
-  AND (SELECT bool_and(data_base64 IS NOT NULL AND octet_length(decode(data_base64,'base64'))>0) FROM public.media_blobs)
-  AND NOT EXISTS(SELECT FROM public.order_documents WHERE private_jpeg IS NOT NULL AND octet_length(private_jpeg)=0);")" == t ]]
+;")" == t ]]
+step validate_media
+[[ "$(q "SELECT (SELECT bool_and(data_base64 IS NOT NULL AND octet_length(decode(data_base64,'base64'))>0) FROM public.media_blobs)
+;")" == t ]]
+step validate_documents
+[[ "$(q "SELECT NOT EXISTS(SELECT FROM public.order_documents WHERE private_jpeg IS NOT NULL AND octet_length(private_jpeg)=0);")" == t ]]
 step validated
