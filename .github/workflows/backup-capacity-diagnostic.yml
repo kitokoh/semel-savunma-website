@@ -208,7 +208,10 @@ jobs:
               if "SEMEL_B2_CONSOLE_ID" in config:
                   env["SEMEL_B2_CONSOLE_ID"], = re.findall(r"^export SEMEL_B2_CONSOLE_ID=([0-9a-f]{24})$", config, re.M)
               def run(*args):
-                  return subprocess.run(args, env=env, capture_output=True, timeout=9, stdin=subprocess.DEVNULL)
+                  try:
+                      return subprocess.run(args, env=env, capture_output=True, timeout=6, stdin=subprocess.DEVNULL)
+                  except subprocess.TimeoutExpired:
+                      return subprocess.CompletedProcess(args, 124, stdout=b"", stderr=b"timeout")
               if run("python3", "-I", str(kit / "check-b2-private.py"), bucket).returncode:
                   return "privacy"
               for dataset in ("database", "media"):
@@ -222,7 +225,7 @@ jobs:
                                 "--low-level-retries", "1", "--timeout", "5s")
                   objects = run("rclone", "lsf", remote, "--files-only", "--max-depth", "1", "--retries", "1",
                                 "--low-level-retries", "1", "--timeout", "5s")
-                  detail = (direct.stderr + b"\n" + listing.stderr + b"\n" + objects.stderr + b"\n" + result.stderr).lower()
+                  detail = result.stderr.lower()
                   codes = [
                       ("limit", rb"cap exceeded|cap_exceeded|exceeded.*cap|quota|limit reached|billing|payment required"),
                       ("auth", rb"unauthorized|auth_token|forbidden|\b40[13]\b"),
@@ -254,8 +257,9 @@ jobs:
 
           try:
               status = probe()
-          except Exception:
-              status = "indeterminate"
+          except Exception as exc:
+              status = {KeyError: "missingfield", ValueError: "configformat", OSError: "osfailure",
+                        FileNotFoundError: "binary", PermissionError: "permissions"}.get(type(exc), "indeterminate")
           print("probe=" + status)
           PY
             } | seal_report
