@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { updateAudienceMeasurement } from "./audienceMeasurement";
+import { ACTIVITY_TEXT } from "./storefrontActivity";
+import { useAuth } from "@/_core/useAuth";
+import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import {
   CONSENT_MAX_AGE_SECONDS,
@@ -81,6 +84,19 @@ export default function CookieConsent({ showFloatingShortcut = true }: { showFlo
   const [expanded, setExpanded] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
+  const {user} = useAuth();
+  const viewerId = user?.id;
+  const labels = ACTIVITY_TEXT[locale];
+  const [choice, setChoice] = useState<{id:string; value:boolean} | null>(null);
+  const [failed, setFailed] = useState(false);
+  const grant = trpc.storefrontActivity.consent.useMutation({retry:false});
+  const permission = trpc.storefrontActivity.permission.useQuery({viewerId:viewerId ?? ""}, {
+    enabled:!!(visible && expanded && viewerId && consent?.activityReceipt),
+    retry:false, gcTime:0, refetchOnMount:"always",
+  });
+  const linked = !!viewerId && (choice?.id===viewerId ? choice.value :
+    !!(consent?.activityReceipt && permission.data && !permission.isFetching && !permission.isError));
+  useEffect(()=>{setChoice(null);setFailed(false);},[viewerId,visible]);
   const [path] = useLocation();
 
   useEffect(() => {
@@ -147,10 +163,24 @@ export default function CookieConsent({ showFloatingShortcut = true }: { showFlo
     }
   }, [visible, expanded]);
 
-  function save(nextAnalytics: boolean, nextMarketing: boolean) {
+  async function save(nextAnalytics: boolean, nextMarketing: boolean) {
+    if (grant.isPending) return;
     restoreFocus.current = true;
     const value = createConsent({ analytics: nextAnalytics, marketing: nextMarketing });
+    const oldReceipt=readConsent()?.activityReceipt;
+    if (nextAnalytics && linked && viewerId) value.activityReceipt=crypto.randomUUID();
     document.cookie = consentCookieHeader(value, window.location.protocol === "https:");
+    if (viewerId && (oldReceipt || value.activityReceipt || failed)) {
+      try {
+        await grant.mutateAsync({viewerId,enable:!!value.activityReceipt});
+      } catch {
+        delete value.activityReceipt;
+        document.cookie = consentCookieHeader(value, window.location.protocol === "https:");
+        setConsent(value);
+        setFailed(true);
+        return;
+      }
+    }
     updateAudienceMeasurement(value.analytics, window.location);
     setConsent(value);
     setVisible(false);
@@ -196,10 +226,19 @@ export default function CookieConsent({ showFloatingShortcut = true }: { showFlo
       </div>
       {expanded && <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <Preference title={copy.necessary} description={copy.necessaryText} checked disabled />
-        <Preference title={copy.analytics} description={copy.analyticsText} checked={analytics} onChange={setAnalytics} />
+        <Preference title={copy.analytics} description={copy.analyticsText} checked={analytics} onChange={v=>{
+          setAnalytics(v);
+          if(!v) setChoice(null);
+          if(!v && viewerId) setChoice({id:viewerId,value:false});
+        }} />
         <Preference title={copy.marketing} description={copy.marketingText} checked={marketing} onChange={setMarketing} />
       </div>}
-      <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      {expanded && analytics && viewerId && <div className="mt-3">
+        <Preference title={labels[0]} description={labels[1]} checked={linked}
+          onChange={value=>setChoice({id:viewerId,value})} />
+      </div>}
+      {failed && <p role="alert" className="mt-2 text-sm text-red-800">{labels[2]}</p>}
+      <div aria-busy={grant.isPending} className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={() => save(false, false)} className="btn btn--ghost min-h-11">{copy.reject}</button>
         {expanded ? <button type="button" onClick={() => save(analytics, marketing)} className="btn btn--ghost min-h-11">{copy.save}</button> : <button type="button" onClick={() => { focusHeading.current = true; setExpanded(true); }} className="btn btn--ghost min-h-11">{copy.customize}</button>}
         <button type="button" onClick={() => save(true, true)} className="btn btn--dark min-h-11">{copy.accept}</button>

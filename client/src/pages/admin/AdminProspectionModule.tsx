@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Check, Globe, Inbox, Mail, Send, Sparkles, Upload, X } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
+import ProspectCRM from "./ProspectCRM";
 import { trpc } from "@/_core/trpc";
 import { AdminShell } from "./AdminDashboard";
 import { buildImportReportCsv, guessColumns, importReportFileName, parseSpreadsheet, rowKey, selectRows, validateRows, type ImportRow, type ParsedSheet } from "./prospection-import";
@@ -755,7 +756,7 @@ const NEWCOPY = {
   },
 } as const;
 
-type Tab = "import" | "discover" | "review" | "send" | "veille";
+type Tab = "crm" | "import" | "discover" | "review" | "send" | "veille";
 const LOCALES = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 
 const inputClass = "min-h-10 w-full rounded-lg border border-paper/30 bg-steel px-3 text-sm text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft";
@@ -945,6 +946,7 @@ export default function AdminProspectionModule() {
     { id: "import", label: copy.tabImport, icon: Upload },
     { id: "discover", label: copy.tabDiscover, icon: Globe },
     { id: "review", label: copy.tabReview, icon: Sparkles },
+    { id: "crm", label: "CRM", icon: Globe },
     { id: "send", label: copy.tabSend, icon: Send },
     { id: "veille", label: copy.tabVeille, icon: Globe },
   ];
@@ -1006,7 +1008,9 @@ export default function AdminProspectionModule() {
 
         {tab === "veille" ? (
           <div className="rounded-xl border border-paper/20 bg-steel p-4"><ProspectionVeilleTab /></div>
-        ) : !campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : (
+        ) : !campaignId ? <p className="text-sm text-paper/75">{copy.selectCampaign}</p> : tab === "crm" ? (
+          <ProspectCRM key={campaignId} contacts={rows}/>
+        ) : (
           <>
             {(() => {
               const current = (campaigns.data ?? []).find((c) => c.id === campaignId);

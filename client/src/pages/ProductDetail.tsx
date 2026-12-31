@@ -1,3 +1,4 @@
+import { useStorefrontActivity } from "@/components/storefrontActivity";
 import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
 import { useMemo, useState } from "react";
 import { addToBasket, isInBasket } from "@/lib/basket";
@@ -108,6 +109,7 @@ export default function ProductDetail() {
     return attributeValue(value);
   };
 
+  useStorefrontActivity("product_view", detail.data?.product?.id);
   if (detail.isLoading) {
     return (
       <main>

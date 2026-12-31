@@ -1040,6 +1040,31 @@ export const prospectCampaigns = pgTable("prospect_campaigns", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const publicActivityGrants = pgTable("public_activity_grants", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  grantId: uuid("grant_id").notNull().unique(),
+  savedAt: timestamp("saved_at", { withTimezone: true }).notNull(),
+});
+export const publicActivityEvents = pgTable("public_activity_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => publicActivityGrants.userId, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("public_activity_owner_idx").on(t.userId,t.createdAt.desc(),t.id.desc()),
+  index("public_activity_recent_idx").on(t.createdAt.desc(),t.id.desc())]);
+
+export const prospectCases = pgTable("prospect_cases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  emailKey: text("email_key").notNull().unique(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  colleagueId: uuid("colleague_id").references(() => users.id, { onDelete: "set null" }),
+  customerId: uuid("customer_id").references(() => users.id, { onDelete: "set null" }),
+  stage: text("stage").notNull().default("new"),
+  revision: integer("revision").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("prospect_cases_owner_idx").on(t.ownerId), index("prospect_cases_colleague_idx").on(t.colleagueId)]);
+
 export const prospectContacts = pgTable(
   "prospect_contacts",
   {

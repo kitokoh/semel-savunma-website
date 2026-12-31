@@ -9,6 +9,8 @@ export type Consent = {
   marketing: boolean;
   /** Date du choix, conservée comme preuve avec la version de la politique. */
   savedAt: number;
+  /** Random, first-party receipt. Never the account ID. A general opt-in cannot create it. */
+  activityReceipt?: string;
 };
 
 export function parseConsent(raw: string | null | undefined, now = Date.now()): Consent | null {
@@ -20,7 +22,11 @@ export function parseConsent(raw: string | null | undefined, now = Date.now()): 
     if (!Number.isFinite(value.savedAt)) return null;
     const savedAt = value.savedAt as number;
     if (savedAt > now || now - savedAt >= CONSENT_MAX_AGE_SECONDS * 1000) return null;
-    return { version: CONSENT_VERSION, analytics: value.analytics, marketing: value.marketing, savedAt };
+    const receipt = value.activityReceipt;
+    const linked = value.analytics && typeof receipt === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(receipt);
+    return { version: CONSENT_VERSION, analytics: value.analytics, marketing: value.marketing, savedAt,
+      ...(linked ? { activityReceipt: receipt } : {}) };
   } catch {
     return null;
   }

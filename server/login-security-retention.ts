@@ -38,8 +38,13 @@ export function createLoginRetentionWorker(expire: () => Promise<unknown>) {
 
 // Only call the bounded expiration routine installed by the official migration.
 // It uses the database clock; a caller cannot choose a cutoff or the affected rows.
+export async function expireStorefrontActivity(source: Pick<typeof db, "execute"> = db) {
+  await source.execute(sql`DELETE FROM public_activity_events WHERE created_at < now() - interval '30 days'`);
+  await source.execute(sql`DELETE FROM public_activity_grants WHERE saved_at <= now() - interval '180 days'`);
+}
 const worker = createLoginRetentionWorker(async () => {
   await db.execute(sql`SELECT public.expire_login_security_events()`);
+  await expireStorefrontActivity();
   const cutoff = new Date(Date.now() - USER_ACTIVITY_RETENTION_DAYS * 86_400_000);
   await db.delete(auditLog).where(and(eq(auditLog.entity, "auth"), lt(auditLog.createdAt, cutoff)));
 });

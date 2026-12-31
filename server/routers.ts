@@ -26,6 +26,8 @@ import { mailboxRouter } from "./mailbox";
 import { stockBulletinRouter } from "./stock-bulletin-router";
 import { buildPriceListXlsx, buildSeoAuditXlsx, priceListFilename, seoAuditFilename } from "./services/catalogue-xlsx";
 import { userActivityRouter } from "./user-activity";
+import { storefrontActivityRouter } from "./storefront-activity";
+import { prospectCrmRouter } from "./prospect-crm";
 import { normalizeActivityIp, type UserActivityEvent } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
@@ -1911,6 +1913,8 @@ export const appRouter = router({
   integrations: integrationsRouter,
   mailbox: mailboxRouter,
   userActivity: userActivityRouter,
+  storefrontActivity: storefrontActivityRouter,
+  prospectCrm: prospectCrmRouter,
   communication: adminCommunicationRouter,
   communicationSupports: communicationSupportsRouter,
   stockBulletin: stockBulletinRouter,

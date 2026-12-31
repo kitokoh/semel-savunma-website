@@ -1,3 +1,4 @@
+import { useStorefrontActivity } from "@/components/storefrontActivity";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useAuth } from "@/_core/useAuth";
@@ -58,6 +59,7 @@ export default function NewOrder() {
   const [guestError, setGuestError] = useState<string | null>(null);
 
   const offerId = search.get("offer");
+  useStorefrontActivity("request_open", "open");
   const { user, isLoading } = useAuth();
   // Customer baskets always start as a quotation request. Acceptance of an
   // issued offer is the only path that creates an order.

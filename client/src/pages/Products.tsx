@@ -1,3 +1,4 @@
+import { useStorefrontActivity } from "@/components/storefrontActivity";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -36,6 +37,7 @@ export default function Products() {
   const pageSize = showAll ? ALL_PAGE_SIZE : PAGE_SIZES.includes(Number(pageSizeParam) as (typeof PAGE_SIZES)[number]) ? Number(pageSizeParam) : DEFAULT_PAGE_SIZE;
   const page = showAll ? 1 : Math.min(500, Math.max(1, Number(params.get("sayfa")) || 1));
 
+  useStorefrontActivity("search", term);
   const [draft, setDraft] = useState(term);
   const [mobileFilters, setMobileFilters] = useState(false);
 

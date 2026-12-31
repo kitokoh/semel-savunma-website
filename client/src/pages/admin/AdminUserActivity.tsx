@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ACTIVITY_TEXT } from "@/components/storefrontActivity";
 import { useAuth } from "@/_core/useAuth";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -7,7 +8,7 @@ import { USER_ACTIVITY_EVENTS, type UserActivityEvent } from "@shared/userActivi
 const COPY = {
   fr: {
     title: "Journal de connexion et d’activité",
-    intro: "Date, adresse IP et événement de compte. La navigation dans les pages n’est pas enregistrée.",
+    intro: "Date, adresse IP et événement de compte.",
     retention: "Conservé {days} jours, puis supprimé automatiquement.",
     selfOnly: "Vous voyez uniquement vos propres événements. Le super-administrateur voit tous les comptes.",
     user: "Utilisateur", allUsers: "Tous les utilisateurs",
@@ -23,7 +24,7 @@ const COPY = {
   },
   en: {
     title: "Login and activity log",
-    intro: "Date, IP address and account event. Page navigation is not recorded.",
+    intro: "Date, IP address and account event.",
     retention: "Kept for {days} days, then deleted automatically.",
     selfOnly: "You see only your own events. The super administrator sees all accounts.",
     user: "User", allUsers: "All users",
@@ -39,7 +40,7 @@ const COPY = {
   },
   tr: {
     title: "Giriş ve etkinlik günlüğü",
-    intro: "Tarih, IP adresi ve hesap olayı. Sayfalar arası gezinme kaydedilmez.",
+    intro: "Tarih, IP adresi ve hesap olayı.",
     retention: "{days} gün saklanır, sonra otomatik olarak silinir.",
     selfOnly: "Yalnızca kendi olaylarınızı görürsünüz. Süper yönetici tüm hesapları görür.",
     user: "Kullanıcı", allUsers: "Tüm kullanıcılar",
@@ -55,7 +56,7 @@ const COPY = {
   },
   ar: {
     title: "سجل الدخول والنشاط",
-    intro: "التاريخ وعنوان IP وحدث الحساب. لا يُسجَّل التنقل بين الصفحات.",
+    intro: "التاريخ وعنوان IP وحدث الحساب.",
     retention: "يُحفظ {days} يومًا ثم يُحذف تلقائيًا.",
     selfOnly: "ترى أحداثك فقط. يرى المدير الأعلى جميع الحسابات.",
     user: "المستخدم", allUsers: "جميع المستخدمين",
@@ -71,7 +72,7 @@ const COPY = {
   },
   ru: {
     title: "Журнал входов и активности",
-    intro: "Дата, IP-адрес и событие учётной записи. Переходы по страницам не записываются.",
+    intro: "Дата, IP-адрес и событие учётной записи.",
     retention: "Хранится {days} дней, затем удаляется автоматически.",
     selfOnly: "Вы видите только свои события. Суперадминистратор видит все учётные записи.",
     user: "Пользователь", allUsers: "Все пользователи",
@@ -87,7 +88,7 @@ const COPY = {
   },
   uk: {
     title: "Журнал входів і активності",
-    intro: "Дата, IP-адреса та подія облікового запису. Переходи сторінками не записуються.",
+    intro: "Дата, IP-адреса та подія облікового запису.",
     retention: "Зберігається {days} днів, потім видаляється автоматично.",
     selfOnly: "Ви бачите лише власні події. Суперадміністратор бачить усі облікові записи.",
     user: "Користувач", allUsers: "Усі користувачі",
@@ -248,6 +249,47 @@ function ActivityJournal({ viewerId, users }: { viewerId: string; users: { id: s
           <button type="button" disabled={!data?.nextCursor || query.isFetching} onClick={() => { const next = data?.nextCursor; if (next) setCursors(old => [...old, next]); }} className="btn btn--ghost btn--sm text-paper">{c.next}</button>
         </div>
       )}
+      {data && !invalidPeriod && <StorefrontJournal key={JSON.stringify([viewerId,userId,from,through])}
+        viewerId={viewerId} userId={userId||undefined} from={fromBoundary} before={beforeBoundary} />}
     </section>
   );
+}
+
+function StorefrontJournal({viewerId,userId,from,before}:{
+  viewerId:string; userId?:string; from?:string; before?:string;
+}) {
+  const {locale}=useI18n();
+  const c=COPY[locale], labels=ACTIVITY_TEXT[locale];
+  const actions={product_view:labels[4],search:labels[5],request_open:labels[6]};
+  const [kind,setKind]=useState<keyof typeof actions | "">("");
+  const [pages,setPages]=useState<string[]>([]);
+  const query=trpc.storefrontActivity.list.useQuery({
+    viewerId,userId,from,before,kind:kind||undefined,cursor:pages.at(-1),
+  },{retry:false,gcTime:0,refetchOnMount:"always"});
+  const current=query.data?.viewerId===viewerId && !query.isPlaceholderData && query.isFetchedAfterMount &&
+    !query.isError && !query.isPaused && !query.isFetching ? query.data : undefined;
+  return <section aria-labelledby="storefront-log" className="mt-8 rounded-xl border border-paper/15 bg-steel p-4 text-paper">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h3 id="storefront-log" className="font-display text-base font-semibold">{labels[3]}</h3>
+        <p className="mt-1 text-xs text-paper/75">{labels[7]}</p></div>
+      <select className="input w-full border-paper/25 bg-ink text-paper sm:max-w-xs" aria-label={labels[3]}
+        value={kind} onChange={e=>{setPages([]);setKind(e.target.value as typeof kind)}}>
+        <option value="">{c.allEvents}</option>
+        {Object.entries(actions).map(([k,label])=><option key={k} value={k}>{label}</option>)}
+      </select>
+    </div>
+    {query.isError || query.isPaused ? <button type="button" className="mt-4 text-sm underline" onClick={()=>void query.refetch()}>{c.error} {c.retry}</button>
+      : !current ? <p role="status" className="mt-4 text-sm">{c.loading}</p>
+      : !current.rows.length ? <p className="mt-4 text-sm text-paper/75">{c.empty}</p>
+      : <ul className="mt-4 divide-y divide-paper/10">{current.rows.map(r=>
+        <li key={r.id} className="grid gap-1 py-3 text-sm sm:grid-cols-3">
+          <time className="text-paper/80">{new Date(r.at).toLocaleString(locale)}</time>
+          <bdi className="break-all">{r.email}</bdi>
+          <span>{actions[r.kind]} {r.code && <bdi className="font-mono text-brand-soft">{r.code}</bdi>}</span>
+        </li>)}</ul>}
+    {(pages.length>0 || current?.next) && <div className="mt-3 flex flex-wrap gap-3">
+      <button className="btn btn--ghost btn--sm text-paper" disabled={!pages.length} onClick={()=>setPages(p=>p.slice(0,-1))}>{c.previous}</button>
+      <button className="btn btn--ghost btn--sm text-paper" disabled={!current?.next} onClick={()=>{if(current?.next)setPages(p=>[...p,current.next!])}}>{c.next}</button>
+    </div>}
+  </section>;
 }

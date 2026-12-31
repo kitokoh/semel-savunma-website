@@ -24,6 +24,10 @@ vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({
 vi.mock("@/i18n/I18nProvider", () => ({ useI18n: () => ({ locale: "fr" }) }));
 vi.mock("@/_core/trpc", () => ({
   trpc: {
+    storefrontActivity: {list:{useQuery:({viewerId}:{viewerId:string})=>({
+      data:{viewerId,rows:[{id:"event",email:"a@example.test",kind:"product_view",code:"F-014",at:new Date()}]},
+      isFetchedAfterMount:true,
+    })}},
     userActivity: {
       journal: {
         useQuery: ({ viewerId }: {viewerId:string}) => {
@@ -45,7 +49,9 @@ test("shows date, IP address, event and the retention period", () => {
   const html = renderToStaticMarkup(<AdminUserActivity users={[{ id: "u1", email: "admin@example.org" }]} />);
   expect(html).toContain("Journal de connexion et d’activité");
   expect(html).toContain("90 jours");
-  expect(html).toContain("La navigation dans les pages n’est pas enregistrée");
+  expect(html).toContain("Activité de la vitrine");
+  expect(html).toContain("Avec accord explicite");
+  expect(html).toContain("F-014");
   expect(html).toContain("admin@example.org");
   expect(html).toContain("Échec de connexion");
   expect(html).toContain("203.0.113.9");

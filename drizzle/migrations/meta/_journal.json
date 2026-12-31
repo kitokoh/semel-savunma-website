@@ -974,6 +974,13 @@
       "when": 1815401070000,
       "tag": "0136_distributor_program",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1815401080000,
+      "tag": "0137_activity_and_private_crm",
+      "breakpoints": true
     }
   ]
 }
