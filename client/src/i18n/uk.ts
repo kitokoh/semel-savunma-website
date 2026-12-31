@@ -1249,6 +1249,7 @@ export const ukStrings = {
   "cf.delivered": "Доставлено",
   "cf.targetDate": "Целевая дата",
   "cf.allocateStock": "Списать со склада",
+  "cf.reserved": "Зарезервовано",
   "cf.shipment": "Отгрузка",
   "cf.carrier": "Перевозчик",
   "cf.tracking": "Номер отслеживания",

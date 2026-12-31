@@ -648,7 +648,7 @@ export default function AdminCommercialFlow() {
                           </span>
                         </div>
                         <p className="mt-1 text-muted-foreground">
-                          {t("cf.shipped")} {line.shippedQuantity}/{line.quantity} · {t("cf.delivered")} {line.deliveredQuantity}
+                          {t("cf.reserved")} {line.shippedQuantity}/{line.quantity} · {t("cf.shipped")} {Math.min(line.quantity, line.packedQuantity)}/{line.quantity} · {t("cf.delivered")} {line.deliveredQuantity}
                           {line.targetDate ? ` · ${t("cf.targetDate")} ${line.targetDate}` : ""}
                         </p>
                         {dateEdit?.lineId === line.id && (
