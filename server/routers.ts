@@ -66,6 +66,7 @@ import {
 } from "./_core/trpc";
 import { authProvider, registerLocalUser, AuthError, EmailTakenError } from "./_core/auth";
 import * as q from "./db";
+import { retryPublicRead } from "./public-read";
 import { db } from "./_core/db";
 import { users, userIdentities } from "../drizzle/schema";
 import { and, eq } from "drizzle-orm";
@@ -400,7 +401,7 @@ const productsRouter = router({
     }),
 
   /** Les 20 rameaux du catalogue (M-1117, M48A5/M60/MOLF, 5-TON…). */
-  categories: publicProcedure.query(() => q.listProductCategories()),
+  categories: publicProcedure.query(() => retryPublicRead(() => q.listProductCategories())),
 
   /** Édition des catégories (Admin → Catégories), avec le nombre de fiches. */
   categoriesAdmin: adminProcedure.query(async () => {
@@ -501,7 +502,7 @@ const productsRouter = router({
         pageSize: z.number().int().min(1).max(6000).optional(),
       }),
     )
-    .query(({ input }) => q.listProductsPaged(input)),
+    .query(({ input }) => retryPublicRead(() => q.listProductsPaged(input))),
 
   /**
    * Poids des facettes du catalogue : références actives par rameau et par

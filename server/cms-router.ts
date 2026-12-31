@@ -7,6 +7,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, adminProcedure } from "./_core/trpc";
 import * as cms from "./cms";
+import { publicCopyCache } from "./public-read";
 import { publicContactEmail } from "../client/src/content/legal";
 import { uploadImage, UploadError } from "./media-service";
 import { uniformiserVisuel, VisuelError } from "./visuel-service";
@@ -96,13 +97,15 @@ function actor(ctx: { user: { id: string; email: string | null } }) {
   return { id: ctx.user.id, email: ctx.user.email };
 }
 
+const publicCopy = publicCopyCache(async () => {
+  const rows = await cms.listAllContent();
+  return rows.map(({ key, locale, value, kind }) => ({ key, locale, value, kind }));
+});
+
 export const cmsRouter = router({
   // ── Lecture publique ──────────────────────────────────────────────────────
   /** Tout le contenu publié : le client le fusionne avec son dictionnaire. */
-  publicContent: publicProcedure.query(async () => {
-    const rows = await cms.listAllContent();
-    return rows.map((r) => ({ key: r.key, locale: r.locale, value: r.value, kind: r.kind }));
-  }),
+  publicContent: publicProcedure.query(() => publicCopy.get()),
 
   publicPages: publicProcedure.query(async () => {
     const rows = await cms.listPublishedPages();
@@ -161,11 +164,19 @@ export const cmsRouter = router({
 
   saveContent: adminProcedure
     .input(z.object({ items: z.array(contentItem).min(1).max(400) }))
-    .mutation(({ ctx, input }) => cms.saveContentBatch(input.items, actor(ctx))),
+    .mutation(async ({ ctx, input }) => {
+      const result = await cms.saveContentBatch(input.items, actor(ctx));
+      publicCopy.invalidate();
+      return result;
+    }),
 
   deleteContentKey: adminProcedure
     .input(z.object({ key: z.string().min(1).max(160) }))
-    .mutation(({ ctx, input }) => cms.deleteContentKey(input.key, actor(ctx))),
+    .mutation(async ({ ctx, input }) => {
+      const result = await cms.deleteContentKey(input.key, actor(ctx));
+      publicCopy.invalidate();
+      return result;
+    }),
 
   adminPages: adminProcedure.query(() => cms.listPages()),
 
