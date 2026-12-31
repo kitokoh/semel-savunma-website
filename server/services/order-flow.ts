@@ -11,9 +11,9 @@
 // e-Fatura répond par un succès explicite. Aucune simulation.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { customerOrderDocuments, customerOrders, type CustomerOrderLine } from "../../drizzle/schema";
-import { db } from "../_core/db";
+import { atomic, db, type AppDB } from "../_core/db";
 import { env } from "../_core/env";
 import { buildInvoicePdf, invoiceFilename } from "./invoice-pdf";
 import { documentProfile } from "./trade-profile";
@@ -225,15 +225,20 @@ export async function getDocumentByToken(token: string) {
   return result.ok ? { doc: result.doc, order: result.order } : null;
 }
 
-/** Revoke every earlier public token of the same document kind. */
-async function revokePreviousTokens(orderId: string, kind: OrderDocKind, keepId: string) {
-  await db.update(customerOrderDocuments)
+/** Revoke every other public token of the same document kind, in the same
+ * transaction as the new document. The order row is locked first, so two
+ * simultaneous sends run one after the other and only the last document keeps
+ * a usable token. */
+function revokeOtherTokens(d: AppDB, orderId: string, kind: OrderDocKind) {
+  return d.update(customerOrderDocuments)
     .set({ tokenHash: null, tokenExpiresAt: new Date() })
     .where(and(
       eq(customerOrderDocuments.orderId, orderId),
       eq(customerOrderDocuments.kind, kind),
-      sql`(${customerOrderDocuments.createdAt}, ${customerOrderDocuments.id}) <
-        (select created_at, id from customer_order_documents where id = ${keepId}::uuid)`,
+      sql`${customerOrderDocuments.id} <> (
+        select id from customer_order_documents
+        where order_id = ${orderId}::uuid and kind = ${kind}
+        order by created_at desc, id desc limit 1)`,
     ));
 }
 
@@ -426,20 +431,37 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
     pdf, pdfFilename: invoiceFilename(number),
   });
 
-  const [doc] = await db.insert(customerOrderDocuments).values({
-    orderId: order.id, kind: "offer", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
-    amount: input.amount, currency: order.currency, validUntil,
-    sentAt: mail.sent ? new Date() : null, sentTo: order.customerEmail,
-    deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
-    pdfBase64: pdf,
-  }).returning();
-
-  await revokePreviousTokens(order.id, "offer", doc.id);
-  if (mail.sent) {
-    await db.update(customerOrders).set({ status: "offer_sent", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
-  }
+  const now = new Date();
+  const [, [doc], , [statusUpdated]] = await atomic((d) => [
+    d.select({ id: customerOrders.id }).from(customerOrders)
+      .where(eq(customerOrders.id, order.id)).for("update"),
+    d.insert(customerOrderDocuments).values({
+      // clock_timestamp() runs after the lock is taken, so a send that waited
+      // gets a later revision time than the send that committed before it.
+      createdAt: sql`clock_timestamp()`,
+      orderId: order.id, kind: "offer", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
+      amount: input.amount, currency: order.currency, validUntil,
+      sentAt: mail.sent ? now : null, sentTo: order.customerEmail,
+      deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
+      pdfBase64: pdf,
+    }).returning(),
+    revokeOtherTokens(d, order.id, "offer"),
+    // A slow send must not reopen an order that was accepted while the mail
+    // was in flight. The lock protects the status read in the same transaction.
+    d.update(customerOrders).set({ status: "offer_sent", updatedAt: now })
+      .where(and(
+        eq(customerOrders.id, order.id),
+        inArray(customerOrders.status, ["received", "offer_sent"]),
+        sql`${mail.sent} = true`,
+      )).returning(),
+  ]);
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.offer",
     entity: "customer_order", entityId: order.id, after: { number, sent: mail.sent, detail: mail.detail } });
+  if (mail.sent && !statusUpdated) {
+    return { ok: false as const, sent: true, error: "Le dossier a été accepté ou modifié entre-temps : cette offre n’a pas été publiée.",
+      detail: mail.detail, documentId: doc.id, number, link: null, smtpConfigured: localReady(), pdf,
+      mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
+  }
   await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "offer", locale: order.locale, orderId: order.id }));
   return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
     smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
@@ -511,9 +533,14 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
     return { ok: false as const, error: "La date de validité de la proforma doit être aujourd’hui ou plus tard." };
   }
 
+  // Ignore an unaccepted offer left by a send that finished after acceptance.
   const [offer] = await db.select().from(customerOrderDocuments)
-    .where(and(eq(customerOrderDocuments.orderId, order.id), eq(customerOrderDocuments.kind, "offer")))
-    .orderBy(desc(customerOrderDocuments.createdAt), desc(customerOrderDocuments.id)).limit(1);
+    .where(and(
+      eq(customerOrderDocuments.orderId, order.id),
+      eq(customerOrderDocuments.kind, "offer"),
+      isNotNull(customerOrderDocuments.acceptedAt),
+    ))
+    .orderBy(desc(customerOrderDocuments.acceptedAt), desc(customerOrderDocuments.id)).limit(1);
   if (!offer?.acceptedAt) return { ok: false as const, error: "Aucune offre acceptée n’est enregistrée pour cette commande." };
   const amount = offer.amount ?? orderTotal(order.items);
   if (input.amount && priceCents(input.amount) !== priceCents(amount)) {
@@ -532,20 +559,34 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
     pdf, pdfFilename: invoiceFilename(number),
   });
 
-  const [doc] = await db.insert(customerOrderDocuments).values({
-    orderId: order.id, kind: "proforma", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
-    amount, currency: order.currency, validUntil: input.validUntil ?? null,
-    sentAt: mail.sent ? new Date() : null, sentTo: order.customerEmail,
-    deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
-    pdfBase64: pdf,
-  }).returning();
-
-  await revokePreviousTokens(order.id, "proforma", doc.id);
-  if (mail.sent) {
-    await db.update(customerOrders).set({ status: "proforma_sent", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
-  }
+  const now = new Date();
+  const [, [doc], , [statusUpdated]] = await atomic((d) => [
+    d.select({ id: customerOrders.id }).from(customerOrders)
+      .where(eq(customerOrders.id, order.id)).for("update"),
+    d.insert(customerOrderDocuments).values({
+      createdAt: sql`clock_timestamp()`,
+      orderId: order.id, kind: "proforma", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
+      amount, currency: order.currency, validUntil: input.validUntil ?? null,
+      sentAt: mail.sent ? now : null, sentTo: order.customerEmail,
+      deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
+      pdfBase64: pdf,
+    }).returning(),
+    revokeOtherTokens(d, order.id, "proforma"),
+    // A slow proforma send must not reopen an order signed while it was in flight.
+    d.update(customerOrders).set({ status: "proforma_sent", updatedAt: now })
+      .where(and(
+        eq(customerOrders.id, order.id),
+        eq(customerOrders.status, "accepted"),
+        sql`${mail.sent} = true`,
+      )).returning(),
+  ]);
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.proforma",
     entity: "customer_order", entityId: order.id, after: { number, sent: mail.sent, detail: mail.detail } });
+  if (mail.sent && !statusUpdated) {
+    return { ok: false as const, sent: true, error: "Le dossier a changé entre-temps : cette proforma n’a pas été publiée.",
+      detail: mail.detail, documentId: doc.id, number, link: null, smtpConfigured: localReady(), pdf,
+      mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };
+  }
   await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "proforma", locale: order.locale, orderId: order.id }));
   return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
     smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };

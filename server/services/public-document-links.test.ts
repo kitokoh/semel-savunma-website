@@ -86,6 +86,43 @@ describe.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("historical public documen
     expect((await flow.acceptOffer({ token, name: "Changed" })).ok).toBe(false);
   });
 
+  it("two simultaneous offer sends leave exactly one usable token", async () => {
+    const [order] = await db.insert(tables.customerOrders).values({
+      reference: randomUUID(), customerName: "Example", customerEmail: "buyer@example.invalid",
+    }).returning();
+    const results = await Promise.all([1, 2].map(() => flow.sendOffer({
+      orderId: order.id, amount: "0.00", actorId: randomUUID(),
+    })));
+    expect(results.every(r => r.ok && r.link)).toBe(true);
+    const docs = await db.select().from(tables.customerOrderDocuments)
+      .where(eq(tables.customerOrderDocuments.orderId, order.id));
+    expect(docs).toHaveLength(2);
+    const tokens = results.map(r => r.link!.split("/").pop()!);
+    const active = await Promise.all(tokens.map(t => flow.getDocumentByToken(t)));
+    expect(active.filter(Boolean)).toHaveLength(1);
+    expect(active.filter(Boolean)[0]!.doc.id).toBe(docs.find(d => d.tokenHash !== null)?.id);
+  });
+
+  it("a late offer send cannot reopen an accepted order", async () => {
+    const { order, add } = await fixture("offer");
+    const v1 = await add();
+    const { submitLocal } = await import("./vds-mail");
+    let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    vi.mocked(submitLocal).mockImplementationOnce(async () => { entered(); await gate; return "late"; });
+    const pending = flow.sendOffer({ orderId: order.id, amount: "0.00", actorId: randomUUID() });
+    await started;
+    expect(await flow.acceptOffer({ token: v1.token, name: "Buyer" })).toEqual({ ok: true, already: false });
+    release();
+    const late = await pending;
+    expect(late).toMatchObject({ ok: false, sent: true, link: null });
+    expect((await flow.getCustomerOrder(order.id))?.status).toBe("accepted");
+    const proforma = await flow.sendProforma({ orderId: order.id, actorId: randomUUID() });
+    expect(proforma.ok).toBe(true);
+  });
+
   it("records one decision across operator and public channels and preserves the operator audit", async () => {
     const { order, add } = await fixture("offer");
     const { token } = await add();
