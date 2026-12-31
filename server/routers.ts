@@ -70,6 +70,7 @@ import { and, eq } from "drizzle-orm";
 import { cmsRouter } from "./cms-router";
 import { blogRouter } from "./blog-router";
 import { invalidateSitemapCache } from "./seo";
+import { canActivateProduct } from "../shared/product-translations";
 import { catalogueStudio as catalogueStudioRouter } from "./catalogue-studio";
 import { normalizeSuggestion, suggestMobileProduct } from "./services/mobile-product-ai";
 import { getLatestRelease, getMainRevision } from "./services/github-release";
@@ -629,6 +630,13 @@ const productsRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if (input.active === true) {
+        // Activation en masse : chaque fiche est contrôlée avant l'écriture,
+        // sinon la règle de l'écran admin serait contournable en un appel.
+        const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
+        if (rows.some((row) => !row || !canActivateProduct(row)))
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
+      }
       const n = await q.bulkUpdateProducts(input.ids, { active: input.active, categorySlugs: input.categorySlugs });
       await q.writeAudit({ actorId: ctx.user.id, actorEmail: ctx.user.email, action: "product.bulkUpdate", entity: "product", after: input });
       return { updated: n };
@@ -656,6 +664,12 @@ const productsRouter = router({
     }),
 
   create: adminProcedure.input(productInput).mutation(async ({ input }) => {
+    // La même règle que l'écran admin, appliquée ici : une fiche ne peut être
+    // active que si elle porte une référence et au moins un couple nom +
+    // description dans une même langue (#186). Un appel direct au routeur ne
+    // contourne donc plus le contrôle de l'interface.
+    if ((input.active ?? true) && !canActivateProduct(input))
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
     try {
       const row = await q.createProduct(input);
       invalidateSitemapCache(); // le sitemap doit voir la nouvelle fiche
@@ -669,6 +683,13 @@ const productsRouter = router({
   update: adminProcedure
     .input(z.object({ id: z.uuid(), patch: productInput.partial() }))
     .mutation(async ({ input }) => {
+      if (input.patch.active === true) {
+        // Le contrôle porte sur la fiche telle qu'elle sera après la mise à
+        // jour : les champs absents du patch viennent de la fiche enregistrée.
+        const current = await q.getProductById(input.id);
+        if (current && !canActivateProduct({ ...current, ...input.patch }))
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
+      }
       try {
         const row = await q.updateProduct(input.id, input.patch);
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence introuvable." });
@@ -707,6 +728,13 @@ const inventoryRouter = router({
     .query(({input})=>q.listProductsAdminPaged({...input,pageSize:24})),
   saveProduct: inventoryOperatorProcedure.input(z.object({id:z.uuid().optional(),product:productInput}))
     .mutation(async ({ctx,input})=>{
+      if (input.id ? input.product.active === true : (input.product.active ?? true)) {
+        // Même règle pour le Stock mobile : contrôle sur la fiche complète.
+        const current = input.id ? await q.getProductById(input.id) : null;
+        const candidate = input.id ? { ...current, ...input.product } : input.product;
+        if (!canActivateProduct(candidate))
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
+      }
       const row=input.id?await q.updateProduct(input.id,input.product):await q.createProduct(input.product);
       if(!row) throw new TRPCError({code:"NOT_FOUND"});
       invalidateSitemapCache();
