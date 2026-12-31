@@ -36,23 +36,39 @@ const API_PORT = Number(fileEnv.API_PORT ?? process.env.API_PORT ?? 3001);
 // A local reviewer can run the last verified commit alongside a developer's API.
 // This opt-in file is ignored by Git. Never forward a cookie to a URL from it.
 async function reviewApi() {
+  let local: Record<string, string>;
   try {
-    const local = parse(readFileSync(path.resolve(import.meta.dirname, "client/.env.development.local"), "utf8"));
-    const port = Number(local.SEMEL_REVIEW_API_PORT);
-    const sha = local.SEMEL_REVIEW_API_SHA ?? "";
-    if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === WEB_PORT || !/^[a-f0-9]{40}$/.test(sha)) return;
-    const target = `http://127.0.0.1:${port}`;
-    const response = await fetch(target + "/api/health", {
-      signal: AbortSignal.timeout(6000), redirect: "error",
-    });
-    if (!response.ok) return;
-    const health = await response.json();
-    const app = `local-${sha.slice(0, 8)}`;
-    if (health?.ok === true && health.db?.status === "ok" && health.db?.applied === health.db?.expected &&
-        health.version?.commit === sha && health.version?.app === app) return { target, sha, app };
-  } catch {
-    // A fresh checkout or a finished review uses the configured development API.
+    local = parse(readFileSync(path.resolve(import.meta.dirname, "client/.env.development.local"), "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
   }
+  if (!local.SEMEL_REVIEW_API_PORT && !local.SEMEL_REVIEW_API_SHA) return;
+  const port = Number(local.SEMEL_REVIEW_API_PORT);
+  const sha = local.SEMEL_REVIEW_API_SHA ?? "";
+  if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === WEB_PORT || !/^[a-f0-9]{40}$/.test(sha)) {
+    throw new Error("Invalid local review settings. Check SEMEL_REVIEW_API_PORT and SEMEL_REVIEW_API_SHA.");
+  }
+  const target = `http://127.0.0.1:${port}`;
+  const app = `local-${sha.slice(0, 8)}`;
+  // A slow review API must never silently put the UI on a different build.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+    try {
+      const response = await fetch(target + "/api/health", {
+        signal: AbortSignal.timeout(12000), redirect: "error",
+      });
+      if (!response.ok) continue;
+      const health = await response.json();
+      if (health?.ok === true && health.db?.status === "ok" && health.db.applied != null &&
+          health.db.applied === health.db.expected && health.version?.commit === sha && health.version.app === app) {
+        return { target, sha, app };
+      }
+    } catch {
+      // Startup or a temporary database outage. Retry this same loopback API only.
+    }
+  }
+  throw new Error(`Review API ${app} on port ${port} is unavailable or mismatched. Restart it or clear both SEMEL_REVIEW_API settings before starting normal development.`);
 }
 
 export default defineConfig(async ({ command, mode, isPreview }): Promise<UserConfig> => {
