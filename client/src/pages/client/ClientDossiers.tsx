@@ -90,6 +90,8 @@ type CommercialDossierRow = {
 type Line = {
   code: string;
   name: string;
+  /** Noms des six langues + NSN : sert uniquement à la recherche. */
+  aliases?: string[];
   quantity: number | string;
   imageKey?: string | null;
   category?: string | null;
@@ -196,6 +198,17 @@ export default function ClientDossiers() {
     }
   }
   const findProduct = (code: string) => productsByCode.get(code.toLowerCase());
+  /** Tous les noms connus de la fiche (6 langues) + le NSN : la recherche
+   *  doit trouver un produit dans la langue du visiteur, pas seulement en turc. */
+  const searchAliases = (code: string) => {
+    const product = findProduct(code);
+    if (!product) return [] as string[];
+    const names = ["Tr", "Fr", "En", "Ar", "Ru", "Uk"]
+      .map((suffix) => (product as Record<string, unknown>)[`name${suffix}`])
+      .filter((value): value is string => typeof value === "string" && value.trim() !== "");
+    const nsn = typeof product.nsn === "string" && product.nsn.trim() ? [product.nsn] : [];
+    return [...names, ...nsn];
+  };
   const productName = (code: string, fallback: string | null | undefined) => {
     const product = findProduct(code);
     const localized = product ? pickLocalized(product, "name", locale) : "";
@@ -218,6 +231,7 @@ export default function ClientDossiers() {
         return {
           code: item.productCode,
           name: productName(item.productCode, item.productName),
+          aliases: searchAliases(item.productCode),
           quantity: item.quantity,
           imageKey: product?.imageKey,
           category: product?.category,
@@ -237,7 +251,7 @@ export default function ClientDossiers() {
     const items = quote.items?.length
       ? quote.items
       : quote.productCode
-        ? [{ productCode: quote.productCode, name: null, quantity: quote.quantity ?? 0 }]
+        ? [{ productCode: quote.productCode, name: null, quantity: quote.quantity ?? 0, aliases: searchAliases(quote.productCode) }]
         : [];
     const hasOffer = quote.quotationUnitPrice != null;
     const docs: DocChip[] = [];
@@ -266,6 +280,7 @@ export default function ClientDossiers() {
         return {
           code: item.productCode,
           name: productName(item.productCode, item.name),
+          aliases: searchAliases(item.productCode),
           quantity: item.quantity ?? 0,
           imageKey: product?.imageKey,
           category: product?.category,
@@ -312,6 +327,7 @@ export default function ClientDossiers() {
         return {
           code: item.productCode,
           name: productName(item.productCode, item.productName),
+          aliases: searchAliases(item.productCode),
           quantity: item.quantity,
           imageKey: product?.imageKey,
           category: product?.category,
@@ -349,6 +365,7 @@ export default function ClientDossiers() {
         return {
           code: line.productCode,
           name: productName(line.productCode, line.productName),
+          aliases: searchAliases(line.productCode),
           quantity: line.quantity,
           imageKey: product?.imageKey,
           category: product?.category,
@@ -371,7 +388,13 @@ export default function ClientDossiers() {
   const visible = dossiers.filter((d) => {
     if (filter !== "all" && d.kind !== filter) return false;
     if (!normalizedQuery) return true;
-    const hay = [d.reference, ...d.lines.map((l) => l.code), ...d.lines.map((l) => l.name)].join(" ").toLowerCase();
+    // NSN de la fiche produit, référence et nom : les trois se cherchent, dans
+    // toutes les langues où le nom est renseigné (un client ukrainien cherche
+    // « фільтр », pas « filtre »).
+    const hay = [
+      d.reference,
+      ...d.lines.flatMap((l) => [l.code, l.name, ...(l.aliases ?? [])]),
+    ].join(" ").toLowerCase();
     return hay.includes(normalizedQuery);
   });
 
