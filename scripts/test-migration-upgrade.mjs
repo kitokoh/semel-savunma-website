@@ -103,7 +103,9 @@ async function verify(pool, folder, legacy = false) {
         ["-I", resolve("scripts/verify-production-ledger.py"), count === 62 ? "before" : "after"], {
           cwd: resolve(folder, "../.."),
           input: records.map(row => row.created_at + "|" + row.hash).join("\n") + "\n",
-          timeout: 10_000,
+          // Windows can take longer to start Python and open the SQL files
+          // during parallel local builds. Keep the runner's existing limit.
+          timeout: process.platform === "win32" ? 90_000 : 10_000,
         });
     }
   };
@@ -401,6 +403,15 @@ try {
     stdio:"inherit", timeout:process.platform === "win32" ? 240_000 : 90_000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_TRADE_TEST:"1", SEMEL_AU_TEST:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_docs_test` },
+  });
+  // Exercise the stored signatures for two accounts. The test deliberately
+  // rejects all other database names and must not reuse the order fixtures.
+  await pool.query("CREATE DATABASE semel_v_docs_test TEMPLATE semel_qa");
+  execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--no-file-parallelism",
+    "server/services/trade-documents-v.test.ts"], {
+    stdio: "inherit", timeout: 180_000,
+    env: { ...process.env, NODE_ENV: "test", DB_DRIVER: "tcp", VDS_MAIL_ENABLED: "false", SEMEL_TRADE_V: "1",
+      JWT_SECRET: randomBytes(32).toString("hex"), DATABASE_URL: `postgres://postgres:${password}@${address}/semel_v_docs_test` },
   });
   await pool.query("CREATE DATABASE semel_162_test TEMPLATE semel_qa");
   execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--no-file-parallelism",

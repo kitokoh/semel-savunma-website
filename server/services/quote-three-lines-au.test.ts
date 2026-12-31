@@ -4,8 +4,10 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "../_core/db";
 import { buildInvoicePages, type InvoiceData } from "./invoice-pdf";
 import {
+  acceptOfferByToken,
   acceptOfferForCustomer,
   getDossier,
+  getOfferByToken,
   getOfferPdfForCustomer,
   listDossiersForEmail,
   publishOfferValidated,
@@ -181,6 +183,9 @@ it.skipIf(process.env.SEMEL_AU_TEST !== "1")(
     expect(await validateOffer({ offerId: first, actorId, actorRole: "admin" })).toMatchObject({ ok: true, already: false });
     const published = await publishOfferValidated({ offerId: first, actorId });
     expect(published).toMatchObject({ ok: true, sent: true, revision: 1 });
+    if (!("link" in published) || !published.link) throw Error("Lien public absent de la première offre");
+    const firstToken = published.link.split("/").pop()!;
+    expect((await getOfferByToken(firstToken))?.offer.id).toBe(first);
     const revision1 = await getOfferPdfForCustomer({ offerId: first, email });
     expect(revision1?.pdf).toBeTruthy();
     expect(Buffer.from(revision1!.pdf, "base64").subarray(0, 5).toString()).toBe("%PDF-");
@@ -201,7 +206,15 @@ it.skipIf(process.env.SEMEL_AU_TEST !== "1")(
     expect(second.revision).toBe(2);
     expect(second.offerId).not.toBe(first);
     expect(await validateOffer({ offerId: second.offerId, actorId, actorRole: "admin" })).toMatchObject({ ok: true });
-    expect(await publishOfferValidated({ offerId: second.offerId, actorId })).toMatchObject({ ok: true, sent: true, revision: 2 });
+    const revised = await publishOfferValidated({ offerId: second.offerId, actorId });
+    expect(revised).toMatchObject({ ok: true, sent: true, revision: 2 });
+    if (!("link" in revised) || !revised.link) throw Error("Lien public absent de la seconde offre");
+    const secondToken = revised.link.split("/").pop()!;
+    // Cas du lot W sur la vraie base. L'ancien lien public est révoqué alors
+    // que le PDF historique reste consultable dans l'espace authentifié.
+    expect(await getOfferByToken(firstToken)).toBeNull();
+    expect(await acceptOfferByToken({ token: firstToken, name: "Client fictif AU" })).toMatchObject({ ok: false });
+    expect((await getOfferByToken(secondToken))?.offer.id).toBe(second.offerId);
 
     const revision2 = await getOfferPdfForCustomer({ offerId: second.offerId, email });
     expect(revision2?.pdf).toBeTruthy();
@@ -224,7 +237,10 @@ it.skipIf(process.env.SEMEL_AU_TEST !== "1")(
 
     // 5. Double acceptation concurrente + rejeu : une seule commande, avec les
     //    trois lignes corrigées.
-    const decisions = await Promise.all([accept(second.offerId), accept(second.offerId)]);
+    const decisions = await Promise.all([
+      accept(second.offerId), accept(second.offerId),
+      acceptOfferByToken({ token: secondToken, name: "Client fictif AU" }),
+    ]);
     decisions.push(await accept(second.offerId));
     expect(decisions.every((decision) => decision.ok)).toBe(true);
     expect(decisions.filter((decision) => decision.ok && !decision.already)).toHaveLength(1);
@@ -239,12 +255,19 @@ it.skipIf(process.env.SEMEL_AU_TEST !== "1")(
     const orders = await db.select().from(schema.commercialOrders)
       .where(eq(schema.commercialOrders.dossierId, dossier.id));
     expect(orders).toHaveLength(1);
-    expect(orders[0]).toMatchObject({ offerId: second.offerId, currency: "EUR", total: "66.00" });
+    expect(orders[0]).toMatchObject({
+      offerId: second.offerId, idempotencyKey: "offer:" + second.offerId,
+      currency: "EUR", total: "66.00", status: "confirmed",
+    });
     expect(decisions.every((decision) => decision.ok && decision.order?.id === orders[0]!.id)).toBe(true);
     const orderLines = await db.select().from(schema.commercialOrderLines)
       .where(eq(schema.commercialOrderLines.orderId, orders[0]!.id));
     expect(orderLines.map((line) => line.unitPrice).sort()).toEqual(["12.50", "6.00", "8.00"]);
     expect(orderLines.map((line) => line.fulfillmentPath).sort()).toEqual(["production", "stock", "stock"]);
+    for (const line of orderLines) {
+      expect(line).toMatchObject({ status: "pending", shippedQuantity: 0, deliveredQuantity: 0 });
+    }
+    expect((await getDossier(dossier.id))?.order?.shipments).toEqual([]);
 
     // 6. Côté client, seule la dernière révision porte une commande.
     //    L'espion a reçu un seul message « offre acceptée » pour la révision 2.
