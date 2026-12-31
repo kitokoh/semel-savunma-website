@@ -15,6 +15,21 @@ Sur téléphone, le serveur IMAP reste `mail.semelsavunma.com.tr` sur le port 99
 
 Le domaine `semelsavunma.com.tr` redirige (301) vers `semelsavunma.com` : utilisez donc l’adresse en `.com`. Voir `docs/verification-messagerie-com-tr.md` pour le détail des contrôles du 26 décembre 2026.
 
+### Anciens liens et onglet inconnu
+
+Les adresses retirées du menu restent valides et ouvrent l’onglet correspondant de **Communication** :
+
+| Ancienne adresse | Destination |
+|---|---|
+| `/admin/mailbox` | `/admin/communication` (boîte mail) |
+| `/admin/mailbox?tab=contacts` | `/admin/communication?tab=contacts` |
+| `/admin/emails` | `/admin/communication?tab=templates` |
+| `/admin/messages` | `/admin/communication?tab=channels` (onglet des avis) |
+| `/admin/messages?tab=newsletter` | `/admin/communication?tab=channels&panel=newsletter` |
+| `/admin/communication?tab=history` | `/admin/communication?tab=workflow&panel=history` |
+
+Un paramètre `tab` inconnu retombe sur la boîte mail, jamais sur une page vide : `/admin/mailbox?tab=inconnu` mène à `/admin/communication` et `/admin/messages?tab=inconnu` à `/admin/communication?tab=channels`. La newsletter et les invitations aux avis vivent dans l’onglet **channels** (`panel=newsletter` ou `panel=reviews`). Les raccourcis de la messagerie vers ces deux panneaux sont de vrais liens, atteignables au clavier ; le sélecteur de boîte, les boutons Reçus/Envoyés et le bouton Réessayer d’une erreur de liste sont des contrôles natifs dont le nom accessible suit la langue de la page (français, anglais, turc, arabe, russe, ukrainien).
+
 ## Depuis le navigateur
 
 1. Connectez-vous au [portail d’administration](https://semelsavunma.com/fr/admin) avec un compte administrateur.
