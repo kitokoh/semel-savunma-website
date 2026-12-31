@@ -491,11 +491,11 @@ export default function Products() {
                             )}
                           </dl>
 
-                          <div className="mt-4 flex items-center justify-between gap-2 border-t border-hairline pt-3">
-                            <span className="font-mono text-[0.625rem] text-muted-foreground" dir="ltr">
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+                            <span className="min-w-0 font-mono text-[0.625rem] text-muted-foreground [overflow-wrap:anywhere]" dir="ltr">
                               {p.stockCode ?? p.code}
                             </span>
-                            <div className="flex items-center gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
                               <Link
                                 href={`/urun/${encodeURIComponent(p.stockCode ?? p.code)}`}
                                 className="font-mono text-[0.625rem] uppercase tracking-[0.08em] text-muted-foreground hover:text-ink"
