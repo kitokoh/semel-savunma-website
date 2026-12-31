@@ -246,14 +246,32 @@ jobs:
                   kind = "direct" if direct.returncode or len(direct.stdout) != 1 else "restic"
                   keys = "nolisting" if listing.returncode else ("haskeys" if listing.stdout.strip() else "nokeys")
                   cfg = "listfail" if objects.returncode else ("listed" if b"config" in objects.stdout.splitlines() else "unlisted")
-                  # Compare Restic's native B2 transport, using the same scoped key only for this child.
-                  import configparser
+                  # Distinguish object access from a failed repository wrapper, without logging payloads.
+                  import base64, configparser, http.client, json, runpy
                   settings = configparser.ConfigParser(interpolation=None)
                   settings.read(root / "rclone.conf")
-                  env.update(B2_ACCOUNT_ID=settings["semel-b2"]["account"], B2_ACCOUNT_KEY=settings["semel-b2"]["key"])
-                  native = run("restic", "--no-cache", "-r", "b2:"+bucket+":"+dataset, "cat", "config")
-                  native_code = next((key for key, pattern in codes if re.search(pattern, native.stderr.lower())), "unknown")
-                  mode = "nativeok" if not native.returncode else "native"+native_code
+                  key = settings["semel-b2"]
+                  auth = "Basic " + base64.b64encode((key["account"]+":"+key["key"]).encode()).decode()
+                  api = runpy.run_path(str(kit / "check-b2-private.py"))["request"]
+                  account = api("api.backblazeb2.com", "b2_authorize_account", auth)
+                  endpoint = account["apiInfo"]["storageApi"]["downloadUrl"]
+                  host = re.fullmatch(r"https://([a-z0-9-]+\.backblazeb2\.com)", endpoint)
+                  if not host:
+                      return "endpoint"
+                  conn = http.client.HTTPSConnection(host[1], timeout=5)
+                  try:
+                      conn.request("GET", "/file/"+bucket+"/"+dataset+"/config",
+                                   headers={"Authorization": account["authorizationToken"], "Range": "bytes=0-0"})
+                      resp = conn.getresponse()
+                      if resp.status in (200, 206):
+                          mode = "readok" if resp.read(1) else "empty"
+                      else:
+                          err = resp.read(2048).lower()
+                          mode = next((key for key, pattern in codes if re.search(pattern, err)), {
+                              401:"credentials", 403:"denied", 404:"missing", 416:"empty",
+                              429:"rate", 503:"unavailable"}.get(resp.status, "other"))
+                  finally:
+                      conn.close()
                   return dataset + kind + why + keys + cfg + mode
               return "readable"
 
