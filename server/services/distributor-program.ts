@@ -473,7 +473,8 @@ export async function acceptDistributorProposal(input: ProposalDecisionInput & {
       return { ok: false as const, error: "ALREADY_DECIDED" as const };
     }
   } catch (error) {
-    if (isUniqueViolation(error, "distributor_proposals_zone_exclusive_uq")) {
+    if (isUniqueViolation(error, "distributor_proposals_zone_exclusive_uq") ||
+        isUniqueViolation(error, "distributor_proposals_zone_exclusive_norm_uq")) {
       return { ok: false as const, error: "ZONE_ALREADY_RESERVED" as const };
     }
     throw error;

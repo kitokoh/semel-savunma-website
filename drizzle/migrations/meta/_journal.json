@@ -981,6 +981,13 @@
       "when": 1815401080000,
       "tag": "0137_activity_and_private_crm",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1815401090000,
+      "tag": "0138_distributor_zone_normalized",
+      "breakpoints": true
     }
   ]
 }

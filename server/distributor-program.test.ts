@@ -507,6 +507,15 @@ describe.skipIf(!dockerAvailable)("lot P — recette base isolée (#165)", () =>
         acceptedVersion: "2027.01", acceptedZoneCode: "tr-bursa", acceptedDurationDays: 365,
       });
       expect(lowerAccept.ok).toBe(true);
+      // Direct import bypasses application normalization. Never supersede a signed agreement.
+      await expect(pool.query(
+        `insert into distributor_proposals
+           (id, customer_id, customer_email, zone_code, zone_label, exclusive,
+            terms_version, duration_days, commitment, state, valid_until)
+         values ($1, $2, 'client-b@example.invalid', ' tr-bursa ', 'Bursa', true,
+                 '2027.07', 365, 'test', 'accepted', now())`,
+        [randomUUID(), customerB],
+      )).rejects.toMatchObject({ code: "23505", constraint: "distributor_proposals_zone_exclusive_norm_uq" });
       // Le doublon concurrent en minuscules sur la même zone est refusé par
       // l'index unique : la zone est déjà réservée en forme canonique.
       const rival = await service.issueDistributorProposal({
