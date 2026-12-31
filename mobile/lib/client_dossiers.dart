@@ -34,7 +34,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer': 'Offre', 'order': 'Commande', 'total': 'Total', 'shipping': 'Transport', 'tax': 'Taxes',
     'downloadPdf': 'Télécharger le PDF', 'lineStatus': 'Statut de ligne', 'accept': 'Accepter l’offre',
     'decline': 'Refuser', 'requestRevision': 'Demander une révision', 'shipped': 'Expédié', 'delivered': 'Livré',
-    'targetDate': 'Date cible', 'carrier': 'Transporteur', 'tracking': 'N° de suivi', 'qty': 'Qté',
+    'targetDate': 'Date cible', 'carrier': 'Transporteur', 'tracking': 'N° de suivi', 'qty': 'Qté', 'overdue': 'En retard',
     'loading': 'Chargement…', 'error': 'Impossible de charger le dossier.', 'retry': 'Réessayer',
     'productUnavailable': 'La fiche produit est momentanément indisponible.',
     'offer_published': 'Offre envoyée', 'offer_accepted': 'Acceptée', 'offer_declined': 'Refusée',
@@ -66,7 +66,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer': 'Offer', 'order': 'Order', 'total': 'Total', 'shipping': 'Shipping', 'tax': 'Taxes',
     'downloadPdf': 'Download PDF', 'lineStatus': 'Line status', 'accept': 'Accept offer',
     'decline': 'Decline', 'requestRevision': 'Request a revision', 'shipped': 'Shipped', 'delivered': 'Delivered',
-    'targetDate': 'Target date', 'carrier': 'Carrier', 'tracking': 'Tracking number', 'qty': 'Qty',
+    'targetDate': 'Target date', 'carrier': 'Carrier', 'tracking': 'Tracking number', 'qty': 'Qty', 'overdue': 'Overdue',
     'loading': 'Loading…', 'error': 'Could not load the dossier.', 'retry': 'Retry',
     'productUnavailable': 'The product sheet is temporarily unavailable.',
     'offer_published': 'Offer sent', 'offer_accepted': 'Accepted', 'offer_declined': 'Declined',
@@ -98,7 +98,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer': 'Teklif', 'order': 'Sipariş', 'total': 'Toplam', 'shipping': 'Nakliye', 'tax': 'Vergiler',
     'downloadPdf': 'PDF indir', 'lineStatus': 'Satır durumu', 'accept': 'Teklifi kabul et',
     'decline': 'Reddet', 'requestRevision': 'Revizyon iste', 'shipped': 'Sevk edilen', 'delivered': 'Teslim edilen',
-    'targetDate': 'Hedef tarih', 'carrier': 'Taşıyıcı', 'tracking': 'Takip no', 'qty': 'Adet',
+    'targetDate': 'Hedef tarih', 'carrier': 'Taşıyıcı', 'tracking': 'Takip no', 'qty': 'Adet', 'overdue': 'Gecikmiş',
     'loading': 'Yükleniyor…', 'error': 'Dosya yüklenemedi.', 'retry': 'Tekrar dene',
     'productUnavailable': 'Ürün kartı şu anda kullanılamıyor.',
     'offer_published': 'Teklif gönderildi', 'offer_accepted': 'Kabul edildi', 'offer_declined': 'Reddedildi',
@@ -130,7 +130,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer': 'Пропозиція', 'order': 'Замовлення', 'total': 'Разом', 'shipping': 'Доставка', 'tax': 'Податки',
     'downloadPdf': 'Завантажити PDF', 'lineStatus': 'Статус позиції', 'accept': 'Прийняти пропозицію',
     'decline': 'Відхилити', 'requestRevision': 'Запросити зміни', 'shipped': 'Відправлено', 'delivered': 'Доставлено',
-    'targetDate': 'Цільова дата', 'carrier': 'Перевізник', 'tracking': 'Номер відстеження', 'qty': 'К-сть',
+    'targetDate': 'Цільова дата', 'carrier': 'Перевізник', 'tracking': 'Номер відстеження', 'qty': 'К-сть', 'overdue': 'Прострочено',
     'loading': 'Завантаження…', 'error': 'Не вдалося завантажити справу.', 'retry': 'Спробувати ще раз',
     'productUnavailable': 'Картка товару зараз недоступна.',
     'offer_published': 'Пропозицію надіслано', 'offer_accepted': 'Прийнято', 'offer_declined': 'Відхилено',
@@ -162,7 +162,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer': 'عرض', 'order': 'طلب', 'total': 'الإجمالي', 'shipping': 'الشحن', 'tax': 'الضرائب',
     'downloadPdf': 'تنزيل PDF', 'lineStatus': 'حالة البند', 'accept': 'قبول العرض',
     'decline': 'رفض', 'requestRevision': 'طلب مراجعة', 'shipped': 'تم الشحن', 'delivered': 'تم التسليم',
-    'targetDate': 'الموعد المستهدف', 'carrier': 'الناقل', 'tracking': 'رقم التتبع', 'qty': 'الكمية',
+    'targetDate': 'الموعد المستهدف', 'carrier': 'الناقل', 'tracking': 'رقم التتبع', 'qty': 'الكمية', 'overdue': 'متأخر',
     'loading': 'جارٍ التحميل…', 'error': 'تعذر تحميل الملف.', 'retry': 'إعادة المحاولة',
     'productUnavailable': 'بطاقة المنتج غير متاحة مؤقتًا.',
     'offer_published': 'تم إرسال العرض', 'offer_accepted': 'مقبول', 'offer_declined': 'مرفوض',
@@ -194,7 +194,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer': 'Предложение', 'order': 'Заказ', 'total': 'Итого', 'shipping': 'Доставка', 'tax': 'Налоги',
     'downloadPdf': 'Скачать PDF', 'lineStatus': 'Статус позиции', 'accept': 'Принять предложение',
     'decline': 'Отклонить', 'requestRevision': 'Запросить изменение', 'shipped': 'Отгружено', 'delivered': 'Доставлено',
-    'targetDate': 'Плановая дата', 'carrier': 'Перевозчик', 'tracking': 'Номер отслеживания', 'qty': 'Кол-во',
+    'targetDate': 'Плановая дата', 'carrier': 'Перевозчик', 'tracking': 'Номер отслеживания', 'qty': 'Кол-во', 'overdue': 'Просрочено',
     'loading': 'Загрузка…', 'error': 'Не удалось загрузить дело.', 'retry': 'Повторить',
     'productUnavailable': 'Карточка товара временно недоступна.',
     'offer_published': 'Предложение отправлено', 'offer_accepted': 'Принято', 'offer_declined': 'Отклонено',
@@ -267,6 +267,24 @@ String _fmtDateTime(dynamic value) {
     return '$day ${_two(date.hour)}:${_two(date.minute)}';
   } catch (_) {
     return value.toString();
+  }
+}
+
+/// Vrai quand l'échéance est passée et que la ligne n'est pas encore livrée.
+/// Un dossier annulé ou une ligne sans date ne sont jamais « en retard ».
+bool _isOverdue(Map<String, dynamic> line, bool cancelled) {
+  if (cancelled) return false;
+  final target = line['targetDate'];
+  if (target == null || target.toString().trim().isEmpty) return false;
+  if ((line['deliveredQuantity'] ?? 0) >= (line['quantity'] ?? 0)) return false;
+  try {
+    final text = target.toString();
+    final date = text.contains('T') ? DateTime.parse(text).toLocal() : DateTime.parse(text);
+    final today = DateTime.now();
+    final day = DateTime(today.year, today.month, today.day);
+    return date.isBefore(day);
+  } catch (_) {
+    return false;
   }
 }
 
@@ -895,6 +913,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     final changes = dates.where((d) => d['lineId'] == line['id']).toList();
     final code = line['productCode']?.toString() ?? '';
     final name = line['productName']?.toString() ?? code;
+    final overdue = _isOverdue(line, cancelled);
     return _box(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -946,7 +965,15 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
               Text('${c['delivered']} : ${line['deliveredQuantity'] ?? 0}/${line['quantity'] ?? 0}', style: const TextStyle(fontSize: 12, color: _muted)),
               if (!cancelled)
                 Text('${c['awaitingDelivery']} : ${quantity > received ? quantity - received : 0}', style: const TextStyle(fontSize: 12, color: _muted)),
-              Text('${c['targetDate']} : ${line['targetDate'] != null ? _fmtDate(line['targetDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
+              Text(
+                '${c['targetDate']} : ${line['targetDate'] != null ? _fmtDate(line['targetDate']) : '—'}'
+                '${overdue ? ' · ${c['overdue']}' : ''}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: overdue ? const Color(0xFFB3261E) : _muted,
+                  fontWeight: overdue ? FontWeight.w700 : FontWeight.w400,
+                ),
+              ),
               Text('${c['actualDate']} : ${line['actualDate'] != null ? _fmtDate(line['actualDate']) : '—'}', style: const TextStyle(fontSize: 12, color: _muted)),
             ],
           ),

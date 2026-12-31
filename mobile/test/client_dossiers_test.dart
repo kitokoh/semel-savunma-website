@@ -20,6 +20,13 @@ class DossierApi extends StockApi {
   Object? mutationError;
   final mutations = <Map<String, dynamic>>[];
   final calls = <Map<String, dynamic>>[];
+  final binaryCalls = <String>[];
+
+  @override
+  Future<Uint8List> getBinary(String path) async {
+    binaryCalls.add(path);
+    return Uint8List(0);
+  }
 
   @override
   Future<dynamic> call(
@@ -476,6 +483,36 @@ void main() {
     final outstanding = find.textContaining('Reste à recevoir : 2');
     await tester.scrollUntilVisible(outstanding, 160, scrollable: find.byType(Scrollable).first);
     expect(outstanding, findsOneWidget);
+  });
+
+  testWidgets('flags an overdue target date and leaves a missing one blank', (tester) async {
+    final data = orderDossier();
+    data['order']['lines'][0]['targetDate'] = '2020-01-31';
+    await open(tester, DossierApi()..dossier = data);
+    final overdue = find.textContaining('En retard');
+    await tester.scrollUntilVisible(overdue, 160, scrollable: find.byType(Scrollable).first);
+    expect(overdue, findsOneWidget);
+    expect(find.textContaining('31/01/2020'), findsOneWidget);
+
+    final missing = orderDossier();
+    missing['order']['lines'][0]['targetDate'] = null;
+    await open(tester, DossierApi()..dossier = missing);
+    final blank = find.textContaining('Date cible : —');
+    await tester.scrollUntilVisible(blank, 160, scrollable: find.byType(Scrollable).first);
+    expect(blank, findsOneWidget);
+    expect(find.textContaining('En retard'), findsNothing);
+  });
+
+  testWidgets('never turns a hostile proof reference into an image request', (tester) async {
+    final data = orderDossier();
+    data['order']['shipments'][0]['proofReference'] = 'javascript:alert(1)';
+    final api = DossierApi()..dossier = data;
+    await open(tester, api);
+    final proof = find.textContaining('Preuve / photo : javascript:alert(1)');
+    await tester.scrollUntilVisible(proof, 160, scrollable: find.byType(Scrollable).first);
+    expect(proof, findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    expect(api.binaryCalls, isEmpty);
   });
 
   testWidgets('does not promise units on cancelled orders', (tester) async {
