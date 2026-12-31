@@ -72,3 +72,19 @@ Si une boîte n’a pas encore de mot de passe définitif ou si celui-ci est per
 ## Contrôle du 21 décembre 2026
 
 Les listes des deux adresses ont chargé dans Chrome avec une session administrateur. Le [test de transport](https://github.com/kitokoh/semel-savunma-website/actions/runs/50738713740) a validé les certificats, IMAPS et l’acceptation des deux destinataires sans envoyer de message. L’authentification IMAP externe avec les mots de passe définitifs reste à vérifier.
+
+## Contrôles automatisés de la messagerie (fictifs, sans envoi)
+
+Ces contrôles tournent sur un poste de développement avec deux boîtes fictives et un relais simulé ; ils n'ouvrent aucun socket et n'écrivent aucune donnée réelle. Les commandes se lancent depuis la racine du dépôt :
+
+| Contrôle | Commande | Ce qui est vérifié |
+|---|---|---|
+| Aller-retour entre boîtes autorisées | `python scripts/test_mail_roundtrip_fictif.py` | Expéditeur, destinataire, fil (`In-Reply-To`), pièce jointe et digest ; un seul exemplaire par dossier ; HTML reçu conservé à part et jamais rendu. |
+| Identité, réponse, transfert, reprise | `python scripts/test_mail_identity_switch.py` | `From` et enveloppe de chaque boîte, réponse et transfert dans le même fil, pièce jointe, `unknown` après déconnexion, nonce non rejoué. |
+| Pont et pièces jointes | `python scripts/test_mail_bridge.py` | Lecture Maildir, quotas, formats refusés, refus SMTP 552, taille annoncée, reprise après incident. |
+| Notifications de boîte | `python scripts/test_mailbox_notices.py` | Compteurs persistés sans contenu de courriel, un seul signal par nouveau message. |
+| Refus SMTP relayé | `npx vitest run server/mailbox-send-refusal.test.ts` | Refus 5xx/413/422 sans texte du relais, même nonce, même boîte. |
+| WhatsApp autorisé, désactivé, refusé | `npx vitest run server/whatsapp-refusal.test.ts` | Numéro fictif, absence de configuration, erreur API, modèle invalide. |
+| Anciens liens, onglet inconnu, clavier, langues | `npx vitest run client/src/pages/admin/AdminMailbox.links.test.tsx` | Redirections, onglet inconnu, noms accessibles dans les six langues, Réessayer au clavier, boîte conservée après refus. |
+
+Le résultat SPF, DKIM et DMARC n'est pas testé par ces commandes : il se contrôle sur le DNS du domaine et sur un message reçu par un destinataire autorisé (voir `docs/verification-messagerie-com-tr.md`). Aucun test ne modifie les enregistrements DNS.
