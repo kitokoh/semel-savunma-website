@@ -22,8 +22,8 @@ transport.
 | 10 | Colis fabrication avant « prêt » | refus, aucun colis | conforme |
 | 11 | Fabrication `in_production → qc → ready`, puis colis 2 : 2 unités, suivi `TR-AO-2` | expédition créée, envoi consigné, deux colis au total | conforme |
 | 12 | Livraison du colis 1 avec preuve `POD-AO-1` | ligne stock 4/4 livrée, ligne fabrication 0/2 livrée | conforme |
-| 13 | Statut global après cette livraison partielle | `shipped` au lieu de `partially_shipped` | **écart constaté** (voir Défaut) |
-| 14 | Incident transporteur : colis 2 passé en `exception` | la commande reste `shipped`, reliquat toujours ouvert | conforme (écart de statut inchangé) |
+| 13 | Statut global après cette livraison partielle | `partially_delivered` après livraison du premier colis, tandis que le second reste ouvert | conforme |
+| 14 | Incident transporteur : colis 2 passé en `exception` | la commande reste `partially_delivered`, colis restant ouvert | conforme |
 | 15 | Reprise : colis 2 marqué livré, preuve `POD-AO-2` | statut global `delivered`, quantités livrées = expédiées | conforme |
 | 16 | Rejeu de la reprise | `already: true`, aucun doublon | conforme |
 | 17 | Délai révisé : `changeLineTargetDate` sur la ligne fabrication | `previousDate: 2099-03-10`, `newDate: 2099-04-22` | conforme |
@@ -37,21 +37,19 @@ transport.
 | 25 | Autre destinataire sur un colisage déjà tracé | `locked` | conforme |
 | 26 | Accès client au colisage avec l'adresse du transporteur | `null` | conforme |
 
-## Défaut constaté (test de reproduction)
+## Statut partiel après correction
 
-`server/services/shipping-replay-ao.test.ts`, étapes 12 à 14 :
+La note de départ sur la ligne 13 est obsolète : le test courant attend désormais
+`partially_delivered` après livraison d'un colis alors qu'un autre reste en
+transit. `markShipmentDelivered` met à jour les quantités livrées puis
+`refreshOrderStatus` recalcule le statut global avec les colis actifs et les
+quantités livrées. Le client voit donc une livraison partielle, pas une
+commande entièrement expédiée ni entièrement livrée.
 
-> Livraison partielle d'une commande dont **toutes** les quantités sont déjà
-> expédiées mais dont une ligne n'est pas livrée : `refreshOrderStatus`
-> (`server/services/commercial-flow.ts:1321`) ne regarde que `shippedQuantity`
-> et renvoie `shipped`, jamais `partially_shipped`. Le statut global annonce
-> donc « expédiée » alors que la livraison est partielle et qu'un colis est en
-> incident.
-
-Attendu : `partially_shipped` tant qu'une ligne expédiée n'est pas livrée.
-Constaté : `shipped`. Le test épingle aujourd'hui le comportement observé et le
-documente ; aucun changement n'a été fait dans la logique partagée
-(`commercial-flow.ts`), comme demandé par la mission.
+La recette PostgreSQL jetable du script
+`scripts/test-migration-upgrade.mjs` exécute `partial-shipping-162.test.ts`
+et `shipping-replay-ao.test.ts`. Elle a réussi dans le workflow CI
+52989211589. Aucun vrai transporteur ni destinataire n'a été contacté.
 
 ## Exécution
 
@@ -71,8 +69,6 @@ Résultat : `Test Files 1 passed (1)`, `Tests 1 passed (1)`.
 
 - Données fictives uniquement, courriel et notifications simulés (espion
   local) ; aucun envoi réel, aucun accès à la production.
-- Le statut global `shipped` après livraison partielle est un défaut de la
-  logique partagée, non corrigé ici : il est reproduit par le test.
 - L'incident transporteur est simulé par un passage explicite du colis en
   `exception` et par le rejet de `submitLocal` ; la réception par un
   transporteur réel reste hors périmètre.
