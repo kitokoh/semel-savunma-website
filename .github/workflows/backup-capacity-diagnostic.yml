@@ -268,7 +268,23 @@ jobs:
                   host = re.fullmatch(r"https://([a-z0-9-]+\.backblazeb2\.com)", endpoint)
                   if not host:
                       return "endpoint"
-                  stage = "download"
+                  stage = "scompatible"
+                  s3 = account["apiInfo"]["storageApi"].get("s3ApiUrl", "")
+                  region = re.fullmatch(r"https://s3\.([a-z0-9-]+)\.backblazeb2\.com", s3)
+                  if not region:
+                      return "sendpoint"
+                  env.update(RCLONE_CONFIG_RECOVERY_TYPE="s3", RCLONE_CONFIG_RECOVERY_PROVIDER="Other",
+                             RCLONE_CONFIG_RECOVERY_ENDPOINT=s3, RCLONE_CONFIG_RECOVERY_REGION=region[1],
+                             RCLONE_CONFIG_RECOVERY_ACCESS_KEY_ID=key["account"],
+                             RCLONE_CONFIG_RECOVERY_SECRET_ACCESS_KEY=key["key"],
+                             RCLONE_CONFIG_RECOVERY_FORCE_PATH_STYLE="true",
+                             RCLONE_CONFIG_RECOVERY_NO_CHECK_BUCKET="true")
+                  checks = []
+                  for name in ("database","media"):
+                      r = run("restic","--no-cache","-r","rclone:recovery:"+bucket+"/"+name,"cat","config")
+                      checks.append("ok" if not r.returncode else next((k for k, pattern in codes
+                                    if re.search(pattern,r.stderr.lower())), "unknown"))
+                  stage = "alternate" + "".join(checks) + "download"
                   conn = http.client.HTTPSConnection(host[1], timeout=5)
                   try:
                       conn.request("GET", "/file/"+bucket+"/"+dataset+"/config",
@@ -283,7 +299,7 @@ jobs:
                               429:"rate", 503:"unavailable"}.get(resp.status, "other"))
                   finally:
                       conn.close()
-                  return dataset + kind + why + keys + cfg + mode
+                  return dataset + kind + why + keys + cfg + stage + mode
               return "readable"
 
           try:
