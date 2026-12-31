@@ -50,9 +50,29 @@ async function stubApi(page: Page, state: { account: Account | null; dossiers?: 
         calls.push(name);
         if (name === "auth.me") return trpcValue(state.account);
         if (name === "commercialFlow.mine") return trpcValue(state.dossiers ?? bqDossiers());
-        if (name === "clientPush.inbox") return trpcValue(bqInboxRows());
+        // Boîte de réception propre au compte : le compte B n'a rien.
+        if (name === "clientPush.inbox") {
+          return trpcValue(state.account?.id === CLIENT_A.id ? bqInboxRows() : []);
+        }
         if (name === "products.byCodes" || name === "products.byIds") return trpcValue(bqProducts());
         if (name === "products.detail") return trpcValue({ product: bqProducts()[0] });
+        if (name === "products.globalSearch") {
+          // httpBatchLink : `input` porte {"0":{"json":{"term":"…","limit":20}}}.
+          const raw = url.searchParams.get("input") ?? "";
+          let term = "";
+          try {
+            const parsed = JSON.parse(raw) as Record<string, { json?: { term?: string } }>;
+            term = parsed["0"]?.json?.term ?? "";
+          } catch {
+            term = "";
+          }
+          const needle = decodeURIComponent(String(term)).toLowerCase();
+          const items = bqProducts()
+            .filter((p) => [p.code, p.nsn, p.partNumber, p.nameFr, p.nameEn]
+              .some((v) => String(v).toLowerCase().includes(needle)))
+            .map((p) => ({ ...p, active: true }));
+          return trpcValue({ term: String(term), items, includeInactive: false });
+        }
         if (name === "products.categories") return trpcValue([]);
         if (name === "cms.publicMedia") return trpcValue([]);
         if (name === "cms.publicContent") return trpcValue([]);
@@ -188,7 +208,7 @@ test.describe("BQ · dossier fictif partagé web", () => {
     // Le détail d'un dossier qui n'est pas le sien : introuvable, pas de fuite.
     await page.goto(`${BASE}/fr/hesabim/dossiers/bq-dossier-1`);
     await settle(page);
-    await expect(page.getByText(DICTIONARIES.fr["cf.notFound"]).or(page.getByText("Dossier introuvable.")).first()).toBeVisible();
+    await expect(page.getByText("Dossier introuvable.").first()).toBeVisible();
     await expect(page.getByText("CMD-FICTIF-BQ-0001")).toHaveCount(0);
   });
 
@@ -198,10 +218,15 @@ test.describe("BQ · dossier fictif partagé web", () => {
     await page.goto(`${BASE}/fr/hesabim`);
     await settle(page);
     // Barre de recherche globale présente sur l'accueil client.
-    const global = page.locator('input[type="search"]').first();
+    const global = page.getByRole("combobox", { name: "Rechercher un produit" }).first();
     await expect(global).toBeVisible();
     await global.fill("5945-00-768-7083");
-    await expect(page.getByText("Filtre à huile fictif").first()).toBeVisible();
+    // La recherche globale est débouncée : on laisse le résultat arriver.
+    await expect(page.getByText("Filtre à huile fictif").first()).toBeVisible({ timeout: 10_000 });
+    // Le code apparaît dans la liste de résultats (la cloche, hors écran,
+    // contient aussi ce code : on cible la région de recherche).
+    const region = page.getByRole("region", { name: "Rechercher un produit" });
+    await expect(region.getByText("BQ-5945-0001").first()).toBeVisible();
   });
 
   test("cloche : compteur non lu et ouverture du bon dossier", async ({ page }) => {
