@@ -247,13 +247,20 @@ jobs:
                   keys = "nolisting" if listing.returncode else ("haskeys" if listing.stdout.strip() else "nokeys")
                   cfg = "listfail" if objects.returncode else ("listed" if b"config" in objects.stdout.splitlines() else "unlisted")
                   # Distinguish object access from a failed repository wrapper, without logging payloads.
-                  import base64, configparser, http.client, json, runpy
+                  import base64, configparser, http.client, json
                   settings = configparser.ConfigParser(interpolation=None)
                   settings.read(root / "rclone.conf")
                   key = settings["semel-b2"]
                   auth = "Basic " + base64.b64encode((key["account"]+":"+key["key"]).encode()).decode()
-                  api = runpy.run_path(str(kit / "check-b2-private.py"))["request"]
-                  account = api("api.backblazeb2.com", "b2_authorize_account", auth)
+                  conn = http.client.HTTPSConnection("api.backblazeb2.com", timeout=5)
+                  try:
+                      conn.request("GET", "/b2api/v4/b2_authorize_account", headers={"Authorization":auth})
+                      response = conn.getresponse()
+                      if response.status != 200:
+                          return "authfailed"
+                      account = json.loads(response.read(65536))
+                  finally:
+                      conn.close()
                   endpoint = account["apiInfo"]["storageApi"]["downloadUrl"]
                   host = re.fullmatch(r"https://([a-z0-9-]+\.backblazeb2\.com)", endpoint)
                   if not host:
@@ -278,7 +285,8 @@ jobs:
           try:
               status = probe()
           except Exception as exc:
-              status = {KeyError: "missingfield", ValueError: "configformat", OSError: "osfailure",
+              status = {TimeoutError:"timeout", TypeError:"type", AttributeError:"attribute",
+                        ImportError:"import", NameError:"name", RuntimeError:"runtime", KeyError: "missingfield", ValueError: "configformat", OSError: "osfailure",
                         FileNotFoundError: "binary", PermissionError: "permissions"}.get(type(exc), "indeterminate")
           print("probe=" + status)
           PY
