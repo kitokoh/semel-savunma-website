@@ -110,6 +110,21 @@ beforeEach(() => {
 });
 
 describe("offres visibles par le client", () => {
+  it("ferme le lien à minuit à Istanbul même si le jeton reste valide", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const lastDay = { ...offer, validUntil: "2026-12-31", tokenExpiresAt: new Date("2027-01-05T00:00:00Z") };
+      vi.setSystemTime(new Date("2026-12-31T20:59:59Z"));
+      q.selects.push([lastDay], [dossier], lines);
+      expect((await getOfferByToken(token))?.offer.id).toBe(offerId);
+      vi.setSystemTime(new Date("2026-12-31T21:00:00Z"));
+      q.selects.push([lastDay], [dossier], lines);
+      expect(await getOfferByToken(token)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("ne livre ni lien ni PDF d'un brouillon même au titulaire", async () => {
     const draft = { ...offer, status: "draft", pdfBase64: "private" };
     q.selects.push([draft], [dossier], lines);

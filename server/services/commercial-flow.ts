@@ -13,6 +13,7 @@
 //  - un envoi n'est « envoyé » que si le transport SMTP le confirme.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { isPastDocumentValidity, turkeyToday } from "./document-validity";
 import type { MarkChoices, SigningImages } from "@shared/documentCopy";
 import { documentProfile,normalizeMarks } from "./trade-profile";
 import { acceptedCopy } from "./invoice-pdf";
@@ -692,7 +693,7 @@ function offerPdf(dossier: typeof commercialDossiers.$inferSelect, offer: typeof
   const data = {
     ...profile,
     reference: offer.number,
-    date: new Date().toISOString().slice(0, 10),
+    date: turkeyToday(),
     customerName: dossier.customerName,
     customerEmail: dossier.customerEmail,
     customerCompany: dossier.customerCompany,
@@ -773,9 +774,9 @@ export async function publishOffer(input: {
     const settings = await readStoredSettings(["commercial.offerValidityDays"]);
     const configured = Number(settings["commercial.offerValidityDays"] ?? "30");
     const days = Number.isInteger(configured) && configured >= 1 && configured <= 180 ? configured : 30;
-    validUntil = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    validUntil = turkeyToday(new Date(Date.now() + days * 86_400_000));
   }
-  if (validUntil < new Date().toISOString().slice(0, 10)) {
+  if (isPastDocumentValidity(validUntil)) {
     return { ok: false as const, error: "La date de validité est déjà passée." };
   }
 
@@ -857,7 +858,7 @@ export async function getOfferByToken(token: string) {
   // Publishing reserves a token before mail delivery. Only a sent revision may
   // be opened by link. A live token never extends the commercial validity date.
   if (offer.deliveryStatus !== "sent" || !offer.sentAt) return null;
-  if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) return null;
+  if (isPastDocumentValidity(offer.validUntil)) return null;
   if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() <= Date.now()) return null;
   const [dossier] = await db.select().from(commercialDossiers)
     .where(eq(commercialDossiers.id, offer.dossierId)).limit(1);
@@ -887,7 +888,7 @@ export async function decideOfferLineByToken(input: {
   if (offer.status !== "published") {
     return { ok: false as const, error: "Cette offre n'est plus en attente de décision." };
   }
-  if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) {
+  if (isPastDocumentValidity(offer.validUntil)) {
     await db.update(commercialOffers).set({ status: "expired", updatedAt: new Date() })
       .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
     return { ok: false as const, error: "Cette offre est expirée. Demandez une nouvelle révision." };
@@ -1003,7 +1004,7 @@ async function acceptOfferRecord(
   if (dossier.status === "revision_requested") {
     return { ok: false as const, error: "Une demande de révision est en cours. Attendez la nouvelle offre." };
   }
-  if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) {
+  if (isPastDocumentValidity(offer.validUntil)) {
     await db.update(commercialOffers).set({ status: "expired", updatedAt: new Date() })
       .where(and(eq(commercialOffers.id, offer.id), eq(commercialOffers.status, "published")));
     return { ok: false as const, error: "Cette offre est expirée. Demandez une nouvelle révision." };
@@ -1851,7 +1852,7 @@ export async function issueProforma(input: {
   const pdf = buildInvoicePdf({
     ...await documentProfile(input.actorId,input.marks,"proforma"),
     reference: number,
-    date: new Date().toISOString().slice(0, 10),
+    date: turkeyToday(),
     customerName: dossier.customerName,
     customerEmail: dossier.customerEmail,
     customerCompany: dossier.customerCompany,
@@ -2137,7 +2138,7 @@ export async function resendOffer(input: { offerId: string; actorId: string; act
     .where(eq(commercialOfferLines.offerId, offer.id)).orderBy(asc(commercialOfferLines.position));
   const token = newToken();
   const expires = new Date(Date.now() + 30 * 86_400_000);
-  if (!offer.pdfBase64 || (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10))) {
+  if (!offer.pdfBase64 || isPastDocumentValidity(offer.validUntil)) {
     return {ok:false as const, error:"Document absent ou offre expirée. Préparez une nouvelle révision."};
   }
   const claim=hashToken(token);

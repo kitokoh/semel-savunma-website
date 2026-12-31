@@ -212,6 +212,12 @@ export async function getDocumentByTokenDetailed(token: string): Promise<Documen
   const { doc, order } = row;
   // An operator can have reopened the order while its old link is being revoked.
   if (order.status === "received") return { ok: false, reason: "superseded" };
+  // A delayed email may contain a real token for a revision never approved
+  // for this order. This also covers historical rows written before the fix.
+  if ((doc.kind === "offer" && !doc.acceptedAt && order.status !== "offer_sent") ||
+      (doc.kind === "proforma" && !doc.signedAt && order.status !== "proforma_sent")) {
+    return { ok: false, reason: "superseded" };
+  }
   if (doc.tokenExpiresAt && doc.tokenExpiresAt.getTime() <= Date.now()) return { ok: false, reason: "link_expired" };
   if (!doc.sentAt || doc.deliveryStatus !== "sent") return { ok: false, reason: "not_sent" };
   if (!row.latest) return { ok: false, reason: "superseded" };
@@ -439,7 +445,10 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
       // clock_timestamp() runs after the lock is taken, so a send that waited
       // gets a later revision time than the send that committed before it.
       createdAt: sql`clock_timestamp()`,
-      orderId: order.id, kind: "offer", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
+      orderId: order.id, kind: "offer", number, tokenExpiresAt: expires,
+      tokenHash: mail.sent ? sql`case when exists (select 1 from customer_orders
+        where id = ${order.id}::uuid and status in ('received', 'offer_sent'))
+        then ${hashToken(token)}::text end` : null,
       amount: input.amount, currency: order.currency, validUntil,
       sentAt: mail.sent ? now : null, sentTo: order.customerEmail,
       deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
@@ -462,7 +471,7 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
       detail: mail.detail, documentId: doc.id, number, link: null, smtpConfigured: localReady(), pdf,
       mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
   }
-  await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "offer", locale: order.locale, orderId: order.id }));
+  if (mail.sent) await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "offer", locale: order.locale, orderId: order.id }));
   return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
     smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
 }
@@ -565,7 +574,10 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
       .where(eq(customerOrders.id, order.id)).for("update"),
     d.insert(customerOrderDocuments).values({
       createdAt: sql`clock_timestamp()`,
-      orderId: order.id, kind: "proforma", number, tokenHash: hashToken(token), tokenExpiresAt: expires,
+      orderId: order.id, kind: "proforma", number, tokenExpiresAt: expires,
+      tokenHash: mail.sent ? sql`case when exists (select 1 from customer_orders
+        where id = ${order.id}::uuid and status = 'accepted')
+        then ${hashToken(token)}::text end` : null,
       amount, currency: order.currency, validUntil: input.validUntil ?? null,
       sentAt: mail.sent ? now : null, sentTo: order.customerEmail,
       deliveryStatus: mail.sent ? "sent" : "failed", deliveryDetail: mail.detail, messageId: mail.messageId,
@@ -587,7 +599,7 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
       detail: mail.detail, documentId: doc.id, number, link: null, smtpConfigured: localReady(), pdf,
       mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };
   }
-  await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "proforma", locale: order.locale, orderId: order.id }));
+  if (mail.sent) await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "proforma", locale: order.locale, orderId: order.id }));
   return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
     smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };
 }

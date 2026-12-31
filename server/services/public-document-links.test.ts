@@ -103,6 +103,15 @@ describe.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("historical public documen
     expect(active.filter(Boolean)[0]!.doc.id).toBe(docs.find(d => d.tokenHash !== null)?.id);
   });
 
+  it.each(["offer", "proforma"] as const)("refuses an undecided late %s link after the order has advanced", async kind => {
+    const { order, add } = await fixture(kind);
+    const { token, doc } = await add();
+    await db.update(tables.customerOrders).set({ status: kind === "offer" ? "accepted" : "proforma_signed" })
+      .where(eq(tables.customerOrders.id, order.id));
+    expect(await flow.getDocumentByToken(token)).toBeNull();
+    expect(await flow.getCustomerOrderPdfForEmail(doc.id, order.customerEmail)).toBe(doc.pdfBase64);
+  });
+
   it("a late offer send cannot reopen an accepted order", async () => {
     const { order, add } = await fixture("offer");
     const v1 = await add();
@@ -118,6 +127,9 @@ describe.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("historical public documen
     release();
     const late = await pending;
     expect(late).toMatchObject({ ok: false, sent: true, link: null });
+    const rows = await db.select().from(tables.customerOrderDocuments)
+      .where(eq(tables.customerOrderDocuments.orderId, order.id));
+    expect(rows.find(row => row.id !== v1.doc.id)?.tokenHash).toBeNull();
     expect((await flow.getCustomerOrder(order.id))?.status).toBe("accepted");
     const proforma = await flow.sendProforma({ orderId: order.id, actorId: randomUUID() });
     expect(proforma.ok).toBe(true);
