@@ -169,6 +169,61 @@ class IdentitySwitchTests(unittest.TestCase):
         self.assertEqual([r["subject"] for r in self._liste(ANCIENNE, "inbox")], ["Demande de devis"])
         self.assertEqual(self._liste(NOUVELLE, "inbox"), [])
 
+    def test_chaque_boite_voit_son_fil_une_seule_fois_et_une_erreur_reste_visible(self):
+        """Un seul fil par dossier ; un échec ou un refus SMTP ne laisse rien dans Envoyés."""
+        # 1. Le fil fictif entre dans la boîte qui l'a reçu.
+        recu = ("From: Client Fictif <client-fictif@example.test>\r\n"
+                "To: contact@semelsavunma.com.tr\r\n"
+                "Subject: Demande de devis\r\n"
+                "Message-ID: <fil-fictif@example.test>\r\n\r\nBonjour.\r\n")
+        (self.root / ANCIENNE / "new" / "fil.eml").write_bytes(recu.encode())
+        boite = next(r for r in self._liste(ANCIENNE, "inbox") if r["subject"] == "Demande de devis")
+        lu = self.call("read", account=ANCIENNE, folder="inbox", id=boite["id"])
+        self.assertEqual(lu["message_id"], FIL)
+        self.assertEqual(len(self._liste(ANCIENNE, "inbox")), 1)
+        self.assertEqual(self._liste(NOUVELLE, "inbox"), [])
+
+        # 2. Réponse et transfert depuis la même boîte, vers deux destinataires fictifs.
+        self.session.send_message.reset_mock()
+        self.call("send", account=ANCIENNE, to=CLIENT, subject="Re: Demande de devis",
+                  body="Réponse de la boîte.", nonce=str(uuid.uuid4()), messageId=FIL)
+        self.call("send", account=ANCIENNE, to=TIERS, subject="Tr: Demande de devis",
+                  body="Transfert du fil.", nonce=str(uuid.uuid4()), messageId=FIL)
+        envoyes = self._liste(ANCIENNE, "sent")
+        self.assertEqual(len(envoyes), 2)
+        self.assertEqual(sorted(r["to"][0] for r in envoyes), [CLIENT, TIERS])
+        self.assertEqual(len({r["id"] for r in envoyes}), 2)
+        # Aucun doublon dans le dossier.
+        self.assertEqual(self._liste(ANCIENNE, "inbox"), [boite])
+
+        # 3. Refus SMTP : le message n'est pas archivé dans Envoyés et le fil reste intact.
+        self.session.send_message.side_effect = mail.smtplib.SMTPRecipientsRefused({})
+        refus = dict(to="refuse-fictif@example.test", subject="Refus", body="Message refusé",
+                     nonce=str(uuid.uuid4()))
+        with self.assertRaises(mail.smtplib.SMTPRecipientsRefused):
+            self.call("send", account=ANCIENNE, **refus)
+        self.session.send_message.side_effect = None
+        self.assertEqual(len(self._liste(ANCIENNE, "sent")), 2)
+        self.assertEqual(len(self._liste(ANCIENNE, "inbox")), 1)
+
+        # 4. Déconnexion au moment d'envoyer : la ligne reste en état inconnu,
+        #    visible une seule fois, et le même nonce n'est pas renvoyé au relais.
+        self.session.send_message.side_effect = mail.smtplib.SMTPServerDisconnected("fixture disconnect")
+        inconnu = dict(to="inconnu-fictif@example.test", subject="Incertain", body="Message incertain",
+                       nonce=str(uuid.uuid4()))
+        with self.assertRaises(mail.smtplib.SMTPServerDisconnected):
+            self.call("send", account=ANCIENNE, **inconnu)
+        self.session.send_message.side_effect = None
+        envoyes = self._liste(ANCIENNE, "sent")
+        self.assertEqual(len(envoyes), 3)
+        ligne = next(r for r in envoyes if r["id"] == inconnu["nonce"])
+        self.assertEqual(ligne["last_event"], "unknown")
+        with self.assertRaises(ValueError):
+            self.call("send", account=ANCIENNE, **inconnu)
+        self.assertEqual(len(self._liste(ANCIENNE, "sent")), 3)
+        # L'autre boîte ne voit aucun de ces envois.
+        self.assertEqual(self._liste(NOUVELLE, "sent"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
