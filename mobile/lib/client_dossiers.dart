@@ -738,8 +738,11 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
 
   Widget _totalRow(String label, String value, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 2,
           children: [
             Text(label, style: const TextStyle(fontSize: 13, color: _muted)),
             Text(
