@@ -187,7 +187,9 @@ jobs:
 
           print("run=" + classify("last-run.log"))
           print("maintenance=" + classify("maintenance.log"))
+          stage = "local"
           def probe():
+              global stage
               # Only test the two existing repository configurations. Never initialize, upload or prune.
               import subprocess
               from pathlib import Path
@@ -252,6 +254,7 @@ jobs:
                   settings.read(root / "rclone.conf")
                   key = settings["semel-b2"]
                   auth = "Basic " + base64.b64encode((key["account"]+":"+key["key"]).encode()).decode()
+                  stage = "authorize"
                   conn = http.client.HTTPSConnection("api.backblazeb2.com", timeout=5)
                   try:
                       conn.request("GET", "/b2api/v4/b2_authorize_account", headers={"Authorization":auth})
@@ -265,6 +268,7 @@ jobs:
                   host = re.fullmatch(r"https://([a-z0-9-]+\.backblazeb2\.com)", endpoint)
                   if not host:
                       return "endpoint"
+                  stage = "download"
                   conn = http.client.HTTPSConnection(host[1], timeout=5)
                   try:
                       conn.request("GET", "/file/"+bucket+"/"+dataset+"/config",
@@ -285,9 +289,14 @@ jobs:
           try:
               status = probe()
           except Exception as exc:
-              status = {TimeoutError:"timeout", TypeError:"type", AttributeError:"attribute",
-                        ImportError:"import", NameError:"name", RuntimeError:"runtime", KeyError: "missingfield", ValueError: "configformat", OSError: "osfailure",
-                        FileNotFoundError: "binary", PermissionError: "permissions"}.get(type(exc), "indeterminate")
+              import socket, ssl, http.client
+              kinds = [(socket.gaierror,"dns"), (ssl.SSLCertVerificationError,"certificate"),
+                       (ssl.SSLError,"tls"), (TimeoutError,"timeout"), (ConnectionResetError,"reset"),
+                       (ConnectionRefusedError,"refused"), (ConnectionError,"connection"),
+                       (http.client.HTTPException,"protocol"), (KeyError,"missingfield"),
+                       (ValueError,"configformat"), (PermissionError,"permissions"), (OSError,"osfailure"),
+                       (NameError,"name"), (TypeError,"type"), (RuntimeError,"runtime")]
+              status = stage + next((name for typ,name in kinds if isinstance(exc,typ)), "indeterminate")
           print("probe=" + status)
           PY
             } | seal_report
