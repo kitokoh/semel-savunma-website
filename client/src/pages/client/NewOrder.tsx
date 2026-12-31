@@ -222,7 +222,7 @@ export default function NewOrder() {
           ? <button className="btn btn--ghost" onClick={() => void selectedProducts.refetch()}>{t("acc.pickView")}</button>
           : <>{t("acc.missingPart")} <button className="underline" onClick={() => missing.forEach(line => removeFromBasket(line.productId))}>{t("acc.remove")} ({missing.length})</button></>}
       </div>}
-      {step === 1 ? <div className="grid gap-6 lg:grid-cols-[1.35fr_0.85fr]">
+      {step === 1 ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
         {/* picker */}
         <div className="border border-hairline bg-white">
           <div className="border-b border-hairline p-4">
@@ -256,7 +256,7 @@ export default function NewOrder() {
             {available.map((p) => {
               const inBasket = lines.some((l) => l.productId === p.id);
               return (
-                <li key={p.id} className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-paper/70 sm:px-4">
+                <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-3 transition-colors hover:bg-paper/70 sm:flex-nowrap sm:px-4">
                   <div className="h-14 w-16 shrink-0 overflow-hidden border border-hairline bg-paper-2">
                     <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} photoPendingLabel={t("cat.photoPending")} />
                   </div>
@@ -266,7 +266,7 @@ export default function NewOrder() {
                       {p.code}{p.stockCode && p.stockCode !== p.code ? " · " + p.stockCode : ""} · {p.platform}
                     </p>
                   </div>
-                  <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+                  <div className="grid w-full grid-cols-2 gap-1.5 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-2 sm:flex sm:w-auto sm:shrink-0">
                     <button type="button" onClick={() => { setDetailId(p.id); }} className="btn btn--ghost btn--sm text-ink">
                       {productAction.details}
                     </button>
@@ -398,7 +398,7 @@ export default function NewOrder() {
           </div>
         </div>
       </div> : (
-        <div className="grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
           <section className="border border-hairline bg-white">
             <div className="border-b border-hairline p-4 sm:p-5">
               <h3 className="font-display text-lg font-semibold text-ink">{t("acc.reviewTitle")}</h3>
