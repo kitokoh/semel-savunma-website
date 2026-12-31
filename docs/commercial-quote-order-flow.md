@@ -58,27 +58,30 @@ Les migrations `0121`, `0122`, `0123` sont idempotentes (`CREATE TABLE IF NOT EX
 
 ## Rollback
 
-Le rollback est **non destructif** : les tables historiques n'ont pas été modifiées.
-Pour retirer le parcours unifié :
+Le rollback est **non destructif** et suit la règle expand/contract de
+`docs/release-content-and-rollback.md` : aucune table ni colonne n'est
+supprimée par une publication. Les tables historiques n'ont pas été modifiées,
+et les tables `commercial_*` restent en place avec leurs données.
 
-```sql
-DROP TABLE IF EXISTS commercial_shipment_lines;
-DROP TABLE IF EXISTS commercial_proformas;
-DROP TABLE IF EXISTS commercial_after_sales;
-DROP TABLE IF EXISTS commercial_notifications;
-DROP TABLE IF EXISTS commercial_date_changes;
-DROP TABLE IF EXISTS commercial_shipments;
-DROP TABLE IF EXISTS commercial_order_events;
-DROP TABLE IF EXISTS commercial_order_lines;
-DROP TABLE IF EXISTS commercial_orders;
-DROP TABLE IF EXISTS commercial_offer_lines;
-DROP TABLE IF EXISTS commercial_offers;
-DROP TABLE IF EXISTS commercial_dossier_lines;
-DROP TABLE IF EXISTS commercial_dossiers;
-ALTER TABLE commercial_offers DROP COLUMN IF EXISTS validated_by;
-ALTER TABLE commercial_offers DROP COLUMN IF EXISTS validated_at;
-ALTER TABLE commercial_offers DROP COLUMN IF EXISTS validation_note;
-```
+### Reprise sans suppression
+
+1. **Désactiver le parcours** : couper l'entrée (drapeau/route) et revenir à
+   la révision applicative précédente (`/opt/semel/releases/<sha>`). Les
+   anciens flux (`quote_requests`, `customer_orders`, `orders`) continuent de
+   servir les demandes déjà enregistrées.
+2. **Conserver les données** : les tables `commercial_*` restent intactes.
+   Elles portent des dossiers clients, des offres versionnées et des
+   commandes : les effacer perdrait des pièces commerciales et l'historique
+   d'acceptation horodatée.
+3. **Vérifier avant toute décision** : sauvegarde vérifiée
+   (`scripts/backup-verify.sh`, `scripts/check-backup-freshness.py`) et export
+   relu (`pg_dump` des tables `commercial_*`) avant d'envisager une
+   suppression. Celle-ci reste hors publication, sur accord explicite, et
+   exige le marqueur `-- ROLLBACK-COMPATIBLE-EXCEPTION` contrôlé par
+   `node scripts/check-rollback-compat.mjs`.
+4. **Réactivation** : les migrations `0121`–`0123` étant additives et
+   idempotentes (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`),
+   remettre le parcours en service ne réécrit aucune donnée existante.
 
 ## Points restant à valider avec l'équipe
 
