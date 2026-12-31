@@ -23,6 +23,7 @@ import { mailPreferences } from "./email";
 import { writeAudit, findUserIdByEmail } from "../db";
 import { readStoredSettings } from "../cms";
 import { sendPushToAdmins, sendPushToUser, orderInvoicePushContent, orderStepPushContent } from "./fcm";
+import { customerOrderTarget } from "./customer-order-target";
 import { isPastDocumentValidity } from "./document-validity";
 
 export type OrderStatus =
@@ -471,7 +472,7 @@ export async function sendOffer(input: { orderId: string; amount: string; curren
       detail: mail.detail, documentId: doc.id, number, link: null, smtpConfigured: localReady(), pdf,
       mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
   }
-  if (mail.sent) await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "offer", locale: order.locale, orderId: order.id }));
+  if (mail.sent) await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "offer", locale: order.locale, ...await customerOrderTarget(order.id,order.customerEmail) }));
   return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
     smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Offre ${number} — ${order.reference}`) };
 }
@@ -500,7 +501,7 @@ export async function acceptOffer(input: { token: string; name: string; ip?: str
     subject: `${copy.acceptedSubject} — ${found.order.reference}`,
     html: `<div lang="${orderLocale(found.order.locale)}" dir="${emailDirection(found.order.locale)}" style="font-family:Helvetica,Arial,sans-serif"><h1>${esc(copy.acceptedTitle)}</h1><p><b>${esc(found.order.reference)}</b> — ${esc(found.order.customerName)} (${esc(found.order.customerEmail)})</p><p>${esc(copy.offer)} ${esc(found.doc.number)} · ${esc(input.name)} · ${now.toISOString()}</p><p>${esc(copy.acceptedNext)}</p></div>`,
   });
-  await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "accepted", locale: "fr", orderId: found.order.id, customerName: found.order.customerName }));
+  await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "accepted", locale: "fr", ...await customerOrderTarget(found.order.id,found.order.customerEmail), customerName: found.order.customerName }));
   await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.accepted",
     entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
   return { ok: true as const, already: false };
@@ -599,7 +600,7 @@ export async function sendProforma(input: { orderId: string; amount?: string; va
       detail: mail.detail, documentId: doc.id, number, link: null, smtpConfigured: localReady(), pdf,
       mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };
   }
-  if (mail.sent) await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "proforma", locale: order.locale, orderId: order.id }));
+  if (mail.sent) await notifyCustomer(order.customerEmail, order.locale, orderStepPushContent({ reference: order.reference, step: "proforma", locale: order.locale, ...await customerOrderTarget(order.id,order.customerEmail) }));
   return { ok: mail.sent, sent: mail.sent, detail: mail.detail, documentId: doc.id, number, link: mail.sent ? link : null,
     smtpConfigured: localReady(), pdf, mailto: mailtoLink(order.customerEmail, `Proforma ${number} — ${order.reference}`) };
 }
@@ -628,7 +629,7 @@ export async function signProforma(input: { token: string; name: string; ip?: st
     subject: `${copy.signedSubject} — ${found.order.reference}`,
     html: `<div lang="${orderLocale(found.order.locale)}" dir="${emailDirection(found.order.locale)}" style="font-family:Helvetica,Arial,sans-serif"><h1>${esc(copy.signedTitle)}</h1><p><b>${esc(found.order.reference)}</b> — ${esc(found.order.customerName)} (${esc(found.order.customerEmail)})</p><p>Proforma ${esc(found.doc.number)} · ${esc(input.name)} · ${now.toISOString()}</p><p>${esc(copy.signedNext)}</p></div>`,
   });
-  await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "proforma_signed", locale: "fr", orderId: found.order.id, customerName: found.order.customerName }));
+  await sendPushToAdmins(orderStepPushContent({ reference: found.order.reference, step: "proforma_signed", locale: "fr", ...await customerOrderTarget(found.order.id,found.order.customerEmail), customerName: found.order.customerName }));
   await writeAudit({ actorId: null, actorEmail: found.order.customerEmail, action: "customer_order.proforma_signed",
     entity: "customer_order", entityId: found.order.id, after: { name: input.name, ip: input.ip ?? null, teamNotified: teamMail.sent } });
   return { ok: true as const, already: false };
@@ -690,7 +691,7 @@ export async function sendInvoice(input: { orderId: string; actorId: string; act
 
   await db.update(customerOrders).set({ status: "invoiced", updatedAt: new Date() }).where(eq(customerOrders.id, order.id));
   await notifyCustomer(order.customerEmail, order.locale, orderInvoicePushContent({
-    reference: order.reference, number, amount, currency: order.currency, uuid: issued.uuid, issueDate, locale: order.locale, orderId: order.id,
+    reference: order.reference, number, amount, currency: order.currency, uuid: issued.uuid, issueDate, locale: order.locale, ...await customerOrderTarget(order.id,order.customerEmail),
   }));
   await writeAudit({ actorId: input.actorId, actorEmail: input.actorEmail, action: "customer_order.invoice",
     entity: "customer_order", entityId: order.id, after: { number, uuid: issued.uuid, status: issued.status, sent: mail.sent } });

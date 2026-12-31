@@ -10,6 +10,8 @@ describe("instant push content", () => {
     expect(orderStepPushContent({ ...offer, orderId: "shared-id" }).data)
       .toEqual({ ...common, orderId: "shared-id" });
     expect(orderStepPushContent(offer).data).toEqual(common);
+    expect(orderStepPushContent({...offer,customerOrderId:"shared-id"}).data)
+      .toEqual({...common,customerOrderId:"shared-id"});
   });
   it("sends a generic notice and only the opaque order line identifier", () => {
     expect(supportReplyContent("line-id","fr")).toEqual({

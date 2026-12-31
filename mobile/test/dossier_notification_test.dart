@@ -79,6 +79,22 @@ void main() {
     expect(tap.consume(mine), 'second');
   });
 
+  test('a customer order can never be resolved against a commercial order or dossier', () {
+    final tap = DossierNotification();
+    for (final kind in DossierNotification.kinds) {
+      tap.recordTap({'kind': kind, 'customerOrderId': 'delivery'}, kind);
+      expect(tap.consume(mine), isNull);
+      expect(tap.takeCustomerOrder(), 'delivery');
+      expect(tap.takeCustomerOrder(), isNull);
+    }
+    tap.recordTap({'kind':'order_step','customerOrderId':'first','orderId':'delivery'},'mixed');
+    expect(tap.consume(mine),isNull);
+    expect(tap.takeCustomerOrder(),isNull);
+    tap.recordTap({'kind':'order_invoice','customerOrderId':'old'},'logout');
+    tap.clear();
+    expect(tap.takeCustomerOrder(),isNull);
+  });
+
   test('logout or an empty session drops a pending cold start tap', () {
     final tap = DossierNotification();
     const data = {'kind': 'order_step', 'dossierId': 'first'};

@@ -3,6 +3,13 @@
 class DossierNotification {
   static const kinds = {'order_step', 'order_invoice', 'order_packing_list'};
   String? _target;
+  String? _customerOrder;
+  // Only the customerOrders.mine endpoint can resolve this third namespace.
+  String? takeCustomerOrder() {
+    final id = _customerOrder;
+    _customerOrder = null;
+    return id;
+  }
 
   /// Vrai quand la cible désigne une commande (`order.id`) et non un dossier.
   ///
@@ -18,7 +25,16 @@ class DossierNotification {
     _lastMessageId = messageId;
     _target = null;
     _byOrder = false;
+    _customerOrder = null;
     if (!kinds.contains(data['kind'])) return;
+    final customer = data['customerOrderId'];
+    if (customer != null) {
+      if (data['orderId'] == null && data['dossierId'] == null &&
+          customer is String && customer.trim().isNotEmpty) {
+        _customerOrder = customer.trim();
+      }
+      return;
+    }
     final orderId = data['orderId'];
     final dossierId = data['dossierId'];
     if (orderId is String && orderId.trim().isNotEmpty) {
@@ -51,6 +67,7 @@ class DossierNotification {
   void clear() {
     _target = null;
     _byOrder = false;
+    _customerOrder = null;
     _lastMessageId = null;
   }
 }

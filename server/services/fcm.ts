@@ -186,11 +186,21 @@ export function orderPushContent(input: { reference: string; status?: string; lo
   return { title: words.title, body, data: { kind: input.status ? "order_status" : "order_received", reference: input.reference } };
 }
 
+type CommercialTarget =
+  | {dossierId:string; customerOrderId?:never; orderId?:never}
+  | {customerOrderId:string; dossierId?:never; orderId?:never}
+  | {orderId?:string; dossierId?:never; customerOrderId?:never};
+function commercialTarget(input:CommercialTarget):Record<string,string> {
+  if(input.dossierId) return {dossierId:input.dossierId};
+  if(input.customerOrderId) return {customerOrderId:input.customerOrderId};
+  return input.orderId ? {orderId:input.orderId} : {};
+}
+
 /** Notification d'étape du parcours de commande (offre, proforma, acceptation…). */
 export function orderStepPushContent(input: {
   reference: string; step: "offer" | "accepted" | "proforma" | "proforma_signed";
   locale?: string | null; customerName?: string | null;
-} & ({ dossierId: string; orderId?: never } | { orderId?: string; dossierId?: never })) {
+} & CommercialTarget) {
   const locale = toEmailLocale(input.locale);
   const copy = {
     fr: {
@@ -235,16 +245,15 @@ export function orderStepPushContent(input: {
     .replace("{ref}", input.reference)
     .replace("{customer}", input.customerName || "Le client");
   const data: Record<string, string> = { kind: "order_step", step: input.step, reference: input.reference };
-  if (input.dossierId) data.dossierId = input.dossierId;
-  else if (input.orderId) data.orderId = input.orderId;
+  Object.assign(data,commercialTarget(input));
   return { title: entry.title, body, data };
 }
 
 /** Notification de facture : message complet (numéro, montant, ETTN, date). */
 export function orderInvoicePushContent(input: {
   reference: string; number: string; amount: string; currency: string;
-  uuid: string; issueDate: string; locale?: string | null; orderId?: string;
-}) {
+  uuid: string; issueDate: string; locale?: string | null;
+} & CommercialTarget) {
   const locale = toEmailLocale(input.locale);
   const copy = {
     fr: { title: "Votre facture électronique est prête", body: "Facture {number} · {amount} {currency} · émise le {date} via e-Fatura (GİB). ETTN : {uuid}. Commande {ref}." },
@@ -264,14 +273,14 @@ export function orderInvoicePushContent(input: {
   return {
     title: copy.title,
     body,
-    data: { kind: "order_invoice", reference: input.reference, number: input.number, uuid: input.uuid, ...(input.orderId ? { orderId: input.orderId } : {}) },
+    data: Object.assign(commercialTarget(input), { kind: "order_invoice", reference: input.reference, number: input.number, uuid: input.uuid }),
   };
 }
 
 /** Notification de packing list envoyé. */
 export function orderPackingListPushContent(input: {
-  reference: string; number: string; partnerName: string; locale?: string | null; orderId?: string;
-}) {
+  reference: string; number: string; partnerName: string; locale?: string | null;
+} & CommercialTarget) {
   const locale = toEmailLocale(input.locale);
   const copy = {
     fr: { title: "Packing list envoyé", body: "Le packing list {number} de la commande {ref} a été envoyé à {partner}." },
@@ -284,7 +293,7 @@ export function orderPackingListPushContent(input: {
   return {
     title: copy.title,
     body: copy.body.replace("{number}", input.number).replace("{ref}", input.reference).replace("{partner}", input.partnerName),
-    data: { kind: "order_packing_list", reference: input.reference, number: input.number, ...(input.orderId ? { orderId: input.orderId } : {}) },
+    data: Object.assign(commercialTarget(input), { kind: "order_packing_list", reference: input.reference, number: input.number }),
   };
 }
 

@@ -8,6 +8,7 @@ import 'package:semel_stock/catalog.dart';
 import 'package:semel_stock/client_dossiers.dart';
 import 'package:semel_stock/client_inbox.dart';
 import 'package:semel_stock/dossier_notification.dart';
+import 'package:semel_stock/client/order_flow.dart';
 import 'package:semel_stock/stock_api.dart';
 
 /// Recette #161 — notifications client, lot X.
@@ -149,6 +150,8 @@ class NotificationApi extends StockApi {
   }) async {
     calls.add(path);
     switch (path) {
+      case 'customerOrders.mine':
+        return [{'id':'own', 'reference':'QA-LOCAL', 'status':'offer_sent', 'documents':[{'kind':'offer','number':'DOC-1'}]}];
       case 'clientPush.inbox':
         return rows.map((row) => Map<String, dynamic>.from(row)).toList();
       case 'clientPush.preference':
@@ -293,6 +296,22 @@ const _copy = {
 };
 
 void main() {
+  for (final id in ['own','foreign']) {
+    testWidgets('customer order tracking checks customerOrders.mine for $id', (tester) async {
+      final api=NotificationApi([],[]);
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales:const [Locale('fr')],
+        localizationsDelegates:const [SixLocaleStrings(),...GlobalMaterialLocalizations.delegates],
+        home:CustomerOrderTrackingScreen(api:api,orderId:id),
+      ));
+      await tester.pumpAndSettle();
+      expect(api.calls,['customerOrders.mine']);
+      expect(find.text('QA-LOCAL'),id=='own'?findsOneWidget:findsNothing);
+      expect(find.text('DOC-1'),id=='own'?findsOneWidget:findsNothing);
+      if(id=='foreign') expect(find.text('Commande introuvable.'),findsOneWidget);
+    });
+  }
   testWidgets('le compteur non lu mobile part de l’inbox et décroît à la lecture',
       (tester) async {
     final api = NotificationApi(_inboxA(), [

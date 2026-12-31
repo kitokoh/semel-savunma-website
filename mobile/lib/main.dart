@@ -3772,7 +3772,16 @@ class _ClientHomeState extends State<ClientHome> {
         loading = false;
       });
       final target = PushNotifications.dossierTap.consume(commercialDossiers);
-      if (target != null) unawaited(_openDossier(target));
+      final customerTarget = PushNotifications.dossierTap.takeCustomerOrder();
+      if (target != null) {
+        unawaited(_openDossier(target));
+      } else if (customerTarget != null) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => CustomerOrderTrackingScreen(
+            api: widget.api, orderId: customerTarget,
+          ),
+        ));
+      }
     } catch (e) {
       if (mounted && version == _loadVersion)
         setState(() {
@@ -4328,7 +4337,11 @@ class _ClientHomeState extends State<ClientHome> {
                   subtitle: Text(
                     '${s['orderStatus']}: ${_statusLabel(s, order['status'])} · ${_date(order['createdAt'])}',
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: IconButton(
+                    tooltip: s['selectedProducts'],
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    onPressed: () => _openOrder(order),
+                  ),
                 ),
               ),
             ),

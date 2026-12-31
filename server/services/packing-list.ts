@@ -9,6 +9,7 @@ import { localReady } from "./vds-mail";
 import { sendDocumentMail } from "./document-mail";
 import { writeAudit } from "../db";
 import { sendPushToAdmins, orderPackingListPushContent } from "./fcm";
+import { customerOrderTarget } from "./customer-order-target";
 
 export type PackingListPartner = {
   partnerType: "forwarder" | "carrier";
@@ -262,7 +263,7 @@ export async function sendPackingList(input: { id: string; actorId: string; acto
         number: row.number,
         partnerName: row.partnerName,
         locale: "fr",
-        orderId: order.id,
+        ...await customerOrderTarget(order.id,order.customerEmail),
       }),
     );
   }

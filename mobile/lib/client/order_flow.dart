@@ -561,7 +561,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${s['orderStatus']}: ${s[detail!['status']?.toString() ?? ''] ?? detail!['status']}',
+                '${s['orderStatus']}: ${s[detail!['status']?.toString() ?? '']}',
                 style: const TextStyle(color: _muted),
               ),
               const SizedBox(height: 16),
@@ -580,9 +580,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 _TimelineRow(
                   event: events[i],
                   isLast: i == events.length - 1,
-                  label: s[events[i]['status']?.toString() ?? ''] ??
-                      events[i]['status']?.toString() ??
-                      '',
+                  label: s[events[i]['status']?.toString() ?? ''],
                 ),
               const SizedBox(height: 20),
               Text(
@@ -607,6 +605,186 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ),
                 ),
               ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Suivi d'une commande du parcours client (`customerOrders`).
+///
+/// Source : `customerOrders.mine` (lecture seule, limitée à l'adresse du compte
+/// connecté). Sert au tap d'une notification quand la cible ne correspond à
+/// aucun dossier commercial : commande sans dossier lié, ou dossier dont
+/// l'offre a été remplacée par une commande. Aucun jeton, aucun PDF brut :
+/// seuls le statut et les documents du dossier sont affichés.
+class CustomerOrderTrackingScreen extends StatefulWidget {
+  const CustomerOrderTrackingScreen({
+    super.key,
+    required this.api,
+    required this.orderId,
+  });
+
+  final StockApi api;
+  final String orderId;
+
+  @override
+  State<CustomerOrderTrackingScreen> createState() =>
+      _CustomerOrderTrackingScreenState();
+}
+
+class _CustomerOrderTrackingScreenState
+    extends State<CustomerOrderTrackingScreen> {
+  Map<String, dynamic>? order;
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final rows = await widget.api.call('customerOrders.mine');
+      if (!mounted) return;
+      final found = (rows as List? ?? const [])
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .where((row) => row['id'] == widget.orderId)
+          .toList();
+      if (found.length != 1) {
+        setState(() {
+          order = null;
+          error = AppStrings.of(context)['orderNotFound'];
+          loading = false;
+        });
+        return;
+      }
+      setState(() {
+        order = found.single;
+        loading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          order = null;
+          error = AppStrings.of(context)['serverUnavailable'];
+          loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    final current = order;
+    String label(Object? value) {
+      final name = value?.toString() ?? '';
+      final key = 'trade_$name';
+      return s[key] == key ? s[name] : s[key];
+    }
+    final items = (current?['items'] as List? ?? const [])
+        .whereType<Map>()
+        .map((v) => Map<String, dynamic>.from(v))
+        .toList();
+    final documents = (current?['documents'] as List? ?? const [])
+        .whereType<Map>()
+        .map((v) => Map<String, dynamic>.from(v))
+        .toList();
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s['orderTimeline']),
+        actions: [
+          IconButton(
+            onPressed: loading ? null : _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (loading) const LinearProgressIndicator(),
+            if (error != null)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.error_outline, color: Colors.red),
+                  title: Text(error!),
+                  trailing: TextButton(
+                    onPressed: _load,
+                    child: Text(s['retrySession']),
+                  ),
+                ),
+              ),
+            if (current != null) ...[
+              Text(
+                '${current['reference']}',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: _navy,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${s['orderStatus']}: ${label(current['status'])}',
+                style: const TextStyle(color: _muted),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                s['selectedProducts'],
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...items.map(
+                (item) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    title: Text('${item['productCode'] ?? item['code'] ?? ''}'),
+                    subtitle: Text('${item['productName'] ?? item['name'] ?? ''}'),
+                    trailing: Text(
+                      '× ${item['quantity'] ?? ''}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+              if (documents.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  s['trade_documents'],
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...documents.map(
+                  (doc) => Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.description_outlined),
+                      title: Text('${doc['number'] ?? doc['kind'] ?? ''}'),
+                      subtitle: Text(label(doc['kind'])),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ],
         ),
