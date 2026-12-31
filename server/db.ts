@@ -1364,6 +1364,10 @@ export async function listNewsletterSubscribers(limit = 500) {
 }
 
 /** Référence par identifiant (contrôle d'existence avant un avis produit). */
+export async function getProductsForActivation(ids: string[]) {
+  return db.select().from(products).where(inArray(products.id, ids));
+}
+
 export async function getProductById(id: string) {
   const [row] = await db.select().from(products).where(eq(products.id, id)).limit(1);
   return row ?? null;

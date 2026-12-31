@@ -367,6 +367,15 @@ const categoryInput = z.object({
   sortOrder: z.number().int().min(0).max(9999).optional(),
 });
 
+async function checkActivation(id: string, patch: Partial<z.infer<typeof productInput>>) {
+  if (patch.active === false) return;
+  if (!patch.active && !Object.keys(patch).some(k => /^(code|nsn|(?:name|spec)(Fr|Tr|Ar|Uk|En|Ru))$/.test(k))) return;
+  const current = await q.getProductById(id);
+  if (!current) throw new TRPCError({ code: "NOT_FOUND" });
+  if ((patch.active ?? current.active) && !canActivateProduct({ ...current, ...patch }))
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
+}
+
 const productsRouter = router({
   list: publicProcedure.query(() => q.listActiveProducts()),
 
@@ -633,8 +642,9 @@ const productsRouter = router({
       if (input.active === true) {
         // Activation en masse : chaque fiche est contrôlée avant l'écriture,
         // sinon la règle de l'écran admin serait contournable en un appel.
-        const rows = await Promise.all(input.ids.map((id) => q.getProductById(id)));
-        if (rows.some((row) => !row || !canActivateProduct(row)))
+        const ids = [...new Set(input.ids)];
+        const rows = await q.getProductsForActivation(ids);
+        if (rows.length !== ids.length || rows.some(row => !canActivateProduct(row)))
           throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
       }
       const n = await q.bulkUpdateProducts(input.ids, { active: input.active, categorySlugs: input.categorySlugs });
@@ -683,13 +693,7 @@ const productsRouter = router({
   update: adminProcedure
     .input(z.object({ id: z.uuid(), patch: productInput.partial() }))
     .mutation(async ({ input }) => {
-      if (input.patch.active === true) {
-        // Le contrôle porte sur la fiche telle qu'elle sera après la mise à
-        // jour : les champs absents du patch viennent de la fiche enregistrée.
-        const current = await q.getProductById(input.id);
-        if (current && !canActivateProduct({ ...current, ...input.patch }))
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
-      }
+      await checkActivation(input.id, input.patch);
       try {
         const row = await q.updateProduct(input.id, input.patch);
         if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Référence introuvable." });
@@ -728,13 +732,9 @@ const inventoryRouter = router({
     .query(({input})=>q.listProductsAdminPaged({...input,pageSize:24})),
   saveProduct: inventoryOperatorProcedure.input(z.object({id:z.uuid().optional(),product:productInput}))
     .mutation(async ({ctx,input})=>{
-      if (input.id ? input.product.active === true : (input.product.active ?? true)) {
-        // Même règle pour le Stock mobile : contrôle sur la fiche complète.
-        const current = input.id ? await q.getProductById(input.id) : null;
-        const candidate = input.id ? { ...current, ...input.product } : input.product;
-        if (!canActivateProduct(candidate))
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
-      }
+      if (input.id) await checkActivation(input.id, input.product);
+      else if ((input.product.active ?? true) && !canActivateProduct(input.product))
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Référence incomplète : activation refusée." });
       const row=input.id?await q.updateProduct(input.id,input.product):await q.createProduct(input.product);
       if(!row) throw new TRPCError({code:"NOT_FOUND"});
       invalidateSitemapCache();

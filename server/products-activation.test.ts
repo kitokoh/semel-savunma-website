@@ -7,6 +7,7 @@ import { makeCaller } from "./_core/test-caller";
 
 const dbMocks = vi.hoisted(() => ({
   getProductById: vi.fn(),
+  getProductsForActivation: vi.fn(),
   updateProduct: vi.fn(),
   createProduct: vi.fn(),
   bulkUpdateProducts: vi.fn(),
@@ -95,6 +96,15 @@ describe("#186 — activation refusée hors de l'interface admin", () => {
     expect(dbMocks.updateProduct).toHaveBeenCalledTimes(2);
   });
 
+  it("ne laisse pas supprimer la dernière description active en omettant active", async () => {
+    dbMocks.getProductById.mockResolvedValue({ ...complete, active: true });
+    await expect(makeCaller(admin).products.update({ id: complete.id, patch: { specFr: "  " } }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(dbMocks.updateProduct).not.toHaveBeenCalled();
+    await makeCaller(admin).products.update({ id: complete.id, patch: { active: false, specFr: null } });
+    expect(dbMocks.updateProduct).toHaveBeenCalledOnce();
+  });
+
   it("refuse products.create(active) sans paire nom + description", async () => {
     await expect(makeCaller(admin).products.create({
       code: "REC-186-0002", nsn: "9999-00-111-2223", category: "mecanique",
@@ -105,7 +115,7 @@ describe("#186 — activation refusée hors de l'interface admin", () => {
 
   it("refuse bulkUpdate(active:true) si une seule fiche est incomplète", async () => {
     const other = { ...complete, id: "22222222-2222-4222-8222-222222222222", code: "REC-186-0003", specFr: null };
-    dbMocks.getProductById.mockImplementation(async (id: string) => (id === complete.id ? complete : other));
+    dbMocks.getProductsForActivation.mockResolvedValue([complete, other]);
     await expect(makeCaller(admin).products.bulkUpdate({ ids: [complete.id, other.id], active: true }))
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(dbMocks.bulkUpdateProducts).not.toHaveBeenCalled();
