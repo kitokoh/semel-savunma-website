@@ -19,7 +19,6 @@ const PLATFORMS = [
 
 export default function Home() {
   const { t, locale } = useI18n();
-  const products = trpc.products.list.useQuery();
   // Le visiteur qui arrive par l'accueil cherche d'abord son véhicule : choisir
   // une plateforme filtre les références mises en avant, au lieu de le renvoyer
   // vers le catalogue entier. Le catalogue reste la destination complète.
@@ -28,11 +27,10 @@ export default function Home() {
   const [showDiagram, setShowDiagram] = useState(false);
   const model = VEHICLES.find(v => v.name === platform);
   const interactive = enabled.find(v => v.name === platform);
-  const featured = useMemo(() => {
-    const all = products.data ?? [];
-    if (!platform) return all.slice(0, 3);
-    return all.filter(p => model ? p.categorySlugs?.includes(model.slug) : p.platform === platform).slice(0, 3);
-  }, [products.data, platform, model]);
+  const products = trpc.products.paged.useQuery({
+    categorySlug: model?.slug ?? null, page: 1, pageSize: 3,
+  }, { staleTime: 60_000 });
+  const featured = products.data?.items ?? [];
   // Le catalogue porte le nom de plateforme en turc ; les rameaux le portent
   // dans les cinq langues. On rapproche les deux pour afficher le nom traduit.
   const categories = trpc.products.categories.useQuery();
@@ -78,7 +76,7 @@ export default function Home() {
               {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
             </h1>
             <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
-            <div className="hero-rise hero-rise--four mt-8 flex flex-col gap-3 sm:flex-row md:mt-10">
+            <div className="hero-rise hero-rise--four mt-8 flex flex-col flex-wrap gap-3 sm:flex-row md:mt-10">
               {config.mode === "both" && <button type="button" data-open-hero onClick={()=>setShowDiagram(true)}
                 className="btn btn--primary">{labels[0]} · {heroModel.name} +</button>}
               <Link href="/urunler" className="btn btn--primary">

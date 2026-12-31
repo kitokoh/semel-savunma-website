@@ -81,13 +81,13 @@ export default function WhatsAppBubble() {
   if (!waNumber) return null;
 
   const href = `https://wa.me/${waNumber}?text=${encodeURIComponent(greeting.message)}`;
-  const side = dir === "rtl" ? { left: "1rem" } : { right: "1rem" };
+  const side = dir === "rtl" ? { left: "1rem", bottom: "4rem" } : { right: "1rem" };
 
   return (
     <div className="fixed bottom-5 z-40 flex items-end gap-3 print:hidden" style={side}>
       {open && !dismissed && (
         <div
-          className="mb-1 max-w-[16rem] rounded-2xl border border-ink/10 bg-white p-4 shadow-xl"
+          className="relative mb-1 max-w-[min(16rem,calc(100vw-7rem))] rounded-2xl border border-ink/10 bg-white p-4 shadow-xl [body:has([data-explorer])_&]:hidden"
           role="status"
           aria-live="polite"
         >
