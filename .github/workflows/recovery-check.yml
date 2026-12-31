@@ -41,6 +41,8 @@ jobs:
       - name: Verify synthetic metadata and backup orchestration without providers
         run: |
           for f in scripts/backup-*.sh; do bash -n "$f"; done
+          node --test scripts/recovery-status.test.mjs
+          python3 -B scripts/test_mail_restore_ar.py
           python3 -B scripts/test_backup_freshness.py
           python3 -B scripts/test_storage_guard.py
           python3 -B scripts/test_b2_private.py
@@ -165,6 +167,7 @@ jobs:
           echo "Verified both active APK archives from $active"
           node scripts/check-public-domains.mjs
           [[ "$role" == t && "$ledger" == *:verified:* ]] || exit 1
+          # Final backup verdict
           if [[ "$DAILY" == true ]]; then
             if [[ "$BACKUP_KEY_PRESENT" != true || "$report" != 'ready|ready|t|t|t|t' ]]; then
               echo "::error::Backup prerequisites or last run not verified. Check the private backup activity ledger."
@@ -172,6 +175,7 @@ jobs:
             fi
             echo "Latest run reported successful within 36 hours. This does not prove recovery." >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "::warning::Scheduled backup disabled. No off-site recovery proof."
-            echo "**Scheduled backup disabled.** No off-site recovery proof." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Scheduled backup disabled or configuration missing."
+            echo "**Scheduled backup disabled or configuration missing.** No off-site recovery proof." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi

@@ -203,6 +203,16 @@ describe("matrice des droits — administration", () => {
     await expect(makeCaller(adminUser).admin.privileges()).resolves.toMatchObject({ superAdmin: false });
   });
 
+  it("refuse les opérations sensibles avant même la validation des paramètres pour un administrateur ordinaire", async () => {
+    const caller = makeCaller(adminUser);
+    await expect(caller.admin.setUserRole({ id: "invalid", role: "admin" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.admin.resetUserPassword({ id: "invalid" }))
+      .rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(dbMocks.setUserRole).not.toHaveBeenCalled();
+    expect(dbMocks.writeAudit).not.toHaveBeenCalled();
+  });
+
   it("seul le super-administrateur change un rôle", async () => {
     process.env.SUPER_ADMIN_ID = "11111111-1111-4111-8111-111111111111";
     try {
