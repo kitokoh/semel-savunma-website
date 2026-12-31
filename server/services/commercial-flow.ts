@@ -853,7 +853,11 @@ export async function getOfferByToken(token: string) {
   const expectedHash = hashToken(token);
   const [offer] = await db.select().from(commercialOffers)
     .where(eq(commercialOffers.tokenHash, expectedHash)).limit(1);
-  if (!offer || offer.tokenHash !== expectedHash || offer.status === "draft" || offer.status === "superseded") return null;
+  if (!offer || offer.tokenHash !== expectedHash || !["published", "accepted", "declined"].includes(offer.status)) return null;
+  // Publishing reserves a token before mail delivery. Only a sent revision may
+  // be opened by link. A live token never extends the commercial validity date.
+  if (offer.deliveryStatus !== "sent" || !offer.sentAt) return null;
+  if (offer.validUntil && offer.validUntil < new Date().toISOString().slice(0, 10)) return null;
   if (offer.tokenExpiresAt && offer.tokenExpiresAt.getTime() <= Date.now()) return null;
   const [dossier] = await db.select().from(commercialDossiers)
     .where(eq(commercialDossiers.id, offer.dossierId)).limit(1);

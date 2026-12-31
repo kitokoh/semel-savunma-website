@@ -105,3 +105,130 @@ for (const kind of ["offer", "proforma"] as const) {
     });
   }
 }
+
+// The commercial flow uses its own API. Exercise it separately from the legacy
+// offer and signature screens, keeping all reads and writes inside this test.
+const commercial = (locale = "fr", id = token) => `/${locale}/offre-commerciale/${id}`;
+
+async function commercialFixture(page: Page) {
+  const state = {
+    start: "OK", reads: 0, actions: [] as string[], lost: false, wait: false,
+    revision: false, statuses: new Map<string, string>(),
+  };
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.context().addCookies([{ name: CONSENT_COOKIE, url: base, value: encodeURIComponent(JSON.stringify({
+    version: CONSENT_VERSION, analytics: false, marketing: false, savedAt: Date.now(),
+  })) }]);
+  await page.route("**/*", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== base) return route.abort();
+    if (url.pathname.startsWith("/trpc/")) {
+      if (request.method() === "POST") {
+        const action = url.pathname.split(".").pop()!;
+        if (!["accept", "decline", "requestRevision", "decideLine"].includes(action)) return route.abort();
+        const input = request.postDataJSON()[0].json;
+        state.actions.push(action);
+        if (action === "accept" || action === "decline") {
+          state.statuses.set(input.token, action === "accept" ? "accepted" : "declined");
+        }
+        if (action === "requestRevision") state.revision = true;
+        if (state.wait) await gate;
+        if (state.lost) return route.abort();
+        return route.fulfill({ json: [{ result: { data: { json: { ok: true } } } }] });
+      }
+      const json = url.pathname.slice(6).split(",").map(key => {
+        if (key !== "commercialFlow.byToken") return { result: { data: { json: key === "auth.me" ? null : [] } } };
+        state.reads++;
+        if (state.start !== "OK") return { error: { json: { code: -32603, message: "PRIVATE_TEST_ERROR", data: {
+          path: key, code: state.start, httpStatus: state.start === "NOT_FOUND" ? 404 : 500,
+        } } } };
+        const other = url.searchParams.get("input")?.includes("b".repeat(64));
+        const id = other ? "b".repeat(64) : token;
+        return { result: { data: { json: {
+          offer: { id: other ? "second" : "first", revision: other ? 2 : 1, number: other ? "V2TEST" : "V1TEST",
+            status: state.statuses.get(id) ?? "published", currency: "EUR", requestCustomerMark: true, total: "14.00" },
+          dossier: { reference: "DEMO", status: state.revision ? "revision_requested" : "quoted" },
+          lines: [{ id: "line", productCode: "DEMO-1", productName: "Test", quantity: 2, unitPrice: "7.00",
+            lineTotal: "14.00", decision: "pending" }],
+        } } } };
+      });
+      return route.fulfill({ json });
+    }
+    if (url.pathname.startsWith("/api/")) return route.fulfill({ json: {} });
+    return request.method() === "GET" ? route.continue() : route.abort();
+  });
+  return { state, release };
+}
+
+test("commercial document rejects an unknown link and retries a temporary failure", async ({ page }) => {
+  const { state } = await commercialFixture(page);
+  state.start = "NOT_FOUND";
+  await page.goto(commercial());
+  await expect(page.locator("main [role=alert]")).toContainText("invalide");
+  await expect(page.locator("main form")).toHaveCount(0);
+  state.start = "INTERNAL_SERVER_ERROR";
+  await page.goto(commercial("fr", "b".repeat(64)));
+  await expect(page.locator("main")).not.toContainText("PRIVATE_TEST_ERROR");
+  await expect(page.locator("main button")).toContainText("Réessayer");
+  state.start = "OK";
+  await page.locator("main button").click();
+  await expect(page.locator("main")).toContainText("V2TEST");
+  expect(state.actions).toHaveLength(0);
+});
+
+test("commercial offer recovers a lost acknowledgement and submits only once", async ({ page }) => {
+  const { state } = await commercialFixture(page);
+  state.lost = true;
+  await page.goto(commercial());
+  await page.locator("main form input:not([type=file])").first().fill("Demo");
+  await page.locator("main form").evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); });
+  await expect(page.locator("main .border-emerald-400\\/30")).toBeVisible();
+  expect(state.actions).toEqual(["accept"]);
+  expect(state.reads).toBeGreaterThan(1);
+});
+
+test("commercial offer isolates a delayed decision and signer from a new link", async ({ page }) => {
+  const { state, release } = await commercialFixture(page);
+  state.wait = true;
+  await page.goto(commercial());
+  const name = page.locator("main form input:not([type=file])").first();
+  await name.fill("Demo");
+  await page.locator("main button[type=submit]").click();
+  await expect.poll(() => state.actions.length).toBe(1);
+  await page.evaluate(url => history.pushState({}, "", url), commercial("fr", "b".repeat(64)));
+  await expect(page.locator("main")).toContainText("V2TEST");
+  const complete = page.waitForResponse(r => r.url().includes("/trpc/commercialFlow.accept"));
+  release();
+  await complete;
+  await expect(name).toHaveValue("");
+  await expect(page.locator("main button[type=submit]")).toBeDisabled();
+  await expect(page.locator("main")).not.toContainText("V1TEST");
+  expect(state.actions).toEqual(["accept"]);
+});
+
+test("commercial revision requests stay decided after a lost response and reload", async ({ page }) => {
+  const { state } = await commercialFixture(page);
+  state.lost = true;
+  await page.goto(commercial());
+  await page.locator("main button[type=button]").last().click();
+  await page.locator("main textarea").fill("Revise");
+  await page.locator("main button[type=submit]").click();
+  await expect(page.locator("main .border-emerald-400\\/30")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("main")).toContainText("V1TEST");
+  await expect(page.locator("main form")).toHaveCount(0);
+  expect(state.actions).toEqual(["requestRevision"]);
+});
+
+for (const lang of ["fr", "en", "ar", "uk", "tr", "ru"]) {
+  test("commercial offer at 360px in " + lang, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await commercialFixture(page);
+    await page.goto(commercial(lang));
+    await expect(page.locator("main[lang=" + lang + "]")).toContainText("DEMO-1");
+    await expect(page.locator("main")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+}

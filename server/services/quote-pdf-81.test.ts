@@ -528,6 +528,8 @@ function offerWithToken(client: { name: string; email: string; locale: string },
   const offer = offerFor(dossier.id, `o-t${suffix}`, `OFF-2026-T${suffix.toUpperCase()}-R1`, "published", 1);
   offer.tokenHash = sha256(token);
   offer.tokenExpiresAt = expiresAt;
+  offer.validUntil = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  offer.sentAt = new Date();
   offer.pdfBase64 = "JVBERi0=";
   offer.deliveryStatus = "sent";
   return { dossier, offer, lines: linesFor(offer.id) };
@@ -559,6 +561,15 @@ describe("#81 — liens par jeton : refus des jetons invalides, expirés ou d'un
     expect(found?.offer.id).toBe(alpha.offer.id);
     expect(found?.dossier.customerEmail).toBe(clientA.email);
     expect(found?.dossier.customerEmail).not.toBe(clientB.email);
+
+    // An unexpired token cannot revive an undelivered or outdated quotation.
+    for (const patch of [
+      { deliveryStatus: "sending" }, { deliveryStatus: "failed" }, { sentAt: null },
+      { status: "expired" }, { validUntil: "2000-01-01" },
+    ]) {
+      mocks.state.lookup = { offer: [{ ...alpha.offer, ...patch }], dossier: [alpha.dossier], offerLine: alpha.lines };
+      await expect(getOfferByToken(tokenA)).resolves.toBeNull();
+    }
 
     // Les anciens jetons peuvent encore exister dans les bases antérieures.
     mocks.state.lookup = { offer: [{ ...alpha.offer, status: "superseded" }], dossier: [alpha.dossier], offerLine: alpha.lines };

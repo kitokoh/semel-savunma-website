@@ -5,14 +5,7 @@ import { Brand } from "@/components/SiteHeader";
 
 import { useI18n } from "@/i18n/I18nProvider";
 
-const recovery = {
-  fr: ["Impossible de vérifier le document. Vérifiez votre connexion et réessayez.", "Réessayer", "La décision n’a pas pu être confirmée. Vérifiez la dernière version reçue."],
-  en: ["Could not verify this document. Check your connection and try again.", "Try again", "Decision not confirmed. Check the latest version you received."],
-  tr: ["Belge doğrulanamadı. Bağlantınızı kontrol edip tekrar deneyin.", "Tekrar dene", "Karar onaylanamadı. Size gönderilen son sürümü kontrol edin."],
-  ar: ["تعذر التحقق من المستند. تحقق من الاتصال وحاول مرة أخرى.", "إعادة المحاولة", "لم يتم تأكيد القرار. تحقق من أحدث نسخة وصلتك."],
-  ru: ["Не удалось проверить документ. Проверьте соединение и повторите попытку.", "Повторить", "Решение не подтверждено. Проверьте последнюю полученную версию."],
-  uk: ["Не вдалося перевірити документ. Перевірте з’єднання та повторіть спробу.", "Спробувати ще раз", "Рішення не підтверджено. Перевірте останню отриману версію."],
-} as const;
+import { isInvalidDocument, recovery } from "./publicDocumentRecovery";
 
 type Copy = Record<keyof typeof recovery, Record<
   "title" | "intro" | "name" | "submit" | "sending" | "success" | "already" | "expired" |
@@ -47,7 +40,7 @@ function Decision({ token, kind, copy }: Props & { token: string }) {
   const accept = trpc.customerOrders.accept.useMutation({ retry: false });
   const sign = trpc.customerOrders.signProforma.useMutation({ retry: false });
   const action = kind === "offer" ? accept : sign;
-  const denied = info.error?.data?.code === "NOT_FOUND" || info.error?.data?.code === "BAD_REQUEST";
+  const denied = isInvalidDocument(info.error?.data?.code);
   const canRetry = valid && info.isError && !denied;
 
   if (valid && info.isLoading) return <main className="mx-auto max-w-2xl p-8"><Brand /><p role="status" className="mt-6">…</p></main>;
