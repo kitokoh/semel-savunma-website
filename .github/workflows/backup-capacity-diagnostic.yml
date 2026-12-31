@@ -7,6 +7,11 @@ on:
         required: false
         type: boolean
         default: false
+      backup_health:
+        description: "État de la dernière sauvegarde et catégorie d’erreur chiffrés, sans données brutes"
+        required: false
+        type: boolean
+        default: false
       recipient_public_key:
         description: Clé publique RSA 3072 pour cet essai (SPKI DER en base64, une ligne)
         required: true
@@ -34,6 +39,7 @@ jobs:
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
           STORAGE_BREAKDOWN: ${{ inputs.storage_breakdown }}
+          BACKUP_HEALTH: ${{ inputs.backup_health }}
         run: |
           set -Eeuo pipefail
           set +x
@@ -43,6 +49,8 @@ jobs:
           test -n "$VPS_SSH_PRIVATE_KEY"
           test -n "$VPS_KNOWN_HOSTS"
           [[ "$STORAGE_BREAKDOWN" == true || "$STORAGE_BREAKDOWN" == false ]]
+          [[ "$BACKUP_HEALTH" == true || "$BACKUP_HEALTH" == false ]]
+          [[ "$STORAGE_BREAKDOWN:$BACKUP_HEALTH" != true:true ]]
           umask 077
           sshdir="$(mktemp -d)"
           trap 'rm -rf -- "$sshdir"' EXIT
@@ -66,7 +74,7 @@ jobs:
               -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ClearAllForwardings=yes -o ConnectTimeout=12 -o ServerAliveInterval=5 \
               -o ServerAliveCountMax=2 -o UserKnownHostsFile="$sshdir/known_hosts" \
-              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY' '$STORAGE_BREAKDOWN'" 2>/dev/null <<'REMOTE'
+              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY' '$STORAGE_BREAKDOWN' '$BACKUP_HEALTH'" 2>/dev/null <<'REMOTE'
           set -Eeuo pipefail
           set +x
           export LC_ALL=C
@@ -110,6 +118,69 @@ jobs:
           db="$(docker ps --no-trunc -q --filter 'label=com.docker.compose.project=semel' --filter 'label=com.docker.compose.service=db')"
           [[ "$db" =~ ^[0-9a-f]{64}$ ]]
           [[ "$(docker inspect --format '{{.State.Health.Status}}' "$db")" == healthy ]]
+          # Health mode never transmits SQL errors, provider messages, identifiers or file names.
+          if [[ "${3:?}" == true ]]; then
+            flags="$(timeout 12s docker exec -i "$db" sh -ec '
+              export PGCONNECT_TIMEOUT=4
+              export PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=4000 -c lock_timeout=750"
+              exec psql -X -qAt -F "|" -w -v ON_ERROR_STOP=1 --username="$POSTGRES_USER" --dbname="$POSTGRES_DB"
+            ' <<'SQL'
+          SELECT c.ready, c.enabled, a.status,
+                 CASE WHEN a.reason IN ('setup','budget','external_media','run_failed','paused')
+                      THEN a.reason ELSE 'other' END,
+                 COALESCE((SELECT EXTRACT(EPOCH FROM now()-max(finished_at))::bigint
+                           FROM production_backup_activity WHERE status='success'), -1)
+          FROM production_backup_control c CROSS JOIN LATERAL (
+            SELECT status, reason FROM production_backup_activity
+            WHERE status IN ('running','failed','skipped','success')
+            ORDER BY started_at DESC, id DESC LIMIT 1
+          ) a WHERE c.id=1;
+          SQL
+            )"
+            [[ "$flags" =~ ^[tf]\|[tf]\|(running|failed|skipped|success)\|(setup|budget|external_media|run_failed|paused|other)\|-?[0-9]{1,12}$ ]]
+            {
+              printf 'format=health-v1\nledger=%s\n' "$flags"
+              cd /opt/semel/backup
+              python3 -I - <<'PY'
+          import os, re, stat, time
+
+          def classify(name):
+              try:
+                  fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+              except OSError:
+                  return "missing"
+              with os.fdopen(fd, "rb") as f:
+                  meta = os.fstat(fd)
+                  if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid():
+                      return "untrusted"
+                  f.seek(max(0, meta.st_size - 65536))
+                  tail = f.read(65536).lower()
+              rules = [
+                  ("transactions", rb"transaction.?cap|cap_exceeded|transaction limit|class [abc] cap"),
+                  ("capacity", rb"storage.?cap|storage limit|plafond|quota exceeded|download.?cap"),
+                  ("rate", rb"too many requests|rate.limit|\b429\b"),
+                  ("disk", rb"no space left|disk full"),
+                  ("identity", rb"unauthorized|bad_auth_token|invalid token|invalid application key|\b401\b"),
+                  ("denied", rb"permission denied|forbidden|access denied|\b403\b"),
+                  ("network", rb"timeout|timed out|no such host|connection reset|refused_configuration_or_network|tls handshake|certificate verify"),
+                  ("refused", rb"step refused_"),
+                  ("lock", rb"already locked|unable to create lock|lock is already"),
+                  ("repository", rb"no key found|repository does not exist|unable to open config|wrong password"),
+                  ("metadata", rb"stale|partial|missing snapshot|unpaired|unexpected snapshot|invalid snapshot"),
+                  ("export", rb"pg_dump:|snapshot identifier|external_media"),
+                  ("preflight", rb"setup|inspect_pair"),
+              ]
+              matches = [(m.start(), label) for label, pat in rules for m in re.finditer(pat, tail)]
+              label = max(matches)[1] if matches else ("unknown" if tail else "empty")
+              return label + "|" + str(max(0, int(time.time() - meta.st_mtime)))
+
+          print("run=" + classify("last-run.log"))
+          print("maintenance=" + classify("maintenance.log"))
+          PY
+            } | seal_report
+            [[ "$(release)" == "$active" ]]
+            exit 0
+          fi
           result="$(
             timeout 12s docker exec -i "$db" sh -ec '
               export PGCONNECT_TIMEOUT=4

@@ -40,4 +40,20 @@ mounts() { printf '71 25 0:51 / %s/opt/semel rw - bind /dev/root rw\n' "$tmp"; }
 mounts > "$tmp/mountinfo"
 report="$(storage_report)"
 [[ "$report" == *$'\nmounts='*'/opt/semel;'* ]]
+# The optional health report returns fixed categories only, not log fragments.
+tr -d '\r' < "$workflow" |
+  sed -n '/^          import os, re, stat, time$/,/^          print("maintenance="/p' |
+  sed 's/^          //' > "$tmp/classify.py"
+test -s "$tmp/classify.py"
+(
+  cd "$tmp"
+  printf 'do-not-emit 401 unauthorized\ntransaction cap exceeded do-not-emit\n' > last-run.log
+  printf 'private text\nSTEP refused_configuration_or_network\n' > maintenance.log
+  report="$(python3 -I classify.py)"
+  [[ "$report" =~ ^run=transactions\|[0-9]+$'\n'maintenance=network\|[0-9]+$ ]]
+  mv last-run.log confidential
+  ln -s confidential last-run.log
+  report="$(python3 -I classify.py)"
+  [[ "$report" =~ ^run=missing$'\n'maintenance=network\|[0-9]+$ ]]
+)
 printf 'Storage report fixture passed\n'
