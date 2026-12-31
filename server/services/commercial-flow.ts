@@ -1527,6 +1527,21 @@ export async function changeLineTargetDate(input: {
   return { ok: true as const, change, notified: mail.sent, detail: mail.detail };
 }
 
+/**
+ * Dossier commercial rattaché à une commande du parcours client historique.
+ *
+ * Le lien est porté par le dossier (`legacy_customer_order_id`), jamais
+ * réécrit dans la commande source. Sert au routage d'un tap de notification :
+ * un événement `order_step` du parcours client (`customerOrders.id`) désigne le
+ * dossier commercial lié, et non un dossier par coïncidence d'identifiant.
+ */
+export async function commercialDossierIdForCustomerOrder(customerOrderId: string): Promise<string | null> {
+  if (!customerOrderId) return null;
+  const [row] = await db.select({ id: commercialDossiers.id }).from(commercialDossiers)
+    .where(eq(commercialDossiers.legacyCustomerOrderId, customerOrderId)).limit(1);
+  return row?.id ?? null;
+}
+
 /** Rattache un dossier historique (quote_requests / customer_orders / orders) sans réécrire la source. */
 export async function linkLegacyDossier(input: {
   dossierId: string;

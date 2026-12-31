@@ -42,11 +42,12 @@ async function notifyCustomer(email: string, content: { title: string; body: str
   if (id) await mocks.sendPushToUser(id, content);
 }
 
-/** Même règle que `DossierNotification.consume` côté mobile. */
+/** Même règle que `DossierNotification.recordTap` : orderId prioritaire, sinon dossierId. */
 function resolveTarget(mine: Array<{ id: string; order: { id: string } | null }>, data: Record<string, string>) {
-  const target = data.dossierId ?? data.orderId;
+  const byOrder = Boolean(data.orderId);
+  const target = byOrder ? data.orderId : data.dossierId;
   if (!target) return null;
-  const matches = mine.filter((row) => (data.orderId ? row.order?.id === target : row.id === target));
+  const matches = mine.filter((row) => (byOrder ? row.order?.id === target : row.id === target));
   return matches.length === 1 ? matches[0]!.id : null;
 }
 
@@ -99,5 +100,36 @@ describe("parcours commercial — routage de l'événement d'offre vers le dossi
       { id: "33333333-3333-4333-8333-333333333333", order: { id: "44444444-4444-4444-8444-444444444444" } },
     ];
     expect(resolveTarget(mine, content.data)).toBe("33333333-3333-4333-8333-333333333333");
+  });
+});
+
+describe("parcours commande client — le dossier commercial lié reçoit le tap", () => {
+  it("un événement de commande client rattaché à un dossier porte les deux cibles et ouvre le dossier", () => {
+    // `commercialDossierIdForCustomerOrder` (dossier.legacyCustomerOrderId)
+    // fournit le dossier lié ; l'événement garde `orderId` pour l'ordre de la
+    // commande et ajoute `dossierId`, prioritaire au routage.
+    const content = orderStepPushContent({
+      reference: "CMD-2026-FICTIF", step: "proforma", locale: "fr",
+      orderId: "44444444-4444-4444-8444-444444444444", dossierId: dossier.id,
+    });
+    expect(content.data).toMatchObject({
+      kind: "order_step", step: "proforma", orderId: "44444444-4444-4444-8444-444444444444",
+      dossierId: dossier.id,
+    });
+    // La commande liée est celle du dossier : `row.order.id` est l'id de la
+    // commande client, et le dossier commercial lié porte le même.
+    const mine = [
+      { id: dossier.id, order: { id: "44444444-4444-4444-8444-444444444444" } },
+      { id: "33333333-3333-4333-8333-333333333333", order: null },
+    ];
+    expect(resolveTarget(mine, content.data)).toBe(dossier.id);
+    // Une commande sans dossier lié n'ajoute pas `dossierId` : le tap ne
+    // résout vers aucun dossier.
+    const withoutDossier = orderStepPushContent({
+      reference: "CMD-2026-FICTIF", step: "offer", locale: "fr",
+      orderId: "55555555-5555-4555-8555-555555555555",
+    });
+    expect(withoutDossier.data).not.toHaveProperty("dossierId");
+    expect(resolveTarget(mine, withoutDossier.data)).toBeNull();
   });
 });
