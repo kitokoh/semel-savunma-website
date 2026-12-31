@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { pickLocalized, useI18n } from "@/i18n/I18nProvider";
@@ -26,7 +26,39 @@ type Family = typeof families[number];
 
 // Separate, articulated graphic layers. These are navigation illustrations,
 // never a parts fitment guide or an engineering drawing.
-export function Assembly({ vehicle, highlight }: { vehicle: Vehicle; highlight?: Family }) {
+const Studio = lazy(() => import("./VehicleStudio").catch(()=>({
+  default: ({fallback}:{fallback: React.ReactNode})=><>{fallback}</>,
+})));
+
+export function Assembly({vehicle,highlight,choose,renderer}:{
+  vehicle:Vehicle; highlight?:Family; choose?:(family:Family)=>void; renderer?:"diagram"|"studio";
+}){
+  const {config}=useVehicleDisplay();
+  const {t}=useI18n();
+  const requested=(renderer??config.renderer)==="studio";
+  const anchor=useRef<HTMLDivElement>(null);
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{
+    if(!requested||!anchor.current||!window.WebGL2RenderingContext)return;
+    const io=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting)){setReady(true);io.disconnect()}
+    },{rootMargin:"180px"});
+    io.observe(anchor.current);
+    return ()=>io.disconnect();
+  },[requested]);
+  const fallback=<FlatAssembly vehicle={vehicle} highlight={highlight}/>;
+  if(!requested)return fallback;
+  return <div ref={anchor} className="min-w-0">
+    {ready?<Suspense fallback={fallback}>
+      <Studio key={vehicle.id} vehicle={vehicle} fallback={fallback}
+        selected={highlight ? families.indexOf(highlight) : -1}
+        titles={families.map(f=>t(("cat.cat."+f) as "cat.cat.structure"))}
+        choose={choose?i=>choose(families[i]):undefined}/>
+    </Suspense>:fallback}
+  </div>;
+}
+
+function FlatAssembly({ vehicle, highlight }: { vehicle: Vehicle; highlight?: Family }) {
   const uid = "vx" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const { labels } = useVehicleDisplay();
   const [pinned, setPinned] = useState(false);
@@ -178,19 +210,20 @@ function Parts({ vehicle, family }: {vehicle: Vehicle; family?: Family}) {
 
 export function VehicleExplorer({vehicle,hero=false,onClose}:{vehicle:Vehicle;hero?:boolean;onClose?:()=>void}) {
   const {t} = useI18n();
-  const {labels} = useVehicleDisplay();
+  const {labels,config} = useVehicleDisplay();
+  const immersive = hero && config.renderer==="studio";
   const [family,setFamily] = useState<Family>();
   const Title = hero ? "h1" : "h2";
   return <section aria-label={vehicle.name+" · "+labels[0]} data-explorer={vehicle.id}
-    className="bg-[#0b192a] py-6 text-white md:py-10">
+    className={immersive?"grid min-h-[calc(100svh-7rem)] content-center bg-[#0b192a] py-7 text-white":"bg-[#0b192a] py-6 text-white md:py-10"}>
     <div className="wrap">
-      <div className="grid items-center gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-10">
+      <div className="grid items-center gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8">
         <div>
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono text-xs uppercase tracking-[0.14em] text-cyan-200">{labels[0]}</span>
             {onClose&&<button type="button" className="px-2 py-2 text-xs text-slate-200 hover:text-white hover:underline" onClick={onClose}>{hero?labels[5]:labels[7]} ×</button>}
           </div>
-          <Title dir="ltr" className="mt-2 font-display text-4xl leading-none font-semibold tracking-tight text-white md:text-5xl xl:text-6xl">{vehicle.name}</Title>
+          <Title dir="ltr" className={immersive?"mt-3 font-display text-[clamp(2.8rem,6vw,6.75rem)] leading-[0.98] font-semibold tracking-tighter text-white":"mt-2 font-display text-4xl leading-none font-semibold tracking-tight text-white md:text-5xl xl:text-6xl"}>{vehicle.name}</Title>
           <p className="mt-3 text-sm text-slate-300">{labels[2]}</p>
           <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label={t("cat.family")}>
             {([undefined,...families] as const).map((f,i)=><button type="button" key={f??"all"}
@@ -201,7 +234,7 @@ export function VehicleExplorer({vehicle,hero=false,onClose}:{vehicle:Vehicle;he
           </div>
           {hero && <Link className="mt-5 hidden text-sm text-white underline underline-offset-4 md:inline-block" href="/urunler">{t("hero.cta1")} →</Link>}
         </div>
-        <Assembly vehicle={vehicle} highlight={family}/>
+        <Assembly vehicle={vehicle} highlight={family} choose={setFamily}/>
       </div>
       <Parts key={vehicle.id+(family??"")} vehicle={vehicle} family={family}/>
     </div>

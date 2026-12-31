@@ -42,12 +42,12 @@ const GROUP_LABELS: Record<string, string> = {
 
 
 const viewText = {
-  fr:["Véhicules interactifs","Accueil classique","Vue éclatée","Les deux au choix","Véhicule à la une","Activer aussi sur les pages et catégories sélectionnées","Enregistrer la présentation","Présentation enregistrée","Enregistrement impossible. Réessayez.","Aperçu interactif","Les deux à la suite"],
-  en:["Interactive vehicles","Classic home","Exploded view","Let visitors switch","Featured vehicle","Also enable on selected pages and categories","Save display","Display saved","Could not save. Try again.","Interactive preview","Show both in sequence"],
-  tr:["Etkileşimli araçlar","Klasik ana sayfa","Patlatılmış görünüm","Ziyaretçi seçsin","Öne çıkan araç","Seçilen sayfa ve kategorilerde de etkinleştir","Görünümü kaydet","Görünüm kaydedildi","Kaydedilemedi. Tekrar deneyin.","Etkileşimli önizleme","İkisini alt alta göster"],
-  ru:["Интерактивная техника","Обычная главная","Разнесённый вид","Оба варианта","Главная модель","Включить для выбранных страниц и категорий","Сохранить вид","Вид сохранён","Ошибка. Повторите попытку.","Предпросмотр","Оба друг под другом"],
-  uk:["Інтерактивна техніка","Звичайна головна","Рознесений вигляд","Обидва варіанти","Головна модель","Увімкнути для вибраних сторінок і категорій","Зберегти вигляд","Вигляд збережено","Помилка. Спробуйте ще раз.","Попередній перегляд","Обидва один під одним"],
-  ar:["المركبات التفاعلية","الرئيسية التقليدية","عرض تفكيكي","يختار الزائر","المركبة الرئيسية","التفعيل أيضًا على الصفحات والفئات المحددة","حفظ العرض","تم حفظ العرض","تعذر الحفظ. أعد المحاولة.","معاينة تفاعلية","العرضان بالتتابع"],
+  fr:["Véhicules interactifs","Accueil classique","Vue éclatée","Les deux au choix","Véhicule à la une","Activer aussi sur les pages et catégories sélectionnées","Enregistrer la présentation","Présentation enregistrée","Enregistrement impossible. Réessayez.","Aperçu interactif","Les deux à la suite","Rendu du véhicule"],
+  en:["Interactive vehicles","Classic home","Exploded view","Let visitors switch","Featured vehicle","Also enable on selected pages and categories","Save display","Display saved","Could not save. Try again.","Interactive preview","Show both in sequence","Vehicle rendering"],
+  tr:["Etkileşimli araçlar","Klasik ana sayfa","Patlatılmış görünüm","Ziyaretçi seçsin","Öne çıkan araç","Seçilen sayfa ve kategorilerde de etkinleştir","Görünümü kaydet","Görünüm kaydedildi","Kaydedilemedi. Tekrar deneyin.","Etkileşimli önizleme","İkisini alt alta göster","Araç görünümü"],
+  ru:["Интерактивная техника","Обычная главная","Разнесённый вид","Оба варианта","Главная модель","Включить для выбранных страниц и категорий","Сохранить вид","Вид сохранён","Ошибка. Повторите попытку.","Предпросмотр","Оба друг под другом","Вид техники"],
+  uk:["Інтерактивна техніка","Звичайна головна","Рознесений вигляд","Обидва варіанти","Головна модель","Увімкнути для вибраних сторінок і категорій","Зберегти вигляд","Вигляд збережено","Помилка. Спробуйте ще раз.","Попередній перегляд","Обидва один під одним","Вигляд техніки"],
+  ar:["المركبات التفاعلية","الرئيسية التقليدية","عرض تفكيكي","يختار الزائر","المركبة الرئيسية","التفعيل أيضًا على الصفحات والفئات المحددة","حفظ العرض","تم حفظ العرض","تعذر الحفظ. أعد المحاولة.","معاينة تفاعلية","العرضان بالتتابع","عرض المركبة"],
 };
 
 function VehicleOptions({raw}:{raw?:string}) {
@@ -78,6 +78,14 @@ function VehicleOptions({raw}:{raw?:string}) {
             onClick={()=>change({mode})}
             className="rounded border border-white/20 px-3 py-2 text-sm aria-pressed:border-cyan-200 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950">{modeLabel(mode)}</button>)}
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label={l[11]}>
+          <span className="me-1">{l[11]}</span>
+          {(["diagram","studio"] as const).map(renderer=><button key={renderer} type="button" data-renderer={renderer}
+            className="rounded border border-white/20 px-4 py-2 aria-pressed:bg-cyan-200 aria-pressed:text-slate-950"
+            aria-pressed={(options.renderer??"diagram")===renderer} onClick={()=>change({renderer})}>
+            {renderer==="studio"?"3D":"2D"}
+          </button>)}
+        </div>
         <label className="block text-sm">{l[4]}
           <select value={vehicle.id} onChange={e=>change({featured:e.currentTarget.value as Vehicle["id"]})}
             className="mt-1 block w-full rounded border border-white/25 bg-slate-900 px-3 py-2 text-white">
@@ -99,7 +107,7 @@ function VehicleOptions({raw}:{raw?:string}) {
       </fieldset>
       <div className="min-w-0">
         <p className="mb-2 text-sm text-slate-300">{l[9]} · {vehicle.name}</p>
-        <Assembly key={vehicle.id} vehicle={vehicle}/>
+        <Assembly key={vehicle.id} vehicle={vehicle} renderer={options.renderer??"diagram"}/>
       </div>
     </div>
   </details>;

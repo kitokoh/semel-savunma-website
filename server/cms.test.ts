@@ -270,6 +270,8 @@ describe("vehicle showcase", () => {
       await expect(caller.cms.saveVehicleDisplay({...config,enabled:["leo","leo"]})).rejects.toMatchObject({code:"BAD_REQUEST"});
       await expect(caller.cms.saveVehicleDisplay({...config,featured:"unsafe" as never})).rejects.toMatchObject({code:"BAD_REQUEST"});
       await expect(caller.cms.saveSettings({items:[{key:"showcase.vehicles",value:"{}"}]})).rejects.toMatchObject({code:"BAD_REQUEST"});
+      await expect(caller.cms.saveVehicleDisplay({...config,renderer:"foreign" as never})).rejects.toMatchObject({code:"BAD_REQUEST"});
+      await caller.cms.saveVehicleDisplay({...config,renderer:"studio"});
       await caller.cms.saveVehicleDisplay({ ...config, mode: "stacked" });
       expect(saveSettings).toHaveBeenCalledWith([expect.objectContaining({
         key: "showcase.vehicles", value: JSON.stringify({ ...config, mode: "stacked" }),
