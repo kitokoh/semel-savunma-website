@@ -100,9 +100,8 @@ class _SemelStockAppState extends State<SemelStockApp> {
     try {
       final cache = await CatalogCache.open();
       api.attachCatalogCache(cache);
-      if (await api.hasSession()) {
-        unawaited(api.syncCatalog());
-      }
+      // Identity can resolve before SQLite finishes opening.
+      if (!clientBuild && cache.hasScope) unawaited(api.syncCatalog());
     } catch (_) {
       // Cache indisponible : pas bloquant.
     }
@@ -200,16 +199,23 @@ class _SemelStockAppState extends State<SemelStockApp> {
   }
 
   Future<Map<String, dynamic>?> _identify() async {
+    api.forgetCatalogScope();
     try {
       final account = await api.call('auth.me');
-      if (account is! Map || account['id'] == null) return null;
-      if (clientBuild)
+      if (account is! Map || account['id'] == null) {
+        api.forgetCatalogScope();
+        return null;
+      }
+      if (clientBuild) {
+        api.restoreCatalogScope(account['id'].toString());
         return {'user': Map<String, dynamic>.from(account), 'role': 'client'};
+      }
       try {
         final stock = Map<String, dynamic>.from(
           await api.call('inventory.me') as Map,
         );
         api.identifyOperator(account['id'].toString());
+        unawaited(api.syncCatalog());
         return {...stock, 'user': Map<String, dynamic>.from(account)};
       } catch (e) {
         final detail = e.toString();

@@ -38,7 +38,10 @@ class StockApi {
     return result;
   }
 
-  void identifyOperator(String id) => _operatorId = id;
+  void identifyOperator(String id) {
+    _operatorId = id;
+    restoreCatalogScope(id);
+  }
 
   String get _queueKey {
     if (_operatorId == null || _operatorId!.trim().isEmpty) {
@@ -75,7 +78,36 @@ class StockApi {
 
   /// Attache le cache une fois la base ouverte (l'ouverture est asynchrone,
   /// l'API est construite de façon synchrone au démarrage).
-  void attachCatalogCache(CatalogCache cache) => _catalogCache = cache;
+  String? _catalogAccount;
+  void attachCatalogCache(CatalogCache cache) {
+    _catalogCache = cache;
+    cache.setScope(_scopeOf(_catalogAccount));
+  }
+
+  /// Portée du cache pour la session courante (serveur et compte).
+  ///
+  /// `null` quand la session est inconnue ou fermée : le cache ne répond
+  /// alors rien et n'écrit rien. La portée ne change qu'ici, avec l'identité
+  /// de l'opérateur.
+  CatalogScope? _scopeOf(String? accountId) {
+    final account = accountId?.trim() ?? '';
+    if (account.isEmpty) return null;
+    final scope = CatalogScope.of(baseUrl, account);
+    return scope.isValid ? scope : null;
+  }
+
+  /// Rétablit la portée du cache pour l'opérateur identifié.
+  void restoreCatalogScope(String accountId) {
+    _catalogAccount = accountId;
+    final scope = _scopeOf(accountId);
+    _catalogCache?.setScope(scope);
+  }
+
+  /// Oublie la portée du cache (déconnexion, session expirée).
+  void forgetCatalogScope() {
+    _catalogAccount = null;
+    _catalogCache?.clearScope();
+  }
 
   Future<bool> hasSession() => _storage.containsKey(key: _cookieKey);
 
@@ -91,10 +123,13 @@ class StockApi {
     int offset = 0,
   }) async {
     final cache = _catalogCache;
+    // La portée de la requête est celle de la session qui l'a demandée : la
+    // réponse peut revenir après un changement de compte ou de serveur.
+    final scope = cache?.scope;
     List<dynamic> cached = const [];
     if (cache != null) {
       try {
-        cached = await cache.search(term, limit: limit);
+        cached = await cache.search(term, limit: limit, offset: offset);
       } catch (_) {
         cached = const [];
       }
@@ -104,7 +139,8 @@ class StockApi {
         'inventory.products',
         input: {'term': term, 'limit': limit, 'offset': offset},
       ) as List;
-      if (cache != null && remote.isNotEmpty) {
+      if (scope != cache?.scope) return const [];
+      if (cache != null && scope != null && remote.isNotEmpty) {
         unawaited(
           cache
               .upsertAll(
@@ -112,13 +148,15 @@ class StockApi {
                     .whereType<Map>()
                     .map((m) => Map<String, dynamic>.from(m))
                     .toList(growable: false),
+                scope: scope,
               )
               .catchError((Object _) {}),
         );
       }
       return remote;
     } catch (e) {
-      if (cached.isNotEmpty) return cached;
+      if (e is AccessDenied) rethrow;
+      if (scope == cache?.scope && cached.isNotEmpty) return cached;
       rethrow;
     }
   }
@@ -128,9 +166,11 @@ class StockApi {
   /// Retourne le produit correspondant exactement, ou `null`.
   Future<Map<String, dynamic>?> resolveProductCode(String identifier) async {
     final cache = _catalogCache;
+    final scope = cache?.scope;
     if (cache != null) {
       try {
         final hit = await cache.findByCode(identifier);
+        if (scope != cache.scope) return null;
         if (hit != null) return hit;
       } catch (_) {
         // Cache illisible : on tente le réseau.
@@ -140,6 +180,7 @@ class StockApi {
       'inventory.products',
       input: {'term': identifier, 'limit': 50, 'offset': 0},
     ) as List;
+    if (scope != cache?.scope) return null;
     final target = identifier.trim().toLowerCase();
     final matches = result
         .map((raw) => Map<String, dynamic>.from(raw as Map))
@@ -158,8 +199,10 @@ class StockApi {
         })
         .toList();
     if (matches.length == 1) {
-      if (cache != null) {
-        unawaited(cache.upsertAll(matches).catchError((Object _) {}));
+      if (cache != null && scope != null) {
+        unawaited(
+          cache.upsertAll(matches, scope: scope).catchError((Object _) {}),
+        );
       }
       return matches.first;
     }
@@ -170,9 +213,13 @@ class StockApi {
   ///
   /// Parcourt `inventory.products` par pages et remplit le cache. Retourne le
   /// nombre de produits écrits. Ne lève pas : retourne `0` en cas d'échec.
-  Future<int> syncCatalog({int pageSize = 200, int maxPages = 50}) async {
+  Future<int> syncCatalog({int pageSize = 100, int maxPages = 1000}) async {
+    // inventory.products accepts at most 100 rows; the previous 200 was rejected.
+    pageSize = pageSize.clamp(1, 100);
+    var complete = false;
     final cache = _catalogCache;
-    if (cache == null) return 0;
+    final scope = cache?.scope;
+    if (cache == null || scope == null) return 0;
     var written = 0;
     try {
       for (var page = 0; page < maxPages; page++) {
@@ -180,17 +227,21 @@ class StockApi {
           'inventory.products',
           input: {'term': '', 'limit': pageSize, 'offset': page * pageSize},
         ) as List;
+        if (cache.scope != scope) return 0;
+        complete = rows.length < pageSize;
         if (rows.isEmpty) break;
         final products = rows
             .whereType<Map>()
             .map((m) => Map<String, dynamic>.from(m))
             .toList(growable: false);
-        await cache.upsertAll(products);
+        await cache.upsertAll(products, scope: scope);
         written += products.length;
-        if (rows.length < pageSize) break;
+        if (cache.scope != scope) return 0;
+        if (complete) break;
       }
+      if (!complete || cache.scope != scope) return written;
       await cache.markSynced();
-      await cache.purgeInactive();
+      if (cache.scope == scope) await cache.purgeInactive();
     } catch (_) {
       // Le cache reste utilisable avec ce qui a déjà été écrit.
     }
@@ -488,6 +539,7 @@ class StockApi {
 
   Future<void> logout() => _serialized(() async {
     _operatorId = null;
+    forgetCatalogScope();
     try {
       await call('auth.logout', mutation: true);
     } catch (_) {}
