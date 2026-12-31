@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, type UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { parse } from "dotenv";
@@ -33,9 +33,36 @@ function readEnvFile(): Record<string, string> {
 const fileEnv = readEnvFile();
 const WEB_PORT = Number(fileEnv.PORT ?? process.env.PORT ?? 3000);
 const API_PORT = Number(fileEnv.API_PORT ?? process.env.API_PORT ?? 3001);
-const apiProxy = { target: `http://localhost:${API_PORT}`, changeOrigin: true };
+// A local reviewer can run the last verified commit alongside a developer's API.
+// This opt-in file is ignored by Git. Never forward a cookie to a URL from it.
+async function reviewApi() {
+  try {
+    const local = parse(readFileSync(path.resolve(import.meta.dirname, "client/.env.development.local"), "utf8"));
+    const port = Number(local.SEMEL_REVIEW_API_PORT);
+    const sha = local.SEMEL_REVIEW_API_SHA ?? "";
+    if (!Number.isInteger(port) || port < 1024 || port > 65535 || port === WEB_PORT || !/^[a-f0-9]{40}$/.test(sha)) return;
+    const target = `http://127.0.0.1:${port}`;
+    const response = await fetch(target + "/api/health", {
+      signal: AbortSignal.timeout(6000), redirect: "error",
+    });
+    if (!response.ok) return;
+    const health = await response.json();
+    const app = `local-${sha.slice(0, 8)}`;
+    if (health?.ok === true && health.db?.status === "ok" && health.db?.applied === health.db?.expected &&
+        health.version?.commit === sha && health.version?.app === app) return { target, sha, app };
+  } catch {
+    // A fresh checkout or a finished review uses the configured development API.
+  }
+}
 
-export default defineConfig({
+export default defineConfig(async ({ command, mode, isPreview }): Promise<UserConfig> => {
+  const review = command === "serve" && mode === "development" && !isPreview ? await reviewApi() : undefined;
+  const apiProxy = { target: review?.target ?? `http://localhost:${API_PORT}`, changeOrigin: true };
+  return {
+  define: review ? {
+    "import.meta.env.VITE_APP_VERSION": JSON.stringify(review.app),
+    "import.meta.env.VITE_COMMIT_SHA": JSON.stringify(review.sha),
+  } : undefined,
   base: "/",
   // Tailwind v4 runs as a Vite plugin (no tailwind.config / postcss / autoprefixer);
   // it auto-detects content, theme tokens live in client/src/index.css (@theme).
@@ -142,4 +169,5 @@ export default defineConfig({
       },
     },
   },
+  };
 });
