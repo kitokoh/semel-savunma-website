@@ -225,9 +225,11 @@ jobs:
                                 "--low-level-retries", "1", "--timeout", "5s")
                   objects = run("rclone", "lsf", remote, "--files-only", "--max-depth", "1", "--retries", "1",
                                 "--low-level-retries", "1", "--timeout", "5s")
-                  detail = result.stderr.lower()
+                  detail = (direct.stderr if direct.returncode else result.stderr).lower()
                   codes = [
-                      ("limit", rb"cap exceeded|cap_exceeded|exceeded.*cap|quota|limit reached|billing|payment required"),
+                      ("limit", rb"cap exceeded|cap_exceeded|cap reached|download_cap|transaction_cap|usage_cap|cap limit|daily cap|caps exceeded|too many requests|429|403 forbidden: cap|exceeded.*cap|quota|limit reached|billing|payment required"),
+                      ("range", rb"416|range not satisfiable"),
+                      ("suspended", rb"suspended|disabled"),
                       ("auth", rb"unauthorized|auth_token|forbidden|\b40[13]\b"),
                       ("missingconfig", rb"config file does not exist|config file not found|unable to open config file"),
                       ("missingkey", rb"no key found|no keys found|wrong password"),
