@@ -636,7 +636,7 @@ export default function AdminCommercialFlow() {
                             </select>
                             {line.fulfillmentPath === "stock" && line.shippedQuantity < line.quantity && (
                               <button type="button" className="btn btn--ghost btn--sm"
-                                disabled={allocateStock.isPending || dossier.order?.status === "cancelled"}
+                                aria-busy={allocateStock.isPending} disabled={allocateStock.isPending || dossier.order?.status === "cancelled"}
                                 onClick={() => allocateStock.mutate({ lineId: line.id, quantity: line.quantity - line.shippedQuantity })}>
                                 {t("cf.allocateStock")}
                               </button>
@@ -770,7 +770,7 @@ export default function AdminCommercialFlow() {
                           placeholder="2 × 60 × 40 × 30 cm" value={shipment.dimensions} onChange={e=>setShipment({...shipment,dimensions:e.target.value})}/>
                       </label>
                       {signingOptions(false,"packing")}
-                      <button type="submit" className="btn btn--primary btn--sm" disabled={createShipment.isPending||!selected.length||!marksFor("packing")}>
+                      <button type="submit" className="btn btn--primary btn--sm" aria-busy={createShipment.isPending} disabled={createShipment.isPending||!selected.length||!marksFor("packing")}>
                         {copy.ship}
                       </button>
                     </form>
@@ -790,7 +790,7 @@ export default function AdminCommercialFlow() {
                           </>}
                           {s.status !== "delivered" && (
                             <button type="button" className="btn btn--ghost btn--sm"
-                              disabled={markDelivered.isPending || dossier.order?.status === "cancelled" || s.status === "cancelled"}
+                              aria-busy={markDelivered.isPending} disabled={markDelivered.isPending || dossier.order?.status === "cancelled" || s.status === "cancelled"}
                               onClick={() => markDelivered.mutate({ shipmentId: s.id, proofReference: shipment.proofReference || null })}>
                               {t("cf.markDelivered")}
                             </button>
