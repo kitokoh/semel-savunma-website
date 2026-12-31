@@ -218,10 +218,17 @@ jobs:
                       continue
                   direct = run("rclone", "cat", remote+"/config", "--count", "1", "--retries", "1",
                                "--low-level-retries", "1", "--timeout", "5s")
-                  detail = (direct.stderr + b"\n" + result.stderr).lower()
+                  listing = run("rclone", "lsf", remote+"/keys/", "--max-depth", "1", "--retries", "1",
+                                "--low-level-retries", "1", "--timeout", "5s")
+                  objects = run("rclone", "lsf", remote, "--files-only", "--max-depth", "1", "--retries", "1",
+                                "--low-level-retries", "1", "--timeout", "5s")
+                  detail = (direct.stderr + b"\n" + listing.stderr + b"\n" + objects.stderr + b"\n" + result.stderr).lower()
                   codes = [
                       ("limit", rb"cap exceeded|cap_exceeded|exceeded.*cap|quota|limit reached|billing|payment required"),
                       ("auth", rb"unauthorized|auth_token|forbidden|\b40[13]\b"),
+                      ("missingconfig", rb"config file does not exist|config file not found|unable to open config file"),
+                      ("missingkey", rb"no key found|no keys found|wrong password"),
+                      ("missingrepo", rb"repository does not exist|no repository"),
                       ("absent", rb"not found|does not exist|\b404\b"),
                       ("network", rb"dns|lookup |timeout|reset by peer|handshake|certificate"),
                       ("unavailable", rb"service unavailable|server error|\b50[0234]\b"),
@@ -231,7 +238,18 @@ jobs:
                       ("transport", rb"unable to start|broken pipe|bad response|protocol error|connection refused"),
                   ]
                   why = next((key for key, pattern in codes if re.search(pattern, detail)), "unknown")
-                  return dataset + ("direct" if direct.returncode else "restic") + why
+                  kind = "direct" if direct.returncode or len(direct.stdout) != 1 else "restic"
+                  keys = "nolisting" if listing.returncode else ("haskeys" if listing.stdout.strip() else "nokeys")
+                  cfg = "listfail" if objects.returncode else ("listed" if b"config" in objects.stdout.splitlines() else "unlisted")
+                  # Compare Restic's native B2 transport, using the same scoped key only for this child.
+                  import configparser
+                  settings = configparser.ConfigParser(interpolation=None)
+                  settings.read(root / "rclone.conf")
+                  env.update(B2_ACCOUNT_ID=settings["semel-b2"]["account"], B2_ACCOUNT_KEY=settings["semel-b2"]["key"])
+                  native = run("restic", "--no-cache", "-r", "b2:"+bucket+":"+dataset, "cat", "config")
+                  native_code = next((key for key, pattern in codes if re.search(pattern, native.stderr.lower())), "unknown")
+                  mode = "nativeok" if not native.returncode else "native"+native_code
+                  return dataset + kind + why + keys + cfg + mode
               return "readable"
 
           try:
