@@ -7,6 +7,7 @@ import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { currentTariff, missingQuotePrices, quoteAmount, quoteSummary } from "@/lib/quoteLines";
+import OperationsHelp from "./OperationsHelp";
 
 const FILTERS = ["all", "new", "read", "quoted", "closed"] as const;
 
@@ -106,6 +107,7 @@ export default function AdminQuotes() {
 
   return (
     <AdminShell>
+      <OperationsHelp id="quotes" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <input
           type="search"
