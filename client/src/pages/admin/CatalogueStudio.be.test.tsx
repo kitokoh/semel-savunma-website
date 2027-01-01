@@ -80,7 +80,7 @@ vi.mock("react", async () => {
 
 vi.mock("lucide-react", () => {
   const icon = () => null;
-  return { Camera: icon, Printer: icon, ScanLine: icon, Sparkles: icon, Upload: icon, X: icon };
+  return { Camera: icon, Film: icon, Video: icon, Printer: icon, ScanLine: icon, Sparkles: icon, Upload: icon, X: icon };
 });
 
 vi.mock("@/components/MagnifiedPhoto", () => ({
@@ -268,6 +268,11 @@ describe("atelier photo — validation humaine (#148)", () => {
     expect(nameInputs.length).toBeGreaterThanOrEqual(3);
     // Aucune valeur inventée : les noms sont vides et attendus de l'admin.
     expect(nameInputs.every(node => node.props.value === "")).toBe(true);
+    const descriptions=current().filter(node=>node.type==="textarea");
+    expect(descriptions).toHaveLength(6);
+    expect(descriptions.every(node=>node.props.value==="")).toBe(true);
+    const videos=current().filter(node=>node.type==="input" && String(node.props.accept).includes("video/mp4"));
+    expect(videos.map(node=>node.props.capture)).toEqual(["environment",undefined]);
     expect(() => button(current(), "Publier")).toThrow();
     expect(mock.publish).not.toHaveBeenCalled();
   });

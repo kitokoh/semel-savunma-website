@@ -12,10 +12,13 @@ import { invalidateSitemapCache } from "./seo";
 import { uniformiserVisuel } from "./visuel-service";
 import { FAMILY_VISUALS, familyVisualKey, isFamilyVisual } from "../shared/catalogue-visuals";
 import { displayPhoto } from "./catalogue-photos";
+import { canActivateProduct } from "../shared/product-translations";
 
 const provider="catalogue.openai" as const;
 const template=z.enum(["semel","compact","technical"]);
-const item=nameFields.extend({ nsn, id:z.uuid().nullable(), category:families });
+const spec=z.string().trim().max(2000).optional();
+const descriptions=z.object({specTr:spec,specFr:spec,specAr:spec,specEn:spec,specUk:spec,specRu:spec});
+const item=nameFields.extend({ nsn, id:z.uuid().nullable(), category:families, ...descriptions.shape });
 const photoRequest=z.object({image:photo,items:z.array(item).min(1).max(2),approved:z.literal(true)})
   .refine(x=>new Set(x.items.map(i=>i.nsn)).size===x.items.length);
 const fail=():never=>{throw new TRPCError({code:"CONFLICT",message:"REVIEW_CATALOGUE"})};
@@ -52,7 +55,7 @@ export async function publishStudioPhoto(input:z.infer<typeof photoRequest>, act
   const plans=input.items.map((part,index)=>{
     const matches=rows[index].matches;
     const existing=matches.find(p=>p.id===part.id&&p.available);
-    if(part.id ? !existing : matches.length || !part.nameTr || !part.nameFr || !part.nameAr) fail();
+    if(part.id ? !existing : matches.length || !part.nameTr || !part.nameFr || !part.nameAr || !canActivateProduct(part)) fail();
     const code=existing?.code??numbers(part.nsn);
     const folder="produit-"+(existing?.stockCode??code);
     const filename="semel-"+numbers(part.nsn)+"-"+hash.slice(0,12)+"."+decoded.ext;
@@ -84,7 +87,7 @@ export async function publishStudioPhoto(input:z.infer<typeof photoRequest>, act
             ...(existing ? (existing.hasStoredPhoto ? [] : [d.update(products).set({imageKey:url,updatedAt:new Date()})
               .where(and(eq(products.id,productId),eq(products.active,true),or(sql`nullif(btrim(${products.imageKey}),'') is null`, inArray(products.imageKey,FAMILY_VISUALS.map(f=>familyVisualKey(f)!)))))])
               : [d.insert(products).values({id:productId,code,nsn:part.nsn,category:part.category,
-                ...names,imageKey:url,platform:"Diğer Ürünler",categorySlugs:["diger-urunler"],active:true})])
+                ...names,...descriptions.parse(part),imageKey:url,platform:"Diğer Ürünler",categorySlugs:["diger-urunler"],active:true})])
           ];
         })
       ] as const);

@@ -1,4 +1,6 @@
 import { MagnifiedPhoto } from "@/components/MagnifiedPhoto";
+import { DownloadOriginal, FrameAdjustments, VideoFrame } from "./StudioMedia";
+import { canActivateProduct } from "../../../../shared/product-translations";
 import {useEffect,useRef,useState} from "react";
 import {Camera,Printer,ScanLine,Sparkles,Upload,X} from "lucide-react";
 import {trpc} from "@/_core/trpc";
@@ -16,7 +18,8 @@ const messages = {
 
 const names=["nameTr","nameFr","nameEn","nameAr","nameRu","nameUk"] as const;
 const families=["hydraulique","mecanique","electromecanique","transmission","structure","logiciel"] as const;
-const fresh=()=>({nameTr:"",nameFr:"",nameEn:"",nameAr:"",nameRu:"",nameUk:"",category:"mecanique" as typeof families[number]});
+const specs=["specTr","specFr","specEn","specAr","specRu","specUk"] as const;
+const fresh=()=>({nameTr:"",nameFr:"",nameEn:"",nameAr:"",nameRu:"",nameUk:"",specTr:"",specFr:"",specEn:"",specAr:"",specRu:"",specUk:"",category:"mecanique" as typeof families[number]});
 const clean=(s:string)=>s.trim().replace(/^(\d{4})(\d{2})(\d{3})(\d{4})$/,"$1-$2-$3-$4");
 const pattern=/^\d{4}-\d{2}-\d{3}-\d{4}$/;
 const btn="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-white/25 bg-white/5 px-3 py-2 text-sm font-medium hover:bg-white/15 disabled:opacity-45";
@@ -24,6 +27,15 @@ const primary=btn+" !bg-blue-600 hover:!bg-blue-500";
 const field="block w-full rounded-md border border-white/20 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-sky-400";
 const api=trpc.catalogueStudio;
 type Mode="photo"|"label";
+
+const labelCopy={
+ fr:["Options d’impression","Lot","N° de série","Emplacement","Code-barres","Contenu QR","Marge","Largeur","Hauteur","Renseignez seulement les données vérifiées. Laissez les dimensions vides pour utiliser le modèle."],
+ en:["Print options","Lot","Serial number","Location","Barcode","QR content","Margin","Width","Height","Enter verified data only. Leave dimensions empty to use the template."],
+ tr:["Baskı seçenekleri","Parti","Seri numarası","Konum","Barkod","QR içeriği","Kenar boşluğu","Genişlik","Yükseklik","Yalnızca doğrulanmış verileri girin. Şablonu kullanmak için ölçüleri boş bırakın."],
+ ar:["خيارات الطباعة","الدفعة","الرقم التسلسلي","الموقع","الرمز الشريطي","محتوى QR","الهامش","العرض","الارتفاع","أدخل المعلومات المؤكدة فقط. اترك الأبعاد فارغة لاستخدام القالب."],
+ ru:["Параметры печати","Партия","Серийный номер","Место хранения","Штрихкод","Содержимое QR","Отступ","Ширина","Высота","Указывайте только проверенные данные. Для размеров шаблона оставьте поля пустыми."],
+ uk:["Параметри друку","Партія","Серійний номер","Місце зберігання","Штрихкод","Вміст QR","Поле","Ширина","Висота","Вводьте лише перевірені дані. Щоб використати розміри шаблону, залиште поля порожніми."],
+} as const;
 
 // Messages d'échec de l'atelier photo, dans les trois langues de travail.
 const failCopy={
@@ -85,7 +97,8 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
  const groups=valid?info.data:byText&&term===ref1.trim()&&search.data?[{nsn:term,matches:search.data}]:undefined;
  const choices=groups?.map((g,i)=>g.matches.length===1&&g.matches[0].available?g.matches[0]:g.matches.find(r=>r.id===selected[i]&&r.available));
  const picked=choices?.[0];
- const ready=!!groups?.length&&groups.every((g,i)=>g.matches.length?!!choices?.[i]:!!draft[i].nameTr.trim()&&!!draft[i].nameFr.trim()&&!!draft[i].nameAr.trim());
+ const [sourceVersion,resetSource]=useState(0);
+ const ready=!!groups?.length&&groups.every((g,i)=>g.matches.length?!!choices?.[i]:!!draft[i].nameTr.trim()&&!!draft[i].nameFr.trim()&&!!draft[i].nameAr.trim()&&canActivateProduct({...draft[i],nsn:g.nsn}));
  function invalidate(clearNames=true){
    setApproved(false);setEdited("");setDone([]);setError("");setSuccess("");setLabel(null);
    if(clearNames){setSelected([]);setDraft([fresh(),fresh()])}
@@ -105,7 +118,10 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
    if(!["image/png","image/jpeg","image/webp"].includes(f.type)||!f.size||f.size>8388608)throw Error();
    const image=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onerror=reject;r.onload=()=>resolve(String(r.result));r.readAsDataURL(f)});
    const check=new Image();check.src=image;await check.decode();
-   invalidate();setOriginal(image);
+   chooseImage(image);
+ }
+ function chooseImage(image:string){
+   invalidate(false);setOriginal(image);resetSource(n=>n+1);
  }
  async function prepare(kind:"ai"|"local"){
    const response=await preview.mutateAsync({image:original,codes,labels:mark,mode:kind});
@@ -136,6 +152,10 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
     marginMm:opt.marginMm===""?undefined:Number(opt.marginMm),
     sizeMm:opt.widthMm!==""&&opt.heightMm!==""?{width:Number(opt.widthMm),height:Number(opt.heightMm)}:undefined});
  }
+ const fields=labelCopy[locale];
+ const within=(s:string,min:number,max:number)=>/^\d+$/.test(s)&&Number(s)>=min&&Number(s)<=max;
+ const dimensionsOk=(!opt.marginMm||within(opt.marginMm,0,10))&&
+   ((!opt.widthMm&&!opt.heightMm)||(within(opt.widthMm,20,300)&&within(opt.heightMm,20,300)));
  const codesOk=!label||labelCodesFit(label);
  const codeHint={
    fr:"Code illisible à cette taille. Agrandissez l’étiquette ou raccourcissez le code. Le Code 128 exige des caractères ASCII imprimables.",
@@ -163,17 +183,18 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
        </select></label>}
    </div>
    {!isPhoto&&<details className="rounded-lg border border-white/15 bg-black/10 p-3">
-     <summary className="cursor-pointer text-sky-200">Champs optionnels · lot, série, emplacement, code-barres, QR, marge, dimensions</summary>
+     <summary className="cursor-pointer text-sky-200">{fields[0]} · {fields[1]}, {fields[2]}, {fields[4]}, QR</summary>
      <div className="mt-3 grid gap-2 sm:grid-cols-3">
-       {([["lot","Lot"],["serial","N° de série"],["location","Emplacement"],["barcode","Code-barres (Code 128)"],["qr","Contenu QR"],["marginMm","Marge (mm)"],["widthMm","Largeur perso. (mm)"],["heightMm","Hauteur perso. (mm)"]] as const).map(([k,label])=>
-         <label key={k} className="space-y-1 text-xs text-white/70">{label}
-           <input className={field} dir="ltr" value={opt[k]} maxLength={k==="qr"?300:90}
+       {(["lot","serial","location","barcode","qr","marginMm","widthMm","heightMm"] as const).map((k,i)=>
+         <label key={k} className="space-y-1 text-xs text-white/70">{fields[i+1]}{i>=5?" (mm)":i===3?" (Code 128)":""}
+           <input className={field} dir="auto" value={opt[k]} maxLength={k==="qr"?300:k==="barcode"?90:i>=5?3:60}
              inputMode={k==="marginMm"||k==="widthMm"||k==="heightMm"?"numeric":undefined}
              onChange={e=>{setOpt(v=>({...v,[k]:e.target.value}));setLabel(null)}}/>
          </label>)}
      </div>
-     <p className="mt-2 text-xs text-white/55">Ces champs restent vides s'ils ne sont pas connus : aucune valeur n'est inventée. Dimensions perso. vides = gabarit du modèle (20–300 mm).</p>
+     <p className="mt-2 text-xs text-white/65">{fields[9]}</p>
    </details>}
+   {!isPhoto&&!dimensionsOk&&<p role="alert" className="text-amber-200">{fields[7]} × {fields[8]} · 20–300 mm · {fields[6]} · 0–10 mm</p>}
    {isPhoto&&ref1&&!valid&&<p className="text-amber-200">{m[25]}</p>}
    {((valid&&info.isFetching)||(byText&&search.isFetching))&&<p>{m[32]}…</p>}
    {((valid&&info.error)||(byText&&search.error))&&<p role="alert">{deniedError((valid?info.error:search.error))?copy.permission:m[24]}</p>}
@@ -196,6 +217,17 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
           {names.map(k=><input key={k} className={field} value={draft[i][k]} maxLength={160} dir="auto"
             aria-label={m[26]+" "+k.slice(-2)} placeholder={m[26]+" · "+k.slice(-2).toUpperCase()+(["nameTr","nameFr","nameAr"].includes(k)?" *":"")}
             onChange={e=>{const value=e.target.value;setDraft(old=>old.map((d,j)=>i===j?{...d,[k]:value}:d));setApproved(false)}}/>)}
+          <p className="sm:col-span-2 text-sky-100">{{
+            fr:"Renseignez la description dans au moins une langue où le nom est complet.",
+            tr:"Adın girildiği en az bir dilde açıklama ekleyin.",
+            en:"Add a description in at least one language with a completed product name.",
+            ar:"أضف وصفًا بلغة واحدة على الأقل أدخلت بها اسم المنتج.",
+            ru:"Добавьте описание хотя бы на одном языке с заполненным названием.",
+            uk:"Додайте опис хоча б однією мовою із заповненою назвою.",
+          }[locale]}</p>
+          {specs.map(k=><textarea key={k} className={field} rows={2} value={draft[i][k]} maxLength={2000} dir="auto"
+            aria-label={t("adm.spec")+" "+k.slice(-2)} placeholder={t("adm.spec")+" · "+k.slice(-2).toUpperCase()}
+            onChange={e=>{const value=e.target.value;setDraft(old=>old.map((d,j)=>i===j?{...d,[k]:value}:d));setApproved(false)}}/>)}
         </div>}
    </div>)}
    {isPhoto?<>{!done.length&&<>
@@ -206,12 +238,14 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
           capture={capture?"environment":undefined} onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void run(()=>file(f))}}/>
        </label>)}
        <small className="text-white/65">JPEG · PNG · WebP · 8 MiB</small>
+       <VideoFrame key={sourceVersion} onPicking={()=>{invalidate(false);setOriginal("")}} onSelect={chooseImage}/>
      </div>
      {original&&<>
        <div className="grid gap-3 sm:grid-cols-2">{[original,edited].map((src,i)=>src&&<figure key={i}>
          <figcaption className="mb-2 text-white/70">{m[8+i]}</figcaption>
          <MagnifiedPhoto className="max-h-80 w-full rounded-md bg-black/15 object-contain" src={src} alt={m[8+i]}/>
        </figure>)}</div>
+       <FrameAdjustments key={sourceVersion} original={original} onChange={image=>{setApproved(false);setEdited(image)}}/>
        <label className="flex items-center gap-2"><input type="checkbox" checked={mark} onChange={e=>{invalidate(false);setMark(e.target.checked)}}/>{m[22]}</label>
        <p className="text-xs text-sky-100">{m[21]}</p>
        <div className="flex flex-wrap gap-2">
@@ -226,14 +260,15 @@ function Studio({mode,close}:{mode:Mode;close:()=>void}){
      </>}
     </>}
     {done.length>0&&<div className="flex flex-wrap items-center gap-3 text-emerald-300">{m[27]}
+      {original&&<DownloadOriginal original={original}/>}
       {done.map(code=><a className="underline" key={code} href={`/${locale}/urun/${encodeURIComponent(code)}`} target="_blank" rel="noopener">{code} ↗</a>)}
       <button className={btn} onClick={()=>{invalidate();setOriginal("");setRef1("");setRef2("")}}>{m[29]}</button></div>}
    </>:<>
     <div className="flex flex-wrap gap-2">
-      <button className={primary} disabled={!picked} onClick={()=>void run(()=>design(false))}>{m[2]}</button>
+      <button className={primary} disabled={!picked||!dimensionsOk} onClick={()=>void run(()=>design(false))}>{m[2]}</button>
       <input aria-label={m[18]} className={field+" min-w-40 flex-1"} value={prompt} maxLength={300} placeholder={m[36]}
         onChange={e=>{setPrompt(e.target.value);setLabel(null);const match=e.target.value.match(/\b(?:\d{4}-\d{2}-\d{3}-\d{4}|\d{13})\b/);if(match&&clean(match[0])!==clean(ref1)){invalidate();setRef1(match[0])}}}/>
-      <button className={btn} disabled={!picked||prompt.trim().length<2||!status.data?.configured}
+      <button className={btn} disabled={!picked||!dimensionsOk||prompt.trim().length<2||!status.data?.configured}
         onClick={()=>void run(()=>design(true))}><Sparkles size={16}/>{m[18]}</button>
     </div>
     {!codesOk&&<p role="alert" className="rounded-lg bg-amber-100 p-3 text-amber-950">{codeHint}</p>}

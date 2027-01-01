@@ -54,4 +54,3 @@ it.skipIf(process.env.SEMEL_AU_TEST !== "1")(
     expect((await getPublicPricesByProductIds([other.id], input.validFrom)).get(other.id)?.currency).toBe("USD");
   },
 );
-

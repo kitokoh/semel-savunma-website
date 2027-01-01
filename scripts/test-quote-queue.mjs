@@ -215,14 +215,16 @@ const studio = catalogueStudio.createCaller({user:operator,c:{},db:{}});
 const [primary] = await query(`INSERT INTO products (code,nsn,name_tr,name_ar,name_fr,category,platform,image_key)
   VALUES ('QA-KEEP','9999-01-888-9998','örnek','ب','test','mecanique','QA','/keep.jpg') RETURNING id`);
 const existing = {id:primary.id,nsn:'9999-01-888-9998',category:'mecanique',nameTr:'',nameAr:'',nameEn:'',nameFr:'',nameRu:'',nameUk:''};
-const fresh = {...existing,id:null,nsn:'9999-01-888-9999',nameTr:'test2',nameFr:'test2',nameAr:'ب'};
+const fresh = {...existing,id:null,nsn:'9999-01-888-9999',nameTr:'test2',nameFr:'test2',nameAr:'ب',specFr:'Description de recette'};
 const image = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNg+M/wHwAEAQH/69f9WQAAAABJRU5ErkJggg==";
 const request = {image,approved:true,items:[existing,fresh]};
 assert.equal((await studio.findProduct("QA-KEEP"))[0].id,existing.id);
 await assert.rejects(studio.publish({...request,approved:false}));
+await assert.rejects(studio.publish({...request,items:[existing,{...fresh,specFr:"  "}]}));
 await assert.rejects(studio.publish({...request,items:[{...fresh,nsn:existing.nsn},fresh]}));
 assert.equal((await studio.lookup([fresh.nsn]))[0].matches.length,0);
 assert.equal((await studio.publish(request)).added,2);
+assert.equal((await query("SELECT spec_fr FROM products WHERE nsn='9999-01-888-9999'"))[0].spec_fr,fresh.specFr);
 const [one,two] = await studio.lookup([existing.nsn, fresh.nsn]);
 assert.equal(one.matches[0].imageKey,'/keep.jpg');
 assert.equal(one.matches[0].nameTr,'örnek');
