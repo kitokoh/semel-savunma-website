@@ -1,7 +1,18 @@
 import { describe, expect, test } from "vitest";
-import { priceReferenceLabel, priceSearchTerm } from "./price-term";
+import { priceReferenceLabel, priceSearchState, priceSearchTerm } from "./price-term";
 
 describe("terme de recherche du sélecteur de tarif", () => {
+  test("la saisie stable déclenche la recherche même si le format change", () => {
+    expect(priceSearchState("2530010233904", "2530010233904")).toEqual({
+      queryTerm: "2530-01-023-3904", settled: true,
+    });
+    expect(priceSearchState("2530010233904", "25300102").settled).toBe(false);
+    expect(priceSearchState(" 2530-01-02 ", "2530-01-02").settled).toBe(true);
+    expect(priceSearchState("12253620", "12253620").queryTerm).toBe("12253620");
+    expect(priceSearchState("", "12253620").settled).toBe(false);
+    expect(priceSearchState("", "")).toEqual({ queryTerm: "", settled: true });
+  });
+
   test("un NSN tapé sans tirets prend la forme groupée du catalogue", () => {
     expect(priceSearchTerm("2530014127788")).toBe("2530-01-412-7788");
   });

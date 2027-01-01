@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
-import { priceReferenceLabel, priceSearchTerm } from "../../../shared/price-term";
+import { priceReferenceLabel, priceSearchState } from "../../../shared/price-term";
 
 /**
  * Éditeur de tarif partagé entre la page Prix et le détail produit du
@@ -107,17 +107,18 @@ export function PriceProductPicker({
     return () => window.clearTimeout(id);
   }, [term]);
 
-  const queryTerm = priceSearchTerm(debounced);
+  const { queryTerm, settled } = priceSearchState(term, debounced);
   // Requête différée : `enabled` reste faux tant que la saisie n'est pas
   // stabilisée. `priceSearch` cherche dans les fiches du catalogue (code, code
   // stock, NSN, P/N, désignation) et non dans les tarifs existants : une pièce
   // jamais tarifée est donc proposée. Le serveur borne à 8 lignes.
   const suggestions = trpc.priceSearch.search.useQuery(
     { term: queryTerm || undefined },
-    { enabled: open && queryTerm === debounced, staleTime: 15_000 },
+    { enabled: open && settled, staleTime: 15_000 },
   );
 
   const rows: PriceProduct[] = useMemo(() => {
+    if (!settled) return [];
     if (recentProducts?.length && !queryTerm) return recentProducts;
     return (suggestions.data ?? []).slice(0, 8).map((row) => ({
       id: row.id,
@@ -129,7 +130,7 @@ export function PriceProductPicker({
       category: row.category ?? null,
       active: row.active ?? true,
     }));
-  }, [queryTerm, recentProducts, suggestions.data]);
+  }, [queryTerm, recentProducts, settled, suggestions.data]);
 
   return (
     <div className="sm:col-span-2 lg:col-span-6">
@@ -159,9 +160,9 @@ export function PriceProductPicker({
           <p className="border-b border-paper/10 px-3 py-2 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/45" role="status" aria-live="polite">
             {queryTerm ? t("adm.priceResults") : t("adm.priceRecent")}
           </p>
-          {suggestions.isLoading && <p className="px-3 py-2 text-sm text-paper/50">{t("adm.loading")}</p>}
-          {suggestions.isError && <p role="alert" className="px-3 py-2 text-sm text-red-300">{suggestions.error.message}</p>}
-          {!suggestions.isLoading && !suggestions.isError && rows.length === 0 && (
+          {(!settled || suggestions.isLoading) && <p className="px-3 py-2 text-sm text-paper/50">{t("adm.loading")}</p>}
+          {settled && suggestions.isError && <p role="alert" className="px-3 py-2 text-sm text-red-300">{suggestions.error.message}</p>}
+          {settled && !suggestions.isLoading && !suggestions.isError && rows.length === 0 && (
             <p className="px-3 py-2 text-sm text-paper/45">{t("adm.priceNoResults")}</p>
           )}
           {rows.length > 0 && (
