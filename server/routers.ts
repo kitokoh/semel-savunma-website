@@ -1059,7 +1059,7 @@ const commercialPricesRouter = router({
 
 const quotesRouter = router({
   /** Public: stores the request, then really tries to e-mail the sales desk. */
-  submit: publicProcedure.input(quoteInput).mutation(async ({ input }) => {
+  submit: publicProcedure.input(quoteInput).mutation(async ({ ctx, input }) => {
     const recent = await q.recentQuoteCount(input.email, 10);
     const tooMany = () => new TRPCError({
       code: "TOO_MANY_REQUESTS",
@@ -1083,7 +1083,9 @@ const quotesRouter = router({
     // The third accepted request can be retried even after reaching the quota.
     const row = recent >= 3
       ? await q.replayQuote(request, parts, receiptOnly)
-      : await q.createQuote(request, parts, receiptOnly);
+      : ctx.user?.email && ctx.user.email.toLowerCase() === input.email.toLowerCase()
+        ? await q.createQuote(request, parts, receiptOnly, ctx.user.id)
+        : await q.createQuote(request, parts, receiptOnly);
     if (!row) throw tooMany();
     const reference = `DEV-${(row.createdAt ?? new Date()).getUTCFullYear()}-${row.id.slice(0, 6).toUpperCase()}`;
     if (row.duplicate) {
@@ -1112,13 +1114,14 @@ const quotesRouter = router({
     };
   }),
 
-  /**
-   * Espace client : les demandes rattachées à l'adresse du compte connecté.
-   *
-   * Une demande n'est pas une commande : la page « Mes demandes » ne peut donc
-   * pas s'appuyer sur `adminList`, réservée aux administrateurs. La référence
-   * est reconstruite avec la même règle que `submit` (`DEV-année-6 caractères`).
-   */
+  /** Download only the buyer's first successfully mailed PDF. */
+  initialProforma: protectedProcedure.input(z.object({ quoteId:z.uuid() }))
+    .query(async ({ctx,input}) => {
+      const file = await q.accountQuotePdf(ctx.user.id,input.quoteId);
+      if (!file) throw new TRPCError({code:"NOT_FOUND"});
+      return file;
+    }),
+
   mineByEmail: protectedProcedure
     .input(z.object({ email: z.email() }))
     .query(async ({ ctx, input }) => {
@@ -1138,6 +1141,7 @@ const quotesRouter = router({
           ? r.items.map(({code, name, quantity}) => ({productCode: code, name, quantity}))
           : r.productCode ? [{productCode: r.productCode, name: null, quantity: r.quantity}] : [],
         status: r.status,
+        initialProforma: r.initialProforma ?? null,
         quotationUnitPrice: r.quotationSentAt ? r.quotationUnitPrice : null,
         quotationCurrency: r.quotationSentAt ? r.quotationCurrency : null,
         quotationValidUntil: r.quotationSentAt ? r.quotationValidUntil : null,

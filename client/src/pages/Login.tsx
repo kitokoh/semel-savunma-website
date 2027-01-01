@@ -3,11 +3,18 @@ import { Link, Redirect } from "wouter";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Brand, LanguageSwitcher } from "@/components/SiteHeader";
+import SelfEmailChangeForm from "@/components/SelfEmailChangeForm";
 import { getBasket } from "@/lib/basket";
 
 export default function Login() {
   const { t } = useI18n();
   const { login, user } = useAuth();
+  // Keep the token in memory during sign-in. A fragment is never sent to the web server.
+  const [emailToken] = useState(() => typeof window === "undefined" ? null
+    : /^#email-change=([a-f0-9]{64})$/.exec(window.location.hash)?.[1] ?? null);
+  useEffect(() => {
+    if (emailToken) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [emailToken]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +54,13 @@ export default function Login() {
 
   // Declarative redirect: waits until `user` actually exists, so the guard on
   // the target route does not bounce the freshly signed-in user back here.
+  if (user && emailToken) return (
+    <main className="grid min-h-screen place-items-center bg-paper p-4">
+      <div className="w-full max-w-lg">
+        <SelfEmailChangeForm email={user.email} token={emailToken} />
+      </div>
+    </main>
+  );
   if (user) return <Redirect to={user.role === "admin" ? "/admin" : getBasket().length > 0 ? "/hesabim/yeni-siparis?quote=1" : "/hesabim"} />;
 
   return (

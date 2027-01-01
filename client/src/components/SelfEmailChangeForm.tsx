@@ -36,6 +36,12 @@ export default function SelfEmailChangeForm({ email, token, onConfirmed }: Props
 
   function messageFor(reason: string | undefined): string {
     switch (reason) {
+      case "CONFLICT": return t("profile.emailTaken");
+      case "TOO_MANY_REQUESTS": return t("profile.emailThrottled");
+      case "FORBIDDEN": return t("profile.emailWrongAccount");
+      case "BAD_GATEWAY": return t("profile.emailMailFailed");
+      case "UNAUTHORIZED": return t("profile.emailRecentAuth");
+      case "BAD_REQUEST": return token ? t("profile.emailTokenExpired") : t("profile.emailInvalid");
       case "same-address": return t("profile.emailSame");
       case "address-taken": return t("profile.emailTaken");
       case "recent-auth": return t("profile.emailRecentAuth");
@@ -56,7 +62,7 @@ export default function SelfEmailChangeForm({ email, token, onConfirmed }: Props
     className="border border-hairline bg-white p-5 text-ink"
     onSubmit={async (event) => {
       event.preventDefault();
-      if (submitting.current) return;
+      if (token || submitting.current) return;
       const form = event.currentTarget;
       const values = new FormData(form);
       const newEmail = String(values.get("newEmail") ?? "");
@@ -85,14 +91,14 @@ export default function SelfEmailChangeForm({ email, token, onConfirmed }: Props
       }
     }}>
     <h2 id={prefix + "-title"} className="text-lg font-semibold">{t("profile.email")}</h2>
-    <p className="mt-1 text-sm text-slate-600">{t("profile.emailHint")}</p>
+    {!token && <p className="mt-1 text-sm text-slate-600">{t("profile.emailHint")}</p>}
 
     <dl className="mt-3 rounded-lg border border-slate-200 p-3 text-sm">
       <dt className="font-semibold">{t("profile.emailCurrent")}</dt>
       <dd className="break-all"><bdi>{email}</bdi></dd>
     </dl>
 
-    <fieldset disabled={busy} className="mt-4 space-y-3">
+    {!token && <fieldset disabled={busy} className="mt-4 space-y-3">
       <div className="field">
         <label htmlFor={prefix + "-new"}>{t("profile.emailNew")}</label>
         <input id={prefix + "-new"} name="newEmail" type="email" required
@@ -110,22 +116,23 @@ export default function SelfEmailChangeForm({ email, token, onConfirmed }: Props
         <input id={prefix + "-password"} name="currentPassword" type="password" required
           autoComplete="current-password" className="input w-full" />
       </div>
-    </fieldset>
+    </fieldset>}
 
     {status.kind === "sent" && <p role="status" className="mt-4 text-sm text-emerald-800">
       {t("profile.emailPending").replace("{email}", status.email).replace("{minutes}", "30")}
     </p>}
     {status.kind === "confirmed" && <p role="status" className="mt-4 text-sm text-emerald-800">
       {t("profile.emailChanged")}
+      <a className="btn btn--primary mt-3" href="/login">{t("auth.login")}</a>
     </p>}
     {status.kind === "error" && <p role="alert" className="mt-4 text-sm text-destructive">{status.message}</p>}
 
-    <button type="submit" disabled={busy} className="btn btn--dark mt-5">
+    {!token && <button type="submit" disabled={busy} className="btn btn--dark mt-5">
       {busy ? t("cms.saving") : t("profile.emailSend")}
-    </button>
+    </button>}
 
     {token && status.kind !== "confirmed" && <button type="button" disabled={busy}
-      className="btn btn--ghost btn--sm mt-3 ms-2 text-ink"
+      className="btn btn--primary mt-4"
       onClick={async () => {
         if (submitting.current) return;
         submitting.current = true;

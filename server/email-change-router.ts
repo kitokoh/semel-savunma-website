@@ -10,15 +10,19 @@
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { db } from "./_core/db";
+import { env } from "./_core/env";
 import { protectedProcedure, router } from "./_core/trpc";
 import * as q from "./db";
 import { users } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
 import {
+  EMAIL_CHANGE_TTL_MINUTES,
+  cancelEmailChangeRequest,
   confirmEmailChange,
   emailChangeTrpcError,
   requestEmailChange,
 } from "./services/email-change";
+import { emailChangeConfirmUrl, emailChangeOrigin } from "./email-change-origin";
 import { emailChangeMail, sendEmailChangeMail } from "./services/email-change-mail";
 
 /**
@@ -74,21 +78,25 @@ export const emailChangeRouter = router({
       if (!result.ok) throw emailChangeTrpcError(result.reason);
 
       // Le lien de confirmation pointe vers l'écran de compte ; il n'est
-      // jamais renvoyé au client HTTP.
-      const origin = typeof ctx.origin === "string" ? ctx.origin : "";
-      const confirmUrl = origin ? `${origin.replace(/\/$/, "")}/admin?email-change=${result.token}` : undefined;
+      // jamais renvoyé au client HTTP. L'origine vient de la configuration du
+      // site, jamais de l'en-tête Host de la requête.
+      const origin = emailChangeOrigin({
+        configured: process.env.SITE_URL,
+        requestOrigin: typeof ctx.origin === "string" ? ctx.origin : null,
+        isProduction: env.isProd,
+      });
+      const confirmUrl = emailChangeConfirmUrl(origin, result.token);
       const mail = emailChangeMail({
         kind: "confirm",
         to: result.targetEmail,
         locale: ctx.user.locale,
-        minutes: 30,
+        minutes: EMAIL_CHANGE_TTL_MINUTES,
         newEmail: result.targetEmail,
         confirmUrl,
       });
       const delivery = await sendEmailChangeMail(mail);
       if (!delivery.sent) {
-        // Pas de courrier : la demande reste en attente mais l'utilisateur est
-        // averti qu'aucun lien n'a pu partir (aucun jeton exposé).
+        await cancelEmailChangeRequest({ userId: ctx.user.id, requestId: result.requestId });
         throw emailChangeTrpcError("mail-not-sent");
       }
 

@@ -3,6 +3,7 @@ import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
 import { useI18n, localeTagOf } from "@/i18n/I18nProvider";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
+import { InitialQuotePdf } from "@/components/InitialQuotePdf";
 import { AccountShell } from "./ClientDashboard";
 import { useSupportCopy } from "./supportCopy";
 import { Link } from "wouter";
@@ -90,6 +91,7 @@ export default function ClientRequests() {
                   {t("cli.received")} · {new Date(r.createdAt).toLocaleDateString(localeTagOf(locale), {dateStyle:"medium"})}
                 </p>
               </div>
+              {r.initialProforma && <InitialQuotePdf quoteId={r.id} />}
               <StatusPill status={r.status} />
             </div>
 

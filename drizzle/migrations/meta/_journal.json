@@ -1009,6 +1009,20 @@
       "when": 1815401120000,
       "tag": "0141_quote_proforma_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1815401130000,
+      "tag": "0142_email_change_confirmation",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1815401140000,
+      "tag": "0143_quote_owner",
+      "breakpoints": true
     }
   ]
 }

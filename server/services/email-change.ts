@@ -13,9 +13,9 @@
 //   · toute session active est révoquée à la confirmation, y compris celle
 //     qui a demandé le changement.
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lte, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { db } from "../_core/db";
+import { atomic, db } from "../_core/db";
 import { isUniqueViolation } from "../_core/db-errors";
 import { authSessions, emailChangeRequests, users } from "../../drizzle/schema";
 import { normalizeEmailChangeAddress } from "../../shared/email-change";
@@ -134,7 +134,8 @@ export async function requestEmailChange(input: RequestEmailChangeInput): Promis
   const now = input.now ?? new Date();
   const target = normalizeEmailChangeAddress(input.newEmail);
   const confirmation = normalizeEmailChangeAddress(input.confirmEmail);
-  if (!target || !confirmation) return { ok: false, reason: "invalid" };
+  const previous = normalizeEmailChangeAddress(input.currentEmail);
+  if (!target || !confirmation || !previous) return { ok: false, reason: "invalid" };
   if (target !== confirmation) return { ok: false, reason: "invalid" };
   if (target === normalizeEmailChangeAddress(input.currentEmail)) return { ok: false, reason: "same-address" };
   if (!input.recentAuth) return { ok: false, reason: "recent-auth" };
@@ -142,7 +143,7 @@ export async function requestEmailChange(input: RequestEmailChangeInput): Promis
   const recent = await db
     .select({ createdAt: emailChangeRequests.createdAt, targetEmail: emailChangeRequests.targetEmail, expiresAt: emailChangeRequests.expiresAt, usedAt: emailChangeRequests.usedAt, cancelledAt: emailChangeRequests.cancelledAt })
     .from(emailChangeRequests)
-    .where(eq(emailChangeRequests.userId, input.userId));
+    .where(and(eq(emailChangeRequests.userId, input.userId),sql`${emailChangeRequests.previousEmail} IS NOT NULL`));
   if (isResendThrottled(recent, now)) return { ok: false, reason: "resend-too-soon" };
   if (hasPendingSameTarget(recent, target, now)) return { ok: false, reason: "resend-too-soon" };
 
@@ -152,14 +153,22 @@ export async function requestEmailChange(input: RequestEmailChangeInput): Promis
   const requestId = crypto.randomUUID();
   const expiresAt = emailChangeExpiry(now);
   try {
-    await db.insert(emailChangeRequests).values({
-      id: requestId,
-      userId: input.userId,
-      targetEmail: target,
-      tokenHash: hashEmailChangeToken(token),
-      expiresAt,
-      createdAt: now,
-    });
+    const [, , [created]] = await atomic(d => [
+      d.select({id: users.id}).from(users).where(eq(users.id,input.userId)).for("update"),
+      d.update(emailChangeRequests).set({ cancelledAt: now }).where(and(
+        eq(emailChangeRequests.targetEmail,target), isNull(emailChangeRequests.usedAt),
+        isNull(emailChangeRequests.cancelledAt), lte(emailChangeRequests.expiresAt,now),
+      )),
+      d.insert(emailChangeRequests).select(sql`
+        SELECT ${requestId}::uuid, id, ${target}, ${previous}, NULL::uuid,
+          ${hashEmailChangeToken(token)}, ${expiresAt.toISOString()}::timestamptz,
+          NULL::timestamptz, NULL::timestamptz, ${now.toISOString()}::timestamptz
+        FROM users WHERE id=${input.userId} AND lower(email)=${previous}
+          AND NOT EXISTS (SELECT 1 FROM email_change_requests
+            WHERE user_id=${input.userId} AND created_at > ${new Date(now.getTime()-1000*EMAIL_CHANGE_RESEND_SECONDS).toISOString()}::timestamptz)
+      `).returning({id:emailChangeRequests.id}),
+    ] as const);
+    if (!created) return {ok:false, reason:"resend-too-soon"};
   } catch (error) {
     // Course entre deux comptes pour la même adresse : la contrainte unique
     // sur `target_email` tranche, et l'utilisateur reçoit un refus lisible.
@@ -201,69 +210,39 @@ export async function confirmEmailChange(input: ConfirmEmailChangeInput): Promis
   if (request.cancelledAt) return { ok: false, reason: "cancelled" };
   if (isRequestExpired(request.expiresAt, now)) return { ok: false, reason: "expired" };
 
-  const [account] = await db
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .where(eq(users.id, request.userId))
-    .limit(1);
-  if (!account) return { ok: false, reason: "not-found" };
-
-  // L'adresse a pu être prise entre la demande et la confirmation.
-  if (await isAddressTaken(request.targetEmail, request.userId)) {
-    return { ok: false, reason: "address-taken" };
-  }
-
+  if (!request.previousEmail) return {ok:false,reason:"cancelled"};
+  const owner = request.userId;
+  const claim = crypto.randomUUID();
+  // Only the transaction that consumed this link may mutate the account.
+  // Timestamps alone cannot distinguish two requests in the same millisecond.
+  const winner = sql`EXISTS (SELECT 1 FROM email_change_requests
+    WHERE id=${request.id} AND user_id=${owner} AND confirmation_id=${claim})`;
   try {
-    // Consommation conditionnelle : un second clic ne peut pas la rejouer.
-    const [consumed] = await db
-      .update(emailChangeRequests)
-      .set({ usedAt: now })
-      .where(and(
-        eq(emailChangeRequests.id, request.id),
-        eq(emailChangeRequests.userId, request.userId),
-        isNull(emailChangeRequests.usedAt),
-        isNull(emailChangeRequests.cancelledAt),
-      ))
-      .returning({ id: emailChangeRequests.id });
-    if (!consumed) return { ok: false, reason: "used" };
-
-    await db
-      .update(users)
-      .set({ email: request.targetEmail })
-      .where(eq(users.id, request.userId));
+    const [[account], [consumed], [changed], revoked] = await atomic(d => [
+      d.select({email:users.email}).from(users).where(eq(users.id,owner)).for("update"),
+      d.update(emailChangeRequests).set({usedAt:now,confirmationId:claim})
+        .where(and(eq(emailChangeRequests.id,request.id),eq(emailChangeRequests.userId,owner),
+          eq(emailChangeRequests.tokenHash,tokenHash), isNull(emailChangeRequests.usedAt),
+          isNull(emailChangeRequests.cancelledAt), isNull(emailChangeRequests.confirmationId),
+          sql`${emailChangeRequests.expiresAt} > greatest(clock_timestamp(), ${now.toISOString()}::timestamptz)`,
+          sql`EXISTS (SELECT 1 FROM users WHERE id=${owner} AND lower(email)=${request.previousEmail})`,
+        )).returning({id:emailChangeRequests.id}),
+      d.update(users).set({email:request.targetEmail})
+        .where(and(eq(users.id,owner),winner)).returning({email:users.email}),
+      d.update(authSessions).set({revokedAt:now})
+        .where(and(eq(authSessions.userId,owner),isNull(authSessions.revokedAt),winner))
+        .returning({id:authSessions.id}),
+      d.update(emailChangeRequests).set({cancelledAt:now}).where(and(
+        eq(emailChangeRequests.userId,owner),isNull(emailChangeRequests.usedAt),
+        isNull(emailChangeRequests.cancelledAt),winner)),
+    ] as const);
+    if (!account || !consumed || !changed) return {ok:false, reason:"cancelled"};
+    return {ok:true,requestId:request.id,previousEmail:account.email,
+      email:changed.email,revokedSessions:revoked.length};
   } catch (error) {
-    if (isUniqueViolation(error)) {
-      // Le jeton reste consommé : l'adresse d'origine est intacte, et un lien
-      // déjà tenté ne peut pas être rejoué.
-      return { ok: false, reason: "address-taken" };
-    }
+    if (isUniqueViolation(error)) return {ok:false,reason:"address-taken"};
     throw error;
   }
-
-  // Toutes les sessions, y compris celle qui vient de confirmer.
-  const revoked = await db
-    .update(authSessions)
-    .set({ revokedAt: now })
-    .where(and(eq(authSessions.userId, request.userId), isNull(authSessions.revokedAt)))
-    .returning({ id: authSessions.id });
-
-  // Une demande en attente pour une autre cible n'a plus de sens.
-  await db
-    .update(emailChangeRequests)
-    .set({ cancelledAt: now })
-    .where(and(
-      eq(emailChangeRequests.userId, request.userId),
-      isNull(emailChangeRequests.usedAt),
-      isNull(emailChangeRequests.cancelledAt),
-    ));
-
-  return {
-    ok: true,
-    requestId: request.id,
-    previousEmail: account.email,
-    email: request.targetEmail,
-    revokedSessions: revoked.length,
-  };
 }
 
 /** Annule une demande en attente (abandon explicite). */

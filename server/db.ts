@@ -37,6 +37,7 @@ import {
   productPrices,
   quoteRequests,
   quoteMailQueue,
+  quoteProformaArchive,
   type RequestedPart,
   returnRequests,
   passwordResets,
@@ -775,12 +776,12 @@ export async function replayQuote(input: QuoteInput, parts: RequestedPart[], rec
   return key ? priorQuote(key) : null;
 }
 
-export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false):
+export async function createQuote(input: QuoteInput, parts: RequestedPart[] = [], contactReceipt = false, ownerId?: string):
   Promise<(typeof quoteRequests.$inferSelect) & { duplicate?: boolean }> {
   const id = crypto.randomUUID();
   const key = submissionKey(input, parts, contactReceipt);
   const values = {
-    id, fullName: input.fullName, company: input.company ?? null,
+    id, ownerId, fullName: input.fullName, company: input.company ?? null,
     email: input.email.toLowerCase(), phone: input.phone ?? null, country: input.country ?? null,
     productCode: input.productCode ?? null, quantity: input.quantity ?? null,
     message: input.message, locale: input.locale, submissionKey: key,
@@ -1719,18 +1720,41 @@ export async function listAllOrdersPaged(query: { status?: string; term?: string
 
 // ── Devis / avis / virements filtrés (ADM-03) ───────────────────────────────
 
+// A receipt can be archived before SMTP accepts it. Guests and legacy requests
+// have no verified account binding, so only their addressed email gets the PDF.
+const sentQuotePdf = and(
+  eq(quoteProformaArchive.quoteId,quoteRequests.id),
+  eq(quoteProformaArchive.recipient,quoteRequests.email),
+  eq(quoteProformaArchive.revision,1),
+  eq(quoteMailQueue.result,"priced"),
+  eq(quoteMailQueue.stage,"reply"),
+  sql`${quoteMailQueue.completedAt} is not null`,
+);
+export async function accountQuotePdf(accountId:string, quoteId:string) {
+  const [file] = await db.select({pdf:quoteProformaArchive.pdfBase64, number:quoteProformaArchive.number})
+    .from(quoteRequests)
+    .innerJoin(users, and(eq(users.id,accountId),eq(users.id,quoteRequests.ownerId),
+      eq(quoteRequests.email,sql`lower(${users.email})`)))
+    .innerJoin(quoteMailQueue,eq(quoteMailQueue.quoteId,quoteRequests.id))
+    .innerJoin(quoteProformaArchive,sentQuotePdf)
+    .where(eq(quoteRequests.id,quoteId)).limit(1);
+  return file ?? null;
+}
+
 /** Demandes de devis d'une adresse e-mail (espace client). */
 export async function listAccountQuotes(accountId: string) {
   // Multi-part requests keep their original lines in the receipt, while
   // older contact requests may have neither a receipt nor a product code.
   const rows = await db
-    .select({ request: quoteRequests, items: quoteMailQueue.items })
+    .select({ request: quoteRequests, items: quoteMailQueue.items, initialProforma: quoteProformaArchive.number })
     .from(quoteRequests)
     .innerJoin(users, and(eq(users.id, accountId), eq(quoteRequests.email, sql`lower(${users.email})`)))
     .leftJoin(quoteMailQueue, eq(quoteMailQueue.quoteId, quoteRequests.id))
+    .leftJoin(quoteProformaArchive,and(sentQuotePdf,eq(quoteRequests.ownerId,accountId)))
+    .where(or(isNull(quoteRequests.ownerId),eq(quoteRequests.ownerId,accountId)))
     .orderBy(desc(quoteRequests.createdAt))
     .limit(100);
-  return rows.map(({request, items}) => ({...request, items}));
+  return rows.map(({request, items, initialProforma}) => ({...request, items, initialProforma}));
 }
 
 export async function listQuotesFiltered(query: { status?: string; term?: string; limit?: number }) {
@@ -2224,6 +2248,7 @@ export async function listPendingEmailChange(userId: string) {
     .from(emailChangeRequests)
     .where(and(
       eq(emailChangeRequests.userId, userId),
+      sql`${emailChangeRequests.previousEmail} IS NOT NULL`,
       isNull(emailChangeRequests.usedAt),
       isNull(emailChangeRequests.cancelledAt),
     ))

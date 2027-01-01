@@ -418,6 +418,7 @@ export const quoteRequests = pgTable(
     quotationAdminNote: text("quotation_admin_note"),
     quotationSentAt: timestamp("quotation_sent_at", { withTimezone: true }),
     quotationEmailId: text("quotation_email_id"),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
     submissionKey: text("submission_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1896,6 +1897,8 @@ export const emailChangeRequests = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     /** Adresse visée, normalisée (minuscules, sans espaces). */
     targetEmail: text("target_email").notNull(),
+    previousEmail: text("previous_email"),
+    confirmationId: uuid("confirmation_id"),
     /** SHA-256 du jeton de confirmation ; le jeton en clair n'est jamais stocké. */
     tokenHash: text("token_hash").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -1905,7 +1908,8 @@ export const emailChangeRequests = pgTable(
   },
   (t) => [
     uniqueIndex("email_change_requests_token_uq").on(t.tokenHash),
-    uniqueIndex("email_change_requests_target_uq").on(t.targetEmail),
+    uniqueIndex("email_change_pending_target_uq").on(t.targetEmail)
+      .where(sql`${t.usedAt} IS NULL AND ${t.cancelledAt} IS NULL AND ${t.previousEmail} IS NOT NULL`),
     index("email_change_requests_user_idx").on(t.userId, t.createdAt.desc()),
   ],
 );

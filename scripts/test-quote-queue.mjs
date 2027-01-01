@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 assert.match(process.env.DATABASE_URL ?? "", /^postgres:\/\/postgres:[0-9a-f]{48}@127\.0\.0\.1:\d+\/semel_qa$/);
 assert.equal(process.env.VDS_MAIL_ENABLED, "false");
-const { catalogueQuoteParts, createQuote, replayQuote, listQuotesFiltered, listAccountQuotes, createOrder, withPublicPrices,
+const { catalogueQuoteParts, createQuote, accountQuotePdf, replayQuote, listQuotesFiltered, listAccountQuotes, createOrder, withPublicPrices,
   getOrderForUser, listOrdersByUserPaged, listOrdersByUser, updateOrderStatus, createOrderPhoto,
   getOrderById, OrderNotFoundError, OrderStatusTransitionError } = await import("../server/db.ts");
 const { deliverNextQuote, quoteMessage } = await import("../server/services/quote-mail.ts");
@@ -283,12 +283,17 @@ assert.equal((await archive(next.id)).length,0);
 assert.equal((await archive(handled.id)).length,0);
 assert.equal((await archive(contact.id)).length,0);
 const retryParts = [parts[1]];
-const retry = await createQuote({...input,submissionId:crypto.randomUUID()},retryParts);
+const [{id:buyer}]=await query("SELECT id FROM users WHERE lower(email)=$1",[input.email]);
+const [{id:stranger}]=await query("SELECT id FROM users WHERE email='other@example.invalid'");
+assert.equal(await accountQuotePdf(buyer,id),null); // guest request, even same address
+const retry = await createQuote({...input,submissionId:crypto.randomUUID()},retryParts,false,buyer);
 await deliverNextQuote(retry.id,async ()=>"receipt");
 await now(retry.id);
 let attempted;
 await deliverNextQuote(retry.id,async message=>{attempted=message; throw Error("SMTP offline");});
 assert.ok(validPdf(attempted.pdf));
+assert.equal(await accountQuotePdf(buyer,retry.id),null);
+assert.equal((await listAccountQuotes(buyer)).find(q=>q.id===retry.id).initialProforma,null);
 assert.equal((await archive(retry.id))[0].pdf_base64,attempted.pdf);
 await query("UPDATE product_prices SET amount=99 WHERE product_id=$1",[retryParts[0].id]);
 await now(retry.id);
@@ -297,6 +302,15 @@ await deliverNextQuote(retry.id,async message=>{replayed=message;return "replaye
 assert.deepEqual(replayed,attempted);
 assert.equal((await archive(retry.id)).length,1);
 assert.equal((await read(retry.id)).result,"priced");
+assert.equal(await accountQuotePdf(stranger,retry.id),null);
+const initial=await accountQuotePdf(buyer,retry.id);
+assert.equal(initial.pdf,attempted.pdf);
+assert.equal((await listAccountQuotes(buyer)).find(q=>q.id===retry.id).initialProforma,initial.number);
+await query("UPDATE quote_requests SET status='quoted',quotation_sent_at=now() WHERE id=$1",[retry.id]);
+assert.deepEqual(await accountQuotePdf(buyer,retry.id),initial);
+await query("UPDATE users SET email='changed@example.invalid' WHERE id=$1",[buyer]);
+assert.equal(await accountQuotePdf(buyer,retry.id),null);
+console.log("ER OK: owner-only download after delivery, guest, retry, changed account and manual revision.");
 console.log("EA OK: archived proforma, revision, price change during SMTP retry, no partial PDF.");
 await client.end();
 console.log("Quote queue OK: concurrent claims, receipt, delay, current prices, currencies, threading, SMTP retry, missing price, manual intervention, six languages.");

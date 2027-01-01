@@ -268,7 +268,7 @@ try {
       docker("exec", id, "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=semel_qa");
       break;
     } catch {
-      if (attempt >= 60) throw new Error("PostgreSQL 17 did not start within the expected time.");
+      if (attempt >= (process.platform === "win32" ? 180 : 60)) throw new Error("PostgreSQL 17 did not start within the expected time.");
       await delay(500);
     }
   }
@@ -425,7 +425,7 @@ try {
   });
   await pool.query("CREATE DATABASE semel_auth_session_test TEMPLATE semel_qa");
   execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--no-file-parallelism",
-    "server/auth-session-postgres.test.ts"], {
+    "server/auth-session-postgres.test.ts", "server/email-change-postgres.test.ts"], {
     stdio:"inherit", timeout:90_000,
     env:{ ...process.env, NODE_ENV:"test", DB_DRIVER:"tcp", VDS_MAIL_ENABLED:"false", SEMEL_AUTH_SESSION_TEST:"1",
       JWT_SECRET:randomBytes(32).toString("hex"), DATABASE_URL:`postgres://postgres:${password}@${address}/semel_auth_session_test` },

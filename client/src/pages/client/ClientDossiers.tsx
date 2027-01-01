@@ -1,3 +1,4 @@
+import { InitialQuotePdf } from "@/components/InitialQuotePdf";
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
@@ -36,6 +37,7 @@ type OrderRow = {
 };
 
 type QuoteRow = {
+  initialProforma?: string | null;
   id: string;
   reference: string;
   createdAt: string | Date;
@@ -99,7 +101,7 @@ type Line = {
   currency?: string | null;
 };
 
-type DocChip = { key: string; label: string; detail?: string; href?: string; downloadId?: string; fileName?: string };
+type DocChip = { key: string; quoteId?: string; label: string; detail?: string; href?: string; downloadId?: string; fileName?: string };
 type FilterItem = { key: KindFilter; labelKey: "cli.dossierAll" | "cli.dossierRequests" | "cli.dossierOffers" | "cli.dossierOrders" };
 
 type Dossier = {
@@ -272,6 +274,9 @@ export default function ClientDossiers() {
         : [];
     const hasOffer = quote.quotationUnitPrice != null;
     const docs: DocChip[] = [];
+    if (quote.initialProforma) {
+      docs.push({key: quote.id + "-r1", label: t("cli.kindProforma"), quoteId: quote.id});
+    }
     if (hasOffer) {
       docs.push({
         key: `${quote.id}-offer`,
@@ -586,6 +591,8 @@ export default function ClientDossiers() {
                         >
                           {doc.label}{doc.detail ? ` · ${doc.detail}` : ""} <span aria-hidden="true">↗</span>
                         </a>
+                      ) : doc.quoteId ? (
+                        <InitialQuotePdf key={doc.key} quoteId={doc.quoteId} />
                       ) : doc.downloadId ? (
                         <button
                           key={doc.key}
