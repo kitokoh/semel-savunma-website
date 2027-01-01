@@ -30,7 +30,30 @@ class StockApi {
   static const _storage = FlutterSecureStorage();
   static const _cookieKey = 'semel_session_cookie';
   String? _operatorId;
+  int _accountRevision = 0;
+  final List<void Function()> _accountListeners = [];
   Future<void> _tail = Future.value();
+
+  /// Compte magasin courant ; `null` hors session.
+  String? get operatorId => _operatorId;
+
+  /// Change à chaque changement de compte ou de session. Une réponse reçue
+  /// avec une ancienne valeur ne doit jamais être affichée au nouveau compte.
+  int get accountRevision => _accountRevision;
+
+  void addAccountListener(void Function() listener) {
+    if (!_accountListeners.contains(listener)) _accountListeners.add(listener);
+  }
+
+  void removeAccountListener(void Function() listener) {
+    _accountListeners.remove(listener);
+  }
+
+  void _notifyAccountChanged() {
+    for (final listener in List<void Function()>.of(_accountListeners)) {
+      listener();
+    }
+  }
 
   Future<T> _serialized<T>(Future<T> Function() work) {
     final result = _tail.then((_) => work());
@@ -40,7 +63,9 @@ class StockApi {
 
   void identifyOperator(String id) {
     _operatorId = id;
+    _accountRevision++;
     restoreCatalogScope(id);
+    _notifyAccountChanged();
   }
 
   String get _queueKey {
@@ -539,6 +564,8 @@ class StockApi {
 
   Future<void> logout() => _serialized(() async {
     _operatorId = null;
+    _accountRevision++;
+    _notifyAccountChanged();
     forgetCatalogScope();
     try {
       await call('auth.logout', mutation: true);

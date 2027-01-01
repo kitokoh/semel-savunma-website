@@ -23,11 +23,15 @@ class StockBalancesScreen extends StatefulWidget {
     this.actions,
     this.onOpenMovement,
     this.onOpenCatalog,
+    this.pageSize = 50,
   });
 
   final StockApi api;
   final String role;
   final String? initialTerm;
+
+  /// Taille d'un lot de soldes (50 par défaut, 100 pour la recette DW).
+  final int pageSize;
 
   /// Ouvre le formulaire de mouvement (bouton « Ajouter du stock »).
   final Future<bool?> Function()? onOpenMovement;
@@ -41,8 +45,6 @@ class StockBalancesScreen extends StatefulWidget {
 }
 
 class _StockBalancesScreenState extends State<StockBalancesScreen> {
-  static const pageSize = 50;
-
   final search = TextEditingController();
   final rows = <Map<String, dynamic>>[];
   int request = 0;
@@ -51,28 +53,61 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
   bool busy = true;
   bool hasMore = false;
   bool paging = false;
+  bool resuming = false;
   String? error;
+  String? dataOwner;
+  int dataRevision = -1;
+  bool _reloadScheduled = false;
+
+  bool get _sameAccount =>
+      widget.api.operatorId == dataOwner &&
+      widget.api.accountRevision == dataRevision;
+
+  /// Vrai quand une partie des soldes est affichée mais que la suite a échoué.
+  bool get incomplete => rows.isNotEmpty && error != null;
 
   @override
   void initState() {
     super.initState();
+    widget.api.addAccountListener(_onAccountChanged);
     search.text = widget.initialTerm ?? '';
     load();
   }
 
+  void _onAccountChanged() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_sameAccount) load();
+    });
+  }
+
   @override
   void dispose() {
+    widget.api.removeAccountListener(_onAccountChanged);
     search.dispose();
     super.dispose();
   }
 
   Future<void> load({bool append = false}) async {
     if (append && (busy || paging || !hasMore)) return;
+    final owner = widget.api.operatorId;
+    final revision = widget.api.accountRevision;
+    final sameAccount = owner == dataOwner && revision == dataRevision;
     final term = search.text.trim();
-    final more = append && term == appliedTerm;
+    final more = append && term == appliedTerm && sameAccount;
     final start = more ? offset : 0;
     final current = ++request;
+    if (!more) {
+      dataOwner = owner;
+      dataRevision = revision;
+    }
     setState(() {
+      // Ne jamais laisser les lignes d'un ancien compte sous le nouveau.
+      if (!sameAccount && rows.isNotEmpty) rows.clear();
+      if (!more) {
+        hasMore = false;
+        offset = 0;
+      }
       busy = !more;
       paging = more;
       error = null;
@@ -80,9 +115,15 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
     try {
       final result = await widget.api.call(
         'inventory.balances',
-        input: {'term': term, 'limit': pageSize, 'offset': start},
+        input: {'term': term, 'limit': widget.pageSize, 'offset': start},
       ) as List;
       if (!mounted || current != request) return;
+      if (widget.api.operatorId != owner ||
+          widget.api.accountRevision != revision) {
+        // Réponse tardive de l'ancien compte : ignorée sans toucher aux lignes.
+        setState(() => busy = paging = false);
+        return;
+      }
       final page = result
           .map((r) => Map<String, dynamic>.from(r as Map))
           .toList();
@@ -92,20 +133,65 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
       for (final row in page) {
         if (row['id'] == null || known.add(row['id'])) rows.add(row);
       }
-      hasMore = page.length == pageSize && rows.length > before;
+      hasMore = page.length == widget.pageSize && rows.length > before;
       offset = start + page.length;
       appliedTerm = term;
     } catch (e) {
       if (!mounted || current != request) return;
-      if (!more) rows.clear();
+      if (widget.api.operatorId != owner ||
+          widget.api.accountRevision != revision) {
+        setState(() => busy = paging = false);
+        return;
+      }
+      if (!more) {
+        rows.clear();
+        hasMore = false;
+        offset = 0;
+      }
       error = e.toString();
     }
     if (mounted && current == request) setState(() => busy = paging = false);
   }
 
+  /// Reprend le chargement au décalage courant, sans doublon, et enchaîne les
+  /// lots restants jusqu'à la fin ou jusqu'à une nouvelle coupure.
+  Future<void> resume() async {
+    if (busy || paging || resuming || rows.isEmpty || !hasMore) return;
+    final owner = widget.api.operatorId;
+    final revision = widget.api.accountRevision;
+    if (owner != dataOwner || revision != dataRevision) {
+      await load();
+      return;
+    }
+    setState(() {
+      resuming = true;
+      error = null;
+    });
+    var pages = 0;
+    while (mounted && hasMore && pages < 1000) {
+      pages++;
+      await load(append: true);
+      if (!mounted) break;
+      if (error != null || !hasMore) break;
+      if (widget.api.operatorId != owner ||
+          widget.api.accountRevision != revision) break;
+    }
+    if (mounted) setState(() => resuming = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    // Compte changé hors listener : recharge au prochain frame.
+    if (dataOwner != null && !_sameAccount && !_reloadScheduled) {
+      _reloadScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _reloadScheduled = false;
+        if (mounted) load();
+      });
+    }
+    final stale = dataOwner != null && !_sameAccount;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -140,8 +226,25 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
               ),
             ),
           ),
+          if (incomplete)
+            _incompleteBar(
+              onResume: resuming ? null : resume,
+              label: _label(
+                'stockIncomplete',
+                s['stockIncomplete'],
+                locale,
+                _incompleteLabels,
+              ),
+              resumeLabel: _label(
+                'stockResume',
+                s['stockResume'],
+                locale,
+                _resumeLabels,
+              ),
+              error: error!,
+            ),
           Expanded(
-            child: busy
+            child: busy || stale
                 ? const Center(child: CircularProgressIndicator())
                 : error != null && rows.isEmpty
                 ? _errorCard(error!, load)
@@ -198,18 +301,19 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
                     child: ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                       physics: const AlwaysScrollableScrollPhysics(),
-                      itemCount: rows.length + (hasMore ? 1 : 0),
+                      itemCount:
+                          rows.length + ((hasMore || resuming) ? 1 : 0),
                       separatorBuilder: (_, _) => const SizedBox(height: 7),
                       itemBuilder: (_, i) {
                         if (i < rows.length) {
                           return _balanceTile(context, rows[i], widget.api, widget.actions);
                         }
-                        if (paging) {
+                        if (paging || resuming) {
                           return const Center(
                             child: CircularProgressIndicator(),
                           );
                         }
-                        if (error != null) {
+                        if (error != null && !incomplete) {
                           return _errorCard(error!, () => load(append: true));
                         }
                         return OutlinedButton.icon(
@@ -226,6 +330,79 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
     );
   }
 }
+
+/// Libellé local : clé `AppStrings` si elle existe, sinon repli local.
+/// `AppStrings` renvoie la clé elle-même quand elle est absente.
+String _label(
+  String key,
+  String value,
+  String locale,
+  Map<String, String> fallbacks,
+) {
+  final text = value.trim();
+  if (text.isNotEmpty && text != key) return text;
+  return fallbacks[locale] ?? fallbacks['fr']!;
+}
+
+const _incompleteLabels = {
+  'fr': 'Liste incomplète',
+  'en': 'Incomplete list',
+  'tr': 'Liste eksik',
+  'uk': 'Неповний список',
+};
+
+const _resumeLabels = {
+  'fr': 'Reprendre',
+  'en': 'Resume',
+  'tr': 'Devam et',
+  'uk': 'Продовжити',
+};
+
+/// Bannière d'état incomplet : la suite du chargement a échoué.
+Widget _incompleteBar({
+  required VoidCallback? onResume,
+  required String label,
+  required String resumeLabel,
+  required String error,
+}) => Container(
+  key: const ValueKey('stock-incomplete'),
+  margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+  decoration: BoxDecoration(
+    color: const Color(0xFFFFF3F0),
+    borderRadius: BorderRadius.circular(14),
+  ),
+  child: Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          const Icon(Icons.cloud_off, color: Colors.deepOrange, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(error, style: const TextStyle(color: _muted, fontSize: 12)),
+      const SizedBox(height: 8),
+      FilledButton.icon(
+        key: const ValueKey('stock-resume'),
+        onPressed: onResume,
+        icon: const Icon(Icons.refresh),
+        label: Text(resumeLabel, overflow: TextOverflow.ellipsis),
+      ),
+    ],
+  ),
+);
 
 const _navy = Color(0xFF14264B);
 const _blue = Color(0xFF2588D8);
