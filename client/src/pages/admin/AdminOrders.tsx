@@ -7,6 +7,7 @@ import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { ShipmentPhotos } from "@/components/ShipmentPhotos";
+import OperationsHelp from "./OperationsHelp";
 
 const STATUSES = ["submitted", "review", "production", "shipped", "delivered", "cancelled"] as const;
 const NEXT_STATUSES: Record<string, readonly string[]> = {
@@ -51,6 +52,7 @@ export default function AdminOrders() {
   return (
     <AdminShell>
       <SupportInbox openOrder={setOpenId} />
+      <OperationsHelp id="internalOrders" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <input
           type="search"

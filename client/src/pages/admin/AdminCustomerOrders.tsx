@@ -5,6 +5,7 @@ import { AdminShell } from "./AdminDashboard";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { cn } from "@/lib/utils";
+import OperationsHelp from "./OperationsHelp";
 
 const COPY = {
   fr: {
@@ -397,6 +398,7 @@ export default function AdminCustomerOrders() {
 
   return (
     <AdminShell>
+      <OperationsHelp id="customerOrders" />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl text-paper">{c.title}</h1>
         <div className="flex flex-wrap items-center gap-2">

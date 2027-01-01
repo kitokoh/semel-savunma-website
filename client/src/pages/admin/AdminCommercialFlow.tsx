@@ -4,6 +4,7 @@ import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AdminShell } from "./AdminDashboard";
+import OperationsHelp from "./OperationsHelp";
 import { EmptyState, Spinner, StatusPill } from "@/components/ui-kit";
 
 type Line = OfferLine;
@@ -350,6 +351,7 @@ export default function AdminCommercialFlow() {
 
   return (
     <AdminShell>
+      <OperationsHelp id="flow" />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow">{t("adm.commercialFlow")}</p>
