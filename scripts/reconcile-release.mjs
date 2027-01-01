@@ -12,6 +12,8 @@
 //   "decision": { "action": "deploy" | "rollback", "tag": "vYYYY.MM.DD-N", "commitSha": "<40 hex>", "status": "succeeded" }
 // }
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 
 const SHA = /^[0-9a-f]{40}$/;
 const TAG = /^v\d{4}\.\d{2}\.\d{2}-[1-9]\d*$/;
@@ -39,7 +41,8 @@ export function reconcile(input) {
     `déployé ${deployed.commit ?? "?"} ≠ publié ${published.commit ?? "?"}`);
 
   ok("migrations appliquées = attendues",
-    Number.isInteger(deployed.migrationsApplied) && deployed.migrationsApplied === deployed.migrationsExpected,
+    Number.isSafeInteger(deployed.migrationsApplied) && deployed.migrationsApplied > 0 &&
+      deployed.migrationsApplied === deployed.migrationsExpected,
     `appliquées ${deployed.migrationsApplied ?? "?"} / attendues ${deployed.migrationsExpected ?? "?"}`);
 
   ok("décision enregistrée", decision.action === "deploy" || decision.action === "rollback",
@@ -53,15 +56,15 @@ export function reconcile(input) {
   return { ok: errors.length === 0, checks, errors };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const args = process.argv.slice(2);
-  const fileIndex = args.indexOf("--file");
-  const raw = fileIndex >= 0 ? readFileSync(args[fileIndex + 1], "utf8") : readFileSync(0, "utf8");
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let input;
   try {
-    input = JSON.parse(raw);
+    const { values } = parseArgs({ options: { file: { type: "string" } } });
+    // Windows PowerShell can write a UTF-8 BOM at the start of the report.
+    const raw = readFileSync(values.file ?? 0, "utf8");
+    input = JSON.parse(raw.replace(/^\uFEFF/, ""));
   } catch {
-    console.error("Entrée JSON invalide.");
+    console.error("Rapport JSON invalide ou illisible. Utiliser l’entrée standard ou --file <rapport.json>.");
     process.exit(2);
   }
   const result = reconcile(input);
@@ -69,5 +72,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`${check.ok ? "PASS" : "FAIL"} ${check.name}${check.ok ? "" : ` — ${check.detail}`}`);
   }
   console.log(result.ok ? "RAPPROCHEMENT_OK" : "RAPPROCHEMENT_ECHEC");
-  process.exit(result.ok ? 0 : 1);
+  process.exitCode = result.ok ? 0 : 1;
 }

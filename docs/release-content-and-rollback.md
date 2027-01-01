@@ -19,7 +19,9 @@ données. Les migrations ajoutées depuis le tag précédent doivent donc être
 - ne pas changer le type d'une colonne existante ;
 - ne pas exécuter `UPDATE ... SET`, `DELETE FROM`, `TRUNCATE` ni
   `ON CONFLICT ... DO UPDATE` sur des données existantes ;
-- ne pas poser `SET NOT NULL` sans valeur par défaut.
+- soumettre tout `SET NOT NULL` sur une colonne existante à une revue
+  explicite. Une valeur par défaut ne corrige ni les anciennes valeurs
+  nulles ni les écritures explicites de `NULL` de la version précédente.
 
 Une suppression ou une réécriture se fait en deux temps : d'abord une version
 qui n'écrit plus l'ancienne forme (expand), puis, une fois le retour arrière
@@ -30,11 +32,54 @@ devenu inutile, une migration de nettoyage (contract) marquée explicitement :
 DROP TABLE ancienne_table;
 ```
 
-Le contrôle est exécuté par `node scripts/check-rollback-compat.mjs` (option
-`--base <tag>` pour choisir la version de référence, `--json` pour un rapport
-structuré). Il s'appuie sur `scripts/migration-order.mjs` et refuse aussi toute
-migration historique modifiée, supprimée ou renommée. Il est branché dans la CI
-à côté du contrôle d'ordre des migrations.
+### Décision avant publication
+
+Exécuter les commandes à la racine du dépôt depuis la révision à tester,
+après avoir récupéré les tags et vérifié que le dossier est propre.
+
+1. Lancer `node scripts/preview-main.mjs`. Relever la révision du site sur
+   `.com` et la comparer à la révision affichée par son point de santé.
+   Si la production ne peut pas être identifiée, suspendre la décision.
+2. Lancer `node scripts/check-rollback-compat.mjs --base <révision-déployée> --json`.
+   Remplacer le paramètre par la révision relevée. Le code de sortie doit
+   être zéro, le rapport lisible, `base` exacte et `errors` vide. Comparer
+   `added` au journal. Un résultat vide ne valide rien. Le contrôle de la CI
+   peut partir du commit précédant le push et couvrir moins de changements.
+3. Relire le SQL et les exceptions. Ce contrôle par motifs repère certaines
+   opérations destructrices et les changements de fichiers historiques.
+   Il ne démontre ni la compatibilité applicative ni la restauration.
+   Répéter la migration et la restauration isolée avant de donner le feu vert.
+
+### Passage des migrations 0137 à 0139
+
+- La migration 0138 arrête le traitement si deux exclusivités acceptées
+  s'appliquent à une même zone normalisée. Faire examiner le conflit sans
+  supprimer de proposition. Le contrôle suivant ne renvoie aucun nom de zone.
+
+```sql
+SELECT count(*) AS zones_en_conflit
+FROM (
+  SELECT upper(btrim(zone_code))
+  FROM distributor_proposals
+  WHERE "exclusive" AND state = 'accepted'
+  GROUP BY upper(btrim(zone_code))
+  HAVING count(*) > 1
+) AS conflits;
+```
+
+- À partir de 0139, prévoir une reconnexion des comptes dont la session ne
+  comporte pas d'identifiant enregistré. Avant le changement, les opérateurs
+  Stock doivent synchroniser les mouvements en attente et vérifier les soldes.
+- **Ne pas réactiver directement une ancienne application qui ignore la
+  révocation des sessions.** Le contrôle du journal refuse aussi une cible
+  qui connaît moins de migrations que la base. Une réponse positive du
+  point de santé seul ne suffit donc pas. En cas d'incident, conserver la
+  base et les écritures, maintenir le site en maintenance, vérifier son
+  échéance et préparer sur le schéma courant un correctif ciblé qui conserve
+  le journal et les contrôles de session. Tester la déconnexion, le refus
+  d'une session révoquée, les rôles et les données avant toute reprise.
+  Ne pas supprimer de migration ni remplacer la clé de chiffrement.
+  Faire approuver séparément la nouvelle version et son activation.
 
 ## Rapprochement après publication
 
@@ -50,13 +95,15 @@ décision de release enregistrée (`production_release_decisions`). Le script
 imprime `PASS`/`FAIL` par contrôle et `RAPPROCHEMENT_OK` ou
 `RAPPROCHEMENT_ECHEC`, et sort en erreur au premier écart.
 
-Ensuite, tester manuellement la vitrine, le compte client, l'administration,
-les téléchargements et le contact en `.com.tr`. Aucun APK n'est remplacé avant
-le feu vert de la recette mobile.
+Vérifier la présence de `RAPPROCHEMENT_OK` et un code de sortie zéro.
+Un écart produit `RAPPROCHEMENT_ECHEC` et le code 1. Un rapport illisible
+ou un argument manquant renvoie 2. Ne pas inclure de secrets dans ce fichier.
+Tester la vitrine, le compte client, l'administration, les téléchargements
+et le contact en `.com`. Contrôler le routage du courrier en `.com.tr`
+séparément. Aucun APK n'est remplacé avant le feu vert de la recette mobile.
 
 ## État de vérification
 
 Les tests hors ligne `node --test scripts/rollback-compat.test.mjs` couvrent
-les règles ci-dessus et le rapprochement. **Aucun de ces contrôles n'a encore
-été exécuté sur le VDS ni sur GitHub Actions**, et le rapprochement réel après
-publication reste à faire lors de la prochaine livraison autorisée.
+le contrôle SQL et les deux commandes avec des données fictives. Le
+rapprochement réel reste à effectuer après chaque livraison autorisée.

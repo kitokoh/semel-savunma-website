@@ -12,6 +12,8 @@
 // git tags. The check is read-only and never touches a database.
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import { checkMigrationOrder } from "./migration-order.mjs";
 
 const MIGRATIONS_DIR = "drizzle/migrations";
@@ -34,10 +36,9 @@ const DESTRUCTIVE = [
   { name: "ON CONFLICT DO UPDATE", pattern: /\bON\s+CONFLICT[\s\S]*?\bDO\s+UPDATE\b/i },
 ];
 
-// SET NOT NULL is only safe when the column already has a default or the
-// migration backfills it; without a default the previous code may insert NULL.
-const SET_NOT_NULL = /\bALTER\s+COLUMN\s+[\w."`]+\s+SET\s+NOT\s+NULL\b/i;
-const HAS_DEFAULT = /\b(?:DEFAULT\b|SET\s+DEFAULT\b)/i;
+// A default cannot repair existing nulls or protect an old writer that sends
+// explicit NULL. Require a reviewed exception even if DEFAULT occurs nearby.
+const SET_NOT_NULL = /\bALTER\s+(?:COLUMN\s+)?[\w."`]+\s+SET\s+NOT\s+NULL\b/i;
 
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8", timeout: 15000 }).trim();
@@ -51,14 +52,15 @@ export function previousReleaseTag() {
 }
 
 export function addedMigrations(base) {
-  const output = git(["diff", "--name-status", `${base}...HEAD`, "--", MIGRATIONS_DIR]);
+  const revision = git(["rev-parse", "--verify", "--end-of-options", `${base}^{commit}`]);
+  const output = git(["diff", "--no-renames", "--name-status", `${revision}...HEAD`, "--", MIGRATIONS_DIR]);
   const added = [];
   const problems = [];
   for (const line of output.split(/\r?\n/).filter(Boolean)) {
-    const [status, file] = line.split(/\s+/, 2);
+    const [status, file] = line.split("\t");
     if (!file || !file.endsWith(".sql")) continue;
     if (status === "A") added.push(file);
-    else if (status === "M" || status === "D" || status.startsWith("R")) {
+    else {
       problems.push(`${file} : migration historique modifiée, supprimée ou renommée (${status}).`);
     }
   }
@@ -71,8 +73,8 @@ export function inspectSql(file, sql) {
   for (const rule of DESTRUCTIVE) {
     if (rule.pattern.test(sql)) findings.push(`${file} : ${rule.name} incompatible avec un retour arrière.`);
   }
-  if (SET_NOT_NULL.test(sql) && !HAS_DEFAULT.test(sql)) {
-    findings.push(`${file} : SET NOT NULL sans valeur par défaut incompatible avec un retour arrière.`);
+  if (SET_NOT_NULL.test(sql)) {
+    findings.push(`${file} : SET NOT NULL exige une revue des données et des écritures de la version précédente.`);
   }
   return findings;
 }
@@ -95,23 +97,32 @@ export async function checkRollbackCompat({ base } = {}) {
   errors.push(...diff.problems);
   for (const file of diff.added) {
     let sql;
-    try { sql = await readFile(file, "utf8"); } catch { continue; }
+    try {
+      sql = await readFile(file, "utf8");
+    } catch {
+      errors.push(`${file} : migration ajoutée illisible.`);
+      continue;
+    }
     errors.push(...inspectSql(file, sql));
   }
   return { base: resolvedBase, added: diff.added, errors };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const args = process.argv.slice(2);
-  const baseIndex = args.indexOf("--base");
-  const base = baseIndex >= 0 ? args[baseIndex + 1] : undefined;
-  const result = await checkRollbackCompat({ base });
-  if (args.includes("--json")) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let values;
+  try {
+    ({ values } = parseArgs({ options: { base: { type: "string" }, json: { type: "boolean" } } }));
+  } catch {
+    console.error("Utilisation : node scripts/check-rollback-compat.mjs [--base <révision>] [--json]");
+    process.exit(2);
+  }
+  const result = await checkRollbackCompat({ base: values.base });
+  if (values.json) {
     console.log(JSON.stringify(result, null, 2));
   } else if (result.errors.length) {
     console.error("Retour arrière incompatible :\n- " + result.errors.join("\n- "));
   } else {
     console.log(`Retour arrière compatible depuis ${result.base} : ${result.added.length} migration(s) additive(s).`);
   }
-  process.exit(result.errors.length ? 1 : 0);
+  process.exitCode = result.errors.length ? 1 : 0;
 }
