@@ -10,15 +10,16 @@
 // `integration_settings` (provider = 'oauth.<id>'). Tant qu'ils manquent, le
 // bouton correspondant n'apparaît pas sur la page de connexion.
 import { and, eq, lt } from "drizzle-orm";
-import { SignJWT, jwtVerify } from "jose";
+import { jwtVerify } from "jose";
 import { createHash, randomBytes } from "node:crypto";
 import type { Context } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
+import { getCookie } from "hono/cookie";
 import { db } from "./db";
 import { env } from "./env";
 import { oauthStates, userIdentities, users } from "../../drizzle/schema";
-import { sessionCookieName, type UserRole } from "../../shared/constants";
-import { requestIsSecure, sessionCookieOptions } from "./session-cookie";
+import { type UserRole } from "../../shared/constants";
+import { issueAuthSession } from "./auth";
+import { activityIp, activityUserAgent } from "../activity-context";
 import type { SessionUser } from "../../shared/types";
 import { readIntegration, type IntegrationProvider } from "../services/integration-settings";
 import { isUniqueViolation } from "./db-errors";
@@ -239,16 +240,12 @@ export async function createState(input: {
   return { state, verifier, challenge };
 }
 
-export async function consumeState(state: string, provider: ProviderId) {
-  const [row] = await db
-    .select()
-    .from(oauthStates)
+export async function consumeState(state: string, provider: ProviderId | "mobile") {
+  // One database statement claims the code, including for simultaneous mobile exchanges.
+  const [row] = await db.delete(oauthStates)
     .where(and(eq(oauthStates.state, state), eq(oauthStates.provider, provider)))
-    .limit(1);
-  if (!row) return null;
-  await db.delete(oauthStates).where(eq(oauthStates.state, state));
-  if (new Date(row.expiresAt) < new Date()) return null;
-  return row;
+    .returning();
+  return row && row.expiresAt.getTime() > Date.now() ? row : null;
 }
 
 export function authorizeUrl(input: {
@@ -365,17 +362,21 @@ export async function exchangeCode(input: {
 }
 
 // ── Lien avec un compte du site ──────────────────────────────────────────────
-const COOKIE = sessionCookieName(env.appSlug);
 const secretKey = new TextEncoder().encode(env.jwtSecret);
 
 export async function setSessionCookie(c: Context, userId: string): Promise<void> {
-  const token = await new SignJWT({})
-    .setProtectedHeader({ alg: "HS256" })
-    .setSubject(userId)
-    .setIssuedAt()
-    .setExpirationTime("30d")
-    .sign(secretKey);
-  setCookie(c, COOKIE, token, sessionCookieOptions(env.isProd || requestIsSecure(c)));
+  await issueAuthSession(c, userId);
+  try {
+    const { recordUserActivity } = await import("../db");
+    const [account] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+    await recordUserActivity({
+      event: "login", userId, email: account?.email, method: "oauth",
+      ip: activityIp({ c }), userAgent: activityUserAgent({ c }),
+    });
+  } catch {
+    // A reporting outage must not invalidate an established session.
+    console.warn("oauth.activity_unavailable");
+  }
 }
 
 /** Lecture du jeton de session sans toucher à la base (utilisée par les tests). */

@@ -1,8 +1,7 @@
 import { loginSecurityAuditRouter, recordPasswordLogin } from "./login-security-audit";
 import { startLoginRetentionWorker } from "./login-security-retention";
 import { startProspectionWorker } from "./prospection-worker";
-import { getConnInfo } from "@hono/node-server/conninfo";
-import { isIP } from "node:net";
+import { activityIp, activityUserAgent } from "./activity-context";
 import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
@@ -28,7 +27,7 @@ import { buildPriceListXlsx, buildSeoAuditXlsx, priceListFilename, seoAuditFilen
 import { userActivityRouter } from "./user-activity";
 import { storefrontActivityRouter } from "./storefront-activity";
 import { prospectCrmRouter } from "./prospect-crm";
-import { normalizeActivityIp, normalizeActivityUserAgent, type UserActivityEvent, type UserActivityMethod } from "@shared/userActivity";
+import { type UserActivityEvent, type UserActivityMethod } from "@shared/userActivity";
 import {superAdminProcedure,isSuperAdmin} from "./permissions";
 import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
@@ -105,31 +104,7 @@ const protectedProcedure = baseProtectedProcedure.use(maintenanceGuard);
 const adminProcedure = baseAdminProcedure.use(maintenanceGuard);
 
 // ── Journal de connexion et d'activité (événements explicites uniquement) ────
-export function trustedActivityIp(peer: unknown, forwarded: unknown, configured: unknown): string | null {
-  if (typeof configured !== "string" || isIP(configured) === 0 || configured === "127.0.0.1" || configured === "::1") return null;
-  if (peer !== configured || typeof forwarded !== "string" || forwarded.includes(",") || isIP(forwarded) === 0 || forwarded.includes("%")) return null;
-  return normalizeActivityIp(forwarded);
-}
-
-function activityIp(ctx: { c?: { req?: { header?: (name: string) => string | undefined } } }): string | null {
-  const c = ctx.c;
-  const header = c?.req?.header;
-  if (!c || typeof header !== "function") return null;
-  try {
-    const peer = getConnInfo(c as never).remote.address;
-    return trustedActivityIp(peer, header.call(c.req, "x-forwarded-for"), process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER);
-  } catch {
-    return null;
-  }
-}
-
-function activityUserAgent(ctx: { c?: { req?: { header?: (name: string) => string | undefined } } }): string | null {
-  try {
-    return normalizeActivityUserAgent(ctx.c?.req?.header?.("user-agent"));
-  } catch {
-    return null;
-  }
-}
+export { trustedActivityIp } from "./activity-context";
 
 async function journalActivity(entry: {
   event: UserActivityEvent;

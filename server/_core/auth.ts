@@ -71,7 +71,7 @@ class LocalAuthProvider implements AuthProvider {
     const hash = row?.passwordHash ?? "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv";
     const ok = await compare(password, hash);
     if (!row || !row.passwordHash || !ok) throw new AuthError("Invalid email or password");
-    await this.#setSession(c, row.id);
+    await issueAuthSession(c, row.id);
     return toSessionUser(row);
   }
 
@@ -101,22 +101,23 @@ class LocalAuthProvider implements AuthProvider {
       deleteCookie(c, COOKIE, opt);
     }
   }
+}
 
-  async #setSession(c: Context, userId: string): Promise<void> {
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1_000);
-    const sessionId = randomUUID();
-    await db.delete(authSessions).where(lt(authSessions.expiresAt, now));
-    await db.insert(authSessions).values({ id: sessionId, userId, expiresAt });
-    const token = await new SignJWT({})
-      .setProtectedHeader({ alg: "HS256" })
-      .setSubject(userId)
-      .setJti(sessionId)
-      .setIssuedAt()
-      .setExpirationTime(Math.floor(expiresAt.getTime() / 1_000))
-      .sign(secretKey);
-    setCookie(c, COOKIE, token, sessionCookieOptions(env.isProd || requestIsSecure(c)));
-  }
+// Local and OAuth sign-in must create the same revocable, device-specific session.
+export async function issueAuthSession(c: Context, userId: string): Promise<void> {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1_000);
+  const sessionId = randomUUID();
+  await db.delete(authSessions).where(lt(authSessions.expiresAt, now));
+  await db.insert(authSessions).values({ id: sessionId, userId, expiresAt });
+  const token = await new SignJWT({})
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setJti(sessionId)
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(expiresAt.getTime() / 1_000))
+    .sign(secretKey);
+  setCookie(c, COOKIE, token, sessionCookieOptions(env.isProd || requestIsSecure(c)));
 }
 
 // Reserved for post-M1 SSO (OIDC / Teamily IdP). NOT implemented — its presence

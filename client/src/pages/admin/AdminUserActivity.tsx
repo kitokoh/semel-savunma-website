@@ -15,7 +15,7 @@ const COPY = {
     event: "Événement", allEvents: "Tous les événements",
     from: "Du", through: "Au", invalidPeriod: "Date de début postérieure à la date de fin.", previous: "Précédent", next: "Suivant",
     date: "Date", email: "E-mail", ip: "Adresse IP", userAgent: "Navigateur / appareil", method: "Méthode",
-    methods: { password: "Mot de passe", session_cookie: "Session", password_reset_token: "Réinitialisation" },
+    methods: { oauth: "OAuth", password: "Mot de passe", session_cookie: "Session", password_reset_token: "Réinitialisation" },
     loading: "Chargement du journal…", error: "Impossible de charger le journal.", retry: "Réessayer",
     empty: "Aucun événement enregistré.",
     events: {
@@ -32,7 +32,7 @@ const COPY = {
     event: "Event", allEvents: "All events",
     from: "From", through: "Through", invalidPeriod: "Start date is later than end date.", previous: "Previous", next: "Next",
     date: "Date", email: "Email", ip: "IP address", userAgent: "Browser / device", method: "Method",
-    methods: { password: "Password", session_cookie: "Session", password_reset_token: "Reset token" },
+    methods: { oauth: "OAuth", password: "Password", session_cookie: "Session", password_reset_token: "Reset token" },
     loading: "Loading the log…", error: "Could not load the log.", retry: "Retry",
     empty: "No events recorded.",
     events: {
@@ -49,7 +49,7 @@ const COPY = {
     event: "Olay", allEvents: "Tüm olaylar",
     from: "Başlangıç", through: "Bitiş", invalidPeriod: "Başlangıç tarihi bitiş tarihinden sonra.", previous: "Önceki", next: "Sonraki",
     date: "Tarih", email: "E-posta", ip: "IP adresi", userAgent: "Tarayıcı / cihaz", method: "Yöntem",
-    methods: { password: "Parola", session_cookie: "Oturum", password_reset_token: "Sıfırlama belirteci" },
+    methods: { oauth: "OAuth", password: "Parola", session_cookie: "Oturum", password_reset_token: "Sıfırlama belirteci" },
     loading: "Günlük yükleniyor…", error: "Günlük yüklenemedi.", retry: "Yeniden dene",
     empty: "Kayıtlı olay yok.",
     events: {
@@ -66,7 +66,7 @@ const COPY = {
     event: "الحدث", allEvents: "جميع الأحداث",
     from: "من", through: "إلى", invalidPeriod: "تاريخ البدء بعد تاريخ الانتهاء.", previous: "السابق", next: "التالي",
     date: "التاريخ", email: "البريد الإلكتروني", ip: "عنوان IP", userAgent: "المتصفح / الجهاز", method: "الطريقة",
-    methods: { password: "كلمة المرور", session_cookie: "الجلسة", password_reset_token: "رمز إعادة التعيين" },
+    methods: { oauth: "OAuth", password: "كلمة المرور", session_cookie: "الجلسة", password_reset_token: "رمز إعادة التعيين" },
     loading: "جارٍ تحميل السجل…", error: "تعذّر تحميل السجل.", retry: "إعادة المحاولة",
     empty: "لا أحداث مسجلة.",
     events: {
@@ -83,7 +83,7 @@ const COPY = {
     event: "Событие", allEvents: "Все события",
     from: "С", through: "По", invalidPeriod: "Дата начала позже даты окончания.", previous: "Назад", next: "Далее",
     date: "Дата", email: "Эл. почта", ip: "IP-адрес", userAgent: "Браузер / устройство", method: "Способ",
-    methods: { password: "Пароль", session_cookie: "Сеанс", password_reset_token: "Токен сброса" },
+    methods: { oauth: "OAuth", password: "Пароль", session_cookie: "Сеанс", password_reset_token: "Токен сброса" },
     loading: "Загрузка журнала…", error: "Не удалось загрузить журнал.", retry: "Повторить",
     empty: "Событий не записано.",
     events: {
@@ -100,7 +100,7 @@ const COPY = {
     event: "Подія", allEvents: "Усі події",
     from: "З", through: "До", invalidPeriod: "Дата початку пізніша за дату закінчення.", previous: "Назад", next: "Далі",
     date: "Дата", email: "Ел. пошта", ip: "IP-адреса", userAgent: "Браузер / пристрій", method: "Спосіб",
-    methods: { password: "Пароль", session_cookie: "Сеанс", password_reset_token: "Токен скидання" },
+    methods: { oauth: "OAuth", password: "Пароль", session_cookie: "Сеанс", password_reset_token: "Токен скидання" },
     loading: "Завантаження журналу…", error: "Не вдалося завантажити журнал.", retry: "Повторити",
     empty: "Подій не записано.",
     events: {

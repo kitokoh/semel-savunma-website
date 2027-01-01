@@ -185,7 +185,7 @@ export function registerOAuthRoutes(app: Hono) {
     const code = typeof body.code === "string" ? body.code.trim() : "";
     if (!code) return c.json({ message: "Code manquant." }, 400);
 
-    const stored = await consumeState(code, "mobile" as never);
+    const stored = await consumeState(code, "mobile");
     if (!stored || !stored.codeVerifier) {
       return c.json({ message: "Code invalide ou expiré — recommencez." }, 400);
     }
