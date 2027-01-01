@@ -46,6 +46,7 @@ vi.mock("./services/email-change-mail", () => ({
 const audit = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock("./db", () => ({
+  ORDER_STATUSES: ["pending", "confirmed", "in_production", "shipped", "delivered", "cancelled"],
   writeAudit: audit,
   recordUserActivity: vi.fn(async () => undefined),
   listPendingEmailChange: vi.fn(async (userId: string) => {
@@ -59,10 +60,47 @@ vi.mock("drizzle-orm", async (original) => {
   return { ...actual, eq: (col: unknown, value: unknown) => ({ col, value }) };
 });
 
-vi.mock("./_core/db", () => ({
-  db: {},
-  atomic: vi.fn(),
-}));
+vi.mock("./_core/db", () => {
+  // Base simulée minimale : `select(...).from(...).where(eq(col, value))`
+  // rend les lignes de `state.users` correspondant à la valeur comparée.
+  const rowsFor = (condition: { col?: { name?: string }; value?: unknown }) => {
+    const value = condition?.value;
+    if (typeof value !== "string") return [];
+    const column = condition?.col?.name;
+    // `users.email` : contrôle d'unicité de l'adresse cible.
+    // `users.id` : lecture du compte connecté (mot de passe actuel).
+    // `emailChangeRequests.userId` : demandes en attente, aucune dans ce test.
+    if (column === "email") {
+      const user = [...state.users.values()].find((u) => u.email === value);
+      return user ? [{ id: user.id, email: user.email, passwordHash: user.passwordHash }] : [];
+    }
+    if (column === "id") {
+      const user = state.users.get(value);
+      return user ? [{ id: user.id, email: user.email, passwordHash: user.passwordHash }] : [];
+    }
+    return [];
+  };
+  const chain = (condition: { col?: { name?: string }; value?: unknown }) => {
+    const result = rowsFor(condition);
+    const node = {
+      limit: async () => result,
+      then: (resolve: (v: unknown) => unknown) => Promise.resolve(result).then(resolve),
+    };
+    return node;
+  };
+  return {
+    db: {
+      select: () => ({
+        from: () => ({
+          where: (condition: { col?: { name?: string }; value?: unknown }) => chain(condition),
+        }),
+      }),
+      insert: () => ({ values: async () => undefined }),
+      update: () => ({ set: () => ({ where: async () => undefined }) }),
+    },
+    atomic: vi.fn(),
+  };
+});
 
 describe("emailChangeRouter (base simulée)", () => {
   beforeEach(() => {
@@ -84,8 +122,11 @@ describe("emailChangeRouter (base simulée)", () => {
   });
 
   it("refuse une adresse déjà prise sans modifier l'adresse d'origine", async () => {
-    state.users.set("u1", { id: "u1", email: "compte-a@example.invalid", passwordHash: "hash", locale: "fr" });
-    state.users.set("u2", { id: "u2", email: "deja-prise@example.invalid", passwordHash: "hash", locale: "fr" });
+    // Hash bcrypt réel de « motdepasse » : l'authentification récente doit
+    // réussir pour que le refus vienne bien de l'adresse déjà prise.
+    const hash = "$2b$04$41gg7BWjuVUsnI72aV1pr.2otPYpIjf6axLVwGOQFJ6.Setxfw772";
+    state.users.set("u1", { id: "u1", email: "compte-a@example.invalid", passwordHash: hash, locale: "fr" });
+    state.users.set("u2", { id: "u2", email: "deja-prise@example.invalid", passwordHash: hash, locale: "fr" });
     const caller = makeCaller({ user: { id: "u1", email: "compte-a@example.invalid", role: "admin", locale: "fr" } as never });
     const result = await caller.emailChange.request({
       newEmail: "deja-prise@example.invalid",

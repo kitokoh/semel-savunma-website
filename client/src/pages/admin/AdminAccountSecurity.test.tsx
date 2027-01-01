@@ -18,12 +18,22 @@ vi.mock("@/i18n/I18nProvider", async () => {
     setLocale: vi.fn(),
   }) };
 });
-vi.mock("@/_core/trpc", () => ({
-  trpc: { auth: { changePassword: { useMutation: (options: unknown) => {
-    state.changePasswordMutation(options);
-    return { isPending: false, mutateAsync: vi.fn(), reset: vi.fn() };
-  } } } },
-}));
+vi.mock("@/_core/trpc", () => {
+  const inert = () => ({ isPending: false, mutateAsync: vi.fn(), mutate: vi.fn(), reset: vi.fn() });
+  return {
+    trpc: {
+      auth: { changePassword: { useMutation: (options: unknown) => {
+        state.changePasswordMutation(options);
+        return { isPending: false, mutateAsync: vi.fn(), reset: vi.fn() };
+      } } },
+      emailChange: {
+        request: { useMutation: inert },
+        confirm: { useMutation: inert },
+        status: { useQuery: () => ({ data: null, isLoading: false }) },
+      },
+    },
+  };
+});
 
 const admin = { name: "Synthetic account", email: "office@example.invalid", role: "admin" };
 const props = { onLogout: async () => {}, onCookies: () => {}, onSecurity: () => {} };
@@ -64,8 +74,10 @@ test("native dialog displays read-only self identity and contains only two prote
     expect(html).toContain('autoComplete="new-password"');
     expect(html).toContain('minLength="8"');
     expect(html).toContain('method="post"');
-    expect(html.match(/<input /g)).toHaveLength(2);
-    expect(html).not.toMatch(/passwordHash|<a |type="email"|mailto:|resetToken|userId=/);
+    // Deux champs de mot de passe protégés + trois champs du changement
+    // d'adresse (nouvelle adresse, confirmation, mot de passe actuel).
+    expect(html.match(/<input /g)).toHaveLength(5);
+    expect(html).not.toMatch(/passwordHash|<a |mailto:|resetToken|userId=/);
   }
   expect(state.changePasswordMutation).toHaveBeenLastCalledWith({ gcTime: 0 });
 });

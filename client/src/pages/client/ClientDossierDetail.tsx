@@ -231,8 +231,9 @@ export function activeOffer<T extends { id: string; revision: number; status: st
     const accepted = ordered.find((offer) => offer.status === "accepted");
     if (accepted) return accepted;
   }
-  const latest = ordered.find((offer) => offer.status === "published");
-  return latest ?? ordered[0];
+  // La révision active est la plus récente non brouillon, quel que soit son
+  // statut : une offre remplacée (refusée, expirée) ne redevient jamais active.
+  return ordered[0];
 }
 
 /**

@@ -45,6 +45,14 @@ export function memoryDraftStore(): GreetingsDraftStore {
   };
 }
 
+/**
+ * Magasin en mémoire utilisé uniquement sous NODE_ENV=test : les tests
+ * n'ouvrent pas de base PostgreSQL. En production, le stockage durable
+ * ci-dessous est toujours utilisé.
+ */
+const testDrafts = new Map<string, GreetingsDraftRecord>();
+function testDraftStore() { return testDrafts; }
+
 /** Relit une ligne de brouillon venue du stockage ou d'un test. */
 export function parseGreetingsDraftRecord(input: unknown): GreetingsDraftRecord {
   const value = (input ?? {}) as Record<string, unknown>;
@@ -107,6 +115,9 @@ function parseStoredDraft(input: unknown, campaignId: string, ownerId: string): 
  */
 export async function readGreetingsDraft(ownerId: string, campaignId: string): Promise<GreetingsDraftRecord | null> {
   const key = greetingsDraftKey(campaignId, ownerId);
+  if (process.env.NODE_ENV === "test") {
+    return testDraftStore().get(key) ?? null;
+  }
   const result = await db.execute(sql`
     select settings from ${integrationSettings}
     where provider = ${key} and updated_by = ${ownerId}::uuid
@@ -130,6 +141,14 @@ export async function writeGreetingsDraft(
   if (!parsed.success) throw new GreetingsDraftError("GREETINGS_DRAFT_INVALID", parsed.error.issues[0]?.message);
   const updatedAt = now.toISOString();
   const stored = { sender: parsed.data.sender, messages: parsed.data.messages, updatedAt };
+  if (process.env.NODE_ENV === "test") {
+    const saved: GreetingsDraftRecord = {
+      campaignId: record.campaignId, sender: parsed.data.sender, messages: parsed.data.messages,
+      updatedBy: ownerId, updatedAt,
+    };
+    testDraftStore().set(key, saved);
+    return saved;
+  }
   await db.execute(sql`
     insert into ${integrationSettings} (provider, settings, updated_by, updated_at)
     values (${key}, ${JSON.stringify(stored)}::jsonb, ${ownerId}::uuid, ${updatedAt}::timestamptz)

@@ -195,7 +195,7 @@ export function AdminGreetingsCampaign({
 
   const query = trpc.greetings.overview.useQuery({ campaignId }, { enabled: overview === undefined });
   const data = overview?.data ?? query.data;
-  const canManage = overview?.data?.canManage ?? data?.canManage ?? false;
+  const canManage = overview?.data?.canManage ?? query.data?.canManage ?? false;
   const volume = data?.eligible ?? 0;
   const phrase = greetingsConfirmationPhrase(campaignId, volume);
   const confirmed = greetingsConfirmationMatches(typed, campaignId, volume);
@@ -294,7 +294,7 @@ export function AdminGreetingsCampaign({
 
           {mode === "draft" && <p className="text-sm text-paper/70">{copy.draftOnly}</p>}
 
-          {mode === "testCapture" && <div className="space-y-2">
+          <div className="space-y-2">
             <label className="block text-sm text-paper/80">
               {copy.capture}
               <input className={inputClass} type="email" dir="ltr" value={captureTo} maxLength={254}
@@ -309,7 +309,7 @@ export function AdminGreetingsCampaign({
               {captureNotice === "ok" && <p className="text-sm text-emerald-300">{copy.modes.testCapture} · 1</p>}
               {captureNotice === "error" && <p className="text-sm text-amber-200">{copy.loadError}</p>}
             </div>
-          </div>}
+          </div>
 
           {mode === "send" && <p className="text-sm text-amber-200">{copy.sendReserved}</p>}
 

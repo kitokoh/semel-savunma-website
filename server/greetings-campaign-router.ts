@@ -83,7 +83,7 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
 
     /** Aperçu des six langues. Aucune remise. */
     preview: adminProcedure.input(campaignContent).query(({ input }) => {
-      const campaign = greetingsCampaignInput.safeParse(input);
+      const campaign = greetingsCampaignInput.safeParse({ sender: input.sender, messages: input.messages });
       if (!campaign.success) throw invalid(campaign.error.issues[0]?.message ?? "GREETINGS_INVALID");
       return { messages: renderGreetingsPreview(campaign.data.messages) };
     }),
@@ -100,7 +100,7 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
 
     /** Enregistre le brouillon du compte connecté. Aucune remise. */
     storeDraft: adminProcedure.input(draftInput).mutation(async ({ ctx, input }) => {
-      const campaign = greetingsCampaignInput.safeParse(input);
+      const campaign = greetingsCampaignInput.safeParse({ sender: input.sender, messages: input.messages });
       if (!campaign.success) throw invalid(campaign.error.issues[0]?.message ?? "GREETINGS_INVALID");
       try {
         return await writeGreetingsDraft(ctx.user.id, {
@@ -116,15 +116,17 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
 
     /** Mode brouillon : compte les destinataires, ne remet jamais rien. */
     saveDraft: adminProcedure.input(draftInput).mutation(async ({ input }) => {
-      const campaign = greetingsCampaignInput.safeParse(input);
+      const campaign = greetingsCampaignInput.safeParse({ sender: input.sender, messages: input.messages });
       if (!campaign.success) throw invalid(campaign.error.issues[0]?.message ?? "GREETINGS_INVALID");
       try {
-        return await service().send({
+        const outcome = await service().send({
           campaignId: input.campaignId,
           sender: campaign.data.sender,
           messages: campaign.data.messages,
           mode: "draft",
         });
+        // Retour agrégé : aucun destinataire, aucune livraison.
+        return { status: outcome.status, recipients: outcome.status === "draft" ? outcome.recipients : 0 };
       } catch (error) {
         if (error instanceof GreetingsError) throw invalid(error.code);
         throw unavailable();
@@ -136,7 +138,7 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
       .input(draftInput.extend({ captureTo: z.email().max(254), captureLocale: greetingsCampaignInput.shape.messages.keyof().optional() }))
       .mutation(async ({ ctx, input }) => {
         if (!isSuperAdmin(ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN" });
-        const campaign = greetingsCampaignInput.safeParse(input);
+        const campaign = greetingsCampaignInput.safeParse({ sender: input.sender, messages: input.messages });
         if (!campaign.success) throw invalid(campaign.error.issues[0]?.message ?? "GREETINGS_INVALID");
         try {
           const outcome = await service().send({

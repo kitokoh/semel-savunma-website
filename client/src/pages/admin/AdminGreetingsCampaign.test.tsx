@@ -64,7 +64,7 @@ test("le brouillon est le mode par d√©faut et l'envoi de masse n'est pas propos√
     <AdminGreetingsCampaign campaignId="voeux-2027" overview={{ data: overview }} />,
   );
 
-  expect(html).toContain('value="draft" checked=""');
+  expect(html).toMatch(/<input[^>]*type="radio"[^>]*checked=""[^>]*value="draft"/);
   expect(html).not.toContain("Envoyer la campagne");
   expect(html).toContain("Mode brouillon : aucun envoi.");
 });

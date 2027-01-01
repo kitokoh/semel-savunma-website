@@ -172,7 +172,6 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
       const deliveries: GreetingsDelivery[] = [];
       let failed = 0;
       let skipped = 0;
-      let notConfigured = 0;
 
       for (const recipient of recipients.eligible) {
         // Dernier contrôle avant remise : une désinscription ou un refus
@@ -185,8 +184,12 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
           sender: campaign.sender, to: recipient.email, locale: recipient.locale, message,
         });
         if (!outcome.sent) {
+          // Transport non configuré : inutile d'essayer les destinataires
+          // suivants, la campagne ne peut pas partir du tout.
+          if (outcome.reason === "not_configured") {
+            throw new GreetingsError("GREETINGS_TRANSPORT_NOT_CONFIGURED");
+          }
           failed++;
-          if (outcome.reason === "not_configured") notConfigured++;
           continue;
         }
         const delivery: GreetingsDelivery = {
@@ -197,9 +200,6 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
       }
 
       if (request.idempotencyKey) usedKeys.add(request.idempotencyKey);
-      if (deliveries.length === 0 && failed > 0 && notConfigured === failed) {
-        throw new GreetingsError("GREETINGS_TRANSPORT_NOT_CONFIGURED");
-      }
       if (deliveries.length === 0 && failed === 0 && skipped > 0) {
         return { status: "duplicate", deliveries: [], sent: 0 };
       }
