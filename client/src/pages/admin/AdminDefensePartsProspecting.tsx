@@ -39,6 +39,12 @@ const COPY = {
     decisionSaved: "Décision enregistrée.", decisionInvalid: "Saisissez un NSN valide avant de décider.",
     decisionHistory: "Historique des décisions", decisionEmpty: "Aucune décision enregistrée pour le moment.",
     decisionNote: "La publication d’une fiche exige une confirmation distincte dans le catalogue.",
+    guideShow: "Afficher le guide", guideHide: "Masquer le guide",
+    guideTitle: "Guide du choix de la source",
+    guideIntro: "Trois étapes, sans envoi : choisir une source, comparer deux NSN, prendre une décision locale.",
+    step1Title: "1. Choisir la source", step1Body: "Choisissez une source officielle approuvée. L’aperçu indique son domaine avant toute consultation ; aucune liste n’est importée.",
+    step2Title: "2. Comparer deux NSN", step2Body: "Saisissez le NSN demandé puis celui relevé à la source. Format attendu : NNNN-NN-NNN-NNNN. Seuls les deux numéros sont comparés, jamais une compatibilité ou une disponibilité.",
+    step3Title: "3. Décider localement", step3Body: "Valider n’est possible que si les numéros concordent. La décision reste dans ce navigateur ; elle ne publie aucune fiche et n’ajoute aucun client.",
   },
   en: {
     title: "Prospecting · defense spare parts",
@@ -65,6 +71,12 @@ const COPY = {
     decisionSaved: "Decision saved.", decisionInvalid: "Enter a valid NSN before deciding.",
     decisionHistory: "Decision history", decisionEmpty: "No decision recorded yet.",
     decisionNote: "A human validation publishes nothing automatically: any product publication is still confirmed by a human.",
+    guideShow: "Show the guide", guideHide: "Hide the guide",
+    guideTitle: "Source choice guide",
+    guideIntro: "Three steps, no sending: pick a source, compare two NSNs, take a local decision.",
+    step1Title: "1. Pick a source", step1Body: "Pick an approved official source. The preview shows its domain before you look; no list is imported.",
+    step2Title: "2. Compare two NSNs", step2Body: "Enter the requested NSN, then the one found at source. Expected format: NNNN-NN-NNN-NNNN. Only the two numbers are compared, never compatibility or availability.",
+    step3Title: "3. Decide locally", step3Body: "Approval is only possible when the numbers match. The decision stays in this browser; it publishes no record and adds no client.",
   },
   tr: {
     title: "Fırsat araştırması · savunma yedek parçaları",
@@ -91,6 +103,12 @@ const COPY = {
     decisionSaved: "Karar kaydedildi.", decisionInvalid: "Karar vermeden önce geçerli bir NSN girin.",
     decisionHistory: "Karar geçmişi", decisionEmpty: "Henüz kayıtlı karar yok.",
     decisionNote: "İnsan onayı hiçbir şeyi otomatik yayımlamaz: her ürün yayını yine bir insan tarafından onaylanır.",
+    guideShow: "Rehberi göster", guideHide: "Rehberi gizle",
+    guideTitle: "Kaynak seçimi rehberi",
+    guideIntro: "Üç adım, gönderim yok: kaynak seç, iki NSN karşılaştır, yerel karar ver.",
+    step1Title: "1. Kaynağı seç", step1Body: "Onaylı resmî bir kaynak seçin. Önizleme, bakmadan önce alan adını gösterir; hiçbir liste aktarılmaz.",
+    step2Title: "2. İki NSN karşılaştır", step2Body: "Önce istenen NSN’yi, sonra kaynakta bulunanı girin. Beklenen biçim: NNNN-NN-NNN-NNNN. Yalnızca iki numara karşılaştırılır; uyumluluk ya da stok değil.",
+    step3Title: "3. Yerel karar ver", step3Body: "Onay yalnızca numaralar aynıysa mümkündür. Karar bu tarayıcıda kalır; hiçbir kaydı yayımlamaz ve müşteri eklemez.",
   },
   ar: {
     title: "البحث عن الفرص · قطع غيار الدفاع",
@@ -117,6 +135,12 @@ const COPY = {
     decisionSaved: "تم حفظ القرار.", decisionInvalid: "أدخل رقم NSN صالحًا قبل اتخاذ القرار.",
     decisionHistory: "سجل القرارات", decisionEmpty: "لا توجد قرارات مسجلة بعد.",
     decisionNote: "الموافقة البشرية لا تنشر شيئًا تلقائيًا: كل نشر لمنتج يبقى مؤكدًا من إنسان.",
+    guideShow: "إظهار الدليل", guideHide: "إخفاء الدليل",
+    guideTitle: "دليل اختيار المصدر",
+    guideIntro: "ثلاث خطوات دون إرسال: اختر مصدرًا، قارن رقمَي NSN، ثم اتخذ قرارًا محليًا.",
+    step1Title: "١. اختيار المصدر", step1Body: "اختر مصدرًا رسميًا معتمدًا. تُظهر المعاينة نطاقه قبل الاطلاع؛ لا تُستورد أي قائمة.",
+    step2Title: "٢. مقارنة رقمَي NSN", step2Body: "أدخل NSN المطلوب ثم الرقم الوارد في المصدر. الصيغة المطلوبة: NNNN-NN-NNN-NNNN. تُقارن الأرقام فقط، لا التوافق ولا التوفر.",
+    step3Title: "٣. قرار محلي", step3Body: "الموافقة ممكنة فقط عند تطابق الرقمين. يبقى القرار في هذا المتصفح؛ لا ينشر أي بطاقة ولا يضيف عميلًا.",
   },
   ru: {
     title: "Поиск возможностей · запчасти для обороны",
@@ -143,6 +167,12 @@ const COPY = {
     decisionSaved: "Решение сохранено.", decisionInvalid: "Введите корректный NSN перед решением.",
     decisionHistory: "История решений", decisionEmpty: "Решений пока нет.",
     decisionNote: "Решение человека ничего не публикует автоматически: любая публикация товара подтверждается человеком.",
+    guideShow: "Показать руководство", guideHide: "Скрыть руководство",
+    guideTitle: "Руководство по выбору источника",
+    guideIntro: "Три шага, без отправки: выбрать источник, сравнить два NSN, принять локальное решение.",
+    step1Title: "1. Выбрать источник", step1Body: "Выберите утверждённый официальный источник. Обзор показывает его домен до просмотра; никакой список не импортируется.",
+    step2Title: "2. Сравнить два NSN", step2Body: "Введите искомый NSN, затем найденный в источнике. Ожидаемый формат: NNNN-NN-NNN-NNNN. Сравниваются только номера, не совместимость и не наличие.",
+    step3Title: "3. Решить локально", step3Body: "Утвердить можно только при совпадении номеров. Решение остаётся в этом браузере; оно не публикует карточку и не добавляет клиента.",
   },
   uk: {
     title: "Пошук можливостей · запчастини для оборони",
@@ -169,6 +199,12 @@ const COPY = {
     decisionSaved: "Рішення збережено.", decisionInvalid: "Введіть коректний NSN перед рішенням.",
     decisionHistory: "Історія рішень", decisionEmpty: "Рішень ще немає.",
     decisionNote: "Рішення людини нічого не публікує автоматично: будь-яка публікація товару підтверджується людиною.",
+    guideShow: "Показати довідник", guideHide: "Сховати довідник",
+    guideTitle: "Довідник щодо вибору джерела",
+    guideIntro: "Три кроки, без надсилання: вибрати джерело, порівняти два NSN, ухвалити локальне рішення.",
+    step1Title: "1. Вибрати джерело", step1Body: "Виберіть затверджене офіційне джерело. Огляд показує його домен до перегляду; жоден список не імпортується.",
+    step2Title: "2. Порівняти два NSN", step2Body: "Введіть потрібний NSN, потім знайдений у джерелі. Очікуваний формат: NNNN-NN-NNN-NNNN. Порівнюються лише номери, не сумісність і не наявність.",
+    step3Title: "3. Вирішити локально", step3Body: "Затвердити можна лише за збігу номерів. Рішення залишається в цьому браузері; воно не публікує картку й не додає клієнта.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -184,6 +220,7 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
   const [decisionSource, setDecisionSource] = useState<string>(DEFENSE_PARTS_SOURCES[0].id);
   const [decisionNsn, setDecisionNsn] = useState("");
   const [decisionMessage, setDecisionMessage] = useState<"saved" | "invalid" | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const accountKey = defensePartsAccountKey(accountId);
 
   const comparison = compareDefenseReferences(nsn, decisionNsn);
@@ -252,6 +289,28 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
       <p className="max-w-3xl text-sm leading-relaxed text-slate-600">{copy.intro}</p>
         </div>
       </div>
+      <section aria-labelledby="defense-parts-guide-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 id="defense-parts-guide-title" className="min-w-0 break-words text-lg font-semibold text-brand-navy">{copy.guideTitle}</h3>
+          <button type="button" aria-expanded={guideOpen} aria-controls="defense-parts-guide-body" onClick={() => setGuideOpen((value) => !value)}
+            className="min-h-10 rounded-lg bg-blue-50 px-4 text-sm font-semibold text-brand hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft">
+            {guideOpen ? copy.guideHide : copy.guideShow}
+          </button>
+        </div>
+        {guideOpen && (
+          <div id="defense-parts-guide-body" className="mt-3 space-y-2 text-sm text-slate-700">
+            <p className="leading-relaxed">{copy.guideIntro}</p>
+            <ol className="grid gap-2 sm:grid-cols-3">
+              {([[copy.step1Title, copy.step1Body], [copy.step2Title, copy.step2Body], [copy.step3Title, copy.step3Body]] as const).map(([title, body]) => (
+                <li key={title} className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="font-semibold text-brand-navy">{title}</p>
+                  <p className="mt-1 break-words text-xs leading-relaxed text-slate-600">{body}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </section>
       <section aria-labelledby="defense-parts-dashboard-title" className="rounded-2xl bg-brand-navy px-5 py-4 text-white shadow-sm">
         <h3 id="defense-parts-dashboard-title" className="sr-only">{copy.dashboard}</h3>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
