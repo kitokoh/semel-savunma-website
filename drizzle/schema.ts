@@ -430,6 +430,17 @@ export const quoteRequests = pgTable(
 );
 
 export type RequestedPart = { id: string; code: string; name: string; quantity: number; minOrderQty?: number };
+export const quoteProformaArchive = pgTable("quote_proforma_archive", {
+  quoteId: uuid("quote_id").primaryKey().references(() => quoteRequests.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull().default(1),
+  number: text("number").notNull().unique(),
+  recipient: text("recipient").notNull(),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  pdfBase64: text("pdf_base64").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const quoteMailQueue = pgTable("quote_mail_queue", {
   quoteId: uuid("quote_id").primaryKey().references(() => quoteRequests.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<RequestedPart[]>().notNull(),

@@ -85,9 +85,9 @@ describe("EA · chemin réel de la deuxième réponse différée", () => {
     expect(mail.message.html).toMatch(/12,50/);
     expect(mail.message.html).toMatch(/8,00/);
     expect(mail.message.html).toMatch(/4,00/);
-    // Le montant part, mais rien dans le message ne nomme une proforma ni une révision.
-    expect(mail.message.html).not.toMatch(/proforma/i);
-    expect(mail.message.html).not.toMatch(/r[ée]vision/i);
+    expect(mail.message.html).toMatch(/proforma/i);
+    expect(mail.message.html).toMatch(/r[ée]vision/i);
+    expect(mail.document?.totalAmount).toBe("53.00 EUR");
     return transport.deliver(mail.message).then(() => {
       expect(transport.sent).toHaveLength(1);
     });
@@ -172,16 +172,14 @@ describe("EA · détection du montant HTML sans proforma ni révision", () => {
     expect(screen).toMatch(/reply\.mutate\(\{id,message:String\(data\.get\("message"\)\),pdf\}/);
   });
 
-  it("la file de devis n'archive aucun document : le chaînon manque", () => {
+  it("la réponse différée archive le PDF avant tout envoi, sans créer de commande", () => {
     const queue = read("server/services/quote-mail.ts");
-    // La file écrit dans `quote_mail_queue` et `audit_log`, jamais dans
-    // `commercial_offers` ni `commercial_proformas`.
-    expect(queue).not.toMatch(/commercial_offers|commercialOffers/);
-    expect(queue).not.toMatch(/commercial_proformas|commercialProformas/);
-    expect(queue).toMatch(/quote_mail_queue/);
+    expect(queue).toContain("INSERT INTO quote_proforma_archive");
+    expect(queue).toContain("ON CONFLICT (quote_id) DO NOTHING");
+    expect(queue).not.toMatch(/INSERT INTO commercial_orders/);
   });
 
-  it("le montant imprimé ne porte ni révision ni numéro d'offre", () => {
+  it("une offre historique sans révision ne reçoit pas de référence inventée", () => {
     const model: InvoiceData = {
       reference: "DEV-2027-EA0001",
       date: "2027-01-07",

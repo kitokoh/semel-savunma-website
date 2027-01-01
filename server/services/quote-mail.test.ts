@@ -4,6 +4,7 @@ import { deliverNextQuote, quoteMessage, quoteReplyDelayBounds } from "./quote-m
 import type { RequestedPart } from "../../drizzle/schema";
 import { submitLocal } from "./vds-mail";
 
+vi.mock("./trade-profile", () => ({ readTradeCompany: async () => undefined }));
 const items: RequestedPart[] = [
   { id: "11111111-1111-4111-8111-111111111111", code: "NSN-1", name: "First part", quantity: 2 },
   { id: "22222222-2222-4222-8222-222222222222", code: "NSN-2", name: "Second part", quantity: 1 },
@@ -65,6 +66,7 @@ describe("quote follow-up pricing gate", () => {
         { id: items[0]!.id, amount: "12.50", currency: "EUR" },
         { id: items[1]!.id, amount: "8.00", currency: "EUR" },
       ] } as never)
+      .mockResolvedValueOnce({ rows: [{quote_id:job.id}] } as never)
       .mockResolvedValueOnce({ rows: [] } as never);
     const deliver = vi.fn().mockResolvedValue(undefined) as unknown as typeof submitLocal;
 
@@ -74,5 +76,7 @@ describe("quote follow-up pricing gate", () => {
     const message = (deliver as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
     expect(message.html).toContain("25.00 EUR");
     expect(message.html).toContain("8.00 EUR");
+    expect(message.pdfFilename).toMatch(/^PF-DEV-.*-R1\.pdf$/);
+    expect(Buffer.from(message.pdf, "base64").subarray(0,5).toString()).toBe("%PDF-");
   });
 });

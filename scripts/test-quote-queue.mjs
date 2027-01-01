@@ -268,37 +268,35 @@ const smtpContact = await createQuote({ ...input, message: "DO-NOT-RELAY", submi
 await testContactReceipt({ contact: smtpContact, deliverNextQuote, prepareMail, read, now });
 console.log("Contact OK: race, scoped retries, receipt opt-out, atomic rollback and retry.");
 
-// Lot EA (#81) : la deuxième réponse différée ne doit pas partir comme un
-// simple montant HTML. Ce bloc est volontairement en échec documenté : il
-// fixe le comportement attendu par la recette (docs/recette-ea.md §4) tant
-// que le raccordement proforma/révision n'est pas arbitré par le PM.
-async function checkDeferredReplyCarriesProforma() {
-  const ea = await createQuote({...input, email: "ea-proforma@example.invalid", submissionId: crypto.randomUUID()}, parts);
-  const eaMails = [];
-  const collectEa = async message => { eaMails.push(message); return "ea-" + eaMails.length; };
-  await deliverNextQuote(ea.id, collectEa);
-  await now(ea.id);
-  await deliverNextQuote(ea.id, collectEa);
-  const queue = await read(ea.id);
-  assert.equal(queue.stage, "reply");
-  const reply = eaMails.at(-1);
-  assert.ok(reply, "La deuxième réponse différée doit être émise.");
-  // 1) Le corps de la réponse doit nommer une proforma et une révision.
-  assert.match(reply.html, /proforma/i, "montant HTML sans proforma");
-  assert.match(reply.html, /r[ée]vision/i, "montant HTML sans révision");
-  // 2) Un document PDF doit être joint et archivé (commercial_offers.pdf_base64
-  //    ou commercial_proformas.pdf_base64) : aucun n'existe aujourd'hui.
-  assert.ok(reply.pdf && validPdf(reply.pdf), "PDF de proforma absent de la deuxième réponse");
-  const archived = await query("SELECT id FROM commercial_proformas WHERE pdf_base64 IS NOT NULL LIMIT 1");
-  assert.ok(archived.length > 0, "aucun document archivé pour la réponse différée");
-}
-// Ce contrôle est volontairement rouge (écart #81 non encore raccordé, voir
-// docs/recette-ea.md §4 et §7) : il ne s'exécute que sur demande explicite
-// pour ne pas bloquer la CI de main.
-if (process.env.EA_PROFORMA_GAP_CHECK === "1") {
-  await checkDeferredReplyCarriesProforma();
-} else {
-  console.log("Lot EA (#81): contrôle rouge documenté non exécuté (EA_PROFORMA_GAP_CHECK=1 pour l'exécuter).");
-}
+// A fully priced reply must be archived before SMTP and replayed byte for byte.
+assert.match(messages[1].html,/proforma/i);
+assert.match(messages[1].html,/révision 1/i);
+assert.ok(validPdf(messages[1].pdf));
+assert.ok(messages[1].data.includes("Content-Type: application/pdf"));
+const archive = async key => query("SELECT * FROM quote_proforma_archive WHERE quote_id=$1",[key]);
+const [file] = await archive(id);
+assert.equal(file.revision,1);
+assert.equal(file.pdf_base64,messages[1].pdf);
+assert.equal(file.number+".pdf",messages[1].pdfFilename);
+assert.equal(file.recipient,input.email);
+assert.equal((await archive(next.id)).length,0);
+assert.equal((await archive(handled.id)).length,0);
+assert.equal((await archive(contact.id)).length,0);
+const retryParts = [parts[1]];
+const retry = await createQuote({...input,submissionId:crypto.randomUUID()},retryParts);
+await deliverNextQuote(retry.id,async ()=>"receipt");
+await now(retry.id);
+let attempted;
+await deliverNextQuote(retry.id,async message=>{attempted=message; throw Error("SMTP offline");});
+assert.ok(validPdf(attempted.pdf));
+assert.equal((await archive(retry.id))[0].pdf_base64,attempted.pdf);
+await query("UPDATE product_prices SET amount=99 WHERE product_id=$1",[retryParts[0].id]);
+await now(retry.id);
+let replayed;
+await deliverNextQuote(retry.id,async message=>{replayed=message;return "replayed";});
+assert.deepEqual(replayed,attempted);
+assert.equal((await archive(retry.id)).length,1);
+assert.equal((await read(retry.id)).result,"priced");
+console.log("EA OK: archived proforma, revision, price change during SMTP retry, no partial PDF.");
 await client.end();
 console.log("Quote queue OK: concurrent claims, receipt, delay, current prices, currencies, threading, SMTP retry, missing price, manual intervention, six languages.");

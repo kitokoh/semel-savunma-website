@@ -4,13 +4,15 @@ import type { RequestedPart } from "../../drizzle/schema";
 import { db } from "../_core/db";
 import { readStoredSettings } from "../cms";
 import { dirOf, emailLabel, toEmailLocale } from "./email-i18n";
-import { localReady, submitLocal } from "./vds-mail";
+import { localReady, submitLocal, validPdf } from "./vds-mail";
 
+type Archive = { number:string; recipient:string; subject:string; html:string; pdf_base64:string };
 type Job = {
+  fullName?:string; company?:string|null; country?:string|null; archived?:Archive|null;
   id:string; email:string; locale:string; year:number; items:RequestedPart[];
   stage:"receipt"|"reply"; attempts:number; handled:boolean;
 };
-type Price = {id:string; amount:string; currency:string; minimum?:number; sample?:string|null};
+type Price = {nsn?:string|null; partNumber?:string|null; id:string; amount:string; currency:string; minimum?:number; sample?:string|null};
 type Delivery = typeof submitLocal;
 
 export function quoteReplyDelayBounds(settings: Record<string, string>) {
@@ -40,6 +42,10 @@ export function quoteMessage(job:Job, prices:Price[]) {
   const [subject,received,ack,offer,description,pending,wait,unit,amount,total,footer] = copy[locale];
   const ref = "DEV-" + job.year + "-" + job.id.slice(0,6).toUpperCase();
   const receipt = job.stage === "receipt";
+  const revision = {
+    fr:"Proforma · Révision 1", en:"Proforma · Revision 1", tr:"Proforma · Revizyon 1",
+    ru:"Счёт-проформа · Редакция 1", uk:"Рахунок-проформа · Редакція 1", ar:"فاتورة أولية · المراجعة ١"
+  }[locale];
   // The contact form accepts free text. Acknowledge only the generated
   // reference, never relay unverified names, links, messages or prices.
   if (!job.items.length) {
@@ -73,6 +79,7 @@ export function quoteMessage(job:Job, prices:Price[]) {
   }
   const priced = !receipt && job.items.length > 0 && job.items.every(p=>byId.has(p));
   const sums = new Map<string,bigint>();
+  const lines: import("./invoice-pdf").InvoiceLine[] = [];
   const money = (value:bigint,currency:string) => {
     const number = new Intl.NumberFormat(locale,{maximumFractionDigits:0}).format(value/100n);
     const sep = new Intl.NumberFormat(locale).formatToParts(1.1).find(p=>p.type==="decimal")?.value ?? ".";
@@ -86,6 +93,9 @@ export function quoteMessage(job:Job, prices:Price[]) {
       const price = byId.get(item)!;
       const each = cents(price.amount);
       const line = each*BigInt(item.quantity);
+      lines.push({ productCode:item.code, productName:item.name, quantity:item.quantity,
+        nsn:price.nsn, partNumber:price.partNumber,
+        unitPrice:decimal(each)+" "+price.currency, lineTotal:decimal(line)+" "+price.currency });
       sums.set(price.currency,(sums.get(price.currency) ?? 0n)+line);
       details = `<td ${cell}>${money(each,price.currency)}</td><td ${cell}><b>${money(line,price.currency)}</b></td>`;
     }
@@ -96,14 +106,54 @@ export function quoteMessage(job:Job, prices:Price[]) {
     <div style="padding:18px;background:#102e59;color:white"><b>SEMEL SAVUNMA</b> &nbsp; · &nbsp; <span dir="ltr">${ref}</span></div>
     <div style="padding:18px;border:1px solid #dfe6ef">
       <h1 style="font-size:22px;margin:0">${receipt ? received : priced ? offer : pending}</h1>
+      ${priced ? '<p><b>'+revision+' · <span dir="ltr">'+proformaNumber(job)+'</span></b></p>' : ''}
       <p>${receipt ? ack : priced ? description : wait}</p>
       <table width="100%" style="border-collapse:collapse;font-size:13px;overflow-wrap:anywhere">
         <thead style="background:#eef4fa"><tr>${headings.map(h=>`<th ${cell}>${h}</th>`).join("")}</tr></thead>
         <tbody>${rows}</tbody></table>
       ${[...sums].map(([currency,value])=>`<p style="text-align:end;font-size:17px"><b>${total} · ${money(value,currency)}</b></p>`).join("")}
       <p style="font-size:13px;color:#526579">${footer}</p></div></div>`;
-  return { result:receipt ? "receipt" : priced ? "priced" : "waiting",
+  const totals = [...sums].map(([currency,n])=>decimal(n)+" "+currency);
+  const document = priced ? {
+    reference:proformaNumber(job), status:"PROFORMA", locale, lines,
+    customerName:job.fullName ?? null, customerEmail:job.email,
+    customerCompany:job.company, customerCountry:job.country,
+    date:new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date()),
+    totalAmount:totals.length === 1 ? totals[0] : null,
+    note:[revision,ref,description,...(totals.length>1 ? totals.map(v=>total+" · "+v) : [])].join("\n")
+  } : undefined;
+  return { document, result:receipt ? "receipt" : priced ? "priced" : "waiting",
     message:{to:[job.email], sales:true, subject:`${subject} · ${ref}`, html:body, quoteThread:{id:job.id,stage:job.stage}} };
+}
+
+function decimal(n:bigint) { return (n / 100n).toString()+"."+(n % 100n).toString().padStart(2,"0"); }
+function proformaNumber(job:Job) {
+  return "PF-DEV-"+job.year+"-"+job.id.replaceAll("-","").toUpperCase()+"-R1";
+}
+
+async function archivedReply(job:Job, document:import("./invoice-pdf").InvoiceData, subject:string, body:string, lease:string) {
+  const { buildInvoicePdf } = await import("./invoice-pdf");
+  const { readTradeCompany } = await import("./trade-profile");
+  // Automated replies never borrow an operator's signature or stamp.
+  const pdf = buildInvoicePdf({...document, company:await readTradeCompany()}).toString("base64");
+  if (!validPdf(pdf)) throw new Error("Invalid proforma");
+  const snapshot = { number:document.reference, recipient:job.email, subject, html:body, pdf_base64:pdf };
+  const saved = await db.execute(sql`
+    INSERT INTO quote_proforma_archive (quote_id,number,recipient,subject,html,pdf_base64)
+    SELECT m.quote_id,${snapshot.number},q.email,${subject},${body},${pdf}
+    FROM quote_mail_queue m JOIN quote_requests q ON q.id=m.quote_id
+    WHERE m.quote_id=${job.id}::uuid AND m.lease=${lease}::uuid AND m.completed_at IS NULL
+      AND q.email=${job.email} AND q.status NOT IN ('quoted','closed') AND q.quotation_sent_at IS NULL
+    ON CONFLICT (quote_id) DO NOTHING RETURNING quote_id`);
+  if (!saved.rows.length) throw new Error("Proforma already archived or claim lost");
+  return snapshot;
+}
+
+function sendArchive(job:Job, file:Archive, deliver:Delivery) {
+  if (file.recipient!==job.email || file.number!==proformaNumber(job) || !validPdf(file.pdf_base64))
+    throw new Error("Mismatched proforma");
+  return deliver({to:[job.email],sales:true,subject:file.subject,html:file.html,
+    pdf:file.pdf_base64,pdfFilename:file.number+".pdf",quoteThread:{id:job.id,stage:"reply"}});
 }
 
 // Due times live in PostgreSQL. A short lease expires if the process is restarted.
@@ -120,7 +170,8 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
     UPDATE quote_mail_queue m SET lease=${lease}::uuid, due_at=now()+interval '2 minutes', attempts=m.attempts+1
     FROM candidate c, quote_requests q WHERE m.quote_id=c.quote_id AND q.id=c.quote_id
     RETURNING q.id,q.email,q.locale,EXTRACT(year FROM q.created_at AT TIME ZONE 'UTC')::int AS year,
-      m.items,m.stage,m.attempts,
+      m.items,m.stage,m.attempts,q.full_name AS "fullName",q.company,q.country,
+      (SELECT to_jsonb(a) FROM quote_proforma_archive a WHERE a.quote_id=q.id) AS archived,
       (q.status IN ('quoted','closed') OR q.quotation_sent_at IS NOT NULL OR EXISTS (
         SELECT 1 FROM audit_log a WHERE a.entity='quote' AND a.entity_id=q.id::text
         AND a.action IN ('quote.reply','quote.proforma') AND a.after->>'accepted'='true'
@@ -135,31 +186,42 @@ export async function deliverNextQuote(id?:string, deliver:Delivery = submitLoca
   let result;
   let delayBounds: ReturnType<typeof quoteReplyDelayBounds> | null = null;
   try {
-    delayBounds = job.stage === "receipt"
-      ? quoteReplyDelayBounds(await readStoredSettings([
-        "commercial.quoteDelayMinMinutes", "commercial.quoteDelayMaxMinutes",
-      ]))
-      : null;
-    // Price only still-active products using today's commercial date in Türkiye.
-    const prices = job.stage === "receipt" ? [] : (await db.execute<Price>(sql`
-      SELECT DISTINCT ON (p.id) p.id, pp.amount::text, pp.currency,
-        coalesce(pp.min_qty, p.min_order_qty, 1) AS minimum, pp.sample_amount::text AS sample
-      FROM products p JOIN product_prices pp ON pp.product_id=p.id
-      WHERE p.active AND (p.id, p.code) IN (${sql.join(job.items.map(p=>sql`(${p.id}::uuid, ${p.code})`),sql`,`)})
-        AND pp.valid_from <= (now() AT TIME ZONE 'Europe/Istanbul')::date
-        AND (pp.valid_until IS NULL OR pp.valid_until >= (now() AT TIME ZONE 'Europe/Istanbul')::date)
-      ORDER BY p.id,pp.valid_from DESC,pp.created_at DESC,pp.id`)).rows;
-    const mail = quoteMessage(job, prices);
-    result = mail.result;
-    // Do not send a second customer email while even one requested line is
-    // unpriced. Keep the durable job visible to the admin and recheck later;
-    // the first receipt already told the customer the request was received.
-    if (job.stage === "reply" && mail.result === "waiting") {
-      await db.execute(sql`UPDATE quote_mail_queue SET lease=null,attempts=0,error_stage=null,
-        result='waiting',due_at=now()+interval '1 minute' WHERE ${owned}`);
-      return true;
+    if (job.stage === "reply" && job.archived) {
+      await sendArchive(job,job.archived,deliver);
+      result = "priced";
+    } else {
+      delayBounds = job.stage === "receipt"
+        ? quoteReplyDelayBounds(await readStoredSettings([
+          "commercial.quoteDelayMinMinutes", "commercial.quoteDelayMaxMinutes",
+        ]))
+        : null;
+      // Price only still-active products using today's commercial date in Türkiye.
+      const prices = job.stage === "receipt" ? [] : (await db.execute<Price>(sql`
+        SELECT DISTINCT ON (p.id) p.id,p.nsn,p.part_number AS "partNumber", pp.amount::text, pp.currency,
+          coalesce(pp.min_qty, p.min_order_qty, 1) AS minimum, pp.sample_amount::text AS sample
+        FROM products p JOIN product_prices pp ON pp.product_id=p.id
+        WHERE p.active AND (p.id, p.code) IN (${sql.join(job.items.map(p=>sql`(${p.id}::uuid, ${p.code})`),sql`,`)})
+          AND pp.valid_from <= (now() AT TIME ZONE 'Europe/Istanbul')::date
+          AND (pp.valid_until IS NULL OR pp.valid_until >= (now() AT TIME ZONE 'Europe/Istanbul')::date)
+        ORDER BY p.id,pp.valid_from DESC,pp.created_at DESC,pp.id`)).rows;
+      const mail = quoteMessage(job, prices);
+      result = mail.result;
+      // Do not send a second customer email while even one requested line is
+      // unpriced. Keep the durable job visible to the admin and recheck later;
+      // the first receipt already told the customer the request was received.
+      if (job.stage === "reply" && mail.result === "waiting") {
+        await db.execute(sql`UPDATE quote_mail_queue SET lease=null,attempts=0,error_stage=null,
+          result='waiting',due_at=now()+interval '1 minute' WHERE ${owned}`);
+        return true;
+      }
+      if (mail.result === "priced") {
+        if (!("document" in mail) || !mail.document) throw new Error("Missing proforma");
+        const file = await archivedReply(job,mail.document,mail.message.subject,mail.message.html,lease);
+        await sendArchive(job,file,deliver);
+      } else {
+        await deliver(mail.message);
+      }
     }
-    await deliver(mail.message);
   } catch {
     const failed = job.attempts >= 7;
     await db.execute(sql`UPDATE quote_mail_queue SET lease=null, error_stage=stage,
