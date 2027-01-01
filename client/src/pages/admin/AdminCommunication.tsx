@@ -10,6 +10,7 @@ import { communicationModels, communicationChannels, communicationLocales, getCo
   type CommunicationChannel, type CommunicationLocale, type CommunicationModel } from "@shared/admin-communication";
 import { CommunicationFrame } from "./CommunicationFrame";
 import CommunicationProcessPreview from "./CommunicationProcessPreview";
+import AdminGreetingsCampaign from "./AdminGreetingsCampaign";
 import { playMailboxSound, unlockMailboxSound } from "./mailbox-alerts-sound";
 
 const copy = {
@@ -171,6 +172,11 @@ const scheduler = {
 } as const;
 
 const tabs = ["models", "procedures", "plans", "tests", "history"] as const;
+/** Libellé du panneau « Campagne de vœux » dans les six langues. */
+const greetingsTab = {
+  fr: "Campagne de vœux", en: "Greetings campaign", tr: "Yeni yıl kampanyası",
+  ar: "حملة التهاني", ru: "Кампания поздравлений", uk: "Кампанія вітань",
+} as const satisfies Record<CommunicationLocale, string>;
 const icons = [Mail, ClipboardList, CalendarDays, FlaskConical, ScrollText];
 const panel = "rounded-lg border border-paper/15 bg-steel p-4 text-paper sm:p-6";
 const inputClass = "input mt-1 w-full";
@@ -186,9 +192,9 @@ export default function AdminCommunication({ embedded = false }: { embedded?: bo
   const search = useSearch();
   const params = new URLSearchParams(search);
   const initialTab = params.get("panel") ?? params.get("tab");
-  const validTab = (value: string | null): value is typeof tabs[number] | "push" | "bulletin" =>
-    value === "push" || value === "bulletin" || (tabs as readonly string[]).includes(value ?? "");
-  const [tab, setTab] = useState<typeof tabs[number] | "push" | "bulletin">(validTab(initialTab) ? initialTab : "models");
+  const validTab = (value: string | null): value is typeof tabs[number] | "push" | "bulletin" | "greetings" =>
+    value === "push" || value === "bulletin" || value === "greetings" || (tabs as readonly string[]).includes(value ?? "");
+  const [tab, setTab] = useState<typeof tabs[number] | "push" | "bulletin" | "greetings">(validTab(initialTab) ? initialTab : "models");
   const [model, setModel] = useState<CommunicationModel>("internalCheck");
   const [channel, setChannel] = useState<CommunicationChannel>("email");
   const [lang, setLang] = useState<CommunicationLocale>(locale);
@@ -254,9 +260,13 @@ export default function AdminCommunication({ embedded = false }: { embedded?: bo
       <button type="button" aria-pressed={tab==="bulletin"} onClick={()=>setTab("bulletin")}
         className={"btn btn--sm inline-flex items-center gap-2 " + (tab==="bulletin"?"btn--primary":"btn--ghost")}>
         <Mail size={16} aria-hidden="true"/>{locale === "en" ? "Stock bulletin" : "Bulletin de stock"}</button>
+      <button type="button" aria-pressed={tab==="greetings"} onClick={()=>setTab("greetings")}
+        className={"btn btn--sm inline-flex items-center gap-2 " + (tab==="greetings"?"btn--primary":"btn--ghost")}>
+        <Mail size={16} aria-hidden="true"/>{greetingsTab[locale]}</button>
     </nav>
     {tab==="push" && canManage && <PushCenter/>}
     {tab==="bulletin" && <StockBulletinPanel/>}
+    {tab==="greetings" && <AdminGreetingsCampaign/>}
     {data.isError && <p role="alert" className="mb-3 text-sm text-amber-200">{c.errors.unavailable}</p>}
     {data.data && !canManage && <p className="mb-3 text-sm text-paper/70">{c.role}</p>}
     {tab==="models" && <section className={panel}>

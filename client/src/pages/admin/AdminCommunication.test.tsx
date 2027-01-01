@@ -11,6 +11,8 @@ vi.mock("@/_core/trpc", () => {
     useUtils: () => ({ communication: { overview: { invalidate:vi.fn() } } }),
     communication: { overview: { useQuery: () => ({ data:{ canManage:false, plans:[], history:[] } }) },
       simulate: inert, plan: inert, setPlanState: inert, probe: inert, planProbe: inert, setScheduler: inert },
+    greetings: { overview: { useQuery: () => ({ data:{ canManage:false, recipients:{ eligible:[], excluded:[], deduplicated:0, duplicates:0 } } }) },
+      testCapture: inert },
   } };
 });
 
