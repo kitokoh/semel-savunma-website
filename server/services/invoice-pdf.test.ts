@@ -26,6 +26,17 @@ describe("commercial document PDF pricing", () => {
     expect(text.join(" ")).toContain("29.00 EUR");
   });
 
+  it.each([["uk", "Кількість"], ["ru", "Количество"]] as const)(
+    "keeps the %s quantity heading in one piece on a priced proforma", (locale, heading) => {
+      const pages = buildInvoicePages({
+        reference: "PF-DEMO-R1", date: "2027-01-01", status: "PROFORMA", locale,
+        customerName: "Demo", customerEmail: "demo@example.invalid",
+        lines: [{ productCode: "DEMO-1", productName: "Demo", quantity: 2, unitPrice: "10.00 EUR", lineTotal: "20.00 EUR" }],
+      });
+      expect(pages.flat().some(b => b.t === "text" && b.text === heading)).toBe(true);
+    },
+  );
+
   it("keeps old order-summary PDFs free of invented prices", () => {
     const pages = buildInvoicePages({
       reference: "ORDER-TEST",

@@ -407,7 +407,10 @@ export function buildInvoicePages(data: InvoiceData, doc = documentPdf()): Block
       y+=8;
     }
   }
-  const cols = priced ? [100, 154, 58, 90, 125] : [136, 301, 90];
+  // Keep the Cyrillic quantity header intact without narrowing any product description.
+  const cols = !priced ? [136, 301, 90]
+    : locale === "uk" || locale === "ru" ? [100, 154, 74, 90, 109]
+    : [100, 154, 58, 90, 125];
   const headers = [
     label("code"),
     label("designation"),

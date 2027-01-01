@@ -122,11 +122,18 @@ vi.mock("./services/vds-mail", async (importOriginal) => {
   };
 });
 
-vi.mock("./services/invoice-pdf", () => ({
-  buildInvoicePdf: (data: any) =>
-    Buffer.from(JSON.stringify({ lines: data.lines, total: data.totalAmount, note: data.note }), "utf8"),
-  invoiceFilename: (number: string) => `${number}.pdf`,
-}));
+vi.mock("./services/invoice-pdf", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./services/invoice-pdf")>();
+  return {
+    ...actual,
+    // The automatic queue validates the actual attachment before archiving it.
+    // The manual offer test below inspects the unencoded input for private data.
+    buildInvoicePdf: (data: Parameters<typeof actual.buildInvoicePdf>[0]) =>
+      data.reference.startsWith("PF-DEV-") ? actual.buildInvoicePdf(data)
+        : Buffer.from(JSON.stringify({ lines: data.lines, total: data.totalAmount, note: data.note }), "utf8"),
+    invoiceFilename: (number: string) => `${number}.pdf`,
+  };
+});
 
 vi.mock("./services/document-mail", () => ({
   dispatchDocument: vi.fn(async () => ({ sent: true, detail: null })),
@@ -148,6 +155,7 @@ vi.mock("./services/fcm", () => ({
 }));
 
 vi.mock("./services/trade-profile", () => ({
+  readTradeCompany: async () => ({ legalName: "DEMO", address: "Ankara", country: "TR", email: "demo@example.invalid", phone: "—" }),
   documentProfile: async () => ({
     company: { name: "SEMEL SAVUNMA (fictif)", address: "Adresse fictive", city: "Ankara", country: "TR" },
     signatory: undefined,
@@ -349,6 +357,7 @@ describe("#81 — devis : file d'attente, reprise et unicité", () => {
     execute
       .mockResolvedValueOnce({ rows: [{ ...job, attempts: 1 }] } as never)
       .mockResolvedValueOnce({ rows: fullPrices } as never)
+      .mockResolvedValueOnce({ rows: [{ quote_id: job.id }] } as never) // Archive saved.
       .mockResolvedValueOnce({ rows: [] } as never);
 
     await expect(deliverNextQuote(job.id, deliver as never)).resolves.toBe(true);
@@ -356,6 +365,9 @@ describe("#81 — devis : file d'attente, reprise et unicité", () => {
     const message = (deliver as unknown as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
     expect(message.html).toContain("EUR");
     expect(message.html).toContain("TRY");
+    expect(message.to).toEqual([clientA.email]);
+    expect(message.pdfFilename).toMatch(/^PF-DEV-.*-R1\.pdf$/);
+    expect(Buffer.from(message.pdf, "base64").subarray(0, 5).toString()).toBe("%PDF-");
     expectNoPrivateData(message.html, [clientA.email]);
   });
 
