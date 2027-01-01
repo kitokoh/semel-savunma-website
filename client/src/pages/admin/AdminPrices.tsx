@@ -11,8 +11,21 @@ import { ProductQuickView } from "@/components/ProductQuickView";
 // comptée comme active.
 const businessDay = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
 
+const priceIssues = {
+  fr: ["Plusieurs pièces correspondent. Choisissez la référence exacte.", "Un tarif dans cette devise couvre déjà tout ou partie de la période.", "Fiche inactive"],
+  en: ["Several parts match. Select the exact reference.", "A price in this currency already covers some or all of the period.", "Inactive item"],
+  tr: ["Birden fazla parça bulundu. Doğru referansı seçin.", "Bu para biriminde seçilen tarihlerle çakışan bir fiyat var.", "Pasif ürün"],
+  ar: ["توجد عدة قطع مطابقة. اختر المرجع الدقيق.", "يوجد سعر بهذه العملة يتداخل مع الفترة المحددة.", "منتج غير نشط"],
+  ru: ["Найдено несколько деталей. Выберите точный код.", "Уже есть цена в этой валюте на часть периода или весь период.", "Неактивная позиция"],
+  uk: ["Знайдено кілька деталей. Виберіть точний код.", "Для цієї валюти вже є ціна на весь період або його частину.", "Неактивна позиція"],
+} as const;
+
 export default function AdminPrices() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const messages = priceIssues[locale];
+  const [ambiguous, setAmbiguous] = useState("");
+  const [chosen, setChosen] = useState("");
+  const candidates = trpc.commercialPrices.candidates.useQuery({ term: ambiguous }, { enabled: !!ambiguous });
   const today = businessDay();
   const [term, setTerm] = useState("");
   const [productCode, setProductCode] = useState<string | null>(null);
@@ -27,10 +40,20 @@ export default function AdminPrices() {
   const create = trpc.commercialPrices.create.useMutation({
     onSuccess: () => {
       setFeedback({ ok: true, text: t("adm.priceSaved") });
+      setAmbiguous("");
+      setChosen("");
       setDraft((v) => ({ ...v, productCode: "", amount: "", note: "", sampleAmount: "", publicVisible: false, minQty: "" }));
       void utils.commercialPrices.list.invalidate();
     },
-    onError: (e) => setFeedback({ ok: false, text: e.message }),
+    onError: (e, input) => {
+      if (e.message === "PRICE_REFERENCE_AMBIGUOUS") {
+        setAmbiguous(input.productCode.trim());
+        setChosen("");
+        setFeedback(null);
+      } else {
+        setFeedback({ ok: false, text: e.message === "PRICE_PERIOD_CONFLICT" ? messages[1] : e.message });
+      }
+    },
   });
   const update = trpc.commercialPrices.update.useMutation({
     onSuccess: () => {
@@ -65,6 +88,7 @@ export default function AdminPrices() {
     }
     create.mutate({
       ...draft,
+      productId: ambiguous && chosen ? chosen : undefined,
       validUntil: draft.validUntil || null,
       note: draft.note || null,
       sampleAmount: draft.sampleAmount.trim() || null,
@@ -79,7 +103,23 @@ export default function AdminPrices() {
     </div>
 
     <form onSubmit={submit} className="mb-8 grid gap-3 border border-paper/15 bg-steel p-4 sm:grid-cols-2 lg:grid-cols-6">
-      <label className="text-xs text-paper/60 lg:col-span-2">{t("adm.reference")}<input required value={draft.productCode} onChange={(e) => setDraft({ ...draft, productCode: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" placeholder="NSN / P-N / code" /></label>
+      <label className="text-xs text-paper/60 lg:col-span-2">{t("adm.reference")}<input required maxLength={80} disabled={create.isPending} value={draft.productCode} onChange={(e) => {
+        setDraft({ ...draft, productCode: e.target.value });
+        setChosen("");
+        setAmbiguous("");
+        setFeedback(null);
+      }} className="input mt-1 w-full border-paper/20 bg-ink text-paper" placeholder="NSN / P-N / code" /></label>
+      {ambiguous && <label className="col-span-full border-s-2 border-amber-300 bg-amber-300/10 p-3 text-sm text-amber-100">
+        <span role="status">{messages[0]}</span>
+        <select className="input mt-2 w-full border-paper/20 bg-ink text-paper" required value={chosen}
+          disabled={create.isPending} onChange={event => setChosen(event.target.value)}>
+          <option value="">{candidates.isLoading ? t("adm.loading") : "—"}</option>
+          {candidates.data?.map(row => <option key={row.id} value={row.id}>
+            {[row.code, row.partNumber, row.nsn, row.name, !row.active && messages[2]].filter(Boolean).join(" · ")}
+          </option>)}
+        </select>
+        {candidates.isError && <span role="alert">{candidates.error.message}</span>}
+      </label>}
       <label className="text-xs text-paper/60">{t("adm.unitPrice")}<input required type="number" min="0.01" step="0.01" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>
       <label className="text-xs text-paper/60">{t("adm.currency")}<select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value as typeof draft.currency })} className="input mt-1 w-full border-paper/20 bg-ink text-paper">{["EUR", "TRY", "USD", "GBP"].map((v) => <option key={v}>{v}</option>)}</select></label>
       <label className="text-xs text-paper/60">{t("adm.validFrom")}<input required type="date" value={draft.validFrom} onChange={(e) => setDraft({ ...draft, validFrom: e.target.value })} className="input mt-1 w-full border-paper/20 bg-ink text-paper" /></label>

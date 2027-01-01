@@ -148,6 +148,7 @@ const dbMocks = vi.hoisted(() => ({
   saveQuoteResponse: vi.fn(async () => ({})),
   markQuotationEmail: vi.fn(),
   findUserIdByEmail: vi.fn(async () => null),
+  priceCandidates: vi.fn(async () => []),
   listProductPriceHistory: vi.fn(async () => [{
     id: "77777777-7777-4777-8777-777777777777",
     productId: "88888888-8888-4888-8888-888888888888",
@@ -375,6 +376,8 @@ describe("tarifs internes — lecture, écriture et export", () => {
   it.each([anonymous, clientUser, managerUser])("refuse les tarifs internes hors administrateur", async (context) => {
     const code = context === anonymous ? "UNAUTHORIZED" : "FORBIDDEN";
     await expect(makeCaller(context).commercialPrices.list()).rejects.toMatchObject({ code });
+    await expect(makeCaller(context).commercialPrices.candidates({ term: "QA" })).rejects.toMatchObject({ code });
+    expect(dbMocks.priceCandidates).not.toHaveBeenCalled();
     await expect(makeCaller(context).commercialPrices.create(priceInput)).rejects.toMatchObject({ code });
     await expect(makeCaller(context).commercialPrices.exportXlsx()).rejects.toMatchObject({ code });
     expect(dbMocks.listProductPriceHistory).not.toHaveBeenCalled();

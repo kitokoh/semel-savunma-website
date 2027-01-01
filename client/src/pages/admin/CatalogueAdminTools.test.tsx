@@ -107,6 +107,7 @@ vi.mock("@/_core/trpc", () => ({
       exportSeoAudit: { useMutation: mock.emptyMutation },
     },
     commercialPrices: {
+      candidates: { useQuery: () => ({ data: [], isLoading: false, isError: false }) },
       list: {
         useQuery: () => ({
           data: [],

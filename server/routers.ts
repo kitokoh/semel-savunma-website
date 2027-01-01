@@ -965,10 +965,13 @@ async function deliverQuotation(input: z.infer<typeof quotationLineInput>, admin
 }
 
 const commercialPricesRouter = router({
+  candidates: adminProcedure.input(z.object({ term: z.string().trim().min(1).max(80) }))
+    .query(({ input }) => q.priceCandidates(input.term)),
   list: adminProcedure.input(z.object({ term: z.string().max(100).optional() }).optional())
     .query(({ input }) => q.listProductPriceHistory(input?.term)),
   create: adminProcedure.input(z.object({
     productCode: z.string().trim().min(1).max(80),
+    productId: z.uuid().optional(),
     amount: z.string().trim().regex(/^\d{1,12}(?:\.\d{1,2})?$/),
     currency: z.enum(["EUR", "TRY", "USD", "GBP"]),
     validFrom: z.iso.date(), validUntil: z.iso.date().nullish(), note: z.string().trim().max(1000).nullish(),
@@ -990,7 +993,8 @@ const commercialPricesRouter = router({
             publicVisible: input.publicVisible ?? false, sampleAmount: input.sampleAmount ?? null, minQty: input.minQty ?? null } });
         return row;
       } catch (error) {
-        if (error instanceof q.ProductPriceOverlapError) throw new TRPCError({ code: "CONFLICT", message: error.message });
+        if (error instanceof q.ProductPriceOverlapError || error instanceof q.ProductPriceReferenceError)
+          throw new TRPCError({ code: "CONFLICT", message: error.message });
         throw error;
       }
     }),

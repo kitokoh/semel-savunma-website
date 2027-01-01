@@ -15,7 +15,7 @@ import { normalizeActivityUserAgent, USER_ACTIVITY_ACTION_PREFIX, USER_ACTIVITY_
 // ── AGENT-OWNED: business data-access ────────────────────────────────────────
 // All SQL lives here so the tRPC procedures stay thin. Every user-scoped query
 // is filtered by the owner id passed in from `ctx.user.id`.
-import { and, asc, desc, eq, gte, lt, lte, isNull, ilike, inArray, or, sql, type AnyColumn } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, lte, isNull, ilike, inArray, notExists, or, sql, type AnyColumn } from "drizzle-orm";
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
@@ -1791,9 +1791,10 @@ async function attachPublicPrice<T extends { id: string }>(product: T): Promise<
 
 export async function listProductPriceHistory(term?: string, limit = 300) {
   // Même filtrage littéral pour l'écran des tarifs et son export.
-  const search = term?.trim().replace(/[\\%_]/g, "\\$&");
-  const where = search
-    ? or(ilike(products.code, `%${search}%`), ilike(products.stockCode, `%${search}%`), ilike(products.nsn, `%${search}%`), ilike(products.partNumber, `%${search}%`), ilike(products.nameFr, `%${search}%`))
+  const terms = searchTerms(term ?? "");
+  const where = terms.length
+    ? or(...terms.flatMap(value => [products.code, products.stockCode, products.nsn, products.partNumber]
+        .map(field => ilike(field, containsPattern(value)))), ilike(products.nameFr, containsPattern(terms[0])))
     : undefined;
   return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
     nsn: products.nsn, partNumber: products.partNumber, name: products.nameFr,
@@ -1807,41 +1808,58 @@ export async function listProductPriceHistory(term?: string, limit = 300) {
     .limit(Math.min(5000, Math.max(1, limit)));
 }
 
-export async function createProductPrice(input: { productCode: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; minQty?: number | null; createdBy: string }) {
-  const code = input.productCode.trim();
-  const [product] = await db.select({ id: products.id, code: products.code }).from(products)
-    .where(or(eq(products.code, code), eq(products.stockCode, code), eq(products.nsn, code), eq(products.partNumber, code)))
-    .limit(1);
+export class ProductPriceReferenceError extends Error {}
+
+function priceMatch(code: string) {
+  const terms = searchTerms(code);
+  return or(...[products.code, products.stockCode, products.nsn, products.partNumber].map(field => inArray(field, terms)));
+}
+
+export async function priceCandidates(code: string) {
+  return db.select({ id: products.id, code: products.code, nsn: products.nsn, partNumber: products.partNumber,
+    name: products.nameFr, active: products.active }).from(products)
+    .where(priceMatch(code)).orderBy(asc(products.code)).limit(100);
+}
+
+async function resolvePriceProduct(code: string, productId?: string) {
+  const rows = await db.select({ id: products.id, code: products.code }).from(products)
+    .where(and(priceMatch(code), productId ? eq(products.id, productId) : undefined)).limit(2);
+  if (rows.length > 1) throw new ProductPriceReferenceError("PRICE_REFERENCE_AMBIGUOUS");
+  return rows[0] ?? null;
+}
+
+export async function createProductPrice(input: { productCode: string; productId?: string; amount: string; currency: string; validFrom: string; validUntil?: string | null; note?: string | null; publicVisible?: boolean; sampleAmount?: string | null; minQty?: number | null; createdBy: string }) {
+  const product = await resolvePriceProduct(input.productCode, input.productId);
   if (!product) return null;
 
-  // Le chevauchement est vérifié AVANT l'écriture, puis la contrainte
-  // d'exclusion de la base tranche en cas de saisies simultanées : `atomic`
-  // n'autorise pas à lire un résultat pour décider de la requête suivante, et
-  // deux admins peuvent enregistrer deux prix au même instant.
-  const overlap = await db.select({ id: productPrices.id }).from(productPrices).where(and(
-    eq(productPrices.productId, product.id), eq(productPrices.currency, input.currency),
-    or(isNull(productPrices.validUntil), gte(productPrices.validUntil, input.validFrom)),
-    ...(input.validUntil ? [lte(productPrices.validFrom, input.validUntil)] : []),
-  )).limit(1);
-  if (overlap.length) {
-    throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
-  }
-
-  try {
-    const [rows] = await atomic((d) => [
-      d.insert(productPrices).values({ productId: product.id, amount: input.amount,
-        currency: input.currency, validFrom: input.validFrom, validUntil: input.validUntil || null,
-        note: input.note || null, publicVisible: input.publicVisible ?? false,
-        sampleAmount: input.sampleAmount || null, minQty: input.minQty ?? null, createdBy: input.createdBy }).returning(),
-    ]);
-    return { ...rows[0], productCode: product.code };
-  } catch (e) {
-    // Deux saisies simultanées : la seconde arrive après la première.
-    if (isExclusionViolation(e)) {
-      throw new ProductPriceOverlapError("Une période de prix de cette devise chevauche déjà ces dates pour la référence.");
-    }
-    throw e;
-  }
+  // Le verrou est pris avant le second ordre SQL. À READ COMMITTED, ce dernier
+  // voit la ligne enregistrée par un opérateur concurrent après l'attente.
+  const [, rows] = await atomic(d => [
+    d.select({ id: products.id }).from(products).where(eq(products.id, product.id)).for("update"),
+    d.insert(productPrices).select(qb => qb.select({
+      id: sql<string>`gen_random_uuid()`.as("id"),
+      productId: products.id,
+      amount: sql<string>`${input.amount}::numeric`.as("amount"),
+      currency: sql<string>`${input.currency}::text`.as("currency"),
+      publicVisible: sql<boolean>`${input.publicVisible ?? false}::boolean`.as("publicVisible"),
+      sampleAmount: sql<string | null>`${input.sampleAmount || null}::numeric`.as("sampleAmount"),
+      minQty: sql<number | null>`${input.minQty ?? null}::integer`.as("minQty"),
+      validFrom: sql<string>`${input.validFrom}::date`.as("validFrom"),
+      validUntil: sql<string | null>`${input.validUntil || null}::date`.as("validUntil"),
+      note: sql<string | null>`${input.note || null}::text`.as("note"),
+      createdBy: sql<string>`${input.createdBy}::uuid`.as("createdBy"),
+      createdAt: sql<Date>`now()`.as("createdAt"),
+    }).from(products).where(and(
+      eq(products.id, product.id), eq(products.code, product.code), priceMatch(input.productCode),
+      notExists(qb.select({ id: productPrices.id }).from(productPrices).where(and(
+        eq(productPrices.productId, product.id), eq(productPrices.currency, input.currency),
+        or(isNull(productPrices.validUntil), gte(productPrices.validUntil, input.validFrom)),
+        input.validUntil ? lte(productPrices.validFrom, input.validUntil) : undefined,
+      ))),
+    ))).returning(),
+  ]);
+  if (!rows.length) throw new ProductPriceOverlapError("PRICE_PERIOD_CONFLICT");
+  return { ...rows[0], productCode: product.code };
 }
 
 /**
@@ -1864,16 +1882,12 @@ export async function updateProductPrice(id: string, patch: { amount?: string; n
   return { ...row, productCode: product?.code ?? null };
 }
 
-/** Contrainte d'exclusion PostgreSQL (23P01) : période de prix en double. */
-function isExclusionViolation(e: unknown): boolean {
-  return Boolean(e && typeof e === "object" && (e as { code?: string }).code === "23P01");
-}
-
-export async function getActivePriceForCode(code: string, onDate = new Date().toISOString().slice(0, 10)) {
-  const normalized = code.trim();
+export async function getActivePriceForCode(code: string, onDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date())) {
+  const product = await resolvePriceProduct(code);
+  if (!product) return null;
   const [row] = await db.select({ amount: productPrices.amount, currency: productPrices.currency,
     productCode: products.code }).from(products).innerJoin(productPrices, eq(productPrices.productId, products.id))
-    .where(and(or(eq(products.code, normalized), eq(products.stockCode, normalized), eq(products.nsn, normalized), eq(products.partNumber, normalized)),
+    .where(and(eq(products.id, product.id),
       lte(productPrices.validFrom, onDate), or(isNull(productPrices.validUntil), gte(productPrices.validUntil, onDate))))
     .orderBy(desc(productPrices.validFrom)).limit(1);
   return row ?? null;
