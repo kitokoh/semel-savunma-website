@@ -2,9 +2,11 @@
 
 ## Accès à la messagerie : l’interface d’administration
 
-Dans un navigateur, ouvrez la messagerie de l’administration avec un compte habilité. **Contrôle du 30 décembre 2026** : la version en production v2026.12.29-1 répond encore HTTP 404 sur `mail.semelsavunma.com.tr` ; la négociation HTTPS échoue sur `mail.semelsavunma.com`. Les raccourcis vers la page turque sont prévus dans main, mais pas encore présents sur cette version. Utilisez les liens directs ci-dessous.
+Dans **Communication → Boîte mail**, choisissez **Webmails** près du sélecteur d’adresse. Chaque destination s’ouvre dans un nouvel onglet, sans transmettre l’identité de la boîte active, les identifiants ou le brouillon. Fermez le sélecteur avec Échap pour revenir au même endroit.
 
-Sur `webmail.semelsavunma.com.tr`, la négociation HTTPS échoue encore depuis le poste testé. La passerelle d’équipe à double authentification est prioritaire lorsqu’elle est installée et vérifiée ; sinon, le routage prévu ouvre la messagerie de l’administration.
+- **Semel · .com.tr** ouvre [la boîte de l’équipe](https://webmail.semelsavunma.com.tr/). Le 1er janvier 2027, cette adresse et les deux adresses `mail.semelsavunma.com` et `mail.semelsavunma.com.tr` redirigent vers l’administration turque. Pour rester en français, ouvrez directement [Communication](https://semelsavunma.com/fr/admin/communication).
+- **Gmail** et **Outlook** ouvrent le service choisi avec sa propre session. Vérifiez l’adresse d’envoi dans ce service. Ouvrir ce lien ne connecte aucune nouvelle boîte.
+- **Resend** est proposé lorsque l’intégration est configurée. Ce lien ouvre le suivi des envois.
 
 Le sous-domaine [webmail.semelsavunma.com](https://webmail.semelsavunma.com/) répond HTTP 200 et présente une page de connexion Roundcube. Il relève d’un autre hébergement que le VDS .com.tr : la liaison avec les boîtes .com.tr n’est pas vérifiée. Ne saisissez pas leurs identifiants sur cet hébergement tant que son autorisation et sa liaison IMAP ne sont pas confirmées.
 

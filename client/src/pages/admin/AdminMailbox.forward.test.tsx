@@ -92,6 +92,7 @@ vi.mock("./MailboxAttachments", async () => {
 vi.mock("lucide-react", () => {
   const icon = () => null;
   return { Inbox: icon, Send: icon, PenLine: icon, RefreshCw: icon, Sparkles: icon, ArrowLeft: icon,
+    ExternalLink: icon, ArrowUpRight: icon, Globe2: icon, Mail: icon,
     CircleAlert: icon, X: icon, Plus: icon, Trash2: icon, Paperclip: icon, Download: icon, FileText: icon };
 });
 

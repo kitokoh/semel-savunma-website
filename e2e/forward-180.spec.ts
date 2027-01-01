@@ -91,6 +91,42 @@ async function openMailbox(page: Page) {
   await expect(page.getByRole("combobox", { name: "Messagerie" }).first()).toBeVisible({ timeout: 20000 });
 }
 
+test("webmails : conserver le brouillon et la boîte sans transmettre le contexte", async ({ page, context }) => {
+  const sent: Sent[] = [];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await offline(page, sent, [], { body: BODY, reply: "client@exemple.test", messageId: "<test@example.test>",
+    attachments: [], attachmentsLimited: false });
+  // A popup's first navigation belongs to its browser context, not the opener.
+  await context.route("**/*", route => route.request().url() === "https://mail.google.com/mail/"
+    ? route.fulfill({ contentType: "text/html; charset=utf-8", body: "<title>Boîte simulée</title>" })
+    : route.abort());
+  await openMailbox(page);
+  const picker = page.getByRole("combobox", { name: "Messagerie" }).first();
+  await picker.selectOption("contact");
+  await page.getByRole("button", { name: "Nouveau message", exact: true }).click();
+  const body = page.getByRole("textbox", { name: "Message", exact: true });
+  await body.fill("Brouillon de démonstration");
+  const launch = page.getByRole("button", { name: "Webmails" });
+  await launch.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Ouvrir une messagerie" });
+  await expect(dialog.getByRole("link")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await launch.click();
+  const [popup] = await Promise.all([
+    context.waitForEvent("page"),
+    dialog.getByRole("link", { name: /Gmail/ }).click(),
+  ]);
+  await expect(popup).toHaveTitle("Boîte simulée");
+  expect(await popup.evaluate(() => !window.opener && !document.referrer)).toBe(true);
+  await popup.close();
+  await expect(dialog).toBeHidden();
+  await expect(picker).toHaveValue("contact");
+  await expect(body).toHaveValue("Brouillon de démonstration");
+  expect(sent).toEqual([]);
+});
+
 test("transfert : en-tête d'origine, signature du compte et pièce jointe reprise", async ({ page }) => {
   const sent: Sent[] = [];
   const requests: Request[] = [];

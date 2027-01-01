@@ -78,6 +78,7 @@ vi.mock("./MailboxAttachments", async () => {
 vi.mock("lucide-react", () => {
   const icon = () => null;
   return { Inbox: icon, Send: icon, PenLine: icon, RefreshCw: icon, Sparkles: icon, ArrowLeft: icon,
+    ExternalLink: icon, ArrowUpRight: icon, Globe2: icon,
     CircleAlert: icon, X: icon, Plus: icon, Trash2: icon, Paperclip: icon, Download: icon, FileText: icon,
     Users: icon, Mail: icon, MessageSquare: icon, Phone: icon, MapPin: icon, Clock: icon, Check: icon };
 });
@@ -224,6 +225,30 @@ test("le sélecteur localisé propose les deux identités de boîte", () => {
     expect(textOf(select)).toContain("contact@semelsavunma.com.tr");
     // Le nom accessible du sélecteur suit la langue (pas de libellé figé).
     expect(String(select?.props["aria-label"])).toBe(DICTIONARIES[locale]["adm.mailbox"]);
+  }
+});
+
+test("le lanceur webmail localisé ne transmet aucun identifiant et reste disponible hors connexion", () => {
+  const names = { fr: "Webmails", tr: "Web posta", ar: "بريد الويب", en: "Webmail", uk: "Вебпошта", ru: "Веб-почта" };
+  mock.listState.isError = true;
+  try {
+    for (const locale of Object.keys(names) as (keyof typeof names)[]) {
+      mock.locale = locale;
+      harness.state.clear();
+      const nodes = render();
+      const button = nodes.find(n => n.type === "button" && n.props["aria-haspopup"] === "dialog" && textOf(n).includes(names[locale]));
+      expect(button?.props.type).toBe("button");
+      const dialog = nodes.find(n => n.type === "dialog" && n.props.id === button?.props["aria-controls"]);
+      expect(dialog?.props.dir).toBe(locale === "ar" ? "rtl" : "ltr");
+      const links = nodes.filter(n => n.type === "a" && n.props.target === "_blank");
+      expect(links.map(n => n.props.href)).toEqual([
+        "https://webmail.semelsavunma.com.tr/", "https://webmail.semelsavunma.com/",
+        "https://mail.google.com/mail/", "https://outlook.office.com/owa/",
+      ]);
+      for (const link of links) expect(link.props).toMatchObject({ rel: "noopener noreferrer", referrerPolicy: "no-referrer" });
+    }
+  } finally {
+    mock.listState.isError = false;
   }
 });
 

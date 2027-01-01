@@ -18,6 +18,7 @@ import { MailboxBackButton, MailboxIssue, mailboxNavigationCopy, mailboxPane, ty
 import LocalMailboxContextPanel from "./LocalMailboxContextPanel";
 import { filterMailboxPage, MailboxPageFilter } from "./MailboxPageFilter";
 import { MailboxContacts } from "./MailboxContacts";
+import { WebmailLauncher } from "./WebmailLauncher";
 import { attachmentCopy, attachmentIssueMessage, encodeMailFiles, MailboxAttachmentList, MailboxAttachmentPicker } from "./MailboxAttachments";
 import { attachmentErrorCode, attachmentIssueForFiles, type AttachmentIssue } from "@shared/mailboxAttachments";
 
@@ -334,6 +335,7 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
         <option value="contact">contact@semelsavunma.com.tr</option>
         {status.data?.configured && <option value="resend">Resend</option>}
       </select>
+      <WebmailLauncher locale={locale} resend={!!status.data?.configured} />
       {(["inbox","sent"] as const).map(f=><button key={f} className={folder===f?primary:plain}
         aria-pressed={folder===f} onClick={()=>{
           if (busy || folder === f) return;
