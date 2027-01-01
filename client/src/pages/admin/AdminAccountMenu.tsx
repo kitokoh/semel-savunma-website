@@ -84,7 +84,7 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, o
       const target = event.relatedTarget;
       if (target instanceof Node && !event.currentTarget.contains(target)) setOpen(false);
     }}>
-    <button ref={trigger} type="button" aria-expanded={open} aria-controls={groupId}
+    <button ref={trigger} type="button" data-account-menu-trigger="true" aria-expanded={open} aria-controls={groupId}
       aria-label={`${accountLabels[locale]} : ${name}`}
       onClick={() => {
         setCopyResult(undefined);

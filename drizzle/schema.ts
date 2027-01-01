@@ -1864,3 +1864,37 @@ export const distributorProposalEvents = pgTable(
     index("distributor_proposal_events_created_idx").on(t.createdAt),
   ],
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Changement de sa propre adresse e-mail (lot DM).
+//
+// Table AJOUTÉE en fin de schéma : aucune colonne de `users` n'est touchée, le
+// rôle et les liens fournisseur ne sont jamais modifiés par ce flux.
+//
+// `token_hash` est le SHA-256 du jeton : la base ne contient jamais le lien
+// utilisable. `target_email` porte l'index unique global — deux demandes ne
+// peuvent pas viser la même adresse en même temps, et une course entre deux
+// comptes est arbitrée par Postgres (23505 → CONFLICT lisible).
+// ─────────────────────────────────────────────────────────────────────────────
+export const emailChangeRequests = pgTable(
+  "email_change_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Adresse visée, normalisée (minuscules, sans espaces). */
+    targetEmail: text("target_email").notNull(),
+    /** SHA-256 du jeton de confirmation ; le jeton en clair n'est jamais stocké. */
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("email_change_requests_token_uq").on(t.tokenHash),
+    uniqueIndex("email_change_requests_target_uq").on(t.targetEmail),
+    index("email_change_requests_user_idx").on(t.userId, t.createdAt.desc()),
+  ],
+);

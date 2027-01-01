@@ -33,6 +33,7 @@ import { clientPushRouter } from "./client-push";
 import { customerOrdersRouter } from "./customer-orders-router";
 import { commercialFlowRouter } from "./commercial-flow-router";
 import { distributorRouter, startDistributorExpiryWorker } from "./distributor-router";
+import { emailChangeRouter } from "./email-change-router";
 // ── AGENT-OWNED: tRPC API surface ────────────────────────────────────────────
 // Thin procedures: validate with zod, delegate to server/db.ts and
 // server/services/*. Auth comes from _core — never reimplemented here.
@@ -1903,6 +1904,7 @@ const oauthAdminRouter = router({
 });
 
 export const appRouter = router({
+  emailChange: emailChangeRouter,
   clientPush: clientPushRouter,
   activity: protectedProcedure.query(({ctx}) => activity(ctx.user)),
   campaignDraft: superAdminProcedure.input(campaignInput).mutation(({input}) => draftCampaign(input)),
