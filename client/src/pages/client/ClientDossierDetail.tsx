@@ -213,6 +213,51 @@ function money(value: string | number | null | undefined, currency: string) {
   return value == null ? "—" : `${value} ${currency}`;
 }
 
+/**
+ * Révision active d'un dossier : la dernière publiée, jamais un brouillon.
+ * Les offres arrivent triées par révision décroissante ; on refait le tri ici
+ * pour qu'un ordre de réponse différent ne fasse pas passer une ancienne offre
+ * pour la révision active. Un dossier qui porte déjà une commande garde
+ * l'offre qu'il a acceptée.
+ */
+export function activeOffer<T extends { id: string; revision: number; status: string }>(
+  offers: T[],
+  hasOrder: boolean,
+): T | undefined {
+  const published = offers.filter((offer) => offer.status !== "draft");
+  if (!published.length) return undefined;
+  const ordered = [...published].sort((a, b) => b.revision - a.revision);
+  if (hasOrder) {
+    const accepted = ordered.find((offer) => offer.status === "accepted");
+    if (accepted) return accepted;
+  }
+  const latest = ordered.find((offer) => offer.status === "published");
+  return latest ?? ordered[0];
+}
+
+/**
+ * Une décision ne s'applique qu'à la révision qui a été lue. Si la révision
+ * active a changé pendant la lecture (nouvelle révision, commande créée), le
+ * clic sur l'ancienne offre est refusé et la page le dit.
+ */
+export function decisionTarget(
+  offers: Array<{ id: string; revision: number; status: string }>,
+  hasOrder: boolean,
+  reviewId: string | undefined,
+) {
+  const current = activeOffer(offers, hasOrder);
+  if (!current) return { ok: false as const, reason: "gone" as const, revision: 0 };
+  if (!reviewId || reviewId !== current.id) {
+    return { ok: false as const, reason: "stale" as const, revision: current.revision };
+  }
+  // Une offre déjà acceptée n'est pas une révision à accepter : le serveur
+  // renvoie la commande existante, la page n'a pas à renvoyer de consentement.
+  if (hasOrder || current.status !== "published") {
+    return { ok: false as const, reason: "stale" as const, revision: current.revision };
+  }
+  return { ok: true as const, revision: current.revision };
+}
+
 export default function ClientDossierDetail() {
   const { t, locale } = useI18n();
   const tradeText=documentCopy(locale);
@@ -267,9 +312,18 @@ export default function ClientDossierDetail() {
     setRevisionMessage("");
     refresh();
   };
-  /** Une seule décision par offre en vol : le verrou est posé avant l'appel. */
-  function decideOnce(run: () => void) {
+  /**
+   * Une seule décision par offre en vol : le verrou est posé avant l'appel.
+   * Le consentement ne vaut que pour la révision lue : si la révision active
+   * a changé entre l'ouverture du panneau et le clic, aucun appel ne part.
+   */
+  function decideOnce(offerId: string, run: () => void) {
     if (decisionLock.current) return;
+    const target = decisionTarget(offers, Boolean(dossier?.order), offerId);
+    if (!target.ok) {
+      setActionError(target.reason === "stale" ? t("cf.staleRevision").replace("{revision}", String(target.revision)) : L.notFound);
+      return;
+    }
     decisionLock.current = true;
     run();
   }
@@ -293,7 +347,9 @@ export default function ClientDossierDetail() {
   const rows = (Array.isArray(mine.data) ? mine.data : []) as unknown as Dossier[];
   const dossier = rows.find((row) => row.id === params.id);
   const offers = dossier?.offers ?? [];
-  const latest = offers[0];
+  // La révision active est la dernière publiée, jamais un brouillon ni une
+  // offre remplacée (superseded).
+  const latest = activeOffer(offers, Boolean(dossier?.order));
   // Le rafraîchissement peut remplacer l'offre pendant la relecture du client.
   // Ne jamais appliquer un consentement ou une signature à la révision suivante.
   const decision = latest && reviewId === latest.id ? openPanel : null;
@@ -305,7 +361,7 @@ export default function ClientDossierDetail() {
     setRevisionMessage("");
     setActionError(null);
   }, [latest?.id]);
-  const older = offers.slice(1);
+  const older = offers.filter((offer) => offer.id !== latest?.id);
   const order = dossier?.order ?? null;
   const codes = [...new Set([
     ...(dossier?.lines ?? []).map((line) => line.productCode),
@@ -339,12 +395,42 @@ export default function ClientDossierDetail() {
   const dateTimeText = (value: string | Date | null | undefined) =>
     value ? new Date(value).toLocaleString(localeTagOf(locale), { dateStyle: "medium", timeStyle: "short" }) : "—";
 
+  // Si la révision active change pendant la lecture (nouvelle révision reçue,
+  // commande créée), le panneau de décision se ferme et l'écran le signale :
+  // l'ancienne offre ne doit pas être acceptée à la place de la nouvelle.
+  const activeOfferId = latest?.id;
+  const previousOffer = useRef<string | undefined>(activeOfferId);
+  useEffect(() => {
+    const before = previousOffer.current;
+    previousOffer.current = activeOfferId;
+    if (before && activeOfferId && before !== activeOfferId) {
+      setDecision(null);
+      setReviewId(undefined);
+      setMarks(undefined);
+      setActionError(t("cf.staleRevision").replace("{revision}", String(latest?.revision ?? "")));
+    }
+    // Ne dépend que de l'identifiant de la révision active : le texte change à
+    // chaque rendu et ne doit pas relancer l'effet.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeOfferId]);
+
   const today = new Date().toISOString().slice(0, 10);
   const expired = Boolean(latest?.validUntil && latest.validUntil < today);
   const revisionPending = Boolean(!order && dossier?.status === "revision_requested");
   const canDecide = Boolean(!order && latest && latest.status === "published" && !expired && !revisionPending);
   const hasRetainedLines = latest?.lines?.some(line => line.decision !== "declined");
   const pending = accept.isPending || decline.isPending || revise.isPending;
+  // Proforma de la révision active : celle de la commande n'existe qu'après
+  // acceptation ; avant, la proforma est jointe au dossier si l'admin l'a
+  // émise, et le total de la révision active reste la référence.
+  const activeProforma = order?.proformas?.[0];
+  const acceptedOffer = offers.find((offer) => offer.status === "accepted");
+  // Action suivante : accepter la révision active, ou suivre l'expédition.
+  const nextAction = order
+    ? { key: "order" as const, text: t("cf.nextOrder"), href: null as string | null }
+    : latest && canDecide
+      ? { key: "decide" as const, text: t("cf.nextAccept"), href: null as string | null }
+      : null;
 
   async function downloadPdf(
     fetcher: () => Promise<{ pdf: string; fileName?: string | null }>,
@@ -468,6 +554,15 @@ export default function ClientDossierDetail() {
             <section className="rounded-xl border border-brand/25 bg-brand/5 p-4">
               <h3 className="font-display text-lg font-semibold text-ink">{L.orderStarted}</h3>
               <p className="mt-1 text-sm text-muted-foreground">{L.orderStartedHint}</p>
+              {/* Accepter et expédier sont deux étapes distinctes : la commande
+                  peut exister sans qu'une seule ligne soit expédiée. */}
+              <p className="mt-3 text-sm font-medium text-ink">
+                {t("cf.acceptedOffer")} : {acceptedOffer ? `${acceptedOffer.number} · R${acceptedOffer.revision}` : "—"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("cf.dispatchNote")}</p>
+              <p className="mt-1 text-sm text-ink" data-testid="dispatch-state">
+                {t("cf.dispatch")} : {order.shipments.length > 0 ? `${order.shipments.length}` : t("cf.dispatchPending")}
+              </p>
             </section>
           )}
 
@@ -489,6 +584,9 @@ export default function ClientDossierDetail() {
                   <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{latest.number}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {L.validity} <span dir="ltr" className="font-mono">{latest.validUntil ?? "—"}</span>
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-brand" data-testid="active-revision">
+                    {t("cf.activeRevision")} <span dir="ltr" className="font-mono">R{latest.revision}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -515,6 +613,30 @@ export default function ClientDossierDetail() {
                 <div><dt className="text-xs text-muted-foreground">{t("cf.tax")}</dt><dd className="font-mono" dir="ltr">{money(latest.taxAmount, latest.currency)}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">{t("cf.total")}</dt><dd className="font-mono font-semibold" dir="ltr">{money(latest.total, latest.currency)}</dd></div>
               </dl>
+              {activeProforma && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-4 py-3 text-sm sm:px-5">
+                  <span className="min-w-0">
+                    <span className="text-xs text-muted-foreground">{t("cf.proforma")} : </span>
+                    <b className="break-all font-mono" dir="ltr">{activeProforma.number}</b>
+                    <span className="text-muted-foreground"> · {money(activeProforma.total, activeProforma.currency)}</span>
+                  </span>
+                  {activeProforma.hasPdf && (
+                    <button type="button" onClick={() => void downloadProforma(activeProforma)} className="btn btn--ghost btn--sm text-ink">
+                      {t("cf.downloadPdf")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {!activeProforma && (
+                <p className="border-t border-hairline px-4 py-3 text-xs text-muted-foreground sm:px-5">
+                  {t("cf.proforma")} : {t("cf.notIssued")}
+                </p>
+              )}
+              {nextAction && (
+                <p className="border-t border-hairline bg-brand/5 px-4 py-3 text-sm font-medium text-ink sm:px-5" data-testid="next-action">
+                  {nextAction.text}
+                </p>
+              )}
 
               {canDecide && (
                 <div className="border-t border-hairline px-4 py-4 sm:px-5">
@@ -543,7 +665,7 @@ export default function ClientDossierDetail() {
                         type="button"
                         disabled={accept.isPending || reading}
                         aria-busy={accept.isPending}
-                        onClick={() => decideOnce(() => accept.mutate({ offerId: latest.id, ...(latest.requestCustomerMark && marks?.id === latest.id ? { images: marks.images } : {}) }))}
+                        onClick={() => decideOnce(latest.id, () => accept.mutate({ offerId: latest.id, ...(latest.requestCustomerMark && marks?.id === latest.id ? { images: marks.images } : {}) }))}
                         className="btn btn--primary btn--sm mt-3"
                       >
                         {accept.isPending ? t("acc.submitting") : t("cf.accept")}
@@ -567,7 +689,7 @@ export default function ClientDossierDetail() {
                         type="button"
                         disabled={decline.isPending}
                         aria-busy={decline.isPending}
-                        onClick={() => decideOnce(() => decline.mutate({ offerId: latest.id, reason: reason.trim() || null }))}
+                        onClick={() => decideOnce(latest.id, () => decline.mutate({ offerId: latest.id, reason: reason.trim() || null }))}
                         className="btn btn--primary btn--sm mt-2"
                       >
                         {decline.isPending ? t("acc.submitting") : L.confirmDecline}
@@ -592,7 +714,7 @@ export default function ClientDossierDetail() {
                         type="button"
                         disabled={revise.isPending || revisionMessage.trim().length < 2}
                         aria-busy={revise.isPending}
-                        onClick={() => decideOnce(() => revise.mutate({ offerId: latest.id, message: revisionMessage.trim() }))}
+                        onClick={() => decideOnce(latest.id, () => revise.mutate({ offerId: latest.id, message: revisionMessage.trim() }))}
                         className="btn btn--primary btn--sm mt-2"
                       >
                         {revise.isPending ? t("acc.submitting") : L.sendRevision}
@@ -627,6 +749,13 @@ export default function ClientDossierDetail() {
                       </span>
                     </div>
                     {offer.validUntil && <p className="mt-1 text-xs text-muted-foreground">{L.validity} <span dir="ltr" className="font-mono">{offer.validUntil}</span></p>}
+                    {/* Une offre remplacée reste consultable, jamais décidable :
+                        aucune action d'acceptation n'est proposée sur une ancienne révision. */}
+                    {offer.status === "superseded" && latest && (
+                      <p className="mt-1 text-xs text-muted-foreground" data-testid="superseded-note">
+                        {t("cf.staleRevision").replace("{revision}", String(latest.revision))}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -693,6 +822,7 @@ export default function ClientDossierDetail() {
                         </div>
 
                         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
+                          <div><dt className="text-muted-foreground">{t("cf.acceptedQty")}</dt><dd className="font-mono">{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.shipped")}</dt><dd className="font-mono">{line.shippedQuantity}/{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.delivered")}</dt><dd className="font-mono">{line.deliveredQuantity}/{line.quantity}</dd></div>
                           {order.status !== "cancelled" && <div><dt className="text-muted-foreground">{t("cf.awaitingDelivery")}</dt><dd className="font-mono">{Math.max(0,line.quantity-line.deliveredQuantity)}</dd></div>}

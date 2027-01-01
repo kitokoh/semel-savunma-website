@@ -114,6 +114,8 @@ type Dossier = {
   docs: DocChip[];
   orderOfferHref?: string;
   reviewOffer?: boolean;
+  /** Révision active du dossier commercial (la dernière publiée). */
+  activeRevision?: number;
   detailHref?: string;
 };
 
@@ -123,6 +125,21 @@ const FILTERS: FilterItem[] = [
   { key: "offer", labelKey: "cli.dossierOffers" },
   { key: "order", labelKey: "cli.dossierOrders" },
 ];
+
+/**
+ * Révision active d'un dossier dans la liste : la dernière publiée, jamais un
+ * brouillon. Un dossier qui porte une commande garde l'offre acceptée.
+ */
+function activeOffer<T extends { revision: number; status: string }>(offers: T[] | undefined, hasOrder: boolean): T | undefined {
+  const published = (offers ?? []).filter((offer) => offer.status !== "draft");
+  if (!published.length) return undefined;
+  const ordered = [...published].sort((a, b) => b.revision - a.revision);
+  if (hasOrder) {
+    const accepted = ordered.find((offer) => offer.status === "accepted");
+    if (accepted) return accepted;
+  }
+  return ordered.find((offer) => offer.status === "published") ?? ordered[0];
+}
 
 function cleanDetail(parts: Array<string | null | undefined>): string | undefined {
   const text = parts.filter((part): part is string => Boolean(part && part.trim())).join(" · ");
@@ -340,7 +357,7 @@ export default function ClientDossiers() {
   }
 
   for (const row of commercialRows) {
-    const latestOffer = row.offers?.[0];
+    const latestOffer = activeOffer(row.offers, Boolean(row.order));
     const docs: DocChip[] = (row.offers ?? []).map((offer) => ({
       key: offer.id,
       label: `${t("cli.kindOffer")} R${offer.revision}`,
@@ -359,6 +376,7 @@ export default function ClientDossiers() {
       kind: row.order ? "order" : latestOffer ? "offer" : "request",
       kindKey: row.order ? "cli.kindOrder" : latestOffer ? "cli.kindOffer" : "cli.kindRequest",
       reviewOffer: !row.order && row.status !== "revision_requested" && latestOffer?.status === "published",
+      activeRevision: latestOffer?.revision,
       detailHref: `/hesabim/dossiers/${row.id}${contextQuery}`,
       lines: row.lines.map((line) => {
         const product = findProduct(line.productCode);
@@ -510,6 +528,9 @@ export default function ClientDossiers() {
                         {new Date(dossier.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
                       </time>
                       {" · "}{dossier.lines.length} {t("acc.items")} · {totalQty} {t("acc.qty")}
+                      {dossier.activeRevision != null && (
+                        <> · {t("cf.activeRevision")} <span dir="ltr" className="font-mono">R{dossier.activeRevision}</span></>
+                      )}
                     </p>
                   </div>
                   <StatusPill status={dossier.status} />

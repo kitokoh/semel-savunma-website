@@ -1353,6 +1353,16 @@ const tr = {
   "gs.roleVisitor": "Ziyaretçi işlemleri",
   "gs.seeAll": "Tüm sonuçları gör",
   "gs.close": "Kapat",
+  "cf.activeRevision": "Etkin revizyon",
+  "cf.staleRevision": "Bu teklifin yerine R{revision} revizyonu geçti. Karar yalnızca etkin revizyon için verilebilir.",
+  "cf.nextAccept": "Sonraki adım: teklifi onaylayın veya revizyon isteyin.",
+  "cf.nextOrder": "Sonraki adım: siparişin sevkiyatını takip edin.",
+  "cf.acceptedOffer": "Kabul edilen teklif",
+  "cf.dispatchNote": "Sevkiyat, kabul edilen siparişin ayrı bir adımıdır: kabul edilen miktar hemen sevk edilmiş sayılmaz.",
+  "cf.dispatchPending": "Henüz sevk edilmedi",
+  "cf.acceptedQty": "Kabul edilen",
+  "cf.dispatch": "Sevkiyat",
+  "cf.notIssued": "henüz düzenlenmedi",
 };
 
 export type TranslationKey = keyof typeof tr;
@@ -2687,6 +2697,16 @@ const fr: Record<TranslationKey, string> = {
   "gs.roleVisitor": "Actions visiteur",
   "gs.seeAll": "Voir tous les résultats",
   "gs.close": "Fermer",
+  "cf.activeRevision": "Révision active",
+  "cf.staleRevision": "Cette offre a été remplacée par la révision R{revision}. Seule la révision active peut être acceptée.",
+  "cf.nextAccept": "Action suivante : acceptez l’offre ou demandez une révision.",
+  "cf.nextOrder": "Action suivante : suivez l’expédition de votre commande.",
+  "cf.acceptedOffer": "Offre acceptée",
+  "cf.dispatchNote": "L’expédition est une étape distincte de l’acceptation : la quantité acceptée n’est pas déjà expédiée.",
+  "cf.dispatchPending": "Pas encore expédié",
+  "cf.acceptedQty": "Acceptée",
+  "cf.dispatch": "Expédition",
+  "cf.notIssued": "pas encore émise",
 };
 
 const ar: Record<TranslationKey, string> = {
@@ -4019,6 +4039,16 @@ const ar: Record<TranslationKey, string> = {
   "gs.roleVisitor": "إجراءات الزائر",
   "gs.seeAll": "عرض كل النتائج",
   "gs.close": "إغلاق",
+  "cf.activeRevision": "المراجعة السارية",
+  "cf.staleRevision": "استُبدل هذا العرض بالمراجعة R{revision}. لا يمكن قبول إلا المراجعة السارية.",
+  "cf.nextAccept": "الخطوة التالية: اقبل العرض أو اطلب مراجعة.",
+  "cf.nextOrder": "الخطوة التالية: تابع شحن طلبك.",
+  "cf.acceptedOffer": "العرض المقبول",
+  "cf.dispatchNote": "الشحن خطوة منفصلة عن القبول: الكمية المقبولة لا تُعد مشحونة.",
+  "cf.dispatchPending": "لم يُشحن بعد",
+  "cf.acceptedQty": "المقبولة",
+  "cf.dispatch": "الشحن",
+  "cf.notIssued": "لم تصدر بعد",
 };
 
 const en: Record<TranslationKey, string> = {
@@ -5351,6 +5381,16 @@ const en: Record<TranslationKey, string> = {
   "gs.roleVisitor": "Visitor actions",
   "gs.seeAll": "See all results",
   "gs.close": "Close",
+  "cf.activeRevision": "Active revision",
+  "cf.staleRevision": "This offer was replaced by revision R{revision}. Only the active revision can be accepted.",
+  "cf.nextAccept": "Next action: accept the offer or request a revision.",
+  "cf.nextOrder": "Next action: follow the shipment of your order.",
+  "cf.acceptedOffer": "Accepted offer",
+  "cf.dispatchNote": "Shipping is a separate step from acceptance: the accepted quantity is not already shipped.",
+  "cf.dispatchPending": "Not shipped yet",
+  "cf.acceptedQty": "Accepted",
+  "cf.dispatch": "Dispatch",
+  "cf.notIssued": "not issued yet",
 };
 
 const ru: Record<TranslationKey, string> = {
@@ -6683,6 +6723,16 @@ const ru: Record<TranslationKey, string> = {
   "gs.roleVisitor": "Действия посетителя",
   "gs.seeAll": "Показать все результаты",
   "gs.close": "Закрыть",
+  "cf.activeRevision": "Актуальная редакция",
+  "cf.staleRevision": "Это предложение заменено редакцией R{revision}. Принять можно только актуальную редакцию.",
+  "cf.nextAccept": "Следующий шаг: примите предложение или запросите изменения.",
+  "cf.nextOrder": "Следующий шаг: следите за отгрузкой заказа.",
+  "cf.acceptedOffer": "Принятое предложение",
+  "cf.dispatchNote": "Отгрузка — отдельный шаг от принятия: принятое количество ещё не отгружено.",
+  "cf.dispatchPending": "Ещё не отгружено",
+  "cf.acceptedQty": "Принято",
+  "cf.dispatch": "Отгрузка",
+  "cf.notIssued": "ещё не выставлена",
 };
 
 import {ukStrings} from "./uk";
