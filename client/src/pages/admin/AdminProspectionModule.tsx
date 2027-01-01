@@ -8,6 +8,7 @@ import { buildImportReportCsv, guessColumns, importReportFileName, parseSpreadsh
 import { filterContacts, paginate, CONTACT_STATUSES } from "./prospection-list";
 import { describeImportIssue, importErrorKey, mergeImportResult, summarizeImport } from "./prospection-import-view";
 import ProspectionVeilleTab from "./ProspectionVeilleTab";
+import { ProspectionGuide } from "./prospection-guide-panel";
 
 const COPY = {
   fr: {
@@ -813,6 +814,9 @@ export default function AdminProspectionModule() {
   const [sendResult, setSendResult] = useState<{ sent: number; attempted: number; limited?: number } | null>(null);
   const [edits, setEdits] = useState<Record<string, { subject: string; body: string }>>({});
   const [error, setError] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoLimit, setDemoLimit] = useState(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [qualificationFilter, setQualificationFilter] = useState("all");
@@ -958,6 +962,9 @@ export default function AdminProspectionModule() {
           <h2 id="prospection-title" className="font-display text-2xl font-semibold text-paper sm:text-3xl">{copy.title}</h2>
           <p className="max-w-3xl text-sm leading-relaxed text-paper/75 sm:text-base">{copy.intro}</p>
         </div>
+
+        <ProspectionGuide locale={locale} open={guideOpen} onToggle={() => setGuideOpen((value) => !value)}
+          demoOpen={demoOpen} onDemoToggle={() => setDemoOpen((value) => !value)} demoLimit={demoLimit} onDemoLimit={setDemoLimit} />
 
         {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-paper">{error}</p>}
 
