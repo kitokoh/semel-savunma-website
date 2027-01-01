@@ -1,5 +1,5 @@
 import { AdminDownloads } from "@/components/AndroidDownloads";
-import { legacyCommunicationHref } from "./CommunicationWorkspaceNav";
+import { communicationWorkspaceItems, legacyCommunicationHref } from "./CommunicationWorkspaceNav";
 import { AdminVersionStatus } from "./AdminVersionStatus";
 import { ReleaseControlPanel } from "./ReleaseControlPanel";
 import AdminMailboxAlerts from "./AdminMailboxAlerts";
@@ -54,11 +54,18 @@ import { ADMIN_TERMINOLOGY_PATH } from "./admin-terminology-coverage";
 
 type NavItem = { href: string; key: TranslationKey; icon: LucideIcon };
 type NavGroupKey = "adm.navCommunication" | "adm.navMain" | "adm.navProspecting" | "adm.navCatalog" | "adm.navContent" | "adm.navAdministration";
+/** Un groupe du menu latéral : une seule destination, ou un raccourci vers la
+ *  première page autorisée qui porte son nom (le bandeau de l'en-tête détaille
+ *  les entrées, chaque page garde ses onglets). */
 type NavGroup = {
   key: NavGroupKey;
   icon: LucideIcon;
   items: readonly NavItem[];
 };
+
+/** Les cinq familles qui restent à gauche. Administration et Contenu du site
+ *  vivent dans le bandeau horizontal et le menu personnel. */
+type SidebarGroupKey = "adm.navCommunication" | "adm.navMain" | "adm.navProspecting" | "adm.navCatalog";
 
 const skipToPage = {
   tr: "Ana içeriğe geç",
@@ -168,6 +175,45 @@ export function adminLegacyRedirect(location: string): string | null {
   const search = location.split("#", 1)[0]?.split("?", 2)[1] ?? "";
   return legacyCommunicationHref(path, search);
 }
+/** Groupes qui quittent le menu latéral : leur contenu reste joignable par le
+ *  bandeau de l'en-tête et le menu personnel, chaque page garde ses onglets. */
+const TOP_NAV_GROUP_KEYS: readonly NavGroupKey[] = ["adm.navContent", "adm.navAdministration"];
+
+/** Groupes du bandeau de l'en-tête, dans l'ordre du menu. */
+export const TOP_NAV_GROUPS: readonly NavGroup[] = NAV_GROUPS.filter((group) => TOP_NAV_GROUP_KEYS.includes(group.key));
+
+/** Groupes du menu latéral : uniquement les cinq familles laissées à gauche. */
+export const SIDEBAR_NAV_GROUPS: readonly NavGroup[] = NAV_GROUPS.filter((group) => !TOP_NAV_GROUP_KEYS.includes(group.key));
+
+export type AdminDestination = NavItem & {
+  /** Libellé propre à l'écran (les onglets Communication en portent un). */
+  label?: string;
+  groupKey: NavGroupKey;
+};
+
+/** Le menu latéral ne liste plus les écrans : un clic ouvre la première
+ *  destination autorisée de la famille. */
+export function adminGroupDestination(group: NavGroup, locale: Locale): AdminDestination {
+  if (group.key === "adm.navCommunication") {
+    const first = communicationWorkspaceItems(locale)[0];
+    if (first) return { href: first.href, key: group.key, label: first.label, icon: Mail, groupKey: group.key };
+  }
+  const item = group.items[0];
+  return { ...item, groupKey: group.key };
+}
+
+/** Écrans du bandeau de l'en-tête : Contenu du site, puis Administration. */
+export function adminTopDestinations(): AdminDestination[] {
+  return TOP_NAV_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({
+      ...item,
+      // L'onglet Hero a sa propre adresse : /admin/contenu?tab=hero.
+      href: item.href === "/admin/contenu" ? "/admin/contenu?tab=hero" : item.href,
+      groupKey: group.key,
+    })),
+  );
+}
+
 const ALL_NAV = [DASHBOARD, ...NAV_GROUPS.flatMap((group) => group.items), ...HIDDEN_NAV];
 
 export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" | "button" | "metaKey" | "altKey" | "ctrlKey" | "shiftKey">) {
@@ -175,14 +221,15 @@ export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" |
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
-const primaryGroups = new Set<NavGroupKey>();
+const primaryGroups = new Set<SidebarGroupKey>();
 
 export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();
   const [location] = useLocation();
   const navId = useId();
   const nav = useRef<HTMLElement>(null);
-  const [choices, setChoices] = useState<Partial<Record<NavGroupKey, boolean>>>({});
+  const [choices, setChoices] = useState<Partial<Record<SidebarGroupKey, boolean>>>({});
+  const { locale } = useI18n();
   const currentLabel = (key: TranslationKey) => getAdminLabelOverride(overrides, key) ?? t(key);
 
   useEffect(() => {
@@ -227,12 +274,14 @@ export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; o
     <nav ref={nav} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3" aria-label={t("adm.title")}>
       <ul className="mb-2 rounded-xl border border-white/10 bg-white/[0.04] p-1">{renderItem(DASHBOARD)}</ul>
       <div className="space-y-1.5">
-        {NAV_GROUPS.map((group) => {
+        {SIDEBAR_NAV_GROUPS.map((group) => {
           const labelId = navId + "-" + group.key;
           const listId = labelId + "-links";
           const active = group.items.some((item) => isAdminPageActive(location, item.href));
-          const fixed = active || group.items.length === 1;
-          const open = fixed || (choices[group.key] ?? primaryGroups.has(group.key));
+          // Une famille = une destination : la première page autorisée. Les
+          // autres écrans restent dans les onglets de cette page.
+          const destination = adminGroupDestination(group, locale);
+          const open = choices[group.key as SidebarGroupKey] ?? primaryGroups.has(group.key as SidebarGroupKey);
           const GroupIcon = group.icon;
           const heading = <><GroupIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{currentLabel(group.key)}</span></>;
@@ -241,20 +290,53 @@ export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; o
             <section key={group.key} aria-labelledby={labelId}
               className={cn("rounded-xl border", active ? "border-brand-soft/30 bg-white/[0.05]" : "border-white/10")}>
               <h2 id={labelId}>
-                {fixed ? <span className={cn(headingClass, active ? "text-brand-soft" : "text-white/80")}>{heading}</span>
-                  : <button type="button" aria-expanded={open} aria-controls={listId}
-                      onClick={() => setChoices((previous) => ({ ...previous, [group.key]: !(previous[group.key] ?? primaryGroups.has(group.key)) }))}
-                      className={cn(headingClass, "rounded-lg text-white/85 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft")}>
-                      {heading}<ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-white/65", open && "rotate-180")} />
-                    </button>}
+                <button type="button" aria-expanded={open} aria-controls={listId}
+                  onClick={() => setChoices((previous) => ({ ...previous, [group.key]: !open }))}
+                  className={cn(headingClass, "rounded-lg text-white/85 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft")}>
+                  {heading}<ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-white/65", open && "rotate-180")} />
+                </button>
               </h2>
               <ul id={listId} hidden={!open} className="space-y-0.5 px-1 pb-1">
-                {open && group.items.map(renderItem)}
+                {open && renderItem(destination)}
               </ul>
             </section>
           );
         })}
       </div>
+    </nav>
+  );
+}
+
+/** Bandeau horizontal de l'en-tête : Contenu du site et Administration.
+ *  Le lien de la page courante porte `aria-current="page"`. */
+export function AdminTopNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
+  const { t } = useI18n();
+  const [location] = useLocation();
+  const currentLabel = (key: TranslationKey) => getAdminLabelOverride(overrides, key) ?? t(key);
+  const destinations = adminTopDestinations();
+  const activeGroup = TOP_NAV_GROUPS.find((group) => group.items.some((item) => isAdminPageActive(location, item.href)))?.key;
+  return (
+    <nav aria-label={t("adm.title")} className="hidden min-w-0 items-center gap-1 lg:flex">
+      {destinations.map((item) => {
+        const Icon = item.icon;
+        const active = item.groupKey === activeGroup;
+        return (
+          <Link key={item.href} href={item.href}
+            aria-current={active ? "page" : undefined}
+            onClick={onNavigate ? (event) => {
+              if (isAdminNavSelection(event)) onNavigate();
+            } : undefined}
+            className={cn(
+              "inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium leading-snug transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
+              active
+                ? "border-brand/40 bg-brand/10 font-semibold text-[#152541]"
+                : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-[#152541]",
+            )}>
+            <Icon className={cn("size-4 shrink-0", active ? "text-brand" : "text-slate-400")} strokeWidth={1.8} aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{item.label ?? currentLabel(item.key)}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }
@@ -381,7 +463,8 @@ export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = f
         </div>
         {showAdminNav && <AdminNav overrides={overrides} />}
         {user && <div className="mt-auto border-t border-white/[0.08] p-4">
-          <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} onSecurity={openSecurity} />
+          <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} onSecurity={openSecurity}
+            showAdminLinks={showAdminNav} onLeave={() => setDesktopNavOpen(true)} />
         </div>}
       </aside>
 
