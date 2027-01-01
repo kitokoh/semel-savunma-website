@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("./AdminDashboard", () => ({ AdminShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
+vi.mock("@/_core/useAuth", () => ({ useAuth: () => ({ user: { id: "admin-test" } }) }));
 vi.mock("./CarrierPacking", () => ({ CarrierPacking: () => null }));
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES: dictionaries } = await import("@/i18n/dictionary");
