@@ -361,6 +361,29 @@ committée, collée dans un ticket ou dans un journal GitHub.
 
 Le workflow **Répétition de restauration isolée** utilise exclusivement des données fictives, sans clé de production. Il vérifie PostgreSQL 17 hors réseau et les deux archives. Une base seule produit uniquement `BASE_SEULE_OK`.
 
+### Conserver le relevé d’origine après une restauration vérifiée
+
+Après le succès de `verify-restore` sur le VDS et avant la sauvegarde
+suivante, depuis un poste de secours privé avec GitHub CLI connecté, exécuter
+les deux commandes ci-dessous. Fournir le SHA complet vérifié de `main` et
+un dossier privé existant hors Git.
+
+```bash
+node scripts/fetch-verified-backup-receipt.mjs --self-test
+node scripts/fetch-verified-backup-receipt.mjs <SHA> <dossier-prive>
+```
+
+La commande demande uniquement le relevé au diagnostic GitHub. Le VDS
+prend un verrou partagé, lit l’identifiant du lot et les deux empreintes
+d’origine, puis vérifie la correspondance avec le lot restauré.
+Il chiffre ce relevé pour une clé éphémère créée en mémoire par le poste
+de secours. GitHub ne reçoit aucune archive de données ni clé privée.
+La commande refuse un lot en cours, incomplet ou non vérifié.
+Conserver le sous-dossier obtenu en lieu sûr et séparément des archives.
+Il contient `last-pair`, `last-pair.sha256` et la référence du contrôle.
+Les empreintes seules ne permettent pas de restaurer les données.
+L’accès B2 et le mot de passe Restic restent nécessaires.
+
 ### Contrôler directement le lot Restic du service quotidien
 
 1. Sur une machine séparée avec un disque chiffré, récupérer les deux instantanés du même lot avec `restic restore --verify`. Vérifier le même identifiant de lot et le même répertoire de travail de la sauvegarde. Placer uniquement les deux fichiers récupérés `postgresql.dump` et `media-blobs.dump` dans un répertoire privé appelé `recovered`.

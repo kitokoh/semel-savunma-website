@@ -12,6 +12,11 @@ on:
         required: false
         type: boolean
         default: false
+      verified_pair:
+        description: "Relevé chiffré du dernier lot restauré et contrôlé sur le VDS, sans les archives"
+        required: false
+        type: boolean
+        default: false
       recipient_public_key:
         description: Clé publique RSA 3072 pour cet essai (SPKI DER en base64, une ligne)
         required: true
@@ -40,6 +45,7 @@ jobs:
           RECIPIENT_PUBLIC_KEY: ${{ inputs.recipient_public_key }}
           STORAGE_BREAKDOWN: ${{ inputs.storage_breakdown }}
           BACKUP_HEALTH: ${{ inputs.backup_health }}
+          VERIFIED_PAIR: ${{ inputs.verified_pair }}
         run: |
           set -Eeuo pipefail
           set +x
@@ -50,6 +56,8 @@ jobs:
           test -n "$VPS_KNOWN_HOSTS"
           [[ "$STORAGE_BREAKDOWN" == true || "$STORAGE_BREAKDOWN" == false ]]
           [[ "$BACKUP_HEALTH" == true || "$BACKUP_HEALTH" == false ]]
+          [[ "$VERIFIED_PAIR" == true || "$VERIFIED_PAIR" == false ]]
+          [[ "$VERIFIED_PAIR" != true || "$STORAGE_BREAKDOWN:$BACKUP_HEALTH" == false:false ]]
           [[ "$STORAGE_BREAKDOWN:$BACKUP_HEALTH" != true:true ]]
           umask 077
           sshdir="$(mktemp -d)"
@@ -74,7 +82,7 @@ jobs:
               -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o ClearAllForwardings=yes -o ConnectTimeout=12 -o ServerAliveInterval=5 \
               -o ServerAliveCountMax=2 -o UserKnownHostsFile="$sshdir/known_hosts" \
-              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY' '$STORAGE_BREAKDOWN' '$BACKUP_HEALTH'" 2>/dev/null <<'REMOTE'
+              "$VPS_USER@$VPS_HOST" "bash -s -- '$RECIPIENT_PUBLIC_KEY' '$STORAGE_BREAKDOWN' '$BACKUP_HEALTH' '$VERIFIED_PAIR'" 2>/dev/null <<'REMOTE'
           set -Eeuo pipefail
           set +x
           export LC_ALL=C
@@ -108,6 +116,42 @@ jobs:
               -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 |
               base64 -w0
           }
+          # Only accept the exact manifest written at backup time. Never
+          # recalculate it from a download or expose its contents to the runner.
+          verified_pair_report() {
+            python3 -I - <<'PAIR'
+          import fcntl, os, re, stat, sys
+
+          def checked(name):
+              fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+              meta = os.fstat(fd)
+              if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid() or meta.st_nlink != 1:
+                  raise ValueError("unexpected receipt file")
+              return os.fdopen(fd, "rb")
+
+          def read(name):
+              with checked(name) as f:
+                  return f.read(321)
+
+          with checked("backup.lock") as lock:
+              fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+              pair = read("last-pair")
+              hashes = read("last-pair.sha256")
+              match = re.fullmatch(rb"(semel-[0-9]{8}T[0-9]{6}Z) run\.[A-Za-z0-9]{8}\n", pair)
+              if not match or read("restore-ok") != match[1] + b"\n":
+                  raise ValueError("restore required for this pair")
+              if not re.fullmatch(rb"[0-9a-f]{64}  postgresql\.dump\n[0-9a-f]{64}  media-blobs\.dump\n", hashes):
+                  raise ValueError("unexpected manifest")
+              sys.stdout.buffer.write(b"semel-pair-v1\n" + pair + hashes)
+          PAIR
+          }
+          if [[ "${4:?}" == true ]]; then
+            cd /opt/semel/backup
+            [[ "$(pwd -P)" == /opt/semel/backup ]]
+            verified_pair_report | seal_report
+            [[ "$(release)" == "$active" ]]
+            exit 0
+          fi
           if [[ "${2:?}" == true ]]; then
             storage_report | gzip -c | seal_report
             [[ "$(release)" == "$active" ]]

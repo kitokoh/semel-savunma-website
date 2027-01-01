@@ -59,4 +59,44 @@ test -s "$tmp/classify.py"
   report="$(python3 -I classify.py)"
   [[ "$report" =~ ^run=missing$'\n'maintenance=network\|[0-9]+$ ]]
 )
+# Rehearse the exact receipt path without connecting to the VDS or B2.
+tr -d '\r' < "$workflow" | sed -n '/^          verified_pair_report() {/,/^          }$/p' |
+  sed 's/^          //' > "$tmp/pair.sh"
+test -s "$tmp/pair.sh"
+(
+  cd "$tmp"
+  source pair.sh
+  touch backup.lock
+  printf 'semel-20261231T010203Z run.abc123DE\n' > last-pair
+  printf 'semel-20261231T010203Z\n' > restore-ok
+  printf '%064d  postgresql.dump\n%064d  media-blobs.dump\n' 1 2 > original
+  cp original last-pair.sha256
+  { printf 'semel-pair-v1\n'; cat last-pair original; } > expected
+  verified_pair_report > actual
+  cmp expected actual
+  [[ "$(wc -c < actual)" -le 318 ]]
+  refuse() {
+    if verified_pair_report > actual 2>/dev/null; then exit 1; fi
+    test ! -s actual
+  }
+  printf 'semel-20261230T010203Z\n' > restore-ok
+  refuse
+  printf 'semel-20261231T010203Z\n' > restore-ok
+  printf 'secret\n' >> last-pair.sha256
+  refuse
+  head -1 original > last-pair.sha256
+  refuse
+  mv last-pair.sha256 partial
+  ln -s original last-pair.sha256
+  refuse
+  mv last-pair.sha256 link
+  cp original last-pair.sha256
+  (
+    exec 9<backup.lock
+    python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'
+    refuse
+  )
+  printf 'semel-20261231T010203Z ../private\n' > last-pair
+  refuse
+)
 printf 'Storage report fixture passed\n'
