@@ -3,14 +3,20 @@ import { DistributorProfile } from "@/components/DistributorPanel";
 import { useState } from "react";
 import { trpc } from "@/_core/trpc";
 import { useAuth } from "@/_core/useAuth";
+import { useLocation } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import { AccountShell } from "./ClientDashboard";
 import { cn } from "@/lib/utils";
 import SelfPasswordForm from "@/components/SelfPasswordForm";
+import SelfEmailChangeForm from "@/components/SelfEmailChangeForm";
 
 export default function ClientProfile() {
   const { t } = useI18n();
   const { user } = useAuth();
+  // Jeton de confirmation reçu par courrier (lien ouvert depuis la nouvelle boîte).
+  const [emailChangeToken] = useState(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("email-change"));
+  const [location] = useLocation();
   const utils = trpc.useUtils();
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState("");
@@ -85,6 +91,10 @@ export default function ClientProfile() {
 
         <DistributorProfile />
         <PushPreference />
+        {/* Le jeton ne vit que dans l'URL du lien reçu : dès qu'on quitte la page, il disparaît. */}
+        {location.startsWith("/hesabim/profil") && (
+          <SelfEmailChangeForm key={`email-${user.id}`} email={user.email} token={emailChangeToken} />
+        )}
         <SelfPasswordForm key={user.id} />
       </div>
     </AccountShell>

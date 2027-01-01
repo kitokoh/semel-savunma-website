@@ -19,6 +19,7 @@ import { and, asc, desc, eq, gte, lt, lte, isNull, ilike, inArray, notExists, or
 import { atomic, db, isUniqueViolation } from "./_core/db";
 import {
   auditLog,
+  emailChangeRequests,
   favorites,
   inventoryAccess,
   inventoryBalances,
@@ -2179,4 +2180,35 @@ export async function findUserIdByEmail(email: string) {
   const [row] = await db.select({ id: users.id }).from(users)
     .where(sql`lower(${users.email}) = ${email.trim().toLowerCase()}`).limit(1);
   return row?.id ?? null;
+}
+
+/**
+ * Demande de changement d'adresse encore en attente pour ce compte.
+ * Ne renvoie jamais le jeton ni son hash : seulement l'adresse visée et
+ * l'échéance, pour que l'écran puisse afficher l'attente.
+ */
+export async function listPendingEmailChange(userId: string) {
+  const [row] = await db
+    .select({
+      requestId: emailChangeRequests.id,
+      targetEmail: emailChangeRequests.targetEmail,
+      expiresAt: emailChangeRequests.expiresAt,
+      createdAt: emailChangeRequests.createdAt,
+    })
+    .from(emailChangeRequests)
+    .where(and(
+      eq(emailChangeRequests.userId, userId),
+      isNull(emailChangeRequests.usedAt),
+      isNull(emailChangeRequests.cancelledAt),
+    ))
+    .orderBy(desc(emailChangeRequests.createdAt))
+    .limit(1);
+  if (!row) return null;
+  if (row.expiresAt.getTime() <= Date.now()) return null;
+  return {
+    requestId: row.requestId,
+    targetEmail: row.targetEmail,
+    expiresAt: row.expiresAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+  };
 }
