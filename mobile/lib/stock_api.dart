@@ -423,8 +423,11 @@ class StockApi {
         response.statusCode! >= 400 ||
         response.data is! Map ||
         response.data['error'] != null) {
+      final status = response.statusCode;
       throw ApiException(
-        _errorMessage(response.data) ?? 'Connexion impossible. Vérifiez votre e-mail et votre mot de passe.',
+        status == 400 || status == 401 || status == 403
+            ? 'loginRejected'
+            : 'serverUnavailable',
       );
     }
     final cookieHeaders = response.headers['set-cookie'] ?? const <String>[];

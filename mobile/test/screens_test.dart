@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/services.dart' show MethodChannel;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import 'package:semel_stock/stock_api.dart';
 class ScreenApi extends StockApi {
   List<Map<String, dynamic>>? quotes;
   String? openedCode;
+  Object? pdfRequest;
   Completer<dynamic>? pendingDetail;
   Object? balances;
   Future<List<dynamic>> Function(Map)? fetchBalances;
@@ -44,6 +47,9 @@ class ScreenApi extends StockApi {
       case 'quotes.submit':
         submitted = input;
         return {'reference': 'DEV-01', 'emailSent': true};
+      case 'quotes.initialProforma':
+        pdfRequest = input;
+        return {'number': 'PF-DEMO-R1', 'pdf': base64Encode(utf8.encode('%PDF-1.4\n%%EOF'))};
       case 'quotes.mineByEmail':
         return quotes ?? [
           {
@@ -97,6 +103,31 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a private R1 PDF opens without placing an order', (tester) async {
+    final api = ScreenApi()..quotes = [
+      {'id': 'request-one', 'reference': 'DEV-01', 'status': 'new', 'initialProforma': 'PF-DEMO-R1'},
+    ];
+    const channel = MethodChannel('net.nfet.printing');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final shared = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'sharePdf') shared.add(call.arguments['name'] as String);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await home(tester, api);
+    final pdf = find.textContaining('Proforma R1');
+    await tester.scrollUntilVisible(pdf, 170, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(api.pdfRequest, isNull);
+    await tester.tap(pdf);
+    await tester.pumpAndSettle();
+    expect(api.pdfRequest, {'quoteId': 'request-one'});
+    expect(shared, ['PF-DEMO-R1.pdf']);
+    expect(api.submitted, isNull);
+    expect(find.text('Préparer la commande'), findsNothing);
+  });
 
   testWidgets('quote lines open their own product and return to the same request', (tester) async {
     final api = ScreenApi()..quotes = [

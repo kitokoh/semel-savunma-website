@@ -473,17 +473,44 @@ class _LoginScreenState extends State<LoginScreen> {
   bool obscure = true;
   String? error;
 
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  void clearError(String _) {
+    if (error != null) setState(() => error = null);
+  }
+
   Future<void> submit() async {
+    if (busy) return;
+    final s = AppStrings.of(context);
+    final address = email.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)) {
+      password.clear();
+      setState(() => error = s['invalidEmail']);
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await widget.onLogin(email.text, password.text);
+      await widget.onLogin(address, password.text);
     } catch (e) {
-      if (mounted) setState(() => error = e.toString());
+      if (!mounted) return;
+      password.clear();
+      setState(() {
+        obscure = true;
+        error = e is ApiException && e.message == 'loginRejected'
+            ? s['loginRejected']
+            : s['serverUnavailable'];
+      });
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
-    if (mounted) setState(() => busy = false);
   }
 
   @override
@@ -645,6 +672,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(height: 16),
                               TextField(
                                 controller: email,
+                                enabled: !busy,
+                                onChanged: clearError,
                                 keyboardType: TextInputType.emailAddress,
                                 autocorrect: false,
                                 decoration: InputDecoration(
@@ -655,6 +684,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(height: 12),
                               TextField(
                                 controller: password,
+                                enabled: !busy,
+                                onChanged: clearError,
                                 obscureText: obscure,
                                 onSubmitted: (_) => submit(),
                                 decoration: InputDecoration(
@@ -3973,6 +4004,40 @@ class _ClientHomeState extends State<ClientHome> {
     }
   }
 
+  bool _sharingInitialQuote = false;
+
+  Future<void> _shareQuote(Map<String, dynamic> quote) async {
+    if (_sharingInitialQuote) return;
+    _sharingInitialQuote = true;
+    final api = widget.api;
+    final session = api.accountRevision;
+    final owner = widget.user['email'];
+    final version = _loadVersion;
+    bool current() => mounted && identical(widget.api, api) &&
+        session == api.accountRevision && version == _loadVersion &&
+        owner == widget.user['email'] && (ModalRoute.of(context)?.isCurrent ?? true);
+    try {
+      final file = await api.call('quotes.initialProforma', input: {'quoteId': quote['id']});
+      if (!current()) return;
+      if (file is! Map || file['number'] != quote['initialProforma'] ||
+          !RegExp(r'^[A-Za-z0-9_-]{1,160}$').hasMatch(file['number'] as String)) {
+        throw const FormatException();
+      }
+      final bytes = base64Decode(file['pdf'] as String);
+      if (String.fromCharCodes(bytes.take(5)) != '%PDF-') {
+        throw const FormatException();
+      }
+      await Printing.sharePdf(bytes: bytes, filename: "${file['number']}.pdf");
+    } catch (_) {
+      if (current()) {
+        final copy = portalStrings(AppStrings.of(context).locale);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(copy['error']!)));
+      }
+    } finally {
+      _sharingInitialQuote = false;
+    }
+  }
+
   Widget _quoteCard(Map<String, dynamic> quote) {
     final s = AppStrings.of(context);
     final items = [
@@ -4018,6 +4083,15 @@ class _ClientHomeState extends State<ClientHome> {
               onTap: () => _openOrderedProduct(item),
             ),
           ],
+          if (quote['initialProforma'] is String && quote['id'] is String)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: OutlinedButton.icon(
+                onPressed: () => _shareQuote(quote),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text("${s['trade_proforma']} R1 · ${portalStrings(s.locale)['downloadPdf']}"),
+              ),
+            ),
           if (offered)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),

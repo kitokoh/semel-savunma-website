@@ -3,8 +3,44 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:semel_stock/app_strings.dart';
 import 'package:semel_stock/main.dart';
+import 'package:semel_stock/stock_api.dart';
 
 void main() {
+  testWidgets('Login hides transport errors and clears rejected credentials', (tester) async {
+    var attempts = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: LoginScreen(
+        localeCode: 'fr',
+        onLocaleChanged: (_) async {},
+        onLogin: (_, _) async {
+          attempts++;
+          throw const ApiException('loginRejected');
+        },
+      ),
+    ));
+    final fields = find.byType(TextField);
+    final address = fields.first, secret = fields.last;
+    await tester.enterText(address, 'invalide');
+    await tester.enterText(secret, 'test');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    const s = AppStrings('fr');
+    expect(attempts, 0);
+    expect(find.text(s['invalidEmail']), findsOneWidget);
+    expect(tester.widget<TextField>(secret).controller!.text, isEmpty);
+    await tester.enterText(address, 'test@example.invalid');
+    await tester.pump();
+    expect(find.text(s['invalidEmail']), findsNothing);
+    await tester.enterText(secret, 'test');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(attempts, 1);
+    expect(find.text(s['loginRejected']), findsOneWidget);
+    expect(tester.widget<TextField>(secret).controller!.text, isEmpty);
+    await tester.enterText(secret, 'retry');
+    await tester.pump();
+    expect(find.text(s['loginRejected']), findsNothing);
+  });
   test('Saved language takes precedence over the device language', () {
     expect(AppStrings.resolveLocale('uk', [const Locale('tr')]), 'uk');
   });
