@@ -89,11 +89,29 @@ function labels(locale: Locale): Copy {
 
 export function ReleaseControlPanel({ locale }: { locale: Locale }) {
   const c = labels(locale);
+  const hints = {
+    fr: ["Le lancement depuis ce serveur est désactivé. Utilisez GitHub Actions.", "GitHub a refusé la demande.", "Réponse incertaine. Vérifiez GitHub avant toute nouvelle action.", "Suivre sur GitHub", "Retour arrière manuel via GitHub uniquement"],
+    en: ["Server dispatch is disabled. Use GitHub Actions.", "GitHub rejected the request.", "Unconfirmed. Check GitHub before retrying.", "Follow on GitHub", "Manual rollback via GitHub only"],
+    tr: ["Sunucudan başlatma kapalı. GitHub Actions kullanın.", "GitHub isteği reddetti.", "Sonuç belirsiz. Yeniden denemeden önce GitHub’ı kontrol edin.", "GitHub’da izle", "Geri dönüş yalnızca GitHub üzerinden yapılabilir"],
+    ar: ["التشغيل من الخادم معطل. استخدم GitHub Actions.", "رفض GitHub الطلب.", "لم يتأكد الطلب. تحقق من GitHub قبل المحاولة مجددًا.", "المتابعة على GitHub", "الرجوع اليدوي من GitHub فقط"],
+    ru: ["Запуск с сервера отключён. Используйте GitHub Actions.", "GitHub отклонил запрос.", "Ответ не подтверждён. Сначала проверьте GitHub.", "Открыть GitHub", "Откат вручную через GitHub"],
+    uk: ["Запуск із сервера вимкнено. Використайте GitHub Actions.", "GitHub відхилив запит.", "Результат не підтверджено. Перевірте GitHub.", "Відкрити GitHub", "Повернення вручну через GitHub"],
+  }[locale];
+  const [installed, changes, android] = {
+    fr: ["En service", "Comparer les modifications", "Android • Les deux APK sont vérifiés avant la mise à jour. GitHub les recompile si nécessaire."],
+    en: ["Installed", "Compare changes", "Android • Both APKs are checked before the update. GitHub rebuilds them when required."],
+    tr: ["Yüklü sürüm", "Değişiklikleri karşılaştır", "Android • Güncelleme öncesinde iki APK da kontrol edilir. Gerekirse GitHub bunları yeniden derler."],
+    ar: ["الإصدار الحالي", "مقارنة التغييرات", "Android • يتم التحقق من ملفي APK قبل التحديث ويعيد GitHub بناءهما عند الحاجة."],
+    ru: ["Установлено", "Сравнить изменения", "Android • Оба APK проверяются до обновления. При необходимости GitHub соберёт их заново."],
+    uk: ["Установлено", "Порівняти зміни", "Android • Обидва APK перевіряються перед оновленням. За потреби GitHub збере їх заново."],
+  }[locale];
   const utils = trpc.useUtils();
-  const status = trpc.admin.releaseControl.useQuery(undefined, { retry: false });
+  const status = trpc.admin.releaseControl.useQuery(undefined, {
+    retry: false, refetchInterval: query => query.state.data?.active ? 30_000 : false,
+  });
   const [message, setMessage] = useState("");
   const [until, setUntil] = useState("");
-  const [confirmTag, setConfirmTag] = useState("");
+  const [selection, setSelection] = useState({tag:"",commit:""});
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const refresh = () => utils.admin.releaseControl.invalidate();
@@ -104,14 +122,19 @@ export function ReleaseControlPanel({ locale }: { locale: Locale }) {
     onError,
   });
   const action = trpc.admin.requestReleaseAction.useMutation({
-    onSuccess: () => { setFeedback(c.done); setConfirmTag(""); refresh(); },
-    onError,
+    retry:false,
+    onSuccess: ({decision}) => {
+      setFeedback(decision.status==="running" ? c.done : decision.status==="failed" ? hints[1] : hints[2]);
+      setSelection({tag:"",commit:""}); refresh();
+    },
+    onError: error => { onError(error); refresh(); },
   });
 
   if (status.isLoading) return null;
   if (status.isError || !status.data) return null;
   const data = status.data;
   const candidate = data.candidates[0] ?? null;
+  const confirmTag = selection.commit===candidate?.commit ? selection.tag : "";
   const canManage = data.canManage;
   const busy = Boolean(data.active);
 
@@ -160,32 +183,49 @@ export function ReleaseControlPanel({ locale }: { locale: Locale }) {
 
         <div>
           <h3 className="text-sm font-semibold text-paper">{c.candidates}</h3>
+          <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs text-paper/80">
+            <dt>{installed}</dt>
+            <dd dir="ltr" className="break-all font-mono">{data.installed?.version ?? "—"} · {data.installed?.commit?.slice(0, 10) ?? "—"}</dd>
+            <dt>main</dt><dd dir="ltr" className="font-mono">{data.main?.slice(0, 10) ?? "—"}</dd>
+          </dl>
+          {!data.dispatchEnabled && <p className="mt-2 text-xs text-amber-200">{hints[0]}</p>}
+          <a className="mt-1 block text-xs text-sky-200 underline" target="_blank" rel="noopener noreferrer"
+             href="https://github.com/kitokoh/semel-savunma-website/actions/workflows/ci.yml">{hints[3]}</a>
           {candidate ? (
             <>
-              <p className="mt-1 font-mono text-xs text-paper/70" dir="ltr">{candidate.tag}</p>
-              <p className="mt-1 font-mono text-[0.625rem] text-paper/40" dir="ltr">{candidate.commit ?? "—"}</p>
+              <a href={candidate.url} target="_blank" rel="noopener noreferrer" dir="ltr"
+                className="mt-3 inline-block font-mono text-sm text-sky-200 underline">{candidate.tag}</a>
+              <p className="mt-1 break-all font-mono text-xs text-paper/70" dir="ltr">{candidate.commit ?? "—"}</p>
+              {candidate.eligible && candidate.commit && data.installed?.commit && /^[a-f0-9]{40}$/.test(data.installed.commit) && (
+                <a className="mt-2 inline-block text-xs text-sky-200 underline" target="_blank" rel="noopener noreferrer"
+                  href={`https://github.com/kitokoh/semel-savunma-website/compare/${data.installed.commit}...${candidate.commit}`}>
+                  {changes}
+                </a>
+              )}
+              <p className="mt-2 text-xs text-paper/70">{android}</p>
               {!candidate.eligible && (
                 <p className="mt-1 text-xs text-amber-200">{c.ineligible} {reasonText(candidate.reason)}</p>
               )}
               <label className="mt-3 block text-xs text-paper/60">
                 {c.confirmLabel} — {c.confirm}
-                <input value={confirmTag} onChange={(e) => setConfirmTag(e.target.value)}
+                <input value={confirmTag} disabled={!canManage || busy || !candidate.eligible || !data.dispatchEnabled || action.isPending}
+                  onChange={(e) => setSelection({tag:e.target.value,commit:candidate.commit??""})}
                   placeholder={candidate.tag}
                   className="mt-1 w-full rounded-lg border border-paper/15 bg-paper/5 px-2 py-1.5 font-mono text-sm text-paper" />
               </label>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button"
-                  disabled={!canManage || busy || !candidate.eligible || confirmTag !== candidate.tag || action.isPending}
-                  onClick={() => action.mutate({ action: "deploy", tag: candidate.tag, confirmTag })}
+                  disabled={!canManage || !data.dispatchEnabled || busy || !candidate.commit || !candidate.eligible || confirmTag !== candidate.tag || action.isPending}
+                  onClick={() => candidate.commit && action.mutate({ action: "deploy", tag: candidate.tag, confirmTag, expectedCommit:candidate.commit })}
                   className="rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-40">
                   {c.deploy}
                 </button>
                 <button type="button"
-                  disabled={!canManage || busy || confirmTag !== candidate.tag || action.isPending}
-                  onClick={() => action.mutate({ action: "rollback", tag: candidate.tag, confirmTag })}
+                  disabled title={hints[4]}
                   className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 disabled:opacity-40">
                   {c.rollback}
                 </button>
+                <span className="self-center text-xs text-paper/65">{hints[4]}</span>
               </div>
             </>
           ) : <p className="mt-1 text-xs text-paper/50">{c.none}</p>}
@@ -208,6 +248,10 @@ export function ReleaseControlPanel({ locale }: { locale: Locale }) {
                 <span className="text-paper/80">{d.action}</span>
                 {d.tag && <span>{d.tag}</span>}
                 <span className="text-paper/40">{d.status}</span>
+                {d.detail && /^github-run:[1-9]\d{0,15}$/.test(d.detail) &&
+                  <a className="text-sky-200 underline" href={"https://github.com/kitokoh/semel-savunma-website/actions/runs/"+d.detail.slice(11)}
+                    target="_blank" rel="noopener noreferrer">{hints[3]}</a>}
+                {d.detail==="github-unconfirmed"&&<span className="text-amber-200">{hints[2]}</span>}
               </li>
             ))}
           </ul>

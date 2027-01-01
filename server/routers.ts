@@ -38,6 +38,7 @@ import { distributorRouter, startDistributorExpiryWorker } from "./distributor-r
 // server/services/*. Auth comes from _core — never reimplemented here.
 import { z } from "zod";
 import { productionBackupStatus, setProductionBackupEnabled } from "./services/production-backups";
+import { dispatchConfigured, dispatchRelease, readDispatchResult, verifyReleaseSelection } from "./services/release-dispatch";
 import {
   activeDecision,
   finishDecision,
@@ -1338,15 +1339,24 @@ const ordersRouter = router({
 const adminRouter = router({
   loginSecurityAudit: loginSecurityAuditRouter,
   releaseControl: adminProcedure.query(async ({ ctx }) => {
-    const [maintenance, decisions, active, candidates] = await Promise.all([
+    const [maintenance, decisions, pending, candidates] = await Promise.all([
       readMaintenance(),
       listDecisions(50),
       activeDecision(),
       listReleaseCandidates(process.env.COMMIT_SHA ?? null),
     ]);
+    const completed = pending && await readDispatchResult(pending);
+    if (pending && completed)
+      await finishDecision({id:pending.id,status:completed,detail:pending.detail});
+    const active = completed ? null : pending;
     return {
       maintenance,
-      decisions,
+      decisions: completed ? await listDecisions(50) : decisions,
+      dispatchEnabled: dispatchConfigured(),
+      installed: {
+        version: process.env.APP_VERSION ?? null,
+        commit: process.env.COMMIT_SHA ?? null,
+      },
       active: active
         ? { id: active.id, action: active.action, tag: active.tag, status: active.status, createdAt: active.createdAt }
         : null,
@@ -1385,23 +1395,31 @@ const adminRouter = router({
       action: z.enum(["deploy", "rollback"]),
       tag: z.string().max(80),
       confirmTag: z.string().max(80),
+      expectedCommit: z.string().regex(/^[0-9a-f]{40}$/).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      if (input.action !== "deploy" || !input.expectedCommit || input.tag !== input.confirmTag)
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message:"RELEASE_CONFIRMATION_MISMATCH" });
+      const target = {tag:input.tag,commit:input.expectedCommit};
+      await verifyReleaseSelection(target);
       const result = await requestReleaseAction({
         action: input.action,
         tag: input.tag,
         confirmTag: input.confirmTag,
+        expectedCommit: input.expectedCommit,
         deployedCommit: process.env.COMMIT_SHA ?? null,
         actorId: ctx.user.id,
         actorEmail: ctx.user.email,
       });
+      const sent = await dispatchRelease(target);
+      await finishDecision({ id:result.decision.id,...sent });
       await q.writeAudit({
         actorId: ctx.user.id,
         actorEmail: ctx.user.email,
         action: `release.${input.action}_requested`,
         entity: "production_release_decisions",
         entityId: result.decision.id,
-        after: { tag: result.candidate.tag, commit: result.candidate.commit },
+        after: { tag: result.candidate.tag, commit: result.candidate.commit, status: sent.status, detail: sent.detail },
       });
       return {
         decision: {
@@ -1409,7 +1427,7 @@ const adminRouter = router({
           action: result.decision.action,
           tag: result.decision.tag,
           commitSha: result.decision.commitSha,
-          status: result.decision.status,
+          status: sent.status,
           createdAt: result.decision.createdAt,
         },
         candidate: result.candidate,
@@ -1418,11 +1436,11 @@ const adminRouter = router({
   finishReleaseDecision: superAdminProcedure
     .input(z.object({
       id: z.uuid(),
-      status: z.enum(["running", "succeeded", "failed", "rejected"]),
+      status: z.enum(["failed", "rejected"]),
       detail: z.string().max(500).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const row = await finishDecision({ id: input.id, status: input.status, detail: input.detail ?? null });
+      const row = await finishDecision({ id: input.id, status: input.status, detail: input.detail ?? null, manual:true });
       if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "RELEASE_DECISION_NOT_FOUND" });
       await q.writeAudit({
         actorId: ctx.user.id,

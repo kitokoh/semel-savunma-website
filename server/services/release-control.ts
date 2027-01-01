@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { isUniqueViolation } from "../_core/db-errors";
 import { productionReleaseControl, productionReleaseDecisions } from "../../drizzle/schema";
 import { db } from "../_core/db";
 import { getLatestRelease, getMainRevision } from "./github-release";
@@ -178,6 +179,7 @@ export async function requestReleaseAction(input: {
   action: "deploy" | "rollback";
   tag: string;
   confirmTag: string;
+  expectedCommit?: string;
   deployedCommit: string | null;
   actorId: string;
   actorEmail: string | null;
@@ -190,7 +192,7 @@ export async function requestReleaseAction(input: {
   }
   const { candidates } = await listReleaseCandidates(input.deployedCommit);
   const candidate = candidates.find((item) => item.tag === input.tag);
-  if (!candidate || !candidate.commit) {
+  if (!candidate || !candidate.commit || (input.expectedCommit && candidate.commit !== input.expectedCommit)) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "RELEASE_NOT_ELIGIBLE" });
   }
   if (input.action === "deploy" && !candidate.eligible) {
@@ -211,7 +213,7 @@ export async function requestReleaseAction(input: {
     return { decision, candidate };
   } catch (error) {
     // The partial unique index allows only one in-flight deployment/rollback.
-    if (error instanceof Error && /duplicate key|unique/i.test(error.message)) {
+    if (isUniqueViolation(error)) {
       throw new TRPCError({ code: "CONFLICT", message: "RELEASE_ACTION_IN_PROGRESS" });
     }
     throw error;
@@ -220,17 +222,21 @@ export async function requestReleaseAction(input: {
 
 export async function finishDecision(input: {
   id: string;
-  status: "running" | "succeeded" | "failed" | "rejected";
+  status: "requested" | "running" | "succeeded" | "failed" | "rejected";
   detail?: string | null;
+  manual?: boolean;
 }) {
   const [row] = await db
     .update(productionReleaseDecisions)
     .set({
       status: input.status,
       detail: input.detail ?? null,
-      finishedAt: input.status === "running" ? null : new Date(),
+      finishedAt: input.status === "running" || input.status === "requested" ? null : new Date(),
     })
-    .where(eq(productionReleaseDecisions.id, input.id))
+    .where(and(eq(productionReleaseDecisions.id, input.id),
+      inArray(productionReleaseDecisions.status, ["requested","running"]),
+      input.manual ? sql`coalesce(${productionReleaseDecisions.detail},'') NOT LIKE 'github-run:%'
+        AND ${productionReleaseDecisions.createdAt} < now() - interval '2 hours'` : undefined))
     .returning();
   return row ?? null;
 }

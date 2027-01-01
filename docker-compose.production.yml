@@ -29,6 +29,7 @@ services:
     environment: &application_environment
       SEMEL_MAIL_BRIDGE: /bridge/mail.sock
       SUPER_ADMIN_ID: ${SUPER_ADMIN_ID:-}
+      SEMEL_RELEASE_DISPATCH_TOKEN: ${SEMEL_RELEASE_DISPATCH_TOKEN:-}
       NODE_ENV: production
       PORT: "3000"
       APP_VERSION: ${APP_VERSION:-dev}
@@ -97,7 +98,9 @@ services:
       dockerfile: Dockerfile
       target: build
     restart: "no"
-    environment: *application_environment
+    environment:
+      <<: *application_environment
+      SEMEL_RELEASE_DISPATCH_TOKEN: ""
     command: ["pnpm", "run", "db:migrate"]
     depends_on:
       db:

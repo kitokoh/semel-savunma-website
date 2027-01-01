@@ -971,6 +971,12 @@ describe("mail draft editorial preferences", () => {
   });
 });
 
+vi.mock("./services/release-dispatch", () => ({
+  dispatchConfigured: () => true,
+  verifyReleaseSelection: vi.fn(async () => undefined),
+  dispatchRelease: vi.fn(async () => ({ status: "running", detail: "github-run:1" })),
+  readDispatchResult: vi.fn(async () => null),
+}));
 vi.mock("./services/release-control", () => ({
   readMaintenance: vi.fn(async () => ({ active: false, message: null, until: null, updatedAt: null })),
   setMaintenance: vi.fn(async (input: { active: boolean; message?: string | null }) => ({
@@ -1007,7 +1013,13 @@ describe("release control permissions", () => {
         .resolves.toMatchObject({ active: true, message: "Mise à jour" });
       await expect(makeCaller(admin).admin.requestReleaseAction({
         action: "deploy", tag: "v2026.12.26-1", confirmTag: "v2026.12.26-1",
-      })).resolves.toMatchObject({ decision: { status: "requested", tag: "v2026.12.26-1" } });
+      })).rejects.toMatchObject({code:"PRECONDITION_FAILED"});
+      await expect(makeCaller(admin).admin.requestReleaseAction({
+        action: "deploy", tag: "v2026.12.26-1", confirmTag: "v2026.12.26-1", expectedCommit: "a".repeat(40),
+      })).resolves.toMatchObject({ decision: { status: "running", tag: "v2026.12.26-1" } });
+      const service = await import("./services/release-dispatch");
+      expect(service.dispatchRelease).toHaveBeenCalledTimes(1);
+      expect(service.dispatchRelease).toHaveBeenCalledWith({tag:"v2026.12.26-1", commit:"a".repeat(40)});
     } finally {
       vi.unstubAllEnvs();
     }
