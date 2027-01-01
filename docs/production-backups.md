@@ -352,8 +352,10 @@ temporaire à la sortie.
 ```bash
 bash scripts/restore-proof-offserver.sh \
   postgresql.dump.enc cle-de-restauration /usr/lib/postgresql/17/bin \
-  media-blobs.dump.enc
+  media-blobs.dump.enc last-pair.sha256
 ```
+
+Utiliser le manifeste de confiance de la sauvegarde choisie. Il contient les empreintes SHA-256 des deux fichiers en clair, dans l’ordre `postgresql.dump` puis `media-blobs.dump`. Ne pas le reconstruire à partir des fichiers à vérifier.
 
 L'archive est produite avec `openssl enc -aes-256-cbc -pbkdf2 -iter 200000
 -salt`, accompagnée de son fichier `.sha256`. La clé ne doit jamais être

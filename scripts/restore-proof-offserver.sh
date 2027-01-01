@@ -6,7 +6,12 @@
 # row contents, never leaves the decrypted dump behind.
 #
 # Usage:
-#   restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir> [media-blobs.dump.enc]
+#   restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir>
+#   restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir> <media-blobs.dump.enc> <trusted-pair.sha256>
+#
+# A complete proof needs the media archive and the trusted pair manifest
+# written by the backup run (hashes of the two plain dumps). Without the
+# media archive, the script only reports a partial result: BASE_SEULE_OK.
 #
 # The encrypted archive is produced with:
 #   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in postgresql.dump -out postgresql.dump.enc -pass file:KEY
@@ -16,7 +21,8 @@ set -Eeuo pipefail
 umask 077
 
 usage() {
-  echo 'Usage: restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir> [media-blobs.dump.enc]'
+  echo 'Usage: restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir>'
+  echo '   or: restore-proof-offserver.sh <database.dump.enc> <key-file> <pg-bin-dir> <media-blobs.dump.enc> <trusted-pair.sha256>'
   echo '   or: restore-proof-offserver.sh --restic-pair <recovered-dir> <trusted-pair.sha256> <pg-bin-dir>'
   echo 'Restores into a throwaway PostgreSQL 17 cluster; never touches production.'
 }
@@ -27,8 +33,10 @@ if [[ "${1:-}" == --help ]]; then usage; exit 0; fi
 unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS PGPASSWORD PGPASSFILE PGREQUIREPEER PGTARGETSESSIONATTRS
 pair=
 media_archive=""
+restic_pair=0
 if [[ "${1:-}" == --restic-pair ]]; then
   [[ "$#" == 4 ]] || { usage >&2; exit 2; }
+  restic_pair=1
   pair="$3"
   pg_bin="$(realpath -e -- "$4")"
   db_archive="$2/postgresql.dump"
@@ -37,13 +45,24 @@ if [[ "${1:-}" == --restic-pair ]]; then
     [[ -f "$file" && -s "$file" && ! -L "$file" ]] || { echo "Paire Restic absente ou vide." >&2; exit 2; }
   done
 else
-  if [[ "$#" -lt 3 || "$#" -gt 4 ]]; then usage >&2; exit 2; fi
-  [[ -f "$1" && -s "$1" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
+  if [[ "$#" -lt 3 || "$#" -gt 5 ]]; then usage >&2; exit 2; fi
+  if [[ "$#" -eq 4 ]]; then
+    echo "Manifeste de paire absent : une archive médias exige le manifeste de paire pour prouver la même sauvegarde." >&2
+    exit 2
+  fi
+  [[ -f "$1" && -s "$1" && ! -L "$1" ]] || { echo "Archive absente ou vide." >&2; exit 2; }
+  if [[ "$#" -eq 5 ]]; then
+    [[ -f "$4" && -s "$4" && ! -L "$4" ]] || { echo "Archive médias absente ou vide." >&2; exit 2; }
+    [[ -f "$5" && -s "$5" && ! -L "$5" ]] || { echo "Manifeste de paire absent ou vide." >&2; exit 2; }
+  fi
   db_archive="$(realpath -e -- "$1")"
   key_file="$(realpath -e -- "$2")"
   pg_bin="$(realpath -e -- "$3")"
-  if [[ "$#" -eq 4 ]]; then media_archive="$(realpath -e -- "$4")"; fi
-  [[ -f "$key_file" && -s "$key_file" ]] || { echo "Clé absente ou vide." >&2; exit 2; }
+  if [[ "$#" -eq 5 ]]; then
+    media_archive="$(realpath -e -- "$4")"
+    pair="$(realpath -e -- "$5")"
+  fi
+  [[ -f "$key_file" && -s "$key_file" && ! -L "$key_file" ]] || { echo "Clé absente ou vide." >&2; exit 2; }
   command -v openssl >/dev/null || { echo "openssl requis." >&2; exit 2; }
 fi
 [[ -d "$pg_bin" ]] || { echo "Répertoire PostgreSQL introuvable." >&2; exit 2; }
@@ -68,10 +87,9 @@ decrypt() {
   [[ -s "$target" ]] || { echo "Archive déchiffrée vide." >&2; exit 1; }
 }
 
-if [[ -z "$pair" ]]; then
+if [[ "$restic_pair" == 0 ]]; then
   verify_sidecar "$db_archive"
   if [[ -n "$media_archive" ]]; then
-    [[ -f "$media_archive" && -s "$media_archive" ]] || { echo "Archive médias absente ou vide." >&2; exit 2; }
     verify_sidecar "$media_archive"
   fi
 fi
@@ -95,19 +113,25 @@ export PGHOST="$work/sock" PGPORT=52793 PGUSER=postgres PGDATABASE=proof
 export HOME="$work/home" XDG_CACHE_HOME="$work/cache"
 mkdir -p -- "$HOME" "$XDG_CACHE_HOME"
 
+if [[ "$restic_pair" == 1 ]]; then
+  cp -- "$db_archive" "$work/database.dump"
+  cp -- "$media_archive" "$work/media.dump"
+else
+  decrypt "$db_archive" "$work/database.dump"
+  if [[ -n "$media_archive" ]]; then decrypt "$media_archive" "$work/media.dump"; fi
+fi
 if [[ -n "$pair" ]]; then
   # Match the exact two-line manifest written by backup-production.sh.
   # Never interpret user-supplied filenames from a checksum file.
-  cp -- "$db_archive" "$work/database.dump"
-  cp -- "$media_archive" "$work/media.dump"
   {
     printf '%s  postgresql.dump\n' "$(sha256sum < "$work/database.dump" | cut -d' ' -f1)"
     printf '%s  media-blobs.dump\n' "$(sha256sum < "$work/media.dump" | cut -d' ' -f1)"
   } > "$work/verified.sha256"
-  cmp -s "$pair" "$work/verified.sha256" || { echo "Paire Restic incohérente." >&2; exit 1; }
-else
-  decrypt "$db_archive" "$work/database.dump"
-  if [[ -n "$media_archive" ]]; then decrypt "$media_archive" "$work/media.dump"; fi
+  if [[ "$restic_pair" == 1 ]]; then
+    cmp -s "$pair" "$work/verified.sha256" || { echo "Paire Restic incohérente." >&2; exit 1; }
+  else
+    cmp -s "$pair" "$work/verified.sha256" || { echo "Paire de sauvegarde incohérente : les archives ne viennent pas de la même sauvegarde." >&2; exit 1; }
+  fi
 fi
 "$pg_bin/pg_restore" --list < "$work/database.dump" > "$work/database.toc" ||
   { echo "Archive PostgreSQL illisible." >&2; exit 1; }
@@ -156,10 +180,14 @@ echo "PASS: tables clés présentes."
 blobs="$(sql 'SELECT count(*) FROM public.media_blobs;')"
 bytes="$(sql "SELECT COALESCE(sum(octet_length(decode(data_base64,'base64'))),0) FROM public.media_blobs;")"
 [[ "$blobs" =~ ^[0-9]+$ && "$bytes" =~ ^[0-9]+$ ]] || { echo "Lecture de media_blobs impossible." >&2; exit 1; }
-if [[ -n "$media_archive" && "$blobs" -eq 0 ]]; then
-  echo "Médiathèque vide après restauration de l'archive médias." >&2; exit 1
+if [[ -n "$media_archive" ]]; then
+  [[ "$blobs" -gt 0 ]] || { echo "Médiathèque vide après restauration de l'archive médias." >&2; exit 1; }
+  echo "PASS: médiathèque restaurée ($blobs objets, $bytes octets)."
+else
+  [[ "$blobs" -eq 0 && "$bytes" -eq 0 ]] ||
+    { echo "Médiathèque présente sans archive médias : preuve partielle refusée." >&2; exit 1; }
+  echo "PARTIEL: archive médias absente, médiathèque non restaurée."
 fi
-echo "PASS: médiathèque restaurée ($blobs objets, $bytes octets)."
 
 if [[ "$blobs" -gt 0 ]]; then
   [[ "$(sql "SELECT NOT EXISTS(SELECT 1 FROM public.media_blobs WHERE data_base64 IS NULL OR octet_length(decode(data_base64,'base64')) = 0);")" == t ]] ||

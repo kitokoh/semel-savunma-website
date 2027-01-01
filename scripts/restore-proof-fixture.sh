@@ -35,7 +35,7 @@ for file in database.dump media.dump; do
   openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in "$file" -out "$file.enc" -pass file:key
   sha256sum "$file.enc" > "$file.enc.sha256"
 done
-EXPECTED_MIGRATIONS=1 bash /scripts/restore-proof-offserver.sh database.dump.enc key "$bin" media.dump.enc | tee proof.log
+EXPECTED_MIGRATIONS=1 bash /scripts/restore-proof-offserver.sh database.dump.enc key "$bin" media.dump.enc last-pair.sha256 | tee proof.log
 grep -Fxq PREUVE_RESTAURATION_OK proof.log
 grep -Fq '1 objets, 3 octets' proof.log
 grep -Fq '2 tâches, 1 en attente' proof.log

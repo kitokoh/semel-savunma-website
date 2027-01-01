@@ -67,6 +67,85 @@ REJET_FILE = (
 
 ATTACHMENT_BYTES = b"Notes fictives de recette.\n"
 
+# --- Courriers fictifs du lot DV ------------------------------------------
+UTF8_ATTACHMENT_BYTES = "Montant fictif : 42 €\n".encode("utf-8")
+UTF8_ATTACHMENT_B64 = base64.b64encode(UTF8_ATTACHMENT_BYTES).decode("ascii")
+UTF8_BODY = "Corps fictif avec accents éàü."
+
+SAME_NAME_INFO_FILE = (
+    "From: Client Fictif <client-fictif@example.test>\r\n"
+    "To: info@semelsavunma.com.tr\r\n"
+    "Subject: Fichier partagé — Info\r\n"
+    "Message-ID: <partage-info-dv@example.test>\r\n"
+    "\r\n"
+    "Message fictif de la boîte info.\r\n"
+)
+
+SAME_NAME_CONTACT_FILE = (
+    "From: Fournisseur Fictif <fournisseur-fictif@example.test>\r\n"
+    "To: contact@semelsavunma.com.tr\r\n"
+    "Subject: Fichier partagé — Contact\r\n"
+    "Message-ID: <partage-contact-dv@example.test>\r\n"
+    "\r\n"
+    "Message fictif de la boîte contact.\r\n"
+)
+
+UTF8_ATTACHMENT_FILE = (
+    "From: Client Fictif <client-fictif@example.test>\r\n"
+    "To: info@semelsavunma.com.tr\r\n"
+    "Subject: Devis fictif UTF-8\r\n"
+    "Message-ID: <utf8-dv@example.test>\r\n"
+    "MIME-Version: 1.0\r\n"
+    'Content-Type: multipart/mixed; boundary="limite-utf8"\r\n'
+    "\r\n"
+    "--limite-utf8\r\n"
+    "Content-Type: text/plain; charset=utf-8\r\n"
+    "Content-Transfer-Encoding: base64\r\n"
+    "\r\n"
+    + base64.b64encode(UTF8_BODY.encode("utf-8")).decode("ascii") + "\r\n"
+    "--limite-utf8\r\n"
+    'Content-Type: text/plain; name="=?UTF-8?B?'
+    + base64.b64encode("relevé.txt".encode("utf-8")).decode("ascii") + '?="\r\n'
+    "Content-Disposition: attachment; filename*=UTF-8''relev%C3%A9.txt\r\n"
+    "Content-Transfer-Encoding: base64\r\n"
+    "\r\n"
+    + UTF8_ATTACHMENT_B64 + "\r\n"
+    "--limite-utf8--\r\n"
+)
+
+NO_ATTACHMENT_FILE = (
+    "From: Fournisseur Fictif <fournisseur-fictif@example.test>\r\n"
+    "To: contact@semelsavunma.com.tr\r\n"
+    "Subject: Courrier fictif sans pièce\r\n"
+    "Message-ID: <sans-piece-dv@example.test>\r\n"
+    "MIME-Version: 1.0\r\n"
+    "Content-Type: text/plain; charset=utf-8\r\n"
+    "Content-Transfer-Encoding: 8bit\r\n"
+    "\r\n"
+    "Réponse fictive sans pièce jointe.\n"
+)
+
+DAMAGED_FILE = (
+    "From: Client Fictif <client-fictif@example.test>\r\n"
+    "To: info@semelsavunma.com.tr\r\n"
+    "Subject: Pièce jointe fictive abîmée\r\n"
+    "Message-ID: <abime-dv@example.test>\r\n"
+    "MIME-Version: 1.0\r\n"
+    'Content-Type: multipart/mixed; boundary="limite-abime"\r\n'
+    "\r\n"
+    "--limite-abime\r\n"
+    "Content-Type: text/plain; charset=utf-8\r\n"
+    "\r\n"
+    "Corps fictif lisible malgré la pièce abîmée.\r\n"
+    "--limite-abime\r\n"
+    'Content-Type: text/plain; name="notes.txt"\r\n'
+    "Content-Disposition: attachment; filename=\"notes.txt\"\r\n"
+    "Content-Transfer-Encoding: base64\r\n"
+    "\r\n"
+    "@@@@ pas une pièce base64 valide !!!!\r\n"
+    "--limite-abime--\r\n"
+)
+
 INFO_MESSAGE = "info/new/1700000000.fiche77-info"
 CONTACT_MESSAGE = "contact/cur/1700000001.fiche77-contact"
 REJET_MESSAGE = "info/.Rejets/new/1700000002.fiche77-rejet"
@@ -154,6 +233,47 @@ def extract_verified(archive, destination, expected=None):
             shutil.rmtree(destination)
             raise tarfile.TarError("empreinte différente après restauration")
     return restored
+
+
+def maildir_counts(root):
+    """Compteurs de messages Maildir par boîte, hors fichiers Dovecot."""
+    counts = {}
+    for account in ("info", "contact"):
+        base = Path(root) / account
+        total = 0
+        if base.is_dir() and not base.is_symlink():
+            for box in [base, *base.glob(".*")]:
+                if not box.is_dir() or box.is_symlink():
+                    continue
+                for sub in ("new", "cur"):
+                    directory = box / sub
+                    if directory.is_dir() and not directory.is_symlink():
+                        total += sum(1 for entry in directory.iterdir()
+                                     if entry.is_file() and not entry.is_symlink())
+        counts[account] = total
+    return counts
+
+
+def restore_report(archive, destination, expected, damaged_messages=0):
+    """Restaure une archive vérifiée et rend un bilan sans contenu sensible.
+
+    Le statut vaut « partial » si l'archive ne correspond pas au manifeste
+    attendu (aucune écriture) ou si des messages restaurés sont abîmés.
+    """
+    manifest = tar_manifest(archive)
+    if manifest != expected:
+        return {"status": "partial", "complete": False, "written": False,
+                "missing": sorted(set(expected) - set(manifest)),
+                "changed": sorted(k for k in set(expected) & set(manifest)
+                                  if manifest[k] != expected[k]),
+                "unexpected": sorted(set(manifest) - set(expected)),
+                "files": 0, "damaged_messages": 0,
+                "counts": {"info": 0, "contact": 0}}
+    restored = extract_verified(archive, destination, expected)
+    complete = damaged_messages == 0
+    return {"status": "complete" if complete else "partial", "complete": complete,
+            "written": True, "root": restored, "files": len(manifest),
+            "damaged_messages": damaged_messages, "counts": maildir_counts(restored)}
 
 
 class MailRestoreTests(unittest.TestCase):
@@ -404,6 +524,139 @@ class MailRestoreTests(unittest.TestCase):
         restored = extract_verified(self.backup, self.restore_root)
         self.assertFalse((restored / "info" / "new" / "1700000099.fiche77-tardif").exists())
         self.assertEqual(snapshot(restored), before)
+
+    # -- 7. Lot DV : même nom de fichier, UTF-8, sans pièce, abîmé --------
+    def test_same_maildir_filename_in_both_boxes_stays_isolated_after_restore(self):
+        shared = "1700000004.partage.identique"
+        self._write("info/new/" + shared, SAME_NAME_INFO_FILE)
+        self._write("contact/new/" + shared, SAME_NAME_CONTACT_FILE)
+        before = snapshot(self.mail)
+        archive = self.archive()
+        restored = extract_verified(archive, self.restore_root, tar_manifest(archive))
+        self.assertEqual(snapshot(restored), before)
+        self.assertNotEqual(sha256(restored / "info/new" / shared),
+                            sha256(restored / "contact/new" / shared))
+        db = self.reader(restored, self.restore_root / "state", self.logs)
+        info = self.listing(db, "info")
+        contact = self.listing(db, "contact")
+        self.assertEqual({row["subject"] for row in info if row.get("message_id") == "<partage-info-dv@example.test>"},
+                         {"Fichier partagé — Info"})
+        contact_shared = [r for r in contact if r["message_id"] == "<partage-contact-dv@example.test>"]
+        self.assertEqual([r["subject"] for r in contact_shared], ["Fichier partagé — Contact"])
+        self.assertNotIn("Fichier partagé — Contact", {row["subject"] for row in info})
+        self.assertNotIn("Fichier partagé — Info", {row["subject"] for row in contact})
+        self.assertTrue({row["id"] for row in info}.isdisjoint({row["id"] for row in contact}))
+        info_row = next(r for r in info if r["message_id"] == "<partage-info-dv@example.test>")
+        contact_row = contact_shared[0]
+        with self.assertRaises(StopIteration):
+            mail.handle(db, {"action": "read", "account": "contact", "folder": "inbox", "id": info_row["id"]})
+        with self.assertRaises(StopIteration):
+            mail.handle(db, {"action": "read", "account": "info", "folder": "inbox", "id": contact_row["id"]})
+
+    def test_utf8_attachment_name_and_bytes_survive_restore(self):
+        self._write("info/new/1700000006.utf8", UTF8_ATTACHMENT_FILE)
+        archive = self.archive()
+        restored = extract_verified(archive, self.restore_root, tar_manifest(archive))
+        db = self.reader(restored, self.restore_root / "state", self.logs)
+        row = next(r for r in self.listing(db, "info") if r["subject"] == "Devis fictif UTF-8")
+        read = mail.handle(db, {"action": "read", "account": "info", "folder": "inbox", "id": row["id"]})
+        self.assertEqual(read["text"], UTF8_BODY)
+        self.assertEqual(len(read["attachments"]), 1)
+        attachment = read["attachments"][0]
+        self.assertEqual((attachment["name"], attachment["mime"], attachment["size"]),
+                         ("relev.txt", "text/plain", len(UTF8_ATTACHMENT_BYTES)))
+        self.assertEqual(attachment["sha256"], hashlib.sha256(UTF8_ATTACHMENT_BYTES).hexdigest())
+        payload = mail.handle(db, {"action": "downloadAttachment", "account": "info",
+                                   "folder": "inbox", "id": row["id"], "index": 0})
+        self.assertEqual(base64.b64decode(payload["base64"]), UTF8_ATTACHMENT_BYTES)
+
+    def test_message_without_attachment_has_empty_list_and_no_limit_flag(self):
+        self._write("contact/new/1700000007.sanspiece", NO_ATTACHMENT_FILE)
+        archive = self.archive()
+        restored = extract_verified(archive, self.restore_root, tar_manifest(archive))
+        db = self.reader(restored, self.restore_root / "state", self.logs)
+        row = next(r for r in self.listing(db, "contact") if r["subject"] == "Courrier fictif sans pièce")
+        read = mail.handle(db, {"action": "read", "account": "contact", "folder": "inbox", "id": row["id"]})
+        self.assertEqual(read["attachments"], [])
+        self.assertFalse(read["attachments_limited"])
+        self.assertEqual(read["text"].strip(), "Réponse fictive sans pièce jointe.")
+
+    def test_second_read_after_restore_is_stable_and_does_not_modify_files(self):
+        archive = self.archive()
+        restored = extract_verified(archive, self.restore_root, tar_manifest(archive))
+        before = snapshot(restored)
+        db = self.reader(restored, self.restore_root / "state", self.logs)
+        info = self.listing(db, "info")
+        row = next(r for r in info if r["subject"] == "Demande de devis fictive")
+        first = mail.handle(db, {"action": "read", "account": "info", "folder": "inbox", "id": row["id"]})
+        second = mail.handle(db, {"action": "read", "account": "info", "folder": "inbox", "id": row["id"]})
+        self.assertEqual(first, second)
+        again = self.reader(restored, self.restore_root / "state2", self.logs)
+        info2 = self.listing(again, "info")
+        self.assertEqual(len(info2), len(info))
+        row2 = next(r for r in info2 if r["id"] == row["id"])
+        third = mail.handle(again, {"action": "read", "account": "info", "folder": "inbox", "id": row2["id"]})
+        self.assertEqual(first, third)
+        self.assertEqual(snapshot(restored), before)
+        self.assertTrue((restored / INFO_MESSAGE).is_file())
+        self.assertTrue((restored / INFO_ARCHIVE).is_file())
+
+    def test_existing_mailbox_is_not_overwritten_by_restore(self):
+        archive = self.archive()
+        manifest = tar_manifest(archive)
+        restored = extract_verified(archive, self.restore_root, manifest)
+        self._write_in(restored, "info/new/1700000099.apres-sauvegarde", NO_ATTACHMENT_FILE)
+        before = snapshot(restored)
+        with self.assertRaises(FileExistsError):
+            extract_verified(archive, restored, manifest)
+        self.assertEqual(snapshot(restored), before)
+        # Un dossier existant, même vide, n'est jamais écrasé.
+        existing = make_private(self.private / "boite-existante")
+        (existing / "marqueur.txt").write_text("message déjà présent", encoding="utf-8")
+        marker = snapshot(existing)
+        with self.assertRaises(FileExistsError):
+            extract_verified(archive, existing)
+        self.assertEqual(snapshot(existing), marker)
+
+    def test_partial_restore_is_reported_and_damaged_message_is_flagged(self):
+        archive = self.archive()
+        manifest = tar_manifest(archive)
+        expected = dict(manifest)
+        expected["vmail/info/new/1700000999.attendue"] = "0" * 64
+        report = restore_report(archive, self.restore_root / "partiel", expected)
+        self.assertEqual(report["status"], "partial")
+        self.assertFalse(report["complete"])
+        self.assertFalse(report["written"])
+        self.assertIn("vmail/info/new/1700000999.attendue", report["missing"])
+        self.assertFalse((self.restore_root / "partiel").exists())
+
+        make_private(self.restore_root)
+        self._write("info/new/1700000008.abime", DAMAGED_FILE)
+        damaged_archive = self.archive(self.private / "abime.tar")
+        damaged_manifest = tar_manifest(damaged_archive)
+        restored = extract_verified(damaged_archive, self.restore_root / "abime", damaged_manifest)
+        db = self.reader(restored, self.restore_root / "etat-abime", self.logs)
+        rows = [mail.handle(db, {"action": "read", "account": "info", "folder": "inbox", "id": row["id"]})
+                for row in self.listing(db, "info")]
+        damaged = [row for row in rows if row["subject"] == "Pièce jointe fictive abîmée"]
+        self.assertEqual(len(damaged), 1)
+        self.assertEqual(damaged[0]["attachments"], [])
+        self.assertTrue(damaged[0]["attachments_limited"])
+        self.assertIn("Corps fictif lisible", damaged[0]["text"])
+        self.assertEqual(sum(1 for row in rows if row.get("attachments_limited")), 1)
+        complete = restore_report(damaged_archive, self.restore_root / "abime-ok", damaged_manifest)
+        self.assertEqual(complete["status"], "complete")
+        partial = restore_report(damaged_archive, self.restore_root / "abime-partiel",
+                                 damaged_manifest, damaged_messages=1)
+        self.assertEqual(partial["status"], "partial")
+        self.assertFalse(partial["complete"])
+        self.assertEqual(partial["damaged_messages"], 1)
+
+    def _write_in(self, root, relative, content):
+        path = Path(root) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content.encode("utf-8") if isinstance(content, str) else content)
+        return path
 
 
 if __name__ == "__main__":
