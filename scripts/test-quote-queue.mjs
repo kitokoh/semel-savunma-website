@@ -7,7 +7,7 @@ const { catalogueQuoteParts, createQuote, replayQuote, listQuotesFiltered, listA
   getOrderForUser, listOrdersByUserPaged, listOrdersByUser, updateOrderStatus, createOrderPhoto,
   getOrderById, OrderNotFoundError, OrderStatusTransitionError } = await import("../server/db.ts");
 const { deliverNextQuote, quoteMessage } = await import("../server/services/quote-mail.ts");
-const { prepareMail } = await import("../server/services/vds-mail.ts");
+const { prepareMail, validPdf } = await import("../server/services/vds-mail.ts");
 
 const client = new pg.Client({connectionString:process.env.DATABASE_URL});
 await client.connect();
@@ -267,5 +267,31 @@ const { testContactReceipt } = await import("./test-contact-receipt-smtp.mjs");
 const smtpContact = await createQuote({ ...input, message: "DO-NOT-RELAY", submissionId: crypto.randomUUID() }, [], true);
 await testContactReceipt({ contact: smtpContact, deliverNextQuote, prepareMail, read, now });
 console.log("Contact OK: race, scoped retries, receipt opt-out, atomic rollback and retry.");
+
+// Lot EA (#81) : la deuxième réponse différée ne doit pas partir comme un
+// simple montant HTML. Ce bloc est volontairement en échec documenté : il
+// fixe le comportement attendu par la recette (docs/recette-ea.md §4) tant
+// que le raccordement proforma/révision n'est pas arbitré par le PM.
+async function checkDeferredReplyCarriesProforma() {
+  const ea = await createQuote({...input, email: "ea-proforma@example.invalid", submissionId: crypto.randomUUID()}, parts);
+  const eaMails = [];
+  const collectEa = async message => { eaMails.push(message); return "ea-" + eaMails.length; };
+  await deliverNextQuote(ea.id, collectEa);
+  await now(ea.id);
+  await deliverNextQuote(ea.id, collectEa);
+  const queue = await read(ea.id);
+  assert.equal(queue.stage, "reply");
+  const reply = eaMails.at(-1);
+  assert.ok(reply, "La deuxième réponse différée doit être émise.");
+  // 1) Le corps de la réponse doit nommer une proforma et une révision.
+  assert.match(reply.html, /proforma/i, "montant HTML sans proforma");
+  assert.match(reply.html, /r[ée]vision/i, "montant HTML sans révision");
+  // 2) Un document PDF doit être joint et archivé (commercial_offers.pdf_base64
+  //    ou commercial_proformas.pdf_base64) : aucun n'existe aujourd'hui.
+  assert.ok(reply.pdf && validPdf(reply.pdf), "PDF de proforma absent de la deuxième réponse");
+  const archived = await query("SELECT id FROM commercial_proformas WHERE pdf_base64 IS NOT NULL LIMIT 1");
+  assert.ok(archived.length > 0, "aucun document archivé pour la réponse différée");
+}
+await checkDeferredReplyCarriesProforma();
 await client.end();
 console.log("Quote queue OK: concurrent claims, receipt, delay, current prices, currencies, threading, SMTP retry, missing price, manual intervention, six languages.");
