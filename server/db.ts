@@ -1808,6 +1808,32 @@ export async function listProductPriceHistory(term?: string, limit = 300) {
     .limit(Math.min(5000, Math.max(1, limit)));
 }
 
+/** Nombre de fiches proposées par le sélecteur de tarif (#160). */
+export const PRICE_PRODUCT_SEARCH_LIMIT = 8;
+
+/**
+ * Fiches proposées au sélecteur de l'éditeur de tarif (#160).
+ *
+ * `listProductPriceHistory` part de `product_prices` : un produit jamais tarifé
+ * n'y apparaît pas. Ici on part du catalogue (`products`) pour que la pièce
+ * jamais tarifée soit proposée et puisse recevoir son premier prix. Aucune
+ * colonne de tarif n'est lue : prix privé, minimum et période restent hors de
+ * cette requête. Le terme est comparé littéralement (jokers LIKE échappés) au
+ * code, au code stock, au NSN, au P/N et à la désignation française. Le nombre
+ * de lignes est borné ici, côté serveur.
+ */
+export async function searchPriceProducts(term = "", limit = PRICE_PRODUCT_SEARCH_LIMIT) {
+  const terms = searchTerms(term);
+  const where = terms.length
+    ? or(...terms.flatMap(value => [products.code, products.stockCode, products.nsn, products.partNumber]
+        .map(field => ilike(field, containsPattern(value)))), ilike(products.nameFr, containsPattern(terms[0])))
+    : undefined;
+  return db.select({ id: products.id, code: products.code, nsn: products.nsn, partNumber: products.partNumber,
+    name: products.nameFr, imageKey: products.imageKey, category: products.category, active: products.active })
+    .from(products).where(where).orderBy(asc(products.code))
+    .limit(Math.min(PRICE_PRODUCT_SEARCH_LIMIT, Math.max(1, limit)));
+}
+
 export class ProductPriceReferenceError extends Error {}
 
 function priceMatch(code: string) {

@@ -965,6 +965,20 @@ async function deliverQuotation(input: z.infer<typeof quotationLineInput>, admin
   return { id: input.id, published: true, sent: result.sent, detail: result.sent ? null : result.detail };
 }
 
+/**
+ * Recherche du sélecteur de tarif (#160) : des fiches de catalogue, jamais des
+ * tarifs. `list` ne rend que les produits déjà tarifés ; une pièce jamais
+ * tarifée n'y figure pas et ne peut donc pas recevoir de prix.
+ *
+ * La recherche est littérale (code, code stock, NSN, P/N, désignation) et le
+ * résultat est borné côté serveur : 8 lignes, la taille du sélecteur.
+ */
+const priceSearchRouter = router({
+  search: adminProcedure
+    .input(z.object({ term: z.string().trim().max(80).optional() }).optional())
+    .query(({ input }) => q.searchPriceProducts(input?.term ?? "")),
+});
+
 const commercialPricesRouter = router({
   candidates: adminProcedure.input(z.object({ term: z.string().trim().min(1).max(80) }))
     .query(({ input }) => q.priceCandidates(input.term)),
@@ -1914,6 +1928,7 @@ export const appRouter = router({
   inventory: inventoryRouter,
   quotes: quotesRouter,
   commercialPrices: commercialPricesRouter,
+  priceSearch: priceSearchRouter,
   returns: returnsRouter,
   support: supportRouter,
   orders: ordersRouter,
