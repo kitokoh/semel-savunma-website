@@ -88,6 +88,7 @@ class FakeCaddy:
     def __init__(self, snippet: str):
         self.methods = set()
         self.paths = set()
+        self.bare_root = False
         self.target = None
         self.fallback = None
         for line in snippet.splitlines():
@@ -96,6 +97,8 @@ class FakeCaddy:
                 self.methods = set(stripped.split()[1:])
             elif stripped.startswith("path "):
                 self.paths = set(stripped.split()[1:])
+            elif stripped == 'expression `{http.request.uri} == "/"`':
+                self.bare_root = True
             elif stripped.startswith("redir "):
                 parts = stripped.split()
                 self.target = parts[2]
@@ -103,7 +106,7 @@ class FakeCaddy:
                 self.fallback = int(stripped.split()[1])
 
     def request(self, method: str, path: str, query: str = "") -> tuple[int, str | None]:
-        if method in self.methods and path in self.paths and not query:
+        if method in self.methods and path in self.paths and (not query or not self.bare_root):
             return 302, self.target
         return self.fallback or 404, None
 
@@ -154,9 +157,10 @@ class RedirectionsAlias(unittest.TestCase):
                 self.assertIsNone(target)
 
     def test_une_chaine_de_requete_est_refusee(self):
-        status, target = self.caddy.request("GET", "/", query="?_task=login")
-        self.assertEqual(status, 404)
-        self.assertIsNone(target)
+        for method in ("GET", "HEAD"):
+            for query in ("?_task=login", "?name", "?a=1&b=2"):
+                with self.subTest(method=method, query=query):
+                    self.assertEqual(self.caddy.request(method, "/", query=query), (404, None))
 
     def test_en_tetes_de_garde_cache_et_referrer(self):
         snippet = mail_entry_block(self.text)

@@ -70,8 +70,21 @@ paramètre, la priorité et la double authentification de la passerelle, la
 séparation explicite entre page de connexion et preuve IMAP/SMTP, et la
 présence des prérequis manquants dans ce document.
 
-## 6. Limites
+## 6. Vérification complémentaire avec Caddy
 
-Aucun test réseau, aucun socket, aucun DNS, aucun serveur démarré, aucune
-installation. Le contrôle relève de la recette documentaire ; le transport
-réel reste au développeur K (#83) et à la recette K.
+`python -B scripts/check-roundcube-caddy.py` vérifie les trois alias en utilisant
+l’image déjà présente de Caddy indiquée dans `docker-compose.production.yml`.
+Il faut un moteur Docker local. Le test isole le conteneur du réseau, désactive
+HTTPS pour cet essai et n’expose aucun port. Il n’utilise aucun compte.
+
+La règle `path /` seule accepte aussi une URL avec paramètres. Le contrôle
+de l’URI complète garantit que seule la racine sans paramètres ouvre le webmail.
+Les 21 requêtes vérifient le statut, la destination et les en-têtes sur chaque
+alias. La préparation de la route d’équipe se teste séparément avec
+`python -B scripts/test-prepare-webmail-team-caddy-route.py`.
+
+## 7. Limites
+
+Ces tests laissent à confirmer la configuration active du VDS, les certificats
+publics, l’authentification des boîtes de test dans Roundcube, la soumission
+du courrier et le second facteur sur la passerelle d’équipe.

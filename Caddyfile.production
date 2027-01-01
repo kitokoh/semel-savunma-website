@@ -57,6 +57,7 @@ www.semelsavunma.com.tr, semelsavunma.com.tr {
   @open_mail {
     method GET HEAD
     path /
+    expression `{http.request.uri} == "/"`
   }
   redir @open_mail https://webmail.semelsavunma.com/ 302
   respond 404
