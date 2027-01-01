@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronDown, Cookie, Copy, ExternalLink, KeyRound, Languages, LogOut } from "lucide-react";
+import { ChevronDown, Cookie, Copy, ExternalLink, KeyRound, Languages, LogOut, PanelsTopLeft, Settings } from "lucide-react";
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, type Locale } from "@/i18n/dictionary";
@@ -45,10 +45,12 @@ export function dismissAccountOnEscape(
   dismiss();
 }
 
-export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, onSecurity }: {
+export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, onSecurity, showAdminLinks = true }: {
   user: Profile; onLogout: () => Promise<void>; onCookies: (trigger: HTMLButtonElement) => void;
   onLeave?: () => void;
   onSecurity?: (trigger: HTMLButtonElement) => void;
+  /** Les accès Administration et Contenu du site sont réservés au rôle admin. */
+  showAdminLinks?: boolean;
 }) {
   const { t, locale, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -102,6 +104,17 @@ export default function AdminAccountMenu({ user, onLogout, onCookies, onLeave, o
     </button>
     <div id={groupId} role="group" aria-label={accountLabels[locale]} hidden={!open}
       className="absolute inset-x-0 bottom-full z-10 mb-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain scroll-py-2 rounded-xl border border-white/15 bg-[#172747] p-2 shadow-xl shadow-slate-950/40">
+      {showAdminLinks && user.role === "admin" && <div data-account-admin-links="true">
+        <Link href="/admin/contenu?tab=hero" onClick={onLeave} className={action}>
+          <PanelsTopLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{t("adm.navContent")}</span>
+        </Link>
+        <Link href="/admin/reglages" onClick={onLeave} className={action}>
+          <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">{t("adm.navAdministration")}</span>
+        </Link>
+        <div className="my-1 border-b border-white/10" aria-hidden="true" />
+      </div>}
       {user.role === "admin" && onSecurity && <button ref={securityAction} type="button" className={action}
         onClick={() => {
           setOpen(false);

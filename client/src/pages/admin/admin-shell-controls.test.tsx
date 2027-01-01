@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AnchorHTMLAttributes } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 import { cookieConsentPresentation, openCookiePreferences } from "@/components/CookieConsent";
 import AdminAccountMenu, { copyOwnEmail, dismissAccountOnEscape } from "./AdminAccountMenu";
-import { ADMIN_LEGACY_REDIRECTS, AdminNav, AdminShell, adminDrawerTabTarget, adminLegacyRedirect, isAdminNavSelection } from "./AdminDashboard";
+import { ADMIN_LEGACY_REDIRECTS, AdminNav, AdminShell, AdminTopNav, adminDrawerTabTarget, adminLegacyRedirect, isAdminNavSelection } from "./AdminDashboard";
 
 const mock = vi.hoisted(() => ({
   locale: "fr",
@@ -162,6 +163,49 @@ test("drawer Tab and Shift+Tab wrap only at the ends and recover focus from outs
   expect(adminDrawerTabTarget(5, -1, true)).toBe(4);
 });
 
+test("le menu du compte porte Administration et Contenu du site pour un administrateur seulement", () => {
+  for (const locale of LOCALES) {
+    mock.locale = locale;
+    const admin = renderToStaticMarkup(<AdminAccountMenu
+      user={{ name: "Fixture office", email: "office@example.test", role: "admin" }}
+      onLogout={mock.logout} onCookies={vi.fn()} onSecurity={vi.fn()} />);
+    expect(admin).toContain('href="/admin/contenu?tab=hero"');
+    expect(admin).toContain('href="/admin/reglages"');
+    expect(admin).toContain(DICTIONARIES[locale]["adm.navContent"]);
+    expect(admin).toContain(DICTIONARIES[locale]["adm.navAdministration"]);
+    // Les deux accès sont des liens, jamais des boutons d'action.
+    expect(admin).toContain('data-account-admin-links="true"');
+  }
+  // Rôle magasin : aucun accès d'administration dans le menu du compte.
+  const store = renderToStaticMarkup(<AdminAccountMenu
+    user={{ name: "Fixture magasin", email: "magasin@example.test", role: "user" }}
+    onLogout={mock.logout} onCookies={vi.fn()} onSecurity={vi.fn()} />);
+  expect(store).not.toContain('href="/admin/reglages"');
+  expect(store).not.toContain('href="/admin/contenu?tab=hero"');
+  expect(store).not.toContain('data-account-admin-links="true"');
+  // Sans droit d'administration dans le shell : le menu les masque aussi.
+  const hidden = renderToStaticMarkup(<AdminAccountMenu
+    user={{ name: "Fixture office", role: "admin" }} showAdminLinks={false}
+    onLogout={mock.logout} onCookies={vi.fn()} />);
+  expect(hidden).not.toContain('href="/admin/reglages"');
+});
+
+test("le tiroir mobile laisse les onglets du catalogue accessibles", () => {
+  mock.location = "/admin/urunler";
+  const html = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
+  // Au rendu initial, le tiroir est fermé : un seul bandeau horizontal est monté.
+  expect(html.match(/data-admin-top-nav="true"/g)).toHaveLength(1);
+  expect(html).not.toContain('role="dialog" aria-modal="true"');
+  // Le tiroir ouvert porte la même barre horizontale et le menu latéral, dans cet ordre.
+  const source = readFileSync(new URL("./AdminDashboard.tsx", import.meta.url), "utf8");
+  const drawer = source.slice(source.indexOf('role="dialog" aria-modal="true"'));
+  const top = drawer.indexOf("<AdminTopNav overrides={overrides} onNavigate={() => closeMobileNav(false)} />");
+  const nav = drawer.indexOf("<AdminNav overrides={overrides} onNavigate={() => closeMobileNav(false)} />");
+  expect(top).toBeGreaterThan(-1);
+  expect(nav).toBeGreaterThan(top);
+  expect(drawer.slice(top, nav)).not.toContain("href=");
+});
+
 test("profile supplies a return-focus target and never suppresses the consent notice", () => {
   const fakeButton = { focus: vi.fn() } as unknown as HTMLElement;
   const dispatchEvent = vi.fn();
@@ -179,60 +223,123 @@ test("profile supplies a return-focus target and never suppresses the consent no
 });
 
 
+// Cinq familles du menu latéral : une seule destination par famille (la
+// première page du groupe). Les écrans suivants restent dans les onglets de
+// cette page et dans le bandeau horizontal (Contenu du site, Administration).
 const menuGroups = [
   ["adm.navCommunication", "/admin/communication"],
-  ["adm.navMain", "/admin/siparisler", "/admin/commandes-clients", "/admin/parcours-commercial", "/admin/talepler"],
-  ["adm.navProspecting", "/admin/prospection", "/admin/prospection-pieces-detachees"],
-  ["adm.navCatalog", "/admin/urunler", "/admin/categories", "/admin/prix"],
+  ["adm.navMain", "/admin/siparisler"],
+  ["adm.navProspecting", "/admin/prospection"],
+  ["adm.navCatalog", "/admin/urunler"],
+] as const;
+// Groupes déplacés dans le bandeau de l'en-tête (hors menu latéral).
+const topGroups = [
   ["adm.navContent", "/admin/pages", "/admin/contenu", "/admin/blog", "/admin/medias", "/admin/terminoloji"],
   ["adm.navAdministration", "/admin/reglages", "/admin/integrations", "/admin/kullanicilar", "/admin/analiz", "/admin/denetim", "/admin/historique"],
 ] as const;
-const defaultOpen = new Set<string>();
 const hrefs = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
 
-test("the same compact menu uses logical navigation in every language; Prospection stays separate and visible", () => {
+test("les cinq familles du menu latéral ouvrent chacune leur destination unique, dans les six langues", () => {
   mock.location = "/admin";
   for (const locale of LOCALES) {
     mock.locale = locale;
     const dictionary = DICTIONARIES[locale];
     const html = renderToStaticMarkup(<AdminNav />);
-    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([, ...routes]) => routes.length === 1).flatMap(([, ...routes]) => routes)]);
+    // Cinq familles : tableau de bord + une destination par famille.
+    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.map(([, route]) => route)]);
     expect(hrefs(html)).not.toContain("/admin/demandes-entrantes");
     expect(hrefs(html)).not.toContain("/admin/kkairis");
     const sections = html.match(/<section[\s\S]+?<\/section>/g) ?? [];
     expect(sections).toHaveLength(menuGroups.length);
-    for (const [i, [label, ...routes]] of menuGroups.entries()) {
+    for (const [i, [label, route]] of menuGroups.entries()) {
       const section = sections[i] ?? "";
-      const headingId = section.match(/aria-labelledby="([^"]+)"/)?.[1];
-      expect(headingId).toBeTruthy();
-      expect(section).toContain('id="' + headingId + '"');
+      expect(section).toContain('aria-label="' + dictionary[label] + '"');
       expect(section).toContain(dictionary[label]);
-      const alwaysVisible = routes.length === 1 || defaultOpen.has(label);
-      expect(hrefs(section)).toEqual(alwaysVisible ? routes : []);
-      if (routes.length > 1) {
-        const controlled = section.match(/aria-controls="([^"]+)"/)?.[1];
-        expect(controlled).toBeTruthy();
-        expect(section).toContain('id="' + controlled + '"');
-        expect(section).toContain('aria-expanded="' + defaultOpen.has(label) + '"');
-        expect(section).toMatch(/<button type="button"/);
-      }
-      expect(section).toMatch(alwaysVisible ? /<ul id="[^"]+" class=/ : /<ul id="[^"]+" hidden=""/);
+      // Une famille = un lien, jamais un dépliant ni un écran supplémentaire.
+      expect(hrefs(section)).toEqual([route]);
+      expect(section).not.toContain("<button");
+      expect(section).not.toContain("aria-expanded");
+    }
+    // Les écrans de contenu et d'administration ne sont plus dans le menu latéral.
+    for (const [, ...routes] of topGroups) {
+      for (const route of routes) expect(hrefs(html)).not.toContain(route);
     }
     expect(html).toContain("focus-visible:outline-2");
   }
 });
 
-test("a deep active route expands its own section and is visible exactly once, even in compact mode", () => {
+test("une route profonde allume la famille qui la porte, une seule fois", () => {
   const seen = new Set<string>();
-  for (const [group, ...routes] of menuGroups) {
-    mock.location = routes[0] + "?fixture=1";
+  for (const [group, route] of menuGroups) {
+    mock.location = route + "?fixture=1";
     const html = renderToStaticMarkup(<AdminNav />);
-    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.filter(([key, ...routes]) => defaultOpen.has(key) || key === group || routes.length === 1).flatMap(([, ...groupRoutes]) => groupRoutes)]);
-    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toContain('href="' + routes[0] + '" aria-current="page"');
-    routes.forEach((route) => seen.add(route));
+    expect(hrefs(html)).toEqual(["/admin", ...menuGroups.map(([, item]) => item)]);
+    const selected = group === "adm.navCommunication" ? "page" : "location";
+    expect(html.match(/aria-current=/g)).toHaveLength(1);
+    expect(html).toContain('href="' + route + '" aria-current="' + selected + '"');
+    expect(html).toContain('aria-label="' + DICTIONARIES.fr[group] + '"');
+    seen.add(route);
   }
-  expect(seen.size).toBe(menuGroups.flatMap(([, ...routes]) => routes).length);
+  expect(seen.size).toBe(menuGroups.length);
+});
+
+test("le bandeau rend les onglets du seul espace actif, y compris sur les liens directs", () => {
+  const sections = [
+    ["/admin/siparisler", "/admin/commandes-clients", "/admin/parcours-commercial", "/admin/talepler"],
+    ["/admin/prospection", "/admin/prospection-pieces-detachees"],
+    ["/admin/urunler", "/admin/categories", "/admin/prix"],
+    ["/admin/pages", "/admin/contenu?tab=hero", "/admin/blog", "/admin/medias", "/admin/terminoloji"],
+    ["/admin/reglages", "/admin/integrations", "/admin/kullanicilar", "/admin/analiz", "/admin/denetim", "/admin/historique"],
+  ];
+  for (const locale of LOCALES) {
+    mock.locale = locale;
+    for (const routes of sections) for (const href of routes) {
+      mock.location = href;
+      const nav = renderToStaticMarkup(<AdminTopNav />);
+      expect(hrefs(nav)).toEqual(routes);
+      expect(nav).toContain('href="' + href + '" aria-current="page"');
+      const shell = renderToStaticMarkup(<AdminShell>Fixture</AdminShell>);
+      expect(shell.match(/aria-current="page"/g)).toHaveLength(1);
+    }
+  }
+  mock.location = "/admin/communication";
+  const communication = renderToStaticMarkup(<AdminShell headerNav={<div>Mailbox tabs</div>}>Content</AdminShell>);
+  expect(communication).toContain("Mailbox tabs");
+  expect(communication).not.toContain("data-admin-top-nav");
+});
+
+test("le bandeau horizontal tient en 360 px (défilement) et en 1440 px (une ligne)", () => {
+  mock.location = "/admin/reglages";
+  const html = renderToStaticMarkup(<AdminTopNav />);
+  // 360 px : la barre défile horizontalement au lieu de casser la mise en page.
+  expect(html).toContain('overflow-x-auto');
+  expect(html).toContain('min-w-max');
+  // 1440 px : la barre reste sur une seule ligne (flex-row) dans le bandeau.
+  const shell = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
+  const band = shell.match(/<div data-admin-header-nav="true"[^>]*class="([^"]+)"/)?.[1] ?? "";
+  expect(band).toContain('lg:flex-row');
+  expect(band).toContain('lg:items-center');
+  // Les cibles tactiles restent à 44 px sur mobile (min-h-11), 40 px sur desktop.
+  expect(html).toContain('min-h-11');
+  expect(html).toContain('lg:min-h-10');
+  // Le lien courant reste unique et lisible quand le bandeau est enroulé.
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+});
+
+test("l’accueil reste dégagé, avec deux raccourcis dans le profil", () => {
+  mock.location = "/admin";
+  const html = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
+  expect(html).not.toContain('data-admin-top-nav="true"');
+  expect(html).not.toContain('data-admin-header-nav="true"');
+  const sidebar = html.match(/<aside id="[^"]+"[\s\S]*?<\/aside>/)?.[0] ?? "";
+  const sidebarNav = sidebar.match(/<nav[\s\S]*?<\/nav>/)?.[0] ?? "";
+  expect(sidebarNav).not.toContain('href="/admin/pages"');
+  expect(sidebarNav).not.toContain('href="/admin/reglages"');
+  expect(sidebarNav).toContain('href="/admin/communication"');
+  expect(sidebarNav).toContain('href="/admin/siparisler"');
+  // Le menu du compte (profil) garde les deux accès.
+  expect(sidebar).toContain('href="/admin/contenu?tab=hero"');
+  expect(sidebar).toContain('href="/admin/reglages"');
 });
 
 test("highlights only the real current route and uses its label for the top bar", () => {
@@ -255,6 +362,40 @@ test("the access-denied shell does not advertise admin destinations or drawer co
   expect(html).not.toContain('aria-haspopup="dialog"');
 });
 
+test("les liens profonds du bandeau et des onglets gardent leur adresse", () => {
+  // /admin/contenu?tab=hero : le bandeau pointe l'onglet Hero, jamais l'adresse nue.
+  mock.location = "/admin/pages";
+  const top = renderToStaticMarkup(<AdminTopNav />);
+  expect(top).toContain('href="/admin/contenu?tab=hero"');
+  expect(top).not.toContain('href="/admin/contenu"');
+  // Sur l'onglet Hero ouvert, c'est bien lui qui porte le lien courant.
+  mock.location = "/admin/contenu?tab=hero";
+  const hero = renderToStaticMarkup(<AdminTopNav />);
+  expect(hero).toContain('href="/admin/contenu?tab=hero" aria-current="page"');
+  expect(hero.match(/aria-current="page"/g)).toHaveLength(1);
+  // Le groupe Administration garde toutes ses adresses, sans lien courant parasite.
+  for (const [route] of [["/admin/reglages"], ["/admin/integrations"], ["/admin/kullanicilar"], ["/admin/analiz"], ["/admin/denetim"], ["/admin/historique"]]) {
+    mock.location = route;
+    const html = renderToStaticMarkup(<AdminTopNav />);
+    expect(html).toContain('href="' + route + '" aria-current="page"');
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  }
+  // Les anciennes adresses continuent de rediriger vers leur page.
+  expect(adminLegacyRedirect("/admin/emails")).toBe("/admin/communication?tab=templates");
+  expect(adminLegacyRedirect("/admin/connexions")).toBe("/admin/integrations?tab=login");
+  mock.location = "/admin/communication";
+});
+
+test("un compte non administrateur ne voit ni bandeau horizontal ni accès Administration/Contenu", () => {
+  mock.role = "user";
+  const html = renderToStaticMarkup(<AdminShell>Access denied fixture</AdminShell>);
+  expect(html).not.toContain('data-admin-top-nav="true"');
+  expect(html).not.toContain('href="/admin/reglages"');
+  expect(html).not.toContain('href="/admin/contenu?tab=hero"');
+  expect(html).not.toContain('data-admin-header-nav="true"');
+  mock.role = "admin";
+});
+
 test("the mobile drawer closes only for a normal link activation", () => {
   const event = { button: 0, defaultPrevented: false, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
   expect(isAdminNavSelection(event)).toBe(true);
@@ -267,9 +408,10 @@ test("the mobile drawer closes only for a normal link activation", () => {
 
 test("only scoped persisted admin label overrides reach the sidebar or its matching page title", () => {
   mock.location = "/admin/pages";
-  mock.labels = { "adm.pages": "Pages internes", "adm.navContent": "Éditorial interne", "adm.dashboard": "Never expose", "adm.roleAdmin": "Never expose permissions" };
+  mock.labels = { "adm.pages": "Pages internes", "adm.content": "Contenu interne", "adm.dashboard": "Never expose", "adm.roleAdmin": "Never expose permissions" };
   const applied = renderToStaticMarkup(<AdminShell>Existing page content</AdminShell>);
-  expect(applied).toContain("Éditorial interne");
+  expect(applied).toContain("Pages internes");
+  expect(applied).toContain("Contenu interne");
   expect(applied.match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]).toBe("Pages internes");
   expect(applied).not.toContain("Never expose");
   expect(mock.labelsQuery).toHaveBeenLastCalledWith({ locale:"fr" }, expect.objectContaining({ enabled:true }));
