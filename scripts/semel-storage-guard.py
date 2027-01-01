@@ -508,10 +508,38 @@ def exact_sources(mode, history, sources, excluded):
             f"exact={len(matches)} removed={removed}")
 
 
+def builder_tags():
+    """The Actions checkout must contain the release tag and its history on main."""
+    known = set(command("git", "rev-list", "HEAD").splitlines())
+    result = {}
+    for tag in command("git", "tag", "--list", "v*", "--sort=-creatordate").splitlines()[:100]:
+        if not TAG.fullmatch(tag):
+            continue
+        rev = command("git", "rev-parse", "--verify", tag + "^{commit}")
+        if SHA.fullmatch(rev) and rev in known:
+            result[tag] = rev
+    return result
+
+
+def builder_plan(active, history, tags, excluded):
+    """Only reproducible, old build stages. Never runtime images or containers."""
+    protected_history(history, active)
+    require(isinstance(tags, dict) and len(tags) <= 100 and isinstance(excluded, list))
+    require(all(SHA.fullmatch(v) and TAG.fullmatch(k) for k, v in tags.items()))
+    require(all(SHA.fullmatch(v) for v in excluded))
+    protected = {r for r, _ in history[:3]} | set(excluded)
+    approved = {v: k for k, v in tags.items() if v not in protected}
+    # No receipts: candidate() can only match the node builder with exact
+    # source SHA and VITE_APP_VERSION. Production and two fallbacks stay protected.
+    rows = plan(active, approved, {})
+    cutoff = time.time() - 72 * 3600
+    return [row for row in rows if row[0] <= cutoff]
+
+
 def main(mode, history, receipts=None, sources=None, excluded=None):
     stage = "input"
     try:
-        require(mode in {"audit", "check", "recover", "source-preview", "source-cleanup"})
+        require(mode in {"audit", "check", "recover", "source-preview", "source-cleanup", "builder-preview", "builder-cleanup"})
         require(all(IMAGE.fullmatch(key) and SHA.fullmatch(rev) and role in {"migrate", "app"}
                     for key, (rev, role) in (receipts or {}).items()))
         stage = "lock"
@@ -526,6 +554,20 @@ def main(mode, history, receipts=None, sources=None, excluded=None):
                 return storage_audit()
             stage = "active_release"
             active = (ROOT / "current").resolve(strict=True).name
+            if mode in {"builder-preview", "builder-cleanup"}:
+                stage = "builder_inventory"
+                rows = builder_plan(active, history, sources, excluded)
+                removed = 0
+                if mode == "builder-cleanup":
+                    for entry in rows[:LIMIT]:
+                        if free_mib() >= GOAL:
+                            break
+                        require(entry in builder_plan(active, history, sources, excluded))
+                        docker("image", "rm", "--no-prune", entry[1])
+                        removed += 1
+                        verify_site(active)
+                return (f"CAPACITY_AUDIT free={free_mib()}MiB eligible_builders={len(rows)} "
+                        f"removed={removed} protected_history={len(history[:3])} excluded={len(excluded)}")
             if mode == "check":
                 # A read-only capacity measurement must remain available even
                 # when the cleanup evidence history is incomplete. It never
@@ -587,6 +629,12 @@ def main(mode, history, receipts=None, sources=None, excluded=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "builder-tags":
+        with open(sys.argv[2], encoding="utf8") as file:
+            payload = json.load(file)
+        print(json.dumps(dict(history=payload["history"], exports={}, sources=builder_tags(),
+                              excluded=payload["excluded"]), separators=(",", ":")))
+        sys.exit(0)
     if sys.argv[1] == "fingerprints":
         try:
             with open(sys.argv[2], encoding="utf8") as file:

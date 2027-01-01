@@ -25,6 +25,16 @@ ident = "sha256:" + "a" * 64
 
 
 class StorageGuard(unittest.TestCase):
+    def test_builder_only_known_nonprotected_sources_older_than_three_days(self):
+        other = "a" * 40
+        with patch.object(guard, "plan", return_value=[(0, ident, rev), (999999, ident, rev)]) as plan, patch.object(guard.time, "time", return_value=1000000):
+            tags = {t:r for r,t in history}
+            tags["v2026.12.01-1"] = other
+            self.assertEqual(guard.builder_plan(active, history, tags, [other]), [(0, ident, rev)])
+            plan.assert_called_once_with(active, dict(history[3:]), {})
+            with self.assertRaises(RuntimeError):
+                guard.builder_plan(active, history, {"unverified": rev}, [])
+
     def test_old_layout_requires_full_export_and_all_existing_safeguards(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -303,7 +313,7 @@ class StorageGuard(unittest.TestCase):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/vds-storage.yml").read_text()
         self.assertIn(
             "- name: Prepare successful releases from this repository\n"
-            "        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('[\"recover\",\"source-preview\",\"source-cleanup\"]'), inputs.mode)\n",
+            "        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('[\"recover\",\"source-preview\",\"source-cleanup\",\"builder-preview\",\"builder-cleanup\"]'), inputs.mode)\n",
             workflow,
         )
         # Execute the workflow's actual payload construction. In read-only

@@ -6,10 +6,10 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, recover, audit, source-preview, source-cleanup]
+        options: [check, recover, audit, source-preview, source-cleanup, builder-preview, builder-cleanup]
         default: check
         required: true
-        description: "check et audit = mesures. source-preview = simulation. source-cleanup = copies Git vérifiées uniquement. recover = récupération Docker classique."
+        description: "check et audit = mesures. source-preview = simulation. builder-preview et builder-cleanup = simulation et retrait des anciens builds identifiés. source-cleanup = copies Git vérifiées uniquement. recover = récupération Docker classique."
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
       - name: Validate recovery limits
         run: python3 -B scripts/test_storage_guard.py
       - name: Prepare successful releases from this repository
-        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["recover","source-preview","source-cleanup"]'), inputs.mode)
+        if: github.event_name == 'workflow_dispatch' && contains(fromJSON('["recover","source-preview","source-cleanup","builder-preview","builder-cleanup"]'), inputs.mode)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          [[ "$MODE" == check || "$MODE" == audit || ("$MODE" =~ ^(recover|source-preview|source-cleanup)$ && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]
+          [[ "$MODE" == check || "$MODE" == audit || ("$MODE" =~ ^(recover|source-preview|source-cleanup|builder-preview|builder-cleanup)$ && "$GITHUB_EVENT_NAME" == workflow_dispatch) ]]
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9.-]+$ && "$VPS_USER" =~ ^[A-Za-z_][A-Za-z0-9_-]*$ && "$VPS_SSH_PORT" =~ ^[0-9]{1,5}$ ]]
           key="$(mktemp)"
           hosts="$(mktemp)"
@@ -97,6 +97,8 @@ jobs:
               'find -P /opt/semel/releases -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex ".*/[0-9a-f]{40}" -printf "%f\n"' |
               python3 -I scripts/semel-storage-guard.py fingerprints "$RUNNER_TEMP/semel-history" > "$RUNNER_TEMP/semel-copies"
             history="$(base64 -w0 < "$RUNNER_TEMP/semel-copies")"
+          elif [[ "$MODE" == builder-preview || "$MODE" == builder-cleanup ]]; then
+            history="$(python3 -I scripts/semel-storage-guard.py builder-tags "$RUNNER_TEMP/semel-history" | base64 -w0)"
           elif [[ "$MODE" == recover ]]; then
             test -s "$RUNNER_TEMP/semel-history"
             history="$(base64 -w0 < "$RUNNER_TEMP/semel-history")"
