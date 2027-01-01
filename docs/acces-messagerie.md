@@ -4,7 +4,7 @@
 
 Dans **Communication → Boîte mail**, choisissez **Webmails** près du sélecteur d’adresse. Chaque destination s’ouvre dans un nouvel onglet, sans transmettre l’identité de la boîte active, les identifiants ou le brouillon. Fermez le sélecteur avec Échap pour revenir au même endroit.
 
-- **Semel · .com.tr** ouvre [la boîte de l’équipe](https://webmail.semelsavunma.com.tr/). Le 1er janvier 2027, cette adresse et les deux adresses `mail.semelsavunma.com` et `mail.semelsavunma.com.tr` redirigent vers l’administration turque. Pour rester en français, ouvrez directement [Communication](https://semelsavunma.com/fr/admin/communication).
+- **Semel · .com.tr** ouvre [le raccourci webmail](https://webmail.semelsavunma.com.tr/). Le 1er janvier 2027, la version en ligne redirige encore vers l’administration turque. Au prochain déploiement, les raccourcis webmail et mail ouvriront la page Roundcube sans transmettre les paramètres du lien. Une passerelle d’équipe déjà approuvée reste prioritaire. Pour lire les boîtes du VDS sans dépendre de Roundcube, ouvrez directement [Communication](https://semelsavunma.com/fr/admin/communication).
 - **Gmail** et **Outlook** ouvrent le service choisi avec sa propre session. Vérifiez l’adresse d’envoi dans ce service. Ouvrir ce lien ne connecte aucune nouvelle boîte.
 - **Resend** est proposé lorsque l’intégration est configurée. Ce lien ouvre le suivi des envois.
 

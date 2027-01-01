@@ -291,7 +291,7 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
       </div>
       <section aria-labelledby="defense-parts-guide-title" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 id="defense-parts-guide-title" className="min-w-0 break-words text-lg font-semibold text-brand-navy">{copy.guideTitle}</h3>
+          <h3 id="defense-parts-guide-title" className="min-w-0 break-words text-lg font-semibold text-brand-navy">{guideOpen ? copy.guideTitle : copy.guideShow}</h3>
           <button type="button" aria-expanded={guideOpen} aria-controls="defense-parts-guide-body" onClick={() => setGuideOpen((value) => !value)}
             className="min-h-10 rounded-lg bg-blue-50 px-4 text-sm font-semibold text-brand hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft">
             {guideOpen ? copy.guideHide : copy.guideShow}

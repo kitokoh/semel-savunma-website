@@ -80,7 +80,6 @@ vi.mock("@/components/MediaPicker", () => ({ MediaPicker: () => null }));
 
 vi.mock("@/_core/trpc", () => ({
   trpc: {
-    useUtils: () => ({ commercialPrices: { list: { invalidate: vi.fn() } } }),
     products: {
       adminPaged: {
         useQuery: (input: unknown) => {

@@ -205,6 +205,6 @@ test("la présentation enregistrée garde exactement la forme de showcase.vehicl
   const html = render(display({ mode: "interactive", renderer: "studio" }));
   expect(html).toContain("data-save-vehicles");
   const source = readFileSync(resolve(process.cwd(), "client/src/pages/admin/cms/AdminHero.tsx"), "utf8");
-  expect(source).toContain("save.mutate(payload)");
+  expect(source).toContain("save.mutate({ ...payload, slots: cleanSlots })");
   expect(source).toMatch(/const payload: Display = \{/);
 });

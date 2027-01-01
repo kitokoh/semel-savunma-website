@@ -452,7 +452,7 @@ export default function AdminHero({ displayRaw, slotsRaw }: { displayRaw?: strin
       ...(display.renderer ? { renderer: display.renderer } : {}),
     };
     const cleanSlots = prune(slots);
-    save.mutate(Object.keys(cleanSlots).length === 0 ? payload : { ...payload, slots: cleanSlots });
+    save.mutate({ ...payload, slots: cleanSlots });
   }
 
   const modeLabel = (mode: Mode) => c[MODE_LABEL[mode]];

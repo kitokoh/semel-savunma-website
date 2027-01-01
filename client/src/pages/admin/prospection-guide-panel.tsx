@@ -26,14 +26,14 @@ export function ProspectionGuide({
 }) {
   const guide = prospectionGuide(locale);
   const preview = previewDemoImport();
-  const limit = demoDailyLimit(0, demoLimit, preview.kept);
+  const limit = demoDailyLimit(demoLimit, 50, preview.kept);
   const dropped = validateRows(DEMO_SHEET.rows, DEMO_MAPPING).issues;
 
   return (
     <section aria-labelledby="prospection-guide-title" className={cardClass}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 id="prospection-guide-title" className="text-sm font-semibold text-paper">{guide.title}</h3>
-        <button type="button" className={actionClass} aria-expanded={open} aria-controls="prospection-guide-body" onClick={onToggle}>
+        <h3 id="prospection-guide-title" className="text-sm font-semibold text-paper">{open ? guide.title : guide.toggleShow}</h3>
+        <button type="button" className={actionClass} aria-expanded={open} aria-controls={open ? "prospection-guide-body" : undefined} onClick={onToggle}>
           {open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
           {open ? guide.toggleHide : guide.toggleShow}
         </button>

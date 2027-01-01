@@ -51,7 +51,7 @@ test("le plafond quotidien dit ce qui part et ce qui attend", () => {
 
 test("le guide est masquable et ne révèle la démonstration qu’ouvert", () => {
   const closed = renderToStaticMarkup(<ProspectionGuide locale="fr" open={false} onToggle={() => {}} demoOpen={false} onDemoToggle={() => {}} demoLimit={0} onDemoLimit={() => {}} />);
-  expect(closed).toContain("Guide de la prospection");
+  expect(closed).toContain("Afficher le guide");
   expect(closed).toContain("Afficher le guide");
   expect(closed).toContain('aria-expanded="false"');
   expect(closed).not.toContain("prospection-guide-body");

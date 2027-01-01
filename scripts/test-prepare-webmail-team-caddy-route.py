@@ -47,7 +47,7 @@ class Assembly(unittest.TestCase):
         deployed = deployed_bytes()
         self.assertIn(b"mail.semelsavunma.com, mail.semelsavunma.com.tr {", deployed)
         self.assertIn(b"method GET HEAD\n    path /", deployed)
-        self.assertIn(b"redir @open_mail https://semelsavunma.com/tr/admin/mailbox 302\n", deployed)
+        self.assertIn(b"redir @open_mail https://webmail.semelsavunma.com/ 302\n", deployed)
         self.assertEqual(deployed.count(p.FALLBACK), 1)
         out = p.assemble(deployed, SOURCE, p.TOKEN)
         self.assertNotIn(p.FALLBACK, out)
@@ -118,7 +118,7 @@ class RecetteBB(unittest.TestCase):
             b"(mailbox_upload_limit) {",
             b"(order_file_access) {",
             b"193.111.76.178 {",
-            b"redir @open_mail https://semelsavunma.com/tr/admin/mailbox 302\n",
+            b"redir @open_mail https://webmail.semelsavunma.com/ 302\n",
         ):
             self.assertIn(block, out)
         tail = out[out.index(b"193.111.76.178 {"):]

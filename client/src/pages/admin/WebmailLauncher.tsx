@@ -3,12 +3,12 @@ import { ArrowUpRight, ExternalLink, Globe2, Inbox, Mail, Send, X } from "lucide
 import type { Locale } from "@/i18n/dictionary";
 
 const copy = {
-  fr: { open: "Webmails", title: "Ouvrir une messagerie", team: "Boîtes de l’équipe Semel", only: "Comptes .com uniquement", hint: "Ouverture dans un nouvel onglet. Vérifiez le compte expéditeur avant l’envoi.", close: "Fermer" },
-  en: { open: "Webmail", title: "Open a mailbox", team: "Semel team inboxes", only: ".com accounts only", hint: "Opens in a new tab. Check the sending account before sending.", close: "Close" },
-  tr: { open: "Web posta", title: "Posta kutusu aç", team: "Semel ekip posta kutuları", only: "Yalnızca .com hesapları", hint: "Yeni sekmede açılır. Göndermeden önce gönderici hesabını kontrol edin.", close: "Kapat" },
-  ar: { open: "بريد الويب", title: "فتح صندوق البريد", team: "بريد فريق Semel", only: "لحسابات ‎.com فقط", hint: "يفتح في علامة تبويب جديدة. تحقّق من حساب المرسل قبل الإرسال.", close: "إغلاق" },
-  ru: { open: "Веб-почта", title: "Открыть почту", team: "Почта команды Semel", only: "Только для аккаунтов .com", hint: "Откроется в новой вкладке. Перед отправкой проверьте адрес отправителя.", close: "Закрыть" },
-  uk: { open: "Вебпошта", title: "Відкрити пошту", team: "Скриньки команди Semel", only: "Лише для облікових записів .com", hint: "Відкриється в новій вкладці. Перед надсиланням перевірте адресу відправника.", close: "Закрити" },
+  fr: { open: "Webmails", title: "Ouvrir une messagerie", team: "Roundcube · Accès .com.tr à confirmer", only: "Comptes .com uniquement", hint: "Ouverture dans un nouvel onglet. Vérifiez le compte expéditeur avant l’envoi.", close: "Fermer" },
+  en: { open: "Webmail", title: "Open a mailbox", team: "Roundcube · .com.tr access unverified", only: ".com accounts only", hint: "Opens in a new tab. Check the sending account before sending.", close: "Close" },
+  tr: { open: "Web posta", title: "Posta kutusu aç", team: "Roundcube · .com.tr erişimi doğrulanmadı", only: "Yalnızca .com hesapları", hint: "Yeni sekmede açılır. Göndermeden önce gönderici hesabını kontrol edin.", close: "Kapat" },
+  ar: { open: "بريد الويب", title: "فتح صندوق البريد", team: "Roundcube · لم يتم التحقق من وصول ‎.com.tr", only: "لحسابات ‎.com فقط", hint: "يفتح في علامة تبويب جديدة. تحقّق من حساب المرسل قبل الإرسال.", close: "إغلاق" },
+  ru: { open: "Веб-почта", title: "Открыть почту", team: "Roundcube · Доступ .com.tr не подтверждён", only: "Только для аккаунтов .com", hint: "Откроется в новой вкладке. Перед отправкой проверьте адрес отправителя.", close: "Закрыть" },
+  uk: { open: "Вебпошта", title: "Відкрити пошту", team: "Roundcube · Доступ .com.tr не підтверджено", only: "Лише для облікових записів .com", hint: "Відкриється в новій вкладці. Перед надсиланням перевірте адресу відправника.", close: "Закрити" },
 } satisfies Record<Locale, Record<"open" | "title" | "team" | "only" | "hint" | "close", string>>;
 
 // Fixed destinations only. Never transfer the active identity, a message ID or a return URL.

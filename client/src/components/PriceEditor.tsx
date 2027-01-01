@@ -110,13 +110,13 @@ export function PriceProductPicker({
   // Requête différée : `enabled` reste faux tant que la saisie n'est pas
   // stabilisée. Une page bornée (8) à la fois, jamais tout le catalogue.
   const suggestions = trpc.commercialPrices.list.useQuery(
-    { term: queryTerm || undefined, limit: 8 },
+    { term: queryTerm || undefined },
     { enabled: open && queryTerm === debounced, staleTime: 15_000 },
   );
 
   const rows: PriceProduct[] = useMemo(() => {
     if (recentProducts?.length && !queryTerm) return recentProducts;
-    return (suggestions.data ?? []).map((row) => ({
+    return (suggestions.data ?? []).slice(0, 8).map((row) => ({
       id: row.productId,
       code: row.code,
       nsn: row.nsn,
@@ -248,7 +248,7 @@ export function PriceEditor({
       setAmbiguous("");
       setChosen("");
       if (!lockedProduct) setPicked(null);
-      setDraft((v) => EMPTY_DRAFT(today, lockedProduct?.code ?? ""));
+      setDraft(() => EMPTY_DRAFT(today, lockedProduct?.code ?? ""));
       void utils.commercialPrices.list.invalidate();
       onSaved?.();
     },

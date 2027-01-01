@@ -84,9 +84,10 @@ export const heroSlotSchema = z.strictObject({
 });
 export type HeroSlot = z.infer<typeof heroSlotSchema>;
 
+const optionalTile = heroSlotSchema.optional();
 const tilesShape = Object.fromEntries(
   HERO_TILES.map(t => [t.id, heroSlotSchema.optional()]),
-) as Record<HeroTile, typeof heroSlotSchema | undefined>;
+) as Record<HeroTile, typeof optionalTile>;
 
 export const heroSlotsSchema = z.strictObject({
   production: heroSlotSchema.optional(),
@@ -105,7 +106,7 @@ export function inheritedSlot(hero: Display, slot: "production" | HeroTile): { s
   if (slot === "production") {
     // Le bloc production porte le véhicule à la une : interactif quand le mode
     // interactif est actif, absent en mode classique.
-    return { showcase: hero.mode === "interactive", media: null };
+    return { showcase: hero.mode === "interactive" || hero.mode === "both", media: null };
   }
   return { showcase: hero.enabled.includes(slot), media: null };
 }
@@ -132,7 +133,7 @@ export function heroLayout(hero: Display, slots?: HeroSlots) {
     /** Le véhicule interactif remplace le premier Hero (la bannière disparaît). */
     replacesHero: production.showcase && hero.mode === "interactive",
     /** La bannière classique reste affichée. */
-    classic: hero.mode === "classic" || hero.mode === "stacked" || (hero.mode === "both" && !production.showcase),
+    classic: hero.mode !== "interactive" || !production.showcase,
     /** Un bouton permet d'ouvrir le véhicule depuis la bannière. */
     switchButton: hero.mode === "both" && production.showcase,
     /** Le bloc véhicule est repris plus bas dans la page. */

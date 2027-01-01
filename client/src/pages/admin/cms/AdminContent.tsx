@@ -74,12 +74,11 @@ const contentTabCopy = {
 } as const;
 
 export default function AdminContent() {
-  const { t, locale } = useI18n();
+  const { t, locale: interfaceLocale } = useI18n();
   const utils = trpc.useUtils();
   const [, navigate] = useLocation();
-  const search = useSearch();
-  const tab = resolveContentTab(search);
-  const tabCopy = contentTabCopy[locale] ?? contentTabCopy.en;
+  const tab = resolveContentTab(useSearch());
+  const tabCopy = contentTabCopy[interfaceLocale] ?? contentTabCopy.en;
 
   const [page, setPage] = useState<string>("home");
   const [section, setSection] = useState<string>("all");

@@ -71,7 +71,7 @@ export type DemoDailyLimit = Readonly<{
  * attendrait demain. Aucun envoi n'est déclenché par ce calcul.
  */
 export function demoDailyLimit(sentToday: number, dailyLimit: number, pending: number): DemoDailyLimit {
-  const limit = Math.max(1, Math.min(5000, Math.floor(dailyLimit) || 50));
+  const limit = Math.max(1, Math.min(5000, Number.isFinite(dailyLimit) ? Math.floor(dailyLimit) : 50));
   const used = Math.max(0, Math.floor(sentToday) || 0);
   const waiting = Math.max(0, Math.floor(pending) || 0);
   const room = Math.max(0, limit - used);

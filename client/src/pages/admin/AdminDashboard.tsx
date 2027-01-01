@@ -65,7 +65,7 @@ type NavGroup = {
 
 /** Les cinq familles qui restent à gauche. Administration et Contenu du site
  *  vivent dans le bandeau horizontal et le menu personnel. */
-type SidebarGroupKey = "adm.navCommunication" | "adm.navMain" | "adm.navProspecting" | "adm.navCatalog";
+
 
 const skipToPage = {
   tr: "Ana içeriğe geç",
@@ -224,15 +224,14 @@ export function isAdminNavSelection(event: Pick<MouseEvent, "defaultPrevented" |
     !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey;
 }
 
-const primaryGroups = new Set<SidebarGroupKey>();
+const primaryGroups = new Set<NavGroupKey>();
 
 export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();
   const [location] = useLocation();
   const navId = useId();
   const nav = useRef<HTMLElement>(null);
-  const [choices, setChoices] = useState<Partial<Record<SidebarGroupKey, boolean>>>({});
-  const { locale } = useI18n();
+  const [choices, setChoices] = useState<Partial<Record<NavGroupKey, boolean>>>({});
   const currentLabel = (key: TranslationKey) => getAdminLabelOverride(overrides, key) ?? t(key);
 
   useEffect(() => {
@@ -277,14 +276,12 @@ export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; o
     <nav ref={nav} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3" aria-label={t("adm.title")}>
       <ul className="mb-2 rounded-xl border border-white/10 bg-white/[0.04] p-1">{renderItem(DASHBOARD)}</ul>
       <div className="space-y-1.5">
-        {SIDEBAR_NAV_GROUPS.map((group) => {
+        {NAV_GROUPS.map((group) => {
           const labelId = navId + "-" + group.key;
           const listId = labelId + "-links";
           const active = group.items.some((item) => isAdminPageActive(location, item.href));
-          // Une famille = une destination : la première page autorisée. Les
-          // autres écrans restent dans les onglets de cette page.
-          const destination = adminGroupDestination(group, locale);
-          const open = choices[group.key as SidebarGroupKey] ?? primaryGroups.has(group.key as SidebarGroupKey);
+          const fixed = active || group.items.length === 1;
+          const open = fixed || (choices[group.key] ?? primaryGroups.has(group.key));
           const GroupIcon = group.icon;
           const heading = <><GroupIcon aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{currentLabel(group.key)}</span></>;
@@ -293,53 +290,20 @@ export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; o
             <section key={group.key} aria-labelledby={labelId}
               className={cn("rounded-xl border", active ? "border-brand-soft/30 bg-white/[0.05]" : "border-white/10")}>
               <h2 id={labelId}>
-                <button type="button" aria-expanded={open} aria-controls={listId}
-                  onClick={() => setChoices((previous) => ({ ...previous, [group.key]: !open }))}
-                  className={cn(headingClass, "rounded-lg text-white/85 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft")}>
-                  {heading}<ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-white/65", open && "rotate-180")} />
-                </button>
+                {fixed ? <span className={cn(headingClass, active ? "text-brand-soft" : "text-white/80")}>{heading}</span>
+                  : <button type="button" aria-expanded={open} aria-controls={listId}
+                      onClick={() => setChoices((previous) => ({ ...previous, [group.key]: !(previous[group.key] ?? primaryGroups.has(group.key)) }))}
+                      className={cn(headingClass, "rounded-lg text-white/85 hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-soft")}>
+                      {heading}<ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-white/65", open && "rotate-180")} />
+                    </button>}
               </h2>
               <ul id={listId} hidden={!open} className="space-y-0.5 px-1 pb-1">
-                {open && renderItem(destination)}
+                {open && group.items.map(renderItem)}
               </ul>
             </section>
           );
         })}
       </div>
-    </nav>
-  );
-}
-
-/** Bandeau horizontal de l'en-tête : Contenu du site et Administration.
- *  Le lien de la page courante porte `aria-current="page"`. */
-export function AdminTopNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
-  const { t } = useI18n();
-  const [location] = useLocation();
-  const currentLabel = (key: TranslationKey) => getAdminLabelOverride(overrides, key) ?? t(key);
-  const destinations = adminTopDestinations();
-  const activeGroup = TOP_NAV_GROUPS.find((group) => group.items.some((item) => isAdminPageActive(location, item.href)))?.key;
-  return (
-    <nav aria-label={t("adm.title")} className="hidden min-w-0 items-center gap-1 lg:flex">
-      {destinations.map((item) => {
-        const Icon = item.icon;
-        const active = item.groupKey === activeGroup;
-        return (
-          <Link key={item.href} href={item.href}
-            aria-current={active ? "page" : undefined}
-            onClick={onNavigate ? (event) => {
-              if (isAdminNavSelection(event)) onNavigate();
-            } : undefined}
-            className={cn(
-              "inline-flex min-h-10 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium leading-snug transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
-              active
-                ? "border-brand/40 bg-brand/10 font-semibold text-[#152541]"
-                : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-[#152541]",
-            )}>
-            <Icon className={cn("size-4 shrink-0", active ? "text-brand" : "text-slate-400")} strokeWidth={1.8} aria-hidden="true" />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{item.label ?? currentLabel(item.key)}</span>
-          </Link>
-        );
-      })}
     </nav>
   );
 }
@@ -467,7 +431,7 @@ export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = f
         {showAdminNav && <AdminNav overrides={overrides} />}
         {user && <div className="mt-auto border-t border-white/[0.08] p-4">
           <AdminAccountMenu key={user.id} user={user} onLogout={onLogout} onCookies={openCookiePreferences} onSecurity={openSecurity}
-            showAdminLinks={showAdminNav} onLeave={() => setDesktopNavOpen(true)} />
+            />
         </div>}
       </aside>
 

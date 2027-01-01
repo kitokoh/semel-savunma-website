@@ -120,7 +120,7 @@ vi.mock("react", async () => {
   return {
     ...actual,
     useState: (initial: unknown) => harness.useState(initial),
-    useEffect: (effect: () => void) => { try { effect(); } catch { /* effet sans DOM : ignoré */ } },
+    useEffect: (effect: () => void) => { const [mounted, setMounted] = harness.useState(false); if (!mounted) { (setMounted as (value: boolean) => void)(true); effect(); } },
     useRef: (value: unknown) => ({ current: value }),
     useMemo: (factory: () => unknown) => factory(),
     useCallback: (callback: unknown) => callback,
@@ -180,9 +180,10 @@ function field(nodes: HostNode[], label: string) {
     ?? nodes.find((node) => node.type === "input" && node.props.placeholder === label);
 }
 const pageText = (nodes: HostNode[]) => textOf(nodes);
-const htmlOf = (component: (props: unknown) => unknown) => renderToStaticMarkup(<>{component}</>);
+const htmlOf = (Component: (props: unknown) => unknown) => renderToStaticMarkup(<>{Component({}) as ReactNode}</>);
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   mock.locale = "fr";
   mock.user = { id: "fixture-admin", role: "admin" };
   mock.campaigns = [];
@@ -263,6 +264,8 @@ test("pièces : guide du choix de la source, masquable et traduit", () => {
 
 test("pièces : deux NSN égaux puis différents, mise en attente retrouvée", () => {
   let nodes = render(defensePage);
+  const storage = new Map<string, string>();
+  vi.stubGlobal("window", { localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k,v) } });
   const inputs = () => render(defensePage).filter((node) => node.type === "input");
   type(inputs()[0], "2530-01-412-7788");
   type(inputs()[1], "2530014127788");

@@ -61,7 +61,7 @@ const product = {
   active: true,
 };
 
-const emptyMutation = () => ({ isPending: false, mutate: vi.fn(), mutateAsync: vi.fn(async () => ({ id: product.id })) });
+function emptyMutation() { return { isPending: false, mutate: vi.fn(), mutateAsync: vi.fn(async () => ({ id: product.id })) }; }
 
 vi.mock("@/_core/trpc", () => ({
   trpc: {

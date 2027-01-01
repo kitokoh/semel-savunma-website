@@ -58,7 +58,7 @@ www.semelsavunma.com.tr, semelsavunma.com.tr {
     method GET HEAD
     path /
   }
-  redir @open_mail https://semelsavunma.com/tr/admin/mailbox 302
+  redir @open_mail https://webmail.semelsavunma.com/ 302
   respond 404
 }
 

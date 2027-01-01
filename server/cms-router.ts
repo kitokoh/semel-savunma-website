@@ -36,7 +36,7 @@ const localeEnum = z.enum(cms.LOCALES);
  * Entrée de `saveVehicleDisplay` : le schéma historique, plus les choix par
  * emplacement (bloc production, tuiles de plateforme) quand l'écran en envoie.
  */
-const heroInput = displaySchema.extend({ slots: heroSlotsSchema });
+const heroInput = displaySchema.extend({ slots: heroSlotsSchema.optional() });
 
 /**
  * Les choix par emplacement sont validés par le même schéma que le reste :
