@@ -656,6 +656,7 @@ export const ukStrings = {
   "cms.noMedia": "Файлів немає",
   "cms.settingsTitle": "Налаштування",
   "cms.settingsHint": "Змініть параметри сайту.",
+  "cms.heroSettingsLink": "Інтерактивна техніка та hero головної: Контент сайту → вкладка Hero",
   "cms.historyTitle": "Історія змін",
   "cms.historyHint": "Перегляньте попередні версії.",
   "cms.restore": "Відновити",

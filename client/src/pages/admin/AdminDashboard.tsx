@@ -158,6 +158,8 @@ export const ADMIN_LEGACY_REDIRECTS: Readonly<Record<string, string>> = {
   "/admin/messages": "/admin/communication?tab=channels",
   "/admin/mailbox": "/admin/communication",
   "/admin/connexions": "/admin/integrations?tab=login",
+  // Le véhicule interactif se règle désormais dans l'onglet « Hero » du contenu.
+  "/admin/reglages/vehicule": "/admin/contenu?tab=hero",
 };
 
 /** Cible d'une ancienne adresse admin, ou null si la route n'est pas redirigée. */
@@ -165,6 +167,7 @@ export function adminLegacyRedirect(location: string): string | null {
   const path = (location.split(/[?#]/, 1)[0] ?? "").replace(/\/+$/, "") || "/";
   if (!Object.hasOwn(ADMIN_LEGACY_REDIRECTS, path)) return null;
   if (path === "/admin/connexions") return ADMIN_LEGACY_REDIRECTS[path]!;
+  if (path === "/admin/reglages/vehicule") return ADMIN_LEGACY_REDIRECTS[path]!;
   const search = location.split("#", 1)[0]?.split("?", 2)[1] ?? "";
   return legacyCommunicationHref(path, search);
 }

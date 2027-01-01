@@ -281,4 +281,75 @@ describe("vehicle showcase", () => {
         {id:ADMIN.id,email:ADMIN.email});
     } finally { vi.unstubAllEnvs(); }
   });
+
+  // ── Lot DN · Hero : choix par emplacement ────────────────────────────────
+  it("exposes les choix par emplacement avec la présentation publique", async () => {
+    const slots = {
+      production: { showcase: true },
+      tiles: { m113: { showcase: true }, m60: { media: { kind: "image", url: "/images/exemple.jpg" } } },
+    };
+    const row = { key: "showcase.vehicles", group: "showcase", value: JSON.stringify(config), label: "View", kind: "text" };
+    const slotsRow = { ...row, key: "showcase.hero.slots", value: JSON.stringify(slots) };
+    mocks.listSettings.mockResolvedValueOnce([row, slotsRow, { ...row, key: "private" }]);
+    expect(await makeCaller().cms.publicSettings()).toEqual({
+      [row.key]: JSON.stringify(config),
+      "showcase.hero.slots": JSON.stringify(slots),
+    });
+    // Une valeur de médias abîmée retombe sur « aucun choix » sans casser la page.
+    mocks.listSettings.mockResolvedValueOnce([row, { ...slotsRow, value: "bad json" }]);
+    expect(await makeCaller().cms.publicSettings()).toEqual({
+      [row.key]: JSON.stringify(config),
+      "showcase.hero.slots": "{}",
+    });
+  });
+
+  it("enregistre les choix par emplacement sous leur propre clé, et seulement s'ils sont envoyés", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    try {
+      vi.stubEnv("SUPER_ADMIN_ID", ADMIN.id);
+      const slots = { production: { showcase: true }, tiles: { m88: { showcase: true } } };
+      await caller.cms.saveVehicleDisplay({ ...config, slots });
+      expect(saveSettings).toHaveBeenLastCalledWith([
+        { key: "showcase.vehicles", value: JSON.stringify(config), group: "showcase", kind: "text" },
+        { key: "showcase.hero.slots", value: JSON.stringify(slots), group: "showcase", kind: "text" },
+      ], { id: ADMIN.id, email: ADMIN.email });
+      // Sans `slots`, la présentation seule est écrite : aucune ligne ajoutée.
+      await caller.cms.saveVehicleDisplay(config);
+      expect(saveSettings).toHaveBeenLastCalledWith([
+        { key: "showcase.vehicles", value: JSON.stringify(config), group: "showcase", kind: "text" },
+      ], { id: ADMIN.id, email: ADMIN.email });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("refuse une adresse de média exécutable et une clé d'emplacement inconnue", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    try {
+      vi.stubEnv("SUPER_ADMIN_ID", ADMIN.id);
+      await expect(caller.cms.saveVehicleDisplay({
+        ...config,
+        slots: { tiles: { m113: { media: { kind: "image", url: "javascript:alert(1)" } } } },
+      })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.cms.saveVehicleDisplay({
+        ...config,
+        slots: { tiles: { inconnu: { showcase: true } } } as never,
+      })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      // Et la clé des emplacements n'est pas modifiable par le réglage brut.
+      await expect(caller.cms.saveSettings({ items: [{ key: "showcase.hero.slots", value: "{}" }] }))
+        .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("réserve les choix par emplacement au super administrateur", async () => {
+    const slots = { tiles: { m113: { showcase: true } } };
+    try {
+      vi.stubEnv("SUPER_ADMIN_ID", "another");
+      await expect(makeCaller({ user: ADMIN }).cms.saveVehicleDisplay({ ...config, slots }))
+        .rejects.toMatchObject({ code: "FORBIDDEN" });
+      vi.stubEnv("SUPER_ADMIN_ID", ADMIN.id);
+      await expect(makeCaller({ user: USER }).cms.saveVehicleDisplay({ ...config, slots }))
+        .rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(makeCaller().cms.saveVehicleDisplay({ ...config, slots }))
+        .rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    } finally { vi.unstubAllEnvs(); }
+  });
 });

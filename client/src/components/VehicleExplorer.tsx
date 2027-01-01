@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { pickLocalized, useI18n } from "@/i18n/I18nProvider";
-import { DISPLAY_KEY, parseDisplay, VEHICLES, type Vehicle } from "@shared/vehicle-display";
+import { DISPLAY_KEY, HERO_SLOTS_KEY, heroTiles, parseDisplay, parseSlots, VEHICLES, type Vehicle } from "@shared/vehicle-display";
 import { ProductVisual } from "./ProductVisual";
 
 const copy = {
@@ -16,8 +16,12 @@ const copy = {
 export function useVehicleDisplay() {
   const { settings, locale } = useI18n();
   const config = parseDisplay(settings?.[DISPLAY_KEY]);
-  return { config, labels: copy[locale] ?? copy.en,
-    enabled: VEHICLES.filter(v => config.enabled.includes(v.id)),
+  // Choix par emplacement (facultatif) : une tuile de plateforme peut montrer
+  // ou masquer son véhicule indépendamment des autres et du mode général.
+  const slots = parseSlots(settings?.[HERO_SLOTS_KEY]);
+  const tiles = heroTiles(config, slots);
+  return { config, slots, tiles, labels: copy[locale] ?? copy.en,
+    enabled: VEHICLES.filter(v => tiles.some(t => t.id === v.id && t.showcase)),
     featured: VEHICLES.find(v => v.id === config.featured) ?? VEHICLES[0] };
 }
 

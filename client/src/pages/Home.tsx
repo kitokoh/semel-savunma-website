@@ -4,7 +4,7 @@ import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "@/components/ui-kit";
 import { VehicleExplorer, useVehicleDisplay } from "@/components/VehicleExplorer";
-import { VEHICLES } from "@shared/vehicle-display";
+import { VEHICLES, heroLayout } from "@shared/vehicle-display";
 import { ProductVisual } from "@/components/ProductVisual";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,11 @@ export default function Home() {
   // une plateforme filtre les références mises en avant, au lieu de le renvoyer
   // vers le catalogue entier. Le catalogue reste la destination complète.
   const [platform, setPlatform] = useState<string | null>(null);
-  const { config, enabled, labels, featured: heroModel } = useVehicleDisplay();
+  const { config, slots, tiles, enabled, labels, featured: heroModel } = useVehicleDisplay();
+  // Même décision que l'aperçu de l'écran d'administration : 3D seule remplace
+  // le premier Hero, Classique restitue la bannière d'origine, et chaque tuile
+  // de plateforme garde son propre choix.
+  const hero = heroLayout(config, slots);
   const [showDiagram, setShowDiagram] = useState(false);
   const heroSwitch = useRef<HTMLButtonElement>(null);
   const switching = useRef(false);
@@ -64,11 +68,20 @@ export default function Home() {
   return (
     <main>
       {/* ── HERO ── */}
-      {config.mode === "interactive" || (config.mode === "both" && showDiagram) ?
-        <VehicleExplorer key={heroModel.id} hero vehicle={heroModel} switchRef={heroSwitch} onClose={config.mode==="both"?()=>switchHero(false):undefined}/> :
+      {(hero.explorer && (config.mode === "interactive" || showDiagram)) ?
+        <VehicleExplorer key={heroModel.id} hero vehicle={heroModel} switchRef={heroSwitch} onClose={hero.switchButton?()=>switchHero(false):undefined}/> :
       <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
         <div className="absolute inset-0" aria-hidden="true">
-          <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
+          {/* Média propre à l'emplacement « production » : il remplace les visuels d'origine quand il est choisi. */}
+          {hero.media ? (
+            hero.media.kind === "video" ? (
+              <video src={hero.media.url} poster={hero.media.poster} muted loop autoPlay playsInline className="absolute inset-0 h-full w-full object-cover" />
+            ) : (
+              <img src={hero.media.url} alt={hero.media.alt ?? ""} fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
+            )
+          ) : (
+            <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
+          )}
           <img src="/images/hero-m113.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
           <img src="/images/hero-vehicle.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
           <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
@@ -88,7 +101,7 @@ export default function Home() {
             </h1>
             <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
             <div className="hero-rise hero-rise--four mt-8 flex flex-col flex-wrap gap-3 sm:flex-row md:mt-10">
-              {config.mode === "both" && <button type="button" data-open-hero ref={heroSwitch} onClick={()=>switchHero(true)}
+              {hero.switchButton && <button type="button" data-open-hero ref={heroSwitch} onClick={()=>switchHero(true)}
                 className="btn btn--primary">{labels[0]} · {heroModel.name} +</button>}
               <Link href="/urunler" className="btn btn--primary">
                 {t("hero.cta1")} <span className="arw">→</span>
@@ -131,7 +144,7 @@ export default function Home() {
         </div>
       </section>}
 
-      {config.mode === "stacked" && (
+      {hero.stacked && (
         <div id="vehicle-focus" className="scroll-mt-24 border-b border-hairline">
           <VehicleExplorer key={heroModel.id} vehicle={heroModel}/>
         </div>
@@ -271,13 +284,19 @@ export default function Home() {
           </Reveal>
 
           <div className="grid gap-px bg-paper/12 sm:grid-cols-2 lg:grid-cols-3">
-            {PLATFORMS.map((p, i) => (
+            {PLATFORMS.map((p, i) => {
+              // Chaque tuile suit son propre emplacement : `showcase` décide du
+              // véhicule interactif, `media` remplace le visuel par défaut.
+              const tile = tiles.find((entry) => entry.name === p.name);
+              const tileShowcase = tile?.showcase ?? false;
+              const tileMedia = tile?.media ?? null;
+              return (
               <Reveal key={p.name} delay={i * 50}>
                 <button
                   type="button"
                   onClick={() => {
                     setPlatform(platform === p.name ? null : p.name);
-                    if (platform !== p.name && enabled.some(v=>v.name===p.name)) {
+                    if (platform !== p.name && tileShowcase) {
                       requestAnimationFrame(()=>document.getElementById("vehicle-explorer")?.scrollIntoView({block:"start"}));
                       return;
                     }
@@ -291,13 +310,26 @@ export default function Home() {
                     platform === p.name && "ring-2 ring-brand ring-inset",
                   )}
                 >
-                  <img
-                    src={p.img}
-                    alt=""
-                    aria-hidden="true"
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700 group-hover:scale-105 group-hover:opacity-45"
-                  />
+                  {tileMedia && tileMedia.kind === "video" ? (
+                    <video
+                      src={tileMedia.url}
+                      poster={tileMedia.poster}
+                      muted
+                      loop
+                      autoPlay
+                      playsInline
+                      aria-hidden="true"
+                      className="absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700 group-hover:scale-105 group-hover:opacity-45"
+                    />
+                  ) : (
+                    <img
+                      src={tileMedia?.url ?? p.img}
+                      alt={tileMedia?.alt ?? ""}
+                      aria-hidden="true"
+                      loading="lazy"
+                      className="absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700 group-hover:scale-105 group-hover:opacity-45"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
                   <div className="relative">
                     <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brand">{t(p.tag)}</span>
@@ -305,12 +337,13 @@ export default function Home() {
                     <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
                   </div>
                   <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">
-                    {enabled.some(v=>v.name===p.name) && <span className="me-1 rounded bg-ink/85 px-2 py-1 text-xs text-cyan-200">{labels[0]}</span>}
+                    {tileShowcase && <span className="me-1 rounded bg-ink/85 px-2 py-1 text-xs text-cyan-200">{labels[0]}</span>}
                     {platform === p.name ? "✓" : "↗"}
                   </span>
                 </button>
               </Reveal>
-            ))}
+              );
+            })}
           </div>
 
           {interactive && <div id="vehicle-explorer" className="mt-4 scroll-mt-24">

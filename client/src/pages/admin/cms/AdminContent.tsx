@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import { trpc } from "@/_core/trpc";
+import { DISPLAY_KEY, HERO_SLOTS_KEY } from "@shared/vehicle-display";
+import AdminHero from "./AdminHero";
 import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALES, LOCALE_META, DICTIONARIES, type Locale } from "@/i18n/dictionary";
 import { CONTENT_MANIFEST } from "@/i18n/content-manifest";
@@ -49,9 +52,34 @@ const SECTION_LABELS: Record<string, string> = {
   home: "Accueil",
 };
 
+/**
+ * Deux onglets dans « Contenu du site » : les textes (comportement historique)
+ * et le hero de l'accueil, où se règle désormais le véhicule interactif.
+ */
+export type ContentTab = "textes" | "hero";
+export const CONTENT_TABS: readonly ContentTab[] = ["textes", "hero"];
+
+export function resolveContentTab(search: string): ContentTab {
+  const tab = new URLSearchParams(search).get("tab");
+  return tab === "hero" ? "hero" : "textes";
+}
+
+const contentTabCopy = {
+  fr: { label: "Sections du contenu", textes: "Textes du site", hero: "Hero" },
+  en: { label: "Content sections", textes: "Site texts", hero: "Hero" },
+  tr: { label: "İçerik bölümleri", textes: "Site metinleri", hero: "Hero" },
+  ar: { label: "أقسام المحتوى", textes: "نصوص الموقع", hero: "Hero" },
+  ru: { label: "Разделы контента", textes: "Тексты сайта", hero: "Hero" },
+  uk: { label: "Розділи контенту", textes: "Тексти сайту", hero: "Hero" },
+} as const;
+
 export default function AdminContent() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const utils = trpc.useUtils();
+  const [, navigate] = useLocation();
+  const search = useSearch();
+  const tab = resolveContentTab(search);
+  const tabCopy = contentTabCopy[locale] ?? contentTabCopy.en;
 
   const [page, setPage] = useState<string>("home");
   const [section, setSection] = useState<string>("all");
@@ -64,6 +92,11 @@ export default function AdminContent() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const rows = trpc.cms.adminContent.useQuery({ pageSlug: page });
+  // L'onglet Hero lit la présentation enregistrée du véhicule ; il ne s'affiche
+  // que là, mais la requête est mise en cache par tRPC d'un onglet à l'autre.
+  const heroSettings = trpc.cms.adminSettings.useQuery(undefined, { enabled: tab === "hero" });
+  const heroDisplay = heroSettings.data?.find((row) => row.key === DISPLAY_KEY)?.value;
+  const heroSlots = heroSettings.data?.find((row) => row.key === HERO_SLOTS_KEY)?.value;
   const save = trpc.cms.saveContent.useMutation({
     onSuccess: (r) => {
       setMsg({ ok: true, text: `${t("cms.saved")} (${r.changed})` });
@@ -147,31 +180,79 @@ export default function AdminContent() {
           <p className="mt-1 max-w-2xl text-sm text-paper/50">{t("cms.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setAllLocales((v) => !v)}
-            aria-pressed={allLocales}
-            className={cn(
-              "border px-2.5 py-1.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
-              allLocales ? "border-brand bg-brand text-white" : "border-paper/25 text-paper/70 hover:text-paper",
-            )}
-          >
-            {allLocales ? t("cms.singleLocale") : t("cms.allLocales")}
-          </button>
-          <a href="/" target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm text-paper">
-            {t("cms.preview")}
-          </a>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={dirtyCount === 0 || save.isPending}
-            className="btn btn--primary btn--sm disabled:opacity-40"
-          >
-            {save.isPending ? t("cms.saving") : t("cms.save")}
-            {dirtyCount > 0 && <span className="ms-2 font-mono text-[0.625rem]">({dirtyCount})</span>}
-          </button>
+          {tab === "textes" && (
+            <>
+              <button
+                type="button"
+                onClick={() => setAllLocales((v) => !v)}
+                aria-pressed={allLocales}
+                className={cn(
+                  "border px-2.5 py-1.5 font-mono text-[0.625rem] uppercase tracking-[0.08em] transition-colors",
+                  allLocales ? "border-brand bg-brand text-white" : "border-paper/25 text-paper/70 hover:text-paper",
+                )}
+              >
+                {allLocales ? t("cms.singleLocale") : t("cms.allLocales")}
+              </button>
+              <a href="/" target="_blank" rel="noreferrer" className="btn btn--ghost btn--sm text-paper">
+                {t("cms.preview")}
+              </a>
+              <button
+                type="button"
+                onClick={onSave}
+                disabled={dirtyCount === 0 || save.isPending}
+                className="btn btn--primary btn--sm disabled:opacity-40"
+              >
+                {save.isPending ? t("cms.saving") : t("cms.save")}
+                {dirtyCount > 0 && <span className="ms-2 font-mono text-[0.625rem]">({dirtyCount})</span>}
+              </button>
+            </>
+          )}
         </div>
       </div>
+
+      {/* Onglets du contenu : textes du site, puis hero de l'accueil. */}
+      <nav aria-label={tabCopy.label} className="mb-4 border-b border-paper/15">
+        <ul className="flex flex-wrap gap-1">
+          {CONTENT_TABS.map((id) => {
+            const active = id === tab;
+            return (
+              <li key={id}>
+                <Link
+                  href={id === "hero" ? "/admin/contenu?tab=hero" : "/admin/contenu"}
+                  aria-current={active ? "page" : undefined}
+                  onClick={(e) => { e.preventDefault(); navigate(id === "hero" ? "/admin/contenu?tab=hero" : "/admin/contenu"); }}
+                  className={cn(
+                    "-mb-px inline-flex min-h-10 items-center rounded-t border-b-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2",
+                    active
+                      ? "border-brand text-paper"
+                      : "border-transparent text-paper/60 hover:text-paper",
+                  )}
+                >
+                  {tabCopy[id]}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {tab === "hero" && (
+        <div role="tabpanel" id="content-panel-hero" aria-labelledby="content-tab-hero">
+          {heroSettings.isLoading && <Spinner label={t("adm.loading")} />}
+          {heroSettings.isError && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-red-200">
+              <span>{t("cms.loadError")}</span>
+              <button type="button" onClick={() => void heroSettings.refetch()} className="btn btn--ghost btn--sm text-paper">
+                {t("adm.retry")}
+              </button>
+            </div>
+          )}
+          {heroSettings.isSuccess && <AdminHero displayRaw={heroDisplay} slotsRaw={heroSlots} />}
+        </div>
+      )}
+
+      {tab === "textes" && (
+      <>
 
       {msg && (
         <p
@@ -420,6 +501,8 @@ export default function AdminContent() {
             </button>
           </div>
         </div>
+      )}
+      </>
       )}
     </AdminShell>
   );
