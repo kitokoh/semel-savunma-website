@@ -109,6 +109,118 @@ class _OrderFlowScreenState extends State<OrderFlowScreen> {
     });
   }
 
+  Future<void> _showProductDetails(Map<String, dynamic> product) async {
+    final language = Localizations.localeOf(context).languageCode;
+    final suffix = language[0].toUpperCase() + language.substring(1);
+    final name = _productName(product, language);
+    final imageKey = product['imageKey']?.toString().trim();
+    final description = product['spec$suffix']?.toString().trim();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        final s = AppStrings.of(sheetContext);
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .86,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s['productDetails'],
+                        style: const TextStyle(
+                          color: _navy,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: s['close'],
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                if (imageKey != null && imageKey.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.network(
+                      widget.api.absoluteUrl(imageKey),
+                      width: double.infinity,
+                      height: 190,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => _productImageFallback(),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _ProductDetailLine(
+                  label: s['productCode'],
+                  value: product['code'],
+                ),
+                _ProductDetailLine(label: s['nsn'], value: product['nsn']),
+                _ProductDetailLine(
+                  label: s['partNumber'],
+                  value: product['partNumber'],
+                ),
+                _ProductDetailLine(
+                  label: s['platform'],
+                  value: product['platform'],
+                ),
+                if (description != null && description.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    s['productDescription'],
+                    style: const TextStyle(color: _muted, fontSize: 12),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    description,
+                    style: const TextStyle(color: _ink, height: 1.4),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _productImageFallback({double width = 320, double height = 190}) =>
+      SizedBox(
+        width: width,
+        height: height,
+        child: Container(
+          alignment: Alignment.center,
+          color: const Color(0xFFF2F5F8),
+          child: Icon(
+            Icons.precision_manufacturing_outlined,
+            size: width < 80 ? 24 : 48,
+            color: _muted,
+          ),
+        ),
+      );
+
   bool get _quantitiesValid => cart.keys.every((id) {
     final q = int.tryParse(quantities[id]?.text ?? '') ?? 0;
     return q >= 1 && q <= 9999;
@@ -217,9 +329,26 @@ class _OrderFlowScreenState extends State<OrderFlowScreen> {
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               onTap: () => _toggle(p),
-              leading: Icon(
-                selected ? Icons.check_circle : Icons.add_circle_outline,
-                color: _blue,
+              leading: p['imageKey']?.toString().trim().isNotEmpty == true
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        widget.api.absoluteUrl(p['imageKey'].toString()),
+                        width: 54,
+                        height: 54,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            _productImageFallback(width: 54, height: 54),
+                      ),
+                    )
+                  : Icon(
+                      selected ? Icons.check_circle : Icons.add_circle_outline,
+                      color: _blue,
+                    ),
+              trailing: IconButton(
+                tooltip: s['details'],
+                onPressed: () => _showProductDetails(p),
+                icon: const Icon(Icons.info_outline),
               ),
               title: Text(
                 '${p['code']} · ${_productName(p, Localizations.localeOf(context).languageCode)}',
@@ -292,9 +421,7 @@ class _OrderFlowScreenState extends State<OrderFlowScreen> {
         ),
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: _quantitiesValid
-              ? () => setState(() => step = 2)
-              : null,
+          onPressed: _quantitiesValid ? () => setState(() => step = 2) : null,
           style: FilledButton.styleFrom(
             backgroundColor: _navy,
             minimumSize: const Size.fromHeight(52),
@@ -424,6 +551,40 @@ class _OrderFlowScreenState extends State<OrderFlowScreen> {
   }
 }
 
+class _ProductDetailLine extends StatelessWidget {
+  const _ProductDetailLine({required this.label, required this.value});
+
+  final String label;
+  final dynamic value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = value?.toString().trim() ?? '';
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 118,
+            child: Text(
+              label,
+              style: const TextStyle(color: _muted, fontSize: 12),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: _ink, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StepBar extends StatelessWidget {
   const _StepBar({required this.step, required this.titles});
 
@@ -504,9 +665,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         input: {'id': widget.orderId},
       );
       if (mounted) {
-        setState(
-          () => detail = Map<String, dynamic>.from(result as Map),
-        );
+        setState(() => detail = Map<String, dynamic>.from(result as Map));
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -692,6 +851,7 @@ class _CustomerOrderTrackingScreenState
       final key = 'trade_$name';
       return s[key] == key ? s[name] : s[key];
     }
+
     final items = (current?['items'] as List? ?? const [])
         .whereType<Map>()
         .map((v) => Map<String, dynamic>.from(v))
@@ -756,7 +916,9 @@ class _CustomerOrderTrackingScreenState
                   child: ListTile(
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text('${item['productCode'] ?? item['code'] ?? ''}'),
-                    subtitle: Text('${item['productName'] ?? item['name'] ?? ''}'),
+                    subtitle: Text(
+                      '${item['productName'] ?? item['name'] ?? ''}',
+                    ),
                     trailing: Text(
                       '× ${item['quantity'] ?? ''}',
                       style: const TextStyle(fontWeight: FontWeight.w700),

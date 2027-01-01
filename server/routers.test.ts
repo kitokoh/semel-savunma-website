@@ -217,11 +217,13 @@ describe("activity journal IP", () => {
         .auth.login({ email: "fixture@example.invalid", password: "fixture-password" });
       expect(db.recordUserActivity).toHaveBeenLastCalledWith({
         event: "login", userId: "admin-1", email: "fixture@example.invalid", ip: null,
+        method: "password", userAgent: null,
       });
       await makeCaller({ c: request("192.0.2.2") as never, db: {} as never, user: null })
         .auth.login({ email: "fixture@example.invalid", password: "fixture-password" });
       expect(db.recordUserActivity).toHaveBeenLastCalledWith({
         event: "login", userId: "admin-1", email: "fixture@example.invalid", ip: "198.51.100.7",
+        method: "password", userAgent: null,
       });
     } finally {
       if (previous === undefined) delete process.env.SEMEL_LOGIN_AUDIT_TRUSTED_PROXY_PEER;

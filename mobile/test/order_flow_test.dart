@@ -18,7 +18,17 @@ class OrderApi extends StockApi {
     switch (path) {
       case 'products.search':
         return [
-          {'id': 'p1', 'code': 'REF-01', 'nameFr': 'Pièce A'},
+          {
+            'id': 'p1',
+            'code': 'REF-01',
+            'nameFr': 'Pièce A',
+            'imageKey': '/images/products/ref-01.jpg',
+            'nsn': '5945-00-768-7083',
+            'partNumber': 'REF-A-01',
+            'platform': 'M113',
+            'specEn': 'Replacement seal for the hydraulic assembly.',
+            'specFr': 'Joint de remplacement pour assemblage hydraulique.',
+          },
           {'id': 'p2', 'code': 'REF-02', 'nameFr': 'Pièce B'},
         ];
       case 'orders.create':
@@ -48,9 +58,7 @@ class OrderApi extends StockApi {
 
 void main() {
   Future<void> open(WidgetTester tester, OrderApi api) async {
-    await tester.pumpWidget(
-      MaterialApp(home: OrderFlowScreen(api: api)),
-    );
+    await tester.pumpWidget(MaterialApp(home: OrderFlowScreen(api: api)));
     await tester.pumpAndSettle();
   }
 
@@ -95,10 +103,10 @@ void main() {
     expect(api.submitted, isNotNull);
     final items = api.submitted!['items'] as List;
     expect(items.length, 2);
-    expect(
-      items.map((e) => '${e['productId']}:${e['quantity']}').toSet(),
-      {'p1:3', 'p2:5'},
-    );
+    expect(items.map((e) => '${e['productId']}:${e['quantity']}').toSet(), {
+      'p1:3',
+      'p2:5',
+    });
     expect(api.submitted!['customerNote'], 'Livraison urgente');
 
     // Étape 4 : confirmation avec la référence.
@@ -128,35 +136,59 @@ void main() {
     expect(api.createCalls, 0);
   });
 
-  testWidgets('un échec serveur laisse le récapitulatif ouvert et réessayable', (
-    tester,
-  ) async {
-    final api = OrderApi()..failure = Exception('réseau');
-    await open(tester, api);
+  testWidgets(
+    'the client can open a product sheet with photo and identifiers',
+    (tester) async {
+      final api = OrderApi();
+      await open(tester, api);
+      await tester.enterText(find.byType(TextField).first, 'REF');
+      await tester.tap(find.byIcon(Icons.search).last);
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).first, 'REF');
-    await tester.tap(find.byIcon(Icons.search).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('REF-01'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Suivant'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Vérifier'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Confirmer'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.info_outline).first);
+      await tester.pump();
+      expect(find.text('Détails du produit'), findsOneWidget);
+      expect(find.text('5945-00-768-7083'), findsOneWidget);
+      expect(find.text('REF-A-01'), findsOneWidget);
+      expect(find.text('M113'), findsOneWidget);
+      expect(
+        find.textContaining('Replacement seal for the hydraulic'),
+        findsOneWidget,
+      );
+      expect(find.byType(Image), findsWidgets);
+    },
+  );
 
-    expect(api.createCalls, 1);
-    expect(find.textContaining('réseau'), findsOneWidget);
-    expect(find.text('CMD-2026-001'), findsNothing);
+  testWidgets(
+    'un échec serveur laisse le récapitulatif ouvert et réessayable',
+    (tester) async {
+      final api = OrderApi()..failure = Exception('réseau');
+      await open(tester, api);
 
-    // Le bouton reste actif : un second essai doit partir.
-    api.failure = null;
-    await tester.tap(find.textContaining('Confirmer'));
-    await tester.pumpAndSettle();
-    expect(api.createCalls, 2);
-    expect(find.text('CMD-2026-001'), findsOneWidget);
-  });
+      await tester.enterText(find.byType(TextField).first, 'REF');
+      await tester.tap(find.byIcon(Icons.search).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('REF-01'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Suivant'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Vérifier'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Confirmer'));
+      await tester.pumpAndSettle();
+
+      expect(api.createCalls, 1);
+      expect(find.textContaining('réseau'), findsOneWidget);
+      expect(find.text('CMD-2026-001'), findsNothing);
+
+      // Le bouton reste actif : un second essai doit partir.
+      api.failure = null;
+      await tester.tap(find.textContaining('Confirmer'));
+      await tester.pumpAndSettle();
+      expect(api.createCalls, 2);
+      expect(find.text('CMD-2026-001'), findsOneWidget);
+    },
+  );
 
   testWidgets('le suivi affiche la chronologie de la commande', (tester) async {
     final api = OrderApi();
