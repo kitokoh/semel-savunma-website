@@ -125,6 +125,10 @@ vi.mock("@/_core/trpc", () => ({
       update: { useMutation: mock.emptyMutation },
       exportXlsx: { useMutation: mock.emptyMutation },
     },
+    // Le sélecteur de l'éditeur de tarif cherche dans le catalogue (#160).
+    priceSearch: {
+      search: { useQuery: () => ({ data: [], isLoading: false, isError: false }) },
+    },
     // L'éditeur de tarif partagé (`PriceEditor`) passe par `useUtils` pour
     // invalider la liste après un enregistrement.
     useUtils: () => ({ commercialPrices: { list: { invalidate: vi.fn() } } }),

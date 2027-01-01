@@ -12,8 +12,9 @@ import { priceReferenceLabel, priceSearchTerm } from "../../../shared/price-term
  *
  * Aucune donnée de prix n'est chargée ici : les produits proposés sont des
  * fiches de catalogue (vignette, code, NSN, P/N, désignation), lues par pages
- * bornées depuis `commercialPrices.list` ou depuis les lignes du catalogue
- * déjà affichées. La recherche est différée de 300 ms.
+ * bornées depuis `priceSearch.search` — qui cherche dans le catalogue et
+ * propose donc aussi une pièce jamais tarifée — ou depuis les lignes du
+ * catalogue déjà affichées. La recherche est différée de 300 ms.
  */
 
 export type PriceCurrency = "EUR" | "TRY" | "USD" | "GBP";
@@ -108,8 +109,10 @@ export function PriceProductPicker({
 
   const queryTerm = priceSearchTerm(debounced);
   // Requête différée : `enabled` reste faux tant que la saisie n'est pas
-  // stabilisée. Une page bornée (8) à la fois, jamais tout le catalogue.
-  const suggestions = trpc.commercialPrices.list.useQuery(
+  // stabilisée. `priceSearch` cherche dans les fiches du catalogue (code, code
+  // stock, NSN, P/N, désignation) et non dans les tarifs existants : une pièce
+  // jamais tarifée est donc proposée. Le serveur borne à 8 lignes.
+  const suggestions = trpc.priceSearch.search.useQuery(
     { term: queryTerm || undefined },
     { enabled: open && queryTerm === debounced, staleTime: 15_000 },
   );
@@ -117,13 +120,14 @@ export function PriceProductPicker({
   const rows: PriceProduct[] = useMemo(() => {
     if (recentProducts?.length && !queryTerm) return recentProducts;
     return (suggestions.data ?? []).slice(0, 8).map((row) => ({
-      id: row.productId,
+      id: row.id,
       code: row.code,
       nsn: row.nsn,
       partNumber: row.partNumber,
       name: row.name,
-      imageKey: (row as { imageKey?: string | null }).imageKey ?? null,
-      active: true,
+      imageKey: row.imageKey ?? null,
+      category: row.category ?? null,
+      active: row.active ?? true,
     }));
   }, [queryTerm, recentProducts, suggestions.data]);
 

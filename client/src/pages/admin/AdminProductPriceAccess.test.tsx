@@ -83,6 +83,9 @@ vi.mock("@/_core/trpc", () => ({
       update: { useMutation: emptyMutation },
       exportXlsx: { useMutation: emptyMutation },
     },
+    priceSearch: {
+      search: { useQuery: (input: unknown) => { mock.priceQueries.push(input); return { data: [], isLoading: false, isError: false }; } },
+    },
   },
 }));
 
