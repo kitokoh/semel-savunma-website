@@ -4,25 +4,17 @@ import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "@/components/ui-kit";
 import { VehicleExplorer, useVehicleDisplay } from "@/components/VehicleExplorer";
-import { VEHICLES } from "@shared/vehicle-display";
 import { ProductVisual } from "@/components/ProductVisual";
 import { cn } from "@/lib/utils";
-
-const PLATFORMS = [
-  { name: "M113", tag: "plat.tracked" as const, sub: "M113 A1 / A2 / A3 · M577 · M901", img: "/images/hero-m113.jpg" },
-  { name: "M60 / M48", tag: "plat.mbt" as const, sub: "M60 · M48A5 · MOLF", img: "/images/tank.jpg" },
-  { name: "M88", tag: "plat.recovery" as const, sub: "M88A1 / M88A2", img: "/images/recovery-m88.jpg" },
-  { name: "HMMWV", tag: "plat.light" as const, sub: "HMMWV / HUMVEE · M1117", img: "/images/hmmwv.jpg" },
-  { name: "M939 / 5-TON", tag: "plat.tactical" as const, sub: "M939 · M923 · M925 · M911", img: "/images/truck-m939.jpg" },
-  { name: "M109 / M110", tag: "plat.engineer" as const, sub: "M109 A1/A2 · M110 A1/A2 · M198", img: "/images/apc.jpg" },
-];
+import { HomeHero } from "@/components/home/HomeHero";
+import { PLATFORM_CARDS, PlatformGrid, announcePlatform } from "@/components/home/HomePlatforms";
 
 export default function Home() {
   const { t, locale } = useI18n();
-  // Le visiteur qui arrive par l'accueil cherche d'abord son véhicule : choisir
-  // une plateforme filtre les références mises en avant, au lieu de le renvoyer
-  // vers le catalogue entier. Le catalogue reste la destination complète.
-  const [platform, setPlatform] = useState<string | null>(null);
+  // Les cartes de plateformes ouvrent directement la catégorie du catalogue.
+  // `interactive` ne sert plus qu'au panneau illustré du mode « stacked » :
+  // une carte y choisit la plateforme, sans quitter l'accueil.
+  const [interactive, setInteractive] = useState<string | null>(null);
   const { config, enabled, labels, featured: heroModel } = useVehicleDisplay();
   const [showDiagram, setShowDiagram] = useState(false);
   const heroSwitch = useRef<HTMLButtonElement>(null);
@@ -36,10 +28,9 @@ export default function Home() {
     switching.current = false;
     heroSwitch.current?.focus({ preventScroll: true });
   }, [showDiagram]);
-  const model = VEHICLES.find(v => v.name === platform);
-  const interactive = enabled.find(v => v.name === platform);
+  const interactiveVehicle = enabled.find(v => v.name === interactive);
   const products = trpc.products.paged.useQuery({
-    categorySlug: model?.slug ?? null, page: 1, pageSize: 3,
+    categorySlug: null, page: 1, pageSize: 3,
   }, { staleTime: 60_000 });
   const featured = products.data?.items ?? [];
   // Le catalogue porte le nom de plateforme en turc ; les rameaux le portent
@@ -64,72 +55,23 @@ export default function Home() {
   return (
     <main>
       {/* ── HERO ── */}
-      {config.mode === "interactive" || (config.mode === "both" && showDiagram) ?
-        <VehicleExplorer key={heroModel.id} hero vehicle={heroModel} switchRef={heroSwitch} onClose={config.mode==="both"?()=>switchHero(false):undefined}/> :
-      <section className={cn("hero-stage relative isolate overflow-hidden border-b border-ink/10 bg-ink text-paper", heroAnimationPaused && "hero-stage--paused")}>
-        <div className="absolute inset-0" aria-hidden="true">
-          <img src="/images/slider.jpg" alt="" fetchPriority="high" decoding="async" className="hero-stage__frame hero-stage__frame--primary" />
-          <img src="/images/hero-m113.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
-          <img src="/images/hero-vehicle.jpg" alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
-          <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
-          <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-ink/10" />
-          <div className="hero-stage__grid absolute inset-0 opacity-[0.13]" />
-        </div>
-        <div className="wrap relative z-10 flex min-h-[clamp(36rem,78svh,49rem)] flex-col justify-center py-14 pb-36 md:py-20 md:pb-40">
-          <div className="max-w-3xl">
-            <p className="hero-rise hero-rise--one eyebrow mb-6 inline-flex items-center gap-3 text-paper/85">
-              <span className="relative flex h-2.5 w-2.5 items-center justify-center rounded-full bg-brand-soft"><span className="absolute h-full w-full animate-ping rounded-full bg-brand-soft/60" /><span className="relative h-1.5 w-1.5 rounded-full bg-white" /></span>
-              {t("hero.kicker")}
-            </p>
-            <h1 className="hero-rise hero-rise--two display max-w-4xl text-balance text-paper md:text-[clamp(4rem,7vw,6.75rem)] md:leading-[0.9]">
-              {t("hero.title1")}
-              <br />
-              {t("hero.title2")} <em className="not-italic text-brand-soft">{t("hero.titleEm")}</em>
-            </h1>
-            <p className="hero-rise hero-rise--three mt-6 max-w-xl text-base leading-relaxed text-paper/80 md:mt-7 md:text-[1.0625rem]">{t("hero.sub")}</p>
-            <div className="hero-rise hero-rise--four mt-8 flex flex-col flex-wrap gap-3 sm:flex-row md:mt-10">
-              {config.mode === "both" && <button type="button" data-open-hero ref={heroSwitch} onClick={()=>switchHero(true)}
-                className="btn btn--primary">{labels[0]} · {heroModel.name} +</button>}
-              <Link href="/urunler" className="btn btn--primary">
-                {t("hero.cta1")} <span className="arw">→</span>
-              </Link>
-              <Link href="/kabiliyetler" className="btn btn--ghost text-paper">
-                {t("hero.cta2")} <span className="arw">→</span>
-              </Link>
-            </div>
-            <div className="hero-rise hero-rise--four mt-8 flex items-center gap-3 border-s-2 border-brand-red ps-3 text-sm text-paper/70 md:mt-10">
-              <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/60">NCAGE</span>
-              <span className="font-semibold text-paper">TN127</span>
-              <span className="h-1 w-1 rounded-full bg-brand-red" aria-hidden="true" />
-              <span>{t("topbar.location")}</span>
-            </div>
-          </div>
-        </div>
-
-        <button type="button" onClick={() => setHeroAnimationPaused((paused) => !paused)} aria-pressed={heroAnimationPaused} aria-label={t(heroAnimationPaused ? "hero.motionPlay" : "hero.motionPause")} className="absolute end-6 top-6 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-white/35 bg-ink/35 text-white backdrop-blur transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:end-10 md:top-8">
-          {heroAnimationPaused ? (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-          ) : (
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
-          )}
-        </button>
-
-        <div className="relative z-10 border-t border-white/20 bg-ink/55 backdrop-blur-md">
-          <div className="wrap grid grid-cols-2 divide-x divide-y divide-white/15 md:grid-cols-4 md:divide-y-0">
-            {[
-              { v: "2014", l: "hero.stat1" as const },
-              { v: "12+", l: "hero.stat2" as const },
-              { v: "20", l: "hero.stat3" as const },
-              { v: "ISO", l: "hero.stat4" as const },
-            ].map((s) => (
-              <div key={s.l} className="px-4 py-5 first:ps-0 even:pe-0 md:px-6 md:py-6 md:first:ps-6">
-                <b className="block font-display text-3xl font-semibold tracking-tight text-paper md:text-4xl">{s.v}</b>
-                <span className="mt-1.5 block max-w-[12rem] text-[0.625rem] leading-snug uppercase tracking-[0.1em] text-paper/60 md:text-[0.6875rem]">{t(s.l)}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>}
+      {config.mode === "interactive" || (config.mode === "both" && showDiagram) ? (
+        <VehicleExplorer
+          key={heroModel.id}
+          hero
+          vehicle={heroModel}
+          switchRef={heroSwitch}
+          onClose={config.mode === "both" ? () => switchHero(false) : undefined}
+        />
+      ) : (
+        <HomeHero
+          paused={heroAnimationPaused}
+          onTogglePaused={() => setHeroAnimationPaused((paused) => !paused)}
+          onOpenDiagram={config.mode === "both" ? () => switchHero(true) : undefined}
+          diagramLabel={`${labels[0]} · ${heroModel.name} +`}
+          diagramRef={heroSwitch}
+        />
+      )}
 
       {config.mode === "stacked" && (
         <div id="vehicle-focus" className="scroll-mt-24 border-b border-hairline">
@@ -270,68 +212,33 @@ export default function Home() {
             />
           </Reveal>
 
-          <div className="grid gap-px bg-paper/12 sm:grid-cols-2 lg:grid-cols-3">
-            {PLATFORMS.map((p, i) => (
-              <Reveal key={p.name} delay={i * 50}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPlatform(platform === p.name ? null : p.name);
-                    if (platform !== p.name && enabled.some(v=>v.name===p.name)) {
-                      requestAnimationFrame(()=>document.getElementById("vehicle-explorer")?.scrollIntoView({block:"start"}));
-                      return;
-                    }
-                    window.dispatchEvent(new CustomEvent("semel:platform-transition", { detail: { platform: p.name, image: p.img } }));
-                    // Le résultat du filtre est plus bas dans la page : on y va.
-                    document.getElementById("vitrine")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  aria-pressed={platform === p.name}
-                  className={cn(
-                    "group relative flex h-full min-h-[13rem] w-full flex-col justify-end overflow-hidden bg-ink p-6 text-start",
-                    platform === p.name && "ring-2 ring-brand ring-inset",
-                  )}
-                >
-                  <img
-                    src={p.img}
-                    alt=""
-                    aria-hidden="true"
-                    loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700 group-hover:scale-105 group-hover:opacity-45"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
-                  <div className="relative">
-                    <span className="font-mono text-[0.5625rem] uppercase tracking-[0.16em] text-brand">{t(p.tag)}</span>
-                    <h3 className="mt-2 font-display text-3xl font-semibold text-paper">{p.name}</h3>
-                    <p className="mt-1 text-xs text-paper/50">{p.sub}</p>
-                  </div>
-                  <span className="absolute end-5 top-5 text-lg text-paper/30 transition-colors group-hover:text-brand">
-                    {enabled.some(v=>v.name===p.name) && <span className="me-1 rounded bg-ink/85 px-2 py-1 text-xs text-cyan-200">{labels[0]}</span>}
-                    {platform === p.name ? "✓" : "↗"}
-                  </span>
-                </button>
-              </Reveal>
-            ))}
-          </div>
+          <PlatformGrid
+            cards={PLATFORM_CARDS}
+            onSelect={(card) => {
+              announcePlatform(card.name, card.img);
+              // Mode « stacked » : la carte choisit aussi l'illustration à explorer.
+              if (enabled.some((v) => v.name === card.name)) {
+                setInteractive(card.name);
+                requestAnimationFrame(() =>
+                  document.getElementById("vehicle-explorer")?.scrollIntoView({ block: "start" }),
+                );
+              }
+            }}
+          />
 
-          {interactive && <div id="vehicle-explorer" className="mt-4 scroll-mt-24">
-            <VehicleExplorer key={interactive.id} vehicle={interactive} onClose={()=>setPlatform(null)}/>
-          </div>}
+          {interactiveVehicle && (
+            <div id="vehicle-explorer" className="mt-4 scroll-mt-24">
+              <VehicleExplorer key={interactiveVehicle.id} vehicle={interactiveVehicle} onClose={() => setInteractive(null)} />
+            </div>
+          )}
+
           <Reveal>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-paper/45">
-                {platform ? `${t("feat.platform")} · ${platform}` : t("home.platFilterHint")}
+              <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-paper/50">
+                {t("home.platFilterHint")}
               </p>
-              {platform && (
-                <button
-                  type="button"
-                  onClick={() => setPlatform(null)}
-                  className="border border-paper/25 px-2.5 py-1 font-mono text-[0.625rem] uppercase tracking-[0.08em] text-paper/70 hover:text-paper"
-                >
-                  {t("home.platAll")} ×
-                </button>
-              )}
               <Link
-                href={model ? "/urunler?kategori=" + model.slug : "/urunler"}
+                href="/urunler"
                 className="ms-auto font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-brand hover:text-brand-soft"
               >
                 {t("feat.cta")} <span className="arw">→</span>
