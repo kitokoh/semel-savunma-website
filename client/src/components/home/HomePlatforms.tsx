@@ -16,6 +16,7 @@ export type PlatformCard = {
   tag: PlatformTag;
   sub: string;
   img: string;
+  media?: import("@shared/vehicle-display").HeroMedia | null;
 };
 
 /**
@@ -55,14 +56,16 @@ export function PlatformCardLink({ card, onSelect }: { card: PlatformCard; onSel
       onClick={() => onSelect?.(card)}
       className="group relative flex h-full min-h-[13rem] w-full flex-col justify-end overflow-hidden bg-ink p-6 text-start focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-cyan-300"
     >
-      <img
+      {card.media?.kind === "video" ? <video muted loop playsInline preload="none" poster={card.img} src={card.media.url}
+        ref={node => { if (node && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) void node.play().catch(() => {}); }}
+        aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-40" /> : <img
         src={card.img}
         alt=""
         aria-hidden="true"
         loading="lazy"
         decoding="async"
         className="absolute inset-0 h-full w-full object-cover opacity-30 transition-all duration-700 ease-out group-hover:scale-105 group-hover:opacity-50 group-focus-visible:scale-105 group-focus-visible:opacity-50 group-active:scale-[1.03] group-active:opacity-50 motion-reduce:transition-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100"
-      />
+      />}
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/20" />
       <div className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100">
         <div className="absolute inset-0 bg-gradient-to-t from-brand/35 via-transparent to-transparent" />

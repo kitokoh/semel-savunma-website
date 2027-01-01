@@ -6,6 +6,7 @@ import { Reveal, SectionHead } from "@/components/ui-kit";
 import { VehicleExplorer, useVehicleDisplay } from "@/components/VehicleExplorer";
 import { ProductVisual } from "@/components/ProductVisual";
 import { cn } from "@/lib/utils";
+import { heroLayout } from "@shared/vehicle-display";
 import { HomeHero } from "@/components/home/HomeHero";
 import { PLATFORM_CARDS, PlatformGrid, announcePlatform } from "@/components/home/HomePlatforms";
 
@@ -15,7 +16,8 @@ export default function Home() {
   // `interactive` ne sert plus qu'au panneau illustré du mode « stacked » :
   // une carte y choisit la plateforme, sans quitter l'accueil.
   const [interactive, setInteractive] = useState<string | null>(null);
-  const { config, enabled, labels, featured: heroModel } = useVehicleDisplay();
+  const { config, slots, tiles, enabled, labels, featured: heroModel } = useVehicleDisplay();
+  const hero = heroLayout(config, slots);
   const [showDiagram, setShowDiagram] = useState(false);
   const heroSwitch = useRef<HTMLButtonElement>(null);
   const switching = useRef(false);
@@ -55,25 +57,26 @@ export default function Home() {
   return (
     <main>
       {/* ── HERO ── */}
-      {config.mode === "interactive" || (config.mode === "both" && showDiagram) ? (
+      {hero.replacesHero || (hero.switchButton && showDiagram) ? (
         <VehicleExplorer
           key={heroModel.id}
           hero
           vehicle={heroModel}
           switchRef={heroSwitch}
-          onClose={config.mode === "both" ? () => switchHero(false) : undefined}
+          onClose={hero.switchButton ? () => switchHero(false) : undefined}
         />
       ) : (
         <HomeHero
+          media={hero.media}
           paused={heroAnimationPaused}
           onTogglePaused={() => setHeroAnimationPaused((paused) => !paused)}
-          onOpenDiagram={config.mode === "both" ? () => switchHero(true) : undefined}
+          onOpenDiagram={hero.switchButton ? () => switchHero(true) : undefined}
           diagramLabel={`${labels[0]} · ${heroModel.name} +`}
           diagramRef={heroSwitch}
         />
       )}
 
-      {config.mode === "stacked" && (
+      {hero.stacked && (
         <div id="vehicle-focus" className="scroll-mt-24 border-b border-hairline">
           <VehicleExplorer key={heroModel.id} vehicle={heroModel}/>
         </div>
@@ -213,7 +216,10 @@ export default function Home() {
           </Reveal>
 
           <PlatformGrid
-            cards={PLATFORM_CARDS}
+            cards={PLATFORM_CARDS.map(card => {
+              const media = tiles.find(tile => tile.name === card.name)?.media;
+              return { ...card, media, img: media?.kind === "image" ? media.url : media?.poster || card.img };
+            })}
             onSelect={(card) => {
               announcePlatform(card.name, card.img);
               // Mode « stacked » : la carte choisit aussi l'illustration à explorer.

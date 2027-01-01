@@ -1,3 +1,4 @@
+import type { HeroMedia } from "@shared/vehicle-display";
 import type { Ref } from "react";
 import { Link } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
@@ -20,12 +21,14 @@ const STATS = [
 ];
 
 export function HomeHero({
+  media,
   paused,
   onTogglePaused,
   onOpenDiagram,
   diagramLabel,
   diagramRef,
 }: {
+  media?: HeroMedia | null;
   paused: boolean;
   onTogglePaused: () => void;
   /** Présent uniquement en mode « both » : le visiteur peut ouvrir l'illustration. */
@@ -45,21 +48,27 @@ export function HomeHero({
     >
       {/* ── scène : le véhicule est derrière la typographie ── */}
       <div className="absolute inset-0" aria-hidden="true">
-        <img
-          src={FRAMES[0]}
+        {media?.kind === "video" ? (
+          <video key={media.url} ref={node => {
+            if (!node) return;
+            if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) node.pause();
+            else void node.play().catch(() => {});
+          }} src={media.url} muted loop playsInline poster={media.poster || FALLBACK} className="absolute inset-0 h-full w-full object-cover" />
+        ) : <img
+          src={media?.url || FRAMES[0]}
           alt=""
           fetchPriority="high"
           decoding="async"
-          className="hero-stage__frame hero-stage__frame--primary"
+          className={media ? "absolute inset-0 h-full w-full object-cover" : "hero-stage__frame hero-stage__frame--primary"}
           onError={(event) => {
             const img = event.currentTarget;
             if (img.dataset.fallback) return;
             img.dataset.fallback = "1";
             img.src = FALLBACK;
           }}
-        />
-        <img src={FRAMES[1]} alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
-        <img src={FRAMES[2]} alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" />
+        />}
+        {!media && <><img src={FRAMES[1]} alt="" decoding="async" className="hero-stage__frame hero-stage__frame--secondary" />
+        <img src={FRAMES[2]} alt="" decoding="async" className="hero-stage__frame hero-stage__frame--tertiary" /></>}
         {/* Voile de contraste : lisible à gauche (et à droite en RTL), la
             photographie reste ouverte côté véhicule. */}
         <div className="absolute inset-0 bg-gradient-to-r from-ink/95 via-ink/60 to-ink/5 rtl:bg-gradient-to-l" />

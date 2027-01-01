@@ -1,4 +1,12 @@
-import { DISPLAY_KEY, displaySchema, parseDisplay } from "../shared/vehicle-display";
+import {
+  DISPLAY_KEY,
+  HERO_SLOTS_KEY,
+  displaySchema,
+  heroSlotsSchema,
+  parseDisplay,
+  parseSlots,
+  serializeSlots,
+} from "../shared/vehicle-display";
 import {superAdminProcedure} from "./permissions";
 // ── AGENT-OWNED: tRPC surface du CMS ─────────────────────────────────────────
 // Lecture publique (le site a besoin du contenu pour s'afficher) et écriture
@@ -23,6 +31,28 @@ import {
 const PUBLIC_SETTING_GROUPS = new Set(["company", "contact", "social", "reviews"]);
 
 const localeEnum = z.enum(cms.LOCALES);
+
+/**
+ * Entrée de `saveVehicleDisplay` : le schéma historique, plus les choix par
+ * emplacement (bloc production, tuiles de plateforme) quand l'écran en envoie.
+ */
+const heroInput = displaySchema.extend({ slots: heroSlotsSchema });
+
+/**
+ * Les choix par emplacement sont validés par le même schéma que le reste :
+ * une adresse de média hors http(s)/chemin interne, une clé inconnue ou une
+ * tuile inventée font refuser l'enregistrement entier (BAD_REQUEST).
+ */
+function cleanSlots(raw: unknown) {
+  const parsed = heroSlotsSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Choix de hero invalides : vérifiez les médias et les emplacements.",
+    });
+  }
+  return parsed.data;
+}
 
 const contentItem = z.object({
   key: z.string().min(1).max(160),
@@ -139,8 +169,10 @@ export const cmsRouter = router({
     // Les codes de vérification SEO, délais commerciaux et paramètres mail
     // restent privés, même si un nouveau réglage est ajouté dans un autre groupe.
     return Object.fromEntries(
-      rows.filter((r) => PUBLIC_SETTING_GROUPS.has(r.group) || r.key === DISPLAY_KEY).map((r) =>
-        r.key === DISPLAY_KEY ? [r.key, JSON.stringify(parseDisplay(r.value))] : [
+      rows.filter((r) => PUBLIC_SETTING_GROUPS.has(r.group) || r.key === DISPLAY_KEY || r.key === HERO_SLOTS_KEY).map((r) =>
+        r.key === DISPLAY_KEY ? [r.key, JSON.stringify(parseDisplay(r.value))]
+        : r.key === HERO_SLOTS_KEY ? [r.key, serializeSlots(parseSlots(r.value))]
+        : [
         r.key, r.key === "contact.email" ? publicContactEmail(r.value) : r.value,
       ]),
     );
@@ -256,13 +288,25 @@ export const cmsRouter = router({
 
   sendTestEmail: adminProcedure.mutation(() => sendTestEmail()),
 
-  saveVehicleDisplay: superAdminProcedure.input(displaySchema)
-    .mutation(({ ctx, input }) => cms.saveSettings([{
-      key: DISPLAY_KEY, value: JSON.stringify(input), group: "showcase", kind: "text",
-    }], actor(ctx))),
+  saveVehicleDisplay: superAdminProcedure.input(heroInput)
+    .mutation(({ ctx, input }) => {
+      const { slots, ...display } = input;
+      const items = [{
+        key: DISPLAY_KEY, value: JSON.stringify(display), group: "showcase", kind: "text",
+      }];
+      // Les choix par emplacement vivent sous leur propre clé, facultative :
+      // une présentation sans choix n'écrit pas de seconde ligne, et une
+      // configuration existante n'est jamais réécrite par surprise.
+      if (slots !== undefined) {
+        items.push({
+          key: HERO_SLOTS_KEY, value: serializeSlots(cleanSlots(slots)), group: "showcase", kind: "text",
+        });
+      }
+      return cms.saveSettings(items, actor(ctx));
+    }),
 
   saveSettings: superAdminProcedure
-    .input(z.object({ items: z.array(settingInput.refine(item => item.key !== DISPLAY_KEY)).min(1).max(200) }))
+    .input(z.object({ items: z.array(settingInput.refine(item => item.key !== DISPLAY_KEY && item.key !== HERO_SLOTS_KEY)).min(1).max(200) }))
     .mutation(({ ctx, input }) => cms.saveSettings(input.items, actor(ctx))),
 
   savePublicSearchSettings: adminProcedure
