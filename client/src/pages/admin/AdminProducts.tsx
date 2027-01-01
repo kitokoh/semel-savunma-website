@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useSearchParams } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { useI18n, pickLocalized } from "@/i18n/I18nProvider";
+import { useAuth } from "@/_core/useAuth";
 import { MediaPicker } from "@/components/MediaPicker";
 import { LOCALE_META, type Locale } from "@/i18n/dictionary";
 import { EmptyState, Spinner } from "@/components/ui-kit";
 import { AdminShell } from "./AdminDashboard";
 import { cn } from "@/lib/utils";
 import { ProductQuickView } from "@/components/ProductQuickView";
+import { PriceEditor, type PriceProduct } from "@/components/PriceEditor";
 import { StudioButtons } from "./CatalogueStudio";
 import { downloadBase64File } from "@/lib/downloadXlsx";
 import { familyVisualKey } from "../../../../shared/catalogue-visuals";
@@ -124,10 +126,17 @@ const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "E
 
 export default function AdminProducts() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
+  // Seul un administrateur (le rôle que le routeur accepte) voit l'accès au
+  // tarif dans le détail produit ; les autres rôles gardent la fiche seule.
+  const canPrice = user?.role === "admin";
   // La recherche globale de l'accueil admin ouvre cette page avec `?q=<code>`.
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(() => (params.get("q") ?? "").trim());
   const [productCode, setProductCode] = useState<string | null>(null);
+  // Fiche pour laquelle un tarif est en cours de saisie (modale de l'éditeur
+  // partagé `PriceEditor`). Les filtres et la pagination restent en place.
+  const [priceFor, setPriceFor] = useState<string | null>(null);
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [imageStatus, setImageStatus] = useState<"all" | "present" | "missing">("all");
   const [categorySlug, setCategorySlug] = useState("");
@@ -182,6 +191,21 @@ export default function AdminProducts() {
     onError: (error) => setMsg({ ok: false, text: error.message || t("adm.exportError") }),
   });
   const rows = list.data?.items ?? [];
+  // Fiche dont le tarif est en cours de saisie, lue dans la page affichée :
+  // aucune requête supplémentaire, la fiche ouverte reste la même.
+  const pricedProduct = priceFor ? rows.find((r) => r.id === priceFor) : undefined;
+  const pricedProductRef: PriceProduct | null = pricedProduct
+    ? {
+        id: pricedProduct.id,
+        code: pricedProduct.code,
+        nsn: pricedProduct.nsn ?? null,
+        partNumber: pricedProduct.partNumber ?? null,
+        name: pickLocalized(pricedProduct, "name", locale),
+        imageKey: pricedProduct.previewImageKey ?? pricedProduct.imageKey ?? null,
+        category: pricedProduct.category,
+        active: pricedProduct.active,
+      }
+    : null;
   const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / pageSizeQuery));
   const busy = saving || create.isPending || update.isPending;
@@ -708,6 +732,16 @@ export default function AdminProducts() {
                     >
                       {t("adm.editProduct")}
                     </button>
+                    {canPrice && (
+                      <button
+                        type="button"
+                        onClick={() => setPriceFor(p.id)}
+                        className="ms-3 font-mono text-[0.625rem] uppercase text-brand-soft hover:underline"
+                        aria-label={`${t("adm.priceAdd")} ${p.code}`}
+                      >
+                        {t("adm.priceAdd")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleActive(p.id, !p.active)}
@@ -923,6 +957,31 @@ export default function AdminProducts() {
         </div>
       )}
       <ProductQuickView code={productCode} onClose={() => setProductCode(null)} />
+
+      {/* Tarif depuis la fiche : même éditeur que la page Prix, fiche imposée.
+          Les filtres, la page et la taille de page restent ceux de la liste. */}
+      {canPrice && pricedProductRef && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={t("adm.priceAdd")}>
+          <div className="absolute inset-0 bg-ink/70" onClick={() => setPriceFor(null)} aria-hidden="true" />
+          <div className="relative max-h-[92dvh] w-full max-w-4xl overflow-y-auto border border-paper/20 bg-steel p-4 text-paper sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <h3 className="font-display text-xl font-semibold text-paper">{t("adm.priceAdd")}</h3>
+              <button
+                type="button"
+                onClick={() => setPriceFor(null)}
+                aria-label={t("adm.close")}
+                className="text-2xl leading-none text-paper/50 hover:text-paper"
+              >
+                ×
+              </button>
+            </div>
+            <PriceEditor
+              lockedProduct={pricedProductRef}
+              onSaved={() => setPriceFor(null)}
+            />
+          </div>
+        </div>
+      )}
     </AdminShell>
   );
 }
