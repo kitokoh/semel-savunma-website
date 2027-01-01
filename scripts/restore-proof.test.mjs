@@ -19,10 +19,21 @@ function sha256(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
+function textSha256(text) {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+// Trusted pair manifest written by the backup run over the two plain dumps.
+function pairManifest(root, dbContent = "synthetic dump bytes", mediaContent = "synthetic media bytes", name = "last-pair.sha256") {
+  const path = join(root, name);
+  writeFileSync(path, textSha256(dbContent) + "  postgresql.dump\n" + textSha256(mediaContent) + "  media-blobs.dump\n");
+  return path;
+}
+
 // Encrypt a synthetic plaintext with the same openssl parameters the script
 // expects, so the decrypt step is exercised for real.
-function encrypt(plain, archive, key) {
-  writeFileSync(plain, plain.endsWith("media.dump") ? "synthetic media bytes" : "synthetic dump bytes");
+function encrypt(plain, archive, key, content) {
+  writeFileSync(plain, content ?? (plain.endsWith("media.dump") ? "synthetic media bytes" : "synthetic dump bytes"));
   const result = spawnSync("openssl", [
     "enc", "-aes-256-cbc", "-pbkdf2", "-iter", "200000", "-salt",
     "-in", plain, "-out", archive, "-pass", `file:${key}`,
@@ -32,7 +43,7 @@ function encrypt(plain, archive, key) {
 
 // Build a fake pg-bin directory whose binaries record calls and answer the
 // queries the script makes. No real PostgreSQL is used.
-function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample = "512", photos = "2", mails = "2", missingTable = "" } = {}) {
+function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample = "512", photos = "2", mails = "2", missingTable = "", failMediaRestore = false } = {}) {
   const bin = join(root, "pgbin");
   mkdirSync(bin, { recursive: true });
   const log = join(root, "pg.log");
@@ -45,7 +56,8 @@ function fakePg(root, { migrations = "62", blobs = "3", bytes = "1024", sample =
   write("initdb", `echo "initdb $*" >> "${log}"\nmkdir -p "$2"\n`);
   write("pg_ctl", `echo "pg_ctl $*" >> "${log}"\nif [[ "$*" == *start* ]]; then touch "$2/postmaster.pid"; fi\nif [[ "$*" == *stop* ]]; then rm -f "$2/postmaster.pid"; fi\n`);
   write("createdb", `echo "createdb $*" >> "${log}"\n`);
-  write("pg_restore", `echo "pg_restore $*" >> "${log}"\nif [[ "$*" == *--list* ]]; then if grep -q "synthetic media" ; then echo "1; 0 0 TABLE DATA public media_blobs postgres"; else echo "1; 0 0 TABLE DATA public users postgres"; fi; exit 0; fi\ncat >/dev/null 2>&1 || true\nexit 0\n`);
+  const failMedia = failMediaRestore ? 'if [[ "$*" == *media.dump* ]]; then exit 1; fi\n' : '';
+  write("pg_restore", `echo "pg_restore $*" >> "${log}"\nif [[ "$*" == *--list* ]]; then if grep -q "synthetic media" ; then echo "1; 0 0 TABLE DATA public media_blobs postgres"; else echo "1; 0 0 TABLE DATA public users postgres"; fi; exit 0; fi\n${failMedia}cat >/dev/null 2>&1 || true\nexit 0\n`);
   write("psql", `echo "psql $*" >> "${log}"\nq="\${@: -1}"\ncase "$q" in
   *"drizzle.__drizzle_migrations"*) echo "${migrations}";;
   *"to_regclass"*) if [[ -n "${missingTable}" && "$q" == *"${missingTable}"* ]]; then echo f; else echo t; fi;;
@@ -62,7 +74,7 @@ esac\n`);
 
 function run(root, args, env = {}) {
   return spawnSync(bash, [join(root, "restore-proof-offserver.sh"), ...args], {
-    cwd: root, encoding: "utf8", timeout: 30000,
+    cwd: root, encoding: "utf8", timeout: 600000, input: "",
     env: { ...process.env, TMPDIR: root, ...env },
   });
 }
@@ -141,7 +153,8 @@ test("réussit sur une restauration complète et imprime la preuve", t => {
   const media = join(root, "media-blobs.dump.enc");
   encrypt(join(root, "plain-media.dump"), media, key);
   writeFileSync(media + ".sha256", sha256(media) + "  media-blobs.dump.enc\n");
-  const result = run(root, [archive, key, pg.bin, media], { EXPECTED_MIGRATIONS: "62" });
+  const manifest = pairManifest(root);
+  const result = run(root, [archive, key, pg.bin, media, manifest], { EXPECTED_MIGRATIONS: "62" });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /PREUVE_RESTAURATION_OK/);
   assert.match(result.stdout, /registre de migrations restauré \(62 entrées\)/);
@@ -158,9 +171,67 @@ test("refuse une médiathèque vide quand l'archive médias est fournie", t => {
   const media = join(root, "media-blobs.dump.enc");
   encrypt(join(root, "plain-media.dump"), media, key);
   writeFileSync(media + ".sha256", sha256(media) + "  media-blobs.dump.enc\n");
-  const result = run(root, [archive, key, pg.bin, media]);
+  const manifest = pairManifest(root);
+  const result = run(root, [archive, key, pg.bin, media, manifest]);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /Médiathèque vide/);
+});
+
+test("refuse une archive médias sans manifeste de paire", t => {
+  const { root, pg, key, archive } = prepare(t);
+  const media = join(root, "media-blobs.dump.enc");
+  encrypt(join(root, "plain-media.dump"), media, key);
+  writeFileSync(media + ".sha256", sha256(media) + "  media-blobs.dump.enc\n");
+  const result = run(root, [archive, key, pg.bin, media]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Manifeste de paire absent/);
+  assert.doesNotMatch(result.stdout, /PREUVE_RESTAURATION_OK/);
+  assert.throws(() => readFileSync(pg.log), { code: "ENOENT" });
+});
+
+test("refuse des médias venant d'une autre sauvegarde", t => {
+  const { root, pg, key, archive } = prepare(t);
+  const otherMedia = join(root, "other-media.dump.enc");
+  encrypt(join(root, "plain-other-media.dump"), otherMedia, key, "synthetic media bytes from another backup");
+  writeFileSync(otherMedia + ".sha256", sha256(otherMedia) + "  other-media.dump.enc\n");
+  const manifest = pairManifest(root);
+  const result = run(root, [archive, key, pg.bin, otherMedia, manifest]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Paire de sauvegarde incohérente/);
+  assert.doesNotMatch(result.stdout, /PREUVE_RESTAURATION_OK/);
+  assert.throws(() => readFileSync(pg.log), { code: "ENOENT" });
+});
+
+test("refuse une archive médias absente avant PostgreSQL", t => {
+  const { root, pg, key, archive } = prepare(t);
+  const manifest = pairManifest(root);
+  const result = run(root, [archive, key, pg.bin, join(root, "absent-media.dump.enc"), manifest]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Archive médias absente ou vide/);
+  assert.doesNotMatch(result.stdout, /PREUVE_RESTAURATION_OK/);
+  assert.throws(() => readFileSync(pg.log), { code: "ENOENT" });
+});
+
+test("une base seule donne un résultat partiel, jamais une preuve complète", t => {
+  const { root, pg, key, archive } = prepare(t, { blobs: "0", bytes: "0" });
+  const result = run(root, [archive, key, pg.bin]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /BASE_SEULE_OK/);
+  assert.match(result.stdout, /PARTIEL: archive médias absente/);
+  assert.doesNotMatch(result.stdout, /PREUVE_RESTAURATION_OK/);
+  assert.doesNotMatch(result.stdout, /médiathèque restaurée/);
+});
+
+test("refuse quand la restauration des médias échoue", t => {
+  const { root, pg, key, archive } = prepare(t, { failMediaRestore: true });
+  const media = join(root, "media-blobs.dump.enc");
+  encrypt(join(root, "plain-media.dump"), media, key);
+  writeFileSync(media + ".sha256", sha256(media) + "  media-blobs.dump.enc\n");
+  const manifest = pairManifest(root);
+  const result = run(root, [archive, key, pg.bin, media, manifest]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Restauration de la section data échouée/);
+  assert.doesNotMatch(result.stdout, /PREUVE_RESTAURATION_OK/);
 });
 
 function recovered(t) {
