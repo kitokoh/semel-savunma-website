@@ -298,13 +298,15 @@ def release_references():
     return {item for item in paths if item.startswith(str(ROOT / "releases") + "/")}
 
 
-def safe_old_release(sha, references, mounts, now, *, archive_hash=None):
+def safe_old_release(sha, references, mounts, now, *, archive_hash=None, rejected=None):
     if not SHA.fullmatch(sha):
         return None
     path = ROOT / "releases" / sha
     try:
         root_info = path.lstat()
         if not path.is_dir() or path.is_symlink() or root_info.st_dev != ROOT.stat().st_dev:
+            return None
+        if str(ROOT / "releases") in mounts:
             return None
         if now - root_info.st_mtime < 24 * 3600 or str(path) in mounts:
             return None
@@ -335,47 +337,12 @@ def safe_old_release(sha, references, mounts, now, *, archive_hash=None):
         if not shutil.rmtree.avoids_symlink_attacks:
             return None
         if archive_hash is not None and not matches_archive(path, archive_hash):
+            if rejected is not None:
+                rejected["different"] += 1
             return None
         return path
     except OSError:
         return None
-
-
-def recover_old_releases(active, approved):
-    stage = "inventory"
-    try:
-        stage = "inventory_pointer"
-        active_path = ROOT / "releases" / active
-        require((ROOT / "current").resolve(strict=True) == active_path)
-        require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
-        stage = "inventory_mounts"
-        mounts = mount_paths(ROOT)
-        stage = "inventory_container_references"
-        references = release_references()
-        stage = "inventory_release_candidates"
-        now = time.time()
-        choices = []
-        for sha in approved:
-            path = safe_old_release(sha, references, mounts, now)
-            if path is not None and sha != active:
-                choices.append((path.stat().st_mtime, sha, path))
-        for _, sha, path in sorted(choices)[:RELEASE_LIMIT]:
-            stage = "before_remove"
-            if free_mib() >= GOAL:
-                break
-            require(sha != (ROOT / "current").resolve(strict=True).name)
-            require(not (ROOT / "current.next").exists() and not (ROOT / "current.next").is_symlink())
-            require(path == ROOT / "releases" / sha and path.is_dir() and not path.is_symlink())
-            require(not any(mount == str(path) or mount.startswith(str(path) + "/") for mount in mount_paths(ROOT)))
-            refs = release_references()
-            require(not any(ref == str(path) or ref.startswith(str(path) + "/") for ref in refs))
-            require(safe_old_release(sha, refs, mount_paths(ROOT), time.time()) == path)
-            stage = "remove_tree"
-            shutil.rmtree(path)
-            stage = "verify_after_remove"
-            verify_site(active)
-    except Exception:
-        raise RuntimeError(f"capacity-release-{stage}") from None
 
 
 def digest_file(stream):
@@ -479,14 +446,31 @@ def exact_sources(mode, history, sources, excluded):
     protected = {r for r, _ in history[:3]} | set(excluded)
     require(not protected.intersection(sources))
     verify_site(active)
+    # Report only aggregate outcomes. Never print a path or a fingerprint.
+    rejected = dict(mounted=0, referenced=0, recent=0, unsafe=0, different=0)
+
     def candidates(refs, mounts, sha):
         require(not os.path.lexists(ROOT / "current.next"))
         root = ROOT / "releases" / sha
-        if any(Path(ref) in root.parents for ref in refs):
+        if any(Path(m) in root.parents or Path(m) == root or root in Path(m).parents for m in mounts):
+            rejected["mounted"] += 1
             return None
-        path = safe_old_release(sha, refs, mounts, time.time(), archive_hash=sources[sha])
-        if not path or time.time() - path.stat().st_ctime < 86400:
+        if any(Path(r) in root.parents or Path(r) == root or root in Path(r).parents for r in refs):
+            rejected["referenced"] += 1
             return None
+        now = time.time()
+        try:
+            info = root.lstat()
+        except OSError:
+            rejected["unsafe"] += 1
+            return None
+        if now - max(info.st_ctime, info.st_mtime) < 86400:
+            rejected["recent"] += 1
+            return None
+        before = rejected["different"]
+        path = safe_old_release(sha, refs, mounts, now, archive_hash=sources[sha], rejected=rejected)
+        if not path and before == rejected["different"]:
+            rejected["unsafe"] += 1
         return path
     refs, mounts = source_references(), mount_paths(ROOT)
     matches = []
@@ -505,7 +489,8 @@ def exact_sources(mode, history, sources, excluded):
             removed += 1
             verify_site(active)
     return (f"CAPACITY_AUDIT free={free_mib()}MiB compared={len(sources)} "
-            f"exact={len(matches)} removed={removed}")
+            f"exact={len(matches)} removed={removed} " +
+            " ".join(f"{reason}={count}" for reason, count in rejected.items()))
 
 
 def builder_tags():
@@ -604,8 +589,8 @@ def main(mode, history, receipts=None, sources=None, excluded=None):
                     require(entry in plan(active, approved, receipts))
                     docker("image", "rm", "--no-prune", entry[1])
                     verify_site(active)
-                stage = "remove_unreferenced_old_releases"
-                recover_old_releases(active, approved)
+                # Only source-cleanup receives the Git fingerprints needed
+                # to prove that older source directories are unmodified.
             stage = "final_capacity_check"
             free = free_mib()
             if free >= GOAL:

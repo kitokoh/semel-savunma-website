@@ -117,6 +117,19 @@ class StorageGuard(unittest.TestCase):
                     return guard.main(mode, history, {}, sources, [])
                 self.assertIn("exact=1 removed=0", run("source-preview"))
                 self.assertTrue(release.is_dir())
+                extra = release / "private.txt"
+                extra.write_text("local edit")
+                with patch.object(guard.time, "time", return_value=release.stat().st_ctime + 172800):
+                    result = run()
+                    self.assertIn("different=1", result)
+                    self.assertNotIn(extra.name, result)
+                    self.assertTrue(extra.exists())
+                extra.unlink()
+                with patch.object(guard.time, "time", return_value=release.stat().st_ctime + 172800):
+                    for target in (root / "releases", release, release / "scripts"):
+                        with patch.object(guard, "mount_paths", return_value={str(target)}):
+                            self.assertIn("mounted=1", run())
+                            self.assertTrue(release.is_dir())
                 space.return_value = 8192
                 self.assertIn("removed=0", run())
                 space.return_value = 5000
@@ -385,7 +398,7 @@ class StorageGuard(unittest.TestCase):
             items = [(i, "sha256:" + str(i) * 64, r) for i, (r, _) in enumerate(history[3:])]
             with patch.object(guard, "ROOT", root), patch.object(guard, "plan", return_value=items) as plan, \
                  patch.object(guard, "free_mib", return_value=4000) as space, \
-                 patch.object(guard, "recover_old_releases"), patch.object(guard, "verify_site"), \
+                 patch.object(guard, "verify_site"), \
                  patch.object(guard, "docker") as docker:
                 self.assertEqual(guard.main("check", []), "CAPACITY_BLOCKED_4000MIB")
                 docker.assert_not_called()
@@ -443,7 +456,6 @@ class StorageGuard(unittest.TestCase):
             with patch.object(guard, "ROOT", root), patch.object(guard, "verify_site"), \
                  patch.object(guard, "plan", return_value=[]), \
                  patch.object(guard, "image_inventory", return_value=counts), \
-                 patch.object(guard, "recover_old_releases"), \
                  patch.object(guard, "free_mib", return_value=3000):
                 result = guard.main("recover", history)
                 self.assertTrue(result.startswith("CAPACITY_BLOCKED_3000MIB "))
@@ -460,7 +472,7 @@ class StorageGuard(unittest.TestCase):
             (root / "current").symlink_to(current)
             with patch.object(guard, "ROOT", root), patch.object(guard, "verify_site"), \
                  patch.object(guard, "plan", return_value=[]) as plan, \
-                 patch.object(guard, "recover_old_releases"), \
+                 patch.object(guard, "source_references", side_effect=AssertionError), \
                  patch.object(guard, "free_mib", return_value=9000):
                 self.assertEqual(guard.main("recover", history), "CAPACITY_READY")
                 self.assertEqual(plan.call_args.args[1], dict(history[3:]))
