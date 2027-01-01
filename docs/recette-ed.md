@@ -78,6 +78,18 @@ Résultat : **9 tests, 9 passés, 0 échec** (Node v26.14.0, sans dépendance
 installée dans le dossier — le script n'utilise que `node:fs`, `node:path` et
 `node:assert`).
 
+Tests Flutter de mise à jour, relancés dans `mobile/` après
+`flutter pub get --offline` (cache pub local, aucun téléchargement) :
+
+```sh
+flutter test --no-pub test/app_update_policy_test.dart   # 6/6 passés
+flutter test --no-pub test/update_download_test.dart     # 4/4 passés
+```
+
+Flutter 3.50.2 / Dart 3.14.2, Windows ; le lanceur `flutter` exige
+`powershell.exe` dans le `PATH` (le shim `pwsh` du profil n'est pas un
+exécutable valide).
+
 Cas couverts :
 
 1. paire cohérente — les deux applications proposent la version suivante ;
@@ -103,11 +115,11 @@ les identifiants publics, les versions, les décisions et les conseils.
 
 ### Tests ignorés et limites
 
-- Les tests Flutter existants (`mobile/test/app_update_policy_test.dart`,
-  `mobile/test/update_download_test.dart`) n'ont pas été relancés : le poste
-  partagé n'a pas de dépendances installées dans ce dossier et aucune
-  installation n'est lancée. Le script reproduit la règle Dart en JavaScript et
-  ne la remplace pas : la recette lourde centralisée garde `flutter test`.
+- Les tests Flutter de mise à jour ont été relancés après `flutter pub get
+  --offline` (cache pub local, aucun téléchargement réseau) :
+  `test/app_update_policy_test.dart` 6/6 passés, `test/update_download_test.dart`
+  4/4 passés. Le script reproduit la règle Dart en JavaScript et ne la remplace
+  pas : la recette lourde centralisée garde `flutter test` sur les deux variantes.
 - Aucun APK réel n'a été lu ni vérifié (pas de `apksigner`, pas de `aapt2` ici).
 - Aucun clavier, aucune mesure d'écran, aucune capture : ces contrôles sont
   décrits en partie 4 pour l'appareil.
