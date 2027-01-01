@@ -231,7 +231,8 @@ export function activeOffer<T extends { id: string; revision: number; status: st
     const accepted = ordered.find((offer) => offer.status === "accepted");
     if (accepted) return accepted;
   }
-  return ordered[0];
+  const latest = ordered.find((offer) => offer.status === "published");
+  return latest ?? ordered[0];
 }
 
 /**

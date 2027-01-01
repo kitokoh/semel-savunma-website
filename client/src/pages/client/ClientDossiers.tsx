@@ -138,7 +138,7 @@ function activeOffer<T extends { revision: number; status: string }>(offers: T[]
     const accepted = ordered.find((offer) => offer.status === "accepted");
     if (accepted) return accepted;
   }
-  return ordered[0];
+  return ordered.find((offer) => offer.status === "published") ?? ordered[0];
 }
 
 function cleanDetail(parts: Array<string | null | undefined>): string | undefined {
