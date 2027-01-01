@@ -32,6 +32,55 @@ verify_ledger() {
 
 "${compose[@]}" up -d --wait db
 verify_ledger before
+# Cover the short activation window only, after building and checking the
+# release. Respect manual maintenance and never clear a newer admin decision.
+release_dir="$PWD"
+maintenance_sql() (
+  cd "$release_dir"
+  "${compose[@]}" exec -T db sh -lc 'PGOPTIONS="-c lock_timeout=5s -c statement_timeout=15s" psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"' -- "$1"
+)
+maintenance_owner="$(maintenance_sql "
+  WITH acquired AS (
+    UPDATE production_release_control
+       SET maintenance = true, maintenance_until = now() + interval '2 hours',
+           maintenance_message = NULL, updated_by = NULL, updated_at = clock_timestamp()
+     WHERE id = 1 AND (NOT maintenance OR maintenance_until <= now())
+    RETURNING (extract(epoch FROM updated_at) * 1000000)::bigint AS stamp
+  )
+  SELECT stamp::text FROM acquired
+  UNION ALL
+  SELECT 'manual' FROM production_release_control
+    WHERE id = 1 AND maintenance AND (maintenance_until IS NULL OR maintenance_until > now() + interval '2 hours')
+    AND NOT EXISTS (SELECT FROM acquired)")"
+[[ "$maintenance_owner" == manual || "$maintenance_owner" =~ ^[0-9]{15,18}$ ]] || {
+  echo "Maintenance unavailable or expiring during the update. Activation stopped." >&2
+  exit 1
+}
+resume_writes() {
+  if [[ "$maintenance_owner" != manual ]]; then
+    maintenance_sql "
+      UPDATE production_release_control
+         SET maintenance = false, maintenance_until = NULL, updated_at = clock_timestamp()
+       WHERE id = 1 AND maintenance AND updated_by IS NULL
+         AND (extract(epoch FROM updated_at) * 1000000)::bigint = $maintenance_owner"
+  fi
+}
+revert_links=false
+can_resume=true
+on_activation_exit() {
+  local status=$?
+  trap - EXIT
+  if [[ "$revert_links" == true ]]; then restore_apks || status=1; fi
+  if [[ "$can_resume" == true ]]; then
+    resume_writes || status=1
+  else
+    echo "Activation not verified. Check database and app before clearing maintenance." >&2
+  fi
+  exit "$status"
+}
+trap on_activation_exit EXIT
+# Application instances cache this flag for up to five seconds.
+sleep 6
 mkdir -p /opt/semel/backups
 backup="/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 (
@@ -46,6 +95,11 @@ backup="/opt/semel/backups/predeploy-${release_sha}-$(date -u +%Y%m%dT%H%M%SZ).s
   ln "$tmp" "${backup%.sql.gz}-${tmp##*.}.sql.gz"
 )
 echo "Pre-deployment SQL backup verified."
+[[ "$(maintenance_sql "SELECT 1 FROM production_release_control WHERE id = 1 AND maintenance AND
+  (maintenance_until IS NULL OR maintenance_until > now() + interval '90 minutes')")" == 1 ]]
+# Once migrations begin, a failure requires verification. Automatic maintenance
+# expires even after a killed runner, while manual maintenance is untouched.
+can_resume=false
 "${compose[@]}" --profile tools run -T --rm migrate
 verify_ledger after
 
@@ -69,7 +123,7 @@ if [[ "$apk_changed" == "true" ]]; then
     if [[ -n "$old_stock" ]]; then ln -sfn "$old_stock" latest.apk.restore && mv -Tf latest.apk.restore latest.apk; else rm -f latest.apk; fi
     if [[ -n "$old_client" ]]; then ln -sfn "$old_client" latest-client.apk.restore && mv -Tf latest-client.apk.restore latest-client.apk; else rm -f latest-client.apk; fi
   }
-  trap 'status=$?; if [[ $status -ne 0 ]]; then restore_apks; fi; exit "$status"' EXIT
+  revert_links=true
   ln -sfn "releases/$release_sha.apk" latest.apk.next
   mv -Tf latest.apk.next latest.apk
   ln -sfn "releases/$release_sha-client.apk" latest-client.apk.next
@@ -81,7 +135,7 @@ fi
 cd "/opt/semel/releases/$release_sha"
 bash scripts/rollout.sh "$release_sha"
 # Once traffic has switched, never roll APK links back behind the new manifests.
-trap - EXIT
+revert_links=false
 [[ "$(readlink -f /opt/semel/current)" == "$PWD" ]]
 # Check as the actual application user, not as root on the host.
 # This catches missing APKs and host/container permission drift.
@@ -96,6 +150,8 @@ curl -fsS --max-time 10 http://127.0.0.1:3000/api/health |
   jq -e --arg sha "$release_sha" --arg tag "$release_tag" \
     '.ok == true and .db.status == "ok" and .db.applied == .db.expected and .version.commit == $sha and .version.app == $tag' >/dev/null
 python3 scripts/persist-production-release.py "$release_tag" "$release_sha"
+trap - EXIT
+resume_writes
 # GitHub may mask a raw commit SHA in job logs when it matches a configured
 # secret. Emit the receipt as strict base64 so downstream retention checks can
 # still verify it without weakening their fail-closed behavior.

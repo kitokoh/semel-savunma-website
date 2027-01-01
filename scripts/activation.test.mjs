@@ -80,9 +80,13 @@ function fixture(t, {changed = false, probeOnly = false} = {}) {
   const driver = String.raw`
     set -eu
     export ROOT="$(pwd -P)"
+    sleep() { [[ "$1" == 6 ]]; }
     docker() {
       cat >/dev/null
       case "$*" in
+        *"WITH acquired AS"*) echo 1800000000000000 ;;
+        *"SELECT 1 FROM production_release_control"*) echo 1 ;;
+        *"SET maintenance = false"*) [[ "$*" == *"1800000000000000"* ]] ;;
         *"SELECT created_at"*)
           if [[ -e migrated ]]; then
             echo after >> "$ROOT/events"
@@ -112,7 +116,7 @@ function fixture(t, {changed = false, probeOnly = false} = {}) {
     }
     curl() { echo fixture; }
     jq() { cat >/dev/null; [[ "$FAIL" != health ]]; }
-    export -f docker python3 curl jq
+    export -f docker python3 curl jq sleep
     bash "releases/$1/activate.sh" "$1" "$CHANGED" v2026.12.21-11 "$PREVIOUS"
   `;
   function runProbe() {

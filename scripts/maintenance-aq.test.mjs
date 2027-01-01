@@ -115,9 +115,25 @@ const driver = String.raw`
   export ROOT="$(pwd -P)"
   # Sans ce mode, MSYS copie la cible au lieu de créer un lien symbolique.
   export MSYS=winsymlinks:native
+  sleep() { [ "$1" = 6 ] && echo drain >> "$ROOT/maintenance"; }
   docker() {
     cat >/dev/null
     case "$*" in
+      *"WITH acquired AS"*)
+        echo begin >> "$ROOT/maintenance"
+        case "$FAIL" in
+          manual) echo manual ;;
+          unavailable) return 3 ;;
+          expiring) echo "" ;;
+          *) echo 1800000000000000 ;;
+        esac ;;
+      *"SELECT 1 FROM production_release_control"*)
+        echo recheck >> "$ROOT/maintenance"
+        if [ "$FAIL" != disabled ]; then echo 1; fi ;;
+      *"SET maintenance = false"*)
+        [[ "$*" = *"1800000000000000"* && "$*" = *"updated_by IS NULL"* ]] || return 5
+        echo resume >> "$ROOT/maintenance"
+        [ "$FAIL" != resume ] ;;
       *"SELECT created_at"*)
         if [ -e "$ROOT/migrated" ]; then
           echo after >> "$ROOT/events"
@@ -127,6 +143,7 @@ const driver = String.raw`
           if [ "$FAIL" = "mismatch" ]; then sed '1s/|.*/|different/' "$ROOT/releases/$RELEASE/before.sql"; else cat "$ROOT/releases/$RELEASE/before.sql"; fi
         fi ;;
       *pg_dump*) echo backup >> "$ROOT/events"
+        echo backup >> "$ROOT/maintenance"
         [ "$FAIL" != dump ] || return 9
         if [ "$FAIL" != empty ]; then printf '%s' "$DUMP"; fi ;;
       *"run -T --rm migrate"*) echo migrate >> "$ROOT/events"; [ "$FAIL" != migrate ] || return 5; touch "$ROOT/migrated" ;;
@@ -152,7 +169,7 @@ const driver = String.raw`
   date() {
     if [ "$*" = "-u +%Y%m%dT%H%M%SZ" ]; then echo 20261230T100000Z; else command date "$@"; fi
   }
-  export -f docker python3 curl jq date
+  export -f docker python3 curl jq date sleep
   bash "releases/$RELEASE/activate.sh" "$RELEASE" "$CHANGED" "$TAG" "$PREVIOUS"
 `;
 
@@ -190,10 +207,36 @@ test("ordre nominal : sauvegarde, migration, redémarrage, santé, persistance",
   assert.equal(archive, dump);
 });
 
+const maintenance = b => readFileSync(join(b.root, "maintenance"), "utf8").trim().split(/\r?\n/);
+for (const fail of ["unavailable", "expiring", "disabled", "manual", "resume", ""]) {
+  test("maintenance limitée à la fenêtre de mise à jour / " + (fail || "ok"), t => {
+    const b = bac(t);
+    const r = executer(b, { FAIL: fail });
+    if (fail === "unavailable" || fail === "expiring") {
+      assert.notEqual(r.status, 0);
+      assert.deepEqual(maintenance(b), ["begin"]);
+      assert.ok(!r.events.includes("backup"));
+      return;
+    }
+    const expected = ["begin", "drain", "backup", "recheck"];
+    if (fail !== "manual") expected.push("resume");
+    assert.deepEqual(maintenance(b), expected);
+    if (fail === "disabled" || fail === "resume") {
+      assert.notEqual(r.status, 0);
+      assert.doesNotMatch(r.stdout, /SEMEL_ACTIVATED_B64=/);
+      if (fail === "disabled") assert.ok(!r.events.includes("migrate"));
+    } else {
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(r.events.includes("persist"));
+    }
+  });
+}
+
 test("sauvegarde manquante : rien n'est migré ni redémarré", t => {
   const b = bac(t);
   const r = executer(b, { FAIL: "dump" });
   assert.notEqual(r.status, 0);
+  assert.deepEqual(maintenance(b), ["begin", "drain", "backup", "resume"]);
   assert.deepEqual(r.events, ["webmail", "manifests", "before", "backup"]);
   assert.deepEqual(readdirSync(join(b.root, "backups")), []);
   assert.equal(existsSync(join(b.root, "migrated")), false);
@@ -220,6 +263,7 @@ test("contrôle de santé rouge : arrêt sans persistance, sauvegarde conservée
   const b = bac(t);
   const r = executer(b, { FAIL: "health" });
   assert.notEqual(r.status, 0);
+  assert.deepEqual(maintenance(b), ["begin", "drain", "backup", "recheck"]);
   assert.deepEqual(r.events, ["webmail", "manifests", "before", "backup", "migrate", "after", "rollout", "app"]);
   // Le script réécrit `current` dans rollout.sh avant de vérifier /api/health.
   // Le rouge arrête tout : pas de persistance de version, aucun reçu, et la
