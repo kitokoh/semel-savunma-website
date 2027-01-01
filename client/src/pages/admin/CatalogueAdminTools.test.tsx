@@ -64,6 +64,12 @@ vi.mock("./AdminDashboard", () => ({
   AdminShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
 
+// Rôle de l'utilisateur courant : administrateur dans ce fichier (accès au
+// tarif depuis la fiche). Les tests sans droits simulent `user: null`.
+vi.mock("@/_core/useAuth", () => ({
+  useAuth: () => ({ user: { id: "admin-1", email: "admin@example.test", name: null, locale: "fr", role: "admin" } }),
+}));
+
 vi.mock("@/components/ProductQuickView", () => ({ ProductQuickView: () => null }));
 vi.mock("./CatalogueStudio", () => ({ StudioButtons: () => null }));
 vi.mock("@/components/GalleryFiles", () => ({
@@ -120,6 +126,9 @@ vi.mock("@/_core/trpc", () => ({
       update: { useMutation: mock.emptyMutation },
       exportXlsx: { useMutation: mock.emptyMutation },
     },
+    // L'éditeur de tarif partagé (`PriceEditor`) passe par `useUtils` pour
+    // invalider la liste après un enregistrement.
+    useUtils: () => ({ commercialPrices: { list: { invalidate: vi.fn() } } }),
   },
 }));
 
