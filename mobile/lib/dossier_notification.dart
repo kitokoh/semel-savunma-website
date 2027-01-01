@@ -18,11 +18,34 @@ class DossierNotification {
   /// porteur est donc conservée jusqu'à la résolution.
   bool _byOrder = false;
 
-  String? _lastMessageId;
+  /// Événements déjà traités, dans l'ordre d'arrivée (borne de 64).
+  ///
+  /// Conservés après [clear] : un événement livré deux fois — même plus tard,
+  /// même après une déconnexion ou un changement de compte — ne rouvre rien.
+  final List<String> _handled = <String>[];
+  static const _maxHandled = 64;
+
+  /// Empreinte de repli quand le message n'a pas d'identifiant.
+  static String _fingerprint(Map<String, dynamic> data) {
+    const keys = [
+      'kind',
+      'step',
+      'dossierId',
+      'orderId',
+      'customerOrderId',
+      'reference',
+      'dispatchId',
+      'number',
+    ];
+    return keys.map((key) => '$key=${data[key] ?? ''}').join('|');
+  }
 
   void recordTap(Map<String, dynamic> data, String? messageId) {
-    if (messageId != null && messageId == _lastMessageId) return;
-    _lastMessageId = messageId;
+    final id = messageId?.trim() ?? '';
+    final key = id.isNotEmpty ? 'id:$id' : 'data:${_fingerprint(data)}';
+    if (_handled.contains(key)) return;
+    _handled.add(key);
+    if (_handled.length > _maxHandled) _handled.removeAt(0);
     _target = null;
     _byOrder = false;
     _customerOrder = null;
@@ -64,10 +87,11 @@ class DossierNotification {
     return id is String && id.isNotEmpty ? id : null;
   }
 
+  /// Abandonne le tap en attente (déconnexion, session vide). Les événements
+  /// déjà traités restent mémorisés pour refuser un doublon.
   void clear() {
     _target = null;
     _byOrder = false;
     _customerOrder = null;
-    _lastMessageId = null;
   }
 }
