@@ -1,0 +1,36 @@
+name: Recette du dossier client en six langues
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: semel-recette-dossier-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  dossier:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Installer les versions prévues par le projet
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.15.1 --activate
+          pnpm install --frozen-lockfile
+          npm install --prefix e2e --ignore-scripts --no-audit --no-fund --package-lock=false
+          node e2e/node_modules/playwright/cli.js install --with-deps chromium --only-shell
+      - name: Construire la vitrine et le portail
+        run: pnpm run build:web
+      - name: Tester le parcours commercial sur données fictives
+        run: |
+          pnpm exec vitest run --maxWorkers=1 server/commercial-flow-router.test.ts server/services/commercial-flow.test.ts server/services/commercial-line-decisions.test.ts server/services/commercial-pricing.test.ts server/services/order-flow.test.ts server/services/shipment-notification.test.ts
+      - name: Vérifier deux comptes, six langues, les écrans 360 et 1440 px
+        working-directory: e2e
+        run: node node_modules/playwright/cli.js test --config playwright.bq.config.ts --workers=1
