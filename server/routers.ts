@@ -6,6 +6,7 @@ import { comparerAvecKkairis, brouillonDepuisKkairis } from "./kkairis-parite";
 import { inboundRequestsRouter } from "./admin-inbound-requests";
 import { adminInterfaceLabelsRouter } from "./admin-interface-labels-router";
 import { adminCommunicationRouter } from "./admin-communication";
+import { greetingsCampaignRouter } from "./greetings-campaign-router";
 import { communicationSupportsRouter } from "./communication-supports";
 import { defensePartsTedRouter } from "./admin-defense-parts-ted";
 import { prospectionRouter } from "./prospection";
@@ -1929,6 +1930,7 @@ export const appRouter = router({
   storefrontActivity: storefrontActivityRouter,
   prospectCrm: prospectCrmRouter,
   communication: adminCommunicationRouter,
+  greetings: greetingsCampaignRouter,
   communicationSupports: communicationSupportsRouter,
   stockBulletin: stockBulletinRouter,
   adminInterfaceLabels: adminInterfaceLabelsRouter,
