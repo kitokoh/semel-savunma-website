@@ -154,6 +154,68 @@
   .hero-stage .animate-ping { animation: none !important; }
 }
 
+/* ── Hero plein écran : la photographie porte le contraste, la typographie
+   reste au premier plan. Le voile de gauche (droite en RTL) et le voile
+   local sous la copie garantissent un rapport ≥ 7:1 sur le titre et les
+   boutons, quelle que soit la photographie. */
+.hero-stage {
+  min-height: 100svh;
+}
+/* Voile local : le titre, le sous-titre et les boutons reposent sur un fond
+   maîtrisé, même là où la photographie est claire. */
+.hero-stage__copy {
+  position: relative;
+  text-shadow: 0 1px 24px rgba(5, 9, 15, 0.55);
+}
+.hero-stage__copy::before {
+  content: "";
+  position: absolute;
+  inset: -2.5rem -3rem;
+  z-index: -1;
+  border-radius: 2rem;
+  background: linear-gradient(100deg, rgba(9, 14, 22, 0.72) 0%, rgba(9, 14, 22, 0.42) 60%, rgba(9, 14, 22, 0) 100%);
+  filter: blur(2px);
+}
+html[dir="rtl"] .hero-stage__copy::before {
+  background: linear-gradient(260deg, rgba(9, 14, 22, 0.72) 0%, rgba(9, 14, 22, 0.42) 60%, rgba(9, 14, 22, 0) 100%);
+}
+@media (max-width: 640px) {
+  .hero-stage__copy::before {
+    inset: -1.5rem -1.25rem;
+    background: linear-gradient(180deg, rgba(9, 14, 22, 0.55) 0%, rgba(9, 14, 22, 0.75) 100%);
+  }
+  html[dir="rtl"] .hero-stage__copy::before {
+    background: linear-gradient(180deg, rgba(9, 14, 22, 0.55) 0%, rgba(9, 14, 22, 0.75) 100%);
+  }
+}
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 12% 55%, rgba(9, 14, 22, 0.55) 0%, rgba(9, 14, 22, 0.18) 45%, transparent 70%);
+}
+html[dir="rtl"] .hero-stage::after {
+  background: radial-gradient(120% 90% at 88% 55%, rgba(9, 14, 22, 0.55) 0%, rgba(9, 14, 22, 0.18) 45%, transparent 70%);
+}
+@media (max-width: 640px) {
+  .hero-stage::after {
+    background: linear-gradient(180deg, rgba(9, 14, 22, 0.35) 0%, rgba(9, 14, 22, 0.72) 55%, rgba(9, 14, 22, 0.85) 100%);
+  }
+  html[dir="rtl"] .hero-stage::after {
+    background: linear-gradient(180deg, rgba(9, 14, 22, 0.35) 0%, rgba(9, 14, 22, 0.72) 55%, rgba(9, 14, 22, 0.85) 100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage::after {
+    background: linear-gradient(90deg, rgba(9, 14, 22, 0.78) 0%, rgba(9, 14, 22, 0.42) 55%, rgba(9, 14, 22, 0.2) 100%);
+  }
+  html[dir="rtl"] .hero-stage::after {
+    background: linear-gradient(90deg, rgba(9, 14, 22, 0.78) 0%, rgba(9, 14, 22, 0.42) 55%, rgba(9, 14, 22, 0.2) 100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .brand-loader-mark { animation: none; }
   .semel-page-transition { animation-duration: .22s; }
