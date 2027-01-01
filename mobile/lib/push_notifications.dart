@@ -41,6 +41,27 @@ class PushNotifications {
   static final dossierTap = DossierNotification();
   static int _session = 0;
 
+  /// Messages initiaux déjà traités dans ce processus. `getInitialMessage()`
+  /// peut renvoyer le même message à chaque `bind` (déconnexion puis
+  /// reconnexion ou autre compte) : il ne doit ouvrir qu'une fois.
+  static final Set<String> _handledInitial = <String>{};
+
+  static String _messageKey(RemoteMessage message) {
+    final id = message.messageId?.trim() ?? '';
+    if (id.isNotEmpty) return 'id:$id';
+    final data = message.data;
+    const keys = [
+      'kind',
+      'step',
+      'dossierId',
+      'orderId',
+      'customerOrderId',
+      'dispatchId',
+      'reference',
+    ];
+    return 'data:${keys.map((key) => '$key=${data[key] ?? ''}').join('|')}';
+  }
+
   static bool _firebaseReady = false;
   static bool _initializing = false;
   static StockApi? _api;
@@ -123,7 +144,11 @@ class PushNotifications {
 
       final initial = await FirebaseMessaging.instance.getInitialMessage();
       if (initial != null && session == _session) {
-        await _notify(initial, foreground: false);
+        // Le même message initial ne doit pas être rejoué après une
+        // déconnexion ou une reconnexion d'un autre compte (#75).
+        if (_handledInitial.add(_messageKey(initial))) {
+          await _notify(initial, foreground: false);
+        }
       }
     } catch (_) {
       // Firebase availability and permission prompts must not block login.
