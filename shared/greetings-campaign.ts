@@ -263,7 +263,7 @@ export function planGreetingsRecipients(
   }
 
   // Une exclusion rencontrée après une ligne éligible retire cette dernière.
-  for (const [email, exclusion] of excludedByEmail) {
+  for (const email of excludedByEmail.keys()) {
     if (eligibleByEmail.delete(email)) duplicates++;
   }
 

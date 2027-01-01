@@ -40,6 +40,9 @@ const labels = {
     confirmOk: "Confirmation concordante. Aucun envoi de masse n’est déclenché depuis cet écran.",
     confirmNo: "La phrase ne correspond pas à la campagne et au volume attendus.",
     draftSaved: "Brouillon enregistré. Aucun message n’a été envoyé.",
+    draftLoaded: "Brouillon relu : votre enregistrement est restauré.",
+    draftPrivate: "Votre brouillon est privé : seul votre compte le relit.",
+    draftError: "Le brouillon n’a pas pu être enregistré.",
     draftOnly: "Mode brouillon : aucun envoi.", role: "Le test de capture est réservé au super-administrateur.",
     sendReserved: "L’envoi de masse est réservé au responsable de projet (PM).",
     loadError: "Les destinataires n’ont pas pu être lus.",
@@ -56,6 +59,9 @@ const labels = {
     confirmOk: "Confirmation matches. No bulk send is triggered from this screen.",
     confirmNo: "The sentence does not match the expected campaign and volume.",
     draftSaved: "Draft saved. No message was sent.",
+    draftLoaded: "Draft reloaded: your saved version is restored.",
+    draftPrivate: "Your draft is private: only your account reloads it.",
+    draftError: "The draft could not be saved.",
     draftOnly: "Draft mode: nothing is sent.", role: "The capture test is reserved to the super administrator.",
     sendReserved: "Bulk sending is reserved to the project manager (PM).",
     loadError: "Recipients could not be read.",
@@ -72,6 +78,9 @@ const labels = {
     confirmOk: "Onay eşleşti. Bu ekrandan toplu gönderim başlatılmaz.",
     confirmNo: "Cümle beklenen kampanya ve hacimle eşleşmiyor.",
     draftSaved: "Taslak kaydedildi. Hiçbir ileti gönderilmedi.",
+    draftLoaded: "Taslak yeniden okundu: kaydınız geri yüklendi.",
+    draftPrivate: "Taslağınız gizlidir: yalnızca sizin hesabınız okur.",
+    draftError: "Taslak kaydedilemedi.",
     draftOnly: "Taslak kipi: hiçbir gönderim yapılmaz.", role: "Yakalama testi süper yöneticiye ayrılmıştır.",
     sendReserved: "Toplu gönderim proje yöneticisine (PM) ayrılmıştır.",
     loadError: "Alıcılar okunamadı.",
@@ -88,6 +97,9 @@ const labels = {
     confirmOk: "التأكيد مطابق. لا يُطلق أي إرسال جماعي من هذه الشاشة.",
     confirmNo: "الجملة لا تطابق الحملة والحجم المتوقعين.",
     draftSaved: "حُفظت المسودة. لم تُرسل أي رسالة.",
+    draftLoaded: "أُعيدت قراءة المسودة: استُرجعت نسختك المحفوظة.",
+    draftPrivate: "مسودتك خاصة: لا يقرأها إلا حسابك.",
+    draftError: "تعذر حفظ المسودة.",
     draftOnly: "وضع المسودة: لا إرسال.", role: "اختبار الالتقاط مخصص للمدير الأعلى.",
     sendReserved: "الإرسال الجماعي مخصص لمدير المشروع (PM).",
     loadError: "تعذرت قراءة المستلمين.",
@@ -104,6 +116,9 @@ const labels = {
     confirmOk: "Подтверждение совпало. Массовая отправка с этого экрана не запускается.",
     confirmNo: "Фраза не совпадает с ожидаемой кампанией и объёмом.",
     draftSaved: "Черновик сохранён. Письма не отправлялись.",
+    draftLoaded: "Черновик перечитан: ваша запись восстановлена.",
+    draftPrivate: "Ваш черновик приватен: его читает только ваш аккаунт.",
+    draftError: "Не удалось сохранить черновик.",
     draftOnly: "Режим черновика: отправки нет.", role: "Тест перехвата доступен только суперадминистратору.",
     sendReserved: "Массовая отправка закреплена за руководителем проекта (PM).",
     loadError: "Не удалось прочитать получателей.",
@@ -120,6 +135,9 @@ const labels = {
     confirmOk: "Підтвердження збіглося. Масове надсилання з цього екрана не запускається.",
     confirmNo: "Фраза не відповідає очікуваній кампанії та обсягу.",
     draftSaved: "Чернетку збережено. Листи не надсилалися.",
+    draftLoaded: "Чернетку перечитано: ваш запис відновлено.",
+    draftPrivate: "Ваша чернетка приватна: її читає лише ваш обліковий запис.",
+    draftError: "Не вдалося зберегти чернетку.",
     draftOnly: "Режим чернетки: надсилання немає.", role: "Тест перехвату доступний лише суперадміністратору.",
     sendReserved: "Масове надсилання закріплено за керівником проєкту (PM).",
     loadError: "Не вдалося прочитати отримувачів.",
@@ -136,17 +154,30 @@ export type GreetingsOverviewData = {
   excluded: Array<{ email: string; reason: keyof typeof labels.fr.reasons; source: string }>;
   deduplicated: number;
   duplicates: number;
+  canManage?: boolean;
+  confirmationPhrase?: string;
+};
+
+/** Brouillon relu du serveur : seul l'expéditeur et les six messages. */
+export type GreetingsDraftData = {
+  campaignId: string;
+  sender: GreetingsSender;
+  messages: GreetingsMessages;
+  updatedAt: string;
 };
 
 export function AdminGreetingsCampaign({
   campaignId = CAMPAIGN_ID,
   initial = defaultGreetingsCampaign(),
   overview,
+  draft,
 }: {
   campaignId?: string;
   initial?: { sender: GreetingsSender; messages: GreetingsMessages };
   overview?: { data?: GreetingsOverviewData; error?: unknown; isLoading?: boolean };
+  draft?: { data?: GreetingsDraftData | null; error?: unknown; isLoading?: boolean };
 }) {
+  const savedDraftProp = draft?.data;
   const { locale } = useI18n();
   const copy = labels[locale];
   const [sender, setSender] = useState<GreetingsSender>(initial.sender);
@@ -155,33 +186,55 @@ export function AdminGreetingsCampaign({
   const [mode, setMode] = useState<(typeof greetingsMode.options)[number]>("draft");
   const [captureTo, setCaptureTo] = useState("");
   const [typed, setTyped] = useState("");
-  const [draftNotice, setDraftNotice] = useState(false);
+  const [draftNotice, setDraftNotice] = useState<"saved" | "loaded" | "error" | null>(null);
   const [captureNotice, setCaptureNotice] = useState<"ok" | "error" | null>(null);
+  const [restored, setRestored] = useState(false);
 
   const preview = useMemo(() => renderGreetingsPreview(messages), [messages]);
   const shown = preview.find((entry) => entry.locale === lang) ?? preview[0];
 
   const query = trpc.greetings.overview.useQuery({ campaignId }, { enabled: overview === undefined });
-  const data = overview ?? query.data;
-  const canManage = (query as { data?: { canManage?: boolean } }).data?.canManage ?? false;
+  const data = overview?.data ?? query.data;
+  const canManage = overview?.data?.canManage ?? data?.canManage ?? false;
   const volume = data?.eligible ?? 0;
   const phrase = greetingsConfirmationPhrase(campaignId, volume);
   const confirmed = greetingsConfirmationMatches(typed, campaignId, volume);
+
+  // Brouillon privé : relu une fois à l'ouverture du panneau, il restaure la
+  // saisie précédente du compte connecté. Une seule lecture, jamais un écrasement
+  // de ce que l'opérateur est en train de taper.
+  const draftQuery = trpc.greetings.readDraft.useQuery(
+    { campaignId },
+    { enabled: savedDraftProp === undefined, staleTime: Infinity },
+  );
+  const savedDraft = savedDraftProp ?? draftQuery.data ?? null;
+  if (!restored && savedDraft) {
+    setSender(savedDraft.sender);
+    setMessages(savedDraft.messages);
+    setDraftNotice("loaded");
+    setRestored(true);
+  }
 
   const capture = trpc.greetings.testCapture.useMutation({
     onSuccess: () => setCaptureNotice("ok"),
     onError: () => setCaptureNotice("error"),
   });
 
+  const store = trpc.greetings.storeDraft.useMutation({
+    onSuccess: () => setDraftNotice("saved"),
+    onError: () => setDraftNotice("error"),
+  });
+
   const saveDraft = (event: FormEvent) => {
     event.preventDefault();
-    // Brouillon : calcul local, aucun appel réseau, aucune remise.
-    setDraftNotice(true);
+    // Sauvegarde explicite : n'envoie rien, enregistre le brouillon du compte.
+    setDraftNotice(null);
+    store.mutate({ campaignId, sender, messages });
   };
 
   const testCapture = () => {
     setCaptureNotice(null);
-    capture.mutate({ campaignId, sender, messages, captureTo });
+    capture.mutate({ campaignId, sender, messages, captureTo, captureLocale: lang });
   };
 
   return (
@@ -260,11 +313,14 @@ export function AdminGreetingsCampaign({
 
           {mode === "send" && <p className="text-sm text-amber-200">{copy.sendReserved}</p>}
 
-          <button type="submit" className={buttonClass}>
+          <button type="submit" className={buttonClass} disabled={store.isPending}>
             <ShieldCheck size={16} aria-hidden="true" />{copy.modes.draft}
           </button>
+          <p className="text-xs text-paper/60">{copy.draftPrivate}</p>
           <div role="status">
-            {draftNotice && <p className="text-sm text-emerald-300">{copy.draftSaved}</p>}
+            {draftNotice === "saved" && <p className="text-sm text-emerald-300">{copy.draftSaved}</p>}
+            {draftNotice === "loaded" && <p className="text-sm text-emerald-300">{copy.draftLoaded}</p>}
+            {draftNotice === "error" && <p className="text-sm text-amber-200">{copy.draftError}</p>}
           </div>
         </form>
 
@@ -276,7 +332,7 @@ export function AdminGreetingsCampaign({
             <article dir={shown.direction} lang={shown.locale}
               className="mt-2 rounded-lg border border-paper/15 bg-paper/5 p-4 text-sm text-paper">
               <p className="font-semibold">{shown.subject}</p>
-              <div className="mt-2 whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: shown.html }} />
+              <div className="mt-2 whitespace-pre-wrap">{shown.body}</div>
             </article>
           </div>
 

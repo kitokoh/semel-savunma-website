@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm";
+import { db } from "./_core/db";
+import { integrationSettings } from "../drizzle/schema";
 import {
   greetingsCampaignInput,
   greetingsCampaignId,
@@ -7,13 +10,17 @@ import {
 } from "@shared/greetings-campaign";
 
 /**
- * Consigne de raccordement — PM.
+ * Brouillon de campagne de vœux, privé par administrateur.
  *
- * Ce fichier ne contient AUCUN accès au réseau ni à la base : il définit la
- * forme du magasin de brouillons attendu par le routeur tRPC `greetings`
- * (server/greetings-campaign-router.ts) et un magasin en mémoire pour les
- * tests. Le raccordement à une table Drizzle et l'autorisation d'envoi réel
- * restent réservés au PM.
+ * Le brouillon est rangé sous un espace de noms propre au compte
+ * (`greetings-draft:<campaignId>:<userId>`), comme le brouillon de process de
+ * la communication. Deux comptes ne lisent jamais le même brouillon et le
+ * `updated_by` est vérifié dans la requête : un compte ne peut ni relire ni
+ * écraser le brouillon d'un autre, même en connaissant la campagne.
+ *
+ * Seuls l'expéditeur et les six messages sont conservés. Aucun destinataire,
+ * aucune adresse, aucun journal d'envoi : le brouillon ne contient rien qui
+ * permette de reconstituer une liste.
  */
 
 export type GreetingsDraftRecord = {
@@ -57,3 +64,78 @@ export type GreetingsConfirmationRecord = GreetingsConfirmation & {
   confirmedBy: string;
   confirmedAt: string;
 };
+
+// ── Stockage durable, privé par administrateur ───────────────────────────────
+
+export type GreetingsDraftErrorCode =
+  | "GREETINGS_DRAFT_INVALID"
+  | "GREETINGS_DRAFT_OWNER";
+
+export class GreetingsDraftError extends Error {
+  constructor(readonly code: GreetingsDraftErrorCode, message?: string) {
+    super(message ?? code);
+  }
+}
+
+/** Un identifiant de compte est un uuid : jamais une chaîne libre. */
+const OWNER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Clé de rangement : espace de noms distinct du planificateur de communication. */
+export function greetingsDraftKey(campaignId: string, ownerId: string): string {
+  const campaign = greetingsCampaignId.parse(campaignId);
+  if (!OWNER.test(ownerId)) throw new GreetingsDraftError("GREETINGS_DRAFT_OWNER");
+  return `greetings-draft:${campaign}:${ownerId}`;
+}
+
+/** Revalide la ligne stockée avant de la rendre au client. */
+function parseStoredDraft(input: unknown, campaignId: string, ownerId: string): GreetingsDraftRecord | null {
+  const value = (input ?? {}) as Record<string, unknown>;
+  const parsed = greetingsCampaignInput.safeParse({ sender: value.sender, messages: value.messages });
+  if (!parsed.success) return null;
+  return {
+    campaignId,
+    sender: parsed.data.sender,
+    messages: parsed.data.messages,
+    updatedBy: ownerId,
+    updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : new Date(0).toISOString(),
+  };
+}
+
+/**
+ * Relit le brouillon du compte connecté. `updated_by` fait partie du filtre :
+ * le brouillon d'un autre administrateur n'est jamais visible ici.
+ */
+export async function readGreetingsDraft(ownerId: string, campaignId: string): Promise<GreetingsDraftRecord | null> {
+  const key = greetingsDraftKey(campaignId, ownerId);
+  const result = await db.execute(sql`
+    select settings from ${integrationSettings}
+    where provider = ${key} and updated_by = ${ownerId}::uuid
+  `);
+  if (result.rows.length === 0) return null;
+  return parseStoredDraft((result.rows[0] as { settings?: unknown }).settings, campaignId, ownerId);
+}
+
+/**
+ * Enregistre le brouillon du compte connecté. Une seule instruction : la
+ * ligne est créée ou remplacée sous la clé du compte, avec son auteur et sa
+ * date. Aucun message n'est remis, aucun destinataire n'est écrit.
+ */
+export async function writeGreetingsDraft(
+  ownerId: string,
+  record: { campaignId: string; sender: GreetingsSender; messages: GreetingsMessages },
+  now: Date = new Date(),
+): Promise<GreetingsDraftRecord> {
+  const key = greetingsDraftKey(record.campaignId, ownerId);
+  const parsed = greetingsCampaignInput.safeParse({ sender: record.sender, messages: record.messages });
+  if (!parsed.success) throw new GreetingsDraftError("GREETINGS_DRAFT_INVALID", parsed.error.issues[0]?.message);
+  const updatedAt = now.toISOString();
+  const stored = { sender: parsed.data.sender, messages: parsed.data.messages, updatedAt };
+  await db.execute(sql`
+    insert into ${integrationSettings} (provider, settings, updated_by, updated_at)
+    values (${key}, ${JSON.stringify(stored)}::jsonb, ${ownerId}::uuid, ${updatedAt}::timestamptz)
+    on conflict (provider) do update
+      set settings = excluded.settings, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+      where integration_settings.updated_by = ${ownerId}::uuid
+  `);
+  return { campaignId: record.campaignId, sender: parsed.data.sender, messages: parsed.data.messages, updatedBy: ownerId, updatedAt };
+}

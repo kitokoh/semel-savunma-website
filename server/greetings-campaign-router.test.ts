@@ -15,7 +15,6 @@ vi.mock("./services/vds-mail", () => ({
   localReady: transport.localReady,
 }));
 
-const NOW = new Date("2026-12-30T10:00:00.000Z");
 
 const candidate = (over: Partial<GreetingsCandidate> & Pick<GreetingsCandidate, "email">): GreetingsCandidate => ({
   source: "optIn", locale: "fr", consentAt: "2026-12-01T10:00:00.000Z", consentSource: "form",
@@ -54,11 +53,14 @@ describe("accès par rôle", () => {
 
   test("un administrateur lit les compteurs et l'aperçu", async () => {
     const overview = await readOnlyAdmin().overview({ campaignId });
-    expect(overview.recipients.eligible).toHaveLength(2);
-    expect(overview.recipients.excluded.map((row) => row.reason)).toEqual(["invalidAddress", "unsubscribed", "noConsent"]);
+    expect(overview.eligible).toBe(2);
+    expect(overview.excluded.map((row) => row.reason)).toEqual(["invalidAddress", "unsubscribed", "noConsent"]);
     expect(overview.confirmationPhrase).toBe(greetingsConfirmationPhrase(campaignId, 2));
+    // Compteurs seulement : aucune adresse éligible ne quitte le serveur.
+    expect(Object.keys(overview)).not.toContain("recipients");
+    expect(JSON.stringify(overview)).not.toContain("abonne@example.test");
 
-    const preview = await readOnlyAdmin().preview({ campaignId, ...campaign });
+    const preview = await readOnlyAdmin().preview({ ...campaign });
     expect(preview.messages.map((entry) => entry.locale)).toEqual(["fr", "tr", "en", "ar", "ru", "uk"]);
     expect(transport.submitLocal).not.toHaveBeenCalled();
   });
@@ -74,7 +76,8 @@ describe("brouillon séparé de l'envoi", () => {
   test("le brouillon ne remet rien et rend le compte des éligibles", async () => {
     const outcome = await readOnlyAdmin().saveDraft({ campaignId, ...campaign });
 
-    expect(outcome).toEqual({ status: "draft", deliveries: [], recipients: 2 });
+    expect(outcome).toMatchObject({ status: "draft", recipients: 2 });
+    expect(outcome).not.toHaveProperty("deliveries");
     expect(transport.submitLocal).not.toHaveBeenCalled();
   });
 
@@ -112,6 +115,57 @@ describe("test vers la boîte de capture locale", () => {
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(transport.submitLocal).not.toHaveBeenCalled();
   });
+
+  test("une adresse externe est refusée avant toute remise", async () => {
+    for (const external of ["cliente@semelsavunma.com.tr", "inconnu@gmail.com", "quelquun@example.org"]) {
+      await expect(superAdmin().testCapture({ campaignId, ...campaign, captureTo: external }))
+        .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(transport.submitLocal).not.toHaveBeenCalled();
+  });
+
+  test("la réponse du test ne rend que des compteurs", async () => {
+    const outcome = await superAdmin().testCapture({
+      campaignId, ...campaign, captureTo: "capture@example.test", captureLocale: "tr",
+    });
+
+    expect(outcome).toEqual({ status: "sent", sent: 1, failed: 0 });
+    expect(JSON.stringify(outcome)).not.toContain("capture@example.test");
+    expect(transport.submitLocal.mock.calls[0][0]).toMatchObject({ to: ["capture@example.test"] });
+  });
+});
+
+describe("brouillon privé par administrateur", () => {
+  const otherAdminId = "9a0c5d3e-2f4b-4c1a-8e6d-7b9f0a1c2d3e";
+
+  test("le brouillon est relu après fermeture du panneau", async () => {
+    const stored = await superAdmin().storeDraft({ campaignId, ...campaign });
+    expect(stored).toMatchObject({ campaignId, updatedBy: adminId });
+
+    const reread = await superAdmin().readDraft({ campaignId });
+    expect(reread).toMatchObject({ campaignId, updatedBy: adminId });
+    expect(reread?.messages.fr.subject).toBe(campaign.messages.fr.subject);
+    expect(transport.submitLocal).not.toHaveBeenCalled();
+  });
+
+  test("deux comptes ne partagent jamais le même brouillon", async () => {
+    const other = caller({ id: otherAdminId, role: "admin" });
+    await superAdmin().storeDraft({ campaignId, ...campaign });
+
+    // Le second administrateur ne voit rien du brouillon du premier…
+    expect(await other.readDraft({ campaignId })).toBeNull();
+
+    // …et son propre enregistrement reste distinct.
+    const otherCampaign = defaultGreetingsCampaign();
+    otherCampaign.messages.fr.subject = "Vœux du second compte";
+    await other.storeDraft({ campaignId, ...otherCampaign });
+
+    expect((await superAdmin().readDraft({ campaignId }))?.messages.fr.subject)
+      .toBe(campaign.messages.fr.subject);
+    expect((await other.readDraft({ campaignId }))?.messages.fr.subject)
+      .toBe("Vœux du second compte");
+    expect(transport.submitLocal).not.toHaveBeenCalled();
+  });
 });
 
 describe("garde-fous du contrat", () => {
@@ -130,7 +184,7 @@ describe("garde-fous du contrat", () => {
   });
 
   test("un identifiant de campagne non technique est refusé", async () => {
-    await expect(superAdmin().saveDraft({ campaignId: "Vœux 2027 !", ...campaign }))
+    await expect(superAdmin().readDraft({ campaignId: "Vœux 2027 !" }))
       .rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });

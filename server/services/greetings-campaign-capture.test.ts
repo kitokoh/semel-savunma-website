@@ -126,7 +126,7 @@ describe("campagne de vœux vers la capture locale", () => {
       campaignId: "voeux-2027",
       ...defaultGreetingsCampaign(),
       mode: "send" as const,
-      confirmation: { campaignId: "voeux-2027", volume: 2, confirmNamed: true },
+      confirmation: { campaignId: "voeux-2027", volume: 2, confirmNamed: true as const },
       idempotencyKey: "clic-capture-2",
     };
 

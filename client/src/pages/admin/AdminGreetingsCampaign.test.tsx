@@ -20,6 +20,8 @@ vi.mock("@/_core/trpc", () => {
     trpc: {
       greetings: {
         overview: { useQuery: () => ({ data: { canManage }, isLoading: false }) },
+        readDraft: { useQuery: () => ({ data: null, isLoading: false }) },
+        storeDraft: { useMutation: () => inert },
         testCapture: { useMutation: () => inert },
       },
     },

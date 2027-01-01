@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import {
   greetingsCampaignId,
   greetingsCampaignInput,
@@ -49,6 +50,7 @@ export type GreetingsErrorCode =
   | "GREETINGS_CONFIRMATION_REQUIRED"
   | "GREETINGS_VOLUME_CHANGED"
   | "GREETINGS_CAPTURE_REQUIRED"
+  | "GREETINGS_CAPTURE_FORBIDDEN"
   | "GREETINGS_NO_RECIPIENT"
   | "GREETINGS_TRANSPORT_NOT_CONFIGURED"
   | "GREETINGS_TRANSPORT_FAILED";
@@ -58,6 +60,16 @@ export class GreetingsError extends Error {
     super(message ?? code);
   }
 }
+
+/**
+ * Adresse de la boîte de capture : locale, jamais un tiers. Le test de
+ * campagne ne part que vers une adresse non routable, quel que soit le
+ * destinataire saisi par l'opérateur.
+ */
+const CAPTURE_ADDRESS = z.email().max(254).regex(
+  /@(?:[a-z0-9-]+\.)*example\.(?:test|invalid|com)$/i,
+  "GREETINGS_CAPTURE_FORBIDDEN",
+);
 
 function parseCampaign(input: { sender: unknown; messages: unknown }) {
   const parsed = greetingsCampaignInput.safeParse(input);
@@ -123,6 +135,9 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
       if (request.mode === "testCapture") {
         const to = (request.captureTo ?? "").trim().toLowerCase();
         if (!to) throw new GreetingsError("GREETINGS_CAPTURE_REQUIRED");
+        if (!CAPTURE_ADDRESS.safeParse(to).success) {
+          throw new GreetingsError("GREETINGS_CAPTURE_FORBIDDEN");
+        }
         const locale = request.captureLocale ?? "fr";
         const message = campaign.messages[locale];
         const rendered = renderGreetingsPreview(campaign.messages).find((entry) => entry.locale === locale)!;
@@ -157,6 +172,7 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
       const deliveries: GreetingsDelivery[] = [];
       let failed = 0;
       let skipped = 0;
+      let notConfigured = 0;
 
       for (const recipient of recipients.eligible) {
         // Dernier contrôle avant remise : une désinscription ou un refus
@@ -168,7 +184,11 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
         const outcome = await transport({
           sender: campaign.sender, to: recipient.email, locale: recipient.locale, message,
         });
-        if (!outcome.sent) { failed++; continue; }
+        if (!outcome.sent) {
+          failed++;
+          if (outcome.reason === "not_configured") notConfigured++;
+          continue;
+        }
         const delivery: GreetingsDelivery = {
           email: recipient.email, locale: recipient.locale, subject: message.subject, messageId: outcome.id,
         };
@@ -177,6 +197,9 @@ export function createGreetingsSendService(deps: GreetingsDependencies): Greetin
       }
 
       if (request.idempotencyKey) usedKeys.add(request.idempotencyKey);
+      if (deliveries.length === 0 && failed > 0 && notConfigured === failed) {
+        throw new GreetingsError("GREETINGS_TRANSPORT_NOT_CONFIGURED");
+      }
       if (deliveries.length === 0 && failed === 0 && skipped > 0) {
         return { status: "duplicate", deliveries: [], sent: 0 };
       }
