@@ -1,6 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
 import { LOCALES } from "@/i18n/dictionary";
-import { communicationWorkspaceItems, isWorkspaceItemActive, legacyCommunicationHref, resolveWorkspaceTab } from "./CommunicationWorkspaceNav";
+import { CAMPAIGNS_ENTRY, communicationWorkspaceItems, isWorkspaceItemActive, legacyCommunicationHref, resolveWorkspaceTab } from "./CommunicationWorkspaceNav";
 
 it("opens the intended section for legacy bookmarks and new links", () => {
   for (const tab of ["models", "procedures", "plans", "tests", "history", "push", "bulletin"]) {
@@ -55,6 +55,19 @@ describe("communication workspace navigation", () => {
     expect(legacyCommunicationHref("/admin/emails", "")).toBe("/admin/communication?tab=templates");
     expect(legacyCommunicationHref("/admin/messages", "?tab=newsletter")).toBe("/admin/communication?tab=channels&panel=newsletter");
     expect(legacyCommunicationHref("/admin/communication", "?tab=history")).toBe("/admin/communication?tab=workflow&panel=history");
+  });
+
+  it("reserves the Campagnes entry for the DT component without adding a seventh destination", () => {
+    // L'entrée existe comme point de raccordement unique pour DT.
+    expect(CAMPAIGNS_ENTRY).toEqual({
+      id: "campaigns", href: "/admin/communication?tab=campaigns", reservedFor: "DT",
+    });
+    // Tant que DT ne l'a pas livrée, elle n'est ni rendue ni routée.
+    for (const locale of LOCALES) {
+      expect(communicationWorkspaceItems(locale)).toHaveLength(6);
+      expect(communicationWorkspaceItems(locale).some(({ id }) => (id as string) === "campaigns")).toBe(false);
+    }
+    expect(resolveWorkspaceTab("?tab=campaigns")).toBe("mailbox");
   });
 
   it("provides labels for every supported locale", () => {

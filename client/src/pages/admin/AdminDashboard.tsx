@@ -266,7 +266,7 @@ export function adminDrawerTabTarget(length: number, position: number, backward:
   return undefined;
 }
 
-export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = false }: { children: React.ReactNode; readOnlyNotice?: boolean; lightWorkspace?: boolean }) {
+export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = false, headerNav }: { children: React.ReactNode; readOnlyNotice?: boolean; lightWorkspace?: boolean; headerNav?: React.ReactNode }) {
   const { t, locale } = useI18n();
   const { user, logout } = useAuth();
   const utils = trpc.useUtils();
@@ -447,6 +447,14 @@ export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = f
             <ActivityFeed toolbar />
           </div>
         </header>
+
+        {/* Navigation d'espace (Communication) : rendue dans le bandeau dès que le
+            bandeau DK fournit cet emplacement. Sans emplacement, la page garde sa
+            propre barre d'onglets dans le contenu. */}
+        {headerNav && <div data-admin-header-nav="true"
+          className="border-b border-slate-200/80 bg-white/95 px-3 py-1.5 backdrop-blur-xl sm:px-6 lg:px-8">
+          {headerNav}
+        </div>}
 
         <div className="mx-auto max-w-[1700px] px-3 py-3 sm:px-5 lg:px-8 lg:py-5">
           {readOnlyShell && <p role="note" data-admin-readonly="true"

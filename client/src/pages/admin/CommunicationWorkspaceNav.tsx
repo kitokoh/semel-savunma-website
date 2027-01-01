@@ -8,6 +8,17 @@ export const WORKSPACE_TABS: readonly WorkspaceTab[] = [
   "mailbox", "contacts", "templates", "workflow", "channels", "supports",
 ];
 
+/**
+ * Entrée réservée au composant Campagnes (lot DT). Elle n'est jamais rendue
+ * ici : le menu garde six destinations et la route `?tab=campaigns` reste
+ * inconnue du routeur tant que DT ne l'a pas livrée.
+ */
+export const CAMPAIGNS_ENTRY = {
+  id: "campaigns",
+  href: "/admin/communication?tab=campaigns",
+  reservedFor: "DT",
+} as const;
+
 const labels = {
   fr: { title: "Espace communication", mailbox: "Boîte mail", contacts: "Contacts", templates: "Modèles", workflow: "Suivi communication", channels: "Newsletter, virements et avis", supports: "Supports de communication" },
   en: { title: "Communication workspace", mailbox: "Mailbox", contacts: "Contacts", templates: "Templates", workflow: "Communication tracking", channels: "Newsletter, transfers and reviews", supports: "Communication documents" },
@@ -73,13 +84,35 @@ export function legacyCommunicationHref(path: string, search = ""): string {
   return "/admin/communication";
 }
 
-export function CommunicationWorkspaceNav({ active }: { active: WorkspaceTab }) {
+/**
+ * Barre d'onglets de la communication.
+ *
+ * `variant="header"` : rendue dans le bandeau DK, sans marge basse ni filet,
+ * pour tenir sur une seule ligne défilante sur petit écran.
+ * `variant="content"` : rendue dans le contenu (repli quand le bandeau DK
+ * n'est pas encore intégré), avec son filet de séparation.
+ */
+export function CommunicationWorkspaceNav({
+  active,
+  variant = "content",
+}: {
+  active: WorkspaceTab;
+  variant?: "content" | "header";
+}) {
   const { locale } = useI18n();
   const [location] = useLocation();
   const copy = labels[locale];
+  const header = variant === "header";
   return (
-    <nav aria-label={copy.title} className="mb-4 overflow-x-auto border-b border-paper/15">
-      <ul className="flex min-w-max gap-1 pb-2">
+    <nav
+      aria-label={copy.title}
+      data-communication-nav={variant}
+      className={cn(
+        "overflow-x-auto",
+        header ? "min-w-0 max-w-full" : "mb-4 border-b border-paper/15",
+      )}
+    >
+      <ul className={cn("flex gap-1", header ? "min-w-max items-center" : "min-w-max pb-2")}>
         {communicationWorkspaceItems(locale).map((item) => {
           const selected = isWorkspaceItemActive(active, item, location);
           return (
@@ -87,6 +120,7 @@ export function CommunicationWorkspaceNav({ active }: { active: WorkspaceTab }) 
               <Link href={item.href} aria-current={selected ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-soft",
+                  header ? "whitespace-nowrap" : "",
                   selected ? "border-brand/40 bg-brand/15 text-brand-soft" : "border-transparent text-paper/65 hover:border-paper/15 hover:bg-paper/5 hover:text-paper",
                 )}>
                 {item.label}
