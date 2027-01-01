@@ -104,13 +104,8 @@ class DwServer extends StockApi {
         throw const ApiException('Le serveur est momentanément indisponible.');
       }
       if (offset == 100) {
-        // Liste décalée d'un cran : bal-099 (doublon) puis bal-100 … bal-198.
+        // Doublon volontaire : bal-099 puis bal-100 … bal-198 (100 entrées).
         return [rows[99], ...rows.skip(100).take(99)];
-      }
-      if (offset == 200) {
-        // Suite du décalage : bal-199 … bal-205 (7 entrées, dont la dernière
-        // référence REF-206).
-        return rows.skip(199).take(limit).toList();
       }
       return rows.skip(offset).take(limit).toList();
     }
@@ -249,11 +244,11 @@ void main() {
       expect(find.text('Reprendre'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Reprise : offset 100 (avec doublon bal-099) puis offset 200 (7 lignes).
+      // Reprise : offset 100 (avec doublon bal-099) puis offset 199 (7 lignes).
       await tester.ensureVisible(find.byKey(const ValueKey('stock-resume')));
       await tester.tap(find.byKey(const ValueKey('stock-resume')));
       await tester.pumpAndSettle();
-      expect(server.offsets, [0, 100, 100, 200]);
+      expect(server.offsets, [0, 100, 100, 199]);
       expect(server.limits.every((l) => l == 100), isTrue);
       expect(find.byKey(const ValueKey('stock-incomplete')), findsNothing);
       expect(find.byKey(const ValueKey('stock-resume')), findsNothing);
@@ -301,7 +296,7 @@ void main() {
       expect(find.byKey(const ValueKey('stock-incomplete')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('stock-resume')));
       await tester.pumpAndSettle();
-      expect(server.offsets, [0, 100, 100, 200]);
+      expect(server.offsets, [0, 100, 100, 199]);
 
       // Recherche au clavier (action clavier « rechercher ») de REF-206.
       await tester.enterText(find.byType(TextField), 'REF-206');

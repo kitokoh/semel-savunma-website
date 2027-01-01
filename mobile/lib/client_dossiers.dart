@@ -40,8 +40,8 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer_published': 'Offre envoyée', 'offer_accepted': 'Acceptée', 'offer_declined': 'Refusée',
     'offer_superseded': 'Remplacée', 'offer_draft': 'Brouillon', 'offer_expired': 'Expirée',
     'line_pending': 'En attente', 'line_allocated': 'Stock alloué', 'line_in_production': 'En fabrication',
-    'line_qc': 'Contrôle qualité', 'line_ready': 'Prêt', 'line_shipped': 'Expédié', 'line_delivered': 'Livré',
-    'line_backorder': 'Reliquat en attente', 'order_confirmed': 'Confirmée', 'order_in_progress': 'En cours',
+    'line_qc': 'Contrôle qualité', 'line_ready': 'Prêt logistique', 'line_shipped': 'Expédié', 'line_delivered': 'Livré',
+    'line_backorder': 'Reliquat en attente', 'order_confirmed': 'Confirmée', 'order_in_progress': 'En préparation',
     'order_partially_delivered': 'Partiellement livrée', 'awaitingDelivery': 'Reste à recevoir',
     'order_partially_shipped': 'Partiellement expédiée', 'order_shipped': 'Expédiée', 'order_delivered': 'Livrée',
     'order_cancelled': 'Annulée', 'ship_prepared': 'Préparé', 'ship_in_transit': 'En transit',
@@ -72,7 +72,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer_published': 'Offer sent', 'offer_accepted': 'Accepted', 'offer_declined': 'Declined',
     'offer_superseded': 'Superseded', 'offer_draft': 'Draft', 'offer_expired': 'Expired',
     'line_pending': 'Pending', 'line_allocated': 'Stock allocated', 'line_in_production': 'In production',
-    'line_qc': 'Quality control', 'line_ready': 'Ready', 'line_shipped': 'Shipped', 'line_delivered': 'Delivered',
+    'line_qc': 'Quality check', 'line_ready': 'Ready', 'line_shipped': 'Shipped', 'line_delivered': 'Delivered',
     'line_backorder': 'Backorder', 'order_confirmed': 'Confirmed', 'order_in_progress': 'In progress',
     'order_partially_delivered': 'Partially delivered', 'awaitingDelivery': 'Still to receive',
     'order_partially_shipped': 'Partially shipped', 'order_shipped': 'Shipped', 'order_delivered': 'Delivered',
@@ -104,7 +104,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer_published': 'Teklif gönderildi', 'offer_accepted': 'Kabul edildi', 'offer_declined': 'Reddedildi',
     'offer_superseded': 'Yeni sürümle değiştirildi', 'offer_draft': 'Taslak', 'offer_expired': 'Süresi doldu',
     'line_pending': 'Bekliyor', 'line_allocated': 'Stok ayrıldı', 'line_in_production': 'Üretimde',
-    'line_qc': 'Kalite kontrol', 'line_ready': 'Hazır', 'line_shipped': 'Sevk edildi', 'line_delivered': 'Teslim edildi',
+    'line_qc': 'Kalite kontrol', 'line_ready': 'Lojistiğe hazır', 'line_shipped': 'Sevk edildi', 'line_delivered': 'Teslim edildi',
     'line_backorder': 'Beklemede (reliquat)', 'order_confirmed': 'Onaylandı', 'order_in_progress': 'Hazırlanıyor',
     'order_partially_delivered': 'Kısmen teslim edildi', 'awaitingDelivery': 'Teslim alınacak',
     'order_partially_shipped': 'Kısmi sevk', 'order_shipped': 'Sevk edildi', 'order_delivered': 'Teslim edildi',
@@ -136,7 +136,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer_published': 'Пропозицію надіслано', 'offer_accepted': 'Прийнято', 'offer_declined': 'Відхилено',
     'offer_superseded': 'Замінено', 'offer_draft': 'Чернетка', 'offer_expired': 'Термін минув',
     'line_pending': 'Очікує', 'line_allocated': 'Склад виділено', 'line_in_production': 'У виробництві',
-    'line_qc': 'Контроль якості', 'line_ready': 'Готово', 'line_shipped': 'Відправлено', 'line_delivered': 'Доставлено',
+    'line_qc': 'Контроль якості', 'line_ready': 'Готово до логістики', 'line_shipped': 'Відправлено', 'line_delivered': 'Доставлено',
     'line_backorder': 'Очікуваний залишок', 'order_confirmed': 'Підтверджено', 'order_in_progress': 'У роботі',
     'order_partially_delivered': 'Частково доставлено', 'awaitingDelivery': 'Залишилося отримати',
     'order_partially_shipped': 'Частково відправлено', 'order_shipped': 'Відправлено', 'order_delivered': 'Доставлено',
@@ -168,7 +168,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer_published': 'تم إرسال العرض', 'offer_accepted': 'مقبول', 'offer_declined': 'مرفوض',
     'offer_superseded': 'مستبدل', 'offer_draft': 'مسودة', 'offer_expired': 'منتهي الصلاحية',
     'line_pending': 'قيد الانتظار', 'line_allocated': 'تم تخصيص المخزون', 'line_in_production': 'قيد التصنيع',
-    'line_qc': 'مراقبة الجودة', 'line_ready': 'جاهز', 'line_shipped': 'تم الشحن', 'line_delivered': 'تم التسليم',
+    'line_qc': 'مراقبة الجودة', 'line_ready': 'جاهز للشحن', 'line_shipped': 'تم الشحن', 'line_delivered': 'تم التسليم',
     'line_backorder': 'كمية متبقية قيد الانتظار', 'order_confirmed': 'مؤكد', 'order_in_progress': 'قيد التنفيذ',
     'order_partially_delivered': 'تم التسليم جزئيًا', 'awaitingDelivery': 'المتبقي للاستلام',
     'order_partially_shipped': 'مشحون جزئيًا', 'order_shipped': 'تم الشحن', 'order_delivered': 'تم التسليم',
@@ -200,7 +200,7 @@ const Map<String, Map<String, String>> portalCopy = {
     'offer_published': 'Предложение отправлено', 'offer_accepted': 'Принято', 'offer_declined': 'Отклонено',
     'offer_superseded': 'Заменено', 'offer_draft': 'Черновик', 'offer_expired': 'Срок истёк',
     'line_pending': 'Ожидает', 'line_allocated': 'Склад выделен', 'line_in_production': 'В производстве',
-    'line_qc': 'Контроль качества', 'line_ready': 'Готово', 'line_shipped': 'Отгружено', 'line_delivered': 'Доставлено',
+    'line_qc': 'Контроль качества', 'line_ready': 'Готово к логистике', 'line_shipped': 'Отгружено', 'line_delivered': 'Доставлено',
     'line_backorder': 'Ожидаемый остаток', 'order_confirmed': 'Подтверждён', 'order_in_progress': 'В работе',
     'order_partially_delivered': 'Частично доставлено', 'awaitingDelivery': 'Осталось получить',
     'order_partially_shipped': 'Частично отгружен', 'order_shipped': 'Отгружен', 'order_delivered': 'Доставлен',
@@ -629,20 +629,27 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  _chip('${c['offer_$status'] ?? status}${isExpired ? ' · ${c['expired']}' : ''}'),
-                  if (offer['hasPdf'] == true)
-                    TextButton(
-                      onPressed: () => _downloadPdf(
-                        'commercialFlow.offerPdfMine',
-                        {'offerId': offer['id']},
-                        '${offer['number'] ?? 'offre'}.pdf',
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _chip('${c['offer_$status'] ?? status}${isExpired ? ' · ${c['expired']}' : ''}'),
+                    if (offer['hasPdf'] == true)
+                      TextButton(
+                        onPressed: () => _downloadPdf(
+                          'commercialFlow.offerPdfMine',
+                          {'offerId': offer['id']},
+                          '${offer['number'] ?? 'offre'}.pdf',
+                        ),
+                        child: Text(
+                          c['offerPdf']!,
+                          textAlign: TextAlign.end,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      child: Text(c['offerPdf']!),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -848,13 +855,20 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                         ),
                       ),
                       if (p['hasPdf'] == true)
-                        OutlinedButton(
-                          onPressed: () => _downloadPdf(
-                            'commercialFlow.proformaPdfMine',
-                            {'proformaId': p['id']},
-                            '${p['number'] ?? 'proforma'}.pdf',
+                        Flexible(
+                          child: OutlinedButton(
+                            onPressed: () => _downloadPdf(
+                              'commercialFlow.proformaPdfMine',
+                              {'proformaId': p['id']},
+                              '${p['number'] ?? 'proforma'}.pdf',
+                            ),
+                            child: Text(
+                              c['downloadPdf']!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                            ),
                           ),
-                          child: Text(c['downloadPdf']!),
                         ),
                     ],
                   ),

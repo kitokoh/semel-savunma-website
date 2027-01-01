@@ -134,7 +134,8 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
         if (row['id'] == null || known.add(row['id'])) rows.add(row);
       }
       hasMore = page.length == widget.pageSize && rows.length > before;
-      offset = start + page.length;
+      // Un chevauchement entre pages ne doit pas faire sauter le solde suivant.
+      offset = start + (rows.length - before);
       appliedTerm = term;
     } catch (e) {
       if (!mounted || current != request) return;
@@ -226,7 +227,7 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
               ),
             ),
           ),
-          if (incomplete)
+          if (incomplete && !stale)
             _incompleteBar(
               onResume: resuming ? null : resume,
               label: _label(
