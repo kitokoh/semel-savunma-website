@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { trpc } from "@/_core/trpc";
 import { pickLocalized, useI18n } from "@/i18n/I18nProvider";
 import { DISPLAY_KEY, parseDisplay, VEHICLES, type Vehicle } from "@shared/vehicle-display";
+import { modelSlotFor } from "./vehicleModelImport";
 import { ProductVisual } from "./ProductVisual";
 
 const copy = {
@@ -35,21 +36,28 @@ export function Assembly({vehicle,highlight,choose,renderer}:{
 }){
   const {config}=useVehicleDisplay();
   const {t}=useI18n();
-  const requested=(renderer??config.renderer)==="studio";
+  // Un seul modèle GLB approuvé par véhicule : sans slot au registre, le
+  // studio reste sur son illustration procédurale.
+  const requested=(renderer??config.renderer)==="studio"&&modelSlotFor(vehicle.id)!==null;
   const anchor=useRef<HTMLDivElement>(null);
   const [ready,setReady]=useState(false);
+  const [inView,setInView]=useState(false);
   useEffect(()=>{
     if(!requested||!anchor.current||!window.WebGL2RenderingContext)return;
     const io=new IntersectionObserver(entries=>{
-      if(entries.some(e=>e.isIntersecting)){setReady(true);io.disconnect()}
+      const visible=entries.some(e=>e.isIntersecting);
+      setInView(visible);
+      if(visible){setReady(true);io.disconnect()}
     },{rootMargin:"180px"});
     io.observe(anchor.current);
     return ()=>io.disconnect();
   },[requested]);
   const fallback=<FlatAssembly vehicle={vehicle} highlight={highlight}/>;
   if(!requested)return fallback;
+  // Hors champ, la scène est démontée : le canvas, le contexte WebGL et la
+  // boucle de rendu sont libérés, puis remontés au retour.
   return <div ref={anchor} className="min-w-0">
-    {ready?<Suspense fallback={fallback}>
+    {ready&&inView?<Suspense fallback={fallback}>
       <Studio key={vehicle.id} vehicle={vehicle} fallback={fallback}
         selected={highlight ? families.indexOf(highlight) : -1}
         titles={families.map(f=>t(("cat.cat."+f) as "cat.cat.structure"))}
