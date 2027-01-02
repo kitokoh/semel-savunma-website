@@ -7,6 +7,7 @@ import { AdminShell } from "./AdminDashboard";
 import { buildImportReportCsv, guessColumns, importReportFileName, parseSpreadsheet, rowKey, selectRows, validateRows, type ImportRow, type ParsedSheet } from "./prospection-import";
 import { filterContacts, paginate, CONTACT_STATUSES } from "./prospection-list";
 import { describeImportIssue, importErrorKey, mergeImportResult, summarizeImport } from "./prospection-import-view";
+import { VOEUVX_LOCALES, buildVoeuxBilan, buildVoeuxSampleCsv, voeuxCopy, voeuxSampleFileName, type VoeuxLocale } from "./prospection-import-voeux";
 import ProspectionVeilleTab from "./ProspectionVeilleTab";
 import { ProspectionGuide } from "./prospection-guide-panel";
 
@@ -776,6 +777,8 @@ function useImportState() {
   const [importResult, setImportResult] = useState<{ imported: number; duplicates: number; invalid: number; blocked: number } | null>(null);
   const [summary, setSummary] = useState<{ rows: number; qualified: number; duplicates: number; invalid: number } | null>(null);
   const [cancelled, setCancelled] = useState(false);
+  /** Vrai quand la feuille lue est l'exemple des vœux généré par l'écran. */
+  const [voeuxSample, setVoeuxSample] = useState(false);
   // Sélection de l'aperçu : seules les lignes cochées partent à l'import.
   const selection = useMemo(() => {
     if (!sheet || !deselected) return null;
@@ -787,12 +790,15 @@ function useImportState() {
     const result = validateRows(picked, mapping);
     return { ...result, issues: result.issues.map((issue) => ({ ...issue, line: lineOf(issue.line - 2) })) };
   }, [sheet, mapping, selection]);
-  return { sheet, setSheet, mapping, setMapping, deselected, setDeselected, selection, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled };
+  return { sheet, setSheet, mapping, setMapping, deselected, setDeselected, selection, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled, voeuxSample, setVoeuxSample };
 }
 
 export default function AdminProspectionModule() {
   const { locale } = useI18n();
   const copy = { ...COPY[locale], ...EXTRA[locale], ...NEWCOPY[locale] };
+  /** Langue du bilan des vœux : six langues publiées, arabe compris. */
+  const voeuxLocale: VoeuxLocale = (VOEUVX_LOCALES as readonly string[]).includes(locale) ? (locale as VoeuxLocale) : "fr";
+  const voeuxBilanCopy = voeuxCopy(voeuxLocale);
   const utils = trpc.useUtils();
   const fileRef = useRef<HTMLInputElement>(null);
   const imp = useImportState();
@@ -821,7 +827,7 @@ export default function AdminProspectionModule() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [qualificationFilter, setQualificationFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const { sheet, setSheet, mapping, setMapping, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled, deselected, setDeselected } = imp;
+  const { sheet, setSheet, mapping, setMapping, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled, deselected, setDeselected, voeuxSample, setVoeuxSample } = imp;
 
   const campaigns = trpc.prospection.listCampaigns.useQuery();
   const contacts = trpc.prospection.listContacts.useQuery({ campaignId }, { enabled: !!campaignId });
@@ -899,6 +905,7 @@ export default function AdminProspectionModule() {
   /** Efface l'aperçu et le résultat précédent : « annuler » ne déclenche aucun envoi. */
   function cancelImport() {
     setSheet(null);
+    setVoeuxSample(false);
     setMapping({ email: "", owner: "", interest: "", qualification: "" });
     setDeselected(null);
     setSummary(null);
@@ -914,6 +921,7 @@ export default function AdminProspectionModule() {
     try {
       const parsed = await parseSpreadsheet(file);
       setSheet(parsed);
+      setVoeuxSample(false);
       setMapping(guessColumns(parsed.headers));
       setDeselected(null);
       setSummary(null);
@@ -932,6 +940,27 @@ export default function AdminProspectionModule() {
       if (checked) next.delete(key); else next.add(key);
       return next;
     });
+  }
+
+  /** Charge l'exemple des vœux (fichier fictif) dans l'aperçu, sans envoi ni écriture. */
+  async function loadVoeuxSample() {
+    setError(null);
+    setImportResult(null);
+    setCancelled(false);
+    try {
+      const parsed = await parseSpreadsheet(new File([new TextEncoder().encode(buildVoeuxSampleCsv())], voeuxSampleFileName(), { type: "text/csv" }));
+      setSheet(parsed);
+      setVoeuxSample(true);
+      setMapping(guessColumns(parsed.headers));
+      setDeselected(null);
+      setSummary(null);
+    } catch (failure) {
+      setSheet(null);
+      setVoeuxSample(false);
+      setDeselected(null);
+      setSummary(null);
+      setError(fileError(failure));
+    }
   }
 
   function submitImport() {
@@ -1058,6 +1087,8 @@ export default function AdminProspectionModule() {
                 </label>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <a href="/templates/prospection-import-modele.csv" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplate}</a>
+                  <a href={"data:text/csv;charset=utf-8," + encodeURIComponent(buildVoeuxSampleCsv())} download={voeuxSampleFileName()} className="font-semibold text-brand-soft underline underline-offset-4">{voeuxBilanCopy.download}</a>
+                  <button type="button" className={buttonClass + " min-h-8 px-2 py-0"} onClick={() => void loadVoeuxSample()}>{voeuxBilanCopy.title}</button>
                   <a href="/templates/prospection-import-modele.xlsx" download className="font-semibold text-brand-soft underline underline-offset-4">{copy.downloadTemplateXlsx}</a>
                   <span className="min-w-0 max-w-3xl break-words text-paper/55">{copy.templateHint}</span>
                   <span className="w-full min-w-0 break-words text-paper/55">{copy.importFormats}</span>
@@ -1080,6 +1111,21 @@ export default function AdminProspectionModule() {
                     {mapped && (
                       <div className="min-w-0 space-y-2 text-sm text-paper/80">
                         <p className="break-words">{copy.preview} : {mapped.contacts.length} · {copy.invalidRows} : {mapped.invalid} · {copy.duplicates} : {mapped.duplicates}</p>
+                        {(() => {
+                          const bilan = buildVoeuxBilan(mapped, voeuxLocale);
+                          return (
+                            <div className="min-w-0 space-y-1 rounded-lg border border-brand-soft/30 bg-brand-soft/5 p-2 text-xs text-paper/80" data-voeux-bilan>
+                              <p className="font-medium">{bilan.copy.title}</p>
+                              <p className="break-words">{bilan.copy.intro}</p>
+                              <p className="break-words">
+                                {bilan.kept} {bilan.copy.rows} · {bilan.blocked} {bilan.copy.blocked} · {bilan.toVerify} {bilan.copy.toVerify} · {bilan.duplicates} {bilan.copy.duplicates} · {bilan.invalid} {bilan.copy.invalid}
+                              </p>
+                              <p className="break-words">{bilan.copy.hint}</p>
+                              <p className="break-words">{bilan.copy.noConsent}</p>
+                              <p className="break-words">{bilan.copy.sampleNote}</p>
+                            </div>
+                          );
+                        })()}
                         {mapped.issues.length > 0 && (
                           <div className="min-w-0 space-y-1 rounded-lg border border-amber-400/30 bg-amber-500/5 p-2 text-xs text-paper/80">
                             <p className="font-medium">{copy.issuesTitle} ({mapped.issues.length})</p>
