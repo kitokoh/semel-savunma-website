@@ -95,9 +95,24 @@ test("aucun détail privé entre comptes : un client ne reçoit jamais une desti
   const rows = [{ kind: "request", at: "2026-12-27T10:00:00.000Z", ref: "REQ-1" }];
   for (const row of rows) {
     expect(activityDestination(row, { role: "user" })).not.toMatch(/^\/admin/);
-    expect(activityDestination(row, null)).not.toMatch(/^\/admin/);
+    expect(activityDestination(row, null)).toBeNull();
   }
   expect(activityDestination({ kind: "inconnue", at: "x" }, { role: "admin" })).toBeNull();
+});
+
+test("les liens de l’historique renvoient à des routes déclarées dans l’application", () => {
+  const routes = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+  for (const role of ["admin", "user"]) {
+    for (const kind of ACTIVITY_KINDS) {
+      const href = activityDestination({kind, at:"x"}, {role});
+      if (kind === "return" || (kind === "account" && role === "user")) {
+        expect(href).toBeNull();
+      } else {
+        expect(href).toMatch(role === "admin" ? /^\/admin\// : /^\/hesabim\//);
+        expect(routes).toContain('path="' + href + '"');
+      }
+    }
+  }
 });
 
 test("état vide explicite et erreur avec nouvelle tentative", () => {

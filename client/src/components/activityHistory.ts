@@ -251,16 +251,17 @@ export function activityKindOf(row: ActivityRow): ActivityKind | null {
  */
 export function activityDestination(row: ActivityRow, viewer: { role?: string | null } | null | undefined): string | null {
   const kind = activityKindOf(row);
-  if (!kind) return null;
+  if (!kind || !viewer?.role) return null;
   if (viewer?.role === "admin") {
     switch (kind) {
-      case "account": return "/admin/users";
-      case "request": return "/admin/quotes";
-      case "return": return "/admin/orders";
-      case "order": return "/admin/orders";
-      case "offer": return "/admin/quotes";
-      case "status": return "/admin/orders";
-      case "file": return "/admin/orders";
+      case "account": return "/admin/kullanicilar";
+      case "request":
+      case "offer": return "/admin/talepler";
+      case "order":
+      case "status":
+      case "file": return "/admin/siparisler";
+      // Le formulaire public de retour ne permet pas de consulter une demande.
+      case "return": return null;
     }
   }
   switch (kind) {
