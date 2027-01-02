@@ -6,6 +6,8 @@ import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import { readAlertSnapshot, sampleInbox, writeAlertSnapshot, type InboxCounts, type InboxSignal } from "./mailbox-alerts-state";
 import { mailboxSoundReady, playMailboxSound, supportsMailboxSound, unlockMailboxSound } from "./mailbox-alerts-sound";
+import { AlertDetailPanel, alertLastSeen, useAlertClock } from "./AlertDetailPanel";
+import { alertDate, alertDetailText, mailboxAlertDetails } from "./alert-detail";
 
 const labels = {
   fr: { title:"Notifications", received:"Nouveaux e-mails", empty:"Aucune alerte non lue", mailbox:"Ouvrir Mailbox", on:"Activer le son", off:"Couper le son", unavailable:"Le son est indisponible dans ce navigateur.", retry:"Utilisez le test du son pour le réactiver.", close:"Fermer", delay:"Alertes dans cet onglet lorsque l’administration est ouverte." },
@@ -62,6 +64,7 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
   const [visible, setVisible] = useState(() => typeof document !== "undefined" && document.visibilityState === "visible");
   const [sampled, setSampled] = useState<{ signal: InboxSignal; unread: InboxCounts }>();
   const [soundTest, setSoundTest] = useState<"idle" | "played" | "failed">("idle");
+  const clock = useAlertClock();
   const memory = useRef<Snapshot>(null);
   const started = useRef(false);
   const details = useRef<HTMLDetailsElement>(null);
@@ -221,6 +224,22 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
               {unread.contact > 0 && <li>Contact : {format(unread.contact)}</li>}
             </ul>}
           </div>
+          {status === "ready" && <AlertDetailPanel
+            rows={[
+              { key: "source", label: alertDetailText(locale, "source"), value: alertDetailText(locale, "sourceMailbox") },
+              { key: "subject", label: alertDetailText(locale, "subject"), value: alertDetailText(locale, "subjectMailbox") },
+              { key: "date", label: alertDetailText(locale, "date"), value: alertDetailText(locale, "dateMailbox"), muted: true },
+              { key: "status", label: alertDetailText(locale, "status"), value: count > 0 ? alertDetailText(locale, "statusUnread") : alertDetailText(locale, "statusRead") },
+            ]}
+            links={mailboxAlertDetails(unread).map(detail => ({
+              href: detail.href,
+              label: alertDetailText(locale, "openMailboxAccount", { account: detail.label }),
+            }))}
+            preview={count > 0
+              ? alertDetailText(locale, "previewMailbox", { info: format(unread.info), contact: format(unread.contact) })
+              : alertDetailText(locale, "previewMailboxEmpty")}
+            lastSeen={alertLastSeen(locale, alertDate(clock, locale))}
+          />}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link href="/admin/communication" onClick={() => { closePanel(); setFlash(0); }} className="font-semibold text-brand underline">{l.mailbox}</Link>
             {count > 0 && <button type="button" className="text-slate-700 underline" onClick={markSeen}>{l.markAlerts}</button>}

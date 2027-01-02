@@ -1,11 +1,12 @@
-﻿import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { LOCALES } from "@/i18n/dictionary";
 import AdminMailboxAlerts, { mailboxNoticeStatus } from "./AdminMailboxAlerts";
+import { mailboxAlertDetails } from "./alert-detail";
 
 const fixture = vi.hoisted(() => ({
-  locale: "fr",
+  locale: "fr" as (typeof LOCALES)[number],
   soundSupported: true,
   notices: {
     data: undefined as { generation: number; info: number; contact: number } | null | undefined,
@@ -112,4 +113,81 @@ test("query status distinguishes known zero, unfetched signal, disconnected stal
   expect(mailboxNoticeStatus({ ...fixture.notices, data: sample, isError: true }, sample)).toBe("disconnected");
   expect(mailboxNoticeStatus({ ...fixture.notices, data: sample, fetchStatus: "paused" }, sample)).toBe("disconnected");
   expect(mailboxNoticeStatus({ ...fixture.notices, data: sample }, sample)).toBe("ready");
+});
+
+describe("détail utile des alertes Mailbox", () => {
+  test("zéro alerte : le détail reste lisible et ne promet aucun lien de boîte", () => {
+    const zero = { generation: 123, info: 0, contact: 0 };
+    expect(mailboxAlertDetails(zero)).toEqual([]);
+    expect(render()).not.toContain("Détail de l’alerte");
+  });
+
+  test("35 alertes : origine, sujet autorisé, date, statut, lien précis et aperçu", () => {
+    fixture.notices.data = { generation: 123, info: 30, contact: 5 };
+    const html = render();
+    for (const text of [
+      "Détail de l’alerte", "Origine", "Boîte Mailbox · compteur du serveur", "Sujet autorisé",
+      "Relevé des boîtes Info et Contact", "Date", "Statut", "Non lue", "Lien précis",
+      "Aperçu avant ouverture", "Compteurs non lus : Info 30, Contact 5.",
+      "Ouvrir la boîte info", "Ouvrir la boîte contact",
+    ]) expect(html).toContain(text);
+    expect(html).toContain("/admin/communication?tab=mailbox&amp;account=info");
+    expect(html).toContain("/admin/communication?tab=mailbox&amp;account=contact");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain("<form");
+  });
+
+  test("une seule boîte non lue ne propose que son propre lien (séparation des comptes)", () => {
+    fixture.notices.data = { generation: 123, info: 0, contact: 4 };
+    const html = render();
+    expect(html).toContain("Ouvrir la boîte contact");
+    expect(html).not.toContain("account=info");
+    expect(html).not.toContain("Ouvrir la boîte info");
+  });
+
+  test("changement de compte : chaque compte garde son propre relevé et son propre lien", () => {
+    fixture.notices.data = { generation: 123, info: 2, contact: 0 };
+    const first = render();
+    expect(first).toContain("Compteurs non lus : Info 2, Contact 0.");
+    fixture.notices.data = { generation: 124, info: 0, contact: 9 };
+    const second = render();
+    expect(second).toContain("Compteurs non lus : Info 0, Contact 9.");
+    expect(second).not.toContain("account=info");
+    expect(second).toContain("account=contact");
+    expect(first).not.toBe(second);
+  });
+
+  test("erreur réseau : aucun détail, aucun lien de boîte, seulement le réessai", () => {
+    fixture.notices.data = sample;
+    fixture.notices.isError = true;
+    const html = render();
+    expect(html).toContain("Impossible de vérifier les notifications");
+    expect(html).toContain("Réessayer la vérification");
+    expect(html).not.toContain("Détail de l’alerte");
+    expect(html).not.toContain("tab=mailbox&amp;account=");
+    expect(html).not.toContain("Aperçu avant ouverture");
+  });
+
+  test("les six langues gardent un détail et un aperçu propres à chacune", () => {
+    const details = new Set<string>();
+    const previews = new Set<string>();
+    for (const locale of LOCALES) {
+      fixture.locale = locale;
+      fixture.notices.data = { generation: 123, info: 3, contact: 0 };
+      const html = render();
+      const label = /aria-expanded="false"[^>]*>(.*?)<\/button>/s.exec(html)?.[1] ?? "";
+      details.add(label.replace(/<[^>]+>/g, ""));
+      previews.add(/Unread counters: Info 3|Compteurs non lus : Info 3|Okunmamış sayaçlar: Info 3|العدّادات غير المقروءة: Info 3|Непрочитанные счётчики: Info 3|Непрочитані лічильники: Info 3/.exec(html)?.[0] ?? "");
+    }
+    expect(details.size).toBe(6);
+    expect(previews.size).toBe(6);
+  });
+
+  test("le panneau ne déborde pas aux deux largeurs demandées", () => {
+    fixture.notices.data = { generation: 123, info: 3, contact: 0 };
+    const html = render();
+    expect(html).toContain("absolute start-3 end-3 top-full");
+    expect(html).toContain("max-h-[min(70dvh,26rem)]");
+    expect(html).toContain("sm:start-auto sm:end-[-3rem]");
+  });
 });
