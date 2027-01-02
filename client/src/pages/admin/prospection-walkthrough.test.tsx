@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/dictionary";
 import AdminProspectionModule from "./AdminProspectionModule";
 import AdminDefensePartsProspecting from "./AdminDefensePartsProspecting";
 import { DEMO_EMAILS } from "./prospection-demo";
+import { buildVoeuxSampleCsv, voeuxSampleFileName } from "./prospection-import-voeux";
 
 // Recette du lot DQ : parcours découverte de la prospection et de la
 // vérification des références. Le dépôt n'a pas de DOM de test : les écrans
@@ -290,4 +291,96 @@ test("pièces : la page ne publie rien et n’ajoute aucun client", () => {
   expect(html).not.toContain("<form");
   expect(html).toContain("Le suivi concerne les sources, pas leurs membres.");
   expect(html).toContain("La publication d’une fiche exige une confirmation distincte dans le catalogue.");
+});
+
+// ── Lot #180 · bilan des vœux avec un fichier chargé ────────────────────────
+// Le fichier est l'exemple fictif du module vœux (adresses en .invalid),
+// chargé dans l'aperçu puis relu par le bilan. Aucune mutation, aucun envoi.
+const waitFor = async (check: () => boolean, rounds = 40) => {
+  for (let i = 0; i < rounds; i++) {
+    if (check()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  return check();
+};
+
+const voeuxFile = () => new File(
+  [new TextEncoder().encode(buildVoeuxSampleCsv())],
+  voeuxSampleFileName(),
+  { type: "text/csv" },
+);
+
+/** Charge l'exemple des vœux par le bouton de l'écran, puis attend le bilan. */
+async function loadVoeuxSample(nodes: HostNode[], label = "Fichier exemple pour les vœux") {
+  const button = buttons(nodes, label)[0];
+  if (!button) throw new Error("bouton de l'exemple introuvable");
+  (button.props.onClick as (e: unknown) => void)({ preventDefault: vi.fn(), currentTarget: { value: "" } });
+  const ready = await waitFor(() => pageText(render(prospectionPage)).includes("data-voeux-bilan") || pageText(render(prospectionPage)).includes("lignes retenues") || pageText(render(prospectionPage)).includes("أسطر محفوظة"));
+  expect(ready).toBe(true);
+  return render(prospectionPage);
+}
+
+/** Sélectionne la campagne fictive dans le sélecteur, comme l'opérateur. */
+function pickCampaign(nodes: HostNode[]) {
+  const select = nodes.find((node) => node.type === "select");
+  if (!select) throw new Error("sélecteur de campagne introuvable");
+  (select.props.onChange as (e: unknown) => void)({ currentTarget: { value: "fixture-campagne" } });
+}
+
+test("#180 — le bilan des vœux s'affiche dès que l'exemple est chargé, sans envoi", async () => {
+  mock.campaigns = [{ id: "fixture-campagne", name: "Campagne fictive", brief: null, dailyLimit: 50, sentToday: 0, autoApprove: false }];
+  let nodes = render(prospectionPage);
+  pickCampaign(nodes);
+  nodes = render(prospectionPage);
+  // Avant chargement : aucun bilan.
+  expect(nodes.some((node) => node.props["data-voeux-bilan"] !== undefined)).toBe(false);
+
+  nodes = await loadVoeuxSample(nodes);
+  const text = pageText(nodes);
+  // Bilan avant import : 4 retenues, 2 « ne pas contacter », 2 à vérifier,
+  // 2 doublons, 1 adresse invalide, et jamais de consentement déduit.
+  expect(text).toContain("Fichier exemple pour les vœux");
+  expect(text).toContain("4 lignes retenues");
+  expect(text).toContain("2 ne pas contacter");
+  expect(text).toContain("2 consentement à vérifier");
+  expect(text).toContain("2 doublons");
+  expect(text).toContain("1 adresses invalides");
+  expect(text).toContain("Aucune adresse n’est validée par la qualification.");
+  expect(text).toContain("Données fictives uniquement");
+  expect(nodes.some((node) => node.props["data-voeux-bilan"] !== undefined)).toBe(true);
+  // L'aperçu montre les lignes écartées avec leur motif.
+  expect(text).toContain("Lignes écartées (3)");
+  // Aucune mutation d'import n'a été déclenchée par la lecture du fichier.
+  expect(mock.mutations).toEqual([]);
+});
+
+test("#180 — le bilan chargé suit la langue de l'écran, arabe compris", async () => {
+  mock.campaigns = [{ id: "fixture-campagne", name: "Campagne fictive", brief: null, dailyLimit: 50, sentToday: 0, autoApprove: false }];
+  mock.locale = "ar";
+  let nodes = render(prospectionPage);
+  pickCampaign(nodes);
+  nodes = render(prospectionPage);
+  nodes = await loadVoeuxSample(nodes, "ملف مثال للتهاني");
+  const text = pageText(nodes);
+  expect(text).toContain("ملف مثال للتهاني");
+  expect(text).toContain("لا تتواصل");
+  expect(text).toContain("موافقة تحتاج تحققًا");
+  expect(text).toContain("أسطر محفوظة");
+  expect(mock.mutations).toEqual([]);
+});
+
+test("#180 — annuler l'import retire le bilan et ne déclenche aucune mutation", async () => {
+  mock.campaigns = [{ id: "fixture-campagne", name: "Campagne fictive", brief: null, dailyLimit: 50, sentToday: 0, autoApprove: false }];
+  let nodes = render(prospectionPage);
+  pickCampaign(nodes);
+  nodes = render(prospectionPage);
+  nodes = await loadVoeuxSample(nodes);
+  expect(pageText(nodes)).toContain("4 lignes retenues");
+
+  click(buttons(nodes, "Annuler l’import")[0]);
+  nodes = render(prospectionPage);
+  // Le bilan et l'aperçu disparaissent de l'onglet Import.
+  expect(pageText(nodes)).not.toContain("4 lignes retenues");
+  expect(nodes.some((node) => node.props["data-voeux-bilan"] !== undefined)).toBe(false);
+  expect(mock.mutations).toEqual([]);
 });
