@@ -822,7 +822,8 @@ export default function AdminProspectionModule() {
   const [error, setError] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [demoLimit, setDemoLimit] = useState(50);
+  const [demoLimit, setDemoLimit] = useState(0);
+  const [demoDailyCap, setDemoDailyCap] = useState(50);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [qualificationFilter, setQualificationFilter] = useState("all");
@@ -1004,7 +1005,7 @@ export default function AdminProspectionModule() {
         </div>
 
         <ProspectionGuide locale={locale} open={guideOpen} onToggle={() => setGuideOpen((value) => !value)}
-          demoOpen={demoOpen} onDemoToggle={() => setDemoOpen((value) => !value)} demoLimit={demoLimit} onDemoLimit={setDemoLimit} />
+          demoOpen={demoOpen} onDemoToggle={() => setDemoOpen((value) => !value)} demoLimit={demoLimit} onDemoLimit={setDemoLimit} demoDailyCap={demoDailyCap} onDemoDailyCap={setDemoDailyCap} />
 
         {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 px-3 py-2 text-sm text-paper">{error}</p>}
 

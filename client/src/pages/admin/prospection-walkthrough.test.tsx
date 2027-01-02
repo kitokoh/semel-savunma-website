@@ -232,6 +232,9 @@ test("parcours découverte : deux adresses dont un doublon, sans envoi", () => {
   type(field(nodes, "Envois déjà comptés aujourd’hui"), "50");
   nodes = render(prospectionPage);
   expect(pageText(nodes)).toContain("Rien ne partirait");
+  type(field(nodes, "Plafond"), "51");
+  nodes = render(prospectionPage);
+  expect(pageText(nodes)).not.toContain("Rien ne partirait");
   // La démonstration n’a déclenché aucune mutation et n’écrit rien.
   expect(mock.mutations).toEqual([]);
   expect(harness.state.get("root")).toBeUndefined();
