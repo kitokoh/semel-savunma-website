@@ -1930,3 +1930,23 @@ export const emailChangeRequests = pgTable(
     index("email_change_requests_user_idx").on(t.userId, t.createdAt.desc()),
   ],
 );
+
+/** Shared contact directory. Importing a contact never changes mailing consent. */
+export const crmOrganizations = pgTable("crm_organizations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  customerId: uuid("customer_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  uniqueIndex("crm_organizations_name_uq").on(sql`lower(btrim(${t.name}))`),
+  uniqueIndex("crm_organizations_customer_uq").on(t.customerId),
+]);
+
+export const crmDirectory = pgTable("crm_directory", {
+  email: text("email").primaryKey(),
+  name: text("name"),
+  organizationId: uuid("organization_id").references(() => crmOrganizations.id, { onDelete: "set null" }),
+  phones: jsonb("phones").$type<string[]>().notNull().default([]),
+  whatsapps: jsonb("whatsapps").$type<string[]>().notNull().default([]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("crm_directory_organization_idx").on(t.organizationId)]);

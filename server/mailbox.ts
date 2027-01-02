@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { sql } from "drizzle-orm";
+import type { AppContext } from "./_core/context";
 import { MAILBOX_ATTACHMENT_BASE64, MAILBOX_ATTACHMENT_BYTES, MAILBOX_ATTACHMENT_JSON_LIMIT,
   MAILBOX_ATTACHMENT_LIMIT, MAILBOX_ATTACHMENT_MIME_TYPES,
   MAILBOX_ATTACHMENT_DOWNLOAD_LIMIT, MAILBOX_MIB, attachmentErrorCode, attachmentIssueForFiles, attachmentSize } from "@shared/mailboxAttachments";
@@ -183,16 +185,110 @@ async function mailboxPreferences() {
 
 export function plainBody(mail: {text?: string | null; html?: string | null}) {
   if (mail.text?.trim()) return mail.text;
-  // Display as a React text node only, never insert sender markup into the DOM.
+  // Keep link destinations in the text rendition of HTML-only messages.
   return (mail.html ?? "").slice(0,500000)
     .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<a\b[^>]*\bhref=["'](https?:\/\/[^"'<>\s]+|mailto:[^"'<>\s]+)["'][^>]*>([\s\S]*?)<\/a>/gi,
+      (_all,href:string,label:string) => {
+        const text=label.replace(/<[^<>]*>/g," ").trim();
+        const destination=href.replace(/&amp;/gi,"&");
+        return text===destination ? text : text+" "+destination;
+      })
     .replace(/<\/?(?:p|div|br|tr|li)\b[^>]*>/gi, "\n")
     .replace(/<[^<>]*>/g, " ").replace(/&nbsp;/gi," ").replace(/&lt;/gi,"<")
-    .replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;/g,"'")
+    .replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'")
     .replace(/&amp;/gi,"&").replace(/\n{3,}/g,"\n\n").trim();
 }
 
+type DirectoryEntry = {
+  email:string; name:string|null; organizationId:string|null; organizationName:string|null;
+  customerId:string|null; phones:string[]; whatsapps:string[]; companyHint:string|null;
+};
+const directoryEmail = z.string().trim().toLowerCase().max(254).email();
+const contactNumber = z.string().trim().min(1).max(50);
+const numbers = z.array(contactNumber).max(10).transform(values => [...new Set(values)]);
+const directoryInput = z.object({
+  email:directoryEmail, name:z.string().trim().max(160).nullable(), organizationId:z.uuid().nullable(),
+  phones:numbers, whatsapps:numbers,
+});
+const organizationInput = z.object({
+  id:z.uuid().nullable(), name:z.string().trim().min(1).max(200), customerId:z.uuid().nullable(),
+});
+function directoryHeader(ctx:AppContext) { ctx.c.header("Cache-Control","private, no-store"); }
+
+
 export const mailboxRouter = router({
+  directoryList: adminProcedure.input(z.object({
+    q:z.string().trim().max(180).default(""), offset:z.number().int().min(0).max(100000).default(0),
+  })).query(async ({ctx,input}) => {
+    directoryHeader(ctx);
+    const term="%"+input.q+"%";
+    const {rows}=await ctx.db.execute<DirectoryEntry>(sql`
+      WITH prospects AS (
+        SELECT lower(btrim(email)) AS email, max(nullif(btrim(owner_name),'')) AS hint
+        FROM prospect_contacts WHERE btrim(email)<>'' GROUP BY lower(btrim(email))
+      ), addresses AS (
+        SELECT email FROM prospects UNION SELECT email FROM crm_directory
+      )
+      SELECT a.email,d.name,d.organization_id AS "organizationId",o.name AS "organizationName",
+        o.customer_id AS "customerId",coalesce(d.phones,'[]'::jsonb) AS phones,
+        coalesce(d.whatsapps,'[]'::jsonb) AS whatsapps,p.hint AS "companyHint"
+      FROM addresses a LEFT JOIN crm_directory d ON d.email=a.email
+      LEFT JOIN crm_organizations o ON o.id=d.organization_id LEFT JOIN prospects p ON p.email=a.email
+      WHERE ${input.q}='' OR a.email ILIKE ${term} OR d.name ILIKE ${term} OR o.name ILIKE ${term} OR p.hint ILIKE ${term}
+      ORDER BY a.email LIMIT 51 OFFSET ${input.offset}`);
+    return {items:rows.slice(0,50),hasMore:rows.length>50};
+  }),
+  directoryGet: adminProcedure.input(z.object({email:directoryEmail})).query(async ({ctx,input}) => {
+    directoryHeader(ctx);
+    const {rows}=await ctx.db.execute<DirectoryEntry>(sql`
+      SELECT a.email,d.name,d.organization_id AS "organizationId",o.name AS "organizationName",
+        o.customer_id AS "customerId",coalesce(d.phones,'[]'::jsonb) AS phones,
+        coalesce(d.whatsapps,'[]'::jsonb) AS whatsapps,
+        (SELECT max(nullif(btrim(owner_name),'')) FROM prospect_contacts WHERE lower(btrim(email))=a.email) AS "companyHint"
+      FROM (SELECT ${input.email}::text AS email) a LEFT JOIN crm_directory d ON d.email=a.email
+      LEFT JOIN crm_organizations o ON o.id=d.organization_id`);
+    return rows[0];
+  }),
+  directorySave: adminProcedure.input(directoryInput).mutation(async ({ctx,input}) => {
+    directoryHeader(ctx);
+    const {rows}=await ctx.db.execute<{email:string}>(sql`
+      INSERT INTO crm_directory(email,name,organization_id,phones,whatsapps)
+      VALUES(${input.email},${input.name},${input.organizationId}::uuid,${JSON.stringify(input.phones)}::jsonb,${JSON.stringify(input.whatsapps)}::jsonb)
+      ON CONFLICT(email) DO UPDATE SET name=excluded.name,organization_id=excluded.organization_id,
+        phones=excluded.phones,whatsapps=excluded.whatsapps,updated_at=now()
+      RETURNING email`);
+    return rows[0];
+  }),
+  directoryOrganizations: adminProcedure.query(async ({ctx}) => {
+    directoryHeader(ctx);
+    return (await ctx.db.execute<{id:string;name:string;customerId:string|null}>(sql`
+      SELECT id,name,customer_id AS "customerId" FROM crm_organizations ORDER BY name,id LIMIT 1000`)).rows;
+  }),
+  directoryCustomers: adminProcedure.input(z.object({q:z.string().trim().max(180).default("")})).query(async ({ctx,input}) => {
+    directoryHeader(ctx);
+    const term="%"+input.q+"%";
+    return (await ctx.db.execute<{id:string;label:string}>(sql`
+      SELECT id,coalesce(nullif(btrim(company),''),nullif(btrim(name),''),email)||' · '||email AS label
+      FROM users WHERE role='user' AND (email ILIKE ${term} OR name ILIKE ${term} OR company ILIKE ${term})
+      ORDER BY label,id LIMIT 100`)).rows;
+  }),
+  directoryOrganizationSave: adminProcedure.input(organizationInput).mutation(async ({ctx,input}) => {
+    directoryHeader(ctx);
+    if (input.customerId) {
+      const eligible=await ctx.db.execute(sql`SELECT id FROM users WHERE id=${input.customerId} AND role='user'`);
+      if (!eligible.rows.length) throw new TRPCError({code:"BAD_REQUEST",message:"Customer account not found."});
+    }
+    const result=input.id
+      ? await ctx.db.execute<{id:string}>(sql`UPDATE crm_organizations SET name=${input.name},
+          customer_id=${input.customerId}::uuid,updated_at=now() WHERE id=${input.id} RETURNING id`)
+      : await ctx.db.execute<{id:string}>(sql`INSERT INTO crm_organizations(name,customer_id)
+          VALUES(${input.name},${input.customerId}::uuid) ON CONFLICT DO NOTHING RETURNING id`);
+    if (!result.rows[0]) throw new TRPCError({code:"CONFLICT",message:"Organization already exists or is unavailable."});
+    return result.rows[0];
+  }),
+
+
   // owner keys the browser query by authenticated identity; it never grants
   // permission or chooses the database owner. Only ctx.user.id does that.
   signatureGet: adminProcedure.input(signatureOwner.strict()).query(async ({ctx,input}) => {

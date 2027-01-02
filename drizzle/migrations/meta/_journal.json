@@ -1030,6 +1030,13 @@
       "when": 1815401150000,
       "tag": "0144_contact_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1815401151000,
+      "tag": "0145_crm_contact_directory",
+      "breakpoints": true
     }
   ]
 }
