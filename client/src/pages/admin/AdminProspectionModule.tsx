@@ -822,7 +822,7 @@ export default function AdminProspectionModule() {
   const [error, setError] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [demoLimit, setDemoLimit] = useState(0);
+  const [demoLimit, setDemoLimit] = useState(50);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [qualificationFilter, setQualificationFilter] = useState("all");

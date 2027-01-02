@@ -26,13 +26,13 @@ export function ProspectionGuide({
 }) {
   const guide = prospectionGuide(locale);
   const preview = previewDemoImport();
-  const limit = demoDailyLimit(demoLimit, 50, preview.kept);
+  const limit = demoDailyLimit(0, demoLimit, preview.kept);
   const dropped = validateRows(DEMO_SHEET.rows, DEMO_MAPPING).issues;
 
   return (
     <section aria-labelledby="prospection-guide-title" className={cardClass}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 id="prospection-guide-title" className="text-sm font-semibold text-paper">{open ? guide.title : guide.toggleShow}</h3>
+        <h3 id="prospection-guide-title" className="text-sm font-semibold text-paper">{guide.title}</h3>
         <button type="button" className={actionClass} aria-expanded={open} aria-controls={open ? "prospection-guide-body" : undefined} onClick={onToggle}>
           {open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
           {open ? guide.toggleHide : guide.toggleShow}
@@ -82,8 +82,8 @@ export function ProspectionGuide({
                 </p>
                 <label className="flex flex-wrap items-center gap-2 text-xs text-paper/80">
                   <span>{guide.demoLimitInput}</span>
-                  <input type="number" min={0} max={5000} className={controlClass + " w-24"} aria-label={guide.demoLimitInput}
-                    value={demoLimit} onChange={(e) => onDemoLimit(Math.max(0, Math.min(5000, Number(e.currentTarget.value) || 0)))} />
+                  <input type="number" min={1} max={5000} className={controlClass + " w-24"} aria-label={guide.demoLimitInput}
+                    value={demoLimit} onChange={(e) => onDemoLimit(Math.max(1, Math.min(5000, Number(e.currentTarget.value) || 1)))} />
                   <span className="tabular-nums">{limit.sendable} / {limit.dailyLimit}</span>
                 </label>
                 {limit.reached

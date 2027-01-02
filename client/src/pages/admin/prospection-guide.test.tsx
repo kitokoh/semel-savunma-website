@@ -51,7 +51,7 @@ test("le plafond quotidien dit ce qui part et ce qui attend", () => {
 
 test("le guide est masquable et ne révèle la démonstration qu’ouvert", () => {
   const closed = renderToStaticMarkup(<ProspectionGuide locale="fr" open={false} onToggle={() => {}} demoOpen={false} onDemoToggle={() => {}} demoLimit={0} onDemoLimit={() => {}} />);
-  expect(closed).toContain("Afficher le guide");
+  expect(closed).toContain(prospectionGuide("fr").title);
   expect(closed).toContain("Afficher le guide");
   expect(closed).toContain('aria-expanded="false"');
   expect(closed).not.toContain("prospection-guide-body");
@@ -68,6 +68,11 @@ test("le guide est masquable et ne révèle la démonstration qu’ouvert", () =
   expect(demo).toContain("demo.acheteur@exemple.invalid");
   expect(demo).toContain("Doublon écarté");
   expect(demo).toContain("Démonstration locale : aucune adresse réelle");
+});
+
+test("le plafond saisi est utilisé dans la démonstration", () => {
+  const html = renderToStaticMarkup(<ProspectionGuide locale="fr" open demoOpen onToggle={() => {}} onDemoToggle={() => {}} demoLimit={7} onDemoLimit={() => {}} />);
+  expect(html).toContain("1 / 7");
 });
 
 test("le guide rend les huit étapes dans les six langues", () => {
