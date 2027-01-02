@@ -124,6 +124,13 @@ test.describe("BQ · dossier fictif partagé web", () => {
     // Quantités réelles et reliquats.
     await expect(page.getByText("6/10")).toBeVisible();
     await expect(page.getByText("4/10")).toBeVisible();
+    await expect(page.locator(".pill").filter({ hasText: /^st\./ })).toHaveCount(0);
+    for (const key of ["cf.lineBackorder", "cf.lineInProduction", "cf.linePending"] as const) {
+      await expect(page.locator(".pill").filter({ hasText: DICTIONARIES.fr[key] }).first()).toBeVisible();
+    }
+    const quantities = page.locator("dl").filter({hasText:"6/10"}).first();
+    await expect(quantities.locator("dt").filter({hasText:DICTIONARIES.fr["st.in_transit"]}).locator("xpath=following-sibling::dd[1]")).toHaveText("2");
+    await expect(quantities.locator("dt").filter({hasText:DICTIONARIES.fr["cf.awaitingDelivery"]}).locator("xpath=following-sibling::dd[1]")).toHaveText("6");
     // Dates : échéance dépassée conservée, ligne sans date en tiret.
     await expect(page.locator("dd", { hasText: "2020-01-31" }).first()).toBeVisible();
     await expect(page.getByText("2026-01-31 → 2020-01-31")).toBeVisible();

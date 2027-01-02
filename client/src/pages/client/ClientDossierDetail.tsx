@@ -795,7 +795,7 @@ export default function ClientDossierDetail() {
                             <span className="block text-sm font-medium text-ink group-hover:text-brand">{name}</span>
                             <span className="mt-0.5 block font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{line.productCode} · {L.qty} {line.quantity}</span>
                           </button>
-                          <StatusPill status={line.status} />
+                          <StatusPill status={line.status} label={t(lineStatusKey(line.status))} />
                         </div>
 
                         <div className="mt-3">
@@ -817,16 +817,16 @@ export default function ClientDossierDetail() {
                               );
                             })}
                           </ol>
-                          {line.status === "backorder" && (
-                            <p className="mt-1 text-xs text-muted-foreground">{t("cf.lineBackorder")}</p>
-                          )}
                         </div>
 
                         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-4">
                           <div><dt className="text-muted-foreground">{t("cf.acceptedQty")}</dt><dd className="font-mono">{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.shipped")}</dt><dd className="font-mono">{line.shippedQuantity}/{line.quantity}</dd></div>
                           <div><dt className="text-muted-foreground">{t("cf.delivered")}</dt><dd className="font-mono">{line.deliveredQuantity}/{line.quantity}</dd></div>
-                          {order.status !== "cancelled" && <div><dt className="text-muted-foreground">{t("cf.awaitingDelivery")}</dt><dd className="font-mono">{Math.max(0,line.quantity-line.deliveredQuantity)}</dd></div>}
+                          {order.status !== "cancelled" && <>
+                            <div><dt className="text-muted-foreground">{t("st.in_transit")}</dt><dd className="font-mono">{Math.max(0, line.shippedQuantity - line.deliveredQuantity)}</dd></div>
+                            <div><dt className="text-muted-foreground">{t("cf.awaitingDelivery")}</dt><dd className="font-mono">{Math.max(0,line.quantity-line.deliveredQuantity)}</dd></div>
+                          </>}
                           <div>
                             <dt className="text-muted-foreground">{t("cf.targetDate")}</dt>
                             <dd className="font-mono" dir="ltr">

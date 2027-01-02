@@ -73,7 +73,8 @@ export default function ClientOrders() {
                   <h3 className="mt-1 font-mono text-sm font-semibold text-ink" dir="ltr">{order.reference}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {new Date(order.createdAt).toLocaleDateString(localeTagOf(locale), { dateStyle: "medium" })}
-                    {" · "}{order.items.length} {t("acc.items")} · {order.items.reduce((n, item) => n + item.quantity, 0)} {t("acc.qty")}
+                    {" · "}<bdi>{t("acc.items")} <strong>{order.items.length.toLocaleString(localeTagOf(locale))}</strong></bdi>
+                    {" · "}<bdi>{t("acc.qty")} <strong>{order.items.reduce((n, item) => n + item.quantity, 0).toLocaleString(localeTagOf(locale))}</strong></bdi>
                   </p>
                 </div>
                 <StatusPill status={order.status} />

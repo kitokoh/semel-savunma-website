@@ -94,10 +94,10 @@ const STATUS_CLASS: Record<string, string> = {
   closed: "pill--closed",
 };
 
-export function StatusPill({ status }: { status: string }) {
+export function StatusPill({ status, label }: { status: string; label?: string }) {
   const { t } = useI18n();
   const key = `st.${status}` as TranslationKey;
-  return <span className={cn("pill", STATUS_CLASS[status] ?? "pill--read")}>{t(key)}</span>;
+  return <span className={cn("pill", STATUS_CLASS[status] ?? "pill--read")}>{label ?? t(key)}</span>;
 }
 
 /** Designed empty state — every list in the app uses this. */

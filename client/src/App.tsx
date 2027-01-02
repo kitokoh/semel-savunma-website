@@ -355,6 +355,11 @@ function LocalizedRoutes() {
             <ClientProfile />
           </Protected>
         </Route>
+        <Route path="/hesabim/favoris">
+          <Protected>
+            <ClientFavorites />
+          </Protected>
+        </Route>
         <Route path="/hesabim/favoriler">
           <Protected>
             <ClientFavorites />
