@@ -170,6 +170,24 @@ test("production release and dispatch retain only the real verified unchanged AP
   }
 });
 
+test("explicit retain_apk web-only deployment keeps the published APK pair even when mobile changed", t => {
+  const { old, git, update, decision } = repo(t);
+  git("tag", "v2026.12.20-1", old);
+  const mobile = update({ "mobile/lib/app.dart": "void main() { print('new'); }" });
+  git("tag", "-am", "version", "v2026.12.20-2", mobile);
+  const web = update({ "client/src/pages/admin/AdminMailbox.tsx": "new layout" });
+  const opts = { event: "workflow_dispatch", production: true, deployed: mobile, retainApk: true };
+  assert.deepEqual(decision(web, opts),
+    { apk: false, retained: mobile, reason: "explicit web-only deployment retaining the published APK pair" });
+  // Without the explicit flag the mobile change still blocks a web-only release.
+  assert.equal(decision(web, { ...opts, deployed: old, retainApk: false, requireRetain: true }).apk, null);
+  // The flag never waives a missing or unverified deployed pair.
+  assert.equal(decision(web, { ...opts, deployed: "" }).apk, null);
+  assert.equal(decision(web, { ...opts, deployed: "000" }).apk, null);
+  // It is a production-only path: a push/PR comparison is unchanged.
+  assert.equal(decision(web, { before: old, retainApk: true }).apk, true);
+});
+
 test("first release, invalid hashes and divergent histories never waive Android validation", t => {
   const { old, update, decision, git } = repo(t);
   const web = update({ "client/src/pages/admin/AdminMailbox.tsx": "new layout" });

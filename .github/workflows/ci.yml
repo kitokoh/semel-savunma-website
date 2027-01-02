@@ -30,6 +30,11 @@ on:
         required: false
         type: boolean
         default: false
+      retain_apk:
+        description: "Déployer uniquement le web en conservant la paire APK déjà publiée, même si mobile/ a changé (aucune compilation Android, aucun APK régénéré)"
+        required: false
+        type: boolean
+        default: false
       publish_mobile_assets:
         description: "Joindre les deux APK signés à cette GitHub Release, sans déployer le site"
         required: false
@@ -147,6 +152,7 @@ jobs:
           APK_PRODUCTION: ${{ github.ref_type == 'tag' && github.event_name == 'workflow_dispatch' && inputs.deploy_production == true }}
           APK_FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force_android == true }}
           APK_REQUIRE_RETAIN: ${{ github.event_name == 'workflow_dispatch' && inputs.web_only == true }}
+          APK_RETAIN_APK: ${{ github.event_name == 'workflow_dispatch' && inputs.retain_apk == true }}
         run: node scripts/detect-apk-changes.mjs >> "$GITHUB_OUTPUT"
 
       - name: Check shared mobile changes and native iOS inputs
@@ -161,6 +167,10 @@ jobs:
           ios=true
           if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && "$APK" == false && "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
              git diff --quiet "$BEFORE" "$GITHUB_SHA" -- mobile/ .github/workflows/ci.yml; then
+            ios=false
+          fi
+          # Explicit web-only deployment: no mobile compilation at all.
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "${{ inputs.retain_apk }}" == "true" ]]; then
             ios=false
           fi
           echo "ios=$ios" >> "$GITHUB_OUTPUT"

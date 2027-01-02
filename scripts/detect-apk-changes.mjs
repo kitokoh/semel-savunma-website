@@ -290,7 +290,7 @@ function compatibilityChange(path, read, blob) {
   return /^(?:server\/|drizzle\/|shared\/|\.github\/workflows\/(?:android|mobile)[^/]*\.)/.test(path) || audited !== undefined;
 }
 
-export function decideApk({ cwd, current, before, event, deployed, production, forced, requireRetain }) {
+export function decideApk({ cwd, current, before, event, deployed, production, forced, requireRetain, retainApk }) {
   const block = reason => ({ apk: null, retained: "", reason });
   const build = reason => requireRetain ? block("web-only release cannot build Android: " + reason)
     : { apk: true, retained: "", reason };
@@ -312,6 +312,13 @@ export function decideApk({ cwd, current, before, event, deployed, production, f
       return block("unrecognized CI event");
     }
     if (!isCommit(git, base) || !isAncestor(git, base, current)) return block("no valid prior release or event commit to compare");
+    // Explicit web-only deployment: keep the already published APK pair even
+    // when mobile/ changed. No Android build is triggered and no APK is
+    // regenerated; the retained pair is re-verified on the VDS before and
+    // after activation by the workflow.
+    if (retainApk && production) {
+      return { apk: false, retained: base, reason: "explicit web-only deployment retaining the published APK pair" };
+    }
     const changes = git("diff", "--name-only", "--no-renames", "-z", base, current, "--").split("\0").filter(Boolean);
     const read = (path, target) => git("show", (target ? current : base) + ":" + path);
     const blob = (path, target) => {
@@ -331,6 +338,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     event: process.env.GITHUB_EVENT_NAME, deployed: process.env.APK_DEPLOYED,
     production: process.env.APK_PRODUCTION === "true", forced: process.env.APK_FORCE === "true",
     requireRetain: process.env.APK_REQUIRE_RETAIN === "true",
+    retainApk: process.env.APK_RETAIN_APK === "true",
   });
   if (result.apk === null) {
     console.error("::error::Android decision could not be verified: " + result.reason +
