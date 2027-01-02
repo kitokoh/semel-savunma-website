@@ -10,13 +10,31 @@ import { getBasket } from "@/lib/basket";
 import { SelectionLink } from "@/components/SelectionButton";
 import { GlobalProductSearch } from "@/components/GlobalProductSearch";
 
-const NAV = [
-  { href: "/", key: "nav.home" as const },
-  { href: "/kurumsal", key: "nav.company" as const },
-  { href: "/kabiliyetler", key: "nav.capabilities" as const },
-  { href: "/urunler", key: "nav.products" as const },
-  { href: "/blog", key: "blog.title" as const },
-  { href: "/iletisim", key: "nav.contact" as const },
+/**
+ * Navigation principale de l'en-tête, sur ordinateur comme sur mobile.
+ *
+ * Trois entrées : Entreprise, Catalogue produits et Contact. L'accueil est
+ * porté par le logo, dont le libellé accessible est « Accueil » dans la langue
+ * courante ; Activités et Blog restent dans le pied de page.
+ *
+ * Les libellés viennent d'un dictionnaire local dédié (six langues) : les
+ * fichiers globaux de traduction ne sont pas modifiés.
+ */
+type HeaderLabelKey = "home" | "company" | "products" | "contact";
+
+const HEADER_LABELS: Record<Locale, Record<HeaderLabelKey, string>> = {
+  tr: { home: "Anasayfa", company: "Kurumsal", products: "Ürün Kataloğu", contact: "İletişim" },
+  fr: { home: "Accueil", company: "Entreprise", products: "Catalogue produits", contact: "Contact" },
+  en: { home: "Home", company: "Company", products: "Product catalogue", contact: "Contact" },
+  ar: { home: "الرئيسية", company: "الشركة", products: "كتالوج المنتجات", contact: "اتصل بنا" },
+  ru: { home: "Главная", company: "О компании", products: "Каталог продукции", contact: "Контакты" },
+  uk: { home: "Головна", company: "Компанія", products: "Каталог продукції", contact: "Контакти" },
+};
+
+const NAV: ReadonlyArray<{ href: string; label: HeaderLabelKey }> = [
+  { href: "/kurumsal", label: "company" },
+  { href: "/urunler", label: "products" },
+  { href: "/iletisim", label: "contact" },
 ];
 
 /**
@@ -59,8 +77,11 @@ export function BrandWordmark({ className, light = false }: { className?: string
 }
 
 export function Brand({ light = false }: { light?: boolean }) {
+  const { locale } = useI18n();
+  // Le logo nommé « Accueil » : son libellé accessible suit la langue courante.
+  const homeLabel = HEADER_LABELS[locale]?.home ?? HEADER_LABELS.tr.home;
   return (
-    <Link href="/" className="flex items-center gap-2.5" aria-label="Semel Savunma">
+    <Link href="/" className="flex items-center gap-2.5" aria-label={homeLabel} title={homeLabel}>
       <BrandMark className={cn("h-9 md:h-10", light && "drop-shadow-[0_0_3px_rgba(255,255,255,0.2)]")} />
       <BrandWordmark light={light} className="h-7 md:h-8" />
     </Link>
@@ -173,6 +194,7 @@ export function LanguageSwitcher({ light = false }: { light?: boolean }) {
 
 export default function SiteHeader() {
   const { t, locale } = useI18n();
+  const labels = HEADER_LABELS[locale] ?? HEADER_LABELS.tr;
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
   const phone = read("contact.phone", COMPANY.phone);
@@ -300,9 +322,9 @@ export default function SiteHeader() {
                       isActive(item.href) ? "border-brand text-brand-navy" : "text-muted-foreground hover:text-ink",
                     )}
                   >
-                    {t(item.key)}
+                    {labels[item.label]}
                   </Link>
-                  <button ref={productMenuTriggerRef} type="button" aria-label={`${t(item.key)} · ${productMenuOpen ? t("nav.close") : t("nav.menu")}`} aria-haspopup="true" aria-expanded={productMenuOpen} aria-controls="products-mega-menu" onClick={() => setProductMenuOpen((value) => !value)} className="-ms-1 flex h-8 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
+                  <button ref={productMenuTriggerRef} type="button" aria-label={`${labels[item.label]} · ${productMenuOpen ? t("nav.close") : t("nav.menu")}`} aria-haspopup="true" aria-expanded={productMenuOpen} aria-controls="products-mega-menu" onClick={() => setProductMenuOpen((value) => !value)} className="-ms-1 flex h-8 w-6 items-center justify-center text-muted-foreground transition-colors hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
                     <svg viewBox="0 0 16 16" className={cn("h-3 w-3 transition-transform duration-200", productMenuOpen && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
                   </button>
                   <div id="products-mega-menu" className={cn("invisible absolute start-1/2 top-full z-50 w-[min(56rem,calc(100vw-3rem))] -translate-x-1/2 translate-y-3 pt-2 opacity-0 transition duration-200 rtl:translate-x-1/2", productMenuOpen && "visible translate-y-0 opacity-100")}>
@@ -350,7 +372,7 @@ export default function SiteHeader() {
                     isActive(item.href) ? "border-brand text-brand-navy" : "text-muted-foreground hover:text-ink",
                   )}
                 >
-                  {t(item.key)}
+                  {labels[item.label]}
                 </Link>
               ),
             )}
@@ -429,7 +451,7 @@ export default function SiteHeader() {
                   aria-current={isActive(item.href) ? "page" : undefined}
                   className={cn("mb-2 flex items-center justify-between rounded-xl border px-4 py-4 text-base font-semibold transition-colors", isActive(item.href) ? "border-brand/20 bg-white text-brand-navy shadow-sm" : "border-transparent text-ink hover:border-hairline hover:bg-white")}
                 >
-                  {t(item.key)}
+                  {labels[item.label]}
                   <span className={cn("font-mono text-[0.625rem]", isActive(item.href) ? "text-brand" : "text-muted-foreground")}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
