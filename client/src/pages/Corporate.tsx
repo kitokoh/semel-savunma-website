@@ -1,13 +1,10 @@
-import { Assembly, useVehicleDisplay } from "@/components/VehicleExplorer";
 import { Link } from "wouter";
 import { useI18n, useCompany } from "@/i18n/I18nProvider";
-import type { Locale } from "@/i18n/dictionary";
-import { PageHero, PageNav, Reveal, SectionHead } from "@/components/ui-kit";
+import { PageNav, Reveal, SectionHead } from "@/components/ui-kit";
 import { COMPANY } from "@/content/legal";
+import { COPY, T, type Tri } from "./corporateCopy";
 
 /** Contenu éditorial localisé : une entrée par langue. */
-type Tri = Record<Locale, string>;
-const T = (tr: string, fr: string, ar: string, en: string, ru: string, uk: string): Tri => ({ tr, fr, ar, en, ru, uk });
 
 const TIMELINE: { year: string; text: Tri }[] = [
   {
@@ -105,56 +102,108 @@ const VALUES: { title: Tri; body: Tri }[] = [
   },
 ];
 
+/**
+ * Visuels de savoir-faire : uniquement des images déjà publiées sur le site
+ * (`/images/…`, servies par `client/public`). Aucune photo n'est ajoutée ni
+ * générée ici, et la légende reste une description d'atelier, jamais une
+ * capacité chiffrée.
+ */
+const CRAFT: { image: string; width: number; height: number; title: Tri; body: Tri }[] = [
+  { image: "/images/cnc-lathe.jpg", width: 1600, height: 1000, title: COPY.craft1Title, body: COPY.craft1Body },
+  { image: "/images/hydraulic-assembly.jpg", width: 1600, height: 1000, title: COPY.craft2Title, body: COPY.craft2Body },
+  { image: "/images/warehouse.jpg", width: 1600, height: 1000, title: COPY.craft3Title, body: COPY.craft3Body },
+  { image: "/images/metrology.jpg", width: 1600, height: 1000, title: COPY.craft4Title, body: COPY.craft4Body },
+];
+
+/** Les cinq étapes, dans l'ordre du parcours (libellés locaux). */
+const STEPS: { n: string; title: Tri; body: Tri }[] = [
+  { n: "01", title: COPY.step1Title, body: COPY.step1Body },
+  { n: "02", title: COPY.step2Title, body: COPY.step2Body },
+  { n: "03", title: COPY.step3Title, body: COPY.step3Body },
+  { n: "04", title: COPY.step4Title, body: COPY.step4Body },
+  { n: "05", title: COPY.step5Title, body: COPY.step5Body },
+];
+
 export default function Corporate() {
-  const interactive = useVehicleDisplay().enabled.find(v=>v.id==="m113");
   // Coordonnées saisies dans Admin → Réglages, repli sur les constantes.
   const { read } = useCompany();
   const legalName = read("company.legal", COMPANY.legalName);
   const addressShort = read("contact.address_short", COMPANY.addressShort);
+  const taxOffice = read("contact.tax_office", COMPANY.taxOffice);
+  const taxNumber = read("contact.tax_number", COMPANY.taxNumber);
+  const ncage = read("company.ncage", COMPANY.ncage);
   const { t, locale } = useI18n();
   const L = (v: Tri) => v[locale];
 
   return (
     <main>
-      <PageHero
-        crumb={t("nav.company")}
-        title={
-          <>
-            {t("pos.title1")}
-            <br />
-            {t("pos.title2")} {t("pos.title3")}
-          </>
-        }
-        sub={t("pos.lead1")}
-        image="/images/workshop.jpg"
-      />
-
-      {/* sommaire : la page est longue, ses ancres sont de vrais liens */}
-      <div className="wrap pt-8">
-        <PageNav
-          label={t("nav.company")}
-          items={[
-            { href: "#kunye", label: t("corp.jumpFacts") },
-            { href: "#biz-kimiz", label: t("corp.jumpWho") },
-            { href: "#faaliyetler", label: t("corp.jumpActivities") },
-            { href: "#tarihce", label: t("corp.jumpTimeline") },
-            { href: "#degerler", label: t("corp.jumpValues") },
-            { href: "#kunye-iletisim", label: t("corp.jumpContact") },
-          ]}
+      {/* Bannière : le premier écran dit ce que fait l'entreprise — fabrication
+          et vente de pièces — et donne accès au catalogue et au devis. */}
+      <section className="relative isolate overflow-hidden border-b border-ink/15 bg-ink text-paper">
+        <img
+          src="/images/workshop.jpg"
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          fetchPriority="high"
+          className="absolute inset-0 h-full w-full object-cover opacity-25"
         />
-      </div>
+        <div className="absolute inset-0 bg-gradient-to-r from-ink via-ink/85 to-ink/50 rtl:bg-gradient-to-l" />
+        <div className="wrap relative flex min-h-[20rem] flex-col justify-center py-14 pb-12 md:min-h-[26rem] md:py-20">
+          <nav className="mb-5 flex items-center gap-3 border-s-2 border-brand ps-3 font-mono text-[0.625rem] uppercase tracking-[0.14em] text-paper/60">
+            <span>{t("nav.company")}</span>
+          </nav>
+          <p className="eyebrow mb-4 inline-flex items-center gap-2 text-paper/85">
+            <span className="h-1.5 w-1.5 bg-brand" aria-hidden="true" />
+            {L(COPY.heroKicker)}
+          </p>
+          <h1 className="display-xl max-w-4xl text-balance text-paper">
+            {L(COPY.heroTitle1)}
+            <br />
+            {L(COPY.heroTitle2)}
+          </h1>
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-paper/75 md:text-[1.0625rem]">
+            {L(COPY.heroLead)}
+          </p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <Link href="/urunler" className="btn btn--primary">
+              {L(COPY.heroCtaCatalogue)} <span className="arw">→</span>
+            </Link>
+            <Link href="/iletisim" className="btn btn--ghost text-paper">
+              {L(COPY.heroCtaQuote)} <span className="arw">→</span>
+            </Link>
+          </div>
+        </div>
+      </section>
 
-      {/* key facts */}
+      {/* key facts : valeurs et libellés tirés du CMS / dictionnaire */}
       <section id="kunye" className="scroll-mt-24 border-b border-hairline bg-ink text-paper">
+        {/* sur mobile le sommaire défile horizontalement : il ne doit pas
+            déborder de la bande ; sur bureau il tient sur une ligne */}
+        <div className="wrap max-w-full overflow-x-auto">
+          <PageNav
+            label={t("nav.company")}
+            items={[
+              { href: "#kunye", label: t("corp.jumpFacts") },
+              { href: "#biz-kimiz", label: t("corp.jumpWho") },
+              { href: "#faaliyetler", label: t("corp.jumpActivities") },
+              { href: "#surec", label: L(COPY.jumpProcess) },
+              { href: "#bilgi", label: L(COPY.jumpKnowHow) },
+              { href: "#tarihce", label: t("corp.jumpTimeline") },
+              { href: "#degerler", label: t("corp.jumpValues") },
+              { href: "#kunye-iletisim", label: t("corp.jumpContact") },
+            ]}
+          />
+        </div>
         <div className="wrap grid grid-cols-2 gap-px bg-paper/12 md:grid-cols-4">
           {[
-            { v: "2014", l: t("stats.area") },
-            { v: "Konya", l: t("con.address") },
-            { v: "TN127", l: "NCAGE" },
-            { v: "3", l: "ISO 9001 · 14001 · 45001" },
+            { v: "2014", l: L(COPY.factSince) },
+            { v: "Konya", l: L(COPY.factWhere) },
+            { v: ncage, l: L(COPY.factNcage) },
+            { v: "3", l: L(COPY.factIso) },
           ].map((s) => (
             <div key={s.l} className="bg-ink px-4 py-7">
-              <b className="block font-display text-2xl font-semibold text-paper md:text-3xl">{s.v}</b>
+              <b className="block font-display text-2xl font-semibold text-paper md:text-3xl" dir="ltr">{s.v}</b>
               <span className="mt-1 block text-[0.625rem] uppercase tracking-[0.1em] text-paper/45">{s.l}</span>
             </div>
           ))}
@@ -185,19 +234,20 @@ export default function Corporate() {
 
           <Reveal>
             <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-              <figure className="group relative overflow-hidden">
-                {interactive ? <Assembly vehicle={interactive}/> : <img
-                  src="/images/hero-m113.jpg"
-                  alt="M113 armoured personnel carrier — Semel Savunma spare parts platform"
+              <figure className="group relative overflow-hidden bg-ink">
+                <img
+                  src="/images/cnc-lathe.jpg"
+                  alt=""
                   width={1600}
                   height={1000}
                   className="aspect-[16/10] w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                   loading="lazy"
                   decoding="async"
-                />}
-                <figcaption className="mt-2 flex items-center justify-between border-t border-hairline pt-2 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-ink/80 via-transparent to-transparent" aria-hidden="true" />
+                <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 font-mono text-[0.625rem] uppercase tracking-[0.12em] text-white md:p-5">
                   <span>{t("pos.caption")}</span>
-                  <span>{t("pos.captionTag")}</span>
+                  <span className="border border-white/35 bg-ink/35 px-2.5 py-1.5 backdrop-blur-sm">{t("pos.captionTag")}</span>
                 </figcaption>
               </figure>
 
@@ -222,7 +272,7 @@ export default function Corporate() {
         </div>
       </section>
 
-      {/* activités + approche de travail (page /sayfa/kurumsal d'origine) */}
+      {/* activités (page /sayfa/kurumsal d'origine) */}
       <section id="faaliyetler" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
         <div className="wrap">
           <Reveal>
@@ -322,9 +372,34 @@ export default function Corporate() {
               </Reveal>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* ── 03 : étapes, de la demande à la livraison ── */}
+      <section id="surec" className="scroll-mt-24 border-b border-hairline bg-paper-2 py-16 md:py-24">
+        <div className="wrap">
+          <Reveal>
+            <SectionHead
+              eyebrow={L(COPY.processEyebrow)}
+              title={L(COPY.processTitle)}
+              lead={L(COPY.processLead)}
+            />
+          </Reveal>
+
+          <ol className="grid gap-px border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-5">
+            {STEPS.map((s, i) => (
+              <Reveal key={s.n} delay={i * 50}>
+                <li className="flex h-full flex-col bg-white p-5 md:p-6">
+                  <span className="font-mono text-[0.625rem] tracking-[0.14em] text-brand">{s.n}</span>
+                  <h3 className="mt-2 font-display text-base font-semibold text-ink">{L(s.title)}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{L(s.body)}</p>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
 
           <Reveal>
-            <div className="mt-14 grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-start">
+            <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-start">
               <div>
                 <p className="eyebrow mb-2">{L({
                   tr: "02 — Çalışma yaklaşımımız", fr: "02 — Notre approche", ar: "٠٢ — نهج العمل",
@@ -388,6 +463,63 @@ export default function Corporate() {
                   </li>
                 ))}
               </ul>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ── 04 : savoir-faire, avec les visuels autorisés ── */}
+      <section id="bilgi" className="scroll-mt-24 border-b border-hairline py-16 md:py-24">
+        <div className="wrap">
+          <Reveal>
+            <SectionHead
+              eyebrow={L(COPY.knowEyebrow)}
+              title={L(COPY.knowTitle)}
+              lead={L(COPY.knowLead)}
+            />
+          </Reveal>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {CRAFT.map((c, i) => (
+              <Reveal key={c.image} delay={i * 60}>
+                <figure className="group flex h-full flex-col overflow-hidden border border-hairline bg-white">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-ink">
+                    <img
+                      src={c.image}
+                      alt=""
+                      aria-hidden="true"
+                      width={c.width}
+                      height={c.height}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent" aria-hidden="true" />
+                  </div>
+                  <figcaption className="flex flex-1 flex-col p-5 md:p-6">
+                    <span className="font-mono text-[0.625rem] uppercase tracking-[0.14em] text-brand">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <h3 className="mt-2 font-display text-base font-semibold text-ink">{L(c.title)}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{L(c.body)}</p>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
+          </div>
+
+          {/* Renvoi aux capacités détaillées, sans dupliquer leur contenu. */}
+          <Reveal>
+            <div className="mt-10 flex flex-wrap items-center gap-3 border-t border-hairline pt-8">
+              <Link href="/kabiliyetler#uretim" className="btn btn--ghost text-ink btn--sm">
+                {t("cap.1link")} <span className="arw">→</span>
+              </Link>
+              <Link href="/kabiliyetler#tedarik" className="btn btn--ghost text-ink btn--sm">
+                {t("cap.2link")} <span className="arw">→</span>
+              </Link>
+              <Link href="/kabiliyetler#arge" className="btn btn--ghost text-ink btn--sm">
+                {t("cap.3link")} <span className="arw">→</span>
+              </Link>
             </div>
           </Reveal>
         </div>
@@ -459,7 +591,7 @@ export default function Corporate() {
       <section id="kunye-iletisim" className="scroll-mt-24 border-b border-hairline py-16 md:py-20">
         <div className="wrap grid gap-10 md:grid-cols-2">
           <div>
-            <p className="eyebrow mb-3">{t("footer.demo")}</p>
+            <p className="eyebrow mb-3">{L(COPY.contactTitle)}</p>
             {/* Marque affichée : Semel Savunma. La raison sociale complète est
                 reprise sous elle, telle qu'elle figure au registre du commerce. */}
             <h2 className="display-sm text-ink">SEMEL SAVUNMA</h2>
@@ -467,8 +599,8 @@ export default function Corporate() {
             <dl className="mt-6 divide-y divide-hairline border-t border-hairline text-sm">
               {[
                 { k: t("con.address"), v: addressShort },
-                { k: "Vergi Dairesi", v: "Selçuk (Konya) · 6191302258" },
-                { k: "NCAGE", v: "TN127" },
+                { k: L(COPY.taxOffice), v: `${taxOffice} · ${taxNumber}` },
+                { k: "NCAGE", v: ncage },
               ].map((r) => (
                 <div key={r.k} className="flex flex-wrap justify-between gap-2 py-2.5">
                   <dt className="font-mono text-[0.625rem] uppercase tracking-[0.1em] text-muted-foreground">{r.k}</dt>
@@ -487,6 +619,9 @@ export default function Corporate() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/iletisim" className="btn btn--primary">
                 {t("cta.send")} <span className="arw">→</span>
+              </Link>
+              <Link href="/urunler" className="btn btn--ghost text-ink">
+                {t("cta.catalogue")} <span className="arw">→</span>
               </Link>
               <Link href="/kabiliyetler" className="btn btn--ghost text-ink">
                 {t("nav.capabilities")} <span className="arw">→</span>
