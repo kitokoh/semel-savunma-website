@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { DICTIONARIES, LOCALES, type Locale } from "@/i18n/dictionary";
 import AdminProspectionModule from "./AdminProspectionModule";
+import { VOEUVX_LOCALES, voeuxCopy } from "./prospection-import-voeux";
 
 const state = vi.hoisted((): { locale: Locale } => ({ locale: "fr" }));
 vi.mock("@/i18n/I18nProvider", () => ({ useI18n: () => ({ locale: state.locale }) }));
@@ -59,6 +60,24 @@ test("chaque langue publiée a un titre et une entrée de menu traduits", () => 
     expect(DICTIONARIES[locale]["adm.prospectionModule"].trim()).toBeTruthy();
   }
   expect(titles.size).toBe(LOCALES.length);
+});
+
+test("l'onglet Import expose l'exemple des vœux et son bilan dans les six langues", () => {
+  // Les libellés du bilan couvrent les six langues, arabe compris.
+  const titles = new Set<string>();
+  for (const locale of VOEUVX_LOCALES) {
+    const copy = voeuxCopy(locale);
+    expect(copy.title.trim()).toBeTruthy();
+    expect(copy.noConsent.trim()).toBeTruthy();
+    expect(copy.download.trim()).toBeTruthy();
+    expect(copy.dir).toBe(locale === "ar" ? "rtl" : "ltr");
+    titles.add(copy.title);
+  }
+  expect(titles.size).toBe(6);
+  expect(voeuxCopy("ar").title).toBe("ملف مثال للتهاني");
+  // L'écran rend toujours le titre Prospection dans la langue arabe.
+  state.locale = "ar";
+  expect(renderEntry()).toContain("prospection-title");
 });
 
 test("la route est protégée et l'entrée figure dans le menu Prospection", () => {
