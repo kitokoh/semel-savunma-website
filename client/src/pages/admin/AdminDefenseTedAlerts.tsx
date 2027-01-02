@@ -6,6 +6,8 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { supportsMailboxSound } from "./mailbox-alerts-sound";
 import { armTedSound, muteTedSound, playTedAlertOnce, supportsTedAutoSound, tedAlertAdvance, testTedSound, useTedSound } from "./defense-ted-alert-sound";
+import { AlertDetailPanel, alertLastSeen, useAlertClock } from "./AlertDetailPanel";
+import { alertDate, alertDetailText, tedNoticeHref } from "./alert-detail";
 
 const copy = {
   fr: { bell: "Alertes TED · pièces détachées de défense", count: "Nouveaux avis TED à examiner", empty: "Aucun nouvel avis TED à examiner.", loading: "Vérification des alertes…", failed: "Impossible de vérifier les alertes.", open: "Ouvrir la veille pièces détachées", seen: "Marquer ces alertes comme lues", close: "Fermer", on: "Activer le son renforcé", arm: "Réactiver le son dans cet onglet", off: "Couper le son", test: "Tester le son", played: "Son de test joué.", unsupported: "Son automatique indisponible dans ce navigateur ou ce contexte.", note: "Le son nécessite un onglet actif et autorisé par le navigateur. Les alertes restent consultables ici." },
@@ -48,8 +50,10 @@ export function DefenseTedSoundControls({ adminId }: { adminId: string }) {
 }
 
 type Signal = { count: number; latest: number };
-export function DefenseTedAlertBell({ adminId, signal, failed, markSeen, clearing }: {
+export function DefenseTedAlertBell({ adminId, signal, failed, markSeen, clearing, notices }: {
   adminId: string; signal?: Signal; failed?: boolean; markSeen: (through: number) => void; clearing?: boolean;
+  /** Avis publics transmis par le serveur : sert uniquement à un lien TED vérifié. */
+  notices?: readonly { publicationNumber?: unknown; officialNoticeUrl?: unknown }[];
 }) {
   const { locale } = useI18n();
   const c = copy[locale];
@@ -64,8 +68,17 @@ export function DefenseTedAlertBell({ adminId, signal, failed, markSeen, clearin
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
   const count = failed ? 0 : signal?.count ?? 0;
+  const clock = useAlertClock();
   const format = (n: number) => new Intl.NumberFormat(locale).format(n);
   const description = failed ? c.failed : !signal ? c.loading : count ? `${c.count} : ${format(count)}` : c.empty;
+  // Un lien n'est proposé que pour un avis public dont l'URL officielle TED est
+  // vérifiée ; le serveur n'en transmet pas encore, la liste reste donc vide.
+  const tedLinks = (notices ?? [])
+    .map(notice => {
+      const href = tedNoticeHref(notice);
+      return href ? { href, label: alertDetailText(locale, "openNotice"), external: true } : null;
+    })
+    .filter((link): link is { href: string; label: string; external: true } => link !== null);
   useEffect(() => {
     if (failed || !signal || !visible) return;
     const next = tedAlertAdvance(previous.current, signal.count, signal.latest);
@@ -100,6 +113,18 @@ export function DefenseTedAlertBell({ adminId, signal, failed, markSeen, clearin
           <button type="button" aria-label={c.close} onClick={() => close(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded hover:bg-slate-100 focus-visible:outline focus-visible:outline-2"><X size={16} aria-hidden /></button>
         </div>
         <p className="rounded-lg bg-slate-50 px-3 py-2">{description}</p>
+        <AlertDetailPanel
+          tone="amber"
+          rows={[
+            { key: "source", label: alertDetailText(locale, "source"), value: alertDetailText(locale, "sourceTed") },
+            { key: "subject", label: alertDetailText(locale, "subject"), value: alertDetailText(locale, "subjectTed") },
+            { key: "date", label: alertDetailText(locale, "date"), value: alertDate(signal?.latest, locale) ?? alertDetailText(locale, "noDate"), muted: !signal?.latest },
+            { key: "status", label: alertDetailText(locale, "status"), value: failed ? alertDetailText(locale, "statusFailed") : !signal ? alertDetailText(locale, "statusPending") : count > 0 ? alertDetailText(locale, "statusUnread") : alertDetailText(locale, "statusRead") },
+          ]}
+          links={tedLinks}
+          preview={count > 0 ? alertDetailText(locale, "previewTed", { count: format(count) }) : alertDetailText(locale, "previewTedEmpty")}
+          lastSeen={alertLastSeen(locale, alertDate(clock, locale))}
+        />
         <div className="flex flex-wrap gap-x-3 gap-y-2">
           <Link href="/admin/prospection-pieces-detachees" onClick={() => close(false)} className="font-semibold text-brand underline">{c.open}</Link>
           {!!count && !!signal && <button type="button" className="underline disabled:opacity-50" disabled={clearing} onClick={() => markSeen(signal.latest)}>{c.seen}</button>}
@@ -125,6 +150,12 @@ export default function AdminDefenseTedAlerts({ adminId }: { adminId: string }) 
     refetchInterval: 30_000, refetchIntervalInBackground: false,
     staleTime: 15_000, retry: false,
   });
+  // Avis publics de la même veille : aucune donnée de contact, seulement des
+  // avis TED publiés. La requête est facultative et silencieuse en cas d'échec.
+  const publicNotices = trpc.defensePartsTed.opportunities.useQuery(undefined, {
+    refetchInterval: 30_000, refetchIntervalInBackground: false,
+    staleTime: 15_000, retry: false,
+  });
   useEffect(() => {
     const onSync = (event: StorageEvent) => {
       if (event.key === key || event.key === null) setSeen(value => Math.max(readSeen(key), value));
@@ -143,5 +174,6 @@ export default function AdminDefenseTedAlerts({ adminId }: { adminId: string }) 
     else save();
   };
   return <DefenseTedAlertBell adminId={adminId} signal={result.data}
+    notices={Array.isArray(publicNotices.data) ? publicNotices.data : undefined}
     failed={result.isError || result.fetchStatus === "paused"} markSeen={markSeen} />;
 }
