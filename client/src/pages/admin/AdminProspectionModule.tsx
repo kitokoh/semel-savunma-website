@@ -12,8 +12,8 @@ import { ProspectionGuide } from "./prospection-guide-panel";
 
 const COPY = {
   fr: {
-    title: "Prospection",
-    intro: "Importez une liste de contacts, laissez l'IA rédiger un e-mail personnalisé pour chacun, validez, puis envoyez. Vous pouvez aussi laisser le module rechercher des contacts en ligne.",
+    title: "Prospection · prospects",
+    intro: "Prospects et campagnes : importez, relisez, validez, puis envoyez. Rien ne part sans votre validation.",
     campaigns: "Campagnes",
     newCampaign: "Nouvelle campagne",
     campaignName: "Nom de la campagne",
@@ -24,7 +24,7 @@ const COPY = {
     tabDiscover: "Recherche en ligne",
     tabReview: "Brouillons à valider",
     tabSend: "Envoi et suivi",
-    tabVeille: "Veille",
+    tabVeille: "Veille (liens)",
     dropFile: "Fichier Excel (.xlsx) ou CSV (adresse e-mail, propriétaire, domaine d'intérêt)",
     mapping: "Correspondance des colonnes",
     colEmail: "Colonne e-mail",
@@ -75,8 +75,8 @@ const COPY = {
     errorGeneric: "L'opération a échoué. Réessayez.",
   },
   en: {
-    title: "Prospecting",
-    intro: "Import a contact list, let AI draft a personalized email for each one, review and approve, then send. You can also let the module find contacts online.",
+    title: "Prospecting · prospects",
+    intro: "Prospects and campaigns: import, review, approve, then send. Nothing leaves without your approval.",
     campaigns: "Campaigns",
     newCampaign: "New campaign",
     campaignName: "Campaign name",
@@ -87,7 +87,7 @@ const COPY = {
     tabDiscover: "Online search",
     tabReview: "Drafts to review",
     tabSend: "Sending & tracking",
-    tabVeille: "Watch",
+    tabVeille: "Watch (links)",
     dropFile: "Excel (.xlsx) or CSV file (email, owner, area of interest)",
     mapping: "Column mapping",
     colEmail: "Email column",
@@ -138,8 +138,8 @@ const COPY = {
     errorGeneric: "The operation failed. Please try again.",
   },
   tr: {
-    title: "Prospeksiyon",
-    intro: "Kişi listesi içe aktarın, yapay zekâ her biri için kişiselleştirilmiş e-posta hazırlasın, onaylayın ve gönderin. Modül çevrimiçi kişi de bulabilir.",
+    title: "Prospeksiyon · adaylar",
+    intro: "Adaylar ve kampanyalar: içe aktarın, inceleyin, onaylayın, sonra gönderin. Onayınız olmadan hiçbir şey gitmez.",
     campaigns: "Kampanyalar",
     newCampaign: "Yeni kampanya",
     campaignName: "Kampanya adı",
@@ -150,7 +150,7 @@ const COPY = {
     tabDiscover: "Çevrimiçi arama",
     tabReview: "İncelenecek taslaklar",
     tabSend: "Gönderim ve takip",
-    tabVeille: "Takip",
+    tabVeille: "Takip (bağlantılar)",
     dropFile: "Excel (.xlsx) veya CSV dosyası (e-posta, sahip, ilgi alanı)",
     mapping: "Sütun eşleme",
     colEmail: "E-posta sütunu",
@@ -201,8 +201,8 @@ const COPY = {
     errorGeneric: "İşlem başarısız oldu. Tekrar deneyin.",
   },
   ar: {
-    title: "استكشاف الفرص",
-    intro: "استورد قائمة جهات اتصال، ودع الذكاء الاصطناعي يكتب بريدًا مخصصًا لكل منها، ثم راجع ووافق وأرسل. يمكن للموديول أيضًا البحث عن جهات اتصال عبر الإنترنت.",
+    title: "استكشاف الفرص · المرشحون",
+    intro: "المرشحون والحملات: استورد، راجع، وافق، ثم أرسل. لا يُرسل شيء دون موافقتك.",
     campaigns: "الحملات",
     newCampaign: "حملة جديدة",
     campaignName: "اسم الحملة",
@@ -213,7 +213,7 @@ const COPY = {
     tabDiscover: "بحث عبر الإنترنت",
     tabReview: "مسودات للمراجعة",
     tabSend: "الإرسال والمتابعة",
-    tabVeille: "المتابعة",
+    tabVeille: "المتابعة (روابط)",
     dropFile: "ملف Excel (.xlsx) أو CSV (البريد، المالك، مجال الاهتمام)",
     mapping: "مطابقة الأعمدة",
     colEmail: "عمود البريد",
@@ -264,8 +264,8 @@ const COPY = {
     errorGeneric: "فشلت العملية. حاول مرة أخرى.",
   },
   ru: {
-    title: "Поиск возможностей",
-    intro: "Импортируйте список контактов, ИИ подготовит персональное письмо для каждого, проверьте и утвердите, затем отправьте. Модуль также может сам искать контакты в интернете.",
+    title: "Поиск возможностей · кандидаты",
+    intro: "Кандидаты и кампании: импорт, проверка, утверждение, затем отправка. Без вашего утверждения ничего не уходит.",
     campaigns: "Кампании",
     newCampaign: "Новая кампания",
     campaignName: "Название кампании",
@@ -276,7 +276,7 @@ const COPY = {
     tabDiscover: "Поиск в интернете",
     tabReview: "Черновики на проверку",
     tabSend: "Отправка и учёт",
-    tabVeille: "Мониторинг",
+    tabVeille: "Мониторинг (ссылки)",
     dropFile: "Файл Excel (.xlsx) или CSV (почта, владелец, сфера интереса)",
     mapping: "Сопоставление столбцов",
     colEmail: "Столбец почты",
@@ -327,8 +327,8 @@ const COPY = {
     errorGeneric: "Операция не удалась. Повторите попытку.",
   },
   uk: {
-    title: "Пошук можливостей",
-    intro: "Імпортуйте список контактів, ШІ підготує персональний лист для кожного, перевірте й затвердіть, потім надішліть. Модуль також може сам шукати контакти в інтернеті.",
+    title: "Пошук можливостей · кандидати",
+    intro: "Кандидати й кампанії: імпорт, перевірка, затвердження, потім надсилання. Без вашого затвердження нічого не йде.",
     campaigns: "Кампанії",
     newCampaign: "Нова кампанія",
     campaignName: "Назва кампанії",
@@ -339,7 +339,7 @@ const COPY = {
     tabDiscover: "Пошук в інтернеті",
     tabReview: "Чернетки на перевірку",
     tabSend: "Надсилання та облік",
-    tabVeille: "Моніторинг",
+    tabVeille: "Моніторинг (посилання)",
     dropFile: "Файл Excel (.xlsx) або CSV (пошта, власник, сфера інтересу)",
     mapping: "Зіставлення стовпців",
     colEmail: "Стовпець пошти",
@@ -393,7 +393,7 @@ const COPY = {
 
 const EXTRA = {
   fr: {
-    downloadTemplate: "Télécharger le modèle CSV", downloadTemplateXlsx: "Télécharger le modèle XLSX", importFormats: "Formats acceptés : CSV UTF-8 ou XLSX · 2 Mo maximum · 5 000 lignes maximum · champs requis : email (obligatoire), owner_name, interest, qualification.", issuesTitle: "Lignes écartées", issueInvalidEmail: "adresse e-mail invalide ou qualification inconnue", issueDuplicate: "doublon dans le fichier", issueConflicting: "doublon avec une qualification différente : marqué « ne pas contacter »", downloadReport: "Télécharger le rapport des lignes écartées", noIssues: "Aucune ligne écartée.", searchPlaceholder: "Rechercher un e-mail, un propriétaire ou un domaine", filterStatus: "Filtrer par état", filterQualification: "Filtrer par qualification", allStatuses: "Tous les états", allQualifications: "Toutes les qualifications", page: "Page", of: "sur", previous: "Précédent", next: "Suivant", results: "résultats", actionsHelp: "Actions : Enregistrer conserve vos modifications, Valider autorise l'envoi (rien n'est envoyé sans validation), Rejeter écarte le contact, Reprogrammer change la date d'envoi.", templateHint: "Colonnes : email, owner_name, interest, qualification. La ligne d’exemple est fictive et marquée « ne pas contacter ». Le fichier reste à prévisualiser avant import.",
+    downloadTemplate: "Télécharger le modèle CSV", downloadTemplateXlsx: "Télécharger le modèle XLSX", importFormats: "CSV UTF-8 ou XLSX · 2 Mo · 5 000 lignes.", issuesTitle: "Lignes écartées", issueInvalidEmail: "adresse e-mail invalide ou qualification inconnue", issueDuplicate: "doublon dans le fichier", issueConflicting: "doublon avec une qualification différente : marqué « ne pas contacter »", downloadReport: "Télécharger le rapport des lignes écartées", noIssues: "Aucune ligne écartée.", searchPlaceholder: "Rechercher un e-mail, un propriétaire ou un domaine", filterStatus: "Filtrer par état", filterQualification: "Filtrer par qualification", allStatuses: "Tous les états", allQualifications: "Toutes les qualifications", page: "Page", of: "sur", previous: "Précédent", next: "Suivant", results: "résultats", actionsHelp: "Actions : Enregistrer conserve vos modifications, Valider autorise l'envoi (rien n'est envoyé sans validation), Rejeter écarte le contact, Reprogrammer change la date d'envoi.", templateHint: "Exemple fictif, marqué « ne pas contacter ».",
     dailyLimit: "Limite d'envoi quotidienne",
     dailyLimitHint: "Nombre maximal d'e-mails envoyés par jour pour cette campagne.",
     sentToday: "envoyés aujourd'hui",
@@ -427,7 +427,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification mise à jour",
   },
   en: {
-    downloadTemplate: "Download CSV template", downloadTemplateXlsx: "Download XLSX template", importFormats: "Accepted formats: UTF-8 CSV or XLSX · 2 MB maximum · 5,000 rows maximum · required fields: email (required), owner_name, interest, qualification.", issuesTitle: "Skipped rows", issueInvalidEmail: "invalid email address or unknown qualification", issueDuplicate: "duplicate in the file", issueConflicting: "duplicate with a different qualification: marked “do not contact”", downloadReport: "Download the skipped-rows report", noIssues: "No skipped rows.", searchPlaceholder: "Search an email, owner or area", filterStatus: "Filter by status", filterQualification: "Filter by qualification", allStatuses: "All statuses", allQualifications: "All qualifications", page: "Page", of: "of", previous: "Previous", next: "Next", results: "results", actionsHelp: "Actions: Save keeps your edits, Approve allows sending (nothing is sent without approval), Reject discards the contact, Reschedule changes the send date.", templateHint: "Columns: email, owner_name, interest, qualification. The example row is fictional and marked “do not contact”. Review the file before importing.",
+    downloadTemplate: "Download CSV template", downloadTemplateXlsx: "Download XLSX template", importFormats: "UTF-8 CSV or XLSX · 2 MB · 5,000 rows.", issuesTitle: "Skipped rows", issueInvalidEmail: "invalid email address or unknown qualification", issueDuplicate: "duplicate in the file", issueConflicting: "duplicate with a different qualification: marked “do not contact”", downloadReport: "Download the skipped-rows report", noIssues: "No skipped rows.", searchPlaceholder: "Search an email, owner or area", filterStatus: "Filter by status", filterQualification: "Filter by qualification", allStatuses: "All statuses", allQualifications: "All qualifications", page: "Page", of: "of", previous: "Previous", next: "Next", results: "results", actionsHelp: "Actions: Save keeps your edits, Approve allows sending (nothing is sent without approval), Reject discards the contact, Reschedule changes the send date.", templateHint: "Fictional example, marked “do not contact”.",
     dailyLimit: "Daily send limit",
     dailyLimitHint: "Maximum number of emails sent per day for this campaign.",
     sentToday: "sent today",
@@ -461,7 +461,7 @@ const EXTRA = {
     qualificationUpdated: "Qualification updated",
   },
   tr: {
-    downloadTemplate: "CSV şablonunu indir", downloadTemplateXlsx: "XLSX şablonunu indir", importFormats: "Kabul edilen biçimler: UTF-8 CSV veya XLSX · en fazla 2 MB · en fazla 5.000 satır · zorunlu alanlar: email (zorunlu), owner_name, interest, qualification.", issuesTitle: "Atlanan satırlar", issueInvalidEmail: "geçersiz e-posta adresi veya bilinmeyen nitelik", issueDuplicate: "dosyada yinelenen", issueConflicting: "farklı nitelikle yinelenen: “iletişim kurmayın” olarak işaretlendi", downloadReport: "Atlanan satırlar raporunu indir", noIssues: "Atlanan satır yok.", searchPlaceholder: "E-posta, sahip veya alan ara", filterStatus: "Duruma göre süz", filterQualification: "Nitele göre süz", allStatuses: "Tüm durumlar", allQualifications: "Tüm nitelikler", page: "Sayfa", of: "/", previous: "Önceki", next: "Sonraki", results: "sonuç", actionsHelp: "İşlemler: Kaydet düzenlemelerinizi korur, Onayla gönderime izin verir (onay olmadan hiçbir şey gönderilmez), Reddet kişiyi eler, Yeniden planla gönderim tarihini değiştirir.", templateHint: "Sütunlar: email, owner_name, interest, qualification. Örnek satır kurgusaldır ve “iletişim kurmayın” olarak işaretlidir. İçe aktarmadan önce dosyayı inceleyin.",
+    downloadTemplate: "CSV şablonunu indir", downloadTemplateXlsx: "XLSX şablonunu indir", importFormats: "UTF-8 CSV veya XLSX · 2 MB · 5.000 satır.", issuesTitle: "Atlanan satırlar", issueInvalidEmail: "geçersiz e-posta adresi veya bilinmeyen nitelik", issueDuplicate: "dosyada yinelenen", issueConflicting: "farklı nitelikle yinelenen: “iletişim kurmayın” olarak işaretlendi", downloadReport: "Atlanan satırlar raporunu indir", noIssues: "Atlanan satır yok.", searchPlaceholder: "E-posta, sahip veya alan ara", filterStatus: "Duruma göre süz", filterQualification: "Nitele göre süz", allStatuses: "Tüm durumlar", allQualifications: "Tüm nitelikler", page: "Sayfa", of: "/", previous: "Önceki", next: "Sonraki", results: "sonuç", actionsHelp: "İşlemler: Kaydet düzenlemelerinizi korur, Onayla gönderime izin verir (onay olmadan hiçbir şey gönderilmez), Reddet kişiyi eler, Yeniden planla gönderim tarihini değiştirir.", templateHint: "Kurgusal örnek, “iletişim kurmayın” olarak işaretli.",
     dailyLimit: "Günlük gönderim sınırı",
     dailyLimitHint: "Bu kampanya için günde gönderilecek en fazla e-posta sayısı.",
     sentToday: "bugün gönderildi",
@@ -495,7 +495,7 @@ const EXTRA = {
     qualificationUpdated: "Nitelik güncellendi",
   },
   ar: {
-    downloadTemplate: "تنزيل نموذج CSV", downloadTemplateXlsx: "تنزيل نموذج XLSX", importFormats: "الصيغ المقبولة: CSV بترميز UTF-8 أو XLSX · 2 ميغابايت كحد أقصى · 5000 سطر كحد أقصى · الحقول المطلوبة: email (إلزامي)، owner_name، interest، qualification.", issuesTitle: "الأسطر المستبعدة", issueInvalidEmail: "عنوان بريد غير صالح أو تصنيف غير معروف", issueDuplicate: "مكرر في الملف", issueConflicting: "مكرر بتصنيف مختلف: وُسم «لا تتواصل»", downloadReport: "تنزيل تقرير الأسطر المستبعدة", noIssues: "لا توجد أسطر مستبعدة.", searchPlaceholder: "ابحث عن بريد أو مالك أو مجال", filterStatus: "تصفية حسب الحالة", filterQualification: "تصفية حسب التصنيف", allStatuses: "كل الحالات", allQualifications: "كل التصنيفات", page: "صفحة", of: "من", previous: "السابق", next: "التالي", results: "نتيجة", actionsHelp: "الإجراءات: حفظ يبقي تعديلاتك، موافقة تسمح بالإرسال (لا يُرسل شيء دون موافقة)، رفض يستبعد الجهة، إعادة الجدولة تغيّر تاريخ الإرسال.", templateHint: "الأعمدة: email, owner_name, interest, qualification. الصف تجريبي وموسوم «لا تتواصل». راجع الملف قبل الاستيراد.",
+    downloadTemplate: "تنزيل نموذج CSV", downloadTemplateXlsx: "تنزيل نموذج XLSX", importFormats: "CSV بترميز UTF-8 أو XLSX · 2 ميغابايت · 5000 سطر.", issuesTitle: "الأسطر المستبعدة", issueInvalidEmail: "عنوان بريد غير صالح أو تصنيف غير معروف", issueDuplicate: "مكرر في الملف", issueConflicting: "مكرر بتصنيف مختلف: وُسم «لا تتواصل»", downloadReport: "تنزيل تقرير الأسطر المستبعدة", noIssues: "لا توجد أسطر مستبعدة.", searchPlaceholder: "ابحث عن بريد أو مالك أو مجال", filterStatus: "تصفية حسب الحالة", filterQualification: "تصفية حسب التصنيف", allStatuses: "كل الحالات", allQualifications: "كل التصنيفات", page: "صفحة", of: "من", previous: "السابق", next: "التالي", results: "نتيجة", actionsHelp: "الإجراءات: حفظ يبقي تعديلاتك، موافقة تسمح بالإرسال (لا يُرسل شيء دون موافقة)، رفض يستبعد الجهة، إعادة الجدولة تغيّر تاريخ الإرسال.", templateHint: "مثال خيالي موسوم «لا تتواصل».",
     dailyLimit: "الحد اليومي للإرسال",
     dailyLimitHint: "الحد الأقصى لعدد الرسائل المرسلة يوميًا لهذه الحملة.",
     sentToday: "أُرسلت اليوم",
@@ -529,7 +529,7 @@ const EXTRA = {
     qualificationUpdated: "تم تحديث التصنيف",
   },
   ru: {
-    downloadTemplate: "Скачать шаблон CSV", downloadTemplateXlsx: "Скачать шаблон XLSX", importFormats: "Допустимые форматы: CSV UTF-8 или XLSX · не более 2 МБ · не более 5000 строк · обязательные поля: email (обязательно), owner_name, interest, qualification.", issuesTitle: "Пропущенные строки", issueInvalidEmail: "неверный адрес почты или неизвестная квалификация", issueDuplicate: "дубликат в файле", issueConflicting: "дубликат с другой квалификацией: помечен «не связываться»", downloadReport: "Скачать отчёт о пропущенных строках", noIssues: "Пропущенных строк нет.", searchPlaceholder: "Поиск по почте, владельцу или сфере", filterStatus: "Фильтр по статусу", filterQualification: "Фильтр по квалификации", allStatuses: "Все статусы", allQualifications: "Все квалификации", page: "Страница", of: "из", previous: "Назад", next: "Вперёд", results: "результатов", actionsHelp: "Действия: Сохранить сохраняет правки, Утвердить разрешает отправку (без утверждения ничего не отправляется), Отклонить исключает контакт, Перенести меняет дату отправки.", templateHint: "Столбцы: email, owner_name, interest, qualification. Строка вымышленная и помечена «не связываться». Проверьте файл перед импортом.",
+    downloadTemplate: "Скачать шаблон CSV", downloadTemplateXlsx: "Скачать шаблон XLSX", importFormats: "CSV UTF-8 или XLSX · 2 МБ · 5000 строк.", issuesTitle: "Пропущенные строки", issueInvalidEmail: "неверный адрес почты или неизвестная квалификация", issueDuplicate: "дубликат в файле", issueConflicting: "дубликат с другой квалификацией: помечен «не связываться»", downloadReport: "Скачать отчёт о пропущенных строках", noIssues: "Пропущенных строк нет.", searchPlaceholder: "Поиск по почте, владельцу или сфере", filterStatus: "Фильтр по статусу", filterQualification: "Фильтр по квалификации", allStatuses: "Все статусы", allQualifications: "Все квалификации", page: "Страница", of: "из", previous: "Назад", next: "Вперёд", results: "результатов", actionsHelp: "Действия: Сохранить сохраняет правки, Утвердить разрешает отправку (без утверждения ничего не отправляется), Отклонить исключает контакт, Перенести меняет дату отправки.", templateHint: "Вымышленный пример с пометкой «не связываться».",
     dailyLimit: "Дневной лимит отправки",
     dailyLimitHint: "Максимальное число писем в день для этой кампании.",
     sentToday: "отправлено сегодня",
@@ -563,7 +563,7 @@ const EXTRA = {
     qualificationUpdated: "Квалификация обновлена",
   },
   uk: {
-    downloadTemplate: "Завантажити шаблон CSV", downloadTemplateXlsx: "Завантажити шаблон XLSX", importFormats: "Допустимі формати: CSV UTF-8 або XLSX · не більше 2 МБ · не більше 5000 рядків · обов'язкові поля: email (обов'язково), owner_name, interest, qualification.", issuesTitle: "Пропущені рядки", issueInvalidEmail: "недійсна адреса пошти або невідома кваліфікація", issueDuplicate: "дублікат у файлі", issueConflicting: "дублікат з іншою кваліфікацією: позначено «не зв'язуватися»", downloadReport: "Завантажити звіт про пропущені рядки", noIssues: "Пропущених рядків немає.", searchPlaceholder: "Пошук за поштою, власником або сферою", filterStatus: "Фільтр за статусом", filterQualification: "Фільтр за кваліфікацією", allStatuses: "Усі статуси", allQualifications: "Усі кваліфікації", page: "Сторінка", of: "з", previous: "Назад", next: "Далі", results: "результатів", actionsHelp: "Дії: Зберегти зберігає правки, Затвердити дозволяє надсилання (без затвердження нічого не надсилається), Відхилити виключає контакт, Перенести змінює дату надсилання.", templateHint: "Стовпці: email, owner_name, interest, qualification. Рядок вигаданий і позначений «не зв’язуватися». Перевірте файл перед імпортом.",
+    downloadTemplate: "Завантажити шаблон CSV", downloadTemplateXlsx: "Завантажити шаблон XLSX", importFormats: "CSV UTF-8 або XLSX · 2 МБ · 5000 рядків.", issuesTitle: "Пропущені рядки", issueInvalidEmail: "недійсна адреса пошти або невідома кваліфікація", issueDuplicate: "дублікат у файлі", issueConflicting: "дублікат з іншою кваліфікацією: позначено «не зв'язуватися»", downloadReport: "Завантажити звіт про пропущені рядки", noIssues: "Пропущених рядків немає.", searchPlaceholder: "Пошук за поштою, власником або сферою", filterStatus: "Фільтр за статусом", filterQualification: "Фільтр за кваліфікацією", allStatuses: "Усі статуси", allQualifications: "Усі кваліфікації", page: "Сторінка", of: "з", previous: "Назад", next: "Далі", results: "результатів", actionsHelp: "Дії: Зберегти зберігає правки, Затвердити дозволяє надсилання (без затвердження нічого не надсилається), Відхилити виключає контакт, Перенести змінює дату надсилання.", templateHint: "Вигаданий приклад із позначкою «не зв’язуватися».",
     dailyLimit: "Денний ліміт надсилання",
     dailyLimitHint: "Максимальна кількість листів на день для цієї кампанії.",
     sentToday: "надіслано сьогодні",
@@ -1221,7 +1221,6 @@ export default function AdminProspectionModule() {
                       <option value="do_not_contact">{copy.q_do_not_contact}</option>
                     </select></label>
                 </div>
-                <p className="text-xs text-paper/60">{copy.actionsHelp}</p>
                 <p role="status" className="text-xs text-paper/70">{paged.total} {copy.results} · {copy.page} {paged.page} {copy.of} {paged.pages}</p>
                 {!rows.length ? <p className="text-sm text-paper/75">{copy.noContacts}</p> : (
                   <ul className="space-y-3">

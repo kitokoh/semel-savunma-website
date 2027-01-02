@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/dictionary";
 import AdminProspectionModule from "./AdminProspectionModule";
 import AdminDefensePartsProspecting from "./AdminDefensePartsProspecting";
 import { DEMO_EMAILS } from "./prospection-demo";
+import { DEFENSE_PARTS_DEMO } from "./defense-parts-prospecting";
 
 // Recette du lot DQ : parcours découverte de la prospection et de la
 // vérification des références. Le dépôt n'a pas de DOM de test : les écrans
@@ -283,6 +284,46 @@ test("pièces : deux NSN égaux puis différents, mise en attente retrouvée", (
   expect(pageText(nodes)).toContain("Numéros différents");
   expect(buttons(nodes, "Valider")[0]?.props.disabled).toBe(true);
   expect(buttons(nodes, "Mettre en attente")[0]?.props.disabled).toBe(false);
+});
+
+test("pièces : la démonstration locale remplit deux NSN fictifs sans décision ni écriture", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("window", { localStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => storage.set(k, v) } });
+  let nodes = render(defensePage);
+  click(buttons(nodes, "Afficher le guide")[0]);
+  nodes = render(defensePage);
+  click(buttons(nodes, "Essayer avec un exemple fictif")[0]);
+  nodes = render(defensePage);
+  const inputs = nodes.filter((node) => node.type === "input");
+  expect(inputs[0]?.props.value).toBe(DEFENSE_PARTS_DEMO.requested);
+  expect(inputs[1]?.props.value).toBe(DEFENSE_PARTS_DEMO.found);
+  expect(pageText(nodes)).toContain("Exemple chargé");
+  expect(pageText(nodes)).toContain("Aucune décision enregistrée");
+  // Aucune écriture locale, aucune décision, aucune mutation.
+  expect(storage.size).toBe(0);
+  expect(pageText(nodes)).not.toContain("Décision enregistrée.");
+  expect(mock.mutations).toEqual([]);
+});
+
+test("prospects et veille sur les pièces sont distingués dans les six langues", () => {
+  for (const [locale, prospectsTitle, watchTitle] of [
+    ["fr", "Prospection · prospects", "Veille · pièces détachées de défense"],
+    ["en", "Prospecting · prospects", "Watch · defense spare parts"],
+    ["tr", "Prospeksiyon · adaylar", "Takip · savunma yedek parçaları"],
+    ["ar", "استكشاف الفرص · المرشحون", "المتابعة · قطع غيار الدفاع"],
+    ["ru", "Поиск возможностей · кандидаты", "Мониторинг · запчасти для обороны"],
+    ["uk", "Пошук можливостей · кандидати", "Моніторинг · запчастини для оборони"],
+  ] as const) {
+    mock.locale = locale;
+    harness.state.clear();
+    const prospects = render(prospectionPage);
+    expect(pageText(prospects)).toContain(prospectsTitle);
+    expect(pageText(prospects)).not.toContain("pièces détachées de défense");
+    harness.state.clear();
+    const watch = render(defensePage);
+    expect(pageText(watch)).toContain(watchTitle);
+    expect(pageText(watch)).toContain(locale === "fr" ? "Aucun prospect n’est créé ici." : locale === "en" ? "No prospects are created here." : locale === "tr" ? "Burada hiçbir aday oluşturulmaz." : locale === "ar" ? "لا يُنشأ أي مرشح هنا." : locale === "ru" ? "Кандидаты здесь не создаются." : "Кандидати тут не створюються.");
+  }
 });
 
 test("pièces : la page ne publie rien et n’ajoute aucun client", () => {

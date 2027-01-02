@@ -26,6 +26,7 @@ type GuideCopy = Readonly<{
   demoStart: string;
   demoStop: string;
   demoNote: string;
+  demoExample: string;
   demoKept: string;
   demoDuplicate: string;
   demoLimitTitle: string;
@@ -44,6 +45,7 @@ const GUIDE: Record<Locale, GuideCopy> = {
     demoStart: "Essayer avec un exemple fictif",
     demoStop: "Quitter la démonstration",
     demoNote: "Démonstration locale : aucune adresse réelle, aucun courriel, aucun appel IA, aucun import et aucune écriture serveur.",
+    demoExample: "Exemple d'import (fichier fictif)",
     demoKept: "Adresse retenue",
     demoDuplicate: "Doublon écarté",
     demoLimitTitle: "Plafond quotidien de la démonstration",
@@ -69,6 +71,7 @@ const GUIDE: Record<Locale, GuideCopy> = {
     demoStart: "Try with a fictional example",
     demoStop: "Leave the demonstration",
     demoNote: "Local demonstration: no real address, no email, no AI call, no import and no server write.",
+    demoExample: "Import example (fictional file)",
     demoKept: "Address kept",
     demoDuplicate: "Duplicate skipped",
     demoLimitTitle: "Daily limit of the demonstration",
@@ -94,6 +97,7 @@ const GUIDE: Record<Locale, GuideCopy> = {
     demoStart: "Kurgusal bir örnekle dene",
     demoStop: "Gösterimden çık",
     demoNote: "Yerel gösterim: gerçek adres yok, e-posta yok, yapay zekâ çağrısı yok, içe aktarma ve sunucuya yazma yok.",
+    demoExample: "İçe aktarma örneği (kurgusal dosya)",
     demoKept: "Saklanan adres",
     demoDuplicate: "Yinelenen atlandı",
     demoLimitTitle: "Gösterimin günlük sınırı",
@@ -119,6 +123,7 @@ const GUIDE: Record<Locale, GuideCopy> = {
     demoStart: "جرّب بمثال خيالي",
     demoStop: "مغادرة العرض التوضيحي",
     demoNote: "عرض محلي: لا عنوان حقيقي ولا بريد ولا استدعاء للذكاء الاصطناعي ولا استيراد ولا كتابة على الخادم.",
+    demoExample: "مثال استيراد (ملف خيالي)",
     demoKept: "العنوان المحتفظ به",
     demoDuplicate: "المكرر المستبعد",
     demoLimitTitle: "الحد اليومي للعرض التوضيحي",
@@ -144,6 +149,7 @@ const GUIDE: Record<Locale, GuideCopy> = {
     demoStart: "Попробовать на вымышленном примере",
     demoStop: "Выйти из демонстрации",
     demoNote: "Локальная демонстрация: нет реального адреса, письма, вызова ИИ, импорта и записи на сервер.",
+    demoExample: "Пример импорта (вымышленный файл)",
     demoKept: "Сохранённый адрес",
     demoDuplicate: "Дубликат пропущен",
     demoLimitTitle: "Дневной лимит демонстрации",
@@ -169,6 +175,7 @@ const GUIDE: Record<Locale, GuideCopy> = {
     demoStart: "Спробувати на вигаданому прикладі",
     demoStop: "Вийти з демонстрації",
     demoNote: "Локальна демонстрація: немає справжньої адреси, листа, виклику ШІ, імпорту та запису на сервер.",
+    demoExample: "Приклад імпорту (вигаданий файл)",
     demoKept: "Збережена адреса",
     demoDuplicate: "Дублікат пропущено",
     demoLimitTitle: "Денний ліміт демонстрації",
