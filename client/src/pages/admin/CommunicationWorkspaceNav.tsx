@@ -1,3 +1,5 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
@@ -92,6 +94,91 @@ export function legacyCommunicationHref(path: string, search = ""): string {
  * `variant="content"` : rendue dans le contenu (repli quand le bandeau DK
  * n'est pas encore intégré), avec son filet de séparation.
  */
+/** Menu compact des rubriques, pour les écrans étroits du bandeau. */
+export function CommunicationWorkspaceSelect({ active, onNavigate }: { active: WorkspaceTab; onNavigate?: () => void }) {
+  const { locale } = useI18n();
+  const [location] = useLocation();
+  const copy = labels[locale];
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const items = communicationWorkspaceItems(locale);
+  const current = items.find((item) => isWorkspaceItemActive(active, item, location)) ?? items[0]!;
+  const close = (restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) trigger.current?.focus();
+  };
+  useEffect(() => { setOpen(false); }, [location, active]);
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: globalThis.MouseEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    if (!open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    const links = Array.from(wrapper.current?.querySelectorAll<HTMLElement>("[data-communication-select-item]") ?? []);
+    if (links.length === 0) return;
+    event.preventDefault();
+    const at = links.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === "ArrowDown"
+      ? (at < 0 || at === links.length - 1 ? 0 : at + 1)
+      : (at <= 0 ? links.length - 1 : at - 1);
+    links[next]?.focus();
+  };
+  return (
+    <div ref={wrapper} data-communication-select="true" className="relative min-w-0 lg:hidden" onKeyDown={onKeyDown}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label={`${copy.title} — ${current.label}`}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-start text-xs font-semibold leading-snug text-[#152541] transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        <span className="min-w-0 flex-1 truncate">{current.label}</span>
+        <ChevronDown className={cn("size-4 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul id={listId} role="menu" aria-label={copy.title} data-communication-select-menu="true"
+          className="absolute start-0 top-full z-40 mt-1 w-[min(18rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10">
+          {items.map((item) => {
+            const selected = item.id === current.id;
+            return (
+              <li key={item.id} role="none">
+                <Link href={item.href} role="menuitem" data-communication-select-item="true"
+                  aria-current={selected ? "page" : undefined}
+                  onClick={(event) => {
+                    if (event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+                    close();
+                    onNavigate?.();
+                  }}
+                  className={cn(
+                    "flex min-h-11 items-center rounded-lg px-2.5 py-1.5 text-xs font-medium leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                    selected ? "bg-brand/10 font-semibold text-[#152541]" : "text-slate-600 hover:bg-slate-50 hover:text-[#152541]",
+                  )}>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function CommunicationWorkspaceNav({
   active,
   variant = "content",
@@ -104,31 +191,34 @@ export function CommunicationWorkspaceNav({
   const copy = labels[locale];
   const header = variant === "header";
   return (
-    <nav
-      aria-label={copy.title}
-      data-communication-nav={variant}
-      className={cn(
-        "overflow-x-auto",
-        header ? "min-w-0 max-w-full" : "mb-4 border-b border-paper/15",
-      )}
-    >
-      <ul className={cn("flex gap-1", header ? "min-w-max items-center" : "min-w-max pb-2")}>
-        {communicationWorkspaceItems(locale).map((item) => {
-          const selected = isWorkspaceItemActive(active, item, location);
-          return (
-            <li key={item.id}>
-              <Link href={item.href} aria-current={selected ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-soft",
-                  header ? "whitespace-nowrap" : "",
-                  selected ? "border-brand/40 bg-brand/15 text-brand-soft" : "border-transparent text-paper/65 hover:border-paper/15 hover:bg-paper/5 hover:text-paper",
-                )}>
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      {header && <CommunicationWorkspaceSelect active={active} />}
+      <nav
+        aria-label={copy.title}
+        data-communication-nav={variant}
+        className={cn(
+          "overflow-x-auto",
+          header ? "hidden min-w-0 max-w-full lg:block" : "mb-4 border-b border-paper/15",
+        )}
+      >
+        <ul className={cn("flex gap-1", header ? "min-w-max items-center" : "min-w-max pb-2")}>
+          {communicationWorkspaceItems(locale).map((item) => {
+            const selected = isWorkspaceItemActive(active, item, location);
+            return (
+              <li key={item.id}>
+                <Link href={item.href} aria-current={selected ? "page" : undefined}
+                  className={cn(
+                    "inline-flex min-h-10 items-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-soft",
+                    header ? "whitespace-nowrap" : "",
+                    selected ? "border-brand/40 bg-brand/15 text-brand-soft" : "border-transparent text-paper/65 hover:border-paper/15 hover:bg-paper/5 hover:text-paper",
+                  )}>
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }
