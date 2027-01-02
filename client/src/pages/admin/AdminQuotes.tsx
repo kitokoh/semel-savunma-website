@@ -148,8 +148,6 @@ export default function AdminQuotes() {
         {quotationFeedback && <span role="status" className="text-xs text-brand-soft">{quotationFeedback}</span>}
       </div>
 
-      <p className="mb-4 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
-
       {quotes.isLoading && <Spinner label={t("adm.loading")} />}
 
       {quotes.isError && (
