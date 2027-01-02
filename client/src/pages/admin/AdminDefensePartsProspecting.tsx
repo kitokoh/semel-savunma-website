@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
 import { AdminShell } from "./AdminDashboard";
 import {
-  DEFENSE_PARTS_HINTS, DEFENSE_PARTS_REVIEW_STATES, DEFENSE_PARTS_SOURCES,
+  DEFENSE_PARTS_DEMO, DEFENSE_PARTS_HINTS, DEFENSE_PARTS_REVIEW_STATES, DEFENSE_PARTS_SOURCES,
   checkDefenseNsn, compareDefenseReferences, normalizeDefenseNsn, defensePartsAccountKey, defensePartsDateLabel, defensePartsDecisionLabel,
   defensePartsSourceLabel, defensePartsStateLabel,
   readDefensePartsProgress, setDefensePartsProgress,
@@ -15,16 +15,16 @@ import {
 
 const COPY = {
   fr: {
-    title: "Prospection · pièces détachées de défense",
+    title: "Veille · pièces détachées de défense",
     targetLabel: "NSN demandé",
     foundLabel: "NSN relevé à la source",
     same: "Les numéros concordent. Vérifiez la source avant de valider.",
     different: "Numéros différents. Vérifiez les chiffres ou mettez la référence en attente.",
-    instructions: "Saisissez les deux numéros pour les comparer. Chaque décision est conservée dans ce navigateur.",
+    instructions: "Saisissez le NSN demandé et celui relevé à la source.",
     preview: "Aperçu de la source",
     choose: "Choisir cette source",
-    intro: "Consultez une source puis comparez le numéro recherché à celui relevé. La concordance des numéros seule ne confirme pas une piste commerciale.",
-    local: "Le suivi concerne les sources, pas leurs membres. Il reste dans ce navigateur, pour ce compte. Aucun contact n’est importé et aucun message n’est envoyé.",
+    intro: "Consultez une source, comparez deux NSN, décidez localement. Aucun prospect n’est créé ici.",
+    local: "Le suivi concerne les sources, pas leurs membres. Il reste dans ce navigateur, pour ce compte. Aucun contact importé, aucun message envoyé.",
     officialDatabase: "Base de données officielle", officialAgency: "Agence officielle",
     open: "Ouvrir la source", filter: "État du suivi", all: "Toutes les sources", status: "Suivi",
     empty: "Aucune source dans cet état.", storageError: "Le suivi local est indisponible. La modification n’a pas été enregistrée.",
@@ -34,7 +34,7 @@ const COPY = {
     dashboard: "Tableau de bord",
     dashSources: "Sources suivies", dashReviewed: "Sources consultées", dashPending: "À consulter", dashDecisions: "Décisions humaines",
     decisionTitle: "Décision humaine sur une référence",
-    decisionHelp: "Vérifiez le numéro indiqué par la source avant de prendre une décision. Le catalogue reste inchangé.",
+    decisionHelp: "Vérifiez le numéro avant de décider. Le catalogue reste inchangé.",
     decisionSource: "Source", decisionValidate: "Valider", decisionReject: "Rejeter", decisionHold: "Mettre en attente",
     decisionSaved: "Décision enregistrée.", decisionInvalid: "Saisissez un NSN valide avant de décider.",
     decisionHistory: "Historique des décisions", decisionEmpty: "Aucune décision enregistrée pour le moment.",
@@ -45,18 +45,21 @@ const COPY = {
     step1Title: "1. Choisir la source", step1Body: "Choisissez une source officielle approuvée. L’aperçu indique son domaine avant toute consultation ; aucune liste n’est importée.",
     step2Title: "2. Comparer deux NSN", step2Body: "Saisissez le NSN demandé puis celui relevé à la source. Format attendu : NNNN-NN-NNN-NNNN. Seuls les deux numéros sont comparés, jamais une compatibilité ou une disponibilité.",
     step3Title: "3. Décider localement", step3Body: "Valider n’est possible que si les numéros concordent. La décision reste dans ce navigateur ; elle ne publie aucune fiche et n’ajoute aucun client.",
+    demoStart: "Essayer avec un exemple fictif",
+    demoNote: "Exemple local : deux numéros fictifs qui concordent. Aucune décision enregistrée, aucun envoi.",
+    demoApplied: "Exemple chargé : les deux numéros concordent. Aucune décision enregistrée.",
   },
   en: {
-    title: "Prospecting · defense spare parts",
+    title: "Watch · defense spare parts",
     targetLabel: "Requested NSN",
     foundLabel: "NSN found at source",
     same: "The numbers match. Check the source before approval.",
     different: "Different numbers. Check the digits or put the reference on hold.",
-    instructions: "Enter both numbers to compare them. Decisions are saved in this browser.",
+    instructions: "Enter the requested NSN and the one found at source.",
     preview: "Source preview",
     choose: "Choose this source",
-    intro: "Check a source, then compare the requested number with the one you found. Matching numbers alone do not qualify a lead.",
-    local: "Tracking applies to sources, not their members. It stays in this browser for this account. No contacts are imported and no messages are sent.",
+    intro: "Check a source, compare two NSNs, decide locally. No prospects are created here.",
+    local: "Tracking applies to sources, not their members. It stays in this browser for this account. No contact imported, no message sent.",
     officialDatabase: "Official database", officialAgency: "Official agency",
     open: "Open source", filter: "Review status", all: "All sources", status: "Tracking",
     empty: "No sources in this state.", storageError: "Local tracking is unavailable. The change was not saved.",
@@ -66,7 +69,7 @@ const COPY = {
     dashboard: "Dashboard",
     dashSources: "sources tracked", dashReviewed: "sources reviewed", dashPending: "to review", dashDecisions: "human decisions",
     decisionTitle: "Human decision on a reference",
-    decisionHelp: "Pick a source and enter an NSN, then validate, reject or put it on hold. The decision stays in this browser and changes neither the catalogue nor product records.",
+    decisionHelp: "Check the number before deciding. The catalogue stays unchanged.",
     decisionSource: "Source", decisionValidate: "Validate", decisionReject: "Reject", decisionHold: "Put on hold",
     decisionSaved: "Decision saved.", decisionInvalid: "Enter a valid NSN before deciding.",
     decisionHistory: "Decision history", decisionEmpty: "No decision recorded yet.",
@@ -77,18 +80,21 @@ const COPY = {
     step1Title: "1. Pick a source", step1Body: "Pick an approved official source. The preview shows its domain before you look; no list is imported.",
     step2Title: "2. Compare two NSNs", step2Body: "Enter the requested NSN, then the one found at source. Expected format: NNNN-NN-NNN-NNNN. Only the two numbers are compared, never compatibility or availability.",
     step3Title: "3. Decide locally", step3Body: "Approval is only possible when the numbers match. The decision stays in this browser; it publishes no record and adds no client.",
+    demoStart: "Try with a fictional example",
+    demoNote: "Local example: two fictional matching numbers. No decision saved, nothing sent.",
+    demoApplied: "Example loaded: both numbers match. No decision saved.",
   },
   tr: {
-    title: "Fırsat araştırması · savunma yedek parçaları",
+    title: "Takip · savunma yedek parçaları",
     targetLabel: "Aranan NSN",
     foundLabel: "Kaynakta görülen NSN",
     same: "Numaralar aynı. Onaylamadan önce kaynağı doğrulayın.",
     different: "Numaralar farklı. Rakamları kontrol edin veya kaydı beklemeye alın.",
-    instructions: "Karşılaştırmak için iki numarayı da girin. Kararlar bu tarayıcıda saklanır.",
+    instructions: "Aranan NSN ile kaynakta bulunan NSN’yi girin.",
     preview: "Kaynak önizlemesi",
     choose: "Bu kaynağı seç",
-    intro: "Bir kaynağı inceleyip aradığınız numara ile bulduğunuz numarayı karşılaştırın. Numaraların eşleşmesi tek başına bir satış fırsatını doğrulamaz.",
-    local: "Takip, üyelere değil kaynaklara aittir. Bu hesap için yalnızca bu tarayıcıda tutulur. Kişi bilgileri aktarılmaz ve mesaj gönderilmez.",
+    intro: "Bir kaynağı inceleyin, iki NSN karşılaştırın, yerel karar verin. Burada hiçbir aday oluşturulmaz.",
+    local: "Takip, üyelere değil kaynaklara aittir. Bu hesap için yalnızca bu tarayıcıda kalır. Kişi aktarılmaz, mesaj gönderilmez.",
     officialDatabase: "Resmî veri tabanı", officialAgency: "Resmî kurum",
     open: "Kaynağı aç", filter: "İnceleme durumu", all: "Tüm kaynaklar", status: "Takip",
     empty: "Bu durumda kaynak yok.", storageError: "Yerel takip kullanılamıyor. Değişiklik kaydedilmedi.",
@@ -98,7 +104,7 @@ const COPY = {
     dashboard: "Gösterge paneli",
     dashSources: "izlenen kaynak", dashReviewed: "incelenen kaynak", dashPending: "incelenecek", dashDecisions: "insan kararı",
     decisionTitle: "Bir referans için insan kararı",
-    decisionHelp: "Bir kaynak seçin ve NSN girin, ardından onaylayın, reddedin veya beklemeye alın. Karar bu tarayıcıda kalır; kataloğu ve ürün kayıtlarını değiştirmez.",
+    decisionHelp: "Karar vermeden önce numarayı doğrulayın. Katalog değişmez.",
     decisionSource: "Kaynak", decisionValidate: "Onayla", decisionReject: "Reddet", decisionHold: "Beklemeye al",
     decisionSaved: "Karar kaydedildi.", decisionInvalid: "Karar vermeden önce geçerli bir NSN girin.",
     decisionHistory: "Karar geçmişi", decisionEmpty: "Henüz kayıtlı karar yok.",
@@ -109,18 +115,21 @@ const COPY = {
     step1Title: "1. Kaynağı seç", step1Body: "Onaylı resmî bir kaynak seçin. Önizleme, bakmadan önce alan adını gösterir; hiçbir liste aktarılmaz.",
     step2Title: "2. İki NSN karşılaştır", step2Body: "Önce istenen NSN’yi, sonra kaynakta bulunanı girin. Beklenen biçim: NNNN-NN-NNN-NNNN. Yalnızca iki numara karşılaştırılır; uyumluluk ya da stok değil.",
     step3Title: "3. Yerel karar ver", step3Body: "Onay yalnızca numaralar aynıysa mümkündür. Karar bu tarayıcıda kalır; hiçbir kaydı yayımlamaz ve müşteri eklemez.",
+    demoStart: "Kurgusal bir örnekle dene",
+    demoNote: "Yerel örnek: eşleşen iki kurgusal numara. Karar kaydedilmez, hiçbir şey gönderilmez.",
+    demoApplied: "Örnek yüklendi: iki numara da eşleşiyor. Karar kaydedilmedi.",
   },
   ar: {
-    title: "البحث عن الفرص · قطع غيار الدفاع",
+    title: "المتابعة · قطع غيار الدفاع",
     targetLabel: "رقم NSN المطلوب",
     foundLabel: "رقم NSN الوارد في المصدر",
     same: "الرقمان متطابقان. تحقّق من المصدر قبل الموافقة.",
     different: "الرقمان مختلفان. راجع الأرقام أو ضع المرجع قيد الانتظار.",
-    instructions: "أدخل الرقمين للمقارنة. تُحفظ القرارات في هذا المتصفح.",
+    instructions: "أدخل رقم NSN المطلوب والرقم الوارد في المصدر.",
     preview: "معاينة المصدر",
     choose: "اختيار هذا المصدر",
-    intro: "راجع المصدر ثم قارن الرقم المطلوب بالرقم الوارد فيه. تطابق الرقمين وحده لا يؤكد وجود فرصة تجارية.",
-    local: "تتم متابعة المصادر لا أعضائها. تبقى البيانات في هذا المتصفح لهذا الحساب. لا تُستورد جهات اتصال ولا تُرسل رسائل.",
+    intro: "راجع المصدر، قارن رقمَي NSN، واتخذ قرارًا محليًا. لا يُنشأ أي مرشح هنا.",
+    local: "تتم متابعة المصادر لا أعضائها. تبقى في هذا المتصفح لهذا الحساب. لا تُستورد جهات اتصال ولا تُرسل رسائل.",
     officialDatabase: "قاعدة بيانات رسمية", officialAgency: "جهة رسمية",
     open: "فتح المصدر", filter: "حالة المراجعة", all: "جميع المصادر", status: "المتابعة",
     empty: "لا توجد مصادر بهذه الحالة.", storageError: "المتابعة المحلية غير متاحة. لم يُحفظ التغيير.",
@@ -130,7 +139,7 @@ const COPY = {
     dashboard: "لوحة المعلومات",
     dashSources: "مصادر متابَعة", dashReviewed: "مصادر تمت مراجعتها", dashPending: "بانتظار المراجعة", dashDecisions: "قرارات بشرية",
     decisionTitle: "قرار بشري على مرجع",
-    decisionHelp: "اختر مصدرًا وأدخل رقم NSN ثم وافق أو ارفض أو ضع في الانتظار. يبقى القرار في هذا المتصفح ولا يغيّر الكتالوج أو بطاقات المنتجات.",
+    decisionHelp: "تحقّق من الرقم قبل القرار. يبقى الكتالوج دون تغيير.",
     decisionSource: "المصدر", decisionValidate: "موافقة", decisionReject: "رفض", decisionHold: "وضع في الانتظار",
     decisionSaved: "تم حفظ القرار.", decisionInvalid: "أدخل رقم NSN صالحًا قبل اتخاذ القرار.",
     decisionHistory: "سجل القرارات", decisionEmpty: "لا توجد قرارات مسجلة بعد.",
@@ -141,17 +150,20 @@ const COPY = {
     step1Title: "١. اختيار المصدر", step1Body: "اختر مصدرًا رسميًا معتمدًا. تُظهر المعاينة نطاقه قبل الاطلاع؛ لا تُستورد أي قائمة.",
     step2Title: "٢. مقارنة رقمَي NSN", step2Body: "أدخل NSN المطلوب ثم الرقم الوارد في المصدر. الصيغة المطلوبة: NNNN-NN-NNN-NNNN. تُقارن الأرقام فقط، لا التوافق ولا التوفر.",
     step3Title: "٣. قرار محلي", step3Body: "الموافقة ممكنة فقط عند تطابق الرقمين. يبقى القرار في هذا المتصفح؛ لا ينشر أي بطاقة ولا يضيف عميلًا.",
+    demoStart: "جرّب بمثال خيالي",
+    demoNote: "مثال محلي: رقمان خياليان متطابقان. لا يُحفظ أي قرار ولا يُرسل شيء.",
+    demoApplied: "تم تحميل المثال: الرقمان متطابقان. لم يُحفظ أي قرار.",
   },
   ru: {
-    title: "Поиск возможностей · запчасти для обороны",
+    title: "Мониторинг · запчасти для обороны",
     targetLabel: "Искомый NSN",
     foundLabel: "NSN из источника",
     same: "Номера совпадают. Проверьте источник перед подтверждением.",
     different: "Номера различаются. Проверьте цифры или отложите решение.",
-    instructions: "Введите оба номера для сравнения. Решения сохраняются в этом браузере.",
+    instructions: "Введите искомый NSN и номер из источника.",
     preview: "Обзор источника",
     choose: "Выбрать источник",
-    intro: "Откройте источник и сравните найденный номер с искомым. Само совпадение номеров не подтверждает коммерческий интерес.",
+    intro: "Откройте источник, сравните два NSN, решите локально. Кандидаты здесь не создаются.",
     local: "Отслеживаются источники, а не их участники. Данные хранятся в этом браузере для этой учётной записи. Контакты не импортируются, сообщения не отправляются.",
     officialDatabase: "Официальная база данных", officialAgency: "Официальное агентство",
     open: "Открыть источник", filter: "Статус проверки", all: "Все источники", status: "Отслеживание",
@@ -162,7 +174,7 @@ const COPY = {
     dashboard: "Панель",
     dashSources: "отслеживаемых источников", dashReviewed: "проверенных источников", dashPending: "к проверке", dashDecisions: "решений человека",
     decisionTitle: "Решение человека по позиции",
-    decisionHelp: "Выберите источник и введите NSN, затем утвердите, отклоните или отложите. Решение остаётся в этом браузере и не меняет каталог или карточки товаров.",
+    decisionHelp: "Проверьте номер перед решением. Каталог не меняется.",
     decisionSource: "Источник", decisionValidate: "Утвердить", decisionReject: "Отклонить", decisionHold: "Отложить",
     decisionSaved: "Решение сохранено.", decisionInvalid: "Введите корректный NSN перед решением.",
     decisionHistory: "История решений", decisionEmpty: "Решений пока нет.",
@@ -173,17 +185,20 @@ const COPY = {
     step1Title: "1. Выбрать источник", step1Body: "Выберите утверждённый официальный источник. Обзор показывает его домен до просмотра; никакой список не импортируется.",
     step2Title: "2. Сравнить два NSN", step2Body: "Введите искомый NSN, затем найденный в источнике. Ожидаемый формат: NNNN-NN-NNN-NNNN. Сравниваются только номера, не совместимость и не наличие.",
     step3Title: "3. Решить локально", step3Body: "Утвердить можно только при совпадении номеров. Решение остаётся в этом браузере; оно не публикует карточку и не добавляет клиента.",
+    demoStart: "Попробовать на вымышленном примере",
+    demoNote: "Локальный пример: два вымышленных совпадающих номера. Решение не сохраняется, ничего не отправляется.",
+    demoApplied: "Пример загружен: оба номера совпадают. Решение не сохранено.",
   },
   uk: {
-    title: "Пошук можливостей · запчастини для оборони",
+    title: "Моніторинг · запчастини для оборони",
     targetLabel: "Потрібний NSN",
     foundLabel: "NSN із джерела",
     same: "Номери збігаються. Перевірте джерело перед підтвердженням.",
     different: "Номери різні. Перевірте цифри або відкладіть рішення.",
-    instructions: "Введіть обидва номери для порівняння. Рішення зберігаються в цьому браузері.",
+    instructions: "Введіть потрібний NSN і номер із джерела.",
     preview: "Огляд джерела",
     choose: "Вибрати джерело",
-    intro: "Перегляньте джерело та порівняйте знайдений номер із потрібним. Сам лише збіг номерів не підтверджує комерційного інтересу.",
+    intro: "Перегляньте джерело, порівняйте два NSN, ухваліть рішення локально. Кандидати тут не створюються.",
     local: "Відстежуються джерела, а не їхні учасники. Дані залишаються в цьому браузері для цього облікового запису. Контакти не імпортуються, повідомлення не надсилаються.",
     officialDatabase: "Офіційна база даних", officialAgency: "Офіційна агенція",
     open: "Відкрити джерело", filter: "Стан перевірки", all: "Усі джерела", status: "Відстеження",
@@ -194,7 +209,7 @@ const COPY = {
     dashboard: "Панель",
     dashSources: "відстежуваних джерел", dashReviewed: "перевірених джерел", dashPending: "до перевірки", dashDecisions: "рішень людини",
     decisionTitle: "Рішення людини щодо позиції",
-    decisionHelp: "Виберіть джерело та введіть NSN, потім затвердіть, відхиліть або відкладіть. Рішення залишається в цьому браузері й не змінює каталог чи картки товарів.",
+    decisionHelp: "Перевірте номер перед рішенням. Каталог не змінюється.",
     decisionSource: "Джерело", decisionValidate: "Затвердити", decisionReject: "Відхилити", decisionHold: "Відкласти",
     decisionSaved: "Рішення збережено.", decisionInvalid: "Введіть коректний NSN перед рішенням.",
     decisionHistory: "Історія рішень", decisionEmpty: "Рішень ще немає.",
@@ -205,6 +220,9 @@ const COPY = {
     step1Title: "1. Вибрати джерело", step1Body: "Виберіть затверджене офіційне джерело. Огляд показує його домен до перегляду; жоден список не імпортується.",
     step2Title: "2. Порівняти два NSN", step2Body: "Введіть потрібний NSN, потім знайдений у джерелі. Очікуваний формат: NNNN-NN-NNN-NNNN. Порівнюються лише номери, не сумісність і не наявність.",
     step3Title: "3. Вирішити локально", step3Body: "Затвердити можна лише за збігу номерів. Рішення залишається в цьому браузері; воно не публікує картку й не додає клієнта.",
+    demoStart: "Спробувати на вигаданому прикладі",
+    demoNote: "Локальний приклад: два вигадані однакові номери. Рішення не зберігається, нічого не надсилається.",
+    demoApplied: "Приклад завантажено: обидва номери збігаються. Рішення не збережено.",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -221,6 +239,7 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
   const [decisionNsn, setDecisionNsn] = useState("");
   const [decisionMessage, setDecisionMessage] = useState<"saved" | "invalid" | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [demoApplied, setDemoApplied] = useState(false);
   const accountKey = defensePartsAccountKey(accountId);
 
   const comparison = compareDefenseReferences(nsn, decisionNsn);
@@ -229,6 +248,15 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
     if (id !== decisionSource) setDecisionNsn("");
     setDecisionSource(id);
     setDecisionMessage(null);
+  }
+
+  /** Démonstration locale : remplit deux NSN fictifs, sans décision ni écriture. */
+  function applyDemo() {
+    setNsn(DEFENSE_PARTS_DEMO.requested);
+    setDecisionNsn(DEFENSE_PARTS_DEMO.found);
+    setChecked(null);
+    setDecisionMessage(null);
+    setDemoApplied(true);
   }
 
   useEffect(() => {
@@ -240,6 +268,7 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
     setChecked(null);
     setDecisionNsn("");
     setDecisionMessage(null);
+    setDemoApplied(false);
     setDecisionSource(DEFENSE_PARTS_SOURCES[0].id);
     try {
       setProgress(readDefensePartsProgress(window.localStorage, accountKey));
@@ -308,6 +337,14 @@ export function DefensePartsSourceBoard({ accountId }: { accountId: string | nul
                 </li>
               ))}
             </ol>
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+              <button type="button" onClick={applyDemo}
+                className="min-h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-soft">
+                {copy.demoStart}
+              </button>
+              <p className="min-w-0 flex-1 basis-60 break-words text-xs leading-relaxed text-slate-700">{copy.demoNote}</p>
+            </div>
+            {demoApplied && <p role="status" className="text-sm font-semibold text-emerald-800">{copy.demoApplied}</p>}
           </div>
         )}
       </section>

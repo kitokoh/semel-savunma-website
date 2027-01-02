@@ -9,7 +9,7 @@ export type VeilleCategoryId = (typeof VEILLE_CATEGORY_IDS)[number];
 
 const COPY = {
   fr: {
-    intro: "Liens de veille pour prospecter à l'international. Chaque lien s'ouvre directement et la visite est enregistrée.",
+    intro: "Veille : liens utiles à ouvrir. Les prospects se gèrent dans les autres onglets.",
     trade: "Commerce international et statistiques",
     tenders: "Appels d'offres et marchés publics",
     fairs: "Salons et foires",
@@ -30,7 +30,7 @@ const COPY = {
     link: "Lien",
   },
   en: {
-    intro: "Monitoring links for international prospecting. Each link opens directly and the visit is recorded.",
+    intro: "Watch: useful links to open. Prospects are managed in the other tabs.",
     trade: "International trade and statistics",
     tenders: "Tenders and public procurement",
     fairs: "Trade fairs and exhibitions",
@@ -51,7 +51,7 @@ const COPY = {
     link: "Link",
   },
   tr: {
-    intro: "Uluslararası fırsat araştırması için takip bağlantıları. Her bağlantı doğrudan açılır ve ziyaret kaydedilir.",
+    intro: "Takip: açılacak faydalı bağlantılar. Adaylar diğer sekmelerde yönetilir.",
     trade: "Uluslararası ticaret ve istatistikler",
     tenders: "İhaleler ve kamu alımları",
     fairs: "Fuarlar ve sergiler",
@@ -72,7 +72,7 @@ const COPY = {
     link: "Bağlantı",
   },
   ar: {
-    intro: "روابط للمتابعة والبحث عن فرص دولية. يُفتح كل رابط مباشرة ويُسجَّل الزيارة.",
+    intro: "المتابعة: روابط مفيدة للفتح. تُدار المرشحون في علامات التبويب الأخرى.",
     trade: "التجارة الدولية والإحصاءات",
     tenders: "المناقصات والمشتريات العامة",
     fairs: "المعارض والملتقيات",
@@ -93,7 +93,7 @@ const COPY = {
     link: "الرابط",
   },
   ru: {
-    intro: "Ссылки для мониторинга международных возможностей. Каждая ссылка открывается напрямую, визит фиксируется.",
+    intro: "Мониторинг: полезные ссылки. Кандидаты управляются на других вкладках.",
     trade: "Международная торговля и статистика",
     tenders: "Тендеры и государственные закупки",
     fairs: "Выставки и ярмарки",
@@ -114,7 +114,7 @@ const COPY = {
     link: "Ссылка",
   },
   uk: {
-    intro: "Посилання для моніторингу міжнародних можливостей. Кожне посилання відкривається напряму, візит фіксується.",
+    intro: "Моніторинг: корисні посилання. Кандидати керуються на інших вкладках.",
     trade: "Міжнародна торгівля та статистика",
     tenders: "Тендери та державні закупівлі",
     fairs: "Виставки та ярмарки",

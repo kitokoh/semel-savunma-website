@@ -63,6 +63,7 @@ export function ProspectionGuide({
             </p>
             {demoOpen && (
               <div className="space-y-3">
+                <p className="text-xs font-medium text-paper/80">{guide.demoExample}</p>
                 <pre className="max-w-full overflow-auto rounded-lg border border-paper/15 bg-black/20 p-2 text-xs text-paper/80" dir="ltr">
                   <code>{DEMO_CSV.trimEnd()}</code>
                 </pre>
