@@ -171,6 +171,7 @@ const importCopy = {
 } as const;
 
 export function MailboxContacts() {
+  const [profileEmail,setProfileEmail]=useState("");
   const { locale } = useI18n();
   const c = contactCopy[locale];
   const d = detailsCopy[locale];
@@ -255,7 +256,7 @@ export function MailboxContacts() {
   }
   const date = new Intl.DateTimeFormat(locale, {dateStyle:"medium",timeStyle:"short"});
   const showDate = (value:number|null) => value === null || !Number.isFinite(new Date(value).getTime()) ? "—" : date.format(value);
-  return <section className="min-w-0 rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-6">
+  return <><SharedDirectory/><section className="min-w-0 rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="font-display text-xl">{c.title}</h3>
         <p className="mt-1 max-w-prose text-sm text-paper/75">{c.description}</p>
@@ -379,6 +380,8 @@ export function MailboxContacts() {
               {row.sent_count!==null && <div><dt className="text-xs text-paper/70">{rel.sentCount}</dt><dd>{row.sent_count}</dd></div>}
               <div><dt className="text-xs text-paper/70">{rel.source}</dt><dd>{row.source === "history_import" ? rel.sourceImport : row.source === "manual" ? rel.sourceManual : rel.sourceMail}</dd></div>
             </dl>
+            <button type="button" className={directoryButton} onClick={()=>setProfileEmail(profileEmail===row.email?"":row.email)}>{directoryText(locale).shared}</button>
+            {profileEmail===row.email && <DirectoryEditor key={row.email} email={row.email} onSaved={()=>setMsg(c.saved)}/>}
             <form className="grid gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end" onSubmit={e=>{
               e.preventDefault();
               if (!current || update.isPending) return;
@@ -414,5 +417,161 @@ export function MailboxContacts() {
       <button type="button" className={button} disabled={!current || !list.data?.has_more || list.isFetching || offset>=100000}
         onClick={()=>setOffset(n=>n+perPage)}>{c.next}</button>
     </div>}
+  </section></>;
+}
+
+
+const directoryKeys = ["title","hint","search","add","email","open","empty","next","prev","name","org","noOrg","orgName","customer","findCustomer","noCustomer","save","saved","error","phone","whatsapp","numbers","newOrg","editOrg","cancel","shared","optional"] as const;
+const directoryTranslations = {
+  fr: "Carnet partagé|Contacts des campagnes et fiches enrichies. Une fiche ne vaut pas inscription à une liste d’envoi.|Rechercher nom, entreprise ou e-mail|Ajouter une fiche|Adresse e-mail|Ouvrir|Aucun contact|Suivant|Précédent|Nom du contact|Entreprise|Aucune entreprise|Nom de l’entreprise|Compte client|Chercher un compte client|Aucun compte lié|Enregistrer|Fiche enregistrée.|Impossible d’enregistrer. Vérifiez les informations et réessayez.|Téléphones|WhatsApp|Un numéro par ligne|Nouvelle entreprise|Modifier l’entreprise|Annuler|Fiche partagée|Compte existant facultatif",
+  en: "Shared directory|Campaign contacts and enriched records. A record does not subscribe anyone to a mailing list.|Search name, company or email|Add a record|Email address|Open|No contacts|Next|Previous|Contact name|Company|No company|Company name|Customer account|Search customer accounts|No linked account|Save|Record saved.|Could not save. Check the details and try again.|Phone numbers|WhatsApp|One number per line|New company|Edit company|Cancel|Shared record|Existing account optional",
+  tr: "Ortak rehber|Kampanya kişileri ve ayrıntılı kayıtlar. Kayıt, posta listesi üyeliği oluşturmaz.|Ad, şirket veya e-posta ara|Kayıt ekle|E-posta adresi|Aç|Kişi yok|Sonraki|Önceki|Kişi adı|Şirket|Şirket yok|Şirket adı|Müşteri hesabı|Müşteri hesabı ara|Bağlı hesap yok|Kaydet|Kayıt kaydedildi.|Kaydedilemedi. Bilgileri kontrol edip tekrar deneyin.|Telefonlar|WhatsApp|Her satıra bir numara|Yeni şirket|Şirketi düzenle|Vazgeç|Ortak kayıt|Mevcut hesap isteğe bağlı",
+  ar: "الدليل المشترك|جهات اتصال الحملات والسجلات المفصلة. لا يعني السجل الاشتراك في المراسلات.|ابحث بالاسم أو الشركة أو البريد|إضافة سجل|البريد الإلكتروني|فتح|لا توجد جهات اتصال|التالي|السابق|اسم جهة الاتصال|الشركة|دون شركة|اسم الشركة|حساب العميل|البحث عن حساب عميل|لا يوجد حساب مرتبط|حفظ|تم حفظ السجل.|تعذر الحفظ. تحقق من البيانات وحاول مجددًا.|أرقام الهاتف|واتساب|رقم واحد في كل سطر|شركة جديدة|تعديل الشركة|إلغاء|السجل المشترك|الحساب الحالي اختياري",
+  ru: "Общий справочник|Контакты кампаний и подробные записи. Запись не означает подписку на рассылку.|Поиск по имени, компании или почте|Добавить запись|Электронная почта|Открыть|Нет контактов|Далее|Назад|Имя контакта|Компания|Без компании|Название компании|Аккаунт клиента|Найти аккаунт клиента|Нет связанного аккаунта|Сохранить|Запись сохранена.|Не удалось сохранить. Проверьте данные и повторите.|Телефоны|WhatsApp|Один номер в строке|Новая компания|Изменить компанию|Отмена|Общая запись|Аккаунт необязателен",
+  uk: "Спільний довідник|Контакти кампаній і докладні записи. Запис не означає підписку на розсилку.|Пошук за ім’ям, компанією або поштою|Додати запис|Електронна адреса|Відкрити|Немає контактів|Далі|Назад|Ім’я контакту|Компанія|Без компанії|Назва компанії|Обліковий запис клієнта|Знайти обліковий запис|Немає зв’язаного запису|Зберегти|Запис збережено.|Не вдалося зберегти. Перевірте дані та спробуйте знову.|Телефони|WhatsApp|Один номер у рядку|Нова компанія|Змінити компанію|Скасувати|Спільний запис|Обліковий запис необов’язковий",
+} as const;
+function directoryText(locale:keyof typeof directoryTranslations) {
+  return Object.fromEntries(directoryKeys.map((k,i)=>[k,directoryTranslations[locale].split("|")[i]])) as Record<typeof directoryKeys[number],string>;
+}
+type DirectoryRecord = {email:string; name:string|null; organizationId:string|null; organizationName:string|null; customerId:string|null; phones:string[]; whatsapps:string[]; companyHint:string|null};
+type DirectoryOrg = {id:string;name:string;customerId:string|null};
+const splitNumbers = (value:string) => [...new Set(value.split(/[\n;,]+/).map(x=>x.trim()).filter(Boolean))];
+const directoryButton = "btn btn--sm btn--ghost text-paper disabled:opacity-40";
+const directoryPrimary = "btn btn--sm btn--primary disabled:opacity-40";
+
+function DirectoryOrganizationForm({initial,onDone,onCancel}:{initial:DirectoryOrg|null;onDone:(id:string)=>void;onCancel:()=>void}) {
+  const {locale}=useI18n(), c=directoryText(locale), utils=trpc.useUtils();
+  const [name,setName]=useState(initial?.name??""), [customer,setCustomer]=useState(initial?.customerId??"");
+  const [term,setTerm]=useState(""), [query,setQuery]=useState("");
+  useEffect(()=>{const timer=window.setTimeout(()=>setQuery(term.trim()),250);return ()=>window.clearTimeout(timer)},[term]);
+  const customers=trpc.mailbox.directoryCustomers.useQuery({q:query},{retry:false});
+  const save=trpc.mailbox.directoryOrganizationSave.useMutation({onSuccess:async result=>{
+    await utils.mailbox.directoryOrganizations.invalidate(); onDone(result.id);
+  }});
+  return <form className="space-y-3 rounded-lg border border-paper/20 bg-steel p-4" onSubmit={e=>{
+    e.preventDefault(); if(name.trim()) save.mutate({id:initial?.id??null,name:name.trim(),customerId:customer||null});
+  }}>
+    <h4 className="font-semibold">{initial?c.editOrg:c.newOrg}</h4>
+    <label className="block text-sm">{c.orgName}<input className={field+" mt-1"} maxLength={200} required value={name} onChange={e=>setName(e.target.value)}/></label>
+    <label className="block text-sm">{c.findCustomer}<input type="search" className={field+" mt-1"} value={term} onChange={e=>setTerm(e.target.value)}/></label>
+    <label className="block text-sm">{c.optional}<select className={field+" mt-1"} value={customer} onChange={e=>setCustomer(e.target.value)}>
+      <option value="">{c.noCustomer}</option>
+      {customer && !customers.data?.some(x=>x.id===customer) && <option value={customer}>{customer}</option>}
+      {(customers.data??[]).map(x=><option key={x.id} value={x.id}>{x.label}</option>)}
+    </select></label>
+    {save.isError && <p role="alert" className="text-sm text-amber-200">{c.error}</p>}
+    <div className="flex gap-2"><button className={directoryPrimary} disabled={!name.trim()||save.isPending}>{c.save}</button>
+      <button type="button" className={directoryButton} onClick={onCancel}>{c.cancel}</button></div>
+  </form>;
+}
+function DirectoryForm({entry,onSaved}:{entry:DirectoryRecord;onSaved:()=>void}) {
+  const {locale}=useI18n(), c=directoryText(locale), utils=trpc.useUtils();
+  const [name,setName]=useState(entry.name??""),[org,setOrg]=useState(entry.organizationId??"");
+  const [phones,setPhones]=useState(entry.phones.join("\n")),[whats,setWhats]=useState(entry.whatsapps.join("\n"));
+  const [orgMode,setOrgMode]=useState<"new"|"edit"|null>(null);
+  const orgs=trpc.mailbox.directoryOrganizations.useQuery(undefined,{retry:false});
+  const currentOrg=orgs.data?.find(x=>x.id===org)??null;
+  const save=trpc.mailbox.directorySave.useMutation({onSuccess:async()=>{
+    await utils.mailbox.directoryList.invalidate(); await utils.mailbox.directoryGet.invalidate({email:entry.email}); onSaved();
+  }});
+  const valid=splitNumbers(phones).length<=10 && splitNumbers(whats).length<=10 &&
+    [...splitNumbers(phones),...splitNumbers(whats)].every(n=>n.length<=50);
+  return <div className="space-y-3">
+    <form className="space-y-3" onSubmit={e=>{e.preventDefault();if(valid)save.mutate({
+      email:entry.email,name:name.trim()||null,organizationId:org||null,phones:splitNumbers(phones),whatsapps:splitNumbers(whats),
+    })}}>
+      <p dir="ltr" className="break-all font-medium">{entry.email}</p>
+      <label className="block text-sm">{c.name}<input className={field+" mt-1"} maxLength={160} value={name} onChange={e=>setName(e.target.value)}/></label>
+      <label className="block text-sm">{c.org}<select className={field+" mt-1"} value={org} onChange={e=>{setOrg(e.target.value);setOrgMode(null)}}>
+        <option value="">{c.noOrg}</option>{(orgs.data??[]).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
+      </select></label>
+      {entry.companyHint && !entry.organizationId && <p className="text-xs text-paper/70">{c.org} · {entry.companyHint}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={directoryButton} onClick={()=>setOrgMode("new")}>{c.newOrg}</button>
+        {currentOrg && <button type="button" className={directoryButton} onClick={()=>setOrgMode("edit")}>{c.editOrg}</button>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([ [c.phone,phones,setPhones], [c.whatsapp,whats,setWhats] ] as const).map(([label,value,set])=>
+          <label key={label} className="block text-sm">{label}<textarea dir="ltr" className={field+" mt-1 min-h-20"} value={value}
+            placeholder={c.numbers} maxLength={510} onChange={e=>set(e.target.value)}/></label>)}
+      </div>
+      {save.isError && <p role="alert" className="text-sm text-amber-200">{c.error}</p>}
+      <button className={directoryPrimary} disabled={!valid||save.isPending}>{c.save}</button>
+    </form>
+    <DirectoryCampaignLink entry={entry}/>
+    {orgMode && <DirectoryOrganizationForm key={orgMode+(currentOrg?.id??"")} initial={orgMode==="edit"?currentOrg:null}
+      onCancel={()=>setOrgMode(null)} onDone={id=>{setOrg(id);setOrgMode(null)}}/>}
+  </div>;
+}
+
+function DirectoryCampaignLink({entry}:{entry:DirectoryRecord}) {
+  const {locale}=useI18n(), utils=trpc.useUtils();
+  const c={
+    fr:["Campagne","Ajouter à la campagne","Ajouté aux brouillons en attente.","Déjà présent dans la campagne.","Contact exclu de l’envoi.","Préparer les vœux"],
+    en:["Campaign","Add to campaign","Added as pending.","Already in this campaign.","Contact excluded from sending.","Prepare greetings"],
+    tr:["Kampanya","Kampanyaya ekle","Beklemeye alındı.","Kampanyada zaten var.","Gönderim dışında.","Kutlama hazırla"],
+    ar:["الحملة","أضف إلى الحملة","أُضيف بانتظار المراجعة.","موجود في الحملة.","مستبعد من الإرسال.","إعداد التهاني"],
+    ru:["Кампания","Добавить в кампанию","Добавлен в ожидание.","Уже в кампании.","Исключён из отправки.","Подготовить поздравления"],
+    uk:["Кампанія","Додати до кампанії","Додано в очікування.","Уже в кампанії.","Виключено з надсилання.","Підготувати привітання"],
+  }[locale];
+  const [campaign,setCampaign]=useState(""),[notice,setNotice]=useState("");
+  const campaigns=trpc.prospection.listCampaigns.useQuery(undefined,{retry:false});
+  const add=trpc.prospection.importContacts.useMutation({onSuccess:async result=>{
+    setNotice(result.blocked?c[4]:result.imported?c[2]:c[3]);
+    await utils.prospection.listContacts.invalidate({campaignId:campaign});
+  }});
+  return <div className="space-y-2 rounded-lg border border-paper/15 p-3">
+    <label className="block text-sm">{c[0]}<select className={field+" mt-1"} value={campaign} onChange={e=>{setCampaign(e.target.value);setNotice("")}}>
+      <option value="">—</option>{(campaigns.data??[]).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
+    </select></label>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={directoryButton} disabled={!campaign||add.isPending} onClick={()=>add.mutate({
+        campaignId:campaign,rows:[{email:entry.email,ownerName:entry.organizationName??entry.companyHint??null}],
+      })}>{c[1]}</button>
+      {campaign && <a className={directoryButton} href={"/"+locale+"/admin/communication?tab=workflow&panel=greetings&list="+encodeURIComponent(campaign)}>{c[5]}</a>}
+    </div>
+    {notice && <p role="status" className="text-sm">{notice}</p>}
+    {add.isError && <p role="alert" className="text-sm text-amber-200">{directoryText(locale).error}</p>}
+  </div>;
+}
+
+function DirectoryEditor({email,onSaved}:{email:string;onSaved:()=>void}) {
+  const {locale}=useI18n(), c=directoryText(locale);
+  const detail=trpc.mailbox.directoryGet.useQuery({email},{retry:false,staleTime:0});
+  if(detail.isError) return <p role="alert">{c.error} <button type="button" className={directoryButton} onClick={()=>void detail.refetch()}>{c.open}</button></p>;
+  if(!detail.data) return <p role="status">…</p>;
+  return <DirectoryForm key={email} entry={detail.data} onSaved={onSaved}/>;
+}
+function SharedDirectory() {
+  const {locale}=useI18n(), c=directoryText(locale), utils=trpc.useUtils();
+  const [term,setTerm]=useState(""),[query,setQuery]=useState(""),[offset,setOffset]=useState(0);
+  const [email,setEmail]=useState(""),[selected,setSelected]=useState(""),[notice,setNotice]=useState("");
+  useEffect(()=>{const timer=window.setTimeout(()=>{setQuery(term.trim());setOffset(0)},250);return ()=>window.clearTimeout(timer)},[term]);
+  const list=trpc.mailbox.directoryList.useQuery({q:query,offset},{retry:false});
+  return <section className="mb-5 space-y-4 rounded-xl border border-paper/20 bg-steel p-4 text-paper sm:p-6" aria-labelledby="shared-directory-title">
+    <header><h3 id="shared-directory-title" className="font-display text-xl">{c.title}</h3><p className="mt-1 text-sm text-paper/75">{c.hint}</p></header>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={e=>{e.preventDefault();if(email.trim()){setSelected(email.trim().toLowerCase());setEmail("");setNotice("")}}}>
+      <label className="min-w-0 flex-1 text-sm">{c.email}<input type="email" required dir="ltr" className={field+" mt-1"} value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <button className={directoryPrimary}>{c.add}</button>
+    </form>
+    <label className="block text-sm">{c.search}<input type="search" className={field+" mt-1"} value={term} maxLength={180} onChange={e=>setTerm(e.target.value)}/></label>
+    {list.isError && <p role="alert">{c.error}</p>}
+    {list.isLoading && <p role="status">…</p>}
+    {list.data?.items.length===0 && <p className="text-sm text-paper/75">{c.empty}</p>}
+    <ul className="divide-y divide-paper/15">
+      {(list.data?.items??[]).map(row=><li key={row.email} className="flex flex-wrap items-center justify-between gap-2 py-2">
+        <div className="min-w-0"><bdi className="break-all text-sm font-medium">{row.email}</bdi>
+          {(row.name||row.organizationName||row.companyHint) && <p className="text-xs text-paper/70">{[row.name,row.organizationName??row.companyHint].filter(Boolean).join(" · ")}</p>}</div>
+        <button type="button" className={directoryButton} onClick={()=>{setSelected(row.email);setNotice("")}}>{c.open}</button>
+      </li>)}
+    </ul>
+    {(offset>0||list.data?.hasMore) && <div className="flex justify-between">
+      <button type="button" className={directoryButton} disabled={!offset} onClick={()=>setOffset(n=>Math.max(0,n-50))}>{c.prev}</button>
+      <button type="button" className={directoryButton} disabled={!list.data?.hasMore} onClick={()=>setOffset(n=>n+50)}>{c.next}</button>
+    </div>}
+    {selected && <div className="rounded-lg border border-paper/20 bg-ink/50 p-4">
+      <DirectoryEditor key={selected} email={selected} onSaved={()=>{setNotice(c.saved);void utils.mailbox.directoryList.invalidate()}}/>
+    </div>}
+    {notice && <p role="status" className="text-sm text-paper/80">{notice}</p>}
   </section>;
 }

@@ -7,6 +7,7 @@ const state = vi.hoisted(()=>({
   probeError:false,
   listError:false,
   rows:[] as Array<Record<string,unknown>>,
+  directoryRows:[] as Array<Record<string,unknown>>,
   listOptions:vi.fn(),
   statusOptions:vi.fn(),
   refetch:vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/i18n/I18nProvider",()=>({useI18n:()=>({locale:"en"})}));
 vi.mock("@/_core/trpc",()=>({trpc: {
   useUtils:()=>({mailbox:{contactsList:{invalidate:vi.fn()}}}),
   mailbox:{
+    directoryList:{useQuery:()=>({data:{items:state.directoryRows,hasMore:false},isLoading:false,isError:false})},
     contactsAvailability:{useQuery:(input:unknown, options:unknown)=>{
       state.statusOptions(input,options);
       return {data:state.availability,isError:state.probeError,isFetching:false,refetch:state.refetch};
@@ -37,6 +39,7 @@ beforeEach(()=>{
   state.probeError=false;
   state.listError=false;
   state.rows=[];
+  state.directoryRows=[];
   vi.clearAllMocks();
 });
 
@@ -99,4 +102,14 @@ test("Retry checks the bridge first and does not fetch rows through an active ou
   expect(events).toEqual(["probe","probe","probe","list"]);
   await retryContacts(false,async()=>({data:"ready"}),list);
   expect(list).toHaveBeenCalledOnce();
+});
+
+test("shared directory shows campaign contacts even when the mail bridge is unavailable",()=>{
+  state.availability="bridge_unavailable";
+  state.directoryRows=[{email:"buyer@example.test",name:"Buyer",organizationName:"Example Co",companyHint:null}];
+  const view=renderToStaticMarkup(<MailboxContacts />);
+  expect(view).toContain("Shared directory");
+  expect(view).toContain("buyer@example.test");
+  expect(view).toContain("Example Co");
+  expect(view).toContain("does not subscribe");
 });

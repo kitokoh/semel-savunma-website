@@ -965,6 +965,7 @@ export default function AdminProspectionModule() {
               <Mail size={16} aria-hidden="true" />
               {{fr:"Bulletin de stock",en:"Stock bulletin",tr:"Stok bülteni",ar:"نشرة المخزون",ru:"Бюллетень запасов",uk:"Бюлетень запасів"}[locale]}
             </a>
+            <a className="btn btn--ghost btn--sm" href={"/"+locale+"/admin/communication?tab=contacts"}>{{fr:"Carnet de contacts",en:"Contact directory",tr:"Kişi rehberi",ar:"دليل جهات الاتصال",ru:"Справочник контактов",uk:"Довідник контактів"}[locale]}</a>
             <a className="btn btn--primary btn--sm" href={`/${locale}/admin/communication?tab=workflow&panel=greetings${campaignId ? "&list="+encodeURIComponent(campaignId) : ""}`}>
               <Mail size={16} aria-hidden="true" />
               {{fr:"Préparer les vœux",en:"Prepare greetings",tr:"Kutlama hazırla",ar:"إعداد التهاني",ru:"Подготовить поздравления",uk:"Підготувати привітання"}[locale]}
@@ -1013,6 +1014,12 @@ export default function AdminProspectionModule() {
             </div>
           </div>
         </div>
+
+
+        {(tab==="review" || tab==="send") && <div className="rounded-xl border border-brand-soft/30 bg-brand-soft/5 p-4">
+          <p className="font-medium text-paper">{{fr:"Préparer et valider les e-mails",en:"Prepare and review emails",tr:"E-postaları hazırlayın ve inceleyin",ar:"إعداد رسائل البريد ومراجعتها",ru:"Подготовка и проверка писем",uk:"Підготовка й перевірка листів"}[locale]}</p>
+          <p className="mt-1 text-sm leading-relaxed text-paper/75">{{fr:"Choisissez une campagne, relisez les brouillons puis contrôlez les envois et leur suivi. Pour les vœux, ouvrez Préparer les vœux ci-dessus.",en:"Choose a campaign, review drafts, then check sending and tracking. For greetings, use Prepare greetings above.",tr:"Bir kampanya seçin, taslakları inceleyin, ardından gönderimleri takip edin. Kutlamalar için yukarıdaki düğmeyi kullanın.",ar:"اختر حملة وراجع المسودات ثم تابع الإرسال. للتهاني استخدم زر إعداد التهاني أعلاه.",ru:"Выберите кампанию, проверьте черновики и отслеживайте отправку. Для поздравлений используйте кнопку выше.",uk:"Виберіть кампанію, перевірте чернетки та відстежуйте надсилання. Для привітань скористайтеся кнопкою вище."}[locale]}</p>
+        </div>}
 
         <div role="tablist" className="flex flex-wrap gap-2">
           {tabs.map(({ id, label, icon: Icon }) => (

@@ -64,6 +64,27 @@ function MailboxActionStrip({ locale, hasDraft, disabled, onResume }: {
   );
 }
 
+
+function MailReadingBody({body}:{body:string|null|undefined}) {
+  if(!body?.trim()) return <p className="text-paper/65">—</p>;
+  const pattern=/https?:\/\/[^\s<>"']+|[a-z0-9.!#$%&'*+/=?^_{}~-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+  const parts:import("react").ReactNode[]=[];
+  let last=0;
+  for(const match of body.matchAll(pattern)) {
+    const start=match.index??0, raw=match[0], label=raw.replace(/[.,;:!?\)\]]+$/g,"");
+    if(!label) continue;
+    if(start>last) parts.push(body.slice(last,start));
+    const href=/^https?:\/\//i.test(label)?label:"mailto:"+label;
+    parts.push(<a key={start} href={href} target={href.startsWith("http")?"_blank":undefined}
+      rel={href.startsWith("http")?"noopener noreferrer":undefined}
+      className="break-all text-brand-soft underline decoration-brand-soft/60 underline-offset-2">{label}</a>);
+    last=start+label.length;
+  }
+  if(last<body.length) parts.push(body.slice(last));
+  return <div dir="auto" className="rounded-xl border border-paper/15 bg-ink/45 p-4 text-[0.95rem] leading-7 text-paper sm:p-6">
+    <div className="mx-auto max-w-3xl whitespace-pre-wrap [overflow-wrap:anywhere]">{parts}</div>
+  </div>;
+}
 export default function AdminMailbox({ embedded = false }: { embedded?: boolean } = {}) {
   const {user} = useAuth();
   const owner = user?.role === "admin" ? user.id : undefined;
@@ -544,7 +565,7 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
         {read.isLoading && <p role="status">{t("adm.loading")}</p>}
         {read.isError && <MailboxIssue text={nav.read} locale={locale}
           pending={read.isFetching} retry={()=>void read.refetch()} />}
-        {!read.isError && read.data && <><div dir="auto" className="whitespace-pre-wrap border-t border-paper/15 pt-4">{read.data.body || "—"}</div>
+        {!read.isError && read.data && <><MailReadingBody body={read.data.body}/>
           {folder==="inbox" && !remote && <div className="flex flex-wrap gap-2">
             <button className={primary} onClick={()=>compose("reply")}>{c.reply}</button>
             <button className={plain} onClick={()=>compose("forward")}>{c.forward}</button>
