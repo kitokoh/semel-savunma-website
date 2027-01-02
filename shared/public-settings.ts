@@ -59,6 +59,14 @@ export function iosStoreKind(value: string | null | undefined): MobileIosStoreKi
   return value ? parseIosUrl(value)?.kind ?? null : null;
 }
 
+/** A country prefix, translated slug or trailing slash does not change an app. */
+export function iosDestinationId(value: string | null | undefined): string | null {
+  const parsed = value && parseIosUrl(value);
+  if (!parsed) return null;
+  const last = new URL(parsed.url).pathname.split("/").filter(Boolean).at(-1)!;
+  return parsed.kind === "appStore" ? "app:" + last.slice(2) : "beta:" + last;
+}
+
 export function safeMobileStoreUrl(
   value: string | null | undefined,
   store: "play" | "ios",
@@ -86,6 +94,6 @@ export function resolveMobileStoreLinks(settings: Record<string, string | undefi
     playStoreUrl: safeMobileStoreUrl(settings?.["mobile.playStoreUrl"], "play"),
     appStoreUrl: iosClientUrl,
     // Un lien déjà attribué au Client n'est jamais réutilisé pour Stock.
-    stockAppStoreUrl: configuredStockUrl && configuredStockUrl !== iosClientUrl ? configuredStockUrl : null,
+    stockAppStoreUrl: iosDestinationId(configuredStockUrl) !== iosDestinationId(iosClientUrl) ? configuredStockUrl : null,
   };
 }

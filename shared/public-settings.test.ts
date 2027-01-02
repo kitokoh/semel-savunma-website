@@ -107,6 +107,10 @@ describe("iOS distribution destinations", () => {
   });
 
   it("never reuses the Client link for Stock and never leaks Stock into the Client role", () => {
+    expect(resolveMobileStoreLinks({
+      "mobile.appStoreUrl": appStore,
+      "mobile.stockAppStoreUrl": "https://apps.apple.com/fr/app/stock/id6500000000/",
+    }).stockAppStoreUrl).toBeNull();
     // Un seul lien configuré : celui du Client.
     expect(resolveMobileStoreLinks({ "mobile.appStoreUrl": appStore })).toEqual({
       playStoreUrl: null, appStoreUrl: appStore, stockAppStoreUrl: null,

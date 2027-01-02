@@ -269,6 +269,17 @@ describe("cms router — écriture réservée à l'admin", () => {
     ] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
+  it("compares a partial update to the other stored iOS application across localized store links", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    mocks.listSettings.mockResolvedValueOnce([{
+      key:"mobile.appStoreUrl", value:"https://apps.apple.com/app/client/id6500000000", label:"iOS", kind:"url", group:"company",
+    }]);
+    await expect(caller.cms.savePublicSearchSettings({items:[{
+      key:"mobile.stockAppStoreUrl", value:"https://apps.apple.com/tr/app/stok/id6500000000/",
+    }]})).rejects.toMatchObject({code:"BAD_REQUEST"});
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+
   it("accepts one distinct iOS link per application and refuses to share or spoof one", async () => {
     const caller = makeCaller({ user: ADMIN });
     const client = "https://apps.apple.com/app/semel-client/id6500000000";
