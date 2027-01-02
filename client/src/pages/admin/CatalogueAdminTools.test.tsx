@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { describe, expect, test, vi } from "vitest";
 import AdminProducts, { AdminProductThumb, seoIssueCopy } from "./AdminProducts";
 import AdminPrices from "./AdminPrices";
-import { DICTIONARIES } from "@/i18n/dictionary";
+import { PriceEditor, movePriceOption } from "@/components/PriceEditor";
+import { CATALOGUE_ADMIN_COPY } from "@/components/catalogue-admin-copy";
+import { DICTIONARIES, LOCALES } from "@/i18n/dictionary";
 
 const mock = vi.hoisted(() => {
   const productsFixture = {
@@ -44,15 +46,19 @@ const mock = vi.hoisted(() => {
     mutate: vi.fn(),
     mutateAsync: vi.fn(async () => ({ id: "11111111-1111-4111-8111-111111111111" })),
   });
-  return { adminPagedCalls: [] as unknown[], productsFixture, emptyMutation };
+  return { adminPagedCalls: [] as unknown[], productsFixture, emptyMutation, locale: "fr" as string };
 });
 
 vi.mock("@/i18n/I18nProvider", async () => {
   const { DICTIONARIES: dicts } = await import("@/i18n/dictionary");
-  const translate = (key: string) => (dicts.fr as Record<string, string>)[key] ?? key;
+  const translate = (key: string) => (dicts[mock.locale as keyof typeof dicts] as Record<string, string>)[key] ?? key;
+  const pick = (row: Record<string, unknown>, base: string, locale = mock.locale) => {
+    const cap = locale.charAt(0).toUpperCase() + locale.slice(1);
+    return (row[`${base}${cap}`] ?? row[`${base}Fr`] ?? "") as string;
+  };
   return {
-    useI18n: () => ({ locale: "fr", t: translate }),
-    pickLocalized: (row: Record<string, unknown>, base: string) => row[`${base}Fr`] ?? "",
+    useI18n: () => ({ locale: mock.locale, t: translate, pickLocalized: pick }),
+    pickLocalized: pick,
   };
 });
 
@@ -170,4 +176,84 @@ describe("admin catalogue tools", () => {
     expect(html).toContain("Exporter la liste interne (XLSX)");
     expect(html).toContain("Document interne : contient les prix privés.");
   });
+
+describe("catalogue compact — première ligne utile", () => {
+  test("la liste démarre sur 25 fiches et garde les options à la demande", () => {
+    mock.locale = "fr";
+    const html = renderToStaticMarkup(<AdminProducts />);
+    const calls = mock.adminPagedCalls as { pageSize?: number; page?: number }[];
+    const last = calls[calls.length - 1];
+    expect(last.pageSize).toBe(25);
+    expect(last.page).toBe(1);
+    expect(html).toContain("Plus d’options");
+    expect(html).toMatch(/<details[^>]*>[\s\S]*Audit des images[\s\S]*Audit SEO/);
+    expect(html).not.toContain("6000");
+    expect(html).toContain('aria-label="Rechercher une référence, un NSN ou une plateforme"');
+  });
+
+  test("la page Prix replie le formulaire et garde l'historique, l'avertissement et l'export", () => {
+    mock.locale = "fr";
+    const html = renderToStaticMarkup(<AdminPrices />);
+    expect(html).toContain("Ajouter un tarif");
+    expect(html).toContain('aria-controls="price-editor-panel"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).not.toContain('id="price-editor-panel"');
+    expect(html).not.toContain("Choisir un produit");
+    expect(html).toContain("Historique des prix");
+    expect(html).toContain("Tarifs actifs");
+    expect(html).toContain("Document interne : contient les prix privés.");
+    expect(html).toContain("Exporter la liste interne (XLSX)");
+  });
+
+  test("l'éditeur de tarif garde NSN, quantité minimale et prix privé par défaut", () => {
+    mock.locale = "fr";
+    const html = renderToStaticMarkup(<PriceEditor />);
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain("NSN, code, référence ou libellé");
+    expect(html).toContain("Qté min. pour ce prix (optionnel)");
+    expect(html).toContain("Privé par défaut : la case reste décochée.");
+    expect(html).toMatch(/type="checkbox"(?![^>]*checked)/);
+  });
+
+  test("les six langues, dont l'arabe, ont des libellés compacts dédiés", () => {
+    try {
+      for (const locale of LOCALES) {
+        mock.locale = locale;
+        const copy = CATALOGUE_ADMIN_COPY[locale];
+        const products = renderToStaticMarkup(<AdminProducts />);
+        const prices = renderToStaticMarkup(<AdminPrices />);
+        expect(products).toContain(copy.more);
+        expect(prices).toContain(copy.info);
+        if (locale !== "fr") expect(products).not.toContain("Plus d’options");
+        expect(prices).not.toContain("adm.");
+        if (locale === "ar") {
+          expect(copy.more).toMatch(/[؀-ۿ]/);
+          expect(products).toContain("فلتر زيت");
+          expect(products).toContain('dir="auto"');
+        }
+      }
+    } finally { mock.locale = "fr"; }
+  });
+
+  test("un libellé long tient dans une cellule tronquée et un tableau à défilement", () => {
+    mock.locale = "fr";
+    const item = mock.productsFixture.items[0] as Record<string, unknown>;
+    const previous = item.nameFr;
+    const longName = "Filtre à huile haute pression pour véhicule blindé " + "avec désignation très longue ".repeat(6);
+    item.nameFr = longName;
+    try {
+      const html = renderToStaticMarkup(<AdminProducts />);
+      expect(html).toContain('class="truncate text-sm text-paper/85" dir="auto">' + longName + "</p>");
+      expect(html).toContain("overflow-x-auto");
+    } finally { item.nameFr = previous; }
+  });
+
+  test("la désignation clavier du sélecteur de tarif reste bornée", () => {
+    expect(movePriceOption(0, -1, 5)).toBe(0);
+    expect(movePriceOption(0, 1, 5)).toBe(1);
+    expect(movePriceOption(4, 1, 5)).toBe(4);
+    expect(movePriceOption(2, 0, 0)).toBe(0);
+    expect(movePriceOption(0, 1, 0)).toBe(0);
+  });
+});
 });
