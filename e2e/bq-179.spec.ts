@@ -137,8 +137,12 @@ test.describe("BQ · dossier fictif partagé web", () => {
     await expect(page.locator('a[href="/app-storage/orders/bq-order-1/preuve.jpg"]')).toHaveCount(1);
     await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
     await expect(page.getByText("javascript:alert(1)")).toBeVisible();
-    // Documents : liste de colisage et proforma.
-    await expect(page.getByText("PF-FICTIF-BQ-0001")).toBeVisible();
+    // La même proforma apparaît dans la dernière offre et dans les documents.
+    const currentOffer = page.locator("section").filter({
+      has: page.locator(":scope > header").filter({ hasText: "OFF-FICTIF-BQ-0001-R2" }),
+    });
+    await expect(currentOffer.getByText("PF-FICTIF-BQ-0001", { exact: true })).toBeVisible();
+    await expect(page.getByRole("listitem").getByText("PF-FICTIF-BQ-0001", { exact: true })).toBeVisible();
     // Aucun prix privé, aucune note interne.
     const html = await page.content();
     expect(html).not.toContain("internalNote");

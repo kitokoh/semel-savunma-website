@@ -139,9 +139,26 @@ export function offerPriceState(lines: Array<{ unitPrice: string; quantity: numb
   };
 }
 
+export function offerDraftToSave(lines: OfferLine[], state: ReturnType<typeof offerPriceState>, dirty: boolean, busy: boolean) {
+  if (busy || !dirty || !lines.length || state.invalid || !state.chargesOk) return null;
+  if (lines.some(line => !line.productCode.trim() || !line.productName.trim()
+      || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 9999)) return null;
+  // A zero placeholder keeps an unfinished draft editable. It cannot be published.
+  return lines.map(line => ({ ...line, unitPrice: line.unitPrice.trim().replace(",", ".") || "0" }));
+}
+
 const emptyOffer = { validUntil: "", shippingAmount: "", taxAmount: "", customerMessage: "", internalNote: "" };
 const PATHS = ["stock", "production", "procurement"] as const;
 const LINE_STATUSES = ["pending", "allocated", "in_production", "qc", "ready", "shipped", "delivered", "backorder"] as const;
+
+const proformaHelp = {
+  fr: ["Après acceptation du devis, ouvrez la commande pour créer la proforma.", "Proforma créée. L’envoi par e-mail a échoué. Téléchargez le PDF ou réessayez l’envoi.", "Créer et envoyer la proforma", "Réessayer de charger les options de signature"],
+  en: ["Once the quote is accepted, open the order to create the proforma invoice.", "Proforma invoice created. Email delivery failed. Download the PDF or retry delivery.", "Create and send proforma invoice", "Retry loading signature options"],
+  tr: ["Teklif kabul edilince proforma fatura oluşturmak için siparişi açın.", "Proforma fatura oluşturuldu. E-posta gönderilemedi. PDF’yi indirin veya göndermeyi yeniden deneyin.", "Proforma oluştur ve gönder", "İmza seçeneklerini tekrar yükle"],
+  ar: ["بعد قبول عرض السعر، افتح الطلب لإنشاء الفاتورة الأولية.", "تم إنشاء الفاتورة الأولية وتعذر إرسالها بالبريد الإلكتروني. نزّل ملف PDF أو أعد محاولة الإرسال.", "إنشاء الفاتورة الأولية وإرسالها", "إعادة تحميل خيارات التوقيع"],
+  ru: ["После принятия предложения откройте заказ для создания проформы.", "Проформа создана. Отправить письмо не удалось. Скачайте PDF или повторите отправку.", "Создать и отправить проформу", "Загрузить параметры подписи ещё раз"],
+  uk: ["Після прийняття пропозиції відкрийте замовлення, щоб створити проформу.", "Проформу створено. Не вдалося надіслати лист. Завантажте PDF або повторіть надсилання.", "Створити та надіслати проформу", "Повторно завантажити параметри підпису"],
+} as const;
 
 function downloadBase64(base64: string, name: string) {
   if (typeof document === "undefined") return;
@@ -157,6 +174,7 @@ function downloadBase64(base64: string, name: string) {
 export default function AdminCommercialFlow() {
   const { t,locale } = useI18n();
   const copy=documentCopy(locale);
+  const [proformaStep, proformaUnsent, createProforma, retryProfile] = proformaHelp[locale];
   const profile=trpc.commercialFlow.signingDefaults.useQuery();
   const [choices,setChoices]=useState<Partial<Record<TradeDocType,MarkChoices>>>({});
   // Priorité d'affichage : choix local du type > défaut du type (#200) > défaut global.
@@ -166,7 +184,8 @@ export default function AdminCommercialFlow() {
   }
   function signingOptions(request:boolean,type:TradeDocType) {
     const marks=marksFor(type);
-    if(!profile.data||!marks) return null;
+    if(profile.isError && !profile.data) return <button type="button" className="btn btn--ghost btn--sm" disabled={profile.isFetching} onClick={() => void profile.refetch()}>{retryProfile}</button>;
+    if(!profile.data||!marks) return <span role="status">{t("cf.loading")}</span>;
     const options=profile.data;
     return <div className="flex flex-wrap items-center gap-3 py-2 text-xs text-ink">
       {(["signature","stamp","request"] as const).map(k=>(k==="request"?request:options[k])&&
@@ -192,8 +211,8 @@ export default function AdminCommercialFlow() {
   const pricedLines = offerLines.map(l => ({...l,unitPrice:l.unitPrice.trim().replace(",", ".")}));
   // #160 — zéro n'est pas un tarif : une ligne à 0,00 reste à compléter.
   const priceState = offerPriceState(offerLines, offerMeta.shippingAmount, offerMeta.taxAmount);
-  const { prices: linePrice, missing: missingPriceLines, invalid: invalidPriceLines,
-    chargesOk, zeroCharges, subtotal: subtotalProvisional, total: totalProvisional } = priceState;
+  const { prices: linePrice, missing: missingPriceLines,
+    zeroCharges, subtotal: subtotalProvisional, total: totalProvisional } = priceState;
   const complete = priceState.complete &&
     pricedLines.every(l =>
     l.productCode.trim() && l.productName.trim() && Number.isInteger(l.quantity) && l.quantity >= 1 &&
@@ -220,7 +239,11 @@ export default function AdminCommercialFlow() {
   const selected=parcelLines.filter(row=>row.quantity>0);
   function sentFeedback(sent:boolean){setFeedback({ok:sent,text:sent?copy.sent:copy.failed});}
   const retry=trpc.commercialFlow.retryDocument.useMutation({
-    onSuccess:r=>sentFeedback(r.sent),onError:e=>setFeedback({ok:false,text:e.message}),
+    onSuccess: (result, input) => {
+      if (input.kind === "proforma" && result.sent) issueProforma.reset();
+      sentFeedback(result.sent);
+    },
+    onError:e=>setFeedback({ok:false,text:e.message}),
   });
   function retryButton(kind:"packing"|"proforma",id:string){
     return <button type="button" className="btn btn--ghost btn--sm" disabled={retry.isPending}
@@ -229,15 +252,15 @@ export default function AdminCommercialFlow() {
 
   const create = trpc.commercialFlow.create.useMutation({
     onSuccess: (row) => {
-      setCreating(false); setFeedback({ ok: true, text: t("cf.saved") });
-      openDossier(row.id); void list.refetch();
+      setCreating(false); openDossier(row.id);
+      setFeedback({ ok: true, text: t("cf.saved") }); void list.refetch();
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const saveDraft = trpc.commercialFlow.saveOfferDraft.useMutation({
     onSuccess: (r) => {
       setFeedback({ ok: r.ok, text: r.ok ? (missingPriceLines ? warning.saved : t("cf.saved")) : r.error });
-      if (r.ok) { setDirty(false); void detail.refetch(); }
+      if (r.ok) { setDirty(false); void detail.refetch(); void list.refetch(); }
     },
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
@@ -246,8 +269,7 @@ export default function AdminCommercialFlow() {
     onError: (e) => setFeedback({ ok: false, text: e.message }),
   });
   const issueProforma = trpc.commercialFlow.issueProforma.useMutation({
-    onSuccess: (r) => { if(r.ok) sentFeedback(r.sent);else setFeedback({ok:false,text:r.error}); void detail.refetch(); },
-    onError: (e) => setFeedback({ ok: false, text: e.message }),
+    onSuccess: () => { void detail.refetch(); },
   });
   const publish = trpc.commercialFlow.publishOffer.useMutation({
     onSuccess: (r) => {
@@ -306,7 +328,9 @@ export default function AdminCommercialFlow() {
   // même hors édition, et il ne se valide ni ne s'envoie tant qu'elles restent.
   const draftPriceGap = draft ? draftPriceGaps(draft.lines) : [];
   const busyOffer = saveDraft.isPending || publish.isPending || validateOffer.isPending || resend.isPending;
+  const draftToSave = offerDraftToSave(offerLines, priceState, dirty, busyOffer);
   function openDossier(id:string) {
+    setFeedback(null);
     setOpenId(id); setOfferLines([]); setOfferMeta(emptyOffer); setPreview(null); setDirty(false);
     setChoices({}); setUnits({}); setShipment(emptyShipment); setTerms(""); setValidity("");
     setAfterSales({lineId:"",kind:"return",message:""}); setDateEdit(null);
@@ -457,6 +481,7 @@ export default function AdminCommercialFlow() {
               </ul>
 
               <h3 className="mb-2 text-sm font-semibold text-ink">{t("cf.offers")}</h3>
+              {!dossier.order && dossier.status !== "closed" && <p className="mb-3 text-sm text-muted-foreground">{proformaStep}</p>}
               {dossier.offers.length === 0 && <p className="mb-3 text-sm text-muted-foreground">{t("cf.noOffers")}</p>}
               <ul className="mb-3 space-y-2">
                 {dossier.offers.map((offer) => (
@@ -572,12 +597,11 @@ export default function AdminCommercialFlow() {
                     <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || !complete} onClick={() => void runPreview()}>
                       {t("cf.preview")}
                     </button>
-                    <button type="button" className="btn btn--ghost btn--sm"
-                      disabled={busyOffer || dirty || !offerLines.length || invalidPriceLines > 0 || !chargesOk
-                        || pricedLines.some(l => !l.productCode.trim() || !l.productName.trim() || !Number.isInteger(l.quantity) || l.quantity < 1 || l.quantity > 9999)}
-                      onClick={() => saveDraft.mutate({
+                    <button type="button" className={draftToSave ? "btn btn--primary btn--sm" : "btn btn--ghost btn--sm"}
+                      disabled={!draftToSave}
+                      onClick={() => draftToSave && saveDraft.mutate({
                         dossierId: dossier.id,
-                        lines: pricedLines,
+                        lines: draftToSave,
                         validUntil: offerMeta.validUntil || null,
                         shippingAmount: offerMeta.shippingAmount.trim().replace(",", ".") || null,
                         taxAmount: offerMeta.taxAmount.trim().replace(",", ".") || null,
@@ -587,7 +611,7 @@ export default function AdminCommercialFlow() {
                       {t("cf.saveDraft")}
                     </button>
                     {latestOffer?.status === "draft" && !latestOffer.validatedAt && (
-                      <button type="button" className="btn btn--ghost btn--sm" disabled={busyOffer || dirty || detail.isFetching || !complete || draftPriceGap.length > 0}
+                      <button type="button" className="btn btn--primary btn--sm" disabled={busyOffer || dirty || detail.isFetching || !complete || draftPriceGap.length > 0}
                         onClick={() => validateOffer.mutate({ offerId: latestOffer.id })}>
                         {t("cf.validate")}
                       </button>
@@ -670,6 +694,12 @@ export default function AdminCommercialFlow() {
 
                   <div className="mt-3 border-t border-hairline pt-3">
                     <h4 className="mb-2 text-sm font-semibold text-ink">{t("cf.proforma")}</h4>
+                    {issueProforma.variables?.orderId === dossier.order.id && issueProforma.error &&
+                      <p role="alert" className="mb-2 text-sm text-destructive">{issueProforma.error.message}</p>}
+                    {issueProforma.variables?.orderId === dossier.order.id && issueProforma.data &&
+                      <p role="status" className="mb-2 text-sm text-ink">{issueProforma.data.ok
+                        ? issueProforma.data.sent ? copy.sent : proformaUnsent
+                        : issueProforma.data.error}</p>}
                     {dossier.order.proformas.length?dossier.order.proformas.map(doc=><div key={doc.id} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="font-mono">{doc.number}</span>
                       <button type="button" className="btn btn--ghost btn--sm" onClick={async()=>{
@@ -687,9 +717,9 @@ export default function AdminCommercialFlow() {
                         <label className="text-xs">{t("cf.validUntil")}<input className="input w-full" type="date" value={validity} onChange={e=>setValidity(e.target.value)}/></label>
                       </div>
                       {signingOptions(false,"proforma")}
-                      <button type="button" className="btn btn--primary btn--sm" disabled={issueProforma.isPending||!marksFor("proforma")}
+                      <button type="button" className="btn btn--primary btn--sm" disabled={issueProforma.isPending||detail.isFetching||!marksFor("proforma")}
                         onClick={() => issueProforma.mutate({ orderId: dossier.order!.id,marks:marksFor("proforma"),deliveryTerms:terms||null,validUntil:validity||null })}>
-                        {copy.send}
+                        {createProforma}
                       </button>
                     </>}
                   </div>

@@ -1232,6 +1232,7 @@ export const ukStrings = {
   "st.requested": "Запит",
   "st.offer_published": "Пропозицію опубліковано",
   "st.ordered": "Перетворено на замовлення",
+  "st.open": "Відкрито",
   "st.draft": "Чернетка",
   "st.in_progress": "У виробництві",
   "st.qc": "Контроль якості",

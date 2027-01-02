@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { Router } from "wouter";
 import { LOCALES, type Locale } from "@/i18n/dictionary";
-import AdminCommercialFlow, { draftPriceGaps, offerPriceState, priceWarnings } from "./AdminCommercialFlow";
+import AdminCommercialFlow, { draftPriceGaps, offerDraftToSave, offerPriceState, priceWarnings } from "./AdminCommercialFlow";
 
 const state = vi.hoisted(() => ({
   locale: "fr" as Locale,
@@ -74,12 +74,29 @@ const dossier = {
   order: null,
 };
 
+test("une modification active l'enregistrement, même si une ligne reste à chiffrer", () => {
+  const lines = ["12,50", ""].map((value, i) => ({ ...line("P" + i, value), fulfillmentPath: "stock" as const }));
+  const prices = offerPriceState(lines);
+  expect(offerDraftToSave(lines, prices, false, false)).toBeNull();
+  expect(offerDraftToSave(lines, prices, true, true)).toBeNull();
+  const pending = offerDraftToSave(lines, prices, true, false)!;
+  expect(pending.map(item => item.unitPrice)).toEqual(["12.50", "0"]);
+  expect(offerPriceState(pending).complete).toBe(false);
+  lines[1]!.unitPrice = "1.20";
+  expect(offerDraftToSave(lines, offerPriceState(lines), true, false)?.[1]?.unitPrice).toBe("1.20");
+  expect(offerDraftToSave(lines, offerPriceState(lines, "-1"), true, false)).toBeNull();
+  lines[1]!.unitPrice = "12,567";
+  expect(offerDraftToSave(lines, offerPriceState(lines), true, false)).toBeNull();
+});
+
 test("un brouillon enregistré sans tarif nomme la ligne fautive et bloque validation et envoi", () => {
   state.locale = "fr";
   state.detail = dossier;
   const html = render();
   const warning = priceWarnings.fr;
   expect(html).toContain(warning.title);
+  expect(html).toContain("Après acceptation du devis");
+  expect(html).not.toContain("Créer et envoyer la proforma");
   expect(html).toContain(warning.missing(1));
   expect(html).toContain(warning.row);
   expect(html).toContain('<bdi class="font-mono" dir="ltr">REF-B2</bdi>');
