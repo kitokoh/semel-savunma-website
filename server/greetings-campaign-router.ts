@@ -11,7 +11,7 @@ import {
   renderGreetingsPreview,
   type GreetingsCandidate,
 } from "@shared/greetings-campaign";
-import { buildGreetingsCandidates, readGreetingsCandidateSources } from "./greetings-campaign-candidates";
+import { approvedInput, dispatchGreetings, dispatchInput, greetingsAudience, reviewGreetings } from "./services/greetings-dispatch";
 import { GreetingsDraftError, readGreetingsDraft, writeGreetingsDraft } from "./greetings-campaign-draft";
 import { createGreetingsSendService, GreetingsError, memoryLog } from "./services/greetings-campaign-service";
 
@@ -20,8 +20,8 @@ import { createGreetingsSendService, GreetingsError, memoryLog } from "./service
  *
  * Compteurs agrégés, aperçu des six langues, brouillon privé par
  * administrateur (relu à la réouverture du panneau) et test vers la boîte de
- * capture locale. Aucune procédure n'autorise un envoi de masse : ce
- * raccordement et l'autorisation d'envoi restent réservés au PM.
+ * capture locale. Seul un super-administrateur peut valider une sélection
+ * figée, puis demander explicitement sa remise, par lots bornés.
  *
  * `overview` ne rend que des compteurs et la liste des adresses exclues avec
  * leur motif ; les adresses éligibles ne quittent jamais le serveur.
@@ -55,14 +55,24 @@ const confirmInput = z.strictObject({
 /** Sources de destinataires : en base en production, simulées en test. */
 export type GreetingsCandidateReader = (campaignId: string) => Promise<GreetingsCandidate[]>;
 
-const databaseCandidates: GreetingsCandidateReader = async () =>
-  buildGreetingsCandidates(await readGreetingsCandidateSources());
+const databaseCandidates: GreetingsCandidateReader = () => greetingsAudience({source:"subscribers"});
 
 export function createGreetingsRouter(readCandidates: GreetingsCandidateReader = databaseCandidates) {
   const service = () =>
     createGreetingsSendService({ candidates: (campaignId) => readCandidates(campaignId), log: memoryLog() });
 
   return router({
+    // POST for both steps. Pasted addresses and content must stay out of URLs.
+    reviewAudience: adminProcedure.input(dispatchInput).mutation(async ({ctx,input})=>{
+      if (!isSuperAdmin(ctx.user.id)) throw new TRPCError({code:"FORBIDDEN"});
+      try { return await reviewGreetings(ctx.user.id,input); }
+      catch(e) { if(e instanceof TRPCError) throw e; throw unavailable(); }
+    }),
+    deliverApproved: adminProcedure.input(approvedInput).mutation(async ({ctx,input})=>{
+      if (!isSuperAdmin(ctx.user.id)) throw new TRPCError({code:"FORBIDDEN"});
+      try { return await dispatchGreetings(ctx.user.id,input); }
+      catch(e) { if(e instanceof TRPCError) throw e; throw unavailable(); }
+    }),
     /** Compteurs agrégés et phrase de confirmation attendue. Aucun envoi, aucune écriture. */
     overview: adminProcedure.input(z.strictObject({ campaignId: greetingsCampaignId })).query(async ({ ctx, input }) => {
       try {
@@ -75,6 +85,7 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
           duplicates: recipients.duplicates,
           confirmationPhrase: greetingsConfirmationPhrase(input.campaignId, recipients.eligible.length),
           canManage: isSuperAdmin(ctx.user.id),
+          captureAllowed: process.env.VDS_MAIL_ENABLED !== "true" && process.env.NODE_ENV !== "production",
         };
       } catch {
         throw unavailable();
@@ -137,7 +148,8 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
     testCapture: adminProcedure
       .input(draftInput.extend({ captureTo: z.email().max(254), captureLocale: greetingsCampaignInput.shape.messages.keyof().optional() }))
       .mutation(async ({ ctx, input }) => {
-        if (!isSuperAdmin(ctx.user.id)) throw new TRPCError({ code: "FORBIDDEN" });
+        if (!isSuperAdmin(ctx.user.id) || process.env.VDS_MAIL_ENABLED === "true" || process.env.NODE_ENV === "production")
+          throw new TRPCError({ code: "FORBIDDEN" });
         const campaign = greetingsCampaignInput.safeParse({ sender: input.sender, messages: input.messages });
         if (!campaign.success) throw invalid(campaign.error.issues[0]?.message ?? "GREETINGS_INVALID");
         try {
@@ -166,7 +178,7 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
 
     /**
      * Contrôle la phrase de confirmation nominative (campagne + volume).
-     * Ne déclenche aucun envoi : l'envoi de masse n'est pas exposé ici.
+     * Ne déclenche aucun envoi. La remise utilise une sélection signée distincte.
      */
     confirm: adminProcedure.input(confirmInput).mutation(async ({ input }) => {
       const recipients = planGreetingsRecipients(await readCandidates(input.campaignId));

@@ -959,7 +959,13 @@ export default function AdminProspectionModule() {
     <AdminShell>
       <section aria-labelledby="prospection-title" className="mx-auto max-w-5xl space-y-5">
         <div className="space-y-2">
-          <h2 id="prospection-title" className="font-display text-2xl font-semibold text-paper sm:text-3xl">{copy.title}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="prospection-title" className="font-display text-2xl font-semibold text-paper sm:text-3xl">{copy.title}</h2>
+            <a className="btn btn--primary btn--sm" href={`/${locale}/admin/communication?tab=workflow&panel=greetings${campaignId ? "&list="+encodeURIComponent(campaignId) : ""}`}>
+              <Mail size={16} aria-hidden="true" />
+              {{fr:"Préparer les vœux",en:"Prepare greetings",tr:"Kutlama hazırla",ar:"إعداد التهاني",ru:"Подготовить поздравления",uk:"Підготувати привітання"}[locale]}
+            </a>
+          </div>
           <p className="max-w-3xl text-sm leading-relaxed text-paper/75 sm:text-base">{copy.intro}</p>
         </div>
 

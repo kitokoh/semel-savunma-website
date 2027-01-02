@@ -3,6 +3,7 @@ import { Mail, Send, Eye, ShieldCheck } from "lucide-react";
 import { trpc } from "@/_core/trpc";
 import { useI18n } from "@/i18n/I18nProvider";
 import type { Locale } from "@/i18n/dictionary";
+import GreetingsDispatch from "./GreetingsDispatch";
 import {
   defaultGreetingsCampaign,
   greetingsConfirmationMatches,
@@ -18,11 +19,8 @@ import {
 /**
  * Campagne de vœux réutilisable, dans Communication.
  *
- * Le composant est volontairement « sans effet de bord » : le brouillon et
- * l'aperçu se calculent localement, et l'envoi de masse n'est pas exposé ici.
- * Le seul appel réseau possible est le test vers la boîte de capture locale,
- * réservé au super-administrateur ; il n'existe aucun bouton d'envoi de masse
- * (raccordement et autorisation réservés au PM).
+ * L'envoi est séparé du brouillon et nécessite la revue de la sélection
+ * par le super-administrateur. Aucun envoi au chargement ou à la sauvegarde.
  */
 
 const CAMPAIGN_ID = "voeux-2027";
@@ -155,6 +153,7 @@ export type GreetingsOverviewData = {
   deduplicated: number;
   duplicates: number;
   canManage?: boolean;
+  captureAllowed?: boolean;
   confirmationPhrase?: string;
 };
 
@@ -180,7 +179,9 @@ export function AdminGreetingsCampaign({
   const savedDraftProp = draft?.data;
   const { locale } = useI18n();
   const copy = labels[locale];
-  const [sender, setSender] = useState<GreetingsSender>(initial.sender);
+  const sender = initial.sender;
+  const [delivering,setDelivering] = useState(false);
+  const [edited,setEdited] = useState(false);
   const [messages, setMessages] = useState<GreetingsMessages>(initial.messages);
   const [lang, setLang] = useState<GreetingsLocale>(locale as GreetingsLocale);
   const [mode, setMode] = useState<(typeof greetingsMode.options)[number]>("draft");
@@ -208,8 +209,7 @@ export function AdminGreetingsCampaign({
     { enabled: savedDraftProp === undefined, staleTime: Infinity },
   );
   const savedDraft = savedDraftProp ?? draftQuery.data ?? null;
-  if (!restored && savedDraft) {
-    setSender(savedDraft.sender);
+  if (!edited && !restored && savedDraft) {
     setMessages(savedDraft.messages);
     setDraftNotice("loaded");
     setRestored(true);
@@ -246,17 +246,16 @@ export function AdminGreetingsCampaign({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <form className="space-y-4" onSubmit={saveDraft}>
+          <fieldset className="min-w-0 space-y-4" disabled={delivering}>
           <fieldset className="space-y-3">
             <legend className="text-sm font-semibold text-paper">{copy.sender}</legend>
             <label className="block text-sm text-paper/80">
               {copy.senderName}
-              <input className={inputClass} value={sender.name} maxLength={120}
-                onChange={(event) => setSender({ ...sender, name: event.target.value })} />
+              <input className={inputClass} value={sender.name} readOnly />
             </label>
             <label className="block text-sm text-paper/80">
               {copy.senderAddress}
-              <input className={inputClass} type="email" dir="ltr" value={sender.address} maxLength={254}
-                onChange={(event) => setSender({ ...sender, address: event.target.value })} />
+              <input className={inputClass} type="email" dir="ltr" value={sender.address} readOnly />
             </label>
           </fieldset>
 
@@ -273,19 +272,19 @@ export function AdminGreetingsCampaign({
           <label className="block text-sm text-paper/80">
             {copy.subject} · {lang.toUpperCase()}
             <input className={inputClass} dir={lang === "ar" ? "rtl" : "ltr"} value={messages[lang].subject} maxLength={200}
-              onChange={(event) => setMessages({ ...messages, [lang]: { ...messages[lang], subject: event.target.value } })} />
+              onChange={(event) => {setEdited(true);setDraftNotice(null);setMessages({ ...messages, [lang]: { ...messages[lang], subject: event.target.value } });}} />
           </label>
           <label className="block text-sm text-paper/80">
             {copy.body} · {lang.toUpperCase()}
             <textarea className={inputClass} rows={6} dir={lang === "ar" ? "rtl" : "ltr"} value={messages[lang].body} maxLength={8000}
-              onChange={(event) => setMessages({ ...messages, [lang]: { ...messages[lang], body: event.target.value } })} />
+              onChange={(event) => {setEdited(true);setDraftNotice(null);setMessages({ ...messages, [lang]: { ...messages[lang], body: event.target.value } });}} />
           </label>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold text-paper">{copy.mode}</legend>
-            {greetingsMode.options.map((entry) => (
+            {greetingsMode.options.filter(entry=>entry!=="testCapture" || data?.captureAllowed!==false).map((entry) => (
               <label key={entry} className="flex items-center gap-2 text-sm text-paper/80">
-                <input type="radio" name="greetings-mode" value={entry} checked={mode === entry}
+                <input type="radio" name="greetings-mode" value={entry} checked={mode === entry} disabled={entry==="send"&&!canManage}
                   onChange={() => setMode(entry)} />
                 {copy.modes[entry]}
               </label>
@@ -294,7 +293,7 @@ export function AdminGreetingsCampaign({
 
           {mode === "draft" && <p className="text-sm text-paper/70">{copy.draftOnly}</p>}
 
-          <div className="space-y-2">
+          {mode!=="send" && data?.captureAllowed!==false && <div className="space-y-2">
             <label className="block text-sm text-paper/80">
               {copy.capture}
               <input className={inputClass} type="email" dir="ltr" value={captureTo} maxLength={254}
@@ -309,9 +308,7 @@ export function AdminGreetingsCampaign({
               {captureNotice === "ok" && <p className="text-sm text-emerald-300">{copy.modes.testCapture} · 1</p>}
               {captureNotice === "error" && <p className="text-sm text-amber-200">{copy.loadError}</p>}
             </div>
-          </div>
-
-          {mode === "send" && <p className="text-sm text-amber-200">{copy.sendReserved}</p>}
+          </div>}
 
           <button type="submit" className={buttonClass} disabled={store.isPending}>
             <ShieldCheck size={16} aria-hidden="true" />{copy.modes.draft}
@@ -322,6 +319,7 @@ export function AdminGreetingsCampaign({
             {draftNotice === "loaded" && <p className="text-sm text-emerald-300">{copy.draftLoaded}</p>}
             {draftNotice === "error" && <p className="text-sm text-amber-200">{copy.draftError}</p>}
           </div>
+          </fieldset>
         </form>
 
         <div className="space-y-6">
@@ -336,7 +334,7 @@ export function AdminGreetingsCampaign({
             </article>
           </div>
 
-          <div>
+          {mode!=="send" && <div>
             <h3 className="text-sm font-semibold text-paper">{copy.recipients}</h3>
             {data ? (
               <dl className="mt-2 grid grid-cols-2 gap-3 text-sm text-paper/80 sm:grid-cols-4">
@@ -354,10 +352,11 @@ export function AdminGreetingsCampaign({
                 </li>
               ))}
             </ul>}
-          </div>
+          </div>}
 
-          <div>
-            <h3 className="text-sm font-semibold text-paper">{copy.confirmTitle}</h3>
+          {mode==="send" && canManage && <GreetingsDispatch locale={locale} messages={messages} selected={lang} onBusy={setDelivering}/>}
+          {mode!=="send" && <details>
+            <summary className="cursor-pointer text-sm font-semibold text-paper">{copy.confirmTitle}</summary>
             <p className="mt-1 text-sm text-paper/70">{copy.confirmHint}</p>
             <p className="mt-2 rounded-md border border-paper/15 bg-paper/5 p-3 text-sm text-paper" dir="auto">{phrase}</p>
             <label className="mt-2 block text-sm text-paper/80">
@@ -370,7 +369,7 @@ export function AdminGreetingsCampaign({
                 {confirmed ? copy.confirmOk : copy.confirmNo}
               </p>}
             </div>
-          </div>
+          </details>}
         </div>
       </div>
     </section>

@@ -1,5 +1,6 @@
 // node --import tsx scripts/test-proforma-local.mjs
 // Append --web dist/public to also run the actual admin and customer UI in Chromium.
+// Append --greetings to check campaign approval and isolation in the same disposable lab.
 // Never loads .env. A fresh Postgres container, loopback HTTP API and disposable
 // SMTP inbox exercise the real routes, sessions and MIME attachments together.
 import assert from "node:assert/strict";
@@ -76,7 +77,7 @@ try {
   pool = new pg.Pool({connectionString, max: 2, connectionTimeoutMillis: 4000});
   for (let i=0; ; i++) {
     try { await pool.query("SELECT 1"); break; }
-    catch { if (i === 60) throw Error("Postgres readiness"); await wait(500); }
+    catch { if (i === 240) throw Error("Postgres readiness"); await wait(500); }
   }
   await migrate(drizzle(pool), { migrationsFolder:fileURLToPath(new URL("../drizzle/migrations",import.meta.url)) });
   const encrypted = await hash(password, 10);
@@ -121,13 +122,14 @@ try {
     }
     await call("auth.login",{email:name+"@example.invalid",password});
     assert.ok(cookie);
-    return { query:(method,input,status)=>call("commercialFlow."+method,input,"GET",status),
+    return { invoke:call, query:(method,input,status)=>call("commercialFlow."+method,input,"GET",status),
       send:(method,input,status)=>call("commercialFlow."+method,input,"POST",status),
       privileged:async()=> (await call("admin.privileges",undefined,"GET")).superAdmin };
   }
   const admin=await session("super"), agent=await session("agent"), buyer=await session("buyer"), other=await session("other");
   assert.ok(await admin.privileged()); assert.equal(await agent.privileged(),false);
   await buyer.query("list",{},403);
+  const jpegData=process.argv.includes("--greetings") ? await greetingsCheck(pool,adminId,admin,agent,buyer) : null;
   const client="buyer@example.invalid";
   const person={customerName:"QA Buyer",customerCompany:"DEMO",customerEmail:client,customerCountry:"France",currency:"EUR"};
   const lines=[{productCode:"QA-101",productName:"Fixture A",quantity:4,fulfillmentPath:"stock",unitPrice:"12.50"},
@@ -194,7 +196,7 @@ try {
         [productId,line.productCode,line.productName]);
       basket.push({...line,productId});
     }
-    await browserFlow(base,buyer,client,basket);
+    await browserFlow(base,buyer,client,basket,jpegData);
   }
 } finally {
   api?.close(); api?.closeAllConnections?.();
@@ -203,9 +205,68 @@ try {
   finally { docker("stop","--time","2",container); }
 }
 
+async function greetingsCheck(pool,adminId,admin,agent,buyer) {
+  const {defaultGreetingsCampaign}=await import("../shared/greetings-campaign.ts");
+  const {default:jpeg}=await import("jpeg-js");
+  const jpegData=jpeg.encode({width:64,height:32,data:Buffer.alloc(64*32*4,180)},80).data;
+  const listId=randomUUID();
+  const list2=randomUUID();
+  await pool.query("insert into prospect_campaigns(id,name,created_by) values($1,'QA-Cards',$3),($2,'QA-Other',$3)",[listId,list2,adminId]);
+  for (const n of ["alice","baris","closed","blocked","stock","removed","nolist","ignored","bad","web"]){
+    const email=n+"@example.invalid";
+    if(n!=="stock")await pool.query("insert into newsletter_subscribers(email,locale) values($1,$2)",[email,n==="baris"?"tr":"fr"]);
+    if(n!=="web" && n!=="nolist") await pool.query("insert into prospect_contacts(campaign_id,email,qualification,unsubscribed_at) values($1,$2,$3,$4)",[listId,email,n==="ignored"?"prospect":"client",n==="removed"?new Date():null]);
+  }
+  await pool.query("insert into prospect_contacts(campaign_id,email,qualification) values($1,'blocked@example.invalid','do_not_contact')",[list2]);
+  await pool.query("insert into prospect_suppressions(email,reason) values('closed@example.invalid','stop')");
+  await pool.query("insert into stock_bulletin_opt_ins(email,consent_at,consent_source,excluded) values('bad@example.invalid',now(),'web',true),('stock@example.invalid',now(),'stock',false)");
+  const request={campaignId:"voeux-2027",...defaultGreetingsCampaign(),image:jpegData.toString("base64"),audience:{source:"list",id:listId,qualification:"client"}};
+  request.messages.fr.body="Bonjour <p> & bienvenue\nBonne année";
+  await buyer.invoke("greetings.reviewAudience",request,"POST",403);
+  await agent.invoke("greetings.reviewAudience",request,"POST",403);
+  const preview=await admin.invoke("greetings.reviewAudience",request);
+  assert.equal(preview.mode,"local");
+  assert.equal(preview.total,2);
+  assert.deepEqual(preview.counts,{fr:1,tr:1});
+  const send={...request,typed:preview.phrase,expires:preview.expires,signature:preview.signature,offset:0};
+  await agent.invoke("greetings.deliverApproved",send,"POST",403);
+  await admin.invoke("greetings.deliverApproved",{...send,typed:"yes"},"POST",400);
+  await admin.invoke("greetings.deliverApproved",{...send,image:undefined},"POST",400);
+  await admin.invoke("greetings.deliverApproved",{...send,messages:defaultGreetingsCampaign().messages},"POST",400);
+  await admin.invoke("greetings.reviewAudience",{...request,image:"bogus"},"POST",400);
+  await pool.query("update prospect_contacts set unsubscribed_at=now() where email='alice@example.invalid'");
+  await admin.invoke("greetings.deliverApproved",send,"POST",400);
+  assert.equal(inbox.length,0);
+  await pool.query("update prospect_contacts set unsubscribed_at=null where email='alice@example.invalid'");
+  console.log("Roles, consent, exact selection, image, approval and last-second unsubscribe OK");
+  const delivered=await Promise.all([admin.invoke("greetings.deliverApproved",send),admin.invoke("greetings.deliverApproved",send)]);
+  assert.equal(delivered[0].sent+delivered[1].sent,2);
+  assert.equal(inbox.length,2);
+  for(const name of ["alice","baris"]) {
+    const mail=inbox.find(m=>m.includes("To: "+name+"@example.invalid\r\n"));
+    assert.ok(mail && mail.includes("multipart/related") && mail.includes("Content-ID: <greetings@semel>"));
+    const html=Buffer.from(mail.split("\r\n\r\n")[2].split("\r\n--")[0],"base64").toString();
+    assert.ok(html.includes("cid:greetings@semel") && html.includes("STOP"));
+    if(name==="alice")assert.ok(html.includes("&lt;p&gt; &amp; bienvenue"));
+    if(name==="baris")assert.ok(html.includes(request.messages.tr.body.split("\n")[0]));
+  }
+  const retry=await admin.invoke("greetings.deliverApproved",send);
+  assert.equal(retry.sent,0);
+  assert.equal(retry.skipped,2);
+  const pasted={...request,image:undefined,audience:{source:"paste",addresses:["Alice@example.invalid","ALICE@example.invalid","nolist@example.invalid","blocked@example.invalid","unknown@example.invalid"]}};
+  const view2=await admin.invoke("greetings.reviewAudience",pasted);
+  assert.equal(view2.total,2);
+  const otherList=await admin.invoke("greetings.deliverApproved",{...pasted,typed:view2.phrase,expires:view2.expires,signature:view2.signature,offset:0});
+  assert.equal(otherList.sent,1);
+  assert.equal(otherList.skipped,1);
+  assert.ok(inbox[2].includes("To: nolist@example.invalid") && !inbox[2].includes("image/jpeg"));
+  console.log("Simultaneous requests, re-submission, typed addresses and list overlap OK. One MIME email per eligible address only.");
+  return jpegData;
+}
+
 // Optional after a local web build. Only static files are served by Playwright.
 // Authentication, document requests and the entire commercial flow use the HTTP server above.
-async function browserFlow(base, buyer, client, basket) {
+async function browserFlow(base, buyer, client, basket, jpegData) {
   const { createRequire } = await import("node:module");
   const { chromium } = createRequire(new URL("../e2e/package.json", import.meta.url))("playwright");
   const { readFileSync, existsSync } = await import("node:fs");
@@ -236,7 +297,7 @@ async function browserFlow(base, buyer, client, basket) {
         return route.abort();
       });
       const page=await ctx.newPage();
-      page.setDefaultTimeout(60000);
+      page.setDefaultTimeout(85000);
       return page;
     }
     const desk=await login("super",1440), mobile=await login("buyer",390);
@@ -252,6 +313,29 @@ async function browserFlow(base, buyer, client, basket) {
       assert.ok(match, endpoint+" rejected");
       return match.result.data.json;
     };
+    if (jpegData) {
+      await desk.goto(base+"/fr/admin/prospection",{waitUntil:"domcontentloaded"});
+      const launch=desk.getByRole("link",{name:"Préparer les vœux"});
+      await launch.waitFor();
+      await launch.click();
+      await desk.getByRole("heading",{name:"Campagne de vœux"}).waitFor();
+      await desk.getByRole("radio",{name:"Envoi",exact:true}).check();
+      await desk.getByRole("textbox",{name:/Contenu · FR/}).fill("Bonne fête\nL’équipe Semel");
+      await desk.getByLabel("Coller des adresses",{exact:true}).fill("web@example.invalid, removed@example.invalid");
+      await desk.locator('input[type="file"]:visible').last().setInputFiles({name:"carte.jpg",mimeType:"image/jpeg",buffer:jpegData});
+      await desk.getByRole("img",{name:/Image facultative/}).waitFor();
+      await button(desk,/Vérifier la liste/).click();
+      const phrase=desk.getByText(/^Je confirme l.envoi de la campagne voeux-2027 à 1 destinataire$/);
+      await phrase.waitFor();
+      await desk.getByLabel("Recopiez pour confirmer").fill(await phrase.innerText());
+      await button(desk,/Tester dans la boîte locale/).click();
+      await desk.getByText(/Remis au serveur 1/).waitFor();
+      assert.equal(inbox.length,4);
+      assert.ok(inbox[3].includes("To: web@example.invalid")&&inbox[3].includes("image/jpeg"));
+      const html=Buffer.from(inbox[3].split("\r\n\r\n")[2].split("\r\n--")[0],"base64").toString();
+      assert.ok(html.includes("Bonne fête<br>L’équipe Semel"));
+      console.log("Browser: Prospection, French pasted text, optional JPEG, one eligible subscriber, one unsubscribe, one local receipt OK");
+    }
     await mobile.goto(base+"/en/hesabim/yeni-siparis",{waitUntil:"domcontentloaded"});
     await mobile.locator("#pick").fill("QA-10");
     await mobile.locator('button[aria-label$="— Fixture A"]').waitFor({timeout:30000}).catch(async err=>{

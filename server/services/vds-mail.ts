@@ -30,6 +30,8 @@ export function localReady() {
 }
 
 type Message = {
+  /** JPEG already decoded and re-encoded by the campaign service. */
+  greetingJpeg?: string;
   to: string[]; subject: string; html: string; replyTo?: string; sales?: boolean; pdf?: string; pdfFilename?: string;
   xlsx?: { filename: string; base64: string };
   quoteThread?: { id: string; stage: "receipt" | "reply" };
@@ -51,16 +53,23 @@ export function prepareMail(m: Message) {
   if (m.xlsx && !validXlsx(m.xlsx)) throw new Error("XLSX incorrect");
   const pdfFilename = m.pdfFilename ?? "proforma.pdf";
   if (!/^[a-zA-Z0-9_-]{1,120}\.pdf$/.test(pdfFilename)) throw new Error("Nom PDF incorrect");
-  const mixed = Boolean(m.pdf || m.xlsx);
+  const photo = m.greetingJpeg;
+  if (photo && (m.pdf || m.xlsx || photo.length > 380000 || !/^\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(photo))) {
+    throw new Error("Invalid greeting image");
+  }
+  const mixed = Boolean(m.pdf || m.xlsx || photo);
   const data = [
     "From: Semel Savunma <" + from + ">", "To: " + to,
     ...(reply ? ["Reply-To: " + reply] : []),
     "Date: " + new Date().toUTCString(), "Message-ID: <" + id + ">",
     ...(parent ? ["In-Reply-To: " + parent, "References: " + parent] : []),
     "Subject: " + subject, "MIME-Version: 1.0",
-    ...(mixed ? ['Content-Type: multipart/mixed; boundary="'+boundary+'"', "", "--"+boundary] : []),
+    ...(mixed ? ['Content-Type: multipart/'+(photo ? "related" : "mixed")+'; boundary="'+boundary+'"', "", "--"+boundary] : []),
     "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "",
     ...(Buffer.from(m.html).toString("base64").match(/.{1,76}/g) ?? []), "",
+    ...(photo ? ["--"+boundary, "Content-Type: image/jpeg", "Content-ID: <greetings@semel>",
+      'Content-Disposition: inline; filename="semel.jpg"', "Content-Transfer-Encoding: base64", "",
+      ...(photo.match(/.{1,76}/g) ?? []), "--"+boundary+"--", ""] : []),
     ...(m.pdf ? ["--"+boundary,"Content-Type: application/pdf",
       'Content-Disposition: attachment; filename="'+pdfFilename+'"', "Content-Transfer-Encoding: base64","",
       ...(m.pdf.match(/.{1,76}/g) ?? []), "--"+boundary+"--",""] : []),
