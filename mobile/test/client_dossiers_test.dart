@@ -18,6 +18,10 @@ class DossierApi extends StockApi {
   Completer<void>? mutationGate;
   /// Erreur à renvoyer par la prochaine mutation, puis effacée.
   Object? mutationError;
+  /// Réponse PDF par procédure : (`offline` = échec réseau simulé).
+  final pdfResponses = <String, Future<Map<String, dynamic>> Function()>{};
+  /// Dossiers visibles par compte, pour un changement de compte réel.
+  final accounts = <String, List<Map<String, dynamic>>>{};
   final mutations = <Map<String, dynamic>>[];
   final calls = <Map<String, dynamic>>[];
   final binaryCalls = <String>[];
@@ -38,6 +42,8 @@ class DossierApi extends StockApi {
     switch (path) {
       case 'commercialFlow.mine':
         if (fail) throw const ApiException('offline');
+        final owner = operatorId;
+        if (owner != null && accounts.containsKey(owner)) return accounts[owner]!;
         return dossier == null ? <dynamic>[] : [dossier!];
       case 'commercialFlow.acceptMine':
       case 'commercialFlow.declineMine':
@@ -52,6 +58,8 @@ class DossierApi extends StockApi {
         return {'ok': true, 'already': false};
       case 'commercialFlow.offerPdfMine':
       case 'commercialFlow.proformaPdfMine':
+        final handler = pdfResponses[path];
+        if (handler != null) return handler();
         return {'pdf': '', 'fileName': 'document.pdf'};
       case 'commercialFlow.packingListPdfMine':
         return packingResponse!();
@@ -867,5 +875,259 @@ void main() {
     }
     expect(portalStrings('fr')['acceptHint'], contains('Une seule commande'));
     expect(portalStrings('en')['acceptHint'], contains('Only one order'));
+  });
+
+  // ── Devis révisé : version affichée, PDF ouvert, proforma retrouvable ─────
+
+  /// PDF fictif distinct par document : le nom partagé prouve quel fichier
+  /// a été ouvert, sans aucune donnée client.
+  Future<Map<String, dynamic>> docPdf(String name) async =>
+      {'pdf': base64Encode(sample), 'fileName': '$name.pdf'};
+
+  Map<String, dynamic> acceptedDossier() {
+    final data = orderDossier();
+    final offers = data['offers'] as List;
+    offers.insert(1, <String, dynamic>{
+      'id': 'offer-1',
+      'revision': 1,
+      'number': 'OFF-2026-ABC123-R1',
+      'status': 'superseded',
+      'currency': 'EUR',
+      'total': '22.00',
+      'validUntil': '2026-02-20',
+      'hasPdf': true,
+      'lines': [],
+    });
+    return data;
+  }
+
+  Future<void> tapPdf(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(target, 180, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a revised quote shows R3 and opens only the PDF of the displayed version', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api);
+    expect(find.textContaining('Dernière offre · R2'), findsOneWidget);
+    expect(find.textContaining('Dernière offre · R3'), findsNothing);
+
+    // Révision 3 : le serveur marque R2 « remplacée » et publie R3.
+    final revised = offerDossier();
+    final offers = List<Map<String, dynamic>>.from(
+      (revised['offers'] as List).map((o) => Map<String, dynamic>.from(o as Map)),
+    );
+    revised['offers'] = offers;
+    offers.first['status'] = 'superseded';
+    offers.insert(0, <String, dynamic>{
+      ...offers.first,
+      'id': 'offer-3',
+      'revision': 3,
+      'number': 'OFF-2026-ABC123-R3',
+      'status': 'published',
+      'total': '24.50',
+      'customerMessage': 'Offre révisée une seconde fois.',
+      'hasPdf': true,
+    });
+    api.dossier = revised;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Dernière offre · R3'), findsOneWidget);
+    expect(find.text('OFF-2026-ABC123-R3'), findsOneWidget);
+    expect(find.textContaining('24.50 EUR'), findsWidgets);
+    expect(find.textContaining('Dernière offre · R2'), findsNothing);
+
+    api.pdfResponses['commercialFlow.offerPdfMine'] = () async {
+      final requested = api.calls
+          .lastWhere((c) => c['path'] == 'commercialFlow.offerPdfMine')['input'] as Map;
+      return docPdf('offer-${requested['offerId']}');
+    };
+    await tapPdf(tester, find.text('Télécharger l’offre (PDF)'));
+    expect(shareCalls, hasLength(1));
+    expect((shareCalls.single.arguments as Map)['name'], 'offer-offer-3.pdf');
+    expect(
+      api.calls.where((c) => c['path'] == 'commercialFlow.offerPdfMine').last['input'],
+      {'offerId': 'offer-3'},
+    );
+
+    // Chaque offre précédente ouvre son propre PDF, pas celui de R3.
+    final previous = find.byTooltip('Télécharger le PDF');
+    expect(previous, findsNWidgets(2));
+    await tapPdf(tester, previous.first);
+    expect((shareCalls.last.arguments as Map)['name'], 'offer-offer-2.pdf');
+    await tapPdf(tester, previous.last);
+    expect(shareCalls, hasLength(3));
+    expect((shareCalls.last.arguments as Map)['name'], 'offer-offer-1.pdf');
+  });
+
+  testWidgets('a network failure on the offer PDF keeps the version and allows a retry', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api);
+    var attempt = 0;
+    api.pdfResponses['commercialFlow.offerPdfMine'] = () async {
+      attempt++;
+      if (attempt == 1) throw const ApiException('offline');
+      return docPdf('offer-offer-2');
+    };
+
+    final button = find.text('Télécharger l’offre (PDF)');
+    await tapPdf(tester, button);
+    expect(find.text(portalStrings('fr')['error']!), findsOneWidget);
+    expect(shareCalls, isEmpty);
+    // La version affichée et la décision restent intactes après l'échec.
+    expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+    expect(find.text('Accepter l’offre'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    // Relance immédiate : le verrou de téléchargement a bien été libéré.
+    await tapPdf(tester, button);
+    expect(attempt, 2);
+    expect(shareCalls, hasLength(1));
+    expect((shareCalls.single.arguments as Map)['name'], 'offer-offer-2.pdf');
+  });
+
+  testWidgets('the recipient finds the proforma after acceptance and opens its PDF', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = acceptedDossier();
+    await open(tester, api);
+
+    // Après acceptation : plus de décision, la commande et sa proforma restent.
+    expect(find.text('Accepter l’offre'), findsNothing);
+    expect(find.text('Demander une révision'), findsNothing);
+    expect(find.text('Refuser'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('CMD-2026-000777'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('CMD-2026-000777'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('PF-2026-000777'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Proformas'), findsWidgets);
+
+    api.pdfResponses['commercialFlow.proformaPdfMine'] = () async {
+      final requested = api.calls
+          .lastWhere((c) => c['path'] == 'commercialFlow.proformaPdfMine')['input'] as Map;
+      return docPdf('proforma-${requested['proformaId']}');
+    };
+    // Le bouton de la proforma, distinct de celui de l'offre acceptée.
+    final proformaButton = find.widgetWithText(OutlinedButton, 'Télécharger le PDF');
+    await tapPdf(tester, proformaButton);
+    expect(shareCalls, hasLength(1));
+    expect((shareCalls.single.arguments as Map)['name'], 'proforma-pf1.pdf');
+    expect(
+      api.calls.where((c) => c['path'] == 'commercialFlow.proformaPdfMine').last['input'],
+      {'proformaId': 'pf1'},
+    );
+    expect(
+      api.calls.where((c) => c['path'] == 'commercialFlow.offerPdfMine'),
+      isEmpty,
+    );
+  });
+
+  testWidgets('an offline proforma download can be retried without leaving the order', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = orderDossier();
+    await open(tester, api);
+    var attempt = 0;
+    api.pdfResponses['commercialFlow.proformaPdfMine'] = () async {
+      attempt++;
+      if (attempt == 1) throw const ApiException('offline');
+      return docPdf('proforma-pf1');
+    };
+    final proformaButton = find.widgetWithText(OutlinedButton, 'Télécharger le PDF');
+    await tapPdf(tester, proformaButton);
+    expect(find.text(portalStrings('fr')['error']!), findsOneWidget);
+    expect(shareCalls, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tapPdf(tester, proformaButton);
+    expect(attempt, 2);
+    expect(shareCalls, hasLength(1));
+    expect((shareCalls.single.arguments as Map)['name'], 'proforma-pf1.pdf');
+  });
+
+  testWidgets('switching account clears the dossier and never shows the previous one', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    final other = offerDossier();
+    other['id'] = 'd2';
+    other['reference'] = 'DOS-2026-XYZ999';
+    api.accounts['account-a'] = [offerDossier()];
+    api.accounts['account-b'] = [other];
+    api.identifyOperator('account-a');
+    await open(tester, api);
+    expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+
+    // Changement de compte : le dossier du précédent disparaît aussitôt.
+    api.identifyOperator('account-b');
+    await tester.pumpAndSettle();
+    expect(find.text('OFF-2026-ABC123-R2'), findsNothing);
+    expect(find.text('OFF-2026-ABC123-R3'), findsNothing);
+    expect(
+      api.calls.where((c) => c['path'] == 'commercialFlow.mine').length,
+      greaterThanOrEqualTo(2),
+    );
+  });
+
+  testWidgets('a PDF answer for the previous account is not shared after a switch', (
+    tester,
+  ) async {
+    final pending = Completer<Map<String, dynamic>>();
+    final api = DossierApi()..dossier = offerDossier();
+    api.accounts['account-a'] = [offerDossier()];
+    api.accounts['account-b'] = <Map<String, dynamic>>[];
+    api.identifyOperator('account-a');
+    api.pdfResponses['commercialFlow.offerPdfMine'] = () => pending.future;
+    await open(tester, api);
+
+    await tapPdf(tester, find.text('Télécharger l’offre (PDF)'));
+    api.identifyOperator('account-b');
+    await tester.pumpAndSettle();
+    pending.complete(await docPdf('offer-offer-2'));
+    await tester.pumpAndSettle();
+
+    expect(shareCalls, isEmpty);
+    expect(find.text('OFF-2026-ABC123-R2'), findsNothing);
+  });
+
+  testWidgets('an Arabic client sees the revised offer and keeps its proforma after acceptance', (
+    tester,
+  ) async {
+    final api = DossierApi()..dossier = offerDossier();
+    await open(tester, api, locale: 'ar');
+    expect(find.textContaining('أحدث عرض · R2'), findsOneWidget);
+    expect(find.text('تنزيل العرض (PDF)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('تنزيل العرض (PDF)'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('OFF-2026-ABC123-R2'), findsOneWidget);
+
+    final accepted = DossierApi()..dossier = acceptedDossier();
+    await open(tester, accepted, locale: 'ar');
+    await tester.scrollUntilVisible(
+      find.text('PF-2026-000777'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('الفواتير المبدئية'), findsWidgets);
+    expect(find.text('قبول العرض'), findsNothing);
   });
 }
