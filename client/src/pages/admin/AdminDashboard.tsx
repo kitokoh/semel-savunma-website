@@ -45,6 +45,8 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { GlobalProductSearch } from "@/components/GlobalProductSearch";
+import { EvDashboardSearch, EvIndicatorStrip, EvMailStatusPanel, EvReviewAction, type EvIndicator } from "./EvDashboardPanels";
+import { evCount } from "./ev-dashboard-copy";
 import type { Locale, TranslationKey } from "@/i18n/dictionary";
 import { getAdminLabelOverride, type AdminLabelOverrides } from "@shared/admin-interface-labels";
 import { cn } from "@/lib/utils";
@@ -604,7 +606,7 @@ export default function AdminDashboard() {
   const stats = trpc.admin.stats.useQuery();
   const quotes = trpc.quotes.adminList.useQuery({});
   const orders = trpc.admin.orders.useQuery({});
-  const delivery = trpc.quotes.deliveryStatus.useQuery();
+  // L'état du courrier n'est plus lu ici : le panneau replié le demande à l'ouverture.
   const latestRelease = trpc.admin.releaseStatus.useQuery(undefined, {
     staleTime: 5 * 60_000,
     retry: false,
@@ -624,64 +626,47 @@ export default function AdminDashboard() {
   const needsAction = toAnswer + toReview;
   const failed = stats.isError || orders.isError || quotes.isError;
 
-  // Chaque indicateur porte son état : un chargement qui échoue n'affiche jamais 0.
-  const cards = [
+  // Quatre indicateurs compacts : chacun porte son état, un chargement qui
+  // échoue n'affiche jamais 0 (voir evCount).
+  const cards: EvIndicator[] = [
     {
-      n: toAnswer,
-      l: "adm.newQuotes" as const,
+      key: "adm.newQuotes",
+      label: t("adm.newQuotes"),
+      count: evCount({ loading: stats.isLoading, error: stats.isError, value: toAnswer }),
       href: "/admin/talepler",
       accent: toAnswer > 0,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
     {
-      n: toReview,
-      l: "adm.ordersToReview" as const,
+      key: "adm.ordersToReview",
+      label: t("adm.ordersToReview"),
+      count: evCount({ loading: stats.isLoading, error: stats.isError, value: toReview }),
       href: "/admin/siparisler",
       accent: toReview > 0,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
     {
-      n: openOrders,
-      l: "adm.openOrders" as const,
+      key: "adm.openOrders",
+      label: t("adm.openOrders"),
+      count: evCount({ loading: stats.isLoading, error: stats.isError, value: openOrders }),
       href: "/admin/siparisler",
       accent: false,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
     {
-      n: q ? q.new + q.read + q.quoted + q.closed : 0,
-      l: "adm.totalQuotes" as const,
+      key: "adm.totalQuotes",
+      label: t("adm.totalQuotes"),
+      count: evCount({
+        loading: stats.isLoading,
+        error: stats.isError,
+        value: q ? q.new + q.read + q.quoted + q.closed : 0,
+      }),
       href: "/admin/talepler",
       accent: false,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
   ];
 
   return (
     <AdminShell>
-      {/* Configuration e-mail — dit la vérité sur l'acheminement des notifications. */}
-      <div
-        className={cn(
-          "mb-5 border px-4 py-3 text-sm",
-          delivery.isError
-            ? "border-paper/20 bg-paper/5 text-paper/60"
-            : delivery.data?.configured
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-              : "border-brand/40 bg-brand/10 text-brand-soft",
-        )}
-      >
-        <b className="font-mono text-[0.625rem] uppercase tracking-[0.12em]">{t("adm.emailConfigTitle")}</b>
-        <p className="mt-1 text-xs leading-relaxed">
-          {delivery.isError
-            ? t("adm.error")
-            : delivery.data?.configured
-              ? `${t("adm.emailConfigOn")} ${delivery.data.recipient}`
-              : t("adm.emailConfigVdsOff")}
-        </p>
-      </div>
+      {/* Recherche en tête du tableau de bord. */}
+      <EvDashboardSearch locale={locale} />
 
       {/* Prochaine action : une seule ligne, la plus utile. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-paper/15 bg-steel px-4 py-3">
@@ -716,29 +701,21 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <GlobalProductSearch variant="panel" className="mb-5" />
+      <GlobalProductSearch variant="panel" className="mb-4" />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((s) => (
-          <Link
-            key={s.l}
-            href={s.href}
-            className={cn("group relative overflow-hidden rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07]", s.accent && "border-brand/30 bg-brand/10")}
-          >
-            {s.accent && <span className="absolute inset-y-0 start-0 w-0.5 bg-brand" aria-hidden="true" />}
-            <b className="block font-display text-3xl font-semibold text-paper">
-              {s.error ? (
-                <span className="text-base font-normal text-paper/40">{t("adm.error")}</span>
-              ) : s.loading ? (
-                <span className="inline-block h-6 w-10 animate-pulse bg-paper/15" aria-hidden="true" />
-              ) : (
-                s.n
-              )}
-            </b>
-            <span className="mt-1 block text-[0.625rem] uppercase tracking-[0.1em] text-paper/45">{t(s.l)}</span>
-          </Link>
-        ))}
-      </div>
+      {/* Quatre indicateurs compacts, puis la cinquième action Examiner. */}
+      <EvIndicatorStrip locale={locale} items={cards} />
+
+      <EvReviewAction
+        locale={locale}
+        statsLoading={stats.isLoading}
+        statsError={stats.isError}
+        newQuotes={toAnswer}
+        submittedOrders={toReview}
+      />
+
+      {/* État du courrier : replié, demandé à l'ouverture seulement. */}
+      <EvMailStatusPanel locale={locale} />
 
       {/* Rappel : une demande n'est pas une commande. */}
       <p className="mt-3 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>
