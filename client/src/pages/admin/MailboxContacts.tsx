@@ -256,7 +256,14 @@ export function MailboxContacts() {
   }
   const date = new Intl.DateTimeFormat(locale, {dateStyle:"medium",timeStyle:"short"});
   const showDate = (value:number|null) => value === null || !Number.isFinite(new Date(value).getTime()) ? "—" : date.format(value);
-  return <><SharedDirectory/><section className="min-w-0 rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-6">
+  const mailboxHistoryTitle = {
+    fr: "Adresses issues des boîtes mail", en: "Addresses from mailboxes",
+    tr: "Posta kutularındaki adresler", ar: "العناوين من صناديق البريد",
+    ru: "Адреса из почтовых ящиков", uk: "Адреси з поштових скриньок",
+  }[locale];
+  return <><SharedDirectory/><details className="min-w-0 rounded-xl border border-paper/15 bg-steel text-paper">
+    <summary className="cursor-pointer px-4 py-3 text-sm font-semibold sm:px-6">{mailboxHistoryTitle}</summary>
+    <section className="min-w-0 border-t border-paper/15 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h3 className="font-display text-xl">{c.title}</h3>
         <p className="mt-1 max-w-prose text-sm text-paper/75">{c.description}</p>
@@ -417,7 +424,7 @@ export function MailboxContacts() {
       <button type="button" className={button} disabled={!current || !list.data?.has_more || list.isFetching || offset>=100000}
         onClick={()=>setOffset(n=>n+perPage)}>{c.next}</button>
     </div>}
-  </section></>;
+  </section></details></>;
 }
 
 
@@ -558,19 +565,29 @@ function SharedDirectory() {
     {list.isError && <p role="alert">{c.error}</p>}
     {list.isLoading && <p role="status">…</p>}
     {list.data?.items.length===0 && <p className="text-sm text-paper/75">{c.empty}</p>}
+    {selected && !(list.data?.items??[]).some(row=>row.email===selected) &&
+      <div className="rounded-lg border border-paper/20 bg-ink/50 p-4">
+        <DirectoryEditor key={selected} email={selected} onSaved={()=>{setNotice(c.saved);void utils.mailbox.directoryList.invalidate()}}/>
+      </div>}
     <ul className="divide-y divide-paper/15">
-      {(list.data?.items??[]).map(row=><li key={row.email} className="flex flex-wrap items-center justify-between gap-2 py-2">
-        <div className="min-w-0"><bdi className="break-all text-sm font-medium">{row.email}</bdi>
-          {(row.name||row.organizationName||row.companyHint) && <p className="text-xs text-paper/70">{[row.name,row.organizationName??row.companyHint].filter(Boolean).join(" · ")}</p>}</div>
-        <button type="button" className={directoryButton} onClick={()=>{setSelected(row.email);setNotice("")}}>{c.open}</button>
+      {(list.data?.items??[]).map(row=><li key={row.email} className="py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            {row.name && <p className="text-sm font-semibold">{row.name}</p>}
+            <bdi className="break-all text-sm">{row.email}</bdi>
+            {(row.organizationName||row.companyHint) && <p className="text-xs text-paper/70">{row.organizationName??row.companyHint}</p>}
+          </div>
+          <button type="button" className={directoryButton} aria-expanded={selected===row.email}
+            onClick={()=>{setSelected(selected===row.email?"":row.email);setNotice("")}}>{selected===row.email?c.cancel:c.open}</button>
+        </div>
+        {selected===row.email && <div className="mt-3 rounded-lg border border-paper/20 bg-ink/50 p-4">
+          <DirectoryEditor key={selected} email={selected} onSaved={()=>{setNotice(c.saved);void utils.mailbox.directoryList.invalidate()}}/>
+        </div>}
       </li>)}
     </ul>
     {(offset>0||list.data?.hasMore) && <div className="flex justify-between">
       <button type="button" className={directoryButton} disabled={!offset} onClick={()=>setOffset(n=>Math.max(0,n-50))}>{c.prev}</button>
       <button type="button" className={directoryButton} disabled={!list.data?.hasMore} onClick={()=>setOffset(n=>n+50)}>{c.next}</button>
-    </div>}
-    {selected && <div className="rounded-lg border border-paper/20 bg-ink/50 p-4">
-      <DirectoryEditor key={selected} email={selected} onSaved={()=>{setNotice(c.saved);void utils.mailbox.directoryList.invalidate()}}/>
     </div>}
     {notice && <p role="status" className="text-sm text-paper/80">{notice}</p>}
   </section>;
