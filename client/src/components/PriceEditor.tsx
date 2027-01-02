@@ -81,6 +81,12 @@ const EMPTY_DRAFT = (today: string, productCode = ""): PriceDraft => ({
   minQty: "",
 });
 
+/** Déplacement clavier dans la liste de suggestions, borné aux lignes visibles. */
+export function movePriceOption(current: number, delta: number, count: number): number {
+  if (count <= 0) return 0;
+  return Math.min(count - 1, Math.max(0, current + delta));
+}
+
 /** Sélecteur de référence : produits récents à l'ouverture, suggestions dès la frappe. */
 export function PriceProductPicker({
   value,
@@ -98,6 +104,7 @@ export function PriceProductPicker({
   const [term, setTerm] = useState(initialTerm);
   const [debounced, setDebounced] = useState(initialTerm.trim());
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const baseId = useId();
   const fieldId = `${baseId}-search`;
   const listId = `${baseId}-list`;
@@ -106,6 +113,9 @@ export function PriceProductPicker({
     const id = window.setTimeout(() => setDebounced(term.trim()), 300);
     return () => window.clearTimeout(id);
   }, [term]);
+
+  // Nouvelle frappe : la désignation clavier repart du premier résultat.
+  useEffect(() => { setActiveIndex(0); }, [term]);
 
   const { queryTerm, settled } = priceSearchState(term, debounced);
   // Requête différée : `enabled` reste faux tant que la saisie n'est pas
@@ -131,9 +141,11 @@ export function PriceProductPicker({
       active: row.active ?? true,
     }));
   }, [queryTerm, recentProducts, settled, suggestions.data]);
+  const activeIndexSafe = movePriceOption(activeIndex, 0, rows.length);
+  const activeRow = rows[activeIndexSafe];
 
   return (
-    <div className="sm:col-span-2 lg:col-span-6">
+    <div className="min-w-0 sm:col-span-2 lg:col-span-6">
       <label htmlFor={fieldId} className="text-xs text-paper/60">
         {t("adm.pricePickProduct")}
       </label>
@@ -147,13 +159,38 @@ export function PriceProductPicker({
           setOpen(true);
           if (value) onChange({ ...value, id: "", code: "" });
         }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setOpen(true);
+            setActiveIndex((i) => movePriceOption(i, 1, rows.length));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setOpen(true);
+            setActiveIndex((i) => movePriceOption(i, -1, rows.length));
+          } else if (e.key === "Home" && open && rows.length) {
+            e.preventDefault();
+            setActiveIndex(0);
+          } else if (e.key === "End" && open && rows.length) {
+            e.preventDefault();
+            setActiveIndex(rows.length - 1);
+          } else if (e.key === "Enter" && open && activeRow) {
+            e.preventDefault();
+            onChange(activeRow);
+            setOpen(false);
+          } else if (e.key === "Escape" && open) {
+            e.preventDefault();
+            setOpen(false);
+          }
+        }}
         placeholder={t("adm.priceSearchHint")}
-        className="input mt-1 w-full border-paper/20 bg-ink text-paper"
+        autoComplete="off"
+        className="input mt-1 w-full min-w-0 border-paper/20 bg-ink text-paper"
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open && rows.length > 0}
         aria-controls={open ? listId : undefined}
-        aria-activedescendant={value?.id ? `${listId}-${value.id}` : undefined}
+        aria-activedescendant={open && activeRow ? `${listId}-${activeRow.id}` : undefined}
       />
       {open && (
         <div className="mt-2 border border-paper/15 bg-ink/40">
@@ -167,19 +204,21 @@ export function PriceProductPicker({
           )}
           {rows.length > 0 && (
             <ul id={listId} role="listbox" aria-label={t("adm.pricePickProduct")} className="max-h-64 overflow-y-auto">
-              {rows.map((row) => (
+              {rows.map((row, index) => (
                 <li key={row.id} role="none">
                   <button
                     type="button"
                     role="option"
                     id={`${listId}-${row.id}`}
                     aria-selected={value?.id === row.id}
+                    onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => {
                       onChange(row);
                       setOpen(false);
                     }}
                     className={cn(
                       "flex w-full items-center gap-2 px-3 py-2 text-start text-sm text-paper/85 hover:bg-paper/5",
+                      index === activeIndexSafe && "bg-paper/5",
                       value?.id === row.id && "bg-brand-soft/10 text-paper",
                     )}
                   >
@@ -189,7 +228,7 @@ export function PriceProductPicker({
                       <span className="block truncate text-xs text-paper/55" dir="ltr">
                         {[row.nsn, row.partNumber].filter(Boolean).join(" · ") || "—"}
                       </span>
-                      <span className="block truncate text-xs text-paper/70">{row.name || "—"}</span>
+                      <span className="block truncate text-xs text-paper/70" dir="auto">{row.name || "—"}</span>
                     </span>
                     {row.active === false && (
                       <span className="ms-auto rounded border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[0.5625rem] text-amber-200">
