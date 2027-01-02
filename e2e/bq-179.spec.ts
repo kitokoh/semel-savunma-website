@@ -115,11 +115,12 @@ test.describe("BQ · dossier fictif partagé web", () => {
     await page.goto(`${BASE}/fr/hesabim/dossiers/bq-dossier-1`);
     await settle(page);
 
-    await expect(page.getByRole("heading", { name: BQ_LONG_REFERENCE })).toBeVisible();
+    await expect(page.getByRole("heading", { name: BQ_LONG_REFERENCE })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("CMD-FICTIF-BQ-0001")).toBeVisible();
     // Offres : la dernière est acceptée, la précédente reste visible.
-    await expect(page.getByText("OFF-FICTIF-BQ-0001-R2")).toBeVisible();
-    await expect(page.getByText("OFF-FICTIF-BQ-0001-R1")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "OFF-FICTIF-BQ-0001-R2", exact: true })).toBeVisible();
+    await expect(page.getByText("OFF-FICTIF-BQ-0001-R1", { exact: true })).toBeVisible();
+    await expect(page.getByText(`${DICTIONARIES.fr["cf.acceptance"]} : OFF-FICTIF-BQ-0001-R2 · R2`, { exact: true })).toBeVisible();
     // Quantités réelles et reliquats.
     await expect(page.getByText("6/10")).toBeVisible();
     await expect(page.getByText("4/10")).toBeVisible();

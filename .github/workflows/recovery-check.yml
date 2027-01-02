@@ -19,6 +19,9 @@ on:
       - scripts/test-backup-restore-local.sh
       - scripts/check-backup-freshness.py
       - scripts/test_backup_freshness.py
+      - scripts/mail_recovery.py
+      - scripts/exercise-mail-recovery.py
+      - scripts/test_mail_restore*.py
       - scripts/test-backup-production.sh
       - scripts/check-b2-private.py
       - scripts/test_b2_private.py
@@ -57,6 +60,12 @@ jobs:
           DOCKER
           docker run --rm --network none --entrypoint bash -v "$PWD/scripts:/fixture/scripts:ro" -v "$PWD/drizzle/migrations:/fixture/drizzle/migrations:ro" recovery-test \
             /fixture/scripts/test-backup-restore-local.sh /usr/lib/postgresql/17/bin /usr/bin/restic
+      - name: Restore two synthetic mailboxes and the SQLite outbox from an encrypted snapshot
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=160m,mode=1777 \
+            --entrypoint python3 -v "$PWD/scripts:/fixture/scripts:ro" recovery-test \
+            -B /fixture/scripts/exercise-mail-recovery.py
 
   verify:
     needs: restore

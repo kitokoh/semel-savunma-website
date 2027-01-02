@@ -297,6 +297,10 @@ export function decideApk({ cwd, current, before, event, deployed, production, f
   const git = runner(cwd);
   try {
     if (!isCommit(git, current)) return block("invalid target revision");
+    if (retainApk && (production || event === "workflow_dispatch") &&
+        (!production || event !== "workflow_dispatch" || forced || requireRetain)) {
+      return block("retain_apk requires an explicit production deployment without other Android options");
+    }
     if (forced) return build("explicit Android rebuild");
     let base;
     if (production) {

@@ -179,6 +179,14 @@ test("explicit retain_apk web-only deployment keeps the published APK pair even 
   const opts = { event: "workflow_dispatch", production: true, deployed: mobile, retainApk: true };
   assert.deepEqual(decision(web, opts),
     { apk: false, retained: mobile, reason: "explicit web-only deployment retaining the published APK pair" });
+  // The older published binary really does predate the change under mobile/.
+  assert.equal(decision(web, { ...opts, deployed: old }).retained, old);
+  for (const conflict of [{ forced: true }, { requireRetain: true }, { production: false }, { event: "release" }]) {
+    const result = decision(web, { ...opts, deployed: old, ...conflict });
+    assert.equal(result.apk, null);
+    assert.equal(result.retained, "");
+  }
+  assert.equal(decision(web, { ...opts, deployed: old, retainApk: false }).apk, true);
   // Without the explicit flag the mobile change still blocks a web-only release.
   assert.equal(decision(web, { ...opts, deployed: old, retainApk: false, requireRetain: true }).apk, null);
   // The flag never waives a missing or unverified deployed pair.

@@ -69,6 +69,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Reject conflicting Android instructions before accessing production
+        if: >-
+          github.event_name == 'workflow_dispatch' && inputs.retain_apk == true &&
+          (github.ref_type != 'tag' || inputs.deploy_production != true ||
+           inputs.web_only == true || inputs.force_android == true ||
+           inputs.publish_mobile_assets == true || inputs.publish_firebase_testers == true)
+        run: |
+          echo "::error::Retain APK requires a tagged production deployment without any other mobile option. Choose exactly one deployment mode."
+          exit 1
+
       - name: Validate explicit deployment order before accessing production
         if: github.event_name == 'workflow_dispatch' && inputs.deploy_production == true
         env:
@@ -185,7 +195,7 @@ jobs:
           python3 -B -m unittest discover -s scripts -p 'test_android_manifests.py'
           python3 -B -m unittest discover -s scripts -p 'test_mailbox_notices.py'
           python3 -B -m unittest discover -s scripts -p 'test_mail_bridge.py'
-          python3 -B -m unittest discover -s scripts -p 'test_mail_restore_ar.py'
+          python3 -B -m unittest discover -s scripts -p 'test_mail_restore*.py'
           node --test scripts/maintenance-aq.test.mjs
           python3 -B scripts/test-prepare-webmail-team-caddy-route.py
           python3 -B -m unittest discover -s scripts -p 'test_mailbox_password_guard.py'
