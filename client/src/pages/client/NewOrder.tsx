@@ -1,5 +1,5 @@
 import { useStorefrontActivity } from "@/components/storefrontActivity";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useAuth } from "@/_core/useAuth";
 import { useSupportCopy } from "./supportCopy";
@@ -10,6 +10,14 @@ import { AccountShell } from "./ClientDashboard";
 import { addToBasket, clearBasket, getBasket, removeFromBasket, setQuantity, type BasketLine } from "@/lib/basket";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { ProductVisual } from "@/components/ProductVisual";
+import {
+  basketTotal,
+  clampQuantity,
+  createSubmitGuard,
+  quoteDecisionCopy,
+  summarizeBasket,
+  summaryLines,
+} from "./quoteSummary";
 
 /**
  * Cadre de la page pour un visiteur sans compte : la même mise en page que
@@ -57,6 +65,10 @@ export default function NewOrder() {
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestError, setGuestError] = useState<string | null>(null);
+  // Garde anti-double-clic : un seul envoi en vol, relâchée au succès comme à
+  // l'échec (le panier reste alors tel quel pour réessayer).
+  const submitGuard = useRef(createSubmitGuard()).current;
+  const decision = quoteDecisionCopy(locale);
 
   const offerId = search.get("offer");
   useStorefrontActivity("request_open", "open");
@@ -122,7 +134,17 @@ export default function NewOrder() {
   const selected = lines.filter((l) => byId.has(l.productId));
 
   const missing = lines.filter(line => !byId.has(line.productId));
-  const incomplete = !selected.length || !!missing.length || selected.length > 50 || isLoading;
+  // Récapitulatif : de 2 à 50 lignes, quantités bornées à [1, 9999].
+  const summary = summarizeBasket({ lines, knownIds: byId.keys(), loading: isLoading });
+  const incomplete = !summary.canDecide;
+  // Lignes du récapitulatif : référence, nom traduit et quantité, jamais un prix.
+  const recapLines = summaryLines(lines, byId, (product) => pickLocalized(product, "name", locale));
+  const recapQuantity = basketTotal(selected);
+  const summaryMessage = summary.messageKey === null
+    ? null
+    : summary.messageKey === "quote.summaryMinLines"
+      ? decision.summaryMinLines
+      : t(summary.messageKey);
   function add(productId: string) {
     const count = Number(offer?.quantity);
     const matches = products.data?.items.some(p=>p.id===productId && p.code===offer?.productCode);
@@ -132,23 +154,32 @@ export default function NewOrder() {
 
   function submitGuest() {
     if (incomplete || requestPublic.isPending || requestDossier.isPending) return;
-    if (!user && guestName.trim().length < 2) { setGuestError(t("con.required")); return; }
-    if (!user && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { setGuestError(t("con.required")); return; }
+    // Deux clics rapides ne produisent qu'un seul envoi.
+    if (!submitGuard.acquire()) return;
+    if (!user && guestName.trim().length < 2) { submitGuard.release(); setGuestError(t("con.required")); return; }
+    if (!user && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(guestEmail.trim())) { submitGuard.release(); setGuestError(t("con.required")); return; }
     setGuestError(null);
     const complete = (reference: string, email: string) => {
+      submitGuard.release();
       clearBasket();
       setLines([]);
       setRequest({ reference, email });
       if (user) void utils.commercialFlow.mine.invalidate();
     };
+    // Refus du serveur : le panier et la note restent intacts, la garde est
+    // relâchée pour permettre une nouvelle tentative.
+    const refuse = (message?: string) => {
+      submitGuard.release();
+      setGuestError(message || t("con.errorGeneric"));
+    };
     if (user) {
       requestDossier.mutate({
         locale,
         customerMessage: note.trim(),
-        lines: selected.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+        lines: selected.map((line) => ({ productId: line.productId, quantity: clampQuantity(line.quantity) })),
       }, {
         onSuccess: (data) => complete(data.reference, user.email ?? ""),
-        onError: (error) => setGuestError(error.message || t("con.errorGeneric")),
+        onError: (error) => refuse(error.message),
       });
       return;
     }
@@ -157,12 +188,12 @@ export default function NewOrder() {
         fullName: guestName.trim(),
         email: guestEmail.trim(),
         customerMessage: note.trim(),
-        lines: selected.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+        lines: selected.map((line) => ({ productId: line.productId, quantity: clampQuantity(line.quantity) })),
         locale,
       },
       {
         onSuccess: (data) => complete(data.reference, guestEmail.trim()),
-        onError: (error) => setGuestError(error.message || t("con.errorGeneric")),
+        onError: (error) => refuse(error.message),
       },
     );
   }
@@ -202,8 +233,8 @@ export default function NewOrder() {
   return (
     <PageShell>
       <div className="mb-6">
-        {user && <h2 className="font-display text-xl font-semibold text-ink">{quote ? t("detail.requestQuote") : t("acc.newOrderTitle")}</h2>}
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{quote ? t("acc.reviewHint") : t("acc.newOrderSub")}</p>
+        {user && <h2 className="font-display text-xl font-semibold text-ink">{quote ? decision.decisionQuote : t("acc.newOrderTitle")}</h2>}
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">{quote ? decision.decisionHint : t("acc.newOrderSub")}</p>
         {offer && <aside className="mt-4 border-s-2 border-brand bg-white p-4 text-sm text-ink">
           <strong>{offer.reference} · {offer.productCode} × {offer.quantity ?? "—"}</strong>
           <p>{l.offer} · {offer.quotationUnitPrice} {offer.quotationCurrency} · {l.until} {offer.quotationValidUntil}</p>
@@ -222,7 +253,7 @@ export default function NewOrder() {
       {missing.length > 0 && <div role="status" className="mb-4 border border-hairline bg-white p-4 text-sm">
         {selectedProducts.isLoading ? <Spinner /> : selectedProducts.isError
           ? <button className="btn btn--ghost" onClick={() => void selectedProducts.refetch()}>{t("acc.pickView")}</button>
-          : <>{t("acc.missingPart")} <button className="underline" onClick={() => missing.forEach(line => removeFromBasket(line.productId))}>{t("acc.remove")} ({missing.length})</button></>}
+          : <>{summaryMessage} <button className="underline" onClick={() => missing.forEach(line => removeFromBasket(line.productId))}>{t("acc.remove")} ({missing.length})</button></>}
       </div>}
       {step === 1 ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
         {/* picker */}
@@ -392,7 +423,7 @@ export default function NewOrder() {
             >
               {t("acc.continueReview")} <span className="arw">→</span>
             </button>
-            {selected.length > 50 && <p className="mt-2 text-xs text-destructive" role="alert">{t("acc.orderLimit")}</p>}
+            {summaryMessage && <p className="mt-2 text-xs text-destructive" role="alert">{summaryMessage}</p>}
 
             <p className="mt-3 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">
               {quote ? t("cli.quoteNotice") : t("acc.noPayment")}
@@ -403,14 +434,15 @@ export default function NewOrder() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
           <section className="border border-hairline bg-white">
             <div className="border-b border-hairline p-4 sm:p-5">
-              <h3 className="font-display text-lg font-semibold text-ink">{t("acc.reviewTitle")}</h3>
+              <h3 className="font-display text-lg font-semibold text-ink">{decision.summaryTitle}</h3>
               {!quote && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("acc.reviewHint")}</p>}
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{decision.privatePriceNotice}</p>
             </div>
-            {selected.length === 0 ? (
+            {recapLines.length === 0 ? (
               <div className="p-6 text-sm text-muted-foreground">{!missing.length && t("acc.basketEmpty")} <Link href="/urunler" className="text-brand underline">{t("acc.browse")}</Link></div>
             ) : (
               <ul className="divide-y divide-hairline">
-                {selected.map((line) => {
+                {recapLines.map((line) => {
                   const p = byId.get(line.productId)!;
                   return (
                     <li key={line.productId} className="flex flex-wrap items-center gap-3 p-4 sm:flex-nowrap sm:gap-4">
@@ -418,17 +450,18 @@ export default function NewOrder() {
                         <ProductVisual src={p.imageKey} alt={pickLocalized(p, "name", locale)} category={p.category} code={p.stockCode ?? p.code} photoPendingLabel={t("cat.photoPending")} />
                       </div>
                       <div className="min-w-0 flex-1 basis-1/2 sm:basis-auto">
-                        <button type="button" onClick={() => setDetailId(p.id)} className="line-clamp-2 text-start text-sm font-medium text-brand underline-offset-4 hover:underline">{pickLocalized(p, "name", locale)}</button>
+                        <button type="button" onClick={() => setDetailId(p.id)} className="line-clamp-2 text-start text-sm font-medium text-brand underline-offset-4 hover:underline">{line.name}</button>
                         <p className="mt-1 font-mono text-[0.625rem] text-muted-foreground" dir="ltr">{p.stockCode ?? p.code} · NSN {p.nsn ?? "—"}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <label className="sr-only" htmlFor={`review-q-${line.productId}`}>{t("acc.qty")}</label>
-                        <input disabled={requestPublic.isPending || requestDossier.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={line.quantity} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
-                        <button type="button" disabled={requestPublic.isPending || requestDossier.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${pickLocalized(p, "name", locale)}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
+                        <input disabled={requestPublic.isPending || requestDossier.isPending} id={`review-q-${line.productId}`} type="number" min={1} max={9999} value={clampQuantity(line.quantity)} onChange={(e) => { setQuantity(line.productId, Number(e.target.value)); setLines(getBasket()); }} className="input w-20 py-1 text-sm" />
+                        <button type="button" disabled={requestPublic.isPending || requestDossier.isPending} onClick={() => { removeFromBasket(line.productId); setLines(getBasket()); }} aria-label={`${t("acc.remove")} — ${line.name}`} className="flex h-9 w-9 items-center justify-center border border-hairline text-muted-foreground transition-colors hover:border-destructive/40 hover:text-destructive">×</button>
                       </div>
-                      {minOrderHint(p, line.quantity) && (
-                        <p className={`mt-1 basis-full text-[0.6875rem] ${line.quantity < Math.max(1, p.minOrderQty ?? 1) ? "text-brand" : "text-muted-foreground"}`}>
-                          {minOrderHint(p, line.quantity)}
+                      {/* Récapitulatif : quantité minimale seulement, jamais un montant. */}
+                      {(p.minOrderQty ?? 1) > 1 && (
+                        <p className="mt-1 basis-full text-[0.6875rem] text-muted-foreground">
+                          {`${t("detail.minOrder")} : ${Math.max(1, p.minOrderQty ?? 1)}`}
                         </p>
                       )}
                     </li>
@@ -444,13 +477,16 @@ export default function NewOrder() {
           </section>
 
           <aside className="h-fit border border-hairline bg-white p-5 lg:sticky lg:top-24">
-            <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{t("acc.basket")}</p>
-            <div className="mt-4 divide-y divide-hairline border-y border-hairline py-1 text-sm">
-              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.categoryProducts")}</span><span className="font-medium text-ink">{selected.length}</span></div>
-              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("acc.qty")}</span><span className="font-medium text-ink">{selected.reduce((n, line) => n + line.quantity, 0)}</span></div>
+            <p className="font-mono text-[0.625rem] uppercase tracking-[0.12em] text-brand">{decision.decisionTitle}</p>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={decision.decisionLabel}>
+              <span className="btn btn--dark btn--sm" aria-pressed="true">{decision.decisionQuote}</span>
             </div>
-            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{quote ? t("cli.quoteNotice") : t("acc.noPayment")}</p>
-            {selected.length > 50 && <p role="alert">{t("acc.orderLimit")}</p>}
+            <div className="mt-4 divide-y divide-hairline border-y border-hairline py-1 text-sm">
+              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("adm.categoryProducts")}</span><span className="font-medium text-ink">{recapLines.length}</span></div>
+              <div className="flex justify-between gap-3 py-3"><span className="text-muted-foreground">{t("acc.qty")}</span><span className="font-medium text-ink">{recapQuantity}</span></div>
+            </div>
+            <p className="mt-4 border-s-2 border-brand bg-paper-2 px-3 py-2 text-[0.6875rem] leading-relaxed text-ink">{quote ? decision.decisionHint : t("acc.noPayment")}</p>
+            {summaryMessage && <p role="alert" className="mt-2 text-xs text-destructive">{summaryMessage}</p>}
             <form onSubmit={event => { event.preventDefault(); submitGuest(); }} className="mt-4 space-y-3">
                 <p className="text-sm leading-relaxed text-muted-foreground">{t("acc.guestHint")}</p>
                 {!user && <label className="block text-sm font-medium" htmlFor="guest-name">{t("acc.guestName")}
@@ -460,8 +496,9 @@ export default function NewOrder() {
                   <input id="guest-email" type="email" required maxLength={254} value={guestEmail} disabled={requestPublic.isPending} onChange={e => { setGuestEmail(e.target.value); setGuestError(null); }} autoComplete="email" dir="ltr" className="input mt-1.5 w-full" />
                 </label>}
                 {guestError && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{guestError}</p>}
+                {summaryMessage && !missing.length && <p className="border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive" role="status">{summaryMessage}</p>}
                 <button type="submit" disabled={incomplete || requestPublic.isPending || requestDossier.isPending} className="btn btn--primary w-full">
-                  {requestPublic.isPending || requestDossier.isPending ? t("acc.submitting") : t("acc.guestSubmit")} <span className="arw">→</span>
+                  {requestPublic.isPending || requestDossier.isPending ? t("acc.submitting") : decision.decisionConfirm} <span className="arw">→</span>
                 </button>
                 <button type="button" onClick={() => setStep(1)} disabled={requestPublic.isPending || requestDossier.isPending} className="btn btn--ghost w-full text-ink">← {t("acc.backToSelection")}</button>
                 <Link href="/urunler" className="block text-center text-sm text-brand underline underline-offset-4">{t("acc.browse")}</Link>
