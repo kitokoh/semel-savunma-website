@@ -159,7 +159,7 @@ export default function AdminSettings() {
           onClick={() => {
             const publicKeys = new Set([
               "seo.googleVerification", "seo.bingVerification", "reviews.googleUrl",
-              "mobile.playStoreUrl", "mobile.appStoreUrl",
+              "mobile.playStoreUrl", "mobile.appStoreUrl", "mobile.stockAppStoreUrl",
             ]);
             const commercialKeys = new Set(["commercial.offerValidityDays", "commercial.quoteDelayMinMinutes", "commercial.quoteDelayMaxMinutes"]);
             const commercialOnly = dirty.length > 0 && dirty.every((row) => commercialKeys.has(row.key));
@@ -183,7 +183,7 @@ export default function AdminSettings() {
                 setMsg({ ok: false, text: "Le délai doit être compris entre 1 et 30 minutes, avec un maximum supérieur ou égal au minimum." });
               } else saveCommercial.mutate({ offerValidityDays, quoteDelayMinMinutes, quoteDelayMaxMinutes });
             } else if (publicOnly) savePublicSearch.mutate({
-              items: items.map((item) => ({ ...item, key: item.key as "seo.googleVerification" | "seo.bingVerification" | "reviews.googleUrl" | "mobile.playStoreUrl" | "mobile.appStoreUrl" })),
+              items: items.map((item) => ({ ...item, key: item.key as "seo.googleVerification" | "seo.bingVerification" | "reviews.googleUrl" | "mobile.playStoreUrl" | "mobile.appStoreUrl" | "mobile.stockAppStoreUrl" })),
             });
             else save.mutate({ items });
           }}

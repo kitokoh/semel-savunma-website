@@ -5,6 +5,7 @@ import { downloadBase64File } from "@/lib/downloadXlsx";
 import { AdminShell } from "./AdminDashboard";
 import { ProductQuickView } from "@/components/ProductQuickView";
 import { PriceEditor, businessDay } from "@/components/PriceEditor";
+import { catalogueAdminCopy } from "@/components/catalogue-admin-copy";
 
 /**
  * Page Prix : l'éditeur de tarif est partagé avec le détail produit du
@@ -12,8 +13,10 @@ import { PriceEditor, businessDay } from "@/components/PriceEditor";
  * publication explicite et l'export XLSX interne.
  */
 export default function AdminPrices() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const copy = catalogueAdminCopy(locale);
   const today = businessDay();
+  const [showEditor, setShowEditor] = useState(false);
   const [productCode, setProductCode] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -40,28 +43,46 @@ export default function AdminPrices() {
 
   return (
     <AdminShell>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <p className="max-w-2xl text-sm text-paper/55">{t("adm.pricePrivateHint")}</p>
-        <div className="border border-paper/15 bg-steel px-4 py-3">
-          <span className="font-mono text-2xl text-paper">{activeCount}</span>
-          <span className="ms-2 text-xs text-paper/45">{t("adm.currentPrices")}</span>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowEditor((open) => !open)}
+            aria-expanded={showEditor}
+            aria-controls="price-editor-panel"
+            className="btn btn--primary btn--sm"
+          >
+            {showEditor ? copy.hidePriceForm : t("adm.priceAdd")}
+          </button>
+          <span className="font-mono text-xs text-paper/55">
+            <b className="text-paper">{activeCount}</b> {t("adm.currentPrices")}
+          </span>
         </div>
+        <details className="max-w-full text-paper/60">
+          <summary className="cursor-pointer text-xs">{copy.info}</summary>
+          <p className="mt-1 max-w-2xl text-xs text-paper/55">{t("adm.pricePrivateHint")}</p>
+          <p className="mt-1 max-w-2xl text-xs text-paper/55">{t("adm.exportInternalHint")}</p>
+        </details>
       </div>
 
-      <PriceEditor className="mb-8" onSaved={() => void utils.commercialPrices.list.invalidate()} />
-
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="font-display text-lg text-paper">{t("adm.priceHistory")}</h3>
-          <p className="mt-0.5 text-xs text-paper/45">{t("adm.exportInternalHint")}</p>
+      {showEditor && (
+        <div id="price-editor-panel">
+          <PriceEditor className="mb-4" onSaved={() => void utils.commercialPrices.list.invalidate()} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+      )}
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-display text-base text-paper sm:text-lg">{t("adm.priceHistory")}</h3>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:flex-none">
           <input
             type="search"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
             placeholder={t("adm.search")}
-            className="input max-w-xs border-paper/20 bg-ink text-paper"
+            aria-label={t("adm.search")}
+            dir="auto"
+            autoComplete="off"
+            className="input min-w-0 flex-1 border-paper/20 bg-ink text-paper sm:w-56 sm:flex-none"
           />
           <button
             type="button"
@@ -110,7 +131,7 @@ export default function AdminPrices() {
                     >
                       {p.code}
                     </button>
-                    <p className="text-xs text-paper/45">{p.name}</p>
+                    <p className="text-xs text-paper/45" dir="auto">{p.name}</p>
                   </td>
                   <td className="font-mono text-xs text-paper/70">{p.minQty ?? p.minOrderQty ?? 1}</td>
                   <td className="font-mono">{p.amount} {p.currency}</td>

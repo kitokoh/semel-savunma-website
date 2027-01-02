@@ -28,6 +28,7 @@ vi.mock("@/_core/trpc", () => ({
   trpc: {
     useUtils: () => ({ invalidate: vi.fn() }),
     orders: { mine: { useQuery: () => ({ data: [], isLoading: false, isError: false }) } },
+    activity: { useQuery: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }) },
     cms: { publicSettings: { useQuery: () => ({ data: {} }) } },
   },
 }));

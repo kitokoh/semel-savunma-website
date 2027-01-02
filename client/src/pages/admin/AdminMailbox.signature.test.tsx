@@ -314,6 +314,36 @@ test("deux boîtes : la signature et l'adresse affichées sont celles de la boî
   expect(mock.listCalls.some(call => call.account === "contact")).toBe(true);
 });
 
+test("changement de compte : l'éditeur ouvert sur Info se referme et n'hérite jamais Contact", () => {
+  const first = render();
+  clickButton(first, "Signatures");
+  const open = render();
+  const openSection = open.find(n => n.type === "section" && n.props["aria-labelledby"] === "id-title");
+  expect(openSection).toBeDefined();
+  expect(openSection!.props.hidden).toBe(false);
+  // La boîte affichée dans l'éditeur ouvert est bien Info, jamais Contact.
+  expect(textOf(openSection)).toContain("Service Info");
+  expect(textOf(openSection)).not.toContain("Service Contact");
+  // Changement de compte vers Contact : le panneau se referme pour Contact.
+  const select = open.find(n => n.type === "select" && n.props["aria-label"] === "Messagerie");
+  change(select!, "contact");
+  const second = render();
+  const closed = second.find(n => n.type === "section" && n.props["aria-labelledby"] === "id-title");
+  expect(closed).toBeDefined();
+  expect(closed!.props.hidden).toBe(true);
+  // Le panneau fermé de Contact ne contient que la signature Contact.
+  expect(textOf(closed)).toContain("Service Contact");
+  expect(textOf(closed)).not.toContain("Service Info");
+  // Retour à Info : l'éditeur resté fermé ne se rouvre pas tout seul.
+  change(second.find(n => n.type === "select" && n.props["aria-label"] === "Messagerie")!, "info");
+  const third = render();
+  const back = third.find(n => n.type === "section" && n.props["aria-labelledby"] === "id-title");
+  expect(back).toBeDefined();
+  expect(back!.props.hidden).toBe(true);
+  expect(textOf(back)).toContain("Service Info");
+  expect(textOf(back)).not.toContain("Service Contact");
+});
+
 test("brouillon : l'aperçu du texte envoyé porte la signature de la boîte, jamais celle de l'autre boîte", () => {
   const bodyToSend = signedBody("Bonjour, voici le devis.", infoSignature);
   expect(bodyToSend).toBe("Bonjour, voici le devis.\n\n-- \n" + infoSignature);

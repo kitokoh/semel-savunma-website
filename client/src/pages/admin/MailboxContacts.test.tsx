@@ -113,3 +113,13 @@ test("shared directory shows campaign contacts even when the mail bridge is unav
   expect(view).toContain("Example Co");
   expect(view).toContain("does not subscribe");
 });
+
+test("shared contacts lead the page and mailbox history stays collapsed",()=>{
+  state.directoryRows=[{email:"person@example.test",name:"Contact",organizationName:"Company"}];
+  const view=renderToStaticMarkup(<MailboxContacts />);
+  expect(view.indexOf("Shared directory")).toBeLessThan(view.indexOf("Addresses from mailboxes"));
+  expect(view).toContain("<details class=");
+  expect(view).toContain('aria-expanded="false"');
+  expect(view).toContain("person@example.test");
+  expect(view).toContain("Company");
+});

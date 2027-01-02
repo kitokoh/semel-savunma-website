@@ -324,20 +324,55 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   final reason = TextEditingController();
   final revision = TextEditingController();
 
+  /// Jeton de chargement : une réponse tardive d'un chargement précédent
+  /// (ou d'un autre compte) n'est jamais affichée.
+  int _loadTicket = 0;
+  bool _sharing = false;
+
   @override
   void initState() {
     super.initState();
+    widget.api.addAccountListener(_onAccountChanged);
     _load();
   }
 
   @override
   void dispose() {
+    widget.api.removeAccountListener(_onAccountChanged);
     reason.dispose();
     revision.dispose();
     super.dispose();
   }
 
+  /// Un autre compte (ou une déconnexion) ne doit jamais voir le dossier du
+  /// précédent : tout est effacé puis rechargé pour le compte courant.
+  void _onAccountChanged() {
+    if (!mounted) return;
+    _loadTicket++;
+    setState(() {
+      dossier = null;
+      loading = true;
+      error = null;
+      busy = false;
+      actionError = null;
+      actionSaved = false;
+      decision = null;
+      decisionOfferId = null;
+    });
+    reason.clear();
+    revision.clear();
+    _load();
+  }
+
   Future<void> _load({bool silent = false}) async {
+    final ticket = ++_loadTicket;
+    final accountRevision = widget.api.accountRevision;
+    final owner = widget.api.operatorId;
+    bool current() =>
+        mounted &&
+        ticket == _loadTicket &&
+        widget.api.accountRevision == accountRevision &&
+        widget.api.operatorId == owner;
     if (!silent) {
       setState(() {
         loading = true;
@@ -346,6 +381,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     }
     try {
       final rows = _maps(await widget.api.call('commercialFlow.mine'));
+      if (!current()) return;
       Map<String, dynamic>? found;
       for (final row in rows) {
         if (row['id']?.toString() == widget.dossierId) {
@@ -353,7 +389,6 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
           break;
         }
       }
-      if (!mounted) return;
       final nextLatest = _latestOfferId(found);
       final changed = nextLatest != _latestOfferId(dossier);
       setState(() {
@@ -372,7 +407,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
         revision.clear();
       }
     } catch (_) {
-      if (!mounted) return;
+      if (!current()) return;
       setState(() {
         loading = false;
         error = portalStrings(AppStrings.of(context).locale)['error'];
@@ -383,6 +418,8 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
   Future<void> _act(String procedure, Map<String, dynamic> input) async {
     if (_acting) return;
     _acting = true;
+    final accountRevision = widget.api.accountRevision;
+    final owner = widget.api.operatorId;
     setState(() {
       busy = true;
       actionError = null;
@@ -390,7 +427,11 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     });
     try {
       await widget.api.call(procedure, input: input, mutation: true);
-      if (!mounted) return;
+      if (!mounted ||
+          widget.api.accountRevision != accountRevision ||
+          widget.api.operatorId != owner) {
+        return;
+      }
       setState(() {
         busy = false;
         actionSaved = true;
@@ -415,20 +456,27 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     }
   }
 
-  bool _sharing = false;
-
   Future<void> _downloadPdf(
     String procedure,
     Map<String, dynamic> input,
     String fallbackName,
   ) async {
+    // Un seul téléchargement à la fois, mais un échec réseau n'empêche pas
+    // une relance immédiate : le verrou est libéré dans `finally`.
     if (_sharing) return;
     _sharing = true;
     final api = widget.api;
     final dossierId = widget.dossierId;
+    final accountRevision = api.accountRevision;
+    final owner = api.operatorId;
     final c = portalStrings(AppStrings.of(context).locale);
-    bool current() => mounted && identical(widget.api, api) &&
-        widget.dossierId == dossierId && (ModalRoute.of(context)?.isCurrent ?? true);
+    bool current() =>
+        mounted &&
+        identical(widget.api, api) &&
+        widget.dossierId == dossierId &&
+        api.accountRevision == accountRevision &&
+        api.operatorId == owner &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
     try {
       final raw = await api.call(procedure, input: input);
       if (!current()) return;
@@ -452,6 +500,28 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
     } finally {
       _sharing = false;
     }
+  }
+
+  /// Le document d'offre se demande par identifiant d'offre : la version
+  /// affichée est celle de la carte, jamais une version déduite du numéro.
+  Widget _offerPdfButton(Map<String, dynamic> offer, Map<String, String> c) {
+    final id = offer['id']?.toString();
+    if (offer['hasPdf'] != true || id == null || id.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return TextButton(
+      onPressed: () => _downloadPdf(
+        'commercialFlow.offerPdfMine',
+        {'offerId': offer['id']},
+        '${offer['number'] ?? 'offre'}.pdf',
+      ),
+      child: Text(
+        c['offerPdf']!,
+        textAlign: TextAlign.end,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
   }
 
   Future<void> _openProduct(String code) async {
@@ -634,20 +704,7 @@ class _ClientDossierScreenState extends State<ClientDossierScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     _chip('${c['offer_$status'] ?? status}${isExpired ? ' · ${c['expired']}' : ''}'),
-                    if (offer['hasPdf'] == true)
-                      TextButton(
-                        onPressed: () => _downloadPdf(
-                          'commercialFlow.offerPdfMine',
-                          {'offerId': offer['id']},
-                          '${offer['number'] ?? 'offre'}.pdf',
-                        ),
-                        child: Text(
-                          c['offerPdf']!,
-                          textAlign: TextAlign.end,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                    _offerPdfButton(offer, c),
                   ],
                 ),
               ),

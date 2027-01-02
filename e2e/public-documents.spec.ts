@@ -64,7 +64,7 @@ for (const kind of ["offer", "proforma"] as const) {
     await expect(page.locator("main [role=alert]")).toContainText("connexion");
     ops.result = "OK";
     await page.getByRole("button", { name: "Réessayer" }).click();
-    await page.locator("main input").fill("Demo");
+    await page.locator("main input:not([type=file])").fill("Demo");
     await page.locator("main form").evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); });
     await expect(page.locator("main .border-emerald-400\\/30")).toBeVisible();
     expect(ops.writes).toBe(1);
@@ -74,7 +74,7 @@ for (const kind of ["offer", "proforma"] as const) {
     const ops = await mock(page, kind, "fr");
     ops.lost = true;
     await page.goto(path(kind));
-    await page.locator("main input").fill("Demo");
+    await page.locator("main input:not([type=file])").fill("Demo");
     await page.locator("main button[type=submit]").click();
     await expect(page.locator("main")).toContainText("déjà");
     expect(ops.writes).toBe(1);
@@ -84,12 +84,12 @@ for (const kind of ["offer", "proforma"] as const) {
   test(kind + " a delayed decision cannot confirm a different document", async ({ page }) => {
     const ops = await mock(page, kind, "fr");
     await page.goto(path(kind));
-    await page.locator("main input").fill("Demo");
+    await page.locator("main input:not([type=file])").fill("Demo");
     await page.locator("main button[type=submit]").click();
     await expect.poll(() => ops.writes).toBe(1);
     await page.evaluate(url => history.pushState({}, "", url), path(kind, "fr", "b".repeat(64)));
     await expect(page.locator("main")).toContainText("TEST002");
-    await expect(page.locator("main input")).toHaveValue("");
+    await expect(page.locator("main input:not([type=file])")).toHaveValue("");
     await expect(page.locator("main")).not.toContainText("TEST001");
   });
 

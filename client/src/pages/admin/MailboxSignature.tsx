@@ -147,7 +147,7 @@ export function MailboxSignatureEditor({ controller, id, open, address, disabled
   }
 
   return <section id={id} hidden={!open} aria-labelledby={id + "-title"}
-    className="mb-4 rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5"
+    className="mb-4 min-w-0 max-w-full rounded-xl border border-paper/15 bg-steel p-4 text-paper sm:p-5"
     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); close(); } }}>
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
@@ -200,7 +200,7 @@ export function MailboxSignatureForDraft({ selected, snapshot, current, bodyToSe
   const copy = signatureCopy[locale];
   const [title] = copy;
   const [include, latest, preview, off, on] = copy.slice(19);
-  return <section className="rounded-lg border border-paper/15 px-3 py-2">
+  return <section className="min-w-0 max-w-full rounded-lg border border-paper/15 px-3 py-2">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={selected} disabled={!snapshot && !current} onChange={event => toggle(event.currentTarget.checked)} />
@@ -213,7 +213,7 @@ export function MailboxSignatureForDraft({ selected, snapshot, current, bodyToSe
     {selected && snapshot && <div dir="auto" className={textPanel}>{snapshot}</div>}
     <details className="mt-2">
       <summary className="cursor-pointer text-sm text-brand-soft">{preview}</summary>
-      <div dir="auto" className={textPanel+" mt-2 max-h-72 overflow-auto"}>{bodyToSend || "—"}</div>
+      <div dir="auto" className={textPanel+" mt-2 max-h-72 overflow-y-auto overflow-x-hidden"}>{bodyToSend || "—"}</div>
     </details>
   </section>;
 }

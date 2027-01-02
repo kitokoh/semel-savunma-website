@@ -45,6 +45,8 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { StatusPill } from "@/components/ui-kit";
 import { Brand } from "@/components/SiteHeader";
 import { GlobalProductSearch } from "@/components/GlobalProductSearch";
+import { EvDashboardSearch, EvIndicatorStrip, EvMailStatusPanel, EvReviewAction, type EvIndicator } from "./EvDashboardPanels";
+import { evCount } from "./ev-dashboard-copy";
 import type { Locale, TranslationKey } from "@/i18n/dictionary";
 import { getAdminLabelOverride, type AdminLabelOverrides } from "@shared/admin-interface-labels";
 import { cn } from "@/lib/utils";
@@ -280,6 +282,105 @@ export function AdminNav({ onNavigate, overrides }: { onNavigate?: () => void; o
   );
 }
 
+/** Adresse réellement ouverte par un onglet de section (Hero est l'entrée du contenu). */
+function sectionTabHref(item: NavItem) {
+  return item.href === "/admin/contenu" ? "/admin/contenu?tab=hero" : item.href;
+}
+
+/**
+ * Sélecteur compact des onglets de la section active, pour les écrans étroits
+ * où la rangée d'onglets du bandeau ne tient pas. La section active reste
+ * lisible dans le bouton ; le menu déroulant est le seul autre chemin.
+ */
+export function AdminSectionSelect({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
+  const { t } = useI18n();
+  const [location] = useLocation();
+  const currentLabel = (key: TranslationKey) => getAdminLabelOverride(overrides, key) ?? t(key);
+  const group = currentSection(location);
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const close = (restoreFocus = false) => {
+    setOpen(false);
+    if (restoreFocus) trigger.current?.focus();
+  };
+  useEffect(() => { setOpen(false); }, [location]);
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: globalThis.MouseEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+  if (!group || !hasSectionTabs(group)) return null;
+  const active = group.items.find((item) => isAdminPageActive(location, item.href)) ?? group.items[0]!;
+  const ActiveIcon = active.icon;
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+      return;
+    }
+    if (!open || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+    const items = Array.from(wrapper.current?.querySelectorAll<HTMLElement>("[data-admin-section-item]") ?? []);
+    if (items.length === 0) return;
+    event.preventDefault();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === "ArrowDown"
+      ? (at < 0 || at === items.length - 1 ? 0 : at + 1)
+      : (at <= 0 ? items.length - 1 : at - 1);
+    items[next]?.focus();
+  };
+  return (
+    <div ref={wrapper} data-admin-section-select="true" className="relative min-w-0 lg:hidden" onKeyDown={onKeyDown}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        aria-label={`${currentLabel(group.key)} — ${currentLabel(active.key)}`}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-start text-xs font-semibold leading-snug text-[#152541] transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        <ActiveIcon className="size-4 shrink-0 text-brand" strokeWidth={1.8} aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">{currentLabel(active.key)}</span>
+        <ChevronRight className={cn("size-4 shrink-0 text-slate-500 transition-transform", open ? "-rotate-90 rtl:rotate-90" : "rotate-90 rtl:rotate-180")} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul id={listId} role="menu" aria-label={currentLabel(group.key)} data-admin-section-menu="true"
+          className="absolute start-0 top-full z-40 mt-1 w-[min(18rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg shadow-slate-900/10">
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const selected = item.href === active.href;
+            return (
+              <li key={item.href} role="none">
+                <Link href={sectionTabHref(item)} role="menuitem" data-admin-section-item="true"
+                  aria-current={selected ? "page" : undefined}
+                  onClick={(event) => {
+                    if (!isAdminNavSelection(event)) return;
+                    close();
+                    onNavigate?.();
+                  }}
+                  className={cn(
+                    "flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium leading-snug focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                    selected ? "bg-brand/10 font-semibold text-[#152541]" : "text-slate-600 hover:bg-slate-50 hover:text-[#152541]",
+                  )}>
+                  <Icon className={cn("size-4 shrink-0", selected ? "text-brand" : "text-slate-400")} strokeWidth={1.8} aria-hidden="true" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{currentLabel(item.key)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Only the current workspace is visible. The links don't mount the other pages. */
 export function AdminTopNav({ onNavigate, overrides }: { onNavigate?: () => void; overrides?: AdminLabelOverrides }) {
   const { t } = useI18n();
@@ -297,33 +398,36 @@ export function AdminTopNav({ onNavigate, overrides }: { onNavigate?: () => void
   }, [location]);
   if (!group || !hasSectionTabs(group)) return null;
   return (
-    <nav ref={nav} aria-label={currentLabel(group.key)} data-admin-top-nav="true" className="flex min-w-0 items-center overflow-x-auto">
-      <ul className="flex min-w-max items-center gap-1 lg:gap-1.5">
-        {group.items.map((item) => {
-          const Icon = item.icon;
-          const active = isAdminPageActive(location, item.href);
-          const href = item.href === "/admin/contenu" ? "/admin/contenu?tab=hero" : item.href;
-          return (
-            <li key={item.href}>
-              <Link href={href}
-                aria-current={active ? "page" : undefined}
-                onClick={onNavigate ? (event) => {
-                  if (isAdminNavSelection(event)) onNavigate();
-                } : undefined}
-                className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium leading-snug transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand lg:min-h-10",
-                  active
-                    ? "border-brand/40 bg-brand/10 font-semibold text-[#152541]"
-                    : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-[#152541]",
-                )}>
-                <Icon className={cn("size-4 shrink-0", active ? "text-brand" : "text-slate-400")} strokeWidth={1.8} aria-hidden="true" />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{currentLabel(item.key)}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <>
+      <AdminSectionSelect onNavigate={onNavigate} overrides={overrides} />
+      <nav ref={nav} aria-label={currentLabel(group.key)} data-admin-top-nav="true"
+        className="hidden min-w-0 items-center overflow-x-auto lg:flex">
+        <ul className="flex min-w-max items-center gap-1 lg:gap-1.5">
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const active = isAdminPageActive(location, item.href);
+            return (
+              <li key={item.href}>
+                <Link href={sectionTabHref(item)}
+                  aria-current={active ? "page" : undefined}
+                  onClick={onNavigate ? (event) => {
+                    if (isAdminNavSelection(event)) onNavigate();
+                  } : undefined}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium leading-snug transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand lg:min-h-10",
+                    active
+                      ? "border-brand/40 bg-brand/10 font-semibold text-[#152541]"
+                      : "border-transparent text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-[#152541]",
+                  )}>
+                  <Icon className={cn("size-4 shrink-0", active ? "text-brand" : "text-slate-400")} strokeWidth={1.8} aria-hidden="true" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{currentLabel(item.key)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
   );
 }
 
@@ -362,8 +466,10 @@ export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = f
     enabled: showAdminNav, retry: false, staleTime: 30_000,
   });
   const overrides = showAdminNav ? adminLabels.data?.overrides : undefined;
-  const topNav = showAdminNav && !headerNav && hasSectionTabs(currentSection(location))
-    ? <AdminTopNav overrides={overrides} /> : undefined;
+  // Une seule rangée dans le bandeau : soit les onglets de la section, soit
+  // la navigation d'espace fournie par la page (Communication), jamais les deux.
+  const sectionTabs = showAdminNav && !headerNav && hasSectionTabs(currentSection(location));
+  const topNav = sectionTabs ? <AdminTopNav overrides={overrides} /> : undefined;
   const activePage = ALL_NAV.find((item) => isAdminPageActive(location, item.href));
   const titleKey = activePage?.key ?? "adm.dashboard";
   const pageTitle = getAdminLabelOverride(overrides, titleKey) ?? t(titleKey);
@@ -523,9 +629,11 @@ export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = f
             bandeau DK fournit cet emplacement. Sans emplacement, la page garde sa
             propre barre d'onglets dans le contenu. */}
         {(topNav || headerNav) && <div data-admin-header-nav="true"
-          className="flex flex-col gap-1 border-b border-slate-200/80 bg-white/95 px-3 py-1.5 backdrop-blur-xl sm:px-6 lg:flex-row lg:items-center lg:gap-3 lg:px-8">
-          {topNav}
-          {headerNav && <div className="min-w-0">{headerNav}</div>}
+          className="flex min-w-0 items-center gap-2 border-b border-slate-200/80 bg-white/95 px-3 py-1.5 backdrop-blur-xl sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            {topNav}
+            {headerNav && <div className="min-w-0 flex-1">{headerNav}</div>}
+          </div>
         </div>}
 
         <div className="mx-auto max-w-[1700px] px-3 py-3 sm:px-5 lg:px-8 lg:py-5">
@@ -554,7 +662,7 @@ export function AdminShell({ children, readOnlyNotice = true, lightWorkspace = f
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            {topNav && <div className="border-b border-white/[0.08] bg-white px-3 py-2">
+            {sectionTabs && <div className="border-b border-white/[0.08] bg-white px-3 py-2">
               <AdminTopNav overrides={overrides} onNavigate={() => closeMobileNav(false)} />
             </div>}
             <AdminNav overrides={overrides} onNavigate={() => closeMobileNav(false)} />
@@ -604,7 +712,7 @@ export default function AdminDashboard() {
   const stats = trpc.admin.stats.useQuery();
   const quotes = trpc.quotes.adminList.useQuery({});
   const orders = trpc.admin.orders.useQuery({});
-  const delivery = trpc.quotes.deliveryStatus.useQuery();
+  // L'état du courrier n'est plus lu ici : le panneau replié le demande à l'ouverture.
   const latestRelease = trpc.admin.releaseStatus.useQuery(undefined, {
     staleTime: 5 * 60_000,
     retry: false,
@@ -624,64 +732,47 @@ export default function AdminDashboard() {
   const needsAction = toAnswer + toReview;
   const failed = stats.isError || orders.isError || quotes.isError;
 
-  // Chaque indicateur porte son état : un chargement qui échoue n'affiche jamais 0.
-  const cards = [
+  // Quatre indicateurs compacts : chacun porte son état, un chargement qui
+  // échoue n'affiche jamais 0 (voir evCount).
+  const cards: EvIndicator[] = [
     {
-      n: toAnswer,
-      l: "adm.newQuotes" as const,
+      key: "adm.newQuotes",
+      label: t("adm.newQuotes"),
+      count: evCount({ loading: stats.isLoading, error: stats.isError, value: toAnswer }),
       href: "/admin/talepler",
       accent: toAnswer > 0,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
     {
-      n: toReview,
-      l: "adm.ordersToReview" as const,
+      key: "adm.ordersToReview",
+      label: t("adm.ordersToReview"),
+      count: evCount({ loading: stats.isLoading, error: stats.isError, value: toReview }),
       href: "/admin/siparisler",
       accent: toReview > 0,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
     {
-      n: openOrders,
-      l: "adm.openOrders" as const,
+      key: "adm.openOrders",
+      label: t("adm.openOrders"),
+      count: evCount({ loading: stats.isLoading, error: stats.isError, value: openOrders }),
       href: "/admin/siparisler",
       accent: false,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
     {
-      n: q ? q.new + q.read + q.quoted + q.closed : 0,
-      l: "adm.totalQuotes" as const,
+      key: "adm.totalQuotes",
+      label: t("adm.totalQuotes"),
+      count: evCount({
+        loading: stats.isLoading,
+        error: stats.isError,
+        value: q ? q.new + q.read + q.quoted + q.closed : 0,
+      }),
       href: "/admin/talepler",
       accent: false,
-      loading: stats.isLoading,
-      error: stats.isError,
     },
   ];
 
   return (
     <AdminShell>
-      {/* Configuration e-mail — dit la vérité sur l'acheminement des notifications. */}
-      <div
-        className={cn(
-          "mb-5 border px-4 py-3 text-sm",
-          delivery.isError
-            ? "border-paper/20 bg-paper/5 text-paper/60"
-            : delivery.data?.configured
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
-              : "border-brand/40 bg-brand/10 text-brand-soft",
-        )}
-      >
-        <b className="font-mono text-[0.625rem] uppercase tracking-[0.12em]">{t("adm.emailConfigTitle")}</b>
-        <p className="mt-1 text-xs leading-relaxed">
-          {delivery.isError
-            ? t("adm.error")
-            : delivery.data?.configured
-              ? `${t("adm.emailConfigOn")} ${delivery.data.recipient}`
-              : t("adm.emailConfigVdsOff")}
-        </p>
-      </div>
+      {/* Recherche en tête du tableau de bord. */}
+      <EvDashboardSearch locale={locale} />
 
       {/* Prochaine action : une seule ligne, la plus utile. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-paper/15 bg-steel px-4 py-3">
@@ -716,29 +807,21 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <GlobalProductSearch variant="panel" className="mb-5" />
+      <GlobalProductSearch variant="panel" className="mb-4" />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {cards.map((s) => (
-          <Link
-            key={s.l}
-            href={s.href}
-            className={cn("group relative overflow-hidden rounded-xl border border-white/[0.09] bg-white/[0.035] px-5 py-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.07]", s.accent && "border-brand/30 bg-brand/10")}
-          >
-            {s.accent && <span className="absolute inset-y-0 start-0 w-0.5 bg-brand" aria-hidden="true" />}
-            <b className="block font-display text-3xl font-semibold text-paper">
-              {s.error ? (
-                <span className="text-base font-normal text-paper/40">{t("adm.error")}</span>
-              ) : s.loading ? (
-                <span className="inline-block h-6 w-10 animate-pulse bg-paper/15" aria-hidden="true" />
-              ) : (
-                s.n
-              )}
-            </b>
-            <span className="mt-1 block text-[0.625rem] uppercase tracking-[0.1em] text-paper/45">{t(s.l)}</span>
-          </Link>
-        ))}
-      </div>
+      {/* Quatre indicateurs compacts, puis la cinquième action Examiner. */}
+      <EvIndicatorStrip locale={locale} items={cards} />
+
+      <EvReviewAction
+        locale={locale}
+        statsLoading={stats.isLoading}
+        statsError={stats.isError}
+        newQuotes={toAnswer}
+        submittedOrders={toReview}
+      />
+
+      {/* État du courrier : replié, demandé à l'ouverture seulement. */}
+      <EvMailStatusPanel locale={locale} />
 
       {/* Rappel : une demande n'est pas une commande. */}
       <p className="mt-3 text-xs leading-relaxed text-paper/40">{t("adm.quoteVsOrder")}</p>

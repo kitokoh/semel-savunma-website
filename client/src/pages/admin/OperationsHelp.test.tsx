@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Router } from "wouter";
 import { LOCALES, type Locale } from "@/i18n/dictionary";
 import OperationsHelp from "./OperationsHelp";
+import { OPERATIONS_FOCUS, OPERATIONS_STEPS, OPERATIONS_STEP_LABELS, operationsFocus } from "./operations-focus";
 import {
   OPERATIONS_SCREENS,
   browserOperationsStorage,
@@ -70,6 +71,8 @@ test("les quatre écrans disent leur différence en une phrase, en six langues",
       const copy = screen.copy[locale];
       expect(copy.helpAction.trim()).toBeTruthy();
       expect(copy.source.trim()).toBeTruthy();
+      // Action prioritaire locale, non vide dans chaque langue.
+      expect(screen.first[locale].trim()).toBeTruthy();
       expect(copy.entryHint.trim()).toBeTruthy();
       expect(copy.helpTitle.trim()).toBeTruthy();
       expect(copy.hide).not.toBe(copy.show);
@@ -91,8 +94,11 @@ test("chaque écran porte son aide, son lien direct et son bouton, dans les six 
       const html = renderHelp(screen.id);
       const copy = screen.copy[locale];
       expect(html).toContain(copy.helpTitle);
-      expect(html).toContain(copy.helpAction);
-      expect(html).toContain(copy.source);
+      // L'aide dépliée porte la phrase courte, l'origine et le parcours en cinq étapes.
+      const focus = operationsFocus(screen.id, locale);
+      expect(html).toContain(focus.what);
+      expect(html).toContain(focus.where);
+      expect(html).toContain(screen.first[locale]);
       expect(html).toContain(copy.hide);
       // Le lien direct mène à l'écran décrit, une seule fois.
       expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual([screen.href]);
@@ -100,7 +106,7 @@ test("chaque écran porte son aide, son lien direct et son bouton, dans les six 
       expect(html).toMatch(/<button type="button"[^>]*aria-expanded="true"[^>]*aria-controls="([^"]+)"/);
       const panelId = html.match(/aria-controls="([^"]+)"/)![1];
       expect(html).toContain(`<div id="${panelId}"`);
-      expect(html).toContain(copy.helpAction);
+      expect(html).toContain(focus.what);
       // Le rappel « aide masquée » existe dans le document mais reste inerte
       // tant que l'aide est affichée : l'état se lit sur l'attribut `hidden`,
       // pas sur la présence de la chaîne.
@@ -119,8 +125,11 @@ test("masquée, l’aide se replie mais le bouton et le lien restent accessibles
   expect(html).toContain(copy.show);
   expect(html).toContain(copy.hiddenNotice);
   // Le panneau reste dans le document, replié : on le retrouve sans recharger.
-  expect(html).toContain(copy.helpAction);
-  expect(html).toContain(copy.source);
+  const focus = operationsFocus("quotes", "fr");
+  expect(html).toContain(focus.what);
+  expect(html).toContain(focus.where);
+  // L'action prioritaire reste lue même aide repliée.
+  expect(html).toContain(operationsScreen("quotes").first.fr);
   expect([...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/admin/talepler"]);
 });
 
@@ -156,6 +165,74 @@ test("un stockage refusé ou absent ne casse pas l’aide : elle reste visible",
   expect(readOperationsHelpHidden(undefined, "fixture-office", "quotes")).toBe(false);
   vi.stubGlobal("window", { get localStorage() { throw new Error("mode privé"); } });
   expect(browserOperationsStorage()).toBeNull();
+});
+
+test("l’aide courte donne le parcours en cinq étapes et l’action prioritaire, en six langues", () => {
+  for (const locale of LOCALES) {
+    // Libellés d’étape présents et distincts dans chaque langue.
+    const labels = OPERATIONS_STEPS.map((step) => OPERATIONS_STEP_LABELS[locale][step]);
+    expect(new Set(labels).size).toBe(OPERATIONS_STEPS.length);
+    for (const label of labels) expect(label.trim()).toBeTruthy();
+
+    for (const screen of OPERATIONS_SCREENS) {
+      const focus = OPERATIONS_FOCUS[screen.id][locale];
+      // Une phrase par étape, propre à l’écran : aucune étape vide ni recopiée d’un autre onglet.
+      for (const step of OPERATIONS_STEPS) {
+        expect(focus.steps[step].trim()).toBeTruthy();
+        expect(focus.steps[step]).toMatch(/[.։।]$/u);
+        for (const other of OPERATIONS_SCREENS) {
+          if (other.id !== screen.id) expect(focus.steps[step]).not.toBe(OPERATIONS_FOCUS[other.id][locale].steps[step]);
+        }
+      }
+      // La ligne d’action prioritaire est la même dans l’aide et dans le dictionnaire local.
+      expect(focus.first).toBe(screen.first[locale]);
+      // Rendu déplié : les cinq étapes sont dans le document, dans l’ordre.
+      state.locale = locale;
+      const html = renderHelp(screen.id);
+      let cursor = -1;
+      for (const step of OPERATIONS_STEPS) {
+        const at = html.indexOf(focus.steps[step]);
+        expect(at).toBeGreaterThan(cursor);
+        cursor = at;
+      }
+      expect(html).toContain('<ol');
+    }
+  }
+});
+
+test("les avertissements bloquants des écrans de commandes et de devis sont conservés", () => {
+  const flow = readFileSyncSafe("./AdminCommercialFlow.tsx");
+  const quotes = readFileSyncSafe("./AdminQuotes.tsx");
+  const customer = readFileSyncSafe("./AdminCustomerOrders.tsx");
+  const orders = readFileSyncSafe("./AdminOrders.tsx");
+  // Tarif manquant : blocage de validation et d’envoi, toujours annoncé.
+  expect(flow).toContain('role="alert"');
+  expect(flow).toContain("warning.blocked");
+  expect(flow).toContain("warning.missing(missingPriceLines)");
+  expect(flow).toContain("draftPriceGap.length > 0");
+  // Devis : lignes multiples et prix manquant bloquent l’envoi, texte d’avertissement conservé.
+  expect(quotes).toContain('summary.lines.length > 1');
+  expect(quotes).toContain('t("adm.priceMissing")');
+  expect(quotes).toContain('mail[9]');
+  // Commandes du portail : avertissements d’import, SMTP et e-Fatura conservés.
+  expect(customer).toContain("importWarnings.length > 0");
+  expect(customer).toContain("smtpOff");
+  expect(customer).toContain("efatura.isSuccess && !efatura.data.configured");
+  // Commandes internes : statuts suivants et retour d’erreur conservés.
+  expect(orders).toContain("NEXT_STATUSES");
+  expect(orders).toContain("feedback.ok");
+});
+
+test("le long bandeau de devis est remplacé par l’aide courte, sans clé globale ajoutée", () => {
+  const quotes = readFileSyncSafe("./AdminQuotes.tsx");
+  // Le paragraphe explicatif séparé n’est plus rendu sur l’écran des devis.
+  expect(quotes).not.toContain('{t("adm.quoteVsOrder")}');
+  expect(quotes).toContain('<OperationsHelp id="quotes" />');
+  // Le dictionnaire local vit dans le module d’aide, pas dans les traductions globales.
+  const focus = readFileSyncSafe("./operations-focus.ts");
+  expect(focus).toContain("OPERATIONS_FOCUS");
+  const dict = readFileSyncSafe("../../i18n/dictionary.ts");
+  expect(dict).not.toContain("operationsFocus");
 });
 
 test("chaque écran d’opérations a sa route, son libellé de menu existant et son aide branchée", () => {

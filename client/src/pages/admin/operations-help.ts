@@ -33,6 +33,11 @@ export type OperationsScreen = {
   href: string;
   /** Clé de traduction du libellé de menu existant (le menu reste à DK). */
   labelKey: "adm.quotes" | "adm.commercialFlow" | "adm.customerOrders" | "adm.orders";
+  /**
+   * Action prioritaire de l'onglet, dite sans déplier l'aide. Locale à ce
+   * module : aucune clé globale de traduction n'est ajoutée.
+   */
+  first: Record<Locale, string>;
   copy: Record<Locale, OperationsCopy>;
 };
 
@@ -46,6 +51,14 @@ export const OPERATIONS_SCREENS: readonly OperationsScreen[] = [
     id: "quotes",
     href: "/admin/talepler",
     labelKey: "adm.quotes",
+    first: {
+      fr: "À faire d’abord : ouvrir la demande, puis envoyer le devis chiffré.",
+      tr: "Önce bunu yapın: talebi açın, ardından fiyatlandırılmış teklifi gönderin.",
+      en: "Do this first: open the request, then send the priced quotation.",
+      ar: "ابدأ بهذا: افتح الطلب ثم أرسل عرض السعر محدّد الثمن.",
+      ru: "Сначала это: откройте запрос, затем отправьте предложение с ценой.",
+      uk: "Спочатку це: відкрийте запит, потім надішліть пропозицію з ціною.",
+    },
     copy: {
       fr: {
         helpTitle: "Demandes de devis",
@@ -107,6 +120,14 @@ export const OPERATIONS_SCREENS: readonly OperationsScreen[] = [
     id: "flow",
     href: "/admin/parcours-commercial",
     labelKey: "adm.commercialFlow",
+    first: {
+      fr: "À faire d’abord : ouvrir un dossier, puis renseigner et enregistrer les prix.",
+      tr: "Önce bunu yapın: bir dosya açın, ardından fiyatları girip kaydedin.",
+      en: "Do this first: open a file, then enter and save the prices.",
+      ar: "ابدأ بهذا: افتح ملفًا ثم أدخل الأسعار واحفظها.",
+      ru: "Сначала это: откройте дело, затем укажите и сохраните цены.",
+      uk: "Спочатку це: відкрийте справу, потім вкажіть і збережіть ціни.",
+    },
     copy: {
       fr: {
         helpTitle: "Offres et suivi",
@@ -168,6 +189,14 @@ export const OPERATIONS_SCREENS: readonly OperationsScreen[] = [
     id: "customerOrders",
     href: "/admin/commandes-clients",
     labelKey: "adm.customerOrders",
+    first: {
+      fr: "À faire d’abord : ouvrir une commande et suivre l’étape indiquée à son statut.",
+      tr: "Önce bunu yapın: bir sipariş açın ve durumunun gösterdiği adımı izleyin.",
+      en: "Do this first: open an order and follow the step shown by its status.",
+      ar: "ابدأ بهذا: افتح طلبًا واتبع الخطوة التي تظهرها حالته.",
+      ru: "Сначала это: откройте заказ и следуйте шагу, который показывает его статус.",
+      uk: "Спочатку це: відкрийте замовлення й дотримуйтесь кроку, який показує його статус.",
+    },
     copy: {
       fr: {
         helpTitle: "Commandes du portail",
@@ -229,6 +258,14 @@ export const OPERATIONS_SCREENS: readonly OperationsScreen[] = [
     id: "internalOrders",
     href: "/admin/siparisler",
     labelKey: "adm.orders",
+    first: {
+      fr: "À faire d’abord : ouvrir une commande et changer son statut vers l’étape suivante.",
+      tr: "Önce bunu yapın: bir sipariş açın ve durumunu sonraki adıma ilerletin.",
+      en: "Do this first: open an order and move its status to the next step.",
+      ar: "ابدأ بهذا: افتح طلبًا وانقل حالته إلى الخطوة التالية.",
+      ru: "Сначала это: откройте заказ и переведите его статус на следующий шаг.",
+      uk: "Спочатку це: відкрийте замовлення й переведіть його статус на наступний крок.",
+    },
     copy: {
       fr: {
         helpTitle: "Commandes saisies en interne",

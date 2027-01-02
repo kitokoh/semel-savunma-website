@@ -70,6 +70,12 @@ export function checkDefenseNsn(value: string): DefenseNsnCheck {
   return nsn ? { state: "valid", nsn } : { state: "invalid" };
 }
 
+/** Exemple fictif de démonstration : aucun envoi, aucune écriture, aucune décision. */
+export const DEFENSE_PARTS_DEMO = {
+  requested: "0000-00-000-0123",
+  found: "0000000000123",
+} as const;
+
 /** Groupes NSN/FSC du catalogue : la qualification reste manuelle. */
 export const DEFENSE_PARTS_HINTS = "NSN 2530-01-412-7788 · FSC 2530 · FSC 5945 · CPV 35000000" as const;
 

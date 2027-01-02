@@ -150,7 +150,11 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   const read = trpc.mailbox.read.useQuery({account,folder,id},
     {enabled:!contacts && view==="reader" && !!selected && !selected.logOnly,retry:false,gcTime:0});
   const [filter, setFilter] = useState("");
-  const [signatureOpen, setSignatureOpen] = useState(false);
+  // L’éditeur ouvert appartient à une seule identité : changer de boîte ou
+  // revenir à la liste le referme, l’autre boîte n’hérite jamais d’un panneau ouvert.
+  const [signatureOpenFor, setSignatureOpenFor] = useState<{ account: Account; open: boolean }>({ account: "info", open: false });
+  const signatureOpen = signatureOpenFor.open && signatureOpenFor.account === account;
+  const setSignatureOpen = (open: boolean) => setSignatureOpenFor({ account, open });
   const signatureId = useId();
   const signatureTrigger = useRef<HTMLButtonElement>(null);
   const signatureOpener = useRef<HTMLButtonElement>(null);
@@ -163,6 +167,8 @@ function MailboxOffice({ owner, embedded }: { owner: string | undefined; embedde
   function closeSignature() {
     setSignatureOpen(false);
     const opener = signatureOpener.current;
+    // Le déclencheur vit dans le composeur ; une fois celui-ci parti (changement
+    // de boîte, retour à la liste), le focus revient au bouton de la barre d’outils.
     if (opener?.isConnected) opener.focus();
     else signatureTrigger.current?.focus();
   }

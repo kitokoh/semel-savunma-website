@@ -186,12 +186,12 @@ test("Cartes de plateformes : survol et focus animent, le clic ouvre la catégor
   await stubSite(page, { mode: "classic" });
   await page.goto("/fr");
 
-  const cards = page.locator('main a[href^="/urunler?kategori="]');
+  const cards = page.locator('main a[href*="/urunler?kategori="]:has(h3)');
   await expect(cards).toHaveCount(6);
 
   // Chaque carte pointe vers sa propre clé de catalogue.
   for (const platform of PLATFORMS) {
-    const card = page.locator(`main a[href="/urunler?kategori=${platform.slug}"]`).first();
+    const card = page.locator(`main a[href$="/urunler?kategori=${platform.slug}"]:has(h3)`).first();
     await expect(card).toBeVisible();
     await expect(card).toContainText(platform.name);
     await expect(card.locator("img")).toHaveAttribute("src", platform.image);
@@ -213,8 +213,14 @@ test("Cartes de plateformes : survol et focus animent, le clic ouvre la catégor
   await expect.poll(async () => Number(await image.evaluate((img) => getComputedStyle(img).opacity))).toBeGreaterThan(
     Number(rest.opacity) + 0.1,
   );
-  const hovered = await image.evaluate((img) => getComputedStyle(img).transform);
-  expect(hovered).not.toBe("none");
+  const hovered = await image.evaluate((img) => {
+    const s = getComputedStyle(img);
+    return { transform: s.transform, scale: s.scale };
+  });
+  const zoomed =
+    (hovered.transform !== "none" && !hovered.transform.includes("matrix(1, 0, 0, 1")) ||
+    (hovered.scale !== "none" && Number.parseFloat(hovered.scale) > 1);
+  expect(zoomed).toBe(true);
 
   // Focus clavier : même mise en avant, et un anneau visible.
   await page.mouse.move(0, 0);
@@ -234,6 +240,9 @@ test("Cartes de plateformes : survol et focus animent, le clic ouvre la catégor
   expect(new URL(page.url()).searchParams.get("kategori")).toBe("m113-a1-a2-a3-m577-a2-m901");
 });
 
+test.describe("tactile", () => {
+  test.use({ hasTouch: true });
+
 test("Un seul toucher sur téléphone ouvre le catalogue ; aucune carte hors champ ne charge de modèle", async ({
   page,
 }) => {
@@ -250,19 +259,20 @@ test("Un seul toucher sur téléphone ouvre le catalogue ; aucune carte hors cha
   await page.goto("/fr");
 
   // Les cartes sont hors champ au chargement : rien ne doit être préchargé.
-  const cards = page.locator('main a[href^="/urunler?kategori="]');
+  const cards = page.locator('main a[href*="/urunler?kategori="]:has(h3)');
   await expect(cards).toHaveCount(6);
   expect(modelRequests).toEqual([]);
 
   // Un seul toucher : le catalogue s'ouvre sur la catégorie de la carte.
   // La carte choisie n'est pas une plateforme illustrée par l'explorateur :
   // aucun modèle 3D n'est chargé, ni avant ni après le toucher.
-  const card = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+  const card = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
   await card.scrollIntoViewIfNeeded();
   await expect(cards).toHaveCount(6);
   await card.tap();
   await expect(page).toHaveURL(/\/urunler\?kategori=hmmve$/);
   expect(modelRequests).toEqual([]);
+});
 });
 
 test("RTL arabe : le Hero et les cartes se lisent de droite à gauche", async ({ page }) => {
@@ -285,14 +295,15 @@ test("RTL arabe : le Hero et les cartes se lisent de droite à gauche", async ({
   expect(contrastOn(parseColor(heading.color), parseColor("rgb(9, 14, 22)"))).toBeGreaterThan(7);
 
   // Les cartes restent alignées à droite : le texte part du bord droit.
-  const card = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+  const card = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
   const align = await card.evaluate((el) => {
     const h = el.querySelector("h3")!;
     const rect = h.getBoundingClientRect();
     const box = el.getBoundingClientRect();
     return { textAlign: getComputedStyle(el).textAlign, fromRight: box.right - rect.right };
   });
-  expect(align.textAlign).toBe("right");
+  // `text-start` se résout en « right » visuellement en RTL ; le navigateur expose la valeur logique.
+  expect(["right", "start"]).toContain(align.textAlign);
   expect(align.fromRight).toBeLessThan(48);
 });
 
@@ -319,7 +330,7 @@ test("Réduction de mouvement : plus d'animation de scène ni de survol animé",
   expect(rise).toBe("none");
 
   // Le survol d'une carte ne déclenche plus de zoom ni de fondu.
-  const card = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+  const card = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
   const img = card.locator("img");
   await card.hover();
   await page.waitForTimeout(120);
@@ -336,7 +347,7 @@ test("Clavier : les cartes de plateformes sont atteignables et activables à la 
   await stubSite(page, { mode: "classic" });
   await page.goto("/fr");
 
-  const cards = page.locator('main a[href^="/urunler?kategori="]');
+  const cards = page.locator('main a[href*="/urunler?kategori="]:has(h3)');
   await expect(cards).toHaveCount(6);
 
   // On rejoint la grille au clavier : chaque carte reçoit le focus.

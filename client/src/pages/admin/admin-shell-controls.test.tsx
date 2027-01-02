@@ -314,11 +314,11 @@ test("le bandeau horizontal tient en 360 px (défilement) et en 1440 px (une lig
   // 360 px : la barre défile horizontalement au lieu de casser la mise en page.
   expect(html).toContain('overflow-x-auto');
   expect(html).toContain('min-w-max');
-  // 1440 px : la barre reste sur une seule ligne (flex-row) dans le bandeau.
+  // 1440 px : le bandeau porte ses onglets sur une seule ligne (flex items-center).
   const shell = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
   const band = shell.match(/<div data-admin-header-nav="true"[^>]*class="([^"]+)"/)?.[1] ?? "";
-  expect(band).toContain('lg:flex-row');
-  expect(band).toContain('lg:items-center');
+  expect(band).toContain('flex');
+  expect(band).toContain('items-center');
   // Les cibles tactiles restent à 44 px sur mobile (min-h-11), 40 px sur desktop.
   expect(html).toContain('min-h-11');
   expect(html).toContain('lg:min-h-10');
@@ -460,4 +460,33 @@ test("les anciennes adresses admin retirées du menu redirigent vers leur page",
     expect(adminLegacyRedirect("/admin/messages?tab=" + panel)).toBe("/admin/communication?tab=channels&panel=" + panel);
   }
   expect(adminLegacyRedirect("/admin/connexions")).toBe("/admin/integrations?tab=login");
+});
+
+test("le bandeau porte le menu de section et un sélecteur compact sur écran étroit", () => {
+  mock.location = "/admin/reglages";
+  const nav = renderToStaticMarkup(<AdminTopNav />);
+  // Sélecteur compact : bouton qui nomme la section et la page active, masqué au-delà de lg.
+  expect(nav).toContain('data-admin-section-select="true"');
+  expect(nav).toContain("relative min-w-0 lg:hidden");
+  const trigger = nav.match(/<button[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
+  expect(trigger).toContain('aria-haspopup="menu"');
+  expect(trigger).toContain(DICTIONARIES.fr["adm.navAdministration"]);
+  expect(trigger).toContain(DICTIONARIES.fr["adm.settings"]);
+  expect(trigger).toContain("min-h-11");
+  expect(trigger).toContain("focus-visible:outline-brand");
+  // Le menu déroulant reste fermé au rendu initial ; la rangée complète ne s'affiche qu'à partir de lg.
+  expect(nav).not.toContain('data-admin-section-menu="true"');
+  expect(nav).toContain('data-admin-top-nav="true"');
+  expect(nav).toContain("hidden min-w-0 items-center overflow-x-auto lg:flex");
+  // Menu fermé : seule la rangée complète marque la page courante.
+  expect(nav.match(/aria-current="page"/g)).toHaveLength(1);
+  // Le bandeau ne porte qu'une rangée : la rangée d'onglets OU la navigation d'espace.
+  const shell = renderToStaticMarkup(<AdminShell>Fixture content</AdminShell>);
+  expect(shell.match(/data-admin-header-nav="true"/g)).toHaveLength(1);
+  expect(shell).toContain('data-admin-section-select="true"');
+  // Sur la communication, la rangée de section cède la place à la navigation d'espace.
+  mock.location = "/admin/communication";
+  const communication = renderToStaticMarkup(<AdminShell headerNav={<div>Mailbox tabs</div>}>Content</AdminShell>);
+  expect(communication).not.toContain('data-admin-section-select="true"');
+  expect(communication).toContain("Mailbox tabs");
 });

@@ -124,11 +124,17 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
         setState(() => busy = paging = false);
         return;
       }
+      // Ligne non conforme (null, objet inattendu) : ignorée, jamais d'erreur
+      // de conversion qui casserait la recherche en cours.
       final page = result
-          .map((r) => Map<String, dynamic>.from(r as Map))
+          .whereType<Map>()
+          .map((r) => Map<String, dynamic>.from(r))
           .toList();
       if (!more) rows.clear();
-      final known = rows.map((row) => row['id']).toSet();
+      final known = rows
+          .map((row) => row['id'])
+          .where((id) => id != null)
+          .toSet();
       final before = rows.length;
       for (final row in page) {
         if (row['id'] == null || known.add(row['id'])) rows.add(row);
@@ -193,6 +199,7 @@ class _StockBalancesScreenState extends State<StockBalancesScreen> {
       });
     }
     final stale = dataOwner != null && !_sameAccount;
+    // Écran étroit (360 px) : les textes longs ne doivent jamais déborder.
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -350,6 +357,7 @@ const _incompleteLabels = {
   'en': 'Incomplete list',
   'tr': 'Liste eksik',
   'uk': 'Неповний список',
+  'ar': 'قائمة غير مكتملة',
 };
 
 const _resumeLabels = {
@@ -357,6 +365,7 @@ const _resumeLabels = {
   'en': 'Resume',
   'tr': 'Devam et',
   'uk': 'Продовжити',
+  'ar': 'متابعة',
 };
 
 /// Bannière d'état incomplet : la suite du chargement a échoué.
@@ -469,8 +478,9 @@ String _productName(Map<String, dynamic> p, String locale) {
     'tr': p['name'],
     'en': p['nameEn'],
     'uk': p['nameUk'],
+    'ar': p['nameAr'],
   };
-  for (final key in [locale, 'fr', 'tr', 'en', 'uk']) {
+  for (final key in [locale, 'fr', 'tr', 'en', 'uk', 'ar']) {
     final value = values[key]?.toString().trim();
     if (value != null && value.isNotEmpty) return value;
   }
@@ -567,13 +577,18 @@ void _showBalanceDetails(
   );
 }
 
-String _localizedProductText(Map<String, dynamic> product, String locale) =>
-    (product['spec${locale[0].toUpperCase()}${locale.substring(1)}'] ??
-            product['specEn'] ??
-            product['specTr'] ??
-            product['specFr'] ??
-            '')
-        .toString();
+String _localizedProductText(Map<String, dynamic> product, String locale) {
+  // Locale vide ou inattendue : ne jamais lever pendant le rendu.
+  final suffix = locale.isEmpty
+      ? ''
+      : '${locale[0].toUpperCase()}${locale.substring(1)}';
+  return (product['spec$suffix'] ??
+          product['specEn'] ??
+          product['specTr'] ??
+          product['specFr'] ??
+          '')
+      .toString();
+}
 
 Widget _detailLine(String label, Object? value) {
   final text = value?.toString().trim() ?? '';
@@ -585,7 +600,12 @@ Widget _detailLine(String label, Object? value) {
       children: [
         SizedBox(
           width: 116,
-          child: Text(label, style: const TextStyle(color: _muted, fontSize: 12)),
+          child: Text(
+            label,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _muted, fontSize: 12),
+          ),
         ),
         Expanded(
           child: Text(

@@ -22,6 +22,7 @@ import { uniformiserVisuel, VisuelError } from "./visuel-service";
 import { invalidateSitemapCache } from "./seo";
 import { emailDeliveryStatus, sendTestEmail } from "./services/email";
 import {
+  iosDestinationId,
   normalizeVerificationCode,
   safeGoogleReviewUrl,
   safeMobileStoreUrl,
@@ -163,13 +164,16 @@ export const cmsRouter = router({
     }));
   }),
 
-  publicSettings: publicProcedure.query(async () => {
+  publicSettings: publicProcedure.query(async ({ ctx }) => {
     const rows = await cms.listSettings();
     // Liste blanche : seuls les réglages destinés au public sont exposés.
     // Les codes de vérification SEO, délais commerciaux et paramètres mail
     // restent privés, même si un nouveau réglage est ajouté dans un autre groupe.
+    // Le lien iOS Stock reste réservé à l'administration.
+    const isAdmin = ctx.user?.role === "admin";
     return Object.fromEntries(
-      rows.filter((r) => PUBLIC_SETTING_GROUPS.has(r.group) || r.key === DISPLAY_KEY || r.key === HERO_SLOTS_KEY).map((r) =>
+      rows.filter((r) => (PUBLIC_SETTING_GROUPS.has(r.group) || r.key === DISPLAY_KEY || r.key === HERO_SLOTS_KEY) &&
+        (isAdmin || r.key !== "mobile.stockAppStoreUrl")).map((r) =>
         r.key === DISPLAY_KEY ? [r.key, JSON.stringify(parseDisplay(r.value))]
         : r.key === HERO_SLOTS_KEY ? [r.key, serializeSlots(parseSlots(r.value))]
         : [
@@ -313,10 +317,12 @@ export const cmsRouter = router({
     .input(z.object({ items: z.array(settingInput.safeExtend({
       key: z.enum([
         "seo.googleVerification", "seo.bingVerification", "reviews.googleUrl",
-        "mobile.playStoreUrl", "mobile.appStoreUrl",
+        "mobile.playStoreUrl", "mobile.appStoreUrl", "mobile.stockAppStoreUrl",
       ]),
-    })).min(1).max(5) }))
-    .mutation(({ ctx, input }) => {
+    })).min(1).max(6) }))
+    .mutation(async ({ ctx, input }) => {
+      const iosKeys = new Set(["mobile.appStoreUrl", "mobile.stockAppStoreUrl"]);
+      const iosUrls = new Map<string, string | null>();
       for (const item of input.items) {
         if (item.key === "reviews.googleUrl" && item.value && !safeGoogleReviewUrl(item.value)) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien d’avis doit pointer vers Google Maps en HTTPS." });
@@ -324,15 +330,28 @@ export const cmsRouter = router({
         if (item.key === "mobile.playStoreUrl" && item.value && !safeMobileStoreUrl(item.value, "play")) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien Google Play doit être une URL HTTPS play.google.com valide." });
         }
-        if (item.key === "mobile.appStoreUrl" && item.value && !safeMobileStoreUrl(item.value, "ios")) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien App Store doit être une URL HTTPS apps.apple.com valide." });
+        if (iosKeys.has(item.key)) {
+          const destination = iosDestinationId(item.value);
+          if (iosUrls.has(item.key) || (!destination && item.value.trim())) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien iOS doit être une URL HTTPS App Store ou TestFlight valide, propre à l’application." });
+          }
+          iosUrls.set(item.key, destination);
         }
         if (
-          !["reviews.googleUrl", "mobile.playStoreUrl", "mobile.appStoreUrl"].includes(item.key) &&
+          !["reviews.googleUrl", "mobile.playStoreUrl", "mobile.appStoreUrl", "mobile.stockAppStoreUrl"].includes(item.key) &&
           item.value && normalizeVerificationCode(item.value) === null
         ) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Le code de validation doit contenir 8 à 200 lettres, chiffres, tirets ou tirets bas." });
         }
+      }
+      if (iosUrls.size === 1) {
+        for (const row of await cms.listSettings()) {
+          if (iosKeys.has(row.key) && !iosUrls.has(row.key)) iosUrls.set(row.key, iosDestinationId(row.value));
+        }
+      }
+      const clientId = iosUrls.get("mobile.appStoreUrl");
+      if (clientId && clientId === iosUrls.get("mobile.stockAppStoreUrl")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Le lien iOS Client et le lien iOS Stock doivent être distincts." });
       }
       return cms.saveSettings(input.items.map((item) => ({ ...item, value: item.value.trim() })), actor(ctx));
     }),

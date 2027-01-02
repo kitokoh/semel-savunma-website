@@ -57,3 +57,39 @@ for (const [locale, approve, hold, width] of [
     expect(writes).toEqual([]);
   });
 }
+
+for (const [locale, guideShow, demoStart, width] of [
+  ["fr", "Afficher le guide", "Essayer avec un exemple fictif", 1440],
+  ["en", "Show the guide", "Try with a fictional example", 360],
+] as const) {
+  test("prospection prospects · " + locale + " · " + width + " px, guide et exemple fictif sans envoi", async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.addInitScript(language => localStorage.setItem("mes.locale", language), locale);
+    await page.context().addCookies([{
+      name: CONSENT_COOKIE, url: baseURL!,
+      value: encodeURIComponent(JSON.stringify({ version: CONSENT_VERSION, analytics: false, marketing: false, savedAt: Date.now() })),
+    }]);
+    const writes: string[] = [];
+    await page.route("**/*", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== baseURL) return route.abort();
+      if (!url.pathname.startsWith("/trpc/")) return request.method() === "GET" ? route.continue() : route.abort();
+      const batch = decodeURIComponent(url.pathname.slice(6)).split(",");
+      if (request.method() !== "GET") writes.push(...batch);
+      return route.fulfill({ json: batch.map(name => ({ result: { data: { json: name === "auth.me" ? admin : [] } } })) });
+    });
+    await page.goto("/admin/prospection");
+    const title = page.locator("#prospection-title");
+    await expect(title).toBeVisible();
+    await expect(title).toContainText(locale === "fr" ? "Prospection · prospects" : "Prospecting · prospects");
+    const guide = page.getByRole("button", { name: guideShow, exact: true });
+    await expect(guide).toBeVisible();
+    await guide.click();
+    await page.getByRole("button", { name: demoStart, exact: true }).click();
+    await expect(page.locator("pre")).toContainText("demo.acheteur@exemple.invalid");
+    await expect(page.locator("body")).not.toContainText("undefined");
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+    expect(writes).toEqual([]);
+  });
+}

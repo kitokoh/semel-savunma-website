@@ -110,6 +110,8 @@ class _StockScannerScreenState extends State<StockScannerScreen> {
           Text(
             _message(context, error),
             textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w700,
@@ -120,6 +122,8 @@ class _StockScannerScreenState extends State<StockScannerScreen> {
           Text(
             s['scannerPermissionHint'],
             textAlign: TextAlign.center,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white70, height: 1.4),
           ),
         ],
@@ -202,6 +206,8 @@ class _StockScannerScreenState extends State<StockScannerScreen> {
           child: Text(
             s['scannerHint'],
             textAlign: TextAlign.center,
+            maxLines: 5,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFF758197), height: 1.4),
           ),
         ),

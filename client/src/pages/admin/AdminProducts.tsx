@@ -16,6 +16,7 @@ import { downloadBase64File } from "@/lib/downloadXlsx";
 import { familyVisualKey } from "../../../../shared/catalogue-visuals";
 import type { ImageAuditStatus, SeoIssue } from "../../../../shared/catalogue-audit";
 import { canActivateProduct, catalogueCompleteness } from "../../../../shared/product-translations";
+import { catalogueAdminCopy } from "@/components/catalogue-admin-copy";
 
 type Draft = {
   code: string;
@@ -126,6 +127,7 @@ const cap = (l: Locale) => (l.charAt(0).toUpperCase() + l.slice(1)) as "Fr" | "E
 
 export default function AdminProducts() {
   const { t, locale } = useI18n();
+  const copy = catalogueAdminCopy(locale);
   const { user } = useAuth();
   // Seul un administrateur (le rôle que le routeur accepte) voit l'accès au
   // tarif dans le détail produit ; les autres rôles gardent la fiche seule.
@@ -143,7 +145,9 @@ export default function AdminProducts() {
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const pageSizeQuery = pageSize === 0 ? 6000 : pageSize;
+  // Liste bornée : 25 fiches au démarrage, jamais le catalogue entier.
+  const PAGE_SIZE_MAX = 100;
+  const pageSizeQuery = Math.min(PAGE_SIZE_MAX, Math.max(1, pageSize));
   // Langue dont le nom ou la description manque sur la fiche : « toutes les langues » par défaut.
   const [missing, setMissing] = useState<"" | Locale>("");
   const [missingField, setMissingField] = useState<"name" | "description">("name");
@@ -309,19 +313,25 @@ export default function AdminProducts() {
 
   return (
     <AdminShell>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-paper">{t("adm.productsTitle")}</h2>
-          <p className="mt-1 text-sm text-paper/50">{t("adm.productsSub")}</p>
-          <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
-            {t("adm.translationsCoverage")} · {stats.data ? localeCoverage(stats.data) : "…"}
-          </p>
-          <p className="mt-0.5 font-mono text-[0.6875rem] text-paper/40">
-            {t("adm.spec")} · {stats.data ? localeCoverage(stats.data.descriptions) : "…"}
-          </p>
-        </div>
-        <StudioButtons />
-        <div className="flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="min-w-0 font-display text-lg font-semibold text-paper sm:text-xl">{t("adm.productsTitle")}</h2>
+        <button
+          type="button"
+          onClick={() => {
+            setFiles([]);setEditing("new");
+            setDraft(EMPTY);
+            setMsg(null);
+          }}
+          className="btn btn--primary btn--sm"
+        >
+          {t("adm.newProduct")} <span className="arw">+</span>
+        </button>
+      </div>
+
+      <details className="mb-3 border border-paper/10 bg-ink/20 px-3 py-2 text-paper">
+        <summary className="cursor-pointer text-xs text-paper/60">{copy.more}</summary>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <StudioButtons />
           <button
             type="button"
             onClick={() => togglePanel("images")}
@@ -338,19 +348,15 @@ export default function AdminProducts() {
           >
             {t("adm.seoAudit")}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFiles([]);setEditing("new");
-              setDraft(EMPTY);
-              setMsg(null);
-            }}
-            className="btn btn--primary btn--sm"
-          >
-            {t("adm.newProduct")} <span className="arw">+</span>
-          </button>
         </div>
-      </div>
+        <p className="mt-2 max-w-3xl text-xs text-paper/50">{t("adm.productsSub")}</p>
+        <p className="mt-1 font-mono text-[0.6875rem] text-paper/45">
+          {t("adm.translationsCoverage")} · {stats.data ? localeCoverage(stats.data) : "…"}
+        </p>
+        <p className="mt-0.5 font-mono text-[0.6875rem] text-paper/40">
+          {t("adm.spec")} · {stats.data ? localeCoverage(stats.data.descriptions) : "…"}
+        </p>
+      </details>
 
       {msg && (
         <p
@@ -370,7 +376,10 @@ export default function AdminProducts() {
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           placeholder={t("adm.searchProducts")}
-          className="input max-w-sm border-paper/25 bg-ink/50 text-paper"
+          aria-label={t("adm.searchProducts")}
+          dir="auto"
+          autoComplete="off"
+          className="input min-w-0 flex-1 border-paper/25 bg-ink/50 text-paper sm:max-w-xs"
         />
         <select
           value={status}
@@ -456,9 +465,8 @@ export default function AdminProducts() {
           </label>
           <label className="flex items-center gap-2 text-xs text-paper/60">
             <span>{t("cat.pageSize")}</span>
-            <select aria-label={t("cat.pageSize")} value={pageSize === 0 ? "all" : pageSize} onChange={(event) => { setPageSize(event.target.value === "all" ? 0 : Number(event.target.value)); setPage(1); }} className="select w-auto border-paper/25 bg-ink/50 text-paper">
+            <select aria-label={t("cat.pageSize")} value={pageSize} onChange={(event) => { setPageSize(Math.min(PAGE_SIZE_MAX, Math.max(1, Number(event.target.value) || 25))); setPage(1); }} className="select w-auto border-paper/25 bg-ink/50 text-paper">
               {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-              <option value="all">{t("cat.all")}</option>
             </select>
           </label>
         </div>
@@ -679,7 +687,7 @@ export default function AdminProducts() {
                     </span>
                   </td>
                   <td className="max-w-[18rem]">
-                    <p className="truncate text-sm text-paper/85">{pickLocalized(p, "name", locale)}</p>
+                    <p className="truncate text-sm text-paper/85" dir="auto">{pickLocalized(p, "name", locale)}</p>
                     <p className="font-mono text-[0.625rem] text-paper/40" dir="ltr">
                       {p.nsn ?? "—"}
                     </p>
@@ -687,7 +695,7 @@ export default function AdminProducts() {
                   <td className="text-[0.6875rem] text-paper/60">{t(`cat.cat.${p.category}` as "cat.cat.mecanique")}</td>
                   <td className="text-[0.6875rem] text-paper/60">{p.platform}</td>
                   <td>
-                    <span className="flex gap-1.5">
+                    <span className="flex flex-wrap gap-1.5">
                       {LOCALES_ORDER.map((l) => {
                         const nameValue = p[`name${cap(l)}` as "nameFr"];
                         const specValue = p[`spec${cap(l)}` as "specFr"];
@@ -769,7 +777,7 @@ export default function AdminProducts() {
       {editing && (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
           <div className="absolute inset-0 bg-ink/70" onClick={() => !busy && setEditing(null)} aria-hidden="true" />
-          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-6 text-paper">
+          <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto border border-paper/20 bg-steel p-4 text-paper sm:p-6">
             <div className="mb-4 flex items-start justify-between gap-4">
               <h3 className="font-display text-xl font-semibold text-paper">
                 {editing === "new" ? t("adm.newProduct") : t("adm.editProduct")}
@@ -811,7 +819,7 @@ export default function AdminProducts() {
 
             {/* Nom et description, langue par langue */}
             <div className="mt-5 border border-paper/15 bg-ink/40">
-              <div className="flex flex-wrap gap-1 border-b border-paper/15 px-2 pt-2" role="tablist">
+              <div className="flex flex-wrap gap-1 overflow-x-auto border-b border-paper/15 px-2 pt-2" role="tablist">
                 {LOCALES_ORDER.map((l) => {
                   const nameKey = `name${cap(l)}` as keyof Draft;
                   const filled = String(draft[nameKey] ?? "").trim() !== "";
@@ -823,7 +831,7 @@ export default function AdminProducts() {
                       aria-selected={tab === l}
                       onClick={() => setTab(l)}
                       className={cn(
-                        "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors",
+                        "-mb-px flex items-center gap-1.5 border-b-2 px-2 py-2 font-mono text-[0.6875rem] uppercase tracking-[0.08em] transition-colors sm:px-3",
                         tab === l ? "border-brand text-paper" : "border-transparent text-paper/50 hover:text-paper",
                       )}
                     >

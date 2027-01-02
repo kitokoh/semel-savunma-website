@@ -95,3 +95,54 @@ it("ignores an unsafe store setting and hides the corresponding button", () => {
   expect(html).toContain('href="https://itunes.apple.com/app/id6500000000"');
   model.settings = {};
 });
+
+const CLIENT_IOS = "https://apps.apple.com/app/semel-client/id6500000000";
+const STOCK_IOS = "https://testflight.apple.com/join/AbCdEf123456";
+
+it("announces iOS unavailability instead of a fake button when no link is approved", () => {
+  model.locale = "fr";
+  model.settings = {};
+  const html = renderToStaticMarkup(<ClientMobileApp />);
+  expect(html).not.toContain("apps.apple.com");
+  expect(html).not.toContain("testflight.apple.com");
+  expect(html).toContain("Version iOS indisponible : aucun lien approuvé.");
+  expect(html).not.toContain("Télécharger sur l’App Store");
+});
+
+it("labels a TestFlight destination as such and an App Store one as the store", () => {
+  model.locale = "fr";
+  model.settings = { "mobile.appStoreUrl": CLIENT_IOS };
+  let html = renderToStaticMarkup(<ClientMobileApp />);
+  expect(html).toContain("Télécharger sur l’App Store");
+  expect(html).not.toContain("Rejoindre TestFlight");
+  model.settings = { "mobile.appStoreUrl": STOCK_IOS };
+  html = renderToStaticMarkup(<ClientMobileApp />);
+  expect(html).toContain("Rejoindre TestFlight");
+  expect(html).not.toContain("Télécharger sur l’App Store");
+  model.settings = {};
+});
+
+it("never shows the Stock iOS link to the Client role", () => {
+  model.locale = "fr";
+  model.settings = { "mobile.stockAppStoreUrl": STOCK_IOS };
+  const html = renderToStaticMarkup(<ClientMobileApp />);
+  expect(html).not.toContain(STOCK_IOS);
+  expect(html).not.toContain("testflight.apple.com");
+  expect(html).toContain("Version iOS indisponible : aucun lien approuvé.");
+  model.settings = {};
+});
+
+it("keeps the iOS action in the six languages and never falls back to undefined", () => {
+  for (const locale of LOCALES) {
+    model.locale = locale;
+    model.settings = { "mobile.appStoreUrl": CLIENT_IOS };
+    const html = renderToStaticMarkup(<ClientMobileApp />);
+    expect(html).toContain(CLIENT_IOS);
+    expect(html).not.toMatch(/undefined/);
+    model.settings = {};
+    const unavailable = renderToStaticMarkup(<ClientMobileApp />);
+    expect(unavailable).not.toMatch(/undefined/);
+    expect(unavailable).toContain("iOS");
+  }
+  model.locale = "fr";
+});
