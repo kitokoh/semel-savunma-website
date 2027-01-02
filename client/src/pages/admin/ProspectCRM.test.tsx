@@ -64,6 +64,7 @@ function mutation(name: string) {
 
 vi.mock("@/_core/trpc", () => ({
   trpc: {
+    useUtils:()=>({prospection:{listContacts:{invalidate:vi.fn()}}}),
     prospectCrm: {
       detail: {
         useQuery: (identity: { viewerId: string; contactId: string }) => {
@@ -273,7 +274,8 @@ test("le changement de qualification envoie la mutation ciblée et confirme", ()
   click(button(next, copy.save));
   const sent = fixture.mutations.filter((m) => m.name === "editQualification");
   expect(sent).toHaveLength(1);
-  expect(sent[0]!.input).toEqual({ id: "fixture-contact-1", qualification: "do_not_contact" });
+  expect(sent[0]!.input).toEqual({ id: "fixture-contact-1", viewerId:"fixture-admin-1", revision:3, qualification: "do_not_contact" });
+  expect(fixture.refetch).toBeGreaterThan(0);
   expect(fixture.contacts[0]!.qualification).toBe("do_not_contact");
   const after = render({ contacts: fixture.contacts });
   expect(pageText(after)).toContain(copy.saved);

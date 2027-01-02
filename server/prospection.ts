@@ -582,23 +582,47 @@ export const prospectionRouter = router({
   }),
 
   /**
-   * Qualification manuelle d'un contact par l'administrateur (lot #83).
-   * N'écrit que la qualification et sa note : aucun envoi, aucune campagne,
-   * aucun accord de vœux. Une qualification n'est pas un consentement.
+   * Only the current case owner can qualify a contact. A refusal blocks
+   * outreach across lists. Changing a label can never opt someone back in.
    */
-  editQualification: adminProcedure.input(z.object({
+  editQualification: adminProcedure.input(z.strictObject({
     id: z.uuid(),
+    viewerId: z.uuid(),
+    revision: z.number().int().positive(),
     qualification: z.enum(["client", "in_progress", "prospect", "do_not_contact"]),
-    note: z.string().trim().max(200).optional().nullable(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ ctx,input }) => {
+    if (ctx.user.id !== input.viewerId) throw new TRPCError({code:"FORBIDDEN"});
+    const actor=ctx.user.id, stop=input.qualification==="do_not_contact";
     try {
-      const [row] = await db.update(prospectContacts).set({
-        qualification: input.qualification, qualificationNote: input.note ?? "manual",
-        updatedAt: new Date(),
-      }).where(eq(prospectContacts.id, input.id)).returning({
-        id: prospectContacts.id, qualification: prospectContacts.qualification,
-      });
-      if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+      const result=await ctx.db.execute<{id:string;qualification:string}>(sql`
+        WITH target AS (
+          SELECT id,lower(btrim(email)) AS email_key FROM prospect_contacts
+          WHERE id=${input.id} AND status<>'sending' FOR UPDATE
+        ), owned AS (
+          UPDATE prospect_cases p SET revision=p.revision+1,updated_at=now()
+          FROM target t WHERE p.email_key=t.email_key AND p.owner_id=${actor} AND p.revision=${input.revision}
+          AND EXISTS (SELECT 1 FROM users WHERE id=${actor} AND role='admin')
+          AND (${stop} OR NOT EXISTS (
+            SELECT 1 FROM prospect_contacts c WHERE lower(btrim(c.email))=t.email_key
+              AND (c.unsubscribed_at IS NOT NULL OR c.qualification='do_not_contact' OR c.reply_outcome='not_interested')
+            UNION ALL SELECT 1 FROM prospect_suppressions s WHERE lower(btrim(s.email))=t.email_key))
+          RETURNING p.id,p.revision,p.email_key
+        ), changed AS (
+          UPDATE prospect_contacts c SET qualification=${input.qualification},qualification_note='manual',
+            next_follow_up_at=CASE WHEN ${stop} THEN NULL ELSE c.next_follow_up_at END,
+            updated_at=now() FROM owned WHERE c.id=${input.id} RETURNING c.id,c.qualification
+        ), suppressed AS (
+          INSERT INTO prospect_suppressions(email,reason)
+          SELECT email_key,'manual' FROM owned WHERE ${stop} ON CONFLICT DO NOTHING
+        ), logged AS (
+          INSERT INTO audit_log(actor_id,entity,entity_id,action,"after")
+          SELECT ${actor},'prospect_case',id::text,'crm.qualification',
+            jsonb_build_object('revision',revision,'qualification',${input.qualification}::text) FROM owned
+        )
+        SELECT id,qualification FROM changed
+      `);
+      const row=result.rows[0];
+      if (!row) throw new TRPCError({ code: "CONFLICT", message:"Refresh the case." });
       return row;
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),

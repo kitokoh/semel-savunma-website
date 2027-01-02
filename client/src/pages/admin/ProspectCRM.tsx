@@ -50,9 +50,13 @@ function CaseDetail({viewerId,contactId,email,qualification}:{
   const opts={onSuccess:async()=>{setTarget("");setError(false);setNotice(null);await q.refetch()},onError:()=>{setError(true);setNotice(null)}};
   const claim=trpc.prospectCrm.claim.useMutation(opts);
   const change=trpc.prospectCrm.change.useMutation(opts);
+  const utils=trpc.useUtils();
   const edit=trpc.prospection.editQualification.useMutation({
-    onSuccess:()=>{setNotice("saved");setError(false)},
-    onError:()=>{setError(true);setNotice(null)},
+    onSuccess:async()=>{
+      setNotice("saved");setError(false);
+      await Promise.all([q.refetch(),utils.prospection.listContacts.invalidate()]);
+    },
+    onError:()=>{setError(true);setNotice(null);void utils.prospection.listContacts.invalidate()},
   });
   const pending=change.isPending||edit.isPending;
   if(error || q.isError || q.isPaused) return <button className={button} onClick={()=>{setError(false);void q.refetch()}}>{error?c.error:c.stale}</button>;
@@ -61,12 +65,12 @@ function CaseDetail({viewerId,contactId,email,qualification}:{
   const record=data.record;
   if(!record) return <button className={button} disabled={claim.isPending} onClick={()=>claim.mutate(identity)}>{c.claim}</button>;
   const base={...identity,revision:record.revision};
-  const labels:Record<string,string>={"crm.claim":c.account,"crm.share":c.sharing,"crm.link":c.account,"crm.stage":c.stage};
+  const labels:Record<string,string>={"crm.claim":c.account,"crm.share":c.sharing,"crm.link":c.account,"crm.stage":c.stage,"crm.qualification":c.qualification};
   const current=qualificationText(c,qualification);
   const saveQualification=()=>{
     if(!pick) return;
     if(pick===qualification){setNotice("same");setError(false);return}
-    edit.mutate({id:contactId,qualification:pick});
+    if(record.owner) edit.mutate({id:contactId,viewerId,revision:record.revision,qualification:pick});
   };
   return <fieldset disabled={pending} className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-paper/20 pt-4">
