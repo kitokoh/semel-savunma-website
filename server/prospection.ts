@@ -581,6 +581,28 @@ export const prospectionRouter = router({
     } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
   }),
 
+  /**
+   * Qualification manuelle d'un contact par l'administrateur (lot #83).
+   * N'écrit que la qualification et sa note : aucun envoi, aucune campagne,
+   * aucun accord de vœux. Une qualification n'est pas un consentement.
+   */
+  editQualification: adminProcedure.input(z.object({
+    id: z.uuid(),
+    qualification: z.enum(["client", "in_progress", "prospect", "do_not_contact"]),
+    note: z.string().trim().max(200).optional().nullable(),
+  })).mutation(async ({ input }) => {
+    try {
+      const [row] = await db.update(prospectContacts).set({
+        qualification: input.qualification, qualificationNote: input.note ?? "manual",
+        updatedAt: new Date(),
+      }).where(eq(prospectContacts.id, input.id)).returning({
+        id: prospectContacts.id, qualification: prospectContacts.qualification,
+      });
+      if (!row) throw new TRPCError({ code: "NOT_FOUND" });
+      return row;
+    } catch (error) { if (error instanceof TRPCError) throw error; throw unavailable(); }
+  }),
+
   /** Désinscription : plus aucun message, toutes campagnes confondues. */
   unsubscribe: adminProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ input }) => {
     try {
