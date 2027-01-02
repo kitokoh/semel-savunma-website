@@ -38,6 +38,18 @@ const fixture: GreetingsCandidate[] = [
 ];
 
 describe("planGreetingsRecipients", () => {
+  test("une langue inconnue ne casse pas le rendu et un refus prime dans les deux ordres", () => {
+    const contact = candidate({email:"test@example.test",locale:"xx" as GreetingsCandidate["locale"]});
+    const refused = {...contact,refused:true};
+    expect(planGreetingsRecipients([contact], NOW).eligible[0].locale).toBe("fr");
+    for (const list of [[contact,refused],[refused,contact]]) {
+      const plan = planGreetingsRecipients(list, NOW);
+      expect(plan.eligible).toHaveLength(0);
+      expect(plan.excluded).toMatchObject([{reason:"refused"}]);
+      expect(plan.duplicates + plan.deduplicated).toBe(list.length);
+    }
+  });
+
   test("un abonné et un client consentant sont éligibles, le doublon n'ajoute rien", () => {
     const plan = planGreetingsRecipients(fixture, NOW);
 

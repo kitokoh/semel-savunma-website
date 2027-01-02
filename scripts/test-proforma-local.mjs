@@ -220,7 +220,8 @@ async function greetingsCheck(pool,adminId,admin,agent,buyer) {
   await pool.query("insert into prospect_contacts(campaign_id,email,qualification) values($1,'blocked@example.invalid','do_not_contact')",[list2]);
   await pool.query("insert into prospect_suppressions(email,reason) values('closed@example.invalid','stop')");
   await pool.query("insert into stock_bulletin_opt_ins(email,consent_at,consent_source,excluded) values('bad@example.invalid',now(),'web',true),('stock@example.invalid',now(),'stock',false)");
-  const request={campaignId:"voeux-2027",...defaultGreetingsCampaign(),image:jpegData.toString("base64"),audience:{source:"list",id:listId,qualification:"client"}};
+  const year=new Date(Date.now()+3*3600000).getUTCFullYear();
+  const request={campaignId:"voeux-"+year,...defaultGreetingsCampaign(),image:jpegData.toString("base64"),audience:{source:"list",id:listId,qualification:"client"}};
   request.messages.fr.body="Bonjour <p> & bienvenue\nBonne année";
   await buyer.invoke("greetings.reviewAudience",request,"POST",403);
   await agent.invoke("greetings.reviewAudience",request,"POST",403);
@@ -261,6 +262,43 @@ async function greetingsCheck(pool,adminId,admin,agent,buyer) {
   assert.equal(otherList.skipped,1);
   assert.ok(inbox[2].includes("To: nolist@example.invalid") && !inbox[2].includes("image/jpeg"));
   console.log("Simultaneous requests, re-submission, typed addresses and list overlap OK. One MIME email per eligible address only.");
+  const {runScheduledGreetings}=await import("../server/services/greetings-dispatch.ts");
+  const later=new Date(Date.UTC(year+1,0,1,6));
+  const plan={...request,scheduledFor:later.toISOString(),campaignId:"voeux-"+(year+1)};
+  const schedule=async()=>{
+    const r=await admin.invoke("greetings.reviewAudience",plan);
+    assert.equal(r.total,2);
+    const input={...plan,offset:0,typed:r.phrase,signature:r.signature,expires:r.expires};
+    await admin.invoke("greetings.deliverApproved",{...input,scheduledFor:new Date(+later+1000).toISOString()},"POST",400);
+    const {scheduled}=await admin.invoke("greetings.deliverApproved",input);
+    assert.ok(scheduled);
+    return scheduled;
+  };
+  const cancelId=await schedule();
+  await agent.invoke("greetings.cancelScheduled",{id:cancelId},"POST",403);
+  const smtpEnabled=process.env.LOCAL_SMTP_ENABLED;
+  try {
+    process.env.LOCAL_SMTP_ENABLED="false";
+    const paused=await admin.invoke("greetings.scheduled",undefined,"GET");
+    assert.equal(Date.parse(paused.find(j=>j.id===cancelId).due),+later);
+    await admin.invoke("greetings.cancelScheduled",{id:cancelId});
+  } finally {
+    process.env.LOCAL_SMTP_ENABLED=smtpEnabled;
+  }
+  const planned=await schedule();
+  assert.equal(await runScheduledGreetings(new Date(+later-1000)),false);
+  await pool.query("insert into prospect_contacts(campaign_id,email,qualification) values($1,'nolist@example.invalid','client')",[listId]);
+  await pool.query("update prospect_contacts set unsubscribed_at=now() where email='alice@example.invalid'");
+  const jobs=await Promise.all([runScheduledGreetings(later),runScheduledGreetings(later)]);
+  assert.equal(jobs.filter(Boolean).length,1);
+  const state=await admin.invoke("greetings.scheduled",undefined,"GET");
+  assert.equal(state.find(j=>j.id===cancelId).status,"cancelled");
+  const job=state.find(j=>j.id===planned);
+  assert.deepEqual([job.status,job.sent,job.skipped],["sent",1,1]);
+  assert.ok(!JSON.stringify(state).includes("@example.invalid"));
+  assert.ok(inbox.length===4 && inbox[3].includes("To: baris@example.invalid"));
+  inbox.pop(); // The independent browser scenario below expects only the three immediate deliveries.
+  console.log("Scheduled greetings OK: exact date, cancellation, two concurrent workers, opt-out and no newly added recipients.");
   return jpegData;
 }
 

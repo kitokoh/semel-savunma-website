@@ -30,7 +30,7 @@ export async function deliverBulletin(input: {
         }) };
         snapshots.set(locale, snapshot);
       }
-      const state = await bulletinDeliveryState(input.runId, recipient.email);
+      const state = await bulletinDeliveryState(input.runId, recipient.email, input.scope.campaignId);
       if (state === "stopped") {
         cancelled = true;
         break;

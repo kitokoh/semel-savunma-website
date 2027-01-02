@@ -80,7 +80,8 @@ export const stockBulletinRouter = router({
     try {
       const snapshot = await buildBulletinSnapshot(input.scope, bulletinOrigin(), input.locale);
       const draft = bulletinDraft(input.locale, snapshot, input.scope);
-      return { snapshot, draft, sendId: randomUUID() };
+      const recipients = await listBulletinRecipients(input.scope.campaignId);
+      return { snapshot, draft, sendId: randomUUID(), recipients: recipients.length };
     } catch {
       throw unavailable();
     }
@@ -151,7 +152,7 @@ export const stockBulletinRouter = router({
         return { sent: 1, failed: 0, test: true as const };
       }
 
-      const recipients = await listBulletinRecipients();
+      const recipients = await listBulletinRecipients(input.scope.campaignId);
       if (recipients.length === 0) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: "BULLETIN_NO_RECIPIENTS" });
       }

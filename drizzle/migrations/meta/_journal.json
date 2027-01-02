@@ -1023,6 +1023,13 @@
       "when": 1815401140000,
       "tag": "0143_quote_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1815401150000,
+      "tag": "0144_contact_delivery",
+      "breakpoints": true
     }
   ]
 }

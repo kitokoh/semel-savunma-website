@@ -158,11 +158,23 @@ export default function StockBulletinPanel() {
     refetchInterval: query => query.state.data?.runs.some(run => run.status === "sending") ? 3000 : false,
   });
   const canManage = overview.data?.canManage === true;
+  const groups = trpc.prospection.listCampaigns.useQuery(undefined,{retry:false,refetchOnWindowFocus:false});
+  const linked = new URLSearchParams(window.location.search).get("list");
+  const [campaignId,setCampaignId]=useState(linked ?? "");
+  const groupValid = campaignId === "" || groups.data?.some(g=>g.id===campaignId) === true;
+  const groupText = {
+    fr:["Groupe de prospection","Tous les abonnés au stock","Liste indisponible","Seuls les abonnés à ce bulletin sont retenus. Sans stock, aucun envoi."],
+    en:["Prospecting list","All stock subscribers","List unavailable","Only stock subscribers are included. No stock means no email."],
+    tr:["Müşteri adayı listesi","Tüm stok aboneleri","Liste kullanılamıyor","Yalnızca stok bülteni abonelerine gönderilir. Stok yoksa e-posta gönderilmez."],
+    ar:["قائمة جهات الاتصال","جميع المشتركين في نشرة المخزون","القائمة غير متاحة","للمشتركين فقط. لا تُرسل رسالة إذا لم يتوفر مخزون."],
+    ru:["Список контактов","Все подписчики на наличие","Список недоступен","Только для подписчиков. Нет товаров в наличии — нет письма."],
+    uk:["Список контактів","Усі підписники на наявність","Список недоступний","Лише для підписників. Без товарів у наявності лист не надсилається."],
+  }[locale];
 
   const [categories, setCategories] = useState("");
   const [references, setReferences] = useState("");
   const [showQuantities, setShowQuantities] = useState(true);
-  const [frequency, setFrequency] = useState<"weekly" | "monthly">("weekly");
+  const [frequency, setFrequency] = useState<"weekly" | "daily" | "monthly">("weekly");
   const [weekday, setWeekday] = useState(0);
   const [dayOfMonth, setDayOfMonth] = useState(1);
   const [hourUtc, setHourUtc] = useState(8);
@@ -184,16 +196,17 @@ export default function StockBulletinPanel() {
     setCategories(saved.scope.categories.join(", "));
     setReferences(saved.scope.references.join(", "));
     setShowQuantities(saved.scope.showQuantities);
-    setEnabled(saved.enabled);
+    if(linked === null) setCampaignId(saved.scope.campaignId ?? "");
+    setEnabled(saved.enabled && (linked === null || linked === saved.scope.campaignId));
     setFrequency(saved.schedule.frequency);
     setWeekday(saved.schedule.weekday ?? 0);
     setDayOfMonth(saved.schedule.dayOfMonth ?? 1);
     setHourUtc(saved.schedule.hourUtc);
-  }, [overview.data]);
+  }, [overview.data,linked]);
 
-  const scope = { categories: splitList(categories), references: splitList(references), showQuantities };
+  const scope = { categories: splitList(categories), references: splitList(references), showQuantities, campaignId:campaignId || undefined };
   const preview = trpc.stockBulletin.preview.useQuery({ scope, locale }, {
-    enabled: !!overview.data, refetchOnWindowFocus: false, retry: false,
+    enabled: !!overview.data && groupValid, refetchOnWindowFocus: false, retry: false,
   });
   const exportXlsx = trpc.stockBulletin.exportXlsx.useMutation();
   const send = trpc.stockBulletin.send.useMutation();
@@ -206,7 +219,10 @@ export default function StockBulletinPanel() {
   const saveOptIn = trpc.stockBulletin.saveOptIn.useMutation();
   const unsubscribe = trpc.stockBulletin.unsubscribe.useMutation();
   const cancelRun = trpc.stockBulletin.cancelRun.useMutation();
-  const refresh = () => void utils.stockBulletin.overview.invalidate();
+  const refresh = () => {
+    void utils.stockBulletin.overview.invalidate();
+    void utils.stockBulletin.preview.invalidate();
+  };
 
   function downloadXlsx() {
     exportXlsx.mutate({ scope, locale }, {
@@ -229,14 +245,22 @@ export default function StockBulletinPanel() {
   return <section className={panel}>
     <h2 className="text-lg font-semibold">{c.title}</h2>
     <p className="mb-4 text-sm text-paper/70">{c.intro}</p>
-    {overview.data && <p className="mb-3 text-sm text-paper/75">
-      <strong>{overview.data.recipients}</strong> {c.recipients}
-      {overview.data.recipients === 0 && <> · {c.noRecipients}</>}
+    {preview.data && <p className="mb-3 text-sm text-paper/75">
+      <strong>{preview.data.recipients}</strong> {c.recipients}
+      {preview.data.recipients === 0 && <> · {c.noRecipients}</>}
     </p>}
     {!canManage && <p className="mb-3 text-sm text-paper/70">{c.readOnly}</p>}
 
     <fieldset className="mb-4 space-y-3" disabled={!overview.data || send.isPending}>
       <legend className="text-sm font-semibold">{c.scope}</legend>
+      <label className="block text-sm">{groupText[0]}
+        <select className={inputClass} value={campaignId} onChange={e=>{setCampaignId(e.currentTarget.value);setEnabled(false);setFeedback("")}}>
+          <option value="">{groupText[1]}</option>
+          {!groupValid && <option disabled value={campaignId}>{groupText[2]}</option>}
+          {groups.data?.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+      </label>
+      <p className="text-sm text-paper/80">{groupText[3]}</p>
       <label className="block text-sm">{c.categories}
         <input className={inputClass} value={categories} onChange={(e) => setCategories(e.target.value)} /></label>
       <label className="block text-sm">{c.references}
@@ -276,7 +300,7 @@ export default function StockBulletinPanel() {
           onSuccess: () => setFeedback(c.sent + " 1"),
           onError: () => setFeedback(c.error),
         })}>{c.sendTest}</button>
-      <button type="button" className={button} disabled={!canManage || !overview.data?.recipients || send.isPending || !preview.data?.snapshot.rows.length || preview.isFetching || preview.isError}
+      <button type="button" className={button} disabled={!canManage || !groupValid || !preview.data?.recipients || send.isPending || !preview.data?.snapshot.rows.length || preview.isFetching || preview.isError}
         onClick={() => send.mutate({ scope, locale, ...edits, sendId: preview.data?.sendId }, {
           onSuccess: (data) => { setFeedback(`${data.sent} ${c.sent} · ${data.failed} ${c.failed}`); refresh(); void preview.refetch(); },
           onError: (error) => setFeedback(error.message === "BULLETIN_NO_RECIPIENTS" ? c.noRecipientsError : c.error),
@@ -286,23 +310,25 @@ export default function StockBulletinPanel() {
     <fieldset className="mb-4 space-y-3 rounded-md border border-paper/15 p-4">
       <legend className="text-sm font-semibold">{c.schedule}</legend>
       <label className="block text-sm">{c.frequency}
-        <select className={inputClass} value={frequency} onChange={(e) => setFrequency(e.target.value as "weekly" | "monthly")}>
+        <select className={inputClass} value={frequency} onChange={(e) => setFrequency(e.target.value as typeof frequency)}>
           <option value="weekly">{c.weekly}</option>
+          <option value="daily">{{fr:"Chaque jour",en:"Daily",tr:"Her gün",ar:"كل يوم",ru:"Ежедневно",uk:"Щодня"}[locale]}</option>
           <option value="monthly">{c.monthly}</option>
         </select></label>
       {frequency === "weekly"
         ? <label className="block text-sm">{c.weekday}
             <input type="number" min={0} max={6} className={inputClass} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} /></label>
-        : <label className="block text-sm">{c.dayOfMonth}
+        : frequency === "monthly" && <label className="block text-sm">{c.dayOfMonth}
             <input type="number" min={1} max={28} className={inputClass} value={dayOfMonth} onChange={(e) => setDayOfMonth(Number(e.target.value))} /></label>}
       <label className="block text-sm">{c.hourUtc}
         <input type="number" min={0} max={23} className={inputClass} value={hourUtc} onChange={(e) => setHourUtc(Number(e.target.value))} /></label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{c.enabled}
       </label>
-      <button type="button" className={button} disabled={!canManage || saveSchedule.isPending}
+      <button type="button" className={button} disabled={!canManage || saveSchedule.isPending || (enabled && !groupValid)}
         onClick={() => saveSchedule.mutate({
-          schedule: frequency === "weekly" ? { frequency, weekday, hourUtc } : { frequency, dayOfMonth, hourUtc },
+          schedule: frequency === "weekly" ? { frequency, weekday, hourUtc } :
+            frequency === "daily" ? { frequency, hourUtc } : { frequency, dayOfMonth, hourUtc },
           scope, enabled,
         }, { onSuccess: () => { setFeedback(c.schedule); refresh(); }, onError: () => setFeedback(c.error) })}>{c.schedule}</button>
       {overview.data?.schedule?.nextRunAt && <p className="text-xs text-paper/70">{overview.data.schedule.nextRunAt}</p>}

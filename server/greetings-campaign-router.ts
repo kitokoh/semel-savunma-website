@@ -11,7 +11,7 @@ import {
   renderGreetingsPreview,
   type GreetingsCandidate,
 } from "@shared/greetings-campaign";
-import { approvedInput, dispatchGreetings, dispatchInput, greetingsAudience, reviewGreetings } from "./services/greetings-dispatch";
+import { approvedInput, dispatchGreetings, dispatchInput, greetingsAudience, reviewGreetings, scheduledOverview, cancelScheduled } from "./services/greetings-dispatch";
 import { GreetingsDraftError, readGreetingsDraft, writeGreetingsDraft } from "./greetings-campaign-draft";
 import { createGreetingsSendService, GreetingsError, memoryLog } from "./services/greetings-campaign-service";
 
@@ -62,6 +62,15 @@ export function createGreetingsRouter(readCandidates: GreetingsCandidateReader =
     createGreetingsSendService({ candidates: (campaignId) => readCandidates(campaignId), log: memoryLog() });
 
   return router({
+    scheduled: adminProcedure.query(async({ctx})=>{
+      if(!isSuperAdmin(ctx.user.id))throw new TRPCError({code:"FORBIDDEN"});
+      ctx.c.header("Cache-Control","private, no-store");
+      return scheduledOverview(ctx.user.id);
+    }),
+    cancelScheduled: adminProcedure.input(z.strictObject({id:z.uuid()})).mutation(async({ctx,input})=>{
+      if(!isSuperAdmin(ctx.user.id))throw new TRPCError({code:"FORBIDDEN"});
+      return cancelScheduled(ctx.user.id,input.id);
+    }),
     // POST for both steps. Pasted addresses and content must stay out of URLs.
     reviewAudience: adminProcedure.input(dispatchInput).mutation(async ({ctx,input})=>{
       if (!isSuperAdmin(ctx.user.id)) throw new TRPCError({code:"FORBIDDEN"});

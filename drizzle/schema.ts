@@ -1336,6 +1336,8 @@ export const stockBulletinSchedules = pgTable(
   "stock_bulletin_schedules",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // Keep the id if a list disappears. A missing list must never mean "all subscribers".
+    campaignId: uuid("campaign_id"),
     frequency: text("frequency").notNull().default("weekly"),
     weekday: integer("weekday"),
     dayOfMonth: integer("day_of_month"),
@@ -1354,6 +1356,21 @@ export const stockBulletinSchedules = pgTable(
   },
   (t) => [index("stock_bulletin_schedules_due_idx").on(t.enabled, t.nextRunAt)],
 );
+
+export const scheduledGreetings = pgTable("scheduled_greetings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerId: uuid("owner_id").notNull().references(() => users.id),
+  campaign: text("campaign").notNull(),
+  mode: text("mode").notNull(),
+  dueAt: timestamp("due_at", {withTimezone:true}).notNull(),
+  status: text("status").notNull().default("pending"),
+  payload: jsonb("payload"),
+  audienceCount: integer("audience_count").notNull(),
+  sent: integer("sent").notNull().default(0),
+  skipped: integer("skipped").notNull().default(0),
+  createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", {withTimezone:true}).notNull().defaultNow(),
+}, t => [index("scheduled_greetings_due_idx").on(t.mode,t.status,t.dueAt)]);
 
 /** Historique des envois : contenu, audience, planification, erreurs, annulation. */
 export const stockBulletinRuns = pgTable(

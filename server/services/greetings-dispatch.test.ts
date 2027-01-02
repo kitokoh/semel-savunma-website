@@ -11,7 +11,7 @@ vi.mock("./vds-mail",async importOriginal=>({
   localReady:()=>true, submitLocal:fakes.submit,
 }));
 
-const campaign={...defaultGreetingsCampaign(),campaignId:"voeux-2027" as const,audience:{source:"subscribers" as const}};
+const campaign={...defaultGreetingsCampaign(),campaignId:"voeux-"+new Date(Date.now()+3*3600000).getUTCFullYear(),audience:{source:"subscribers" as const}};
 const row={email:"user@example.invalid",locale:"fr",created_at:new Date("2025-01-01"),refused:false};
 const recipients={rows:[row]};
 const owner="super-demo";

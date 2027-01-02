@@ -30,7 +30,7 @@ export async function runStockBulletinWorker(now = new Date()): Promise<{ ran: b
       return { ran: false };
     }
 
-    const recipients = await listBulletinRecipients();
+    const recipients = await listBulletinRecipients(current.scope.campaignId);
     if (recipients.length === 0) {
       await markBulletinScheduleRun({ id: current.id, slotKey, now, error: "BULLETIN_NO_RECIPIENTS" });
       return { ran: false };

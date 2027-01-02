@@ -255,7 +255,7 @@ export function planGreetingsRecipients(
     }
     eligibleByEmail.set(email, {
       email,
-      locale: candidate.locale ?? "fr",
+      locale: greetingsLocale.safeParse(candidate.locale).data ?? "fr",
       source: candidate.source,
       consentAt: candidate.consentAt ?? "",
       consentSource: (candidate.consentSource ?? "").trim(),

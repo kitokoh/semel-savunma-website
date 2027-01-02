@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { db } from "./_core/db";
-import { products } from "../drizzle/schema";
+import { inventoryBalances, products, prospectCampaigns, prospectContacts, prospectSuppressions, users } from "../drizzle/schema";
 import {
   buildBulletinSnapshot, bulletinDeliveryState, cancelBulletinRun, finishBulletinRun,
-  listBulletinRecipients, listBulletinRuns, recordBulletinRun, saveBulletinOptIn, unsubscribeBulletin,
+  listBulletinRecipients, listBulletinRuns, recordBulletinRun, saveBulletinOptIn, saveBulletinSchedule, unsubscribeBulletin,
 } from "./stock-bulletin-storage";
 
 it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("PostgreSQL: bulletin filters, live consent, duplicate worker and concurrent cancellation", async () => {
@@ -15,13 +15,20 @@ it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("PostgreSQL: bulletin filters, l
   const code = randomUUID().slice(0, 8);
   const email = code + "@example.invalid";
   const category = "demo-" + code;
-  await db.insert(products).values({
+  const [item] = await db.insert(products).values({
     code, category, platform: "test", nameFr: "Filtre", nameEn: "Filter", nameUk: "Фільтр",
     nameTr: "Filtre", nameAr: "مرشح", stockCode: "stock-" + code, active: true,
-  });
+  }).returning({ id: products.id });
   const scope = { categories: [category, "unused"], references: ["stock-" + code, "missing"], showQuantities: true };
+  const read = () => buildBulletinSnapshot(scope, "https://example.invalid", "uk");
+  expect((await read()).rows).toEqual([]);
+  // No balance row represents zero. The inventory constraint only allows positive quantities.
+  await db.insert(inventoryBalances).values([
+    {stockKey: randomUUID(),productId:item.id,lotCode:"A",quantity:4},
+    {stockKey: randomUUID(),productId:item.id,lotCode:"B",quantity:5},
+  ]);
   const snapshot = await buildBulletinSnapshot(scope, "https://example.invalid", "uk");
-  expect(snapshot.rows).toEqual([expect.objectContaining({ code, name: "Фільтр", quantity: 0 })]);
+  expect(snapshot.rows).toEqual([expect.objectContaining({ code, name: "Фільтр", quantity: 9 })]);
   const subscriber = { email, locale: "uk" as const, consentSource: "form", excluded: false };
   await saveBulletinOptIn(subscriber);
   await saveBulletinOptIn({ ...subscriber, email: email.toUpperCase() });
@@ -32,6 +39,23 @@ it.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("PostgreSQL: bulletin filters, l
   expect(attempts.filter(Boolean)).toHaveLength(1);
   const id = attempts.find(Boolean)!.id;
   expect(await bulletinDeliveryState(id, email)).toBe("allowed");
+  const [group]=await db.insert(prospectCampaigns).values({name:"Stock QA"}).returning();
+  const [admin]=await db.insert(users).values({email:code+"-operator@example.invalid",role:"admin"}).returning();
+  await db.insert(prospectContacts).values([{campaignId:group.id,email},{campaignId:group.id,email:code+"-no-consent@example.invalid"}]);
+  const scheduled=await saveBulletinSchedule({schedule:{frequency:"weekly",weekday:0,hourUtc:8},
+    scope:{...scope,campaignId:group.id},actorId:admin.id,enabled:false});
+  expect(scheduled.scope.campaignId).toBe(group.id);
+  expect((await listBulletinRecipients(group.id)).map(r=>r.email)).toEqual([email]);
+  const missing=randomUUID();
+  expect(await listBulletinRecipients(missing)).toEqual([]);
+  expect(await bulletinDeliveryState(id,email,missing)).toBe("withdrawn");
+  expect(await bulletinDeliveryState(id,email,group.id)).toBe("allowed");
+  const other = code + "-blocked@example.invalid";
+  await saveBulletinOptIn({ ...subscriber, email: other });
+  expect(await bulletinDeliveryState(id, other)).toBe("allowed");
+  await db.insert(prospectSuppressions).values({email:other.toUpperCase(),reason:"unsubscribe"});
+  expect(await bulletinDeliveryState(id, other)).toBe("withdrawn");
+  expect((await listBulletinRecipients()).some(r=>r.email === other)).toBe(false);
   await unsubscribeBulletin(email);
   expect(await bulletinDeliveryState(id, email)).toBe("withdrawn");
   expect(await cancelBulletinRun(id)).toBe(true);

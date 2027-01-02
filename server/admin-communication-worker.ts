@@ -1,6 +1,7 @@
 import { probeCommunicationTransports } from "./admin-communication-probes";
 import { claimCommunicationProbe, communicationSchedulerEnabled, finishCommunicationProbe } from "./admin-communication-storage";
 import { runStockBulletinWorker } from "./services/stock-bulletin-worker";
+import { runScheduledGreetings } from "./services/greetings-dispatch";
 
 const cadence = 60_000;
 let started = false;
@@ -30,6 +31,7 @@ export async function runCommunicationWorker(now = new Date()) {
   }
   // Bulletin de stock planifié : même garde production + passerelle VDS.
   if (canRunCommunicationScheduler()) await runStockBulletinWorker(now).catch(() => {});
+  if (canRunCommunicationScheduler()) await runScheduledGreetings(now).catch(() => {});
 }
 
 export function startCommunicationWorker() {

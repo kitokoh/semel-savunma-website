@@ -97,12 +97,26 @@ export async function unsubscribeBulletin(email: string): Promise<boolean> {
   return result.length === 1;
 }
 
+// Use exactly the same exclusions for the initial count and final SMTP handoff.
+function bulletinAllowed(campaignId?: string) {
+  const key = sql`lower(btrim(${stockBulletinOptIns.email}))`;
+  return and(
+    eq(stockBulletinOptIns.excluded, false),
+    isNull(stockBulletinOptIns.unsubscribedAt),
+    campaignId ? sql`EXISTS (SELECT 1 FROM prospect_contacts member WHERE
+      member.campaign_id = ${campaignId}::uuid AND lower(btrim(member.email)) = ${key})` : undefined,
+    sql`NOT EXISTS (SELECT 1 FROM prospect_suppressions s WHERE lower(btrim(s.email)) = ${key})`,
+    sql`NOT EXISTS (SELECT 1 FROM prospect_contacts p WHERE lower(btrim(p.email)) = ${key}
+      AND (p.qualification = 'do_not_contact' OR p.unsubscribed_at IS NOT NULL OR p.reply_outcome = 'not_interested'))`
+  );
+}
+
 /** Destinataires éligibles : consentants, non exclus, non désabonnés, dédupliqués. */
-export async function listBulletinRecipients(): Promise<BulletinOptIn[]> {
+export async function listBulletinRecipients(campaignId?: string): Promise<BulletinOptIn[]> {
   const rows = await db
     .select()
     .from(stockBulletinOptIns)
-    .where(and(eq(stockBulletinOptIns.excluded, false), isNull(stockBulletinOptIns.unsubscribedAt)))
+    .where(bulletinAllowed(campaignId))
     .orderBy(stockBulletinOptIns.id);
   return filterBulletinRecipients(
     rows.map((row) =>
@@ -146,9 +160,11 @@ export async function buildBulletinSnapshot(
       quantity: sql<number>`coalesce(sum(${inventoryBalances.quantity}), 0)::int`,
     })
     .from(products)
-    .leftJoin(inventoryBalances, eq(inventoryBalances.productId, products.id))
+    .innerJoin(inventoryBalances, eq(inventoryBalances.productId, products.id))
     .where(and(...conditions))
     .groupBy(products.id, products.code, products.nsn, products.nameFr, products.nameEn, products.nameTr, products.nameRu, products.nameUk, products.nameAr)
+    // Filter the net balance before pagination. An empty catalogue is a skipped mailing.
+    .having(sql`coalesce(sum(${inventoryBalances.quantity}), 0) > 0`)
     .orderBy(products.code)
     .limit(10001);
 
@@ -179,6 +195,7 @@ export async function readBulletinSchedule(): Promise<BulletinScheduleRow | null
     hourUtc: row.hourUtc,
   });
   const scope = bulletinScope.parse({
+    campaignId: row.campaignId ?? undefined,
     categories: row.categories,
     references: row.references,
     showQuantities: row.showQuantities,
@@ -208,6 +225,7 @@ export async function saveBulletinSchedule(input: {
   const existing = await readBulletinSchedule();
   const values = {
     frequency: input.schedule.frequency,
+    campaignId: input.scope.campaignId ?? null,
     weekday: input.schedule.weekday ?? null,
     dayOfMonth: input.schedule.dayOfMonth ?? null,
     hourUtc: input.schedule.hourUtc,
@@ -297,14 +315,13 @@ export async function recordBulletinRun(input: {
 }
 
 /** Check the current run and subscription immediately before each handoff. */
-export async function bulletinDeliveryState(id: string, email: string) {
+export async function bulletinDeliveryState(id: string, email: string, campaignId?: string) {
   const [row] = await db.select({
     status: stockBulletinRuns.status,
     eligible: stockBulletinOptIns.id,
   }).from(stockBulletinRuns).leftJoin(stockBulletinOptIns, and(
     eq(stockBulletinOptIns.email, email.trim().toLowerCase()),
-    eq(stockBulletinOptIns.excluded, false),
-    isNull(stockBulletinOptIns.unsubscribedAt),
+    bulletinAllowed(campaignId),
   )).where(eq(stockBulletinRuns.id, id)).limit(1);
   if (row?.status !== "sending") return "stopped" as const;
   return row.eligible ? "allowed" as const : "withdrawn" as const;

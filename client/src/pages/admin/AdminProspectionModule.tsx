@@ -961,6 +961,10 @@ export default function AdminProspectionModule() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="prospection-title" className="font-display text-2xl font-semibold text-paper sm:text-3xl">{copy.title}</h2>
+            <a className="btn btn--ghost btn--sm" href={`/${locale}/admin/communication?tab=workflow&panel=bulletin${campaignId ? "&list="+encodeURIComponent(campaignId) : ""}`}>
+              <Mail size={16} aria-hidden="true" />
+              {{fr:"Bulletin de stock",en:"Stock bulletin",tr:"Stok bülteni",ar:"نشرة المخزون",ru:"Бюллетень запасов",uk:"Бюлетень запасів"}[locale]}
+            </a>
             <a className="btn btn--primary btn--sm" href={`/${locale}/admin/communication?tab=workflow&panel=greetings${campaignId ? "&list="+encodeURIComponent(campaignId) : ""}`}>
               <Mail size={16} aria-hidden="true" />
               {{fr:"Préparer les vœux",en:"Prepare greetings",tr:"Kutlama hazırla",ar:"إعداد التهاني",ru:"Подготовить поздравления",uk:"Підготувати привітання"}[locale]}

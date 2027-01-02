@@ -41,6 +41,11 @@ describe("bulletin opt-in", () => {
 });
 
 describe("bulletin schedule", () => {
+  test("daily sends run strictly after now, including across the new year", () => {
+    const daily = bulletinSchedule.parse({ frequency: "daily", hourUtc: 8 });
+    expect(nextBulletinRun(daily, new Date("2027-12-31T07:59Z")).toISOString()).toBe("2027-12-31T08:00:00.000Z");
+    expect(nextBulletinRun(daily, new Date("2027-12-31T08:00Z")).toISOString()).toBe("2028-01-01T08:00:00.000Z");
+  });
   test("weekly : prochaine occurrence strictement après la date de référence", () => {
     const schedule = bulletinSchedule.parse({ frequency: "weekly", weekday: 0, hourUtc: 8 });
     // 2026-12-26 est un samedi ; le lundi suivant est le 28.

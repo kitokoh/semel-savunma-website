@@ -13,7 +13,7 @@ export const bulletinLocales = ["fr", "en", "tr", "ar", "ru", "uk"] as const;
 export const bulletinLocale = z.enum(bulletinLocales);
 export type BulletinLocale = z.infer<typeof bulletinLocale>;
 
-export const bulletinFrequencies = ["weekly", "monthly"] as const;
+export const bulletinFrequencies = ["weekly", "daily", "monthly"] as const;
 export const bulletinFrequency = z.enum(bulletinFrequencies);
 export type BulletinFrequency = z.infer<typeof bulletinFrequency>;
 
@@ -43,6 +43,8 @@ export type BulletinSchedule = z.infer<typeof bulletinSchedule>;
 
 /** Périmètre explicite choisi avant l'envoi. */
 export const bulletinScope = z.strictObject({
+  /** Intersect the selected prospect list with active stock subscriptions. */
+  campaignId: z.uuid().optional(),
   /** Slugs de catégories ; vide = toutes les catégories actives. */
   categories: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
   /** Références (code stock / NSN) ; vide = tout le périmètre catégories. */
@@ -118,6 +120,10 @@ export function bulletinProductUrl(origin: string, locale: BulletinLocale, code:
  */
 export function nextBulletinRun(schedule: BulletinSchedule, after: Date): Date {
   const candidate = new Date(Date.UTC(after.getUTCFullYear(), after.getUTCMonth(), after.getUTCDate(), schedule.hourUtc, 0, 0, 0));
+  if (schedule.frequency === "daily") {
+    if (candidate.getTime() <= after.getTime()) candidate.setUTCDate(candidate.getUTCDate() + 1);
+    return candidate;
+  }
   if (schedule.frequency === "weekly") {
     const weekday = schedule.weekday ?? 0;
     // getUTCDay() : 0 = dimanche … 6 = samedi → convertir en 0 = lundi.
