@@ -174,6 +174,11 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
     setRequesting(false);
   }
 
+  // Le détail peut lire le dernier relevé du serveur avant la baseline du son ;
+  // il reste masqué dès que le relevé est absent, en erreur ou déconnecté.
+  const detailUnread = status === "ready" ? unread : status === "pending" && notices.data ? notices.data : zero;
+  const detailCount = detailUnread.info + detailUnread.contact;
+  const showDetail = status === "ready" || (status === "pending" && notices.data != null);
   const description = status === "ready" ? (count ? `${l.unread} : ${format(count)}` : l.empty) : l[status];
   const activeFlash = status === "ready" ? flash : 0;
   const descriptionId = `${id}-notice-state`;
@@ -224,19 +229,19 @@ export default function AdminMailboxAlerts({ adminId }: { adminId: string }) {
               {unread.contact > 0 && <li>Contact : {format(unread.contact)}</li>}
             </ul>}
           </div>
-          {status === "ready" && <AlertDetailPanel
+          {showDetail && <AlertDetailPanel
             rows={[
               { key: "source", label: alertDetailText(locale, "source"), value: alertDetailText(locale, "sourceMailbox") },
               { key: "subject", label: alertDetailText(locale, "subject"), value: alertDetailText(locale, "subjectMailbox") },
               { key: "date", label: alertDetailText(locale, "date"), value: alertDetailText(locale, "dateMailbox"), muted: true },
-              { key: "status", label: alertDetailText(locale, "status"), value: count > 0 ? alertDetailText(locale, "statusUnread") : alertDetailText(locale, "statusRead") },
+              { key: "status", label: alertDetailText(locale, "status"), value: detailCount > 0 ? alertDetailText(locale, "statusUnread") : alertDetailText(locale, "statusRead") },
             ]}
-            links={mailboxAlertDetails(unread).map(detail => ({
+            links={mailboxAlertDetails(detailUnread).map(detail => ({
               href: detail.href,
               label: alertDetailText(locale, "openMailboxAccount", { account: detail.label }),
             }))}
-            preview={count > 0
-              ? alertDetailText(locale, "previewMailbox", { info: format(unread.info), contact: format(unread.contact) })
+            preview={detailCount > 0
+              ? alertDetailText(locale, "previewMailbox", { info: format(detailUnread.info), contact: format(detailUnread.contact) })
               : alertDetailText(locale, "previewMailboxEmpty")}
             lastSeen={alertLastSeen(locale, alertDate(clock, locale))}
           />}

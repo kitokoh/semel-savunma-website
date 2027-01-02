@@ -161,7 +161,7 @@ describe("détail utile des alertes Mailbox", () => {
     fixture.notices.data = sample;
     fixture.notices.isError = true;
     const html = render();
-    expect(html).toContain("Impossible de vérifier les notifications");
+    expect(html).toContain("Impossible de vérifier les nouvelles notifications");
     expect(html).toContain("Réessayer la vérification");
     expect(html).not.toContain("Détail de l’alerte");
     expect(html).not.toContain("tab=mailbox&amp;account=");
