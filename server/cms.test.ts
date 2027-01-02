@@ -148,6 +148,27 @@ describe("cms router — lecture publique", () => {
       "reviews.googleUrl": "https://example.org/review",
     });
   });
+
+  it("hides the Stock iOS link from visitors and other roles, and shows it to the admin", async () => {
+    const base = { value: "x", label: "X", kind: "url", group: "company" };
+    const iosRows = () => [
+      { ...base, key: "mobile.appStoreUrl", value: "https://apps.apple.com/app/semel-client/id6500000000" },
+      { ...base, key: "mobile.stockAppStoreUrl", value: "https://testflight.apple.com/join/AbCdEf123456" },
+    ];
+    // Visiteur puis client : le lien Stock n'est jamais servi à ces rôles.
+    for (const user of [null, USER]) {
+      mocks.listSettings.mockResolvedValueOnce(iosRows());
+      expect(await makeCaller(user ? { user } : {}).cms.publicSettings()).toEqual({
+        "mobile.appStoreUrl": "https://apps.apple.com/app/semel-client/id6500000000",
+      });
+    }
+    // L'administration, elle, voit les deux liens pour pouvoir les éditer.
+    mocks.listSettings.mockResolvedValueOnce(iosRows());
+    expect(await makeCaller({ user: ADMIN }).cms.publicSettings()).toEqual({
+      "mobile.appStoreUrl": "https://apps.apple.com/app/semel-client/id6500000000",
+      "mobile.stockAppStoreUrl": "https://testflight.apple.com/join/AbCdEf123456",
+    });
+  });
 });
 
 describe("cms router — écriture réservée à l'admin", () => {
@@ -246,6 +267,48 @@ describe("cms router — écriture réservée à l'admin", () => {
     await expect(caller.cms.savePublicSearchSettings({ items: [
       { key: "mobile.appStoreUrl", value: "https://evil.example/app", label: null, group: "company", kind: "url" },
     ] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("accepts one distinct iOS link per application and refuses to share or spoof one", async () => {
+    const caller = makeCaller({ user: ADMIN });
+    const client = "https://apps.apple.com/app/semel-client/id6500000000";
+    const stock = "https://testflight.apple.com/join/AbCdEf123456";
+    await caller.cms.savePublicSearchSettings({ items: [
+      { key: "mobile.appStoreUrl", value: client, label: null, group: "company", kind: "url" },
+      { key: "mobile.stockAppStoreUrl", value: stock, label: null, group: "company", kind: "url" },
+    ] });
+    expect(saveSettings).toHaveBeenLastCalledWith([
+      expect.objectContaining({ key: "mobile.appStoreUrl", value: client }),
+      expect.objectContaining({ key: "mobile.stockAppStoreUrl", value: stock }),
+    ], { id: ADMIN.id, email: ADMIN.email });
+
+    // Un seul lien iOS pour deux applications : refusé, l'admin doit les distinguer.
+    await expect(caller.cms.savePublicSearchSettings({ items: [
+      { key: "mobile.appStoreUrl", value: client, label: null, group: "company", kind: "url" },
+      { key: "mobile.stockAppStoreUrl", value: client, label: null, group: "company", kind: "url" },
+    ] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    // Une destination non officielle ou qui n'identifie pas une application est refusée.
+    for (const bad of [
+      "https://evil.example/app",
+      "http://apps.apple.com/app/id6500000000",
+      "https://testflight.apple.com/join/",
+      "https://apps.apple.com/search",
+    ]) {
+      await expect(caller.cms.savePublicSearchSettings({ items: [
+        { key: "mobile.stockAppStoreUrl", value: bad, label: null, group: "company", kind: "url" },
+      ] })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+
+    // Vider les deux liens reste permis : c'est le repli explicite de l'écran.
+    await caller.cms.savePublicSearchSettings({ items: [
+      { key: "mobile.appStoreUrl", value: "", label: null, group: "company", kind: "url" },
+      { key: "mobile.stockAppStoreUrl", value: "", label: null, group: "company", kind: "url" },
+    ] });
+    expect(saveSettings).toHaveBeenLastCalledWith([
+      expect.objectContaining({ key: "mobile.appStoreUrl", value: "" }),
+      expect.objectContaining({ key: "mobile.stockAppStoreUrl", value: "" }),
+    ], { id: ADMIN.id, email: ADMIN.email });
   });
 });
 

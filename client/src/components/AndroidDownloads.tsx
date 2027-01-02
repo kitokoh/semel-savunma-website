@@ -1,5 +1,7 @@
-import { ArrowDownToLine, Package, ShoppingBag, Smartphone } from "lucide-react";
+import { ArrowDownToLine, ExternalLink, Package, ShoppingBag, Smartphone } from "lucide-react";
 import { useI18n } from "@/i18n/I18nProvider";
+import { iosStoreKind, resolveMobileStoreLinks } from "@shared/public-settings";
+import { mobileIosCopy } from "./mobile-ios-copy";
 
 const install = {
   fr: ["Installation Android", "Téléchargez l’APK sur votre téléphone.", "Ouvrez le fichier dans Téléchargements.", "Vérifiez le nom de l’application puis confirmez l’installation."],
@@ -31,18 +33,22 @@ export function Installation({ compact = false }: { compact?: boolean }) {
 }
 
 export function AdminDownloads() {
-  const { t } = useI18n();
+  const { t, locale, settings } = useI18n();
+  const copy = mobileIosCopy(locale);
+  const stores = resolveMobileStoreLinks(settings);
   const apps = [
     { name: "Semel Stock", Icon: Package, color: "#ffc178", body: t("adm.mobileAppHint"),
-      href: "/api/admin/mobile/latest.apk", file: "semel-stock.apk", action: t("adm.mobileAppDownload") },
+      href: "/api/admin/mobile/latest.apk", file: "semel-stock.apk", action: t("adm.mobileAppDownload"),
+      iosUrl: stores.stockAppStoreUrl },
     { name: "Semel Client", Icon: ShoppingBag, color: "#79e2d0", body: t("acc.mobileBody"),
-      href: "/api/admin/mobile/client/latest.apk", file: "semel-client.apk", action: t("acc.mobileDownload") },
+      href: "/api/admin/mobile/client/latest.apk", file: "semel-client.apk", action: t("acc.mobileDownload"),
+      iosUrl: stores.appStoreUrl },
   ];
   return (
     <section className="my-6" aria-labelledby="android-downloads">
-      <h2 id="android-downloads" className="mb-4 text-xl font-semibold text-white">{t("acc.mobileApp")} · Android</h2>
+      <h2 id="android-downloads" className="mb-4 text-xl font-semibold text-white">{t("acc.mobileApp")} · Android · iOS</h2>
       <div className="grid gap-4 md:grid-cols-2">
-        {apps.map(({ name, Icon, color, body, href, file, action }) => (
+        {apps.map(({ name, Icon, color, body, href, file, action, iosUrl }) => (
           <article key={file} className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#101c30] p-5 sm:p-6"
             style={{ backgroundImage: "radial-gradient(circle at 85% 0%," + color + "26,transparent 65%)" }}>
             <Icon aria-hidden="true" className="absolute -end-4 -top-5 -z-10 size-36 -rotate-12 opacity-10" strokeWidth={1} style={{ color }} />
@@ -60,6 +66,15 @@ export function AdminDownloads() {
               <ArrowDownToLine aria-hidden="true" className="size-5 shrink-0" />
               <span>{action}<span className="sr-only"> — {name}</span></span>
             </a>
+            {iosUrl ? (
+              <a href={iosUrl} target="_blank" rel="noopener noreferrer"
+                className="mt-2 flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/[0.06] px-3 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
+                <span>{iosStoreKind(iosUrl) === "testFlight" ? copy.testFlight : copy.appStore}<span className="sr-only"> — {name}</span></span>
+              </a>
+            ) : (
+              <p className="mt-2 rounded-xl border border-dashed border-white/20 px-3 py-3 text-center text-xs text-white/65">{copy.unavailable}</p>
+            )}
           </article>
         ))}
       </div>

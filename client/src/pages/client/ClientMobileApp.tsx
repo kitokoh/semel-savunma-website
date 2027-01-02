@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { ArrowDownToLine, CheckCircle2, CircleAlert, Smartphone } from "lucide-react";
 import { AccountShell } from "./ClientDashboard";
 import { useI18n } from "@/i18n/I18nProvider";
-import { resolveMobileStoreLinks } from "@shared/public-settings";
+import { iosStoreKind, resolveMobileStoreLinks } from "@shared/public-settings";
+import { mobileIosCopy } from "@/components/mobile-ios-copy";
 import { cn } from "@/lib/utils";
 
 import { apkStatus, type Availability } from "./apk-status";
@@ -25,6 +26,7 @@ function formatSize(bytes: number, locale: string) {
 export default function ClientMobileApp() {
   const { t, locale, settings } = useI18n();
   const stores = resolveMobileStoreLinks(settings);
+  const ios = mobileIosCopy(locale);
   const [availability, setAvailability] = useState<Availability>({ state: "checking" });
   const [attempt, retry] = useState(0);
 
@@ -77,10 +79,10 @@ export default function ClientMobileApp() {
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/[0.06] px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4">
               {t("acc.mobilePlayStore")}
             </a>}
-            {stores.appStoreUrl && <a href={stores.appStoreUrl} target="_blank" rel="noopener noreferrer"
+            {stores.appStoreUrl ? <a href={stores.appStoreUrl} target="_blank" rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/[0.06] px-5 py-3 text-center text-sm font-semibold text-white transition hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-4">
-              {t("acc.mobileAppStore")}
-            </a>}
+              {iosStoreKind(stores.appStoreUrl) === "testFlight" ? ios.testFlight : ios.appStore}
+            </a> : <p className="rounded-xl border border-dashed border-white/25 px-5 py-3 text-center text-xs text-white/75">{ios.unavailable}</p>}
           </div>
         </div>
         <div className="px-6 pb-6 sm:px-9 lg:px-12"><Installation /></div>
