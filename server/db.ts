@@ -1818,8 +1818,8 @@ export async function listProductPriceHistory(term?: string, limit = 300) {
   // Même filtrage littéral pour l'écran des tarifs et son export.
   const terms = searchTerms(term ?? "");
   const where = terms.length
-    ? or(...terms.flatMap(value => [products.code, products.stockCode, products.nsn, products.partNumber]
-        .map(field => ilike(field, containsPattern(value)))), ilike(products.nameFr, containsPattern(terms[0])))
+    ? or(...terms.flatMap(value => [products.code, products.stockCode, products.nsn, products.partNumber, products.nameFr]
+        .map(field => ilike(field, containsPattern(value)))))
     : undefined;
   return db.select({ id: productPrices.id, productId: productPrices.productId, code: products.code,
     nsn: products.nsn, partNumber: products.partNumber, name: products.nameFr,
@@ -1850,8 +1850,8 @@ export const PRICE_PRODUCT_SEARCH_LIMIT = 8;
 export async function searchPriceProducts(term = "", limit = PRICE_PRODUCT_SEARCH_LIMIT) {
   const terms = searchTerms(term);
   const where = terms.length
-    ? or(...terms.flatMap(value => [products.code, products.stockCode, products.nsn, products.partNumber]
-        .map(field => ilike(field, containsPattern(value)))), ilike(products.nameFr, containsPattern(terms[0])))
+    ? or(...terms.flatMap(value => [products.code, products.stockCode, products.nsn, products.partNumber, products.nameFr]
+        .map(field => ilike(field, containsPattern(value)))))
     : undefined;
   return db.select({ id: products.id, code: products.code, nsn: products.nsn, partNumber: products.partNumber,
     name: products.nameFr, imageKey: products.imageKey, category: products.category, active: products.active })
