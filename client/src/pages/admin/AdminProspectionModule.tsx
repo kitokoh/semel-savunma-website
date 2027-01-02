@@ -827,7 +827,7 @@ export default function AdminProspectionModule() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [qualificationFilter, setQualificationFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const { sheet, setSheet, mapping, setMapping, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled, deselected, setDeselected, voeuxSample, setVoeuxSample } = imp;
+  const { sheet, setSheet, mapping, setMapping, mapped, importResult, setImportResult, summary, setSummary, cancelled, setCancelled, deselected, setDeselected, setVoeuxSample } = imp;
 
   const campaigns = trpc.prospection.listCampaigns.useQuery();
   const contacts = trpc.prospection.listContacts.useQuery({ campaignId }, { enabled: !!campaignId });

@@ -6,7 +6,6 @@ import AdminProspectionModule from "./AdminProspectionModule";
 import AdminDefensePartsProspecting from "./AdminDefensePartsProspecting";
 import { DEMO_EMAILS } from "./prospection-demo";
 import { DEFENSE_PARTS_DEMO } from "./defense-parts-prospecting";
-import { buildVoeuxSampleCsv, voeuxSampleFileName } from "./prospection-import-voeux";
 
 // Recette du lot DQ : parcours découverte de la prospection et de la
 // vérification des références. Le dépôt n'a pas de DOM de test : les écrans
@@ -344,12 +343,6 @@ const waitFor = async (check: () => boolean, rounds = 40) => {
   }
   return check();
 };
-
-const voeuxFile = () => new File(
-  [new TextEncoder().encode(buildVoeuxSampleCsv())],
-  voeuxSampleFileName(),
-  { type: "text/csv" },
-);
 
 /** Charge l'exemple des vœux par le bouton de l'écran, puis attend le bilan. */
 async function loadVoeuxSample(nodes: HostNode[], label = "Fichier exemple pour les vœux") {
