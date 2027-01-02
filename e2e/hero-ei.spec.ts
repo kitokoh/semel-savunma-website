@@ -12,6 +12,10 @@
 // lance avec `npx playwright test --config playwright.ei.config.ts` depuis
 // `e2e/`.
 import { expect, test, type Page, type Route } from "playwright/test";
+import { CONSENT_COOKIE, CONSENT_VERSION } from "../client/src/lib/cookieConsent";
+
+// Deux parcours simulent un toucher réel sur téléphone.
+test.use({ hasTouch: true });
 
 const BASE = process.env.SEMEL_EI_BASE ?? "http://127.0.0.1:5195";
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 360, height: 740 } } as const;
@@ -90,6 +94,9 @@ function slotMedia(production?: Media | null, tiles?: Record<string, Media>) {
  * tous les stubs sont posés ici, en une fois, et jamais ajoutés après coup.
  */
 async function stubSite(page: Page, options: StubOptions) {
+  await page.context().addCookies([{ name: CONSENT_COOKIE, url: BASE, value: encodeURIComponent(JSON.stringify({
+    version: CONSENT_VERSION, analytics: false, marketing: false, savedAt: Date.now(),
+  })) }]);
   const { mode, featured = "m60", enabled = [], renderer, production, tiles, failUrls = [], videoFails = false } = options;
 
   // `showcase.vehicles` : forme historique. `showcase.hero.slots` : choix par
@@ -169,7 +176,7 @@ const DARK_VEIL = [9, 14, 22];
 const hero = (page: Page) => page.locator('[data-hero="classic"]');
 const explorer = (page: Page) => page.locator("section[data-explorer]");
 const openToggle = (page: Page) => page.locator("[data-open-hero]");
-const platformCards = (page: Page) => page.locator('main a[href^="/urunler?kategori="]');
+const platformCards = (page: Page) => page.locator('main a[href*="/urunler?kategori="]:has(h3)');
 
 async function expectNoHorizontalOverflow(page: Page, label: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -229,6 +236,7 @@ test.describe("EI · bascule du Hero", () => {
 
     // Toucher : un appui ouvre, un appui sur la fermeture rend la bannière.
     await page.setViewportSize(VIEWPORTS.phone);
+    await toggle.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await toggle.tap();
     await expect(explorer(page)).toHaveCount(1);
     await expect(explorer(page).locator("button").filter({ hasText: "×" }).first()).toBeFocused();
@@ -273,7 +281,7 @@ test.describe("EI · bascule du Hero", () => {
     await page.unroute("**/images/**");
     await page.unroute("**/videos/**");
     await stubSite(page, { mode: "classic" });
-    await page.evaluate(() => window.location.reload());
+    await page.reload();
     await settle(page);
 
     await expect(hero(page)).toBeVisible();
@@ -309,7 +317,7 @@ test.describe("EI · médias par emplacement", () => {
     await expect(video).toHaveCount(1);
     await expect(video).toHaveAttribute("src", "/videos/ei-production.mp4");
     await expect(video).toHaveAttribute("poster", "/images/ei-poster.jpg");
-    await expect(video).toHaveAttribute("muted", "");
+    await expect(video).toHaveJSProperty("muted", true);
     await expect(hero(page).locator("img").first()).toHaveCount(0);
   });
 
@@ -328,11 +336,11 @@ test.describe("EI · médias par emplacement", () => {
     await expect(platformCards(page)).toHaveCount(6);
 
     // M113 : l'image propre à la tuile remplace la photo par défaut.
-    const m113 = page.locator('main a[href="/urunler?kategori=m113-a1-a2-a3-m577-a2-m901"]').first();
+    const m113 = page.locator('main a[href$="/urunler?kategori=m113-a1-a2-a3-m577-a2-m901"]:has(h3)').first();
     await expect(m113.locator("img")).toHaveAttribute("src", "/images/ei-m113.jpg");
 
     // HMMWV : la vidéo de la tuile remplace l'image, avec son poster.
-    const hmmwv = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+    const hmmwv = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
     await expect(hmmwv.locator("video")).toHaveCount(1);
     await expect(hmmwv.locator("video")).toHaveAttribute("src", "/videos/ei-hmmwv.mp4");
     await expect(hmmwv.locator("video")).toHaveAttribute("poster", "/images/ei-hmmwv-poster.jpg");
@@ -340,7 +348,7 @@ test.describe("EI · médias par emplacement", () => {
     // Les autres tuiles gardent leur image par défaut.
     for (const tile of TILES) {
       if (tile.id === "m113" || tile.id === "hmmwv") continue;
-      const card = page.locator(`main a[href="/urunler?kategori=${tile.slug}"]`).first();
+      const card = page.locator(`main a[href$="/urunler?kategori=${tile.slug}"]:has(h3)`).first();
       await expect(card.locator("img")).toHaveAttribute("src", tile.image);
     }
   });
@@ -351,7 +359,7 @@ test.describe("EI · médias par emplacement", () => {
     await gotoLocale(page, "fr");
     await settle(page);
 
-    const card = page.locator('main a[href="/urunler?kategori=m48a5-m60-molf"]').first();
+    const card = page.locator('main a[href$="/urunler?kategori=m48a5-m60-molf"]:has(h3)').first();
     await expect(card.locator("img")).toHaveAttribute("src", "/images/tank.jpg");
   });
 });
@@ -407,7 +415,7 @@ test.describe("EI · mouvement réduit", () => {
     await gotoLocale(page, "fr");
     await settle(page);
 
-    const video = page.locator('main a[href="/urunler?kategori=hmmve"] video').first();
+    const video = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3) video').first();
     await expect(video).toHaveCount(1);
     expect(await video.evaluate((el) => (el as HTMLVideoElement).paused)).toBe(true);
   });
@@ -445,13 +453,13 @@ test.describe("EI · liens catalogue", () => {
       await settle(page);
 
       // Depuis le Hero : le lien vers le catalogue reste présent et visible.
-      const catalogue = page.locator('main a[href="/urunler"]').first();
+      const catalogue = page.locator('main a[href$="/urunler"]').first();
       await expect(catalogue).toBeVisible();
 
       // Clavier : focus sur la carte de plateforme, anneau visible, Entrée
       // ouvre la catégorie correspondante.
       await expect(platformCards(page)).toHaveCount(6);
-      const m113 = page.locator('main a[href="/urunler?kategori=m113-a1-a2-a3-m577-a2-m901"]').first();
+      const m113 = page.locator('main a[href$="/urunler?kategori=m113-a1-a2-a3-m577-a2-m901"]:has(h3)').first();
       await m113.focus();
       await expect(m113).toBeFocused();
       const ring = await m113.evaluate((el) => {
@@ -471,7 +479,7 @@ test.describe("EI · liens catalogue", () => {
     await gotoLocale(page, "fr");
     await settle(page);
 
-    const card = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+    const card = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
     await card.scrollIntoViewIfNeeded();
     await card.tap();
     await expect(page).toHaveURL(/\/urunler\?kategori=hmmve$/);
@@ -486,13 +494,13 @@ test.describe("EI · liens catalogue", () => {
     const section = explorer(page);
     await expect(section).toHaveCount(1);
     // Lien « Explorer les pièces » du Hero interactif.
-    await expect(section.locator('a[href="/urunler"]').first()).toBeVisible();
+    await expect(section.locator('a[href$="/urunler"]').first()).toBeVisible();
 
     // Le rameau d'une famille porte son filtre.
     const family = section.getByRole("group").getByRole("button").nth(1);
     await family.click();
     await expect(family).toHaveAttribute("aria-pressed", "true");
-    await expect(section.locator('a[href^="/urunler?kategori=m48a5-m60-molf"]').first()).toBeVisible();
+    await expect(section.locator('a[href*="/urunler?kategori=m48a5-m60-molf"]').first()).toBeVisible();
   });
 });
 
@@ -526,14 +534,15 @@ test.describe("EI · arabe et turc", () => {
     await expect(toggle).toBeFocused();
 
     // Les cartes restent alignées à droite, le texte part du bord droit.
-    const card = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+    const card = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
     const align = await card.evaluate((el) => {
       const h = el.querySelector("h3")!;
       const box = el.getBoundingClientRect();
       const rect = h.getBoundingClientRect();
       return { textAlign: getComputedStyle(el).textAlign, fromRight: box.right - rect.right };
     });
-    expect(align.textAlign).toBe("right");
+    // `text-start` se résout à droite en RTL ; le navigateur expose la valeur logique.
+    expect(["right", "start"]).toContain(align.textAlign);
     expect(align.fromRight).toBeLessThan(48);
     await expectNoHorizontalOverflow(page, "arabe 1440 px");
   });
@@ -546,10 +555,10 @@ test.describe("EI · arabe et turc", () => {
 
     await expect(page.locator("html")).toHaveAttribute("lang", "tr");
     await expect(hero(page)).toBeVisible();
-    await expect(hero(page).locator('a[href="/urunler"]').first()).toHaveText(/Kataloğu incele/);
+    await expect(hero(page).locator('a[href$="/urunler"]').first()).toHaveText(/Kataloğu incele/);
     // Le bouton de mouvement porte son libellé turc.
     await expect(hero(page).locator("button").first()).toHaveAttribute("aria-label", "Görsel geçişleri duraklat");
-    await expect(page.locator('main a[href="/urunler?kategori=m113-a1-a2-a3-m577-a2-m901"]').first()).toHaveText("M113");
+    await expect(page.locator('main a[href$="/urunler?kategori=m113-a1-a2-a3-m577-a2-m901"]:has(h3) h3').first()).toHaveText("M113");
     await expectNoHorizontalOverflow(page, "turc 1440 px");
   });
 
@@ -602,7 +611,7 @@ test.describe("EI · échecs du modèle et de la vidéo", () => {
     await expect(video).toHaveAttribute("poster", "/images/ei-poster.jpg");
     // Le titre et les liens restent là malgré la vidéo absente.
     await expect(hero(page).locator("h1")).toBeVisible();
-    await expect(hero(page).locator('a[href="/urunler"]').first()).toBeVisible();
+    await expect(hero(page).locator('a[href$="/urunler"]').first()).toBeVisible();
   });
 
   test("vidéo de production illisible : le Hero et les liens restent utilisables", async ({ page }) => {
@@ -620,8 +629,8 @@ test.describe("EI · échecs du modèle et de la vidéo", () => {
 
     // Le titre, les CTA et la carte de plateforme restent là.
     await expect(hero(page).locator("h1")).toBeVisible();
-    await expect(hero(page).locator('a[href="/urunler"]').first()).toBeVisible();
-    const card = page.locator('main a[href="/urunler?kategori=hmmve"]').first();
+    await expect(hero(page).locator('a[href$="/urunler"]').first()).toBeVisible();
+    const card = page.locator('main a[href$="/urunler?kategori=hmmve"]:has(h3)').first();
     await card.scrollIntoViewIfNeeded();
     await expect(card).toBeVisible();
   });
@@ -639,7 +648,7 @@ test.describe("EI · échecs du modèle et de la vidéo", () => {
     // Aucun écran vide : le titre, les deux boutons et la carte de plateforme
     // restent lisibles, et le bouton de mouvement garde son libellé.
     await expect(hero(page).locator("h1")).toBeVisible();
-    await expect(hero(page).locator('a[href="/urunler"]').first()).toBeVisible();
+    await expect(hero(page).locator('a[href$="/urunler"]').first()).toBeVisible();
     await expect(hero(page).locator("button").first()).toHaveAttribute("aria-pressed", "false");
     await expect(hero(page).locator("video")).toHaveCount(1);
   });
