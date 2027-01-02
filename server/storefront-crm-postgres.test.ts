@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { AppContext } from "./_core/context";
 import { storefrontActivityRouter } from "./storefront-activity";
 import { prospectCrmRouter } from "./prospect-crm";
+import { prospectionRouter } from "./prospection";
 import { expireStorefrontActivity } from "./login-security-retention";
 import { consentCookieHeader, createConsent } from "../client/src/lib/cookieConsent";
 
@@ -112,6 +113,25 @@ describe.skipIf(process.env.SEMEL_TRADE_TEST !== "1")("AZ · CRM · disposable P
     await api.change({...owned,revision:3,action:"share",colleagueId:null});
     await expect(crm(peer).detail(shared)).rejects.toMatchObject({code:"FORBIDDEN"});
     await expect(crm(peer).change({...shared,revision:4,action:"stage",stage:"closed"})).rejects.toMatchObject({code:"CONFLICT"});
+  });
+
+  it("only the owner can qualify a current case, and changing the label cannot undo a refusal",async()=>{
+    const id=randomUUID(), email=id+"@sample.test";
+    await client.query("insert into prospect_contacts(id,campaign_id,email) values($1,$2,$3)",[id,first,email]);
+    const edit=(who:string)=>prospectionRouter.createCaller(context(who)).editQualification;
+    const change={id,viewerId:actor,revision:1,qualification:"client" as const};
+    await expect(edit(actor)(change)).rejects.toMatchObject({code:"CONFLICT"});
+    await crm(actor).claim({viewerId:actor,contactId:id});
+    await expect(edit(peer)(change)).rejects.toMatchObject({code:"FORBIDDEN"});
+    await crm(actor).change({viewerId:actor,contactId:id,revision:1,action:"share",colleagueId:peer});
+    await expect(edit(peer)({...change,viewerId:peer,revision:2})).rejects.toMatchObject({code:"CONFLICT"});
+    await expect(edit(actor)(change)).rejects.toMatchObject({code:"CONFLICT"});
+    await expect(edit(actor)({...change,revision:2})).resolves.toMatchObject({qualification:"client"});
+    await edit(actor)({...change,revision:3,qualification:"do_not_contact"});
+    await expect(edit(actor)({...change,revision:4})).rejects.toMatchObject({code:"CONFLICT"});
+    await expect(edit(actor)({...change,id:first,revision:4})).rejects.toMatchObject({code:"CONFLICT"});
+    expect((await client.query("SELECT 1 FROM prospect_suppressions WHERE email=$1",[email])).rowCount).toBe(1);
+    expect((await crm(actor).detail({viewerId:actor,contactId:id})).history[0]?.action).toBe("crm.qualification");
   });
 
   it("requires a current exact customer, preserves opt-outs and logs all successful changes",async()=>{
